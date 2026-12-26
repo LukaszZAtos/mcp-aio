@@ -9413,5 +9413,190 @@
     "key": "sse-stream-limit",
     "pl": "Zbyt wiele otwartych strumieni SSE. Zamknij jeden lub spróbuj ponownie później.",
     "en": "Too many open SSE streams. Close one or try again later."
+  },
+  {
+    "key": "toolObs.title",
+    "pl": "Audyt zachowania narzędzi",
+    "en": "Tool behaviour audit"
+  },
+  {
+    "key": "toolObs.subtitle",
+    "pl": "Wywołania, błędy, opóźnienie p50/p95/p99, rozmiar payloadu, ostatnie wywołanie i trend okna per narzędzie z TraceStore. Alerty pochodzą z istniejącego silnika trace-anomaly.",
+    "en": "Calls, errors, latency p50/p95/p99, payload size, last call and window trend per tool from TraceStore. Alerts come from the existing trace-anomaly engine."
+  },
+  {
+    "key": "toolObs.window",
+    "pl": "Okno: ostatnie {minutes} min vs poprzednie {minutes} min",
+    "en": "Window: last {minutes} min vs previous {minutes} min"
+  },
+  {
+    "key": "toolObs.loading",
+    "pl": "Ładowanie metryk narzędzi…",
+    "en": "Loading tool metrics…"
+  },
+  {
+    "key": "toolObs.loadError",
+    "pl": "Nie udało się wczytać metryk narzędzi.",
+    "en": "Could not load tool metrics."
+  },
+  {
+    "key": "toolObs.alert.heading",
+    "pl": "Alerty anomalii narzędzi ({count})",
+    "en": "Tool anomaly alerts ({count})"
+  },
+  {
+    "key": "toolObs.alert.none",
+    "pl": "Brak alertów anomalii narzędzi w tym oknie.",
+    "en": "No tool anomaly alerts in this window."
+  },
+  {
+    "key": "toolObs.alert.badge",
+    "pl": "alerty: {count}",
+    "en": "alerts: {count}"
+  },
+  {
+    "key": "toolObs.alert.high",
+    "pl": "wysoki",
+    "en": "high"
+  },
+  {
+    "key": "toolObs.alert.medium",
+    "pl": "średni",
+    "en": "medium"
+  },
+  {
+    "key": "toolObs.alert.low",
+    "pl": "niski",
+    "en": "low"
+  },
+  {
+    "key": "toolObs.filter.name",
+    "pl": "Nazwa narzędzia",
+    "en": "Tool name"
+  },
+  {
+    "key": "toolObs.filter.namePlaceholder",
+    "pl": "Filtruj po nazwie narzędzia",
+    "en": "Filter by tool name"
+  },
+  {
+    "key": "toolObs.filter.group",
+    "pl": "Grupa",
+    "en": "Group"
+  },
+  {
+    "key": "toolObs.filter.allGroups",
+    "pl": "Wszystkie grupy",
+    "en": "All groups"
+  },
+  {
+    "key": "toolObs.filter.apply",
+    "pl": "Zastosuj",
+    "en": "Apply"
+  },
+  {
+    "key": "toolObs.sort.label",
+    "pl": "Sortuj",
+    "en": "Sort"
+  },
+  {
+    "key": "toolObs.sort.p95Ms",
+    "pl": "Najwolniejsze p95",
+    "en": "Slowest p95"
+  },
+  {
+    "key": "toolObs.sort.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "toolObs.sort.errors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "toolObs.sort.errorRate",
+    "pl": "Udział błędów",
+    "en": "Error rate"
+  },
+  {
+    "key": "toolObs.sort.avgPayloadBytes",
+    "pl": "Średni payload",
+    "en": "Average payload"
+  },
+  {
+    "key": "toolObs.sort.lastCallAt",
+    "pl": "Ostatnie wywołanie",
+    "en": "Last call"
+  },
+  {
+    "key": "toolObs.col.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "toolObs.col.group",
+    "pl": "Grupa",
+    "en": "Group"
+  },
+  {
+    "key": "toolObs.col.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "toolObs.col.errors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "toolObs.col.errorRate",
+    "pl": "Błędy %",
+    "en": "Error %"
+  },
+  {
+    "key": "toolObs.col.latency",
+    "pl": "p50 / p95 / p99 ms",
+    "en": "p50 / p95 / p99 ms"
+  },
+  {
+    "key": "toolObs.col.payload",
+    "pl": "Payload śr. / maks. B",
+    "en": "Payload avg / max B"
+  },
+  {
+    "key": "toolObs.col.lastCall",
+    "pl": "Ostatnie wywołanie",
+    "en": "Last call"
+  },
+  {
+    "key": "toolObs.col.trend",
+    "pl": "Trend wywołania / błędy / payload",
+    "en": "Trend calls / errors / payload"
+  },
+  {
+    "key": "toolObs.noData",
+    "pl": "Brak wywołań narzędzi w tym oknie.",
+    "en": "No tool calls in this window."
+  },
+  {
+    "key": "toolObs.trendNone",
+    "pl": "brak danych z poprzedniego okna",
+    "en": "no previous window data"
+  },
+  {
+    "key": "toolObs.paging",
+    "pl": "Pozycje {from}–{to} z {total}",
+    "en": "Showing {from}–{to} of {total}"
+  },
+  {
+    "key": "toolObs.prev",
+    "pl": "Poprzednia",
+    "en": "Previous"
+  },
+  {
+    "key": "toolObs.next",
+    "pl": "Następna",
+    "en": "Next"
   }
 ]

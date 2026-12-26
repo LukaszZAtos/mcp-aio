@@ -109,6 +109,7 @@ import {
   OutputGuardrailStore,
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
+import { buildToolObservability } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
@@ -7230,6 +7231,28 @@ export async function createMcpAioApp(
       new Set(handoverList.map((h) => h.sessionId)),
     )
     sendRedactedJson(res, 200, { events, analysis })
+  })
+
+  // R519: tool behaviour read model and per-tool anomaly alerts. Reads the
+  // existing owner-scoped trace events; no new store, no new notification
+  // channel. Operator sees all, a token sees only its own calls.
+  app.get('/api/observability/tools', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const report = buildToolObservability(events, {
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        name: typeof req.query.name === 'string' ? req.query.name : null,
+        group: typeof req.query.group === 'string' ? req.query.group : null,
+        sort: typeof req.query.sort === 'string' ? req.query.sort : null,
+        order: typeof req.query.order === 'string' ? req.query.order : null,
+        limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+        offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+      })
+      sendRedactedJson(res, 200, { ok: true, ...report })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
   })
 
   // R210: admin-only per-token period budget rows for the costs panel and the

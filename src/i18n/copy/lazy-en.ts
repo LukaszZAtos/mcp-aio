@@ -238,6 +238,7 @@ export const lazyEn = {
       'Stored SSE events are also capped at 1000 events and 2 MiB per caller token across all its sessions. A caller drops its own oldest events first, so it cannot fill the shared buffer or evict another caller\u2019s replay point.',
       'Open SSE streams are capped per caller token and in total. At a cap a new connection gets 429 SSE_STREAM_LIMIT, and closing a stream frees its slot.',
       'Each session can hold up to 64 resource subscriptions. Subscribing past the limit is refused with an error, and unsubscribing frees a slot.',
+      'The Call health view now includes a tool behaviour audit: GET /api/observability/tools returns per-tool calls, errors, error rate, p50/p95/p99 latency, average and max payload bytes, last call and window trend, with paging, name and group filters and per-tool anomaly alerts. It needs the traces:read scope; the operator sees all calls and a token sees only its own.',
       'One-time SSE stream tickets are capped per caller token and in total. At a cap a new ticket request gets 429 SSE_TICKET_LIMIT with a wait time instead of cancelling a live ticket.',
       'Write-scope elevations are capped. When every slot holds a live grant, a new request gets 429 ELEVATION_LIMIT with a wait time, and an active grant of another caller is never evicted.',
       'Change notification buses are pooled per caller token. Only idle buses are ever removed, so an active notification stream keeps its events when other callers connect.',

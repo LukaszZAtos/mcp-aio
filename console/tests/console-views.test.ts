@@ -269,6 +269,54 @@ async function main(): Promise<void> {
     ] as const) {
       stores.traces.record(seedTool(session, tool, 0, 'gateway', { meta: { dispatched: true } }))
     }
+    // R519: owned trace rows for the tool observability read model. Token A has
+    // a failing fs_read tool and one call in the previous window; token B has a
+    // quiet memory_list tool. Unattributed rows stay operator-only.
+    const obsReaderAToken = await stores.tokens.create({
+      label: 'obs-reader-a',
+      role: 'agent',
+      scopes: ['traces:read'],
+    })
+    const obsReaderBToken = await stores.tokens.create({
+      label: 'obs-reader-b',
+      role: 'agent',
+      scopes: ['traces:read'],
+    })
+    const obsNoScopeToken = await stores.tokens.create({
+      label: 'obs-no-scope',
+      role: 'agent',
+      scopes: ['mcp:call'],
+    })
+    const obsAt = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * 60_000).toISOString()
+    const addObsEvent = (
+      tokenId: string | null,
+      tool: string,
+      minutesAgo: number,
+      extra: Partial<Omit<TraceEvent, 'id' | 'ts' | 'sessionId' | 'agent' | 'kind' | 'tool' | 'tokenId'>> = {},
+    ): void => {
+      stores.traces.record({
+        sessionId: 'obs-session',
+        agent: 'obs-test',
+        kind: 'tool',
+        tool,
+        status: 'ok',
+        args: '{}',
+        tokenId,
+        ts: obsAt(minutesAgo),
+        ...extra,
+      })
+    }
+    addObsEvent(obsReaderAToken.record.id, 'fs_read', 90, { durationMs: 100, outputBytes: 1000 })
+    for (let i = 0; i < 6; i += 1) {
+      addObsEvent(obsReaderAToken.record.id, 'fs_read', 5 + i * 0.2, {
+        status: i < 5 ? 'error' : 'ok',
+        durationMs: 100 + i * 100,
+        outputBytes: 2000,
+      })
+    }
+    for (let i = 0; i < 2; i += 1) {
+      addObsEvent(obsReaderBToken.record.id, 'memory_list', 4 + i * 0.5, { durationMs: 50, outputChars: 400 })
+    }
     // Settle gate transitions before copying, so both sides see the same trace.
     await stores.skillGate.report()
     await stores.traces.waitForPending()
@@ -394,6 +442,74 @@ async function main(): Promise<void> {
     assert.equal(costs.report.gatewaySavings.dispatchSamples, 5)
     assert.equal(costs.report.gatewaySavings.dispatchMeasured, true)
     assert.equal(costs.report.gatewaySavings.gatewayMetaOverheadPerCall, 26)
+
+    // --- R519: tool behaviour read model, paging, filters, alerts, auth and ownership ---
+    const obsAdmin = await getJson('/api/observability/tools?windowMinutes=60&limit=50')
+    assert.equal(obsAdmin.ok, true)
+    assert.equal(obsAdmin.format, 'mcp-aio-tool-observability-v1')
+    assert.equal(obsAdmin.window.minutes, 60)
+    assert.ok(Array.isArray(obsAdmin.tools) && Array.isArray(obsAdmin.alerts))
+    const adminFsRead = (obsAdmin.tools as AnyRecord[]).find((row) => row.tool === 'fs_read')
+    assert.ok(adminFsRead, 'operator sees unattributed fs_read rows')
+    assert.ok(adminFsRead.calls >= 6)
+    assert.ok((obsAdmin.alerts as AnyRecord[]).some((alert) => alert.subject === 'fs_read'), 'operator sees the fs_read alert')
+    assert.ok((obsAdmin.tools as AnyRecord[]).some((row) => row.tool === 'memory_list'), 'operator sees all tools')
+
+    const obsPaged = await getJson('/api/observability/tools?windowMinutes=60&limit=1&offset=1')
+    assert.equal(obsPaged.paging.limit, 1)
+    assert.equal(obsPaged.paging.offset, 1)
+    assert.equal(obsPaged.paging.returned, 1)
+    assert.equal((obsPaged.tools as AnyRecord[]).length, 1)
+    assert.ok(obsPaged.paging.total >= 3)
+    assert.equal(obsPaged.paging.hasMore, true)
+    assert.equal(obsPaged.paging.nextOffset, 2)
+
+    const obsFiltered = await getJson('/api/observability/tools?windowMinutes=60&name=fs_&group=files&sort=errors&order=desc')
+    assert.ok((obsFiltered.tools as AnyRecord[]).length >= 2)
+    assert.ok((obsFiltered.tools as AnyRecord[]).every((row) => String(row.tool).includes('fs_') && row.group === 'files'))
+    assert.equal((obsFiltered.tools as AnyRecord[]).some((row) => row.tool === 'memory_get'), false)
+    const obsGroupOnly = await getJson('/api/observability/tools?windowMinutes=60&group=memory')
+    assert.ok((obsGroupOnly.tools as AnyRecord[]).every((row) => row.group === 'memory'))
+
+    const obsReaderARes = await fetch(`${base}/api/observability/tools?windowMinutes=60&limit=50`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })
+    assert.equal(obsReaderARes.status, 200)
+    const obsReaderA = (await obsReaderARes.json()) as AnyRecord
+    assert.deepEqual((obsReaderA.tools as AnyRecord[]).map((row) => row.tool), ['fs_read'], 'token A sees only its own tool')
+    const ownRow = (obsReaderA.tools as AnyRecord[])[0]!
+    assert.equal(ownRow.calls, 6)
+    assert.equal(ownRow.errors, 5)
+    assert.equal(ownRow.errorRate, 0.833)
+    assert.equal(ownRow.p50Ms, 300)
+    assert.equal(ownRow.p95Ms, 600)
+    assert.equal(ownRow.p99Ms, 600)
+    assert.equal(ownRow.avgPayloadBytes, 2000)
+    assert.equal(ownRow.maxPayloadBytes, 2000)
+    assert.ok(String(ownRow.lastCallAt).length > 0)
+    assert.equal(ownRow.trend.previousCalls, 1, 'previous window has the old fs_read call')
+    assert.equal(ownRow.trend.callsDeltaPct, 500)
+    assert.equal(ownRow.alerts.length, 1, 'tool with errors above threshold carries the alert')
+    assert.equal(ownRow.alerts[0].kind, 'error_rate_surge')
+    assert.ok((obsReaderA.alerts as AnyRecord[]).some((alert) => alert.subject === 'fs_read'))
+
+    const obsReaderBRes = await fetch(`${base}/api/observability/tools?windowMinutes=60&limit=50`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })
+    assert.equal(obsReaderBRes.status, 200)
+    const obsReaderB = (await obsReaderBRes.json()) as AnyRecord
+    assert.deepEqual((obsReaderB.tools as AnyRecord[]).map((row) => row.tool), ['memory_list'], 'token B sees only its own tool')
+    assert.equal((obsReaderB.tools as AnyRecord[])[0]!.calls, 2)
+    assert.equal((obsReaderB.alerts as AnyRecord[]).length, 0, 'token B does not see token A alerts')
+
+    const obsNoAuth = await fetch(`${base}/api/observability/tools`)
+    assert.equal(obsNoAuth.status, 401)
+    assert.equal(((await obsNoAuth.json()) as AnyRecord).denial?.code, 'AUTH_TOKEN_MISSING')
+    const obsNoScopeRes = await fetch(`${base}/api/observability/tools`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(obsNoScopeRes.status, 403)
+    assert.equal(((await obsNoScopeRes.json()) as AnyRecord).denial?.code, 'AUTH_SCOPE_REQUIRED')
 
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')

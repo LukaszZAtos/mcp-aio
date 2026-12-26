@@ -1,4 +1,4 @@
-import { __t, formatNumber, localeId, type CatalogKey } from '../lib/i18n'
+import { __t, formatNumber, formatPercent, localeId, type CatalogKey } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { AlertTriangle, CheckCircle2, Clock, HeartPulse, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -175,6 +175,160 @@ function parseResilience(raw: unknown): CallHealthData {
   return { totals, circuits, tools }
 }
 
+type ToolAlertSeverity = 'high' | 'medium' | 'low'
+
+interface ToolAlert {
+  id: string
+  kind: string
+  severity: ToolAlertSeverity
+  subject: string
+  summary: string
+}
+
+interface ToolObsRow {
+  tool: string
+  group: string
+  calls: number
+  errors: number
+  errorRate: number
+  p50Ms: number
+  p95Ms: number
+  p99Ms: number
+  avgPayloadBytes: number
+  maxPayloadBytes: number
+  lastCallAt: string
+  trend: {
+    previousCalls: number
+    callsDeltaPct: number | null
+    errorRateDeltaPts: number | null
+    p95DeltaPct: number | null
+    avgPayloadDeltaPct: number | null
+  }
+  alerts: ToolAlert[]
+}
+
+interface ToolObsData {
+  windowMinutes: number
+  paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
+  facets: { groups: string[] }
+  alerts: ToolAlert[]
+  tools: ToolObsRow[]
+}
+
+function numOrZero(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+function numOrNullOr(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function parseToolAlert(value: unknown): ToolAlert | null {
+  if (!isRecord(value)) return null
+  const subject = strOrNull(value.subject)
+  const summary = strOrNull(value.summary)
+  const severity = value.severity === 'high' || value.severity === 'medium' || value.severity === 'low'
+    ? value.severity
+    : 'low'
+  if (!subject || !summary) return null
+  return {
+    id: strOrNull(value.id) ?? `${severity}:${subject}`,
+    kind: strOrNull(value.kind) ?? 'anomaly',
+    severity,
+    subject,
+    summary,
+  }
+}
+
+function parseToolObservability(raw: unknown): ToolObsData {
+  const root = isRecord(raw) ? raw : {}
+  const windowRec = isRecord(root.window) ? root.window : {}
+  const pagingRec = isRecord(root.paging) ? root.paging : {}
+  const facetsRec = isRecord(root.facets) ? root.facets : {}
+  const alerts = Array.isArray(root.alerts)
+    ? (root.alerts.map(parseToolAlert).filter((item) => item !== null) as ToolAlert[])
+    : []
+  const tools: ToolObsRow[] = []
+  if (Array.isArray(root.tools)) {
+    for (const item of root.tools) {
+      if (!isRecord(item)) continue
+      const tool = strOrNull(item.tool)
+      if (!tool) continue
+      const trendRec = isRecord(item.trend) ? item.trend : {}
+      const rowAlerts = Array.isArray(item.alerts)
+        ? (item.alerts.map(parseToolAlert).filter((alert) => alert !== null) as ToolAlert[])
+        : []
+      tools.push({
+        tool,
+        group: strOrNull(item.group) ?? 'other',
+        calls: numOrZero(item.calls),
+        errors: numOrZero(item.errors),
+        errorRate: numOrZero(item.errorRate),
+        p50Ms: numOrZero(item.p50Ms),
+        p95Ms: numOrZero(item.p95Ms),
+        p99Ms: numOrZero(item.p99Ms),
+        avgPayloadBytes: numOrZero(item.avgPayloadBytes),
+        maxPayloadBytes: numOrZero(item.maxPayloadBytes),
+        lastCallAt: strOrNull(item.lastCallAt) ?? '',
+        trend: {
+          previousCalls: numOrZero(trendRec.previousCalls),
+          callsDeltaPct: numOrNullOr(trendRec.callsDeltaPct),
+          errorRateDeltaPts: numOrNullOr(trendRec.errorRateDeltaPts),
+          p95DeltaPct: numOrNullOr(trendRec.p95DeltaPct),
+          avgPayloadDeltaPct: numOrNullOr(trendRec.avgPayloadDeltaPct),
+        },
+        alerts: rowAlerts,
+      })
+    }
+  }
+  return {
+    windowMinutes: numOrZero(windowRec.minutes) || 60,
+    paging: {
+      limit: numOrZero(pagingRec.limit) || 10,
+      offset: numOrZero(pagingRec.offset),
+      total: numOrZero(pagingRec.total),
+      returned: numOrZero(pagingRec.returned),
+      hasMore: pagingRec.hasMore === true,
+      nextOffset: numOrNullOr(pagingRec.nextOffset),
+    },
+    facets: {
+      groups: Array.isArray(facetsRec.groups)
+        ? facetsRec.groups.filter((group): group is string => typeof group === 'string')
+        : [],
+    },
+    alerts,
+    tools,
+  }
+}
+
+function signedPct(value: number | null): string {
+  if (value === null) return '—'
+  const digits = value > 0 ? `+${formatNumber(value, { maximumFractionDigits: 1 })}%` : `${formatNumber(value, { maximumFractionDigits: 1 })}%`
+  return digits
+}
+
+const ALERT_BOX: Record<ToolAlertSeverity, string> = {
+  high: 'border-danger/70 bg-danger/20 text-danger',
+  medium: 'border-warn/60 bg-warn/20 text-warn',
+  low: 'border-ph-faint bg-ph/10 text-ph',
+}
+
+const ALERT_LABEL: Record<ToolAlertSeverity, CatalogKey> = {
+  high: 'toolObs.alert.high',
+  medium: 'toolObs.alert.medium',
+  low: 'toolObs.alert.low',
+}
+
+const OBS_SORTS: Array<{ value: string; labelKey: CatalogKey }> = [
+  { value: 'p95Ms', labelKey: 'toolObs.sort.p95Ms' },
+  { value: 'calls', labelKey: 'toolObs.sort.calls' },
+  { value: 'errors', labelKey: 'toolObs.sort.errors' },
+  { value: 'errorRate', labelKey: 'toolObs.sort.errorRate' },
+  { value: 'avgPayloadBytes', labelKey: 'toolObs.sort.avgPayloadBytes' },
+  { value: 'lastCallAt', labelKey: 'toolObs.sort.lastCallAt' },
+]
+const OBS_LIMIT = 10
+
 function parseTraceEvents(raw: unknown): TracePoint[] {
   if (!isRecord(raw) || !Array.isArray(raw.events)) return []
   const points: TracePoint[] = []
@@ -250,9 +404,40 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const [traceEvents, setTraceEvents] = useState<TracePoint[] | null>(null)
   const [traceError, setTraceError] = useState(false)
   const [chartNow, setChartNow] = useState<number>(() => Date.now())
+  const [obs, setObs] = useState<ToolObsData | null>(null)
+  const [obsLoading, setObsLoading] = useState(true)
+  const [obsError, setObsError] = useState<string | null>(null)
+  const [obsNameInput, setObsNameInput] = useState('')
+  const [obsFilters, setObsFilters] = useState({ name: '', group: '', sort: 'p95Ms', order: 'desc', offset: 0 })
 
   const previousRef = useRef<CallHealthTotals | null>(null)
   const inFlightRef = useRef(false)
+
+  const loadObs = useCallback(async () => {
+    setObsLoading(true)
+    try {
+      const params = new URLSearchParams({
+        windowMinutes: '60',
+        limit: String(OBS_LIMIT),
+        offset: String(obsFilters.offset),
+        sort: obsFilters.sort,
+        order: obsFilters.order,
+      })
+      if (obsFilters.name) params.set('name', obsFilters.name)
+      if (obsFilters.group) params.set('group', obsFilters.group)
+      const raw = await apiRequest<unknown>(`/api/observability/tools?${params.toString()}`)
+      setObs(parseToolObservability(raw))
+      setObsError(null)
+    } catch (err) {
+      setObsError(err instanceof Error ? err.message : __t('toolObs.loadError'))
+    } finally {
+      setObsLoading(false)
+    }
+  }, [obsFilters])
+
+  useEffect(() => {
+    void loadObs()
+  }, [loadObs, refreshSignal])
 
   const load = useCallback(async () => {
     if (inFlightRef.current) return
@@ -295,9 +480,10 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   useEffect(() => {
     const timer = window.setInterval(() => {
       void load()
+      void loadObs()
     }, AUTO_REFRESH_MS)
     return () => window.clearInterval(timer)
-  }, [load])
+  }, [load, loadObs])
 
   const circuitRows = useMemo<CircuitTableRow[]>(() => {
     if (!data) return []
@@ -395,10 +581,13 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => {
+              void load()
+              void loadObs()
+            }}
             className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-3 py-1.5 text-body text-ph hover:bg-ph/15"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || obsLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{__t('callHealth.refresh')}</span>
           </button>
         </div>
@@ -436,6 +625,200 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
           onAction={() => void load()}
         />
       )}
+
+      <section aria-labelledby="tool-observability-heading" className="space-y-3 border-2 border-ph-faint bg-surface p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="tool-observability-heading" className="text-lead uppercase tracking-wide text-ph">
+            {__t('toolObs.title')}
+          </h3>
+          <span className="font-mono text-micro text-muted-ink">
+            {obs ? __t('toolObs.window', { minutes: formatNumber(obs.windowMinutes) }) : __t('callHealth.loading')}
+          </span>
+        </div>
+        <p className="text-body text-ink">{__t('toolObs.subtitle')}</p>
+
+        {obsError && (
+          <ListState kind="error" message={safeErrorMessage(obsError, __t('toolObs.loadError'))} onAction={() => void loadObs()} />
+        )}
+
+        {obs && obs.alerts.length > 0 && (
+          <div className="space-y-1.5">
+            <h4 className="font-mono text-micro uppercase tracking-wide text-ph">
+              {__t('toolObs.alert.heading', { count: formatNumber(obs.alerts.length) })}
+            </h4>
+            <ul className="space-y-1">
+              {obs.alerts.map((alert) => (
+                <li
+                  key={alert.id}
+                  className={`flex flex-wrap items-baseline gap-x-2 border-l-2 px-2 py-1 text-micro ${ALERT_BOX[alert.severity]}`}
+                >
+                  <span className="font-mono uppercase">{__t(ALERT_LABEL[alert.severity])}</span>
+                  <span className="font-mono text-ph">{alert.subject}</span>
+                  <span className="text-ink">{alert.summary}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {obs && obs.alerts.length === 0 && (
+          <p className="font-mono text-micro text-muted-ink">{__t('toolObs.alert.none')}</p>
+        )}
+
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setObsFilters((current) => ({ ...current, name: obsNameInput.trim().slice(0, 120), offset: 0 }))
+          }}
+        >
+          <label className="flex min-w-0 flex-col gap-1 font-mono text-micro text-muted-ink">
+            <span>{__t('toolObs.filter.name')}</span>
+            <input
+              type="search"
+              value={obsNameInput}
+              onChange={(event) => setObsNameInput(event.target.value)}
+              placeholder={__t('toolObs.filter.namePlaceholder')}
+              className="min-h-8 w-40 border border-ph-faint bg-bg px-2 py-1 font-mono text-micro text-ink"
+            />
+          </label>
+          <label className="flex flex-col gap-1 font-mono text-micro text-muted-ink">
+            <span>{__t('toolObs.filter.group')}</span>
+            <select
+              value={obsFilters.group}
+              onChange={(event) =>
+                setObsFilters((current) => ({ ...current, group: event.target.value, offset: 0 }))
+              }
+              className="min-h-8 border border-ph-faint bg-bg px-2 py-1 font-mono text-micro text-ink"
+            >
+              <option value="">{__t('toolObs.filter.allGroups')}</option>
+              {(obs?.facets.groups ?? []).map((group) => (
+                <option key={group} value={group}>
+                  {group}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 font-mono text-micro text-muted-ink">
+            <span>{__t('toolObs.sort.label')}</span>
+            <select
+              value={obsFilters.sort}
+              onChange={(event) =>
+                setObsFilters((current) => ({ ...current, sort: event.target.value, offset: 0 }))
+              }
+              className="min-h-8 border border-ph-faint bg-bg px-2 py-1 font-mono text-micro text-ink"
+            >
+              {OBS_SORTS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {__t(option.labelKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            className="inline-flex min-h-8 cursor-pointer items-center border-2 border-ph-faint px-3 py-1.5 text-micro text-ph hover:bg-ph/15"
+          >
+            {__t('toolObs.filter.apply')}
+          </button>
+        </form>
+
+        <div className="overflow-x-auto" tabIndex={0} aria-label={__t('toolObs.title')}>
+          <table className="w-full min-w-[54rem] border-collapse text-left text-micro">
+            <thead>
+              <tr className="border-b border-line text-muted-ink">
+                <th scope="col" className="px-2 py-1.5 font-medium">{__t('toolObs.col.tool')}</th>
+                <th scope="col" className="px-2 py-1.5 font-medium">{__t('toolObs.col.group')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('toolObs.col.calls')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('toolObs.col.errors')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('toolObs.col.errorRate')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('toolObs.col.latency')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('toolObs.col.payload')}</th>
+                <th scope="col" className="px-2 py-1.5 font-medium">{__t('toolObs.col.lastCall')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('toolObs.col.trend')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {obsLoading && !obs && (
+                <tr>
+                  <td colSpan={9} className="px-2 py-2 text-ink">{__t('toolObs.loading')}</td>
+                </tr>
+              )}
+              {obs && obs.tools.length === 0 && !obsLoading && (
+                <tr>
+                  <td colSpan={9} className="px-2 py-2 text-ink">{__t('toolObs.noData')}</td>
+                </tr>
+              )}
+              {(obs?.tools ?? []).map((row) => {
+                const trendText =
+                  row.trend.previousCalls > 0
+                    ? `${signedPct(row.trend.callsDeltaPct)} / ${signedPct(row.trend.errorRateDeltaPts)} / ${signedPct(row.trend.avgPayloadDeltaPct)}`
+                    : '—'
+                return (
+                  <tr key={row.tool} className="border-b border-line align-top">
+                    <td className="break-words px-2 py-1.5 font-mono text-ink">
+                      <span>{row.tool}</span>
+                      {row.alerts.length > 0 && (
+                        <span className="ml-1 inline-flex items-center gap-1 border border-danger/70 bg-danger/20 px-1 text-micro text-danger">
+                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                          {__t('toolObs.alert.badge', { count: formatNumber(row.alerts.length) })}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5 text-muted-ink">{row.group}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.calls)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.errors)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatPercent(row.errorRate, 1)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                      {formatNumber(row.p50Ms)} / {formatNumber(row.p95Ms)} / {formatNumber(row.p99Ms)}
+                    </td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                      {formatNumber(row.avgPayloadBytes)} / {formatNumber(row.maxPayloadBytes)}
+                    </td>
+                    <td className="px-2 py-1.5 font-mono text-micro text-ink">{formatTimestamp(row.lastCallAt)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink" title={row.trend.previousCalls > 0 ? undefined : __t('toolObs.trendNone')}>
+                      {trendText}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {obs && (
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-micro text-muted-ink">
+            <span>
+              {__t('toolObs.paging', {
+                from: formatNumber(obs.paging.total === 0 ? 0 : obs.paging.offset + 1),
+                to: formatNumber(obs.paging.offset + obs.paging.returned),
+                total: formatNumber(obs.paging.total),
+              })}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={obs.paging.offset <= 0}
+                onClick={() =>
+                  setObsFilters((current) => ({ ...current, offset: Math.max(0, current.offset - OBS_LIMIT) }))
+                }
+                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+              >
+                {__t('toolObs.prev')}
+              </button>
+              <button
+                type="button"
+                disabled={!obs.paging.hasMore}
+                onClick={() =>
+                  setObsFilters((current) => ({ ...current, offset: obs.paging.nextOffset ?? current.offset }))
+                }
+                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+              >
+                {__t('toolObs.next')}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section aria-labelledby="call-health-totals-heading" className="space-y-3">
         <h3 id="call-health-totals-heading" className="text-lead uppercase tracking-wide text-ink">

@@ -10,6 +10,8 @@ scripts and tests, with the real commands and limits.
 | Document | What it covers |
 | --- | --- |
 | [contributing.md](contributing.md) | Add a tool or a host, change a number, frozen probes, prefix hashes, limits never to change and the local command order before a push |
+| [tool-observability.md](tool-observability.md) | R519 per-tool behaviour read model (`GET /api/observability/tools`), query parameters, row fields, ownership and alert rules, and the Call health panel |
+| [research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md) | R519 research: what MCP gateways monitor in 2026, sources, and why these per-tool thresholds fit a low-volume local console |
 | [research/federation-brief.md](research/federation-brief.md) | Federation of outside MCP servers behind one URL: upstream model, security, KPI impact, paths A and B, and the R352–R357 plan (R351 / T109) |
 | [hosts/README.md](hosts/README.md) | Host configurations, `setup`, `config <host>` and OAuth |
 | [hosts/github-mcp-recipe.md](hosts/github-mcp-recipe.md) | Dated operator recipe for the official remote GitHub MCP Server through `mcp_bridge`: toolset URL/header, `/readonly`, SecretStore token placement, untrusted issue/PR text, audit and repin (R459 / T184) |

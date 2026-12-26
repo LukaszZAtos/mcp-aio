@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Tool behaviour audit and per-tool anomaly alerts (26 December 2026)
+
+- New read model `console/agent-env-mcp-server/src/lib/tool-observability.ts` and endpoint `GET /api/observability/tools`: per-tool calls, errors, error rate, p50/p95/p99 latency, average and max payload bytes, last call, window trend (previous window comparison), name/group filters, sorting and paging. Built from existing `TraceStore` events through the existing `trace-anomaly` engine; no new store, no new channel and no tool/description change (R519).
+- Auth uses `traces:read` and the same ownership as `/api/traces`: 401 without a token, 403 without scope, operators (`admin`) see all calls, a plain token sees only its own. Per-tool `error_rate_surge` and `latency_regression` alerts are returned both on each row and as a top-level `alerts` list.
+- Panel in `CallHealthView` (Retro terminal palette): alert list, name/group/sort filters, compact table with paging. Localized in all 6 console languages.
+- Regressions added to existing suites: `console/tests/trace-anomaly.test.ts` (read model, paging, filters, payload fallback, trend, per-tool alert) and `console/tests/console-views.test.ts` (endpoint, ownership isolation, 401/403, alert). Research, thresholds and endpoint reference: `console/docs/tool-observability.md`, `console/docs/research/round-r519-mcp-gateway-observability.md`; proof: `console/docs/proof/r519-tool-observability.md`.
+
 ### Resource subscriptions are capped per session (26 December 2026)
 
 - `resources/subscribe` in `console/agent-env-mcp-server/src/runtime.ts` kept a per-session set of subscribed URIs with no limit. A legacy session could keep subscribing to distinct memory, task or goal resource URIs and grow that set for as long as it stayed open.
