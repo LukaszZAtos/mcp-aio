@@ -1,6 +1,5 @@
 {
   "learn.title": "Recomendaciones basadas en datos",
-  "learn.subtitle": "Recomendaciones derivadas del read model R519: errores, regresión de p95, esquema grande con poco uso, herramientas nunca usadas y grupos con errores de validación. Las fuentes de feedback se mantienen separadas de las métricas de TraceStore.",
   "learn.loading": "Cargando recomendaciones…",
   "learn.loadError": "No se pudieron cargar las recomendaciones.",
   "learn.filter.kind": "Tipo de recomendación",
@@ -28,7 +27,6 @@
   "learn.action.never_used": "Oculta {subject} del perfil activo con excludedTools hasta que una tarea lo necesite.",
   "learn.action.validation_error_group": "Añade un ejemplo de argumentos válido para el grupo {group} y revisa los nombres de campo.",
   "learn.feedback.title": "Fuentes de feedback",
-  "learn.feedback.subtitle": "Informes externos de feedback (POST /api/observability/feedback). La calidad sale de las llamadas de los informes; las fuentes se aíslan por propietario.",
   "learn.feedback.empty": "No hay informes de feedback para esta vista.",
   "learn.feedback.source": "Fuente",
   "learn.feedback.quality": "Calidad",
@@ -51,9 +49,7 @@
   "learn.effect.worse": "Empeorado",
   "learn.effect.insufficient": "Datos insuficientes",
   "learn.effect.summary": "Errores {beforeErrors}→{afterErrors} · llamadas {beforeCalls}→{afterCalls} · p95 {beforeP95}→{afterP95} ms",
-  "learn.effect.baseline": "Primera detección: {at}",
   "learn.tasks.title": "Tareas de recomendaciones",
-  "learn.tasks.subtitle": "Las tareas se crean al aceptar una recomendación. El estado resolved exige evidencia de implementación: commit, SHA o descripción.",
   "learn.tasks.loadError": "No se pudieron cargar las tareas.",
   "learn.tasks.loading": "Cargando tareas…",
   "learn.tasks.empty": "No hay tareas de recomendaciones.",
@@ -70,13 +66,11 @@
   "learn.tasks.col.trend": "Tendencia",
   "learn.trend.noData": "Sin datos de tendencia",
   "learn.trend.regressed": "regresión",
-  "learn.trend.verdict": "Veredicto de tendencia",
   "learn.tasks.status.verified": "verificada",
   "learn.kind.open_regressions": "regresiones abiertas",
   "learn.reason.open_regressions": "{subject}: la tarea volvió a open tras la ventana {windowLabel} ({windowStatus}) con {errors}/{calls} errores.",
   "learn.action.open_regressions": "Abre el enlace de medición de {taskId}, compara la ventana de regresión con la base, corrige el nuevo error y resuelve la tarea con evidencia nueva.",
   "learn.regressions.title": "Regresiones abiertas",
   "learn.regressions.open": "{count} abiertas",
-  "learn.regressions.fromVerified": "de verified: {count}",
   "learn.regressions.link": "Lista de tareas filtrada"
 }

@@ -1,6 +1,5 @@
 {
   "learn.title": "Рекомендації з даних",
-  "learn.subtitle": "Рекомендації з read model R519: помилки, регресія p95, велика схема за малого використання, невикористані інструменти та групи з помилками валідації. Джерела зворотного зв’язку відокремлені від метрик TraceStore.",
   "learn.loading": "Завантаження рекомендацій…",
   "learn.loadError": "Не вдалося завантажити рекомендації.",
   "learn.filter.kind": "Тип рекомендації",
@@ -28,7 +27,6 @@
   "learn.action.never_used": "Сховай {subject} в активному профілі через excludedTools, доки завдання його не потребує.",
   "learn.action.validation_error_group": "Додай один правильний приклад аргументів для групи {group} і перевір назви полів.",
   "learn.feedback.title": "Джерела зворотного зв’язку",
-  "learn.feedback.subtitle": "Зовнішні звіти зворотного зв’язку (POST /api/observability/feedback). Якість обчислюється з викликів у звітах; джерела розділені за власником.",
   "learn.feedback.empty": "Немає звітів зворотного зв’язку для цього подання.",
   "learn.feedback.source": "Джерело",
   "learn.feedback.quality": "Якість",
@@ -51,9 +49,7 @@
   "learn.effect.worse": "Погіршення",
   "learn.effect.insufficient": "Недостатньо даних",
   "learn.effect.summary": "Помилки {beforeErrors}→{afterErrors} · виклики {beforeCalls}→{afterCalls} · p95 {beforeP95}→{afterP95} мс",
-  "learn.effect.baseline": "Перше виявлення: {at}",
   "learn.tasks.title": "Завдання з рекомендацій",
-  "learn.tasks.subtitle": "Завдання створюються після прийняття рекомендації. Статус resolved потребує доказу впровадження: commit, SHA або опису.",
   "learn.tasks.loadError": "Не вдалося завантажити завдання.",
   "learn.tasks.loading": "Завантаження завдань…",
   "learn.tasks.empty": "Немає завдань з рекомендацій.",
@@ -70,13 +66,11 @@
   "learn.tasks.col.trend": "Тренд",
   "learn.trend.noData": "Немає даних тренду",
   "learn.trend.regressed": "регресія",
-  "learn.trend.verdict": "Вердикт тренду",
   "learn.tasks.status.verified": "підтверджено",
   "learn.kind.open_regressions": "відкриті регресії",
   "learn.reason.open_regressions": "{subject}: завдання знову open після вікна {windowLabel} ({windowStatus}) з {errors}/{calls} помилками.",
   "learn.action.open_regressions": "Відкрий посилання вимірювання для {taskId}, порівняй вікно регресії з базою, виправ нову помилку й виріши завдання з новим доказом.",
   "learn.regressions.title": "Відкриті регресії",
   "learn.regressions.open": "{count} відкритих",
-  "learn.regressions.fromVerified": "з verified: {count}",
   "learn.regressions.link": "Відфільтрований список завдань"
 }

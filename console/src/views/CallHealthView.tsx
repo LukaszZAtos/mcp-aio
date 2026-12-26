@@ -1318,7 +1318,6 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
             {recs ? __t('toolObs.window', { minutes: formatNumber(recs.windowMinutes) }) : __t('callHealth.loading')}
           </span>
         </div>
-        <p className="text-body text-ink">{__t('learn.subtitle')}</p>
 
         {recsError && (
           <ListState kind="error" message={safeErrorMessage(recsError, __t('learn.loadError'))} onAction={() => void loadRecs()} />
@@ -1402,11 +1401,6 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                         afterP95: formatNumber(rec.effect.after.p95Ms, { maximumFractionDigits: 1 }),
                       })}
                     </div>
-                    {rec.effect.baselineAt && (
-                      <div className="mt-0.5 font-mono text-micro text-muted-ink">
-                        {__t('learn.effect.baseline', { at: formatTimestamp(rec.effect.baselineAt) })}
-                      </div>
-                    )}
                   </td>
                   <td className="px-2 py-1.5 text-ink">{recAction(rec)}</td>
                 </tr>
@@ -1498,15 +1492,11 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
 
         <div className="space-y-2 border-t border-line pt-3">
           <h4 className="font-mono text-micro uppercase tracking-wide text-ph">{__t('learn.tasks.title')}</h4>
-          <p className="text-micro text-muted-ink">{__t('learn.tasks.subtitle')}</p>
           <div className="flex flex-wrap items-center justify-between gap-2 border border-line bg-raised px-2 py-1.5 text-micro">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono uppercase text-ph">{__t('learn.regressions.title')}</span>
               <span className="font-mono text-ink">
                 {__t('learn.regressions.open', { count: formatNumber(tasks?.regressionSummary.open ?? 0) })}
-              </span>
-              <span className="font-mono text-ink">
-                {__t('learn.regressions.fromVerified', { count: formatNumber(tasks?.regressionSummary.verified ?? 0) })}
               </span>
             </div>
             <a href="/api/observability/tasks?status=open&regressed=1" className="font-mono text-ph underline">

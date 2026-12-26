@@ -82,10 +82,12 @@ so the real-browser script is executed by CI and not locally.
 - Tests: `console/tests/trace-anomaly.test.ts` and
   `console/tests/console-views.test.ts` cover the rules, guards, rendering,
   HTTP formats and validation.
-- Call health stays inside its unchanged chunk budget (53/53 pass): the
-  effectiveness panel moved to its own lazy chunk, and two cosmetic labels (the
-  feedback subtitle and the trend-verdict tooltip) were removed from the view
-  to pay for the raw-task passthrough and lazy wrapper.
+- Call health stays inside its unchanged chunk budget (53/53 pass locally and in
+  CI): the effectiveness panel moved to its own lazy chunk, and cosmetic
+  labels (the page/task/feedback subtitles, the rec-effect baseline timestamp,
+  the regression from-verified count and the trend-verdict tooltip) were
+  removed from the view to pay for the raw-task passthrough and lazy wrapper;
+  their now-unused i18n keys were deleted from the base and language parts.
 
 ## 5. Real-browser E2E for Call health in six languages
 

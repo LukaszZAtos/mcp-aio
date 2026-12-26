@@ -9605,11 +9605,6 @@
     "en": "Data-driven recommendations"
   },
   {
-    "key": "learn.subtitle",
-    "pl": "Rekomendacje wyliczone z read modelu R519: b\u0142\u0119dy, regresja p95, du\u017cy schemat przy ma\u0142ym u\u017cyciu, narz\u0119dzia nieu\u017cywane i grupy z b\u0142\u0119dami walidacji. \u0179r\u00f3d\u0142a feedbacku s\u0105 oddzielone od metryk TraceStore.",
-    "en": "Recommendations derived from the R519 read model: errors, P95 regression, large schema at low usage, unused tools and groups with validation errors. Feedback sources are kept separate from TraceStore metrics."
-  },
-  {
     "key": "learn.loading",
     "pl": "\u0141adowanie rekomendacji\u2026",
     "en": "Loading recommendations\u2026"
@@ -9745,11 +9740,6 @@
     "en": "Feedback sources"
   },
   {
-    "key": "learn.feedback.subtitle",
-    "pl": "Raporty zwrotne z zewn\u0105trz (POST /api/observability/feedback). Jako\u015b\u0107 liczona z wywo\u0142a\u0144 w raportach; \u017ar\u00f3d\u0142a s\u0105 rozdzielone per w\u0142a\u015bciciel.",
-    "en": "External feedback reports (POST /api/observability/feedback). Quality comes from the calls in the reports; sources are isolated per owner."
-  },
-  {
     "key": "learn.feedback.empty",
     "pl": "Brak raport\u00f3w feedbacku dla tego widoku.",
     "en": "No feedback reports for this view."
@@ -9860,19 +9850,9 @@
     "en": "Errors {beforeErrors}\u2192{afterErrors} \u00b7 calls {beforeCalls}\u2192{afterCalls} \u00b7 p95 {beforeP95}\u2192{afterP95} ms"
   },
   {
-    "key": "learn.effect.baseline",
-    "pl": "Pierwsze wykrycie: {at}",
-    "en": "First detected: {at}"
-  },
-  {
     "key": "learn.tasks.title",
     "pl": "Zadania z rekomendacji",
     "en": "Recommendation tasks"
-  },
-  {
-    "key": "learn.tasks.subtitle",
-    "pl": "Zadania tworzone przez akceptacj\u0119 rekomendacji. Status resolved wymaga dowodu wdro\u017cenia: commita, SHA lub opisu.",
-    "en": "Tasks created by accepting a recommendation. The resolved status needs implementation evidence: a commit, SHA or description."
   },
   {
     "key": "learn.tasks.loadError",
@@ -9955,11 +9935,6 @@
     "en": "regressed"
   },
   {
-    "key": "learn.trend.verdict",
-    "pl": "Werdykt trendu",
-    "en": "Trend verdict"
-  },
-  {
     "key": "learn.tasks.status.verified",
     "pl": "potwierdzone",
     "en": "verified"
@@ -10018,11 +9993,6 @@
     "key": "learn.regressions.open",
     "pl": "{count} otwartych",
     "en": "{count} open"
-  },
-  {
-    "key": "learn.regressions.fromVerified",
-    "pl": "z verified: {count}",
-    "en": "from verified: {count}"
   },
   {
     "key": "learn.regressions.link",
