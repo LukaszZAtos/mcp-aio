@@ -74,7 +74,9 @@ sources and quality from `POST /api/observability/feedback`; see
 [tool-recommendations.md](tool-recommendations.md) for its format and for
 `GET /api/observability/recommendations`, R522 effects and tasks, R523
 `taskTrends` in `/api/observability/tools` and `/api/observability/recommendations`
-(post-evidence `1x`/`2x`/`4x` trend and automatic `REGRESSED` reopen), and
+(post-evidence `1x`/`2x`/`4x` trend and automatic `REGRESSED` reopen), R524
+`regressionSummary` (open regressions, from verified, oldest, worst) and the
+`open_regressions` recommendation, and
 `GET /api/observability/export`.
 
 ## Console panel

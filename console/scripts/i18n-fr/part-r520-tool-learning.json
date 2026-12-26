@@ -70,5 +70,18 @@
   "learn.tasks.col.trend": "Tendance",
   "learn.trend.noData": "Aucune donnée de tendance",
   "learn.trend.regressed": "régression",
-  "learn.trend.verdict": "Verdict de tendance"
+  "learn.trend.verdict": "Verdict de tendance",
+  "learn.tasks.status.verified": "vérifiée",
+  "learn.trend.verified": "vérifiée, erreurs -{pct}%",
+  "learn.kind.open_regressions": "régressions ouvertes",
+  "learn.reason.open_regressions": "{subject} : tâche rouverte en open après la fenêtre {windowLabel} ({windowStatus}) avec {errors}/{calls} erreurs.",
+  "learn.action.open_regressions": "Ouvre le lien de mesure pour {taskId}, compare la fenêtre de régression à la base, corrige la nouvelle erreur et résous la tâche avec une nouvelle preuve.",
+  "learn.regressions.title": "Régressions ouvertes",
+  "learn.regressions.open": "{count} ouvertes",
+  "learn.regressions.fromVerified": "depuis verified : {count}",
+  "learn.regressions.oldest": "Plus ancienne : {subject}",
+  "learn.regressions.worst": "Pire : {subject} ({rate}%)",
+  "learn.regressions.link": "Liste des tâches filtrée",
+  "learn.regressions.verifiedLink": "Tâches vérifiées",
+  "learn.regressions.clear": "Effacer le filtre"
 }

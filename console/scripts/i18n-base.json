@@ -9958,5 +9958,70 @@
     "key": "learn.trend.verdict",
     "pl": "Werdykt trendu",
     "en": "Trend verdict"
+  },
+  {
+    "key": "learn.tasks.status.verified",
+    "pl": "potwierdzone",
+    "en": "verified"
+  },
+  {
+    "key": "learn.trend.verified",
+    "pl": "potwierdzone, b\u0142\u0119dy -{pct}%",
+    "en": "verified, errors -{pct}%"
+  },
+  {
+    "key": "learn.kind.open_regressions",
+    "pl": "otwarte regresje",
+    "en": "open regressions"
+  },
+  {
+    "key": "learn.reason.open_regressions",
+    "pl": "{subject}: zadanie wr\u00f3ci\u0142o do open po oknie {windowLabel} ({windowStatus}) z b\u0142\u0119dami {errors}/{calls}.",
+    "en": "{subject}: task reopened to open after the {windowLabel} window ({windowStatus}) with {errors}/{calls} errors."
+  },
+  {
+    "key": "learn.action.open_regressions",
+    "pl": "Otw\u00f3rz link pomiaru dla {taskId}, por\u00f3wnaj okno regresji z baseline i napraw nowy b\u0142\u0105d, potem rozwi\u0105\u017c zadanie z nowym dowodem.",
+    "en": "Open the measurement link for {taskId}, compare the regression window with the baseline, fix the new error, and resolve the task with fresh evidence."
+  },
+  {
+    "key": "learn.regressions.title",
+    "pl": "Otwarte regresje",
+    "en": "Open regressions"
+  },
+  {
+    "key": "learn.regressions.open",
+    "pl": "{count} otwartych",
+    "en": "{count} open"
+  },
+  {
+    "key": "learn.regressions.fromVerified",
+    "pl": "z verified: {count}",
+    "en": "from verified: {count}"
+  },
+  {
+    "key": "learn.regressions.oldest",
+    "pl": "Najstarsza: {subject}",
+    "en": "Oldest: {subject}"
+  },
+  {
+    "key": "learn.regressions.worst",
+    "pl": "Najgorsza: {subject} ({rate}%)",
+    "en": "Worst: {subject} ({rate}%)"
+  },
+  {
+    "key": "learn.regressions.link",
+    "pl": "Filtrowana lista zada\u0144",
+    "en": "Filtered task list"
+  },
+  {
+    "key": "learn.regressions.verifiedLink",
+    "pl": "Potwierdzone zadania",
+    "en": "Verified tasks"
+  },
+  {
+    "key": "learn.regressions.clear",
+    "pl": "Wyczy\u015b\u0107 filtr",
+    "en": "Clear filter"
   }
 ]

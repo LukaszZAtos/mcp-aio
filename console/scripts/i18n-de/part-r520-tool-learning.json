@@ -70,5 +70,18 @@
   "learn.tasks.col.trend": "Verlauf",
   "learn.trend.noData": "Keine Trenddaten",
   "learn.trend.regressed": "Regression",
-  "learn.trend.verdict": "Trend-Urteil"
+  "learn.trend.verdict": "Trend-Urteil",
+  "learn.tasks.status.verified": "bestätigt",
+  "learn.trend.verified": "bestätigt, Fehler -{pct}%",
+  "learn.kind.open_regressions": "offene Regressionen",
+  "learn.reason.open_regressions": "{subject}: Aufgabe nach dem Fenster {windowLabel} ({windowStatus}) wieder open mit {errors}/{calls} Fehlern.",
+  "learn.action.open_regressions": "Öffne den Messlink für {taskId}, vergleiche das Regressionsfenster mit der Baseline, behebe den neuen Fehler und löse die Aufgabe mit neuem Nachweis.",
+  "learn.regressions.title": "Offene Regressionen",
+  "learn.regressions.open": "{count} offen",
+  "learn.regressions.fromVerified": "aus verified: {count}",
+  "learn.regressions.oldest": "Älteste: {subject}",
+  "learn.regressions.worst": "Schlimmste: {subject} ({rate}%)",
+  "learn.regressions.link": "Gefilterte Aufgabenliste",
+  "learn.regressions.verifiedLink": "Bestätigte Aufgaben",
+  "learn.regressions.clear": "Filter löschen"
 }

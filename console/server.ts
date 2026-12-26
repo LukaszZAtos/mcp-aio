@@ -114,6 +114,7 @@ import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-ef
 import {
   buildTaskRegression,
   buildTaskTrend,
+  buildTaskVerification,
   type TaskTrend,
 } from './agent-env-mcp-server/src/lib/task-trend.js'
 import {
@@ -7314,14 +7315,23 @@ export async function createMcpAioApp(
     reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
     nowMs: number,
   ): Promise<ObservabilityTask[]> {
-    const resolved = tasks.filter((task) => task.status === 'resolved' && task.evidence && task.resolvedAt)
-    if (resolved.length === 0) return [...tasks]
+    const observed = tasks.filter(
+      (task) => (task.status === 'resolved' || task.status === 'verified') && task.evidence && task.resolvedAt,
+    )
+    if (observed.length === 0) return [...tasks]
     let changed = false
-    for (const task of resolved) {
+    for (const task of observed) {
       const trend = buildTaskTrend(task, events, reports, { nowMs })
       const regression = buildTaskRegression(task, trend, nowMs)
-      if (!regression) continue
-      const result = await stores.observabilityTasks.reopenResolved(task.id, regression, nowMs)
+      if (regression) {
+        const result = await stores.observabilityTasks.reopenResolved(task.id, regression, nowMs)
+        if (result.ok) changed = true
+        continue
+      }
+      if (task.status !== 'resolved') continue
+      const verification = buildTaskVerification(task, trend, nowMs)
+      if (!verification) continue
+      const result = await stores.observabilityTasks.verifyResolved(task.id, verification, nowMs)
       if (result.ok) changed = true
     }
     return changed ? await stores.observabilityTasks.list(access) : [...tasks]
@@ -7368,6 +7378,10 @@ export async function createMcpAioApp(
         status: task.status,
         regressed: task.regressed,
         regressionCount: task.regressionCount,
+        regressedFrom: task.regressedFrom,
+        verified: task.verified,
+        verifiedAt: task.verifiedAt,
+        lastVerification: task.lastVerification,
         evidenceAt: task.evidence?.recordedAt ?? task.resolvedAt,
         trend,
       })
@@ -7394,10 +7408,96 @@ export async function createMcpAioApp(
   }
 
   function taskSummaryRows(tasks: readonly ObservabilityTask[]): Array<{ status: string; count: number }> {
-    return ['open', 'accepted', 'resolved', 'dismissed'].map((status) => ({
+    return ['open', 'accepted', 'resolved', 'verified', 'dismissed'].map((status) => ({
       status,
       count: tasks.filter((task) => task.status === status).length,
     }))
+  }
+
+  function taskVerifiedRows(tasks: readonly ObservabilityTask[]): Array<Record<string, unknown>> {
+    const rows: Array<Record<string, unknown>> = []
+    for (const task of tasks) {
+      if (!task.verified && task.status !== 'verified') continue
+      const verification = task.lastVerification
+      rows.push({
+        taskId: task.id,
+        recommendationId: task.recommendationId,
+        kind: task.kind,
+        subjectType: task.subjectType,
+        subject: task.subject,
+        group: task.group,
+        status: task.status,
+        verified: true,
+        verifiedAt: task.verifiedAt ?? verification?.at ?? null,
+        measurementId: verification?.measurementId ?? task.verifyMeasurementId ?? null,
+        link: verification?.link ?? null,
+        windowLabel: verification?.windowLabel ?? '4x',
+        calls: verification?.calls ?? 0,
+        errors: verification?.errors ?? 0,
+        baselineCalls: verification?.baselineCalls ?? 0,
+        baselineErrors: verification?.baselineErrors ?? 0,
+        baselineErrorRate: verification?.baselineErrorRate ?? 0,
+        errorRate: verification?.errorRate ?? 0,
+        reductionPct: verification?.reductionPct ?? null,
+        verification,
+      })
+    }
+    return rows
+  }
+
+  function taskRegressionSummary(tasks: readonly ObservabilityTask[], nowMs: number): Record<string, unknown> {
+    const openTasks = tasks.filter((task) => task.status === 'open' && task.regressed && task.lastRegression)
+    const rows = openTasks.map((task) => {
+      const regression = task.lastRegression!
+      const calls = regression.calls
+      const errors = regression.errors
+      return {
+        taskId: task.id,
+        recommendationId: task.recommendationId,
+        kind: task.kind,
+        subjectType: task.subjectType,
+        subject: task.subject,
+        group: task.group,
+        status: task.status,
+        regressedAt: task.regressedAt ?? regression.at,
+        fromStatus: regression.fromStatus ?? task.regressedFrom ?? 'resolved',
+        reason: 'REGRESSED' as const,
+        windowLabel: regression.windowLabel,
+        windowStatus: regression.windowStatus,
+        calls,
+        errors,
+        errorRate: calls > 0 ? Math.round((errors / calls) * 1000) / 1000 : 0,
+        originalCount: regression.originalCount,
+        patternErrors: regression.patternErrors,
+        patternRecurrence: regression.patternRecurrence,
+        measurementId: regression.measurementId,
+        link: regression.link,
+        verifiedBefore: (regression.fromStatus ?? task.regressedFrom) === 'verified',
+      }
+    })
+    const oldest = [...rows].sort((a, b) => {
+      const aMs = Date.parse(a.regressedAt)
+      const bMs = Date.parse(b.regressedAt)
+      return (Number.isFinite(aMs) ? aMs : 0) - (Number.isFinite(bMs) ? bMs : 0) || a.taskId.localeCompare(b.taskId)
+    })[0] ?? null
+    const worst = [...rows].sort((a, b) =>
+      b.errorRate - a.errorRate ||
+      b.errors - a.errors ||
+      Number(b.patternRecurrence) - Number(a.patternRecurrence) ||
+      b.calls - a.calls ||
+      a.taskId.localeCompare(b.taskId),
+    )[0] ?? null
+    const fromVerified = rows.filter((row) => row.verifiedBefore).length
+    return {
+      open: rows.length,
+      verified: fromVerified,
+      fromVerified,
+      fromResolved: rows.length - fromVerified,
+      verifiedTasks: tasks.filter((task) => task.verified).length,
+      oldest,
+      worst,
+      generatedAt: new Date(nowMs).toISOString(),
+    }
   }
 
   function collectObservabilityRows(
@@ -7436,6 +7536,7 @@ export async function createMcpAioApp(
       afterMinutes?: number
       name?: string | null
       group?: string | null
+      tasks?: readonly ObservabilityTask[]
     },
   ): ReturnType<typeof buildToolRecommendations>['recommendations'] {
     const catalog = getToolSchemaCatalog()
@@ -7459,7 +7560,12 @@ export async function createMcpAioApp(
     id: string,
     events: Awaited<ReturnType<typeof stores.traces.read>>,
     reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
-    options: { windowMinutes?: number; afterMinutes?: number; nowMs?: number } = {},
+    options: {
+      windowMinutes?: number
+      afterMinutes?: number
+      nowMs?: number
+      tasks?: readonly ObservabilityTask[]
+    } = {},
   ): ReturnType<typeof buildToolRecommendations>['recommendations'][number] | null {
     const catalog = getToolSchemaCatalog()
     let offset = 0
@@ -7629,7 +7735,13 @@ export async function createMcpAioApp(
         afterMinutes,
       })
       const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
-      sendRedactedJson(res, 200, { ok: true, ...report, feedback, taskTrends: taskTrendRows(accessibleTasks, trendByTask) })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...report,
+        feedback,
+        taskTrends: taskTrendRows(accessibleTasks, trendByTask),
+        regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
+      })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -7643,7 +7755,10 @@ export async function createMcpAioApp(
       const events = await stores.traces.read({ limit: 5000, access })
       const reports = await stores.observabilityFeedback.list(access)
       const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
+      const nowMs = Date.now()
+      const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
       const report = buildToolRecommendations(events, getToolSchemaCatalog(), {
+        nowMs,
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
         afterMinutes,
         name: typeof req.query.name === 'string' ? req.query.name : null,
@@ -7652,15 +7767,20 @@ export async function createMcpAioApp(
         limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
         reports,
+        tasks: accessibleTasks,
       })
-      const nowMs = Date.parse(report.generatedAt)
       const feedback = buildFeedbackReadModel(reports, events, {
         nowMs,
         windowMinutes: report.window.minutes,
         afterMinutes,
       })
-      const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
-      sendRedactedJson(res, 200, { ok: true, ...report, feedback, taskTrends: taskTrendRows(accessibleTasks, trendByTask) })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...report,
+        feedback,
+        taskTrends: taskTrendRows(accessibleTasks, trendByTask),
+        regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
+      })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -7757,12 +7877,16 @@ export async function createMcpAioApp(
       const access = ownerAccessFor(req)
       const nowMs = Date.now()
       const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : ''
-      const statusFilter = ['open', 'accepted', 'resolved', 'dismissed'].includes(rawStatus) ? rawStatus : null
+      const statusFilter = ['open', 'accepted', 'resolved', 'verified', 'dismissed'].includes(rawStatus) ? rawStatus : null
       const rawRegressed = typeof req.query.regressed === 'string' ? req.query.regressed.trim().toLowerCase() : ''
       let regressedFilter: boolean | null = null
       if (rawRegressed === '1' || rawRegressed === 'true') regressedFilter = true
       else if (rawRegressed === '0' || rawRegressed === 'false') regressedFilter = false
-      if ((rawStatus && !statusFilter) || (rawRegressed && regressedFilter === null)) {
+      const rawVerified = typeof req.query.verified === 'string' ? req.query.verified.trim().toLowerCase() : ''
+      let verifiedFilter: boolean | null = null
+      if (rawVerified === '1' || rawVerified === 'true') verifiedFilter = true
+      else if (rawVerified === '0' || rawVerified === 'false') verifiedFilter = false
+      if ((rawStatus && !statusFilter) || (rawRegressed && regressedFilter === null) || (rawVerified && verifiedFilter === null)) {
         sendRedactedJson(res, 400, { ok: false, code: 'TASK_FILTER_INVALID', error: 'TASK_FILTER_INVALID' })
         return
       }
@@ -7770,6 +7894,7 @@ export async function createMcpAioApp(
       const filtered = allTasks.filter((task) => {
         if (statusFilter && task.status !== statusFilter) return false
         if (regressedFilter !== null && task.regressed !== regressedFilter) return false
+        if (verifiedFilter !== null && task.verified !== verifiedFilter) return false
         return true
       })
       const parsedLimit = Number.parseInt(String(req.query.limit ?? '25'), 10)
@@ -7778,12 +7903,12 @@ export async function createMcpAioApp(
       const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
       const paged = filtered.slice(offset, offset + limit)
       const nextOffset = offset + paged.length < filtered.length ? offset + paged.length : null
-      const byStatus = Object.fromEntries(['open', 'accepted', 'resolved', 'dismissed'].map((status) => [status, 0])) as Record<string, number>
+      const byStatus = Object.fromEntries(['open', 'accepted', 'resolved', 'verified', 'dismissed'].map((status) => [status, 0])) as Record<string, number>
       for (const task of allTasks) byStatus[task.status] = (byStatus[task.status] ?? 0) + 1
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: new Date(nowMs).toISOString(),
-        filters: { status: statusFilter, regressed: regressedFilter },
+        filters: { status: statusFilter, regressed: regressedFilter, verified: verifiedFilter },
         paging: {
           limit,
           offset,
@@ -7796,7 +7921,9 @@ export async function createMcpAioApp(
           total: allTasks.length,
           ...byStatus,
           regressed: allTasks.filter((task) => task.regressed).length,
+          verifiedTasks: allTasks.filter((task) => task.verified).length,
         },
+        regressionSummary: taskRegressionSummary(allTasks, nowMs),
         tasks: paged.map((task) => ({
           ...withTaskAge(task, nowMs),
           trend: trendByTask.get(task.id) ?? null,
@@ -7845,7 +7972,11 @@ export async function createMcpAioApp(
       const id = String(req.params.id ?? '')
       const events = await stores.traces.read({ limit: 5000, access })
       const reports = await stores.observabilityFeedback.list(access)
+      const nowMs = Date.now()
+      const { tasks } = await listTasksWithTrends(access, nowMs, { events, reports })
       const recommendation = findRecommendationById(id, events, reports, {
+        nowMs,
+        tasks,
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
         afterMinutes: parseAfterMinutes(req.query.afterMinutes),
       })
@@ -7903,7 +8034,11 @@ export async function createMcpAioApp(
       const id = String(req.params.id ?? '')
       const events = await stores.traces.read({ limit: 5000, access })
       const reports = await stores.observabilityFeedback.list(access)
+      const nowMs = Date.now()
+      const { tasks } = await listTasksWithTrends(access, nowMs, { events, reports })
       const recommendation = findRecommendationById(id, events, reports, {
+        nowMs,
+        tasks,
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
         afterMinutes: parseAfterMinutes(req.query.afterMinutes),
       })
@@ -7989,6 +8124,10 @@ export async function createMcpAioApp(
           })
         : null
       const feedback = feedbackRequested ? feedbackDetails : null
+      const tasksWithTrends = exportsEnabled
+        ? await listTasksWithTrends(access, exportNowMs, { events, reports })
+        : { tasks: [] as ObservabilityTask[], trendByTask: new Map<string, TaskTrend | null>() }
+      const allTasks = tasksWithTrends.tasks
       const allRecommendations = exportsEnabled
         ? collectRecommendationsForExport(events, reports, {
             nowMs: exportNowMs,
@@ -7996,17 +8135,16 @@ export async function createMcpAioApp(
             afterMinutes,
             name: typeof req.query.name === 'string' ? req.query.name : null,
             group: typeof req.query.group === 'string' ? req.query.group : null,
+            tasks: allTasks,
           })
         : []
       const effects = exportsEnabled
         ? buildEffectsExport(allRecommendations, feedbackDetails, paged, exported.window.minutes, exported.effectWindow.afterMinutes)
         : null
-      const tasksWithTrends = tasksRequested
-        ? await listTasksWithTrends(access, exportNowMs, { events, reports })
-        : { tasks: [] as ObservabilityTask[], trendByTask: new Map<string, TaskTrend | null>() }
-      const allTasks = tasksWithTrends.tasks
       const taskSummary = taskSummaryRows(allTasks)
       const regressions = tasksRequested ? taskRegressionRows(allTasks) : []
+      const verifiedRows = tasksRequested ? taskVerifiedRows(allTasks) : []
+      const regressionSummary = taskRegressionSummary(allTasks, exportNowMs)
       if (formatRaw === 'csv') {
         const csvExtras: ToolObservabilityCsvFeedback = {}
         if (feedback) {
@@ -8030,6 +8168,7 @@ export async function createMcpAioApp(
             evidenceCommit: task.evidence?.commit ?? '',
             evidenceSha: task.evidence?.sha ?? '',
             evidenceDescription: task.evidence?.description ?? '',
+            verified: task.verified,
           }))
           csvExtras.regressions = regressions.map((row) => ({
             taskId: String(row.taskId ?? ''),
@@ -8047,6 +8186,38 @@ export async function createMcpAioApp(
             patternRecurrence: row.patternRecurrence === true,
             link: String(row.link ?? ''),
             detail: String(row.detail ?? ''),
+            fromStatus: String(row.fromStatus ?? ''),
+          }))
+          const summary = regressionSummary as Record<string, any>
+          const oldest = summary.oldest as Record<string, any> | null
+          const worst = summary.worst as Record<string, any> | null
+          csvExtras.regressionSummary = {
+            open: typeof summary.open === 'number' ? summary.open : 0,
+            verified: typeof summary.verified === 'number' ? summary.verified : 0,
+            fromResolved: typeof summary.fromResolved === 'number' ? summary.fromResolved : 0,
+            oldestTaskId: String(oldest?.taskId ?? ''),
+            oldestSubject: String(oldest?.subject ?? ''),
+            oldestAt: String(oldest?.regressedAt ?? ''),
+            worstTaskId: String(worst?.taskId ?? ''),
+            worstSubject: String(worst?.subject ?? ''),
+            worstErrorRate: typeof worst?.errorRate === 'number' ? worst.errorRate : 0,
+            worstErrors: typeof worst?.errors === 'number' ? worst.errors : 0,
+            worstCalls: typeof worst?.calls === 'number' ? worst.calls : 0,
+          }
+          csvExtras.verified = verifiedRows.map((row) => ({
+            taskId: String(row.taskId ?? ''),
+            recommendationId: String(row.recommendationId ?? ''),
+            subject: String(row.subject ?? ''),
+            kind: String(row.kind ?? ''),
+            verifiedAt: String(row.verifiedAt ?? ''),
+            measurementId: String(row.measurementId ?? ''),
+            link: String(row.link ?? ''),
+            windowLabel: String(row.windowLabel ?? '4x'),
+            calls: typeof row.calls === 'number' ? row.calls : 0,
+            errors: typeof row.errors === 'number' ? row.errors : 0,
+            baselineCalls: typeof row.baselineCalls === 'number' ? row.baselineCalls : 0,
+            baselineErrors: typeof row.baselineErrors === 'number' ? row.baselineErrors : 0,
+            reductionPct: typeof row.reductionPct === 'number' ? row.reductionPct : 0,
           }))
         }
         res.status(200)
@@ -8071,6 +8242,9 @@ export async function createMcpAioApp(
         payload.taskSummary = taskSummary
         payload.regressions = regressions
         payload.taskTrends = taskTrendRows(allTasks, tasksWithTrends.trendByTask)
+        payload.verified = verifiedRows
+        payload.verifiedCount = verifiedRows.length
+        payload.regressionSummary = regressionSummary
       }
       sendRedactedJson(res, 200, payload)
     } catch (error) {

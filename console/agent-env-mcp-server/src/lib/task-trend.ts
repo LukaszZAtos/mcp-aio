@@ -10,7 +10,7 @@
  * when any window is WORSE against that baseline or when the original error
  * pattern returns with at least its original error count.
  */
-import type { ObservabilityTask, TaskRegressionInput } from '../store/observability-tasks.js'
+import type { ObservabilityTask, TaskRegressionInput, TaskVerificationInput } from '../store/observability-tasks.js'
 import type { ObservabilityFeedbackReport } from '../store/observability-feedback.js'
 import type { TraceEvent } from '../store/traces.js'
 import {
@@ -37,6 +37,10 @@ export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
   patternRecurrence: boolean
   regressionDetected: boolean
   regressionWindow: TaskTrendWindow | null
+  errorReductionPct: number | null
+  verificationEligible: boolean
+  verificationWindow: TaskTrendWindow | null
+  verificationLink: string | null
 }
 
 function numberValue(value: number | string | null | undefined): number | null {
@@ -161,6 +165,24 @@ export function buildTaskTrend(
   })
   const regressionWindows = windows.filter((window) => window.status === 'WORSE' || window.recurrence)
   const regressionWindow = regressionWindows.length > 0 ? regressionWindows[regressionWindows.length - 1]! : null
+  const window2x = windows.find((window) => window.label === '2x') ?? null
+  const window4x = windows.find((window) => window.label === '4x') ?? null
+  const baselineErrors = base.baseline.errors
+  const errorReductionPct =
+    window4x && baselineErrors > 0
+      ? Math.round(((baselineErrors - window4x.errors) / baselineErrors) * 1000) / 10
+      : null
+  const verificationEligible = Boolean(
+    window4x &&
+      window4x.status === 'IMPROVED' &&
+      window2x &&
+      window2x.status !== 'WORSE' &&
+      baselineErrors > 0 &&
+      window4x.errors * 2 <= baselineErrors,
+  )
+  const verificationLink = window4x
+    ? `/api/observability/tasks/${encodeURIComponent(task.id)}/trend?measurement=${encodeURIComponent(window4x.measurementId)}`
+    : null
   return {
     ...base,
     status: base.verdict,
@@ -169,6 +191,10 @@ export function buildTaskTrend(
     patternRecurrence: windows.some((window) => window.recurrence),
     regressionDetected: regressionWindow !== null,
     regressionWindow,
+    errorReductionPct,
+    verificationEligible,
+    verificationWindow: verificationEligible ? window4x : null,
+    verificationLink,
   }
 }
 
@@ -177,7 +203,7 @@ export function buildTaskRegression(
   trend: TaskTrend | null,
   nowMs: number = Date.now(),
 ): TaskRegressionInput | null {
-  if (!trend || task.status !== 'resolved' || !trend.regressionWindow) return null
+  if (!trend || (task.status !== 'resolved' && task.status !== 'verified') || !trend.regressionWindow) return null
   const offending = trend.regressionWindow
   const measurementId = offending.measurementId
   const link = `/api/observability/tasks/${encodeURIComponent(task.id)}/trend?measurement=${encodeURIComponent(measurementId)}`
@@ -195,6 +221,35 @@ export function buildTaskRegression(
     originalCount: trend.originalPatternCount,
     patternErrors: offending.patternErrors,
     patternRecurrence: offending.recurrence,
+    detail,
+  }
+}
+
+export function buildTaskVerification(
+  task: ObservabilityTask,
+  trend: TaskTrend | null,
+  nowMs: number = Date.now(),
+): TaskVerificationInput | null {
+  if (!trend || task.status !== 'resolved' || !trend.verificationEligible || trend.regressionDetected || !trend.verificationWindow) {
+    return null
+  }
+  const window4x = trend.verificationWindow
+  const link = `/api/observability/tasks/${encodeURIComponent(task.id)}/trend?measurement=${encodeURIComponent(window4x.measurementId)}`
+  const baseline = trend.baseline
+  const reductionPct = trend.errorReductionPct ?? 0
+  const detail = `4x window is IMPROVED with ${window4x.errors}/${window4x.calls} errors (${Math.round(window4x.errorRate * 1000) / 10}%) against baseline ${baseline.errors}/${baseline.calls} (${Math.round(baseline.errorRate * 1000) / 10}%), error count down ${reductionPct}%; 2x window is ${trend.windows.find((window) => window.label === '2x')?.status ?? 'INSUFFICIENT_DATA'}. Measurement: ${link}`
+  return {
+    measurementId: window4x.measurementId,
+    link,
+    windowLabel: '4x',
+    windowStatus: window4x.status,
+    calls: window4x.calls,
+    errors: window4x.errors,
+    baselineCalls: baseline.calls,
+    baselineErrors: baseline.errors,
+    baselineErrorRate: baseline.errorRate,
+    errorRate: window4x.errorRate,
+    reductionPct,
     detail,
   }
 }

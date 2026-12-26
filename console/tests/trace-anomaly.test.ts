@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { EFFECT_STATUSES, measureEffect } from '../agent-env-mcp-server/src/lib/observability-effect.js'
-import { buildTaskRegression, buildTaskTrend } from '../agent-env-mcp-server/src/lib/task-trend.js'
+import { buildTaskRegression, buildTaskTrend, buildTaskVerification } from '../agent-env-mcp-server/src/lib/task-trend.js'
 import {
   ObservabilityTaskStore,
   validateTaskEvidence,
@@ -675,7 +675,12 @@ const r523Task = (overrides: Partial<ObservabilityTask>): ObservabilityTask => (
   reopenedAt: null,
   reopenReason: null,
   reopenMeasurementId: null,
+  regressedFrom: null,
   lastRegression: null,
+  verified: false,
+  verifiedAt: null,
+  verifyMeasurementId: null,
+  lastVerification: null,
   ...overrides,
 })
 const r523ImprovedEvents: TraceEvent[] = [
@@ -837,4 +842,172 @@ assert.ok(r523Csv.includes('[regressions]'))
 assert.ok(r523Csv.includes('REGRESSED'))
 assert.equal(r523Csv.includes('[feedback_sources]'), false)
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions)')
+// R524: automatic verification (4x IMPROVED, 2x not WORSE, errors at least halved) and verified -> open regressions.
+const r524VerifyEvents: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 50 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 49 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 48 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 47 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 46 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 45 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 40 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 41 * effectMinute), tool: 'r524_good', status: 'ok' }),
+]
+const r524VerifyTask = r523Task({ subject: 'r524_good', recommendationId: 'high_error_rate:r524_good' })
+const r524VerifyTrend = buildTaskTrend(r524VerifyTask, r524VerifyEvents, [], { nowMs: r523Now })!
+assert.equal(r524VerifyTrend.windows.find((window) => window.label === '2x')!.status, 'INSUFFICIENT_DATA')
+assert.equal(r524VerifyTrend.windows.find((window) => window.label === '4x')!.status, 'IMPROVED')
+assert.equal(r524VerifyTrend.errorReductionPct, 100)
+assert.equal(r524VerifyTrend.verificationEligible, true)
+assert.equal(r524VerifyTrend.verificationWindow?.label, '4x')
+const r524Verification = buildTaskVerification(r524VerifyTask, r524VerifyTrend, r523Now)
+assert.ok(r524Verification)
+assert.equal(r524Verification.windowLabel, '4x')
+assert.equal(r524Verification.baselineErrors, 4)
+assert.equal(r524Verification.errors, 0)
+assert.equal(r524Verification.reductionPct, 100)
+assert.ok(r524Verification.link.includes('/api/observability/tasks/otk_r523/trend?measurement='))
+assert.ok(r524Verification.detail.includes(encodeURIComponent(r524VerifyTrend.windows.find((window) => window.label === '4x')!.measurementId)))
+
+// 2x WORSE blocks verification even when 4x is IMPROVED and errors fell by half.
+const r524Worse2xEvents: TraceEvent[] = [
+  ...r524VerifyEvents,
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 20 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 21 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 22 * effectMinute), tool: 'r524_good', status: 'error' }),
+]
+const r524Worse2xTrend = buildTaskTrend(r524VerifyTask, r524Worse2xEvents, [], { nowMs: r523Now })!
+assert.equal(r524Worse2xTrend.windows.find((window) => window.label === '2x')!.status, 'WORSE')
+assert.equal(r524Worse2xTrend.windows.find((window) => window.label === '4x')!.status, 'IMPROVED')
+assert.equal(r524Worse2xTrend.verificationEligible, false)
+assert.equal(buildTaskVerification(r524VerifyTask, r524Worse2xTrend, r523Now), null)
+
+// 4x IMPROVED with fewer errors but less than half of the baseline errors is not verified.
+const r524HalfEvents: TraceEvent[] = [
+  ...r524VerifyEvents.slice(0, 6),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 40 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 41 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 42 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 43 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 44 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 45 * effectMinute), tool: 'r524_good', status: 'ok' }),
+]
+const r524HalfTrend = buildTaskTrend(r524VerifyTask, r524HalfEvents, [], { nowMs: r523Now })!
+assert.equal(r524HalfTrend.windows.find((window) => window.label === '4x')!.status, 'IMPROVED')
+assert.equal(r524HalfTrend.verificationEligible, false)
+assert.equal(buildTaskVerification(r524VerifyTask, r524HalfTrend, r523Now), null)
+
+const r524VerifyDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r524-tasks-'))
+try {
+  const verifyStore = new ObservabilityTaskStore(join(r524VerifyDir, 'observability-tasks.json'))
+  await verifyStore.init()
+  const acceptedVerify = await verifyStore.accept({
+    recommendationId: 'high_error_rate:r524_good',
+    kind: 'high_error_rate',
+    severity: 'high',
+    subjectType: 'tool',
+    subject: 'r524_good',
+    group: 'other',
+    reason: 'verification test',
+    numbers: { errors: 4, calls: 6 },
+    action: 'Fix it',
+    windowMinutes: 60,
+    afterMinutes: 10,
+  }, null, r523Evidence - 10 * effectMinute)
+  const resolvedVerify = await verifyStore.resolve(
+    'high_error_rate:r524_good',
+    { operator: true },
+    { commit: 'r524abc', recordedAt: new Date(r523Evidence).toISOString() },
+    r523Evidence,
+  )
+  assert.equal(resolvedVerify.ok, true)
+  assert.ok(r524Verification)
+  const verified = await verifyStore.verifyResolved(acceptedVerify.id, r524Verification!, r523Now)
+  assert.equal(verified.ok, true)
+  if (verified.ok) {
+    assert.equal(verified.task.status, 'verified')
+    assert.equal(verified.task.verified, true)
+    assert.equal(typeof verified.task.verifiedAt, 'string')
+    assert.equal(verified.task.verifyMeasurementId, r524Verification!.measurementId)
+    assert.equal(verified.task.lastVerification?.reductionPct, 100)
+    assert.equal(verified.task.lastVerification?.link, r524Verification!.link)
+    const lastHistory = verified.task.history[verified.task.history.length - 1]!
+    assert.equal(lastHistory.action, 'verified')
+    assert.equal(lastHistory.actor, 'system:effect-watch')
+    assert.equal(lastHistory.statusFrom, 'resolved')
+    assert.equal(lastHistory.statusTo, 'verified')
+    assert.equal(lastHistory.measurementId, r524Verification!.measurementId)
+    assert.equal(lastHistory.link, r524Verification!.link)
+    assert.equal(lastHistory.numbers?.errors, 0)
+    assert.equal(lastHistory.numbers?.baselineErrors, 4)
+    assert.equal(typeof lastHistory.at, 'string')
+  }
+  const verifyAgain = await verifyStore.verifyResolved(acceptedVerify.id, r524Verification!, r523Now + 1000)
+  assert.equal(verifyAgain.ok, false)
+  if (!verifyAgain.ok) assert.equal(verifyAgain.code, 'TASK_NOT_ACTIVE')
+  const verifyTrend = buildTaskTrend({ ...acceptedVerify, status: 'verified', evidence: { commit: 'r524abc', recordedAt: new Date(r523Evidence).toISOString() } }, r524VerifyEvents, [], { nowMs: r523Now })!
+  const verifyWorse = buildTaskTrend(
+    { ...acceptedVerify, status: 'verified', evidence: { commit: 'r524abc', recordedAt: new Date(r523Evidence).toISOString() } },
+    r523WorseEvents.map((event) => ({ ...event, tool: 'r524_good' })),
+    [],
+    { nowMs: r523Now },
+  )!
+  assert.equal(verifyTrend.regressionDetected, false)
+  const verifyRegression = buildTaskRegression({ ...acceptedVerify, status: 'verified' }, verifyWorse, r523Now)
+  assert.ok(verifyRegression)
+  const reopenedFromVerified = await verifyStore.reopenResolved(acceptedVerify.id, verifyRegression!, r523Now + 2000)
+  assert.equal(reopenedFromVerified.ok, true)
+  if (reopenedFromVerified.ok) {
+    assert.equal(reopenedFromVerified.task.status, 'open')
+    assert.equal(reopenedFromVerified.task.verified, false)
+    assert.equal(reopenedFromVerified.task.regressedFrom, 'verified')
+    assert.equal(reopenedFromVerified.task.lastRegression?.fromStatus, 'verified')
+    const lastHistory = reopenedFromVerified.task.history[reopenedFromVerified.task.history.length - 1]!
+    assert.equal(lastHistory.action, 'regressed')
+    assert.equal(lastHistory.statusFrom, 'verified')
+    assert.equal(lastHistory.statusTo, 'open')
+    assert.equal(lastHistory.reason, 'REGRESSED')
+    assert.equal(typeof lastHistory.numbers, 'object')
+    assert.equal(typeof lastHistory.link, 'string')
+  }
+  const verifyAfterReopen = await verifyStore.verifyResolved(acceptedVerify.id, r524Verification!, r523Now + 3000)
+  assert.equal(verifyAfterReopen.ok, false)
+} finally {
+  await rm(r524VerifyDir, { recursive: true, force: true })
+}
+
+const r524Csv = buildToolObservabilityCsv(csvReport, {
+  verified: [{
+    taskId: 'otk_r523',
+    recommendationId: 'high_error_rate:r524_good',
+    subject: 'r524_good',
+    kind: 'high_error_rate',
+    verifiedAt: new Date(r523Now).toISOString(),
+    measurementId: 'm_4x',
+    link: '/api/observability/tasks/otk_r523/trend?measurement=m_4x',
+    windowLabel: '4x',
+    calls: 2,
+    errors: 0,
+    baselineCalls: 6,
+    baselineErrors: 4,
+    reductionPct: 100,
+  }],
+  regressionSummary: {
+    open: 1,
+    verified: 1,
+    fromResolved: 0,
+    oldestTaskId: 'otk_r523',
+    oldestSubject: 'r524_good',
+    oldestAt: new Date(r523Now).toISOString(),
+    worstTaskId: 'otk_r523',
+    worstSubject: 'r524_good',
+    worstErrorRate: 0.75,
+    worstErrors: 3,
+    worstCalls: 4,
+  },
+})
+assert.ok(r524Csv.includes('[regression_summary]'))
+assert.ok(r524Csv.includes('[verified]'))
+assert.ok(r524Csv.includes('r524_good'))
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary)')

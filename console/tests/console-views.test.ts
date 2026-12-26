@@ -1147,12 +1147,200 @@ async function main(): Promise<void> {
     const r523ExportCsv = await r523ExportCsvRes.text()
     assert.ok(r523ExportCsv.includes('[regressions]'))
     assert.ok(r523ExportCsv.includes('REGRESSED'))
+
+    // --- R524: automatic verification to verified, regressionSummary, open_regressions and verified export ---
+    const r524Now = Date.now()
+    const r524EvidenceMs = r524Now - 480 * 60_000
+    const r524Message = 'Invalid arguments: required field r524 field is missing'
+    const r524Feedback = await postFeedback(
+      {
+        source: 'osiris-r524',
+        calls: [
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 10 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 9 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 8 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 7 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 6 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 5 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 100 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 99 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 5 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 5 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 5 * 60_000).toISOString(), result: 'error', error: r524Message },
+        ],
+      },
+      token,
+    )
+    assert.equal(r524Feedback.status, 201)
+    const r524Recs = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&afterMinutes=60&kind=feedback_error_pattern&name=r524_good_tool',
+    )
+    assert.equal(r524Recs.recommendations.length, 1)
+    const r524RecId = String(r524Recs.recommendations[0].id)
+    const r524Accept = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(r524RecId)}/accept`,
+      {},
+    )
+    assert.equal(r524Accept.status, 201)
+    const r524TaskAccepted = r524Accept.body.task as AnyRecord
+    const r524Resolve = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(r524RecId)}/resolve`,
+      {
+        evidence: {
+          description: 'R524 verification scenario',
+          recordedAt: new Date(r524EvidenceMs).toISOString(),
+        },
+      },
+    )
+    assert.equal(r524Resolve.status, 200)
+    const r524ResolvedTask = r524Resolve.body.task as AnyRecord
+    assert.equal(r524ResolvedTask.status, 'resolved')
+    assert.equal(r524ResolvedTask.verified, false)
+    const r524BadVerified = await taskRequest('GET', '/api/observability/tasks?verified=maybe')
+    assert.equal(r524BadVerified.status, 400)
+    assert.equal(r524BadVerified.body.code, 'TASK_FILTER_INVALID')
+    const r524VerifiedList = await taskRequest('GET', '/api/observability/tasks?verified=1&limit=100')
+    assert.equal(r524VerifiedList.status, 200)
+    assert.equal(r524VerifiedList.body.filters.verified, true)
+    assert.ok((r524VerifiedList.body.summary as AnyRecord).verified >= 1)
+    assert.ok((r524VerifiedList.body.regressionSummary as AnyRecord).open >= 1)
+    const r524Verified = (r524VerifiedList.body.tasks as AnyRecord[]).find((task) => task.id === r524TaskAccepted.id)
+    assert.ok(r524Verified, 'resolved task with 4x IMPROVED and halved errors becomes verified automatically')
+    assert.equal(r524Verified.status, 'verified')
+    assert.equal(r524Verified.verified, true)
+    assert.equal(typeof r524Verified.verifiedAt, 'string')
+    assert.equal(r524Verified.trend.verdict, 'IMPROVED')
+    assert.equal(r524Verified.trend.errorReductionPct, 100)
+    assert.equal(r524Verified.trend.verificationEligible, true)
+    assert.equal(r524Verified.lastVerification.windowLabel, '4x')
+    assert.equal(r524Verified.lastVerification.baselineErrors, 4)
+    assert.equal(r524Verified.lastVerification.errors, 0)
+    assert.equal(r524Verified.lastVerification.reductionPct, 100)
+    assert.ok(String(r524Verified.lastVerification.link).includes('/api/observability/tasks/'))
+    assert.equal(r524Verified.verifyMeasurementId, r524Verified.lastVerification.measurementId)
+    const r524VerifiedHistory = (r524Verified.history as AnyRecord[]).slice(-1)[0]!
+    assert.equal(r524VerifiedHistory.action, 'verified')
+    assert.equal(r524VerifiedHistory.actor, 'system:effect-watch')
+    assert.equal(r524VerifiedHistory.statusFrom, 'resolved')
+    assert.equal(r524VerifiedHistory.statusTo, 'verified')
+    assert.equal(r524VerifiedHistory.measurementId, r524Verified.lastVerification.measurementId)
+    assert.equal(typeof r524VerifiedHistory.at, 'string')
+    assert.equal(r524VerifiedHistory.numbers.errors, 0)
+    assert.equal(r524VerifiedHistory.numbers.baselineErrors, 4)
+    assert.equal(r524VerifiedHistory.link, r524Verified.lastVerification.link)
+    const r524Summary = r524VerifiedList.body.regressionSummary as AnyRecord
+    assert.equal(typeof r524Summary.open, 'number')
+    assert.equal(typeof r524Summary.verified, 'number')
+    assert.ok(r524Summary.oldest && typeof (r524Summary.oldest as AnyRecord).taskId === 'string')
+    assert.ok(r524Summary.worst && typeof (r524Summary.worst as AnyRecord).errorRate === 'number')
+    const r524ToolsRead = await getJson('/api/observability/tools?windowMinutes=60&name=r524_good_tool')
+    assert.equal(typeof r524ToolsRead.regressionSummary, 'object')
+    assert.equal(typeof (r524ToolsRead.regressionSummary as AnyRecord).open, 'number')
+    const r524RecsRead = await getJson('/api/observability/recommendations?windowMinutes=60&limit=100')
+    assert.equal(typeof r524RecsRead.regressionSummary, 'object')
+    const r524OpenRegressionRec = (r524RecsRead.recommendations as AnyRecord[]).find((rec) => rec.kind === 'open_regressions')
+    assert.ok(r524OpenRegressionRec, 'open_regressions recommendation is present for open regressed tasks')
+    assert.equal(typeof r524OpenRegressionRec.action, 'string')
+    assert.ok(String(r524OpenRegressionRec.action).includes('/api/observability/tasks/'))
+    assert.ok((r524OpenRegressionRec.numbers as AnyRecord).open >= 1)
+    const r524AcceptOpenRegression = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(String(r524OpenRegressionRec.id))}/accept`,
+      {},
+    )
+    assert.equal(r524AcceptOpenRegression.status, 201)
+    assert.equal((r524AcceptOpenRegression.body.task as AnyRecord).kind, 'open_regressions')
+    await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(String(r524OpenRegressionRec.id))}/dismiss`,
+      {},
+    )
+    const r524Export = await getJson('/api/observability/export?format=json&windowMinutes=60&afterMinutes=60&tasks=1')
+    assert.ok(Array.isArray(r524Export.verified))
+    const r524ExportVerified = (r524Export.verified as AnyRecord[]).find((row) => row.taskId === r524TaskAccepted.id)
+    assert.ok(r524ExportVerified, 'tasks=1 export adds verified rows')
+    assert.equal(r524ExportVerified.windowLabel, '4x')
+    assert.equal(r524ExportVerified.reductionPct, 100)
+    assert.ok((r524Export.verifiedCount as number) >= 1)
+    assert.ok((r524Export.taskSummary as AnyRecord[]).some((row) => row.status === 'verified' && row.count >= 1))
+    const r524ExportSummary = r524Export.regressionSummary as AnyRecord
+    assert.equal(typeof r524ExportSummary.open, 'number')
+    assert.equal(typeof r524ExportSummary.verified, 'number')
+    assert.ok(r524ExportSummary.oldest && r524ExportSummary.worst)
+    const r524ExportTask = (r524Export.tasks as AnyRecord[]).find((task) => task.id === r524TaskAccepted.id)
+    assert.ok(r524ExportTask)
+    assert.equal(r524ExportTask.verified, true)
+    assert.equal(r524ExportTask.status, 'verified')
+    const r524ExportCsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(r524ExportCsvRes.status, 200)
+    const r524ExportCsv = await r524ExportCsvRes.text()
+    assert.ok(r524ExportCsv.includes('[verified]'))
+    assert.ok(r524ExportCsv.includes('[regression_summary]'))
+    assert.ok(r524ExportCsv.includes('r524_good_tool'))
+
+    // A verified task returns to open when a later WORSE window appears.
+    const r524WorseFeedback = await postFeedback(
+      {
+        source: 'osiris-r524-worse',
+        calls: [
+          { tool: 'r524_good_tool', time: new Date(r524Now - 100 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 99 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 98 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 97 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 96 * 60_000).toISOString(), result: 'error', error: r524Message },
+        ],
+      },
+      token,
+    )
+    assert.equal(r524WorseFeedback.status, 201)
+    const r524RegressedList = await taskRequest('GET', '/api/observability/tasks?regressed=1&limit=100')
+    const r524Reopened = (r524RegressedList.body.tasks as AnyRecord[]).find((task) => task.id === r524TaskAccepted.id)
+    assert.ok(r524Reopened, 'verified task returns to open on WORSE')
+    assert.equal(r524Reopened.status, 'open')
+    assert.equal(r524Reopened.verified, false)
+    assert.equal(r524Reopened.regressed, true)
+    assert.equal(r524Reopened.regressedFrom, 'verified')
+    assert.equal(r524Reopened.reopenReason, 'REGRESSED')
+    assert.equal(r524Reopened.lastRegression.fromStatus, 'verified')
+    const r524ReopenHistory = (r524Reopened.history as AnyRecord[]).slice(-1)[0]!
+    assert.equal(r524ReopenHistory.action, 'regressed')
+    assert.equal(r524ReopenHistory.actor, 'system:effect-watch')
+    assert.equal(r524ReopenHistory.statusFrom, 'verified')
+    assert.equal(r524ReopenHistory.statusTo, 'open')
+    assert.equal(r524ReopenHistory.reason, 'REGRESSED')
+    const r524VerifiedAfter = await taskRequest('GET', '/api/observability/tasks?verified=1&limit=100')
+    assert.equal(
+      (r524VerifiedAfter.body.tasks as AnyRecord[]).some((task) => task.id === r524TaskAccepted.id),
+      false,
+      'reopened task is no longer verified',
+    )
+    const r524SummaryAfter = r524RegressedList.body.regressionSummary as AnyRecord
+    assert.ok(r524SummaryAfter.open >= 1)
+    assert.ok(r524SummaryAfter.verified >= 1, 'regressionSummary counts open regressions from verified')
+    const r524OpenList = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=100')
+    assert.ok((r524OpenList.body.tasks as AnyRecord[]).some((task) => task.id === r524TaskAccepted.id))
+    const r524ExportAfter = await getJson('/api/observability/export?format=json&windowMinutes=60&tasks=1')
+    assert.equal(
+      (r524ExportAfter.verified as AnyRecord[]).some((row) => row.taskId === r524TaskAccepted.id),
+      false,
+      'reopened task leaves the verified export rows',
+    )
+    assert.ok((r524ExportAfter.regressionSummary as AnyRecord).verified >= 1)
+
     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
     assert.ok(callHealthSource.includes('learn.col.effect'))
     assert.ok(callHealthSource.includes('learn.tasks.title'))
     assert.ok(callHealthSource.includes('/api/observability/tasks'))
     assert.ok(callHealthSource.includes('learn.tasks.col.trend'))
     assert.ok(callHealthSource.includes('learn.trend.regressed'))
+    assert.ok(callHealthSource.includes('learn.regressions.title'))
+    assert.ok(callHealthSource.includes('/api/observability/tasks?status=open&regressed=1'))
+    assert.ok(callHealthSource.includes('learn.tasks.status.verified'))
+    assert.ok(callHealthSource.includes('open_regressions'))
 
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')

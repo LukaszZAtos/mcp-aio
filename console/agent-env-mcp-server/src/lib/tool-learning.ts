@@ -21,6 +21,7 @@
  */
 import type { TraceEvent } from '../store/traces.js'
 import type { ObservabilityFeedbackCall, ObservabilityFeedbackReport } from '../store/observability-feedback.js'
+import type { ObservabilityTask } from '../store/observability-tasks.js'
 import { redactText } from './redact.js'
 import {
   buildToolObservability,
@@ -54,6 +55,7 @@ export const RECOMMENDATION_KINDS = [
   'never_used',
   'validation_error_group',
   'feedback_error_pattern',
+  'open_regressions',
 ] as const
 export type RecommendationKind = (typeof RECOMMENDATION_KINDS)[number]
 
@@ -92,6 +94,7 @@ export interface ToolRecommendationsOptions {
   offset?: number
   afterMinutes?: number
   reports?: readonly ObservabilityFeedbackReport[]
+  tasks?: readonly ObservabilityTask[]
 }
 
 export interface ToolRecommendationsReport {
@@ -274,6 +277,7 @@ const KIND_ORDER: Readonly<Record<RecommendationKind, number>> = {
   validation_error_group: 3,
   feedback_error_pattern: 4,
   never_used: 5,
+  open_regressions: 6,
 }
 const SEVERITY_ORDER: Readonly<Record<RecommendationSeverity, number>> = { high: 0, medium: 1, low: 2 }
 
@@ -581,6 +585,41 @@ export function buildToolRecommendations(
         windowMinutes,
       },
       action: `Add one valid argument example for ${pattern.tool} and check the field names callers send; this message comes from feedback sources: ${sourceNames.join(', ')}.`,
+    })
+  }
+
+  // R524: open regressions are an alert with one concrete step. A task that
+  // was verified before it regressed stays in the read model as an open task.
+  const openRegressed = (options.tasks ?? []).filter(
+    (task) => task.status === 'open' && task.regressed && task.lastRegression,
+  )
+  const openFromVerified = openRegressed.filter(
+    (task) => (task.lastRegression?.fromStatus ?? task.regressedFrom) === 'verified',
+  ).length
+  for (const task of openRegressed) {
+    const regression = task.lastRegression!
+    const fromVerified = (regression.fromStatus ?? task.regressedFrom) === 'verified'
+    const errorRate = regression.calls > 0 ? round(regression.errors / regression.calls, 3) : 0
+    recommendations.push({
+      id: `open_regressions:${task.subject}:${task.id}`,
+      kind: 'open_regressions',
+      severity: regression.windowStatus === 'WORSE' ? 'high' : 'medium',
+      subjectType: task.subjectType === 'group' ? 'group' : 'tool',
+      subject: task.subject,
+      group: task.group,
+      reason: `${task.subject} regressed after the ${regression.windowLabel ?? 'post-evidence'} window (${regression.windowStatus}): ${regression.errors}/${regression.calls} errors${fromVerified ? ' after verification' : ''}.`,
+      numbers: {
+        open: openRegressed.length,
+        verified: openFromVerified,
+        calls: regression.calls,
+        errors: regression.errors,
+        errorRate,
+        windowLabel: regression.windowLabel,
+        windowStatus: regression.windowStatus,
+        taskId: task.id,
+        measurementId: regression.measurementId,
+      },
+      action: `Open ${regression.link}, compare the regression window with the baseline, fix the new error, and resolve the task with fresh evidence.`,
     })
   }
 
@@ -1167,6 +1206,37 @@ export interface ToolObservabilityCsvTaskRow {
   evidenceCommit: string
   evidenceSha: string
   evidenceDescription: string
+  verified?: boolean
+}
+
+export interface ToolObservabilityCsvVerifiedRow {
+  taskId: string
+  recommendationId: string
+  subject: string
+  kind: string
+  verifiedAt: string
+  measurementId: string
+  link: string
+  windowLabel: string
+  calls: number
+  errors: number
+  baselineCalls: number
+  baselineErrors: number
+  reductionPct: number
+}
+
+export interface ToolObservabilityCsvRegressionSummaryRow {
+  open: number
+  verified: number
+  fromResolved: number
+  oldestTaskId: string
+  oldestSubject: string
+  oldestAt: string
+  worstTaskId: string
+  worstSubject: string
+  worstErrorRate: number
+  worstErrors: number
+  worstCalls: number
 }
 
 export interface ToolObservabilityCsvTaskSummary {
@@ -1190,6 +1260,7 @@ export interface ToolObservabilityCsvRegressionRow {
   patternRecurrence: boolean
   link: string
   detail: string
+  fromStatus?: string
 }
 
 export interface ToolObservabilityCsvFeedback {
@@ -1201,6 +1272,8 @@ export interface ToolObservabilityCsvFeedback {
   tasks?: readonly ToolObservabilityCsvTaskRow[]
   taskSummary?: readonly ToolObservabilityCsvTaskSummary[]
   regressions?: readonly ToolObservabilityCsvRegressionRow[]
+  verified?: readonly ToolObservabilityCsvVerifiedRow[]
+  regressionSummary?: ToolObservabilityCsvRegressionSummaryRow | null
 }
 
 export function buildToolObservabilityCsv(
@@ -1379,6 +1452,7 @@ export function buildToolObservabilityCsv(
       'evidence_commit',
       'evidence_sha',
       'evidence_description',
+      'verified',
     ].join(','))
     for (const row of feedback.tasks) {
       lines.push(
@@ -1394,6 +1468,7 @@ export function buildToolObservabilityCsv(
           row.evidenceCommit,
           row.evidenceSha,
           row.evidenceDescription,
+          row.verified === true,
         ]
           .map(csvCell)
           .join(','),
@@ -1418,6 +1493,7 @@ export function buildToolObservabilityCsv(
       'pattern_recurrence',
       'link',
       'detail',
+      'from_status',
     ].join(','))
     for (const row of feedback.regressions) {
       lines.push(
@@ -1437,6 +1513,66 @@ export function buildToolObservabilityCsv(
           row.patternRecurrence,
           row.link,
           row.detail,
+          row.fromStatus ?? '',
+        ]
+          .map(csvCell)
+          .join(','),
+      )
+    }
+  }
+  if (feedback?.regressionSummary) {
+    lines.push('', '[regression_summary]')
+    lines.push(['metric', 'value'].join(','))
+    const summary = feedback.regressionSummary
+    for (const [key, value] of [
+      ['open', summary.open],
+      ['verified', summary.verified],
+      ['from_resolved', summary.fromResolved],
+      ['oldest_task_id', summary.oldestTaskId],
+      ['oldest_subject', summary.oldestSubject],
+      ['oldest_at', summary.oldestAt],
+      ['worst_task_id', summary.worstTaskId],
+      ['worst_subject', summary.worstSubject],
+      ['worst_error_rate', summary.worstErrorRate],
+      ['worst_errors', summary.worstErrors],
+      ['worst_calls', summary.worstCalls],
+    ] as const) {
+      lines.push([key, value].map(csvCell).join(','))
+    }
+  }
+  if (feedback?.verified) {
+    lines.push('', '[verified]')
+    lines.push([
+      'task_id',
+      'recommendation_id',
+      'subject',
+      'kind',
+      'verified_at',
+      'measurement_id',
+      'link',
+      'window_label',
+      'calls',
+      'errors',
+      'baseline_calls',
+      'baseline_errors',
+      'reduction_pct',
+    ].join(','))
+    for (const row of feedback.verified) {
+      lines.push(
+        [
+          row.taskId,
+          row.recommendationId,
+          row.subject,
+          row.kind,
+          row.verifiedAt,
+          row.measurementId,
+          row.link,
+          row.windowLabel,
+          row.calls,
+          row.errors,
+          row.baselineCalls,
+          row.baselineErrors,
+          row.reductionPct,
         ]
           .map(csvCell)
           .join(','),
