@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add trace anomaly and security-probe detection engine (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/trace-anomaly.ts` analyzing recent tool-call traces against a sliding baseline window for call-rate spikes, error-rate surges, repeated permission/policy/guardrail denial probes, and P95 latency regressions (pure ASCII English, zero external dependencies).
+- Mount `GET /api/operator/anomalies` (`traces:read` + admin) in `console/server.ts` with optional `recentMinutes`, `baselineMinutes`, `limit`, `tokenId`, and `tool` query parameters.
+- Add `console/tests/trace-anomaly.test.ts` covering healthy baselines, spikes, surges, underscore-delimited denial codes (`BRIDGE_POLICY_*`, `output_guardrail_blocked`), P95 regressions, and filter isolation.
+
+### Add runtime output guardrail for indirect prompt injection, beacons and DLP (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/output-guardrail.ts` inspecting outbound tool and MCP bridge outputs for indirect prompt-injection overrides, hidden Unicode control channels, external Markdown/HTML image exfiltration beacons, credentials/secrets, and Luhn-validated PAN / mod-97-validated IBAN / personal contact PII with `'observe' | 'sanitize' | 'block'` modes and persisted `output-guardrails.json` policy.
+- Wire runtime inspection into `POST /api/mcp-bridge/servers/:id/call` (returns `422 output_guardrail_blocked` when blocked, otherwise returns sanitized text and guardrail telemetry metadata), mount `GET/PUT /api/operator/output-guardrail` and `POST /api/operator/output-guardrail/inspect` in `console/server.ts`, register `output-guardrails.json` in `DECLARED_STORES` (`api-contract.ts`), and add `console/tests/output-guardrail.test.ts`.
+
+### Harden Wave 13-19 fleet, memory governance, benchmark, provenance and repo-preview logic (26 December 2026)
+
+- `fleet-coordinator.ts`: add `validateFleetPath()` rejecting `..` traversal and NUL bytes in `enqueueTask()`, collapse interior `/./` segments in `normalizeFleetPath()`, and call `sweepStale()` before `registerMachine()` and `heartbeat()` updates so returning offline nodes cannot revive expired ghost leases.
+- `team-memory-policy.ts`: enforce case-insensitive self-approval blocking (`409 self_approval_forbidden`), validate `authorRole` / `reviewerRole`, and validate visibility enums, role lists, and unique prefixes in `setRules()`.
+- `model-benchmark.ts`: reject `p95LatencyMs < medianLatencyMs`, switch leaderboard `medianLatencyMs` to task-count-weighted averaging, and normalize `qualityPerDollar` to `wilsonLowerBound95 / avgCostUsdPerTask` so duplicate runs do not halve the score.
+- `skill-provenance.ts`: enforce strict ISO-8601 `signedAt`, strict 64-byte base64 Ed25519 signatures, and 64-hex SHA-256 digests in `pinSkill()`.
+- `skill-repo-preview.ts`: add `maxTotalInstructionBytes` budget cap (default 1 MiB) for `includeInstructions: true` previews with `instructionsOmittedByBudget` and `instructionsTruncatedCount` metadata.
+- Added regression assertions across `fleet-coordinator.test.ts`, `team-memory-policy.test.ts`, `model-benchmark.test.ts`, `skill-provenance.test.ts`, and `skill-repo-preview.test.ts`.
+
 ### Cap in-flight legacy requests per caller without evicting other callers (26 December 2026)
 
 - `trackLegacyInFlight` in `console/server.ts` evicted the oldest entry in the global in-flight table (cap 1000) when a new request arrived. One caller could fill the table and drop another caller's running request from the cancellation table. A 200-entry batch is under the 1 MiB body cap and the 100-message batch cap allows 100 tracked requests per POST.

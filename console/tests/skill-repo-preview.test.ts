@@ -76,6 +76,23 @@ try {
   assert.ok(upd.diffPreview.addedLines >= 1)
   assert.ok(upd.diffPreview.removedLines >= 1)
 
+  // Budget cap for includeInstructions prevents unbounded preview responses.
+  const budgeted = evaluateRepoSkillCandidates({
+    candidates: [
+      { name: 'small-1', instructions: 'A'.repeat(40) },
+      { name: 'small-2', instructions: 'B'.repeat(40) },
+      { name: 'small-3', instructions: 'C'.repeat(40) },
+    ],
+    installedSkills: [],
+    includeInstructions: true,
+    maxTotalInstructionBytes: 90,
+  })
+  assert.equal(budgeted.instructionsTruncatedCount, 1)
+  assert.equal(budgeted.candidates[0]?.instructions?.length, 40)
+  assert.equal(budgeted.candidates[1]?.instructions?.length, 40)
+  assert.equal(budgeted.candidates[2]?.instructions, undefined)
+  assert.equal(budgeted.candidates[2]?.instructionsOmittedByBudget, true)
+
   // 3. Apply workflow with real SkillStore: dry-run, install, approval gate (409), warning ack gate (422).
   const skills = new SkillStore(join(tempDir, 'skills'))
   await skills.init()
