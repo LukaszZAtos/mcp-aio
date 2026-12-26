@@ -1881,6 +1881,8 @@ export const pl = {
   'wave19.memgov.rejectedMsg': 'Odrzucono propozycję {0}.',
   'wave19.memgov.errorLoad': 'Nie udało się pobrać polityk pamięci zespołowej.',
   'wave19.memgov.errorReview': 'Nie udało się zapisać decyzji recenzenta.',
+  'elevation-limit': 'Zbyt wiele aktywnych podniesień uprawnień do zapisu na tym serwerze. Spróbuj ponownie później.',
+  'sse-ticket-limit': 'Zbyt wiele aktywnych biletów SSE. Spróbuj ponownie później.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> cel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} linii, {3} zn.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} wywołań, p95 {3} ms, błędy {4}%',
