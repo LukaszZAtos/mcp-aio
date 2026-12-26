@@ -1416,6 +1416,8 @@ async function main(): Promise<void> {
         }
         const overQuota = await initAs(quotaApp.token)
         assert.equal(overQuota.status, 429, 'caller A over its quota gets 429')
+        const overQuotaRetry = overQuota.headers.get('retry-after')
+        assert.ok(overQuotaRetry && /^[1-9][0-9]*$/.test(overQuotaRetry), 'session refusal carries Retry-After seconds')
         const overQuotaText = await overQuota.text()
         const overQuotaBody = JSON.parse(overQuotaText) as { error?: { code?: number; data?: Json } }
         assert.equal(overQuotaBody.error?.code, -32000)
@@ -1544,6 +1546,8 @@ async function main(): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, 200))
         const callA2: globalThis.Response = await slowCall(inFlightApp.token, sidA, 903)
         assert.equal(callA2.status, 429, 'caller A over the global in-flight cap gets 429')
+        const inFlightRetry = callA2.headers.get('retry-after')
+        assert.ok(inFlightRetry && /^[1-9][0-9]*$/.test(inFlightRetry), 'in-flight refusal carries Retry-After seconds')
         const callA2Text = await callA2.text()
         const callA2Body = JSON.parse(callA2Text) as { error?: { code?: number; data?: Json } }
         assert.equal(callA2Body.error?.code, -32000)

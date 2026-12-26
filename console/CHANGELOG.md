@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Return Retry-After on legacy session and in-flight 429 refusals (26 December 2026)
+
+- `429 SESSION_LIMIT` and `429 IN_FLIGHT_LIMIT` responses from the legacy `/mcp` transport in `console/server.ts` now carry a positive `Retry-After` header in seconds, matching RFC 6585 and the existing auth-throttle and rate-limit 429s.
+- `console/tests/transport-conformance.test.ts` section 10 asserts the header on the R506 session refusal and the R507 in-flight refusal (R509).
+
 ### Add trace anomaly and security-probe detection engine (26 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/trace-anomaly.ts` analyzing recent tool-call traces against a sliding baseline window for call-rate spikes, error-rate surges, repeated permission/policy/guardrail denial probes, and P95 latency regressions (pure ASCII English, zero external dependencies).

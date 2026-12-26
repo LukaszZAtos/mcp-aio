@@ -3439,6 +3439,7 @@ export async function createMcpAioApp(
           const overCaller = callerInFlight + rpcRequestMessages.length > legacyLimits.maxInFlightPerCaller
           const overGlobal = legacyInFlight.size + rpcRequestMessages.length > legacyLimits.maxInFlight
           if (overCaller || overGlobal) {
+            res.setHeader('Retry-After', '1')
             res.status(429).json({
               jsonrpc: '2.0',
               error: {
@@ -3516,6 +3517,7 @@ export async function createMcpAioApp(
           if (oldestOwnSessionId === undefined) oldestOwnSessionId = sessionId
         }
         if (ownSessionCount >= legacyLimits.maxSessionsPerCaller) {
+          res.setHeader('Retry-After', '1')
           res.status(429).json({
             jsonrpc: '2.0',
             error: {
@@ -3540,6 +3542,7 @@ export async function createMcpAioApp(
             oldestOwnSessionId = undefined
             continue
           }
+          res.setHeader('Retry-After', '1')
           res.status(429).json({
             jsonrpc: '2.0',
             error: {
