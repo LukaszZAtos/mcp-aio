@@ -1884,6 +1884,8 @@ export const de: Record<keyof typeof pl, string> = {
   'wave19.memgov.rejectedMsg': 'Vorschlag {0} abgelehnt.',
   'wave19.memgov.errorLoad': 'Speicherrichtlinien konnten nicht geladen werden.',
   'wave19.memgov.errorReview': 'Prüfentscheidung konnte nicht gespeichert werden.',
+  'limits.sseTickets': 'Zu viele aktive SSE-Tickets. Versuchen Sie es später erneut.',
+  'limits.scopeElevations': 'Zu viele aktive Erhöhungen der Schreibrechte auf diesem Server. Versuchen Sie es später erneut.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} Zeilen, {3} Zeichen)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} Aufrufe, p95 {3} ms, Fehler {4} %',

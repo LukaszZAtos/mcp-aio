@@ -34,5 +34,7 @@
   "coordination.installMissing": "Fehlende Skills installieren ({count})",
   "coordination.unavailableSkills": "Keine Anweisungen im Register für {skills}",
   "coordination.installedSkills": "Installierte Skills: {skills}",
-  "coordination.recordFailure": "Fehlschlag erfassen"
+  "coordination.recordFailure": "Fehlschlag erfassen",
+  "limits.sseTickets": "Zu viele aktive SSE-Tickets. Versuchen Sie es später erneut.",
+  "limits.scopeElevations": "Zu viele aktive Erhöhungen der Schreibrechte auf diesem Server. Versuchen Sie es später erneut."
 }

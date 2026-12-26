@@ -34,5 +34,7 @@
   "coordination.installMissing": "Встановити відсутні навички ({count})",
   "coordination.unavailableSkills": "У реєстрі немає інструкцій для {skills}",
   "coordination.installedSkills": "Встановлено навички: {skills}",
-  "coordination.recordFailure": "Записати невдачу"
+  "coordination.recordFailure": "Записати невдачу",
+  "limits.sseTickets": "Забагато активних квитків SSE. Спробуйте пізніше.",
+  "limits.scopeElevations": "Забагато активних підвищень прав запису на цьому сервері. Спробуйте пізніше."
 }

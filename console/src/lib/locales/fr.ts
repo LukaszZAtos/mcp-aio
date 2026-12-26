@@ -1884,6 +1884,8 @@ export const fr: Record<keyof typeof pl, string> = {
   'wave19.memgov.rejectedMsg': 'Proposition rejetée : {0}.',
   'wave19.memgov.errorLoad': 'Impossible de charger les politiques.',
   'wave19.memgov.errorReview': 'Impossible d\'enregistrer la décision.',
+  'limits.sseTickets': 'Trop de tickets SSE actifs. Réessayez plus tard.',
+  'limits.scopeElevations': 'Trop d’élévations actives des droits d’écriture sur ce serveur. Réessayez plus tard.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objectif : {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lignes, {3} car.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} appels, p95 {3} ms, erreurs {4} %',

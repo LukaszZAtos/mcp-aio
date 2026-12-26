@@ -34,5 +34,7 @@
   "coordination.installMissing": "Instalar habilidades faltantes ({count})",
   "coordination.unavailableSkills": "Sin instrucciones en el registro para {skills}",
   "coordination.installedSkills": "Habilidades instaladas: {skills}",
-  "coordination.recordFailure": "Registrar fallo"
+  "coordination.recordFailure": "Registrar fallo",
+  "limits.sseTickets": "Hay demasiados tickets SSE activos. Inténtalo de nuevo más tarde.",
+  "limits.scopeElevations": "Hay demasiadas elevaciones activas de permisos de escritura en este servidor. Inténtalo de nuevo más tarde."
 }

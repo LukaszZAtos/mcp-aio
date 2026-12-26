@@ -1,5 +1,13 @@
 [
  [
+  "Too many live SSE tickets. Try again later.",
+  "limits.sseTickets"
+ ],
+ [
+  "Too many live write-scope elevations on this server. Try again later.",
+  "limits.scopeElevations"
+ ],
+ [
   "Provider configuration changed before the probe started.",
   "inference.probeConfigurationChanged"
  ],

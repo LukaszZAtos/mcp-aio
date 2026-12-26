@@ -34,5 +34,7 @@
   "coordination.installMissing": "Installer les compétences manquantes ({count})",
   "coordination.unavailableSkills": "Instructions absentes du registre pour {skills}",
   "coordination.installedSkills": "Compétences installées : {skills}",
-  "coordination.recordFailure": "Enregistrer un échec"
+  "coordination.recordFailure": "Enregistrer un échec",
+  "limits.sseTickets": "Trop de tickets SSE actifs. Réessayez plus tard.",
+  "limits.scopeElevations": "Trop d’élévations actives des droits d’écriture sur ce serveur. Réessayez plus tard."
 }
