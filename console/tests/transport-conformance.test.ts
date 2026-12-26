@@ -46,6 +46,7 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { MANUAL } from '../agent-env-mcp-server/src/manual.js'
 import { SERVER_CARD_NAME } from '../agent-env-mcp-server/src/lib/server-identity.js'
+import { LegacyEventBuffer } from '../src/server/legacy-mcp.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
 import { startBuiltServer } from './interop/harness.js'
 import { buildConformanceSummary } from '../scripts/mcp-conformance-audit.mts'
@@ -1632,6 +1633,37 @@ async function main(): Promise<void> {
         assert.ok(eventStats.events <= 6, `events stay within 3 per session (got ${eventStats.events})`)
       } finally {
         await eventsApp.close()
+      }
+
+      // R510: stored SSE event bytes are also capped per session. One session
+      // with large events trims its own oldest events and keeps another
+      // session's replay point in the global byte budget.
+      {
+        const byteLimits: LegacyMcpLimits = {
+          sessionTtlMs: 60_000,
+          maxSessions: 8,
+          maxSessionsPerCaller: 8,
+          eventTtlMs: 60_000,
+          maxEvents: 100,
+          maxEventsPerSession: 50,
+          maxEventBytes: 4000,
+          maxEventBytesPerSession: 1200,
+          maxInFlight: 16,
+          maxInFlightPerCaller: 16,
+        }
+        const buffer = new LegacyEventBuffer(byteLimits)
+        const payload = (id: number, size: number) =>
+          ({ jsonrpc: '2.0', id, result: { data: 'x'.repeat(size) } }) as Parameters<LegacyEventBuffer['store']>[2]
+        const bId = buffer.store('session-b', 'stream-b', payload(1, 100))
+        for (let index = 0; index < 10; index += 1) {
+          buffer.store('session-a', 'stream-a', payload(10 + index, 500))
+        }
+        assert.ok(buffer.hasEvent('session-b', bId), 'session A byte load keeps session B replay point')
+        const byteStats = buffer.stats()
+        assert.equal(byteStats.maxEventBytesPerSession, 1200)
+        assert.ok(byteStats.eventBytes <= 1200 + 300, `buffer bytes stay bounded (got ${byteStats.eventBytes})`)
+        const oversized = buffer.store('session-a', 'stream-a', payload(99, 2000))
+        assert.equal(buffer.hasEvent('session-a', oversized), false, 'an event over the per-session byte cap is not kept')
       }
 
       const expiryApp = await startAuxApp('expiry', {

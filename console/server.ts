@@ -1385,6 +1385,10 @@ export async function createMcpAioApp(
       options?.mcpLegacy?.maxEventsPerSession ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventsPerSession,
     ),
     maxEventBytes: Math.max(256, options?.mcpLegacy?.maxEventBytes ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytes),
+    maxEventBytesPerSession: Math.max(
+      256,
+      options?.mcpLegacy?.maxEventBytesPerSession ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytesPerSession,
+    ),
     maxInFlight: Math.max(1, options?.mcpLegacy?.maxInFlight ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlight),
     maxInFlightPerCaller: Math.max(
       1,

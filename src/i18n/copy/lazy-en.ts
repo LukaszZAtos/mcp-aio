@@ -234,6 +234,7 @@ export const lazyEn = {
       'Each caller token keeps at most 20 live legacy sessions. A 21st initialize gets 429 SESSION_LIMIT, so one caller cannot fill the session table or push out sessions that belong to others.',
       'Legacy in-flight requests are capped at 100 per caller and 1000 in total. Over a cap the call gets 429 IN_FLIGHT_LIMIT, and a running request of another caller is never evicted.',
       'Stored SSE events for resumption are capped at 50 per session and 2000 in total. A busy session drops its own oldest events first and never evicts another session\u2019s replay point.',
+      'Stored SSE event bytes are also capped at 512 KiB per session and 4 MiB in total. A session with large events trims its own oldest events first, and a single event over the per-session byte cap is not stored.',
     ],
     approvals: {
       title: 'Readable refusals and out-of-band approval',

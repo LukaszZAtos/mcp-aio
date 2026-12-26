@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Cap stored SSE event bytes per session and trim own events before global eviction (26 December 2026)
+
+- `LegacyEventBuffer` in `console/src/server/legacy-mcp.ts` now also caps stored event payload bytes per session (`maxEventBytesPerSession`, default 512 KiB). A single event over `min(maxEventBytes, maxEventBytesPerSession)` is still not stored, and its id is emitted as before.
+- `store` trims the storing session's own oldest events before the global prune runs, so a new event cannot push another session's replay point out through the global count or byte caps. `GET /api/mcp/sessions` reports `legacyTransport.maxEventBytesPerSession` (R510).
+- Regression in `console/tests/transport-conformance.test.ts` section 10: a 1200-byte per-session buffer keeps session B's replay point while session A stores ten large events, and an oversized event is not kept. Site hardening copy names the byte caps in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r510-event-buffer-session-bytes.md`.
+
 ### Return Retry-After on legacy session and in-flight 429 refusals (26 December 2026)
 
 - `429 SESSION_LIMIT` and `429 IN_FLIGHT_LIMIT` responses from the legacy `/mcp` transport in `console/server.ts` now carry a positive `Retry-After` header in seconds, matching RFC 6585 and the existing auth-throttle and rate-limit 429s.
