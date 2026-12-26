@@ -196,6 +196,8 @@ import {
   LegacyEventBuffer,
   type LegacyMcpLimits,
 } from './src/server/legacy-mcp.js'
+import { reserveScopeElevation } from './src/server/scope-elevations.js'
+import { ModernBusPool } from './src/server/modern-bus-pool.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { discoverComposeFiles, listHostContainers } from './agent-env-mcp-server/src/lib/container-inspect.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
@@ -1411,7 +1413,11 @@ export async function createMcpAioApp(
   // R159: modern subscriptions/listen streams listen on a bus shared by all
   // requests with the same caller token, so a tool call in one POST notifies
   // a listener opened by another GET. Bounded so tokens cannot grow memory.
-  const modernBuses = new Map<string, InMemoryServerEventBus>()
+  const modernBuses = new ModernBusPool<InMemoryServerEventBus>((_ownerKey) => {
+    return new InMemoryServerEventBus((error) => {
+      logServerWarning('[mcp] resource event error', error)
+    })
+  }, 200)
   // R206 (L5): log the error class/code and a redacted message; store secret
   // values are redacted whenever the secret store is readable.
   // R331: the official client omits Mcp-Param-Tool on its first tool_dispatch
@@ -1432,20 +1438,7 @@ export async function createMcpAioApp(
       .catch(() => {
         console.warn(`${label}: ${describeUnexpectedError(error)}`)
       })
-  const modernBusFor = (ownerKey: string): InMemoryServerEventBus => {
-    let bus = modernBuses.get(ownerKey)
-    if (!bus) {
-      bus = new InMemoryServerEventBus((error) => {
-        logServerWarning('[mcp] resource event error', error)
-      })
-      modernBuses.set(ownerKey, bus)
-      if (modernBuses.size > 200) {
-        const oldest = modernBuses.keys().next().value
-        if (oldest !== undefined) modernBuses.delete(oldest)
-      }
-    }
-    return bus
-  }
+  const modernBusFor = (ownerKey: string): InMemoryServerEventBus => modernBuses.get(ownerKey)
   // R175: macros and bridge tools are shared by every token/server with the
   // matching group, so a catalog change is broadcast to every connected bus
   // and every active legacy session. The notification carries no tool data
@@ -2771,16 +2764,27 @@ export async function createMcpAioApp(
         ttlSeconds,
         source: 'POST /api/mcp/elevate',
       }
-      for (const [k, v] of scopeElevations.entries()) {
-        if (v.expiresAt <= now) scopeElevations.delete(k)
+      const reserved = reserveScopeElevation(
+        scopeElevations,
+        key,
+        entry,
+        stores.config.scopeElevationsMax,
+        now,
+      )
+      if (!reserved.ok) {
+        res
+          .status(429)
+          .setHeader('Retry-After', String(reserved.retryAfterSec))
+          .json({
+            ok: false,
+            code: 'ELEVATION_LIMIT',
+            error: 'Too many live write-scope elevations on this server. Try again later.',
+            retryAfterSec: reserved.retryAfterSec,
+            limit: stores.config.scopeElevationsMax,
+            hint: 'Wait for an existing elevation to expire, then request a new one.',
+          })
+        return
       }
-      const maxElevations = Math.max(1, stores.config.scopeElevationsMax)
-      while (scopeElevations.size >= maxElevations) {
-        const oldest = scopeElevations.keys().next().value
-        if (!oldest) break
-        scopeElevations.delete(oldest)
-      }
-      scopeElevations.set(key, entry)
       elevationLog.unshift({
         ...entry,
         id: `elev_${randomBytes(5).toString('hex')}`,
