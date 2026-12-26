@@ -17,7 +17,7 @@ jobs:
       - name: Apply R520 patch
         run: |
           set -e
-          cat .github/r520/part*.txt | base64 -d | gunzip > /tmp/fix.patch
+          cat .github/r520/part*.txt | gunzip > /tmp/fix.patch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3 4 5; do
