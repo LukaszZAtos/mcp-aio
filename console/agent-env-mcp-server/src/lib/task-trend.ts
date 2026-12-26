@@ -370,13 +370,15 @@ export interface TaskSla {
   snoozedUntil: string | null
   snoozeActive: boolean
   assignee: string | null
+  team: string | null
+  onCall: string | null
   acknowledged: boolean
 }
 
 export const TASK_SLA_TARGET_MINUTES = 60
 
 export function taskQueueSla(
-  task: Pick<ObservabilityTask, 'status' | 'regressed' | 'regressedAt' | 'lastRegression' | 'snoozedUntil' | 'assignee' | 'acknowledged'>,
+  task: Pick<ObservabilityTask, 'status' | 'regressed' | 'regressedAt' | 'lastRegression' | 'snoozedUntil' | 'assignee' | 'team' | 'onCall' | 'acknowledged'>,
   nowMs: number,
   targetMinutes: number = TASK_SLA_TARGET_MINUTES,
 ): TaskSla | null {
@@ -402,6 +404,8 @@ export function taskQueueSla(
     snoozedUntil: Number.isFinite(snoozedMs) ? new Date(snoozedMs).toISOString() : null,
     snoozeActive,
     assignee: task.assignee ?? null,
+    team: task.team ?? null,
+    onCall: task.onCall ?? null,
     acknowledged: Boolean(task.acknowledged),
   }
 }
@@ -449,4 +453,134 @@ export function renderTaskInvestigationMarkdown(report: Record<string, any>): st
   for (const link of links) lines.push(`- ${String(link.label)}: \`${String(link.href)}\``)
   lines.push('', '## Export hashes', '', `- Algorithm: ${String(hashes.algorithm ?? 'sha256')}`, `- JSON digest: ${String(hashes.json ?? '')}`, `- Markdown digest: ${String(hashes.markdown ?? '')}`, '')
   return lines.join('\n')
+}
+
+
+/** R527: daily recommendation effectiveness from real stored tasks. */
+export interface RecommendationEffectivenessBucket {
+  date: string
+  recommendations: number
+  open: number
+  resolved: number
+  verified: number
+  regressed: number
+  dismissed: number
+  effective: number
+  resolutionRatePct: number
+  verificationRatePct: number
+  regressionRatePct: number
+  effectiveRatePct: number
+}
+
+export interface RecommendationEffectivenessTotals extends Omit<RecommendationEffectivenessBucket, 'date'> {
+  meanResolutionMinutes: number
+  meanVerificationMinutes: number
+}
+
+export interface RecommendationEffectivenessTimeline {
+  generatedAt: string
+  days: number
+  from: string
+  to: string
+  totals: RecommendationEffectivenessTotals
+  buckets: RecommendationEffectivenessBucket[]
+}
+
+const EFFECTIVENESS_DAY_MS = 24 * 60 * 60_000
+
+function pct(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 1000) / 10 : 0
+}
+
+function roundMinutes(ms: number): number {
+  return Math.round((ms / 60_000) * 10) / 10
+}
+
+export function buildRecommendationEffectivenessTimeline(
+  tasks: readonly ObservabilityTask[],
+  options: { nowMs?: number; days?: number } = {},
+): RecommendationEffectivenessTimeline {
+  const nowMs = options.nowMs ?? Date.now()
+  const days = Math.max(1, Math.min(365, Math.round(options.days ?? 30)))
+  const todayStartMs = Math.floor(nowMs / EFFECTIVENESS_DAY_MS) * EFFECTIVENESS_DAY_MS
+  const startMs = todayStartMs - (days - 1) * EFFECTIVENESS_DAY_MS
+  const counters = Array.from({ length: days }, () => ({
+    recommendations: 0,
+    open: 0,
+    resolved: 0,
+    verified: 0,
+    regressed: 0,
+    dismissed: 0,
+    effective: 0,
+  }))
+  let resolutionMs = 0
+  let resolutionCount = 0
+  let verificationMs = 0
+  let verificationCount = 0
+  for (const task of tasks) {
+    const createdMs = Date.parse(task.createdAt)
+    if (!Number.isFinite(createdMs) || createdMs < startMs || createdMs > nowMs) continue
+    const index = Math.min(days - 1, Math.floor((createdMs - startMs) / EFFECTIVENESS_DAY_MS))
+    const bucket = counters[index]
+    if (!bucket) continue
+    const verified = task.verified || task.status === 'verified'
+    const regressed = task.regressed || task.regressionCount > 0
+    const resolved = task.status === 'resolved' || task.status === 'verified' || task.resolvedAt !== null
+    const dismissed = task.status === 'dismissed'
+    const effective = verified && !regressed
+    bucket.recommendations += 1
+    if (task.status === 'open') bucket.open += 1
+    if (resolved) bucket.resolved += 1
+    if (verified) bucket.verified += 1
+    if (regressed) bucket.regressed += 1
+    if (dismissed) bucket.dismissed += 1
+    if (effective) bucket.effective += 1
+    const resolvedAtMs = task.resolvedAt ? Date.parse(task.resolvedAt) : Number.NaN
+    if (resolved && Number.isFinite(resolvedAtMs) && resolvedAtMs >= createdMs) {
+      resolutionMs += resolvedAtMs - createdMs
+      resolutionCount += 1
+    }
+    const verifiedAtRaw = task.verifiedAt ?? task.lastVerification?.at ?? null
+    const verifiedAtMs = verifiedAtRaw ? Date.parse(verifiedAtRaw) : Number.NaN
+    if (verified && Number.isFinite(verifiedAtMs) && verifiedAtMs >= createdMs) {
+      verificationMs += verifiedAtMs - createdMs
+      verificationCount += 1
+    }
+  }
+  const buckets: RecommendationEffectivenessBucket[] = counters.map((bucket, index) => ({
+    date: new Date(startMs + index * EFFECTIVENESS_DAY_MS).toISOString().slice(0, 10),
+    ...bucket,
+    resolutionRatePct: pct(bucket.resolved, bucket.recommendations),
+    verificationRatePct: pct(bucket.verified, bucket.recommendations),
+    regressionRatePct: pct(bucket.regressed, bucket.recommendations),
+    effectiveRatePct: pct(bucket.effective, bucket.recommendations),
+  }))
+  const total = buckets.reduce(
+    (acc, bucket) => ({
+      recommendations: acc.recommendations + bucket.recommendations,
+      open: acc.open + bucket.open,
+      resolved: acc.resolved + bucket.resolved,
+      verified: acc.verified + bucket.verified,
+      regressed: acc.regressed + bucket.regressed,
+      dismissed: acc.dismissed + bucket.dismissed,
+      effective: acc.effective + bucket.effective,
+    }),
+    { recommendations: 0, open: 0, resolved: 0, verified: 0, regressed: 0, dismissed: 0, effective: 0 },
+  )
+  return {
+    generatedAt: new Date(nowMs).toISOString(),
+    days,
+    from: new Date(startMs).toISOString(),
+    to: new Date(nowMs).toISOString(),
+    totals: {
+      ...total,
+      resolutionRatePct: pct(total.resolved, total.recommendations),
+      verificationRatePct: pct(total.verified, total.recommendations),
+      regressionRatePct: pct(total.regressed, total.recommendations),
+      effectiveRatePct: pct(total.effective, total.recommendations),
+      meanResolutionMinutes: resolutionCount > 0 ? roundMinutes(resolutionMs / resolutionCount) : 0,
+      meanVerificationMinutes: verificationCount > 0 ? roundMinutes(verificationMs / verificationCount) : 0,
+    },
+    buckets,
+  }
 }

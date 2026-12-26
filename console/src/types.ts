@@ -879,6 +879,27 @@ export interface SourceRecordView {
   schedule?: 'scheduled' | 'registry' | 'custom' | 'disabled'
 }
 
+export interface SkillSyncStatusView {
+  enabled: boolean
+  intervalMs: number
+  maxSources: number
+  backoffMs: number
+  running: boolean
+  nextRunAt: string | null
+  lastRun: {
+    id: string
+    trigger: string
+    startedAt: string
+    finishedAt: string
+    durationMs: number
+    fetched: number
+    skipped: number
+    errors: number
+    entries: number
+  } | null
+  backoffCount: number
+}
+
 export interface TokenPublicRecord {
   id: string
   label: string

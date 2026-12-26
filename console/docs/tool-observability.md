@@ -142,3 +142,33 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   (and the task store), with `ok` / `at_risk` / `breached` / `snoozed` SLA
   aging against a 60-minute target from the last regression. The task list
   returns `queue` and per-task `sla`; exports include queue fields.
+
+
+## R527 SLA watch and recommendation effectiveness
+
+- **Team and on-call ownership**: `POST /api/observability/tasks/:id/queue`
+  accepts `team` and `onCall` (each up to 80 chars, redacted) next to
+  `assignee`, `acknowledge` and `snoozeMinutes`. Values survive a new
+  regression cycle; acknowledgement, snooze and breach state reset. The queue
+  summary adds `teamAssigned`, `onCallAssigned` and `escalated`.
+- **Automatic SLA watch**: the server runs the SLA check on startup and every
+  `AGENT_ENV_SLA_WATCH_INTERVAL_MS` (default 60 s). An open regressed task past
+  its 60-minute target records one `sla_breached` history entry and one
+  `observability.sla.breached` event; an expired snooze records one `reminded`
+  history entry per snooze. `POST /api/observability/sla/evaluate` triggers the
+  same check on demand and returns `{ breached, reminded, changes }`.
+- **Recommendation effectiveness over time**:
+  `GET /api/observability/recommendations/effectiveness?days=30` returns daily
+  UTC buckets computed from real observation tasks (recommendations, open,
+  resolved, verified, regressed, dismissed, effective, `resolutionRatePct`,
+  `verificationRatePct`, `regressionRatePct`, `effectiveRatePct`) plus totals
+  and mean resolution/verification minutes. `GET /api/observability/export?tasks=1`
+  includes the same `recommendationEffectiveness` JSON. `console/src/components/RecommendationEffectiveness.tsx`
+  renders it in the Call health task queue area through the lazy
+  `console/src/components/CallHealthQueueActions.tsx` chunk, so the call-health
+  route budget stays unchanged.
+- **Tests**: `console/tests/trace-anomaly.test.ts` (store assignment, reminders,
+  breach dedupe, event filter/description, timeline), `console/tests/console-views.test.ts`
+  (queue API, SLA evaluate route, effectiveness endpoint, source sync status),
+  `console/tests/events-extension.test.ts` and `console/tests/host-smoke.test.ts`
+  (16 event types).

@@ -9,6 +9,7 @@ import {
   buildTaskRegression,
   buildTaskTrend,
   buildTaskVerification,
+  buildRecommendationEffectivenessTimeline,
   renderTaskInvestigationMarkdown,
   sortTasksByRegression,
   taskQueueSla,
@@ -31,6 +32,7 @@ import {
   TOOL_RECOMMENDATIONS_FORMAT,
 } from '../agent-env-mcp-server/src/lib/tool-learning.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
+import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src/store/events.js'
 
 const nowMs = Date.parse('2026-12-26T12:00:00.000Z')
 const makeEvent = (overrides: Partial<TraceEvent> & { offsetMs: number }): TraceEvent => {
@@ -690,9 +692,13 @@ const r523Task = (overrides: Partial<ObservabilityTask>): ObservabilityTask => (
   verifyMeasurementId: null,
   lastVerification: null,
   assignee: null,
+  team: null,
+  onCall: null,
   acknowledged: false,
   acknowledgedAt: null,
   snoozedUntil: null,
+  slaBreachedAt: null,
+  lastReminderAt: null,
   acceptedSurfacePin: null,
   ...overrides,
 })
@@ -1343,4 +1349,139 @@ try {
   await rm(r526Dir, { recursive: true, force: true })
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes)')
+
+// R527: team/on-call assignment, SLA breach escalation, snooze reminders,
+// event payload/filter and recommendation effectiveness timeline.
+{
+  const r527Store = new ObservabilityTaskStore(join(r526Dir, 'r527-tasks.json'))
+  const r527Access = { ownerId: 'tok-r527', operator: false }
+  const r527Accepted = await r527Store.accept({
+    recommendationId: 'high_error_rate:r527_tool',
+    kind: 'high_error_rate',
+    severity: 'high',
+    subjectType: 'tool',
+    subject: 'r527_tool',
+    group: 'other',
+    reason: 'r527 escalation test',
+    numbers: { errors: 2, calls: 4 },
+    action: 'Fix r527_tool',
+  }, 'tok-r527', r526Evidence)
+  const r527Assigned = await r527Store.queueUpdate(r527Accepted.id, r527Access, {
+    assignee: 'alice',
+    team: 'platform',
+    onCall: 'pager-primary',
+    acknowledge: true,
+    snoozeMinutes: 30,
+  }, r526Evidence + 5 * effectMinute)
+  assert.equal(r527Assigned.ok, true)
+  if (r527Assigned.ok) {
+    assert.equal(r527Assigned.task.team, 'platform')
+    assert.equal(r527Assigned.task.onCall, 'pager-primary')
+    assert.match(r527Assigned.task.history.slice(-1)[0]!.action, /assigned\+team_assigned\+oncall_assigned\+acknowledged\+snoozed/)
+  }
+  await r527Store.resolve('high_error_rate:r527_tool', r527Access, { description: 'fixed' }, r526Evidence + 10 * effectMinute)
+  const r527Reopened = await r527Store.reopenResolved(r527Accepted.id, {
+    measurementId: 'm-r527',
+    link: '/api/observability/tasks/' + r527Accepted.id + '/report',
+    trigger: 'error_rate',
+    triggers: ['error_rate'],
+    windowLabel: '1x',
+    windowStatus: 'WORSE',
+    calls: 4,
+    errors: 2,
+    originalCount: 2,
+    patternErrors: null,
+    patternRecurrence: false,
+    p95Ms: null,
+    baselineP95Ms: null,
+    p95Regression: false,
+    detail: 'r527 regression',
+  }, r526Evidence + 10 * effectMinute)
+  assert.equal(r527Reopened.ok, true)
+  if (r527Reopened.ok) {
+    assert.equal(r527Reopened.task.team, 'platform', 'team survives a new regression cycle')
+    assert.equal(r527Reopened.task.onCall, 'pager-primary', 'on-call survives a new regression cycle')
+    assert.equal(r527Reopened.task.acknowledged, false, 'new regression cycle starts unacknowledged')
+    assert.equal(r527Reopened.task.snoozedUntil, null, 'new regression cycle clears old snooze')
+  }
+  const r527Snoozed = await r527Store.queueUpdate(r527Accepted.id, r527Access, { snoozeMinutes: 20 }, r526Evidence + 15 * effectMinute)
+  assert.equal(r527Snoozed.ok, true)
+  const r527Reminded = await r527Store.evaluateSla(r526Evidence + 40 * effectMinute)
+  assert.equal(r527Reminded.length, 1, 'expired snooze produces one reminder')
+  assert.equal(r527Reminded[0]!.action, 'snooze_reminded')
+  assert.equal(r527Reminded[0]!.task.history.slice(-1)[0]!.action, 'reminded')
+  assert.ok(r527Reminded[0]!.task.lastReminderAt)
+  assert.equal((await r527Store.evaluateSla(r526Evidence + 41 * effectMinute)).length, 0, 'snooze reminder is not repeated')
+  const r527Breached = await r527Store.evaluateSla(r526Evidence + 75 * effectMinute)
+  assert.equal(r527Breached.length, 1, 'SLA breach is escalated once')
+  assert.equal(r527Breached[0]!.action, 'sla_breached')
+  const r527BreachHistory = r527Breached[0]!.task.history.slice(-1)[0]!
+  assert.equal(r527BreachHistory.action, 'sla_breached')
+  assert.equal(r527BreachHistory.numbers?.team, 'platform')
+  assert.equal(r527BreachHistory.numbers?.onCall, 'pager-primary')
+  assert.ok(r527Breached[0]!.task.slaBreachedAt)
+  assert.equal((await r527Store.evaluateSla(r526Evidence + 76 * effectMinute)).length, 0, 'SLA breach is not repeated')
+  const r527BadTeam = await r527Store.queueUpdate(r527Accepted.id, { ownerId: 'tok-other', operator: false }, { team: 'other' }, r526Evidence + 77 * effectMinute)
+  assert.equal(r527BadTeam.ok, false)
+
+  // Event schema/filter/description for observability.sla.breached.
+  const r527EventData = {
+    taskId: r527Accepted.id, subject: 'r527_tool', subjectType: 'tool', group: 'other',
+    trigger: 'error_rate', regressedAt: new Date(r526Evidence + 10 * effectMinute).toISOString(),
+    dueAt: new Date(r526Evidence + 70 * effectMinute).toISOString(), ageMinutes: 65,
+    targetMinutes: 60, assignee: 'alice', team: 'platform', onCall: 'pager-primary',
+    link: `/api/observability/tasks/${r527Accepted.id}/report`,
+  }
+  const r527Description = describeEvent('observability.sla.breached', r527EventData)
+  assert.ok(r527Description.includes('SLA breached'))
+  assert.ok(r527Description.includes('pager-primary'))
+  const r527Filter = eventArgumentsFilter('observability.sla.breached', { taskId: r527Accepted.id, trigger: 'error_rate' })
+  assert.equal(r527Filter({ id: 'e1', seq: 1, name: 'observability.sla.breached', ts: new Date(r526Evidence).toISOString(), ownerId: 'tok-r527', data: r527EventData, description: r527Description }), true)
+  assert.equal(r527Filter({ id: 'e2', seq: 2, name: 'observability.sla.breached', ts: new Date(r526Evidence).toISOString(), ownerId: 'tok-r527', data: { ...r527EventData, trigger: 'p95_latency' }, description: r527Description }), false)
+
+  // Effectiveness timeline from real task records.
+  const r527EffNow = Date.UTC(2026, 0, 10, 12, 0, 0)
+  const dayMs = 24 * 60 * 60_000
+  const r527EffTasks: ObservabilityTask[] = [
+    r523Task({
+      id: 'otk_eff_1', createdAt: new Date(r527EffNow - 2 * dayMs).toISOString(),
+      status: 'verified', verified: true, regressed: false, regressionCount: 0,
+      resolvedAt: new Date(r527EffNow - 2 * dayMs + 20 * effectMinute).toISOString(),
+      verifiedAt: new Date(r527EffNow - 2 * dayMs + 30 * effectMinute).toISOString(),
+    }),
+    r523Task({
+      id: 'otk_eff_2', createdAt: new Date(r527EffNow - dayMs).toISOString(),
+      status: 'open', regressed: true, regressionCount: 1, verified: false,
+      resolvedAt: null, verifiedAt: null, dismissedAt: null,
+    }),
+    r523Task({
+      id: 'otk_eff_3', createdAt: new Date(r527EffNow).toISOString(),
+      status: 'dismissed', verified: false, regressed: false, regressionCount: 0,
+      resolvedAt: null, verifiedAt: null,
+    }),
+    r523Task({
+      id: 'otk_eff_old', createdAt: new Date(r527EffNow - 10 * dayMs).toISOString(),
+      status: 'verified', verified: true,
+    }),
+  ]
+  const r527Timeline = buildRecommendationEffectivenessTimeline(r527EffTasks, { nowMs: r527EffNow, days: 3 })
+  assert.equal(r527Timeline.days, 3)
+  assert.equal(r527Timeline.buckets.length, 3)
+  assert.equal(r527Timeline.buckets[0]!.date, '2026-01-08')
+  assert.equal(r527Timeline.totals.recommendations, 3, 'out-of-window task is excluded')
+  assert.equal(r527Timeline.totals.verified, 1)
+  assert.equal(r527Timeline.totals.effective, 1)
+  assert.equal(r527Timeline.totals.regressed, 1)
+  assert.equal(r527Timeline.totals.dismissed, 1)
+  assert.equal(r527Timeline.totals.effectiveRatePct, 33.3)
+  assert.equal(r527Timeline.totals.meanResolutionMinutes, 20)
+  assert.equal(r527Timeline.totals.meanVerificationMinutes, 30)
+  assert.equal(r527Timeline.buckets[0]!.effectiveRatePct, 100)
+  assert.equal(r527Timeline.buckets[1]!.regressed, 1)
+  assert.equal(r527Timeline.buckets[2]!.dismissed, 1)
+  const r527Empty = buildRecommendationEffectivenessTimeline([], { nowMs: r527EffNow, days: 2 })
+  assert.equal(r527Empty.totals.recommendations, 0)
+  assert.equal(r527Empty.totals.effectiveRatePct, 0)
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness)')

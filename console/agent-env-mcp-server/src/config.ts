@@ -249,6 +249,13 @@ export interface Config {
   webMaxBytes: number
   sourceMaxSkills: number
   sourceMaxFiles: number
+  /** R527: automatic skill catalog sync. Enabled by default; disable with AGENT_ENV_SKILL_SYNC=0. */
+  skillSyncEnabled: boolean
+  skillSyncIntervalMs: number
+  skillSyncMaxSources: number
+  skillSyncBackoffMs: number
+  /** R527: SLA watch interval for breach events and snooze reminders. */
+  slaWatchIntervalMs: number
   githubApi: string
   githubRaw: string
   githubToken: string
@@ -518,6 +525,11 @@ export const config: Config = {
   webMaxBytes: intEnv('AGENT_ENV_WEB_MAX_BYTES', 512_000),
   sourceMaxSkills: intEnv('AGENT_ENV_SOURCE_MAX_SKILLS', 60),
   sourceMaxFiles: intEnv('AGENT_ENV_SOURCE_MAX_FILES', 20),
+  skillSyncEnabled: boolEnv('AGENT_ENV_SKILL_SYNC', true),
+  skillSyncIntervalMs: intEnv('AGENT_ENV_SKILL_SYNC_INTERVAL_MS', 6 * 60 * 60_000),
+  skillSyncMaxSources: intEnv('AGENT_ENV_SKILL_SYNC_MAX_SOURCES', 12),
+  skillSyncBackoffMs: intEnv('AGENT_ENV_SKILL_SYNC_BACKOFF_MS', 15 * 60_000),
+  slaWatchIntervalMs: intEnv('AGENT_ENV_SLA_WATCH_INTERVAL_MS', 60_000),
   githubApi: process.env.AGENT_ENV_GITHUB_API?.trim() || 'https://api.github.com',
   githubRaw: process.env.AGENT_ENV_GITHUB_RAW?.trim() || 'https://raw.githubusercontent.com',
   githubToken: process.env.GITHUB_TOKEN?.trim() || process.env.AGENT_ENV_GITHUB_TOKEN?.trim() || '',

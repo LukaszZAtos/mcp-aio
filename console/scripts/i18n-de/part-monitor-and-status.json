@@ -20,7 +20,7 @@
   "runQuota.none": "Kein Agent ausgewählt",
   "runQuota.help": "Der Lauf zählt zum Limit des ausgewählten Agenten. Berechtigungen und Sitzung bleiben unverändert.",
   "runQuota.unavailable": "Agenten konnten nicht geladen werden.",
-  "catalog.schedule.auto": "Alle 6 Stunden",
+  "catalog.schedule.auto": "Automatischer Zeitplan",
   "catalog.schedule.registry": "Manuell · MCP-Registry",
   "catalog.schedule.custom": "Manuell · eigene Quelle",
   "catalog.schedule.disabled": "Automatische Aktualisierung deaktiviert",

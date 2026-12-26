@@ -40,6 +40,8 @@ export const EVENT_NAMES = [
   'memory.changed',
   // R526: an automatic regression reopened a resolved or verified task.
   'observability.regression.opened',
+  // R527: an open regressed task passed its SLA target or reached escalation.
+  'observability.sla.breached',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -278,7 +280,7 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
   if (name === 'artifact.created' || name === 'artifact.deleted') {
     return (event) => !tool || event.data.tool === tool
   }
-  if (name === 'observability.regression.opened') {
+  if (name === 'observability.regression.opened' || name === 'observability.sla.breached') {
     const trigger = str('trigger')
     const taskId = str('taskId')
     return (event) => (!trigger || event.data.trigger === trigger) && (!taskId || event.data.taskId === taskId)
@@ -341,6 +343,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Memory note${text('key') ? ` ${text('key')}` : ''} in profile ${text('profile') || 'root'} was ${text('action') || 'changed'}.`
     case 'observability.regression.opened':
       return `Regression${text('taskId') ? ` ${text('taskId')}` : ''} reopened${text('subject') ? ` ${text('subject')}` : ''} (${text('trigger') || 'error_rate'}) in window ${text('windowLabel') || 'n/a'}: ${typeof data.errors === 'number' ? data.errors : 0}/${typeof data.calls === 'number' ? data.calls : 0} errors.`
+    case 'observability.sla.breached':
+      return `SLA breached for${text('taskId') ? ` task ${text('taskId')}` : ' regression'}${text('subject') ? ` (${text('subject')})` : ''} after ${typeof data.ageMinutes === 'number' ? data.ageMinutes : 0} min (target ${typeof data.targetMinutes === 'number' ? data.targetMinutes : 60} min)${text('onCall') ? `; on-call ${text('onCall')}` : text('team') ? `; team ${text('team')}` : ''}.`
     default:
       return 'Event.'
   }

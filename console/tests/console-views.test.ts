@@ -399,6 +399,7 @@ async function main(): Promise<void> {
         AGENT_ENV_HOME: consoleHome,
         AGENT_ENV_UI_TOKEN: token,
         AGENT_ENV_DEMO: '',
+        AGENT_ENV_SKILL_SYNC: '0',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -1461,6 +1462,7 @@ async function main(): Promise<void> {
     const r526Export = await getJson('/api/observability/export?format=json&windowMinutes=60&tasks=1')
     assert.ok((r526Export.regressionSummary as AnyRecord).triggerCounts)
     assert.ok(r526Export.queue)
+    assert.ok((r526Export.recommendationEffectiveness as AnyRecord).totals)
     const r526CsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -1469,6 +1471,41 @@ async function main(): Promise<void> {
     assert.ok(r526Csv.includes('trigger,triggers,surface_digest,surface_changed'))
     assert.ok(r526Csv.includes('trigger_error_rate'))
     assert.ok(r526Csv.includes('queue_sla_breached'))
+
+    // --- R527: team/on-call queue fields, SLA watch route, effectiveness timeline and sources sync status ---
+    const r527Assigned = await taskRequest('POST', `/api/observability/tasks/${r524TaskAccepted.id}/queue`, {
+      team: 'platform',
+      onCall: 'pager-primary',
+    })
+    assert.equal(r527Assigned.status, 200)
+    const r527AssignedTask = r527Assigned.body.task as AnyRecord
+    assert.equal(r527AssignedTask.team, 'platform')
+    assert.equal(r527AssignedTask.onCall, 'pager-primary')
+    assert.match(String((r527AssignedTask.history as AnyRecord[]).slice(-1)[0]!.action), /team_assigned\+oncall_assigned/)
+    assert.ok(Number((r527Assigned.body.queue as AnyRecord).teamAssigned) >= 1)
+    assert.ok(Number((r527Assigned.body.queue as AnyRecord).onCallAssigned) >= 1)
+    const r527QueueBadOwner = await taskRequest('POST', `/api/observability/tasks/${r524TaskAccepted.id}/queue`, { team: 42 })
+    assert.equal(r527QueueBadOwner.status, 400)
+    const r527SlaWatch = await taskRequest('POST', '/api/observability/sla/evaluate', {})
+    assert.equal(r527SlaWatch.status, 200)
+    assert.equal(r527SlaWatch.body.ok, true)
+    assert.equal(typeof r527SlaWatch.body.breached, 'number')
+    assert.equal(typeof r527SlaWatch.body.reminded, 'number')
+    assert.ok(Array.isArray(r527SlaWatch.body.changes))
+    const r527Effectiveness = await getJson('/api/observability/recommendations/effectiveness?days=7')
+    assert.equal(r527Effectiveness.ok, true)
+    assert.equal(r527Effectiveness.days, 7)
+    assert.equal((r527Effectiveness.buckets as AnyRecord[]).length, 7)
+    assert.ok(Number((r527Effectiveness.totals as AnyRecord).recommendations) >= 1)
+    assert.equal(typeof (r527Effectiveness.totals as AnyRecord).effectiveRatePct, 'number')
+    assert.equal(typeof (r527Effectiveness.totals as AnyRecord).meanResolutionMinutes, 'number')
+    const r527Sources = await getJson('/api/sources')
+    const r527Sync = r527Sources.skillSync as AnyRecord
+    assert.equal(r527Sync.enabled, false, 'AGENT_ENV_SKILL_SYNC=0 disables automatic skill sync in this server run')
+    assert.equal(r527Sync.intervalMs, 6 * 60 * 60_000)
+    assert.equal(typeof r527Sync.maxSources, 'number')
+    assert.ok(r527Sources.sources && Array.isArray(r527Sources.sources))
+    assert.ok((r527Sources.sources as AnyRecord[]).every((source) => source.schedule === 'disabled' || source.schedule === 'registry'))
 
     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
     assert.ok(callHealthSource.includes('learn.col.effect'))
@@ -1484,6 +1521,14 @@ async function main(): Promise<void> {
     assert.ok((callHealthSource + callHealthQueueSource).includes('/report'))
     assert.ok((callHealthSource + callHealthQueueSource).includes('/queue'))
     assert.ok(callHealthQueueSource.includes('learn.tasks.sla'))
+    assert.ok(callHealthQueueSource.includes('learn.tasks.assignTeam'))
+    assert.ok(callHealthQueueSource.includes('learn.tasks.assignOnCall'))
+    const r527EffectivenessSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+    assert.ok(r527EffectivenessSource.includes('/api/observability/recommendations/effectiveness'))
+    assert.ok(callHealthQueueSource.includes('RecommendationEffectiveness'))
+    const workspaceTasksSource = await readFile(join(process.cwd(), 'src', 'views', 'WorkspaceTasksView.tsx'), 'utf8')
+    assert.ok(workspaceTasksSource.includes('catalog.sync.summary'))
+    assert.ok(workspaceTasksSource.includes('skillSync'))
 
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')

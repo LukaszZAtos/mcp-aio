@@ -20,7 +20,7 @@
   "runQuota.none": "Агента не вибрано",
   "runQuota.help": "Завдання враховується в ліміті вибраного агента. Права доступу та сеанс залишаються без змін.",
   "runQuota.unavailable": "Не вдалося завантажити агентів.",
-  "catalog.schedule.auto": "Кожні 6 годин",
+  "catalog.schedule.auto": "Автоматичний розклад",
   "catalog.schedule.registry": "Вручну · реєстр MCP",
   "catalog.schedule.custom": "Вручну · власне джерело",
   "catalog.schedule.disabled": "Автоматичне оновлення вимкнено",

@@ -8231,8 +8231,8 @@
   },
   {
     "key": "catalog.schedule.auto",
-    "pl": "Co 6 godzin",
-    "en": "Every 6 hours"
+    "pl": "Harmonogram automatyczny",
+    "en": "Automatic schedule"
   },
   {
     "key": "catalog.schedule.registry",
@@ -10028,5 +10028,105 @@
     "key": "learn.regressions.link",
     "pl": "Filtrowana lista zada\u0144",
     "en": "Filtered task list"
+  },
+  {
+    "key": "catalog.sync.title",
+    "pl": "Synchronizacja skilli",
+    "en": "Skill sync"
+  },
+  {
+    "key": "catalog.sync.disabled",
+    "pl": "Automatyczne pobieranie skilli wy\u0142\u0105czone",
+    "en": "Automatic skill sync disabled"
+  },
+  {
+    "key": "catalog.sync.running",
+    "pl": "Trwa automatyczne pobieranie skilli\u2026",
+    "en": "Automatic skill sync running\u2026"
+  },
+  {
+    "key": "catalog.sync.waiting",
+    "pl": "Oczekiwanie na pierwszy przebieg",
+    "en": "Waiting for the first run"
+  },
+  {
+    "key": "catalog.sync.summary",
+    "pl": "Ostatnie automatyczne pobieranie: pobrane {fetched}, pomini\u0119te {skipped}, b\u0142\u0119dy {errors}, wpisy {entries}",
+    "en": "Last automatic sync: {fetched} fetched, {skipped} skipped, {errors} errors, {entries} entries"
+  },
+  {
+    "key": "catalog.sync.nextRun",
+    "pl": "Nast\u0119pne automatyczne pobieranie: {at}",
+    "en": "Next automatic sync: {at}"
+  },
+  {
+    "key": "learn.tasks.assignTeam",
+    "pl": "Zesp\u00f3\u0142",
+    "en": "Team"
+  },
+  {
+    "key": "learn.tasks.assignOnCall",
+    "pl": "Dy\u017cur (on-call)",
+    "en": "On-call"
+  },
+  {
+    "key": "learn.tasks.owner",
+    "pl": "W\u0142a\u015bciciel: {assignee} \u00b7 zesp\u00f3\u0142: {team} \u00b7 on-call: {onCall}",
+    "en": "Owner: {assignee} \u00b7 team: {team} \u00b7 on-call: {onCall}"
+  },
+  {
+    "key": "learn.effectiveness.title",
+    "pl": "Skuteczno\u015b\u0107 rekomendacji w czasie",
+    "en": "Recommendation effectiveness over time"
+  },
+  {
+    "key": "learn.effectiveness.subtitle",
+    "pl": "Dzienne wyniki z rzeczywistych zada\u0144 rekomendacji.",
+    "en": "Daily outcomes from real recommendation tasks."
+  },
+  {
+    "key": "learn.effectiveness.loadError",
+    "pl": "Nie uda\u0142o si\u0119 pobra\u0107 skuteczno\u015bci rekomendacji.",
+    "en": "Could not load recommendation effectiveness."
+  },
+  {
+    "key": "learn.effectiveness.empty",
+    "pl": "Brak zada\u0144 rekomendacji w tym oknie.",
+    "en": "No recommendation tasks in this window."
+  },
+  {
+    "key": "learn.effectiveness.totals",
+    "pl": "{recommendations} rekomendacji \u00b7 {verified} zweryfikowanych \u00b7 {effective} skutecznych ({effectiveRate}%) \u00b7 {regressed} regresji",
+    "en": "{recommendations} recommendations \u00b7 {verified} verified \u00b7 {effective} effective ({effectiveRate}%) \u00b7 {regressed} regressed"
+  },
+  {
+    "key": "learn.effectiveness.mean",
+    "pl": "\u015aredni czas rozwi\u0105zania {resolve} min \u00b7 weryfikacji {verify} min",
+    "en": "Mean resolution {resolve} min \u00b7 verification {verify} min"
+  },
+  {
+    "key": "learn.effectiveness.col.day",
+    "pl": "Dzie\u0144",
+    "en": "Day"
+  },
+  {
+    "key": "learn.effectiveness.col.recs",
+    "pl": "Rek.",
+    "en": "Recs"
+  },
+  {
+    "key": "learn.effectiveness.col.verified",
+    "pl": "Zweryfikowane",
+    "en": "Verified"
+  },
+  {
+    "key": "learn.effectiveness.col.effective",
+    "pl": "Skuteczno\u015b\u0107",
+    "en": "Effective"
+  },
+  {
+    "key": "learn.effectiveness.col.regressed",
+    "pl": "Regresje",
+    "en": "Regressed"
   }
 ]

@@ -746,6 +746,7 @@ async function main(): Promise<void> {
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME
   const previousWorkspace = process.env.AGENT_ENV_WORKSPACE_DIR
+  const previousSkillSync = process.env.AGENT_ENV_SKILL_SYNC
   const home = await mkdtemp(join(tmpdir(), 'host-smoke-'))
   const workspace = join(home, 'workspace')
   await mkdir(workspace, { recursive: true })
@@ -755,6 +756,7 @@ async function main(): Promise<void> {
   // values before the dynamic imports below. Nothing outside `home` is read.
   process.env.AGENT_ENV_HOME = home
   process.env.AGENT_ENV_WORKSPACE_DIR = workspace
+  process.env.AGENT_ENV_SKILL_SYNC = '0'
 
   // R313: every id in the host list must have a `config <host>` entry (both the
   // config-snippets generator and the legacy hostconfig table), a rendered
@@ -1096,6 +1098,7 @@ async function main(): Promise<void> {
         'file.changed',
         'memory.changed',
         'observability.regression.opened',
+        'observability.sla.breached',
         'skill.promoted',
         'slo.critical',
         'slo.warning',
@@ -1360,7 +1363,7 @@ async function main(): Promise<void> {
         'token B must not see token A feedback event through events/poll since',
       )
       const bListed = await customRequest(agentBClient!, 'events/list')
-      assert.equal((bListed.events as unknown[]).length, 15, 'token B events/list still lists event types only')
+      assert.equal((bListed.events as unknown[]).length, 16, 'token B events/list still lists event types only')
       assert.deepEqual(bListed.deliveryModes, ['poll', 'stream'])
       const bListedJson = JSON.stringify(bListed)
       assert.equal(bListedJson.includes(String(aArtifactId)), false, 'events/list must not expose occurrence ids')
@@ -2231,6 +2234,8 @@ async function main(): Promise<void> {
     await rm(home, { recursive: true, force: true }).catch(() => undefined)
     if (previousHome === undefined) delete process.env.AGENT_ENV_HOME
     else process.env.AGENT_ENV_HOME = previousHome
+    if (previousSkillSync === undefined) delete process.env.AGENT_ENV_SKILL_SYNC
+    else process.env.AGENT_ENV_SKILL_SYNC = previousSkillSync
     if (previousWorkspace === undefined) delete process.env.AGENT_ENV_WORKSPACE_DIR
     else process.env.AGENT_ENV_WORKSPACE_DIR = previousWorkspace
   }

@@ -116,6 +116,7 @@ import {
   buildTaskRegression,
   buildTaskTrend,
   buildTaskVerification,
+  buildRecommendationEffectivenessTimeline,
   renderTaskInvestigationMarkdown,
   sortTasksByRegression,
   taskQueueSla,
@@ -345,7 +346,8 @@ import {
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.js'
 import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-vectors.js'
-import { catalogSchedule, loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
+import { catalogSchedule, loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
+import { SkillSyncService } from './agent-env-mcp-server/src/sources/sync.js'
 import { importFromSource } from './agent-env-mcp-server/src/sources/import.js'
 import { previewRepoSkills } from './agent-env-mcp-server/src/sources/repo.js'
 import {
@@ -1275,6 +1277,8 @@ export async function createMcpAioApp(
     startupPhase: options?.startupPhase,
   })
   stores.webhooks.start()
+  const skillSync = new SkillSyncService(stores.sources, stores.config)
+  let slaWatchTimer: ReturnType<typeof setInterval> | null = null
   const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
@@ -7387,6 +7391,75 @@ export async function createMcpAioApp(
     }, task)
   }
 
+  // R527: automatic SLA escalation and snooze reminders. Runs on server start
+  // and on the configured interval; each transition is written to history and
+  // emitted once (SLA breach also records an observability.sla.breached event).
+  async function evaluateTaskSlaWatch(nowMs = Date.now()): Promise<Record<string, unknown>> {
+    const changes = await stores.observabilityTasks.evaluateSla(nowMs, 60)
+    let breached = 0
+    let reminded = 0
+    for (const change of changes) {
+      const task = change.task
+      if (change.action === 'sla_breached') {
+        breached += 1
+        await stores.events.record({
+          name: 'observability.sla.breached',
+          ownerId: task.ownerTokenId,
+          ts: new Date(nowMs).toISOString(),
+          data: {
+            taskId: task.id,
+            subject: task.subject,
+            subjectType: task.subjectType,
+            group: task.group,
+            trigger: task.lastRegression?.trigger ?? null,
+            regressedAt: change.sla?.regressedAt ?? null,
+            dueAt: change.sla?.dueAt ?? null,
+            ageMinutes: change.sla?.ageMinutes ?? 0,
+            targetMinutes: change.sla?.targetMinutes ?? 60,
+            assignee: task.assignee,
+            team: task.team,
+            onCall: task.onCall,
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          },
+        }).catch(() => undefined)
+        emitTaskOtel({
+          name: 'mcp.observability.task',
+          action: 'sla_breached',
+          status: task.status,
+          trigger: task.lastRegression?.trigger,
+          atMs: nowMs,
+        }, task)
+      } else {
+        reminded += 1
+        emitTaskOtel({
+          name: 'mcp.observability.task',
+          action: 'reminded',
+          status: task.status,
+          trigger: task.lastRegression?.trigger,
+          atMs: nowMs,
+        }, task)
+      }
+    }
+    return {
+      ok: true,
+      generatedAt: new Date(nowMs).toISOString(),
+      breached,
+      reminded,
+      changes: changes.map((change) => ({
+        action: change.action,
+        taskId: change.task.id,
+        subject: change.task.subject,
+        regressedAt: change.sla?.regressedAt ?? null,
+        dueAt: change.sla?.dueAt ?? null,
+        ageMinutes: change.sla?.ageMinutes ?? 0,
+        state: change.sla?.state ?? null,
+        assignee: change.task.assignee,
+        team: change.task.team,
+        onCall: change.task.onCall,
+      })),
+    }
+  }
+
   function queueSummaryRows(tasks: readonly ObservabilityTask[], nowMs: number): Record<string, number> {
     const open = tasks.filter((task) => task.status === 'open')
     const regressed = open.filter((task) => task.regressed)
@@ -7395,6 +7468,9 @@ export async function createMcpAioApp(
       open: open.length,
       openRegressions: regressed.length,
       unassigned: regressed.filter((task) => !task.assignee).length,
+      teamAssigned: regressed.filter((task) => Boolean(task.team)).length,
+      onCallAssigned: regressed.filter((task) => Boolean(task.onCall)).length,
+      escalated: regressed.filter((task) => Boolean(task.slaBreachedAt)).length,
       acknowledged: regressed.filter((task) => task.acknowledged).length,
       snoozed: slas.filter((sla) => sla.snoozeActive).length,
       slaOk: slas.filter((sla) => sla.state === 'ok').length,
@@ -8184,6 +8260,15 @@ export async function createMcpAioApp(
         }
         input.assignee = body.assignee as string | null
       }
+      for (const field of ['team', 'onCall'] as const) {
+        if (!(field in body)) continue
+        const value = body[field]
+        if (value !== null && typeof value !== 'string') {
+          sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+          return
+        }
+        input[field] = value as string | null
+      }
       if ('acknowledge' in body) {
         if (typeof body.acknowledge !== 'boolean') {
           sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
@@ -8221,6 +8306,32 @@ export async function createMcpAioApp(
         ok: true,
         task: { ...withTaskAge(result.task, nowMs), sla: taskQueueSla(result.task, nowMs, 60) },
         queue: queueSummaryRows(await stores.observabilityTasks.list(access), nowMs),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R527: manual trigger for the SLA watch (same code as the automatic timer).
+  app.post('/api/observability/sla/evaluate', requireScope('traces:read'), async (_req, res) => {
+    try {
+      sendRedactedJson(res, 200, await evaluateTaskSlaWatch(Date.now()))
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R527: aggregate recommendation effectiveness over time from real tasks.
+  app.get('/api/observability/recommendations/effectiveness', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 30
+      const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(365, parsedDays)) : 30
+      const { tasks } = await listTasksWithTrends(access, nowMs)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...buildRecommendationEffectivenessTimeline(tasks, { nowMs, days }),
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -8533,6 +8644,7 @@ export async function createMcpAioApp(
         payload.verifiedCount = verifiedRows.length
         payload.regressionSummary = regressionSummary
         payload.queue = queueSummaryRows(allTasks, exportNowMs)
+        payload.recommendationEffectiveness = buildRecommendationEffectivenessTimeline(allTasks, { nowMs: exportNowMs, days: 30 })
       }
       sendRedactedJson(res, 200, payload)
     } catch (error) {
@@ -10387,8 +10499,9 @@ export async function createMcpAioApp(
         ...s,
         cachedCount: catalogInfo.get(s.id)?.count ?? null,
         cachedAt: catalogInfo.get(s.id)?.fetchedAt ?? null,
-        schedule: catalogSchedule(s),
+        schedule: catalogSchedule(s, stores.config.skillSyncEnabled),
       })),
+      skillSync: skillSync.status(),
     })
   })
 
@@ -20250,6 +20363,9 @@ export async function createMcpAioApp(
 
   const stopBackground = async () => {
     autoUpdate.stop()
+    skillSync.stop()
+    if (slaWatchTimer) clearInterval(slaWatchTimer)
+    slaWatchTimer = null
     // A closing app must not write a task another instance now owns.
     stores.taskJobs.dispose()
     await stores.webhooks.stop()
@@ -20321,10 +20437,22 @@ export async function createMcpAioApp(
     sendRedactedJson(res, status, { error: message, code })
   })
 
+  // R527: start automatic skill sync and the SLA watch once the server listens.
+  const startBackgroundTasks = (): void => {
+    skillSync.start()
+    const runSlaWatch = (): void => {
+      void evaluateTaskSlaWatch().catch((error: unknown) => logSafeError('[sla-watch] failed', error))
+    }
+    runSlaWatch()
+    slaWatchTimer = setInterval(runSlaWatch, Math.max(10, stores.config.slaWatchIntervalMs))
+    slaWatchTimer.unref?.()
+  }
+
   return {
     app,
     requestLimits,
     stores,
+    startBackgroundTasks,
     runner,
     batchRunner,
     trainingSessions,
@@ -20449,7 +20577,7 @@ async function startServer() {
   process.on('unhandledRejection', (reason) => {
     logSafeError('[unhandled-rejection]', reason, { includeMessage: true })
   })
-  const { app, requestLimits, stores, autoUpdate, stopBackground } = await createMcpAioApp(undefined, { startupPhase })
+  const { app, requestLimits, stores, autoUpdate, stopBackground, startBackgroundTasks } = await createMcpAioApp(undefined, { startupPhase })
   startupPhase('routes')
   startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
@@ -20536,7 +20664,7 @@ async function startServer() {
         startupDiag('compile-cache-flush')
       }
     }
-    if (process.env.AGENT_ENV_SKILL_SYNC === '1') startCatalogSync(stores.sources, stores.config)
+    startBackgroundTasks()
     process.stdout.write(`MCP-AIO server listening on http://${bindHost.includes(':') ? '[' + bindHost + ']' : bindHost}:${port} (MCP HTTP: /mcp)\n`)
     void autoUpdate.markBooted().catch((error) => {
       logSafeError('[auto-update] boot mark failed', error)

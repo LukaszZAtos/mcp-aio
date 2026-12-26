@@ -12,6 +12,7 @@ import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 import { canAccessOwner, type OwnerAccess } from './access.js'
+import { TASK_SLA_TARGET_MINUTES, taskQueueSla, type TaskSla } from '../lib/task-trend.js'
 
 export const TASK_MAX_STORED = 500
 
@@ -138,9 +139,13 @@ export interface ObservabilityTask {
   verifyMeasurementId: string | null
   lastVerification: TaskVerification | null
   assignee: string | null
+  team: string | null
+  onCall: string | null
   acknowledged: boolean
   acknowledgedAt: string | null
   snoozedUntil: string | null
+  slaBreachedAt: string | null
+  lastReminderAt: string | null
   acceptedSurfacePin: TaskSurfacePin | null
 }
 
@@ -165,6 +170,8 @@ export type TaskMutationResult =
 
 export interface TaskQueueInput {
   assignee?: string | null
+  team?: string | null
+  onCall?: string | null
   acknowledge?: boolean
   snoozeMinutes?: number | null
 }
@@ -386,10 +393,14 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
     verifiedAt: isoOrNull(row.verifiedAt) ?? lastVerification?.at ?? null,
     verifyMeasurementId: typeof row.verifyMeasurementId === 'string' ? row.verifyMeasurementId : lastVerification?.measurementId ?? null,
     lastVerification,
-    assignee: typeof row.assignee === 'string' && row.assignee.trim() ? row.assignee.trim().slice(0, 80) : null,
+    assignee: cleanTaskOwnerField(row.assignee),
+    team: cleanTaskOwnerField(row.team),
+    onCall: cleanTaskOwnerField(row.onCall),
     acknowledged: row.acknowledged === true,
     acknowledgedAt: isoOrNull(row.acknowledgedAt),
     snoozedUntil: isoOrNull(row.snoozedUntil),
+    slaBreachedAt: isoOrNull(row.slaBreachedAt),
+    lastReminderAt: isoOrNull(row.lastReminderAt),
     acceptedSurfacePin: sanitizeSurfacePin(row.acceptedSurfacePin),
   }
 }
@@ -449,6 +460,18 @@ function actorForAccess(access?: OwnerAccess): string {
 
 function actorForOwner(ownerTokenId: string | null): string {
   return ownerTokenId ? `token:${ownerTokenId}` : 'operator'
+}
+
+function cleanTaskOwnerField(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const next = redactText(value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80)
+  return next || null
+}
+
+export interface SlaWatchChange {
+  action: 'sla_breached' | 'snooze_reminded'
+  task: ObservabilityTask
+  sla: TaskSla | null
 }
 
 export class ObservabilityTaskStore {
@@ -571,9 +594,13 @@ export class ObservabilityTaskStore {
         verifyMeasurementId: null,
         lastVerification: null,
         assignee: null,
+        team: null,
+        onCall: null,
         acknowledged: false,
         acknowledgedAt: null,
         snoozedUntil: null,
+        slaBreachedAt: null,
+        lastReminderAt: null,
         acceptedSurfacePin: input.surfacePin ?? null,
       }
       state.tasks.push(task)
@@ -668,9 +695,13 @@ export class ObservabilityTaskStore {
         verifyMeasurementId: null,
         lastVerification: null,
         assignee: null,
+        team: null,
+        onCall: null,
         acknowledged: false,
         acknowledgedAt: null,
         snoozedUntil: null,
+        slaBreachedAt: null,
+        lastReminderAt: null,
         acceptedSurfacePin: input.surfacePin ?? null,
       }
       state.tasks.push(task)
@@ -841,6 +872,11 @@ export class ObservabilityTaskStore {
       task.reopenMeasurementId = regression.measurementId
       task.regressedFrom = previous
       task.verified = false
+      task.acknowledged = false
+      task.acknowledgedAt = null
+      task.snoozedUntil = null
+      task.slaBreachedAt = null
+      task.lastReminderAt = null
       task.lastRegression = regression
       task.regressions.push(regression)
       task.history.push({
@@ -889,10 +925,19 @@ export class ObservabilityTaskStore {
       const actions: string[] = []
       const numbers: Record<string, number | string | boolean | null> = {}
       if (input.assignee !== undefined) {
-        const next = typeof input.assignee === 'string' ? redactText(input.assignee).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) : ''
-        task.assignee = next || null
+        task.assignee = cleanTaskOwnerField(input.assignee)
         actions.push('assigned')
         numbers.assignee = task.assignee
+      }
+      if (input.team !== undefined) {
+        task.team = cleanTaskOwnerField(input.team)
+        actions.push('team_assigned')
+        numbers.team = task.team
+      }
+      if (input.onCall !== undefined) {
+        task.onCall = cleanTaskOwnerField(input.onCall)
+        actions.push('oncall_assigned')
+        numbers.onCall = task.onCall
       }
       if (input.acknowledge === true) {
         task.acknowledged = true
@@ -913,6 +958,7 @@ export class ObservabilityTaskStore {
           actions.push('snoozed')
           numbers.snoozeMinutes = minutes
         }
+        task.lastReminderAt = null
         numbers.snoozedUntil = task.snoozedUntil
       }
       if (actions.length === 0) return { ok: true, task }
@@ -931,6 +977,83 @@ export class ObservabilityTaskStore {
       })
       await this.persist(state)
       return { ok: true, task }
+    })
+  }
+
+  /**
+   * R527: periodic SLA watch across all owners. Emits one breach per
+   * regression cycle and one reminder per expired snooze.
+   */
+  async evaluateSla(
+    nowMs: number = Date.now(),
+    targetMinutes: number = TASK_SLA_TARGET_MINUTES,
+  ): Promise<SlaWatchChange[]> {
+    await this.init()
+    return withLock(this.lockDir, 'observability-tasks', async () => {
+      const state = await this.load()
+      const now = new Date(nowMs).toISOString()
+      const changes: SlaWatchChange[] = []
+      let dirty = false
+      for (const task of state.tasks) {
+        if (task.status !== 'open' || !task.regressed) continue
+        const snoozedMs = task.snoozedUntil ? Date.parse(task.snoozedUntil) : Number.NaN
+        const snoozeExpired = Number.isFinite(snoozedMs) && snoozedMs <= nowMs && task.lastReminderAt === null
+        let reminded = false
+        let breached = false
+        if (snoozeExpired) {
+          task.lastReminderAt = now
+          task.updatedAt = now
+          task.history.push({
+            at: now,
+            actor: 'system:sla-watch',
+            action: 'reminded',
+            statusFrom: task.status,
+            statusTo: task.status,
+            reason: 'SNOOZE_EXPIRED',
+            measurementId: null,
+            detail: 'Snooze expired; regression still open.',
+            numbers: {
+              snoozedUntil: task.snoozedUntil,
+              assignee: task.assignee,
+              team: task.team,
+              onCall: task.onCall,
+            },
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          })
+          reminded = true
+          dirty = true
+        }
+        const sla = taskQueueSla(task, nowMs, targetMinutes)
+        if (sla && sla.state === 'breached' && task.slaBreachedAt === null) {
+          task.slaBreachedAt = now
+          task.updatedAt = now
+          task.history.push({
+            at: now,
+            actor: 'system:sla-watch',
+            action: 'sla_breached',
+            statusFrom: task.status,
+            statusTo: task.status,
+            reason: 'SLA_BREACHED',
+            measurementId: task.lastRegression?.measurementId ?? null,
+            detail: `SLA breached after ${sla.ageMinutes} min (target ${sla.targetMinutes} min).`,
+            numbers: {
+              targetMinutes: sla.targetMinutes,
+              ageMinutes: sla.ageMinutes,
+              dueAt: sla.dueAt,
+              assignee: task.assignee,
+              team: task.team,
+              onCall: task.onCall,
+            },
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          })
+          breached = true
+          dirty = true
+        }
+        if (reminded) changes.push({ action: 'snooze_reminded', task, sla })
+        if (breached) changes.push({ action: 'sla_breached', task, sla })
+      }
+      if (dirty) await this.persist(state)
+      return changes
     })
   }
 

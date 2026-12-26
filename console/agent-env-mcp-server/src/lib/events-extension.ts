@@ -477,6 +477,40 @@ function eventTypes(): Array<Record<string, unknown>> {
         additionalProperties: false,
       },
     },
+    {
+      name: 'observability.sla.breached',
+      title: 'Regression task breached SLA',
+      description: 'Fires once per regression cycle when an open regressed recommendation task passes its queue SLA target without resolution. Carries task id, subject, trigger, due time, age, assignee, team and on-call label only.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          trigger: { type: 'string', enum: ['error_rate', 'pattern_recurrence', 'p95_latency'], description: 'Only tasks with this regression trigger.' },
+          taskId: { type: 'string', description: 'Only the task with this id.' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          subject: { type: 'string' },
+          subjectType: { type: 'string' },
+          group: { type: 'string' },
+          trigger: { type: ['string', 'null'] },
+          regressedAt: { type: ['string', 'null'] },
+          dueAt: { type: ['string', 'null'] },
+          ageMinutes: { type: 'number' },
+          targetMinutes: { type: 'number' },
+          assignee: { type: ['string', 'null'] },
+          team: { type: ['string', 'null'] },
+          onCall: { type: ['string', 'null'] },
+          link: { type: 'string' },
+        },
+        required: ['taskId', 'subject', 'ageMinutes', 'targetMinutes', 'link'],
+        additionalProperties: false,
+      },
+    },
   ]
 }
 

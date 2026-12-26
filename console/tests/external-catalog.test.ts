@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { defaultSources, SourceStore } from '../agent-env-mcp-server/src/store/sources.js'
-import { catalogSchedule, loadCatalog } from '../agent-env-mcp-server/src/sources/catalog.js'
+import { catalogSchedule, loadCatalog, skillSyncEnabled } from '../agent-env-mcp-server/src/sources/catalog.js'
+import { SkillSyncService } from '../agent-env-mcp-server/src/sources/sync.js'
+import { readFile } from 'node:fs/promises'
 import { registerSourceTools } from '../agent-env-mcp-server/src/tools/sources.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { entryFor, importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
@@ -100,7 +102,12 @@ try {
   assert.equal(catalogSchedule(github.source, false), 'disabled')
   assert.equal(catalogSchedule({ ...github.source, kind: 'mcp' }, true), 'registry')
   const manual = await store.add(custom)
-  assert.equal(catalogSchedule(manual), 'custom')
+  assert.equal(catalogSchedule(manual, false), 'custom')
+  assert.equal(catalogSchedule(manual), 'scheduled')
+  assert.equal(skillSyncEnabled(undefined), true)
+  assert.equal(skillSyncEnabled('0'), false)
+  assert.equal(skillSyncEnabled('false'), false)
+  assert.equal(skillSyncEnabled('1'), true)
   const manifest = { store, source: manual, config: cfg }
   globalThis.fetch = async () => Response.json({ entries: [{ name: 'first' }] })
   const before = await loadCatalog(manifest)
@@ -328,6 +335,120 @@ try {
     gzipServer.close(() => resolve())
   })
   await rm(streamDir, { recursive: true, force: true })
+}
+
+// R527: automatic skill sync - schedule, startup run, overlap lock, limits,
+// backoff, persisted summary and log line.
+{
+  const syncDir = await mkdtemp(join(tmpdir(), 'skill-sync-test-'))
+  const previousLog = console.log
+  const logs: string[] = []
+  console.log = (...args: unknown[]) => { logs.push(args.map(String).join(' ')) }
+  try {
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      if (url.includes('skills.sh')) return Response.json({ skills: [{ source: 'a/b', skillId: 's1' }] })
+      if (url.includes('/repos/')) return Response.json([{ type: 'dir', name: 'lint', path: 'skills/lint' }])
+      if (url.includes('custom-a.json')) return Response.json([{ name: 'custom-a-skill' }])
+      return Response.json([{ name: 'custom-b-skill' }])
+    }
+    const syncCfg = {
+      ...config,
+      home: syncDir,
+      skillsShApi: 'https://skills.sh/api',
+      fetchTimeoutMs: 2000,
+      skillSyncEnabled: true,
+      skillSyncIntervalMs: 5000,
+      skillSyncMaxSources: 3,
+      skillSyncBackoffMs: 500,
+    }
+    const syncStore = new SourceStore(join(syncDir, 'sources.json'), join(syncDir, 'cache'), defaultSources(syncCfg))
+    await syncStore.init()
+    await syncStore.add({ kind: 'url', label: 'Custom A', target: 'https://example.org/custom-a.json' } as never)
+    await syncStore.add({ kind: 'url', label: 'Custom B', target: 'https://example.org/custom-b.json' } as never)
+    const service = new SkillSyncService(syncStore, syncCfg)
+    service.start()
+    for (let i = 0; i < 100 && service.status().lastRun?.trigger !== 'startup'; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    try {
+      const first = service.status().lastRun
+      assert.ok(first && first.trigger === 'startup', 'startup run executes automatically without a manual trigger')
+      assert.equal(first.fetched, 3, 'two builtin catalogs and one custom catalog fetched')
+      assert.equal(first.skipped, 1, 'source above maxSources is skipped')
+      assert.equal(first.errors, 0, 'no errors on healthy sources')
+      assert.ok(first.sources.some((item) => item.reason === 'limit'), 'limit skip reason is recorded')
+      assert.ok(service.status().nextRunAt, 'interval timer is scheduled after startup')
+      const [manual, overlap] = await Promise.all([
+        service.runOnce('manual'),
+        service.runOnce('manual'),
+      ])
+      assert.equal(overlap.skippedReason, 'already_running', 'overlap lock rejects second concurrent run')
+      assert.equal(manual.errors, 0)
+      assert.ok(logs.some((line) => line.includes('[skill-sync]') && line.includes('trigger=startup') && /fetched=\d+/.test(line) && /skipped=\d+/.test(line) && /errors=\d+/.test(line)), 'each run writes fetched/skipped/errors to the log')
+      const persisted = JSON.parse(await readFile(join(syncDir, 'skill-sync-state.json'), 'utf8')) as { runs: unknown[] }
+      assert.ok(persisted.runs.length >= 2, 'run history is persisted for the Sources panel')
+    } finally {
+      service.stop()
+    }
+
+    // Timer interval run, isolated from the startup service.
+    const intervalDir = await mkdtemp(join(tmpdir(), 'skill-sync-interval-'))
+    try {
+      const intervalCfg = { ...syncCfg, home: intervalDir, skillSyncIntervalMs: 30 }
+      const intervalStore = new SourceStore(join(intervalDir, 'sources.json'), join(intervalDir, 'cache'), defaultSources(intervalCfg))
+      await intervalStore.init()
+      const intervalService = new SkillSyncService(intervalStore, intervalCfg)
+      intervalService.start()
+      try {
+        for (let i = 0; i < 120 && !intervalService.status().runs.some((run) => run.trigger === 'interval'); i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
+        assert.ok(intervalService.status().runs.some((run) => run.trigger === 'interval'), 'configured interval timer runs sync')
+      } finally {
+        intervalService.stop()
+      }
+    } finally {
+      await rm(intervalDir, { recursive: true, force: true })
+    }
+
+    // Backoff on a failing source, then recovery after the backoff window.
+    const backoffDir = await mkdtemp(join(tmpdir(), 'skill-sync-backoff-'))
+    try {
+      const backoffCfg = {
+        ...syncCfg,
+        home: backoffDir,
+        skillSyncMaxSources: 1,
+        skillSyncBackoffMs: 20,
+        skillSyncIntervalMs: 5000,
+      }
+      const backoffStore = new SourceStore(join(backoffDir, 'sources.json'), join(backoffDir, 'cache'), [])
+      await backoffStore.init()
+      await backoffStore.add({ kind: 'url', label: 'Flaky', target: 'https://example.org/flaky.json' } as never)
+      globalThis.fetch = async () => { throw new Error('offline') }
+      const backoffService = new SkillSyncService(backoffStore, backoffCfg)
+      const failed = await backoffService.runOnce('manual')
+      assert.equal(failed.errors, 1, 'failing source is counted as an error')
+      assert.equal(backoffService.status().backoffCount, 1, 'failing source enters backoff')
+      const skipped = await backoffService.runOnce('manual')
+      assert.equal(skipped.errors, 0, 'source in backoff is not called again')
+      assert.equal(skipped.skipped, 1)
+      assert.equal(skipped.sources[0]?.reason, 'backoff')
+      await new Promise((resolve) => setTimeout(resolve, 35))
+      globalThis.fetch = async () => Response.json([{ name: 'recovered-skill' }])
+      const recovered = await backoffService.runOnce('manual')
+      assert.equal(recovered.fetched, 1, 'source syncs again after the backoff window')
+      assert.equal(recovered.errors, 0)
+      assert.equal(backoffService.status().backoffCount, 0, 'successful sync clears backoff')
+    } finally {
+      await rm(backoffDir, { recursive: true, force: true })
+    }
+  } finally {
+    console.log = previousLog
+    globalThis.fetch = originalFetch
+    await rm(syncDir, { recursive: true, force: true })
+  }
 }
 
 await import('./skill-repo-import.test.js')

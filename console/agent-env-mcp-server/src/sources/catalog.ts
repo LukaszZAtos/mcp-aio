@@ -230,29 +230,14 @@ export async function searchAllSources(store: SourceStore, config: Config, query
   return { hits: found.flat().sort((a, b) => rank(a) - rank(b)), failed }
 }
 
-export function catalogSchedule(source: SourceRecord, enabled = process.env.AGENT_ENV_SKILL_SYNC === '1') {
-  if (source.kind === 'mcp') return 'registry'
-  if (!source.builtin) return 'custom'
-  return enabled ? 'scheduled' : 'disabled'
+export function skillSyncEnabled(raw = process.env.AGENT_ENV_SKILL_SYNC): boolean {
+  if (raw === undefined) return true
+  const value = raw.trim().toLowerCase()
+  return value !== '0' && value !== 'false' && value !== 'no' && value !== 'off'
 }
 
-export function startCatalogSync(store: SourceStore, config: Config): void {
-  async function refresh() {
-    try {
-      for (const source of await store.list()) {
-        if (catalogSchedule(source, true) !== 'scheduled') continue
-        try {
-          const result = await loadCatalog({ source, store, config, refresh: true })
-          if (result.refreshFailed) console.warn('[catalog] sync failed, retaining cache', source.id)
-        } catch {
-          console.warn('[catalog] sync failed', source.id)
-        }
-      }
-    } catch {
-      console.warn('[catalog] cannot list sources')
-    } finally {
-      setTimeout(refresh, 6 * 60 * 60_000).unref()
-    }
-  }
-  void refresh()
+export function catalogSchedule(source: SourceRecord, enabled = skillSyncEnabled()) {
+  if (source.kind === 'mcp') return 'registry'
+  if (enabled) return 'scheduled'
+  return source.builtin ? 'disabled' : 'custom'
 }

@@ -281,6 +281,33 @@ The existing Standard Webhooks signing (`webhook-id`, `webhook-timestamp`,
 `webhook-signature`), retries, delivery log (`events/deliveries`) and replay
 (`events/replay`) apply unchanged; no new secret or delivery path is needed.
 
+### SLA breach webhook recipe (R527)
+
+`observability.sla.breached` fires once per regression cycle when an open
+regressed task passes its 60-minute queue SLA target without resolution. The
+payload carries `taskId`, `subject`, `subjectType`, `group`, `trigger`,
+`regressedAt`, `dueAt`, `ageMinutes`, `targetMinutes`, `assignee`, `team`,
+`onCall` and `link` (`/api/observability/tasks/:id/report`). Filters: `taskId`
+and `trigger`. It uses the same poll, stream, webhook signing/retry, delivery
+log and replay path as every other event:
+
+```json
+{
+  "method": "events/subscribe",
+  "params": {
+    "name": "observability.sla.breached",
+    "url": "https://ops.example.test/hooks/sla",
+    "arguments": { "trigger": "error_rate,p95_latency" },
+    "ttlMs": 86400000
+  }
+}
+```
+
+The SLA watch also records a `reminded` history entry once after a snooze
+expires (no duplicate while the task stays open) and emits the same task
+transition to OTel logs. `POST /api/observability/sla/evaluate` runs the same
+check on demand.
+
 ### Draft ChatGPT contract (R184, L2 round 20)
 
 With `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, `events/subscribe` also accepts the

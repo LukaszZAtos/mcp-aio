@@ -506,3 +506,16 @@ Existing suites only:
   signing, retry, delivery log and replay apply.
 - Coverage stays in `console/tests/trace-anomaly.test.ts`,
   `console/tests/console-views.test.ts` and `console/tests/events-extension.test.ts`.
+
+
+## R527 ownership escalation and effectiveness view
+
+- Open regressed tasks accept `team` and `onCall` labels through the queue API
+  and store; assignment is preserved across a new regression cycle.
+- SLA breach transitions are written once per cycle as task history and an
+  `observability.sla.breached` event. Expired snoozes write one automatic
+  `reminded` history entry per snooze.
+- `GET /api/observability/recommendations/effectiveness?days=30` aggregates real
+  stored tasks into daily buckets and totals (effective = verified without a
+  later regression) with mean resolution and verification times. The Call
+  health task area shows the last 14 days in a lazy component.

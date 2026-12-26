@@ -26085,7 +26085,7 @@ async function runWellKnownSuite(tempRoot: string): Promise<void> {
       // to `npx` alone would leave that child holding the CI step open.
       const proc = spawn('npx', ['tsx', 'server.ts'], {
         cwd: process.cwd(),
-        env: { ...process.env, PORT: String(port), AGENT_ENV_HOME: home, NODE_ENV: 'development' },
+        env: { ...process.env, PORT: String(port), AGENT_ENV_HOME: home, NODE_ENV: 'development', AGENT_ENV_SKILL_SYNC: '0' },
         stdio: ['ignore', logFd, logFd],
         detached: true,
       })

@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R527 automatic skill sync, SLA escalation and effectiveness (26 December 2026)
+
+- Automatic skill sync (`console/agent-env-mcp-server/src/sources/sync.ts`): starts one run with the server and repeats every `AGENT_ENV_SKILL_SYNC_INTERVAL_MS` (default 6 hours; `AGENT_ENV_SKILL_SYNC=0` disables it). Each run syncs configured skill sources (not the manual MCP registry), logs one line with fetched/skipped/errors/entries, persists up to 20 runs in `$AGENT_ENV_HOME/skill-sync-state.json`, and exposes status in `GET /api/sources` (`skillSync`) and the Sources panel. A process-wide lock rejects overlapping runs; `AGENT_ENV_SKILL_SYNC_MAX_SOURCES` caps sources per run; a failing source enters exponential backoff (`AGENT_ENV_SKILL_SYNC_BACKOFF_MS`, capped at the interval) and is skipped without a network call until it expires.
+- SLA and ownership escalation (`console/agent-env-mcp-server/src/store/observability-tasks.ts`, `console/server.ts`): queue API accepts `team` and `onCall`; the server runs an SLA watch on startup and every `AGENT_ENV_SLA_WATCH_INTERVAL_MS`, records one `sla_breached` transition and one `observability.sla.breached` event per regression cycle, and records one automatic `reminded` entry after an expired snooze. `POST /api/observability/sla/evaluate` runs the watch on demand. Event schema/filter/description and webhook recipe added; event type count is 16.
+- Recommendation effectiveness timeline: `GET /api/observability/recommendations/effectiveness?days=30` returns daily buckets and totals computed from real tasks, also included in JSON export with `tasks=1`; Call health shows it through the lazy queue component. New UI strings in six languages; queue actions add team/on-call buttons. Tests in existing suites (`external-catalog`, `trace-anomaly`, `console-views`, `events-extension`, `host-smoke`).
+- Real-browser E2E job `site-browser` in `.github/workflows/ci.yml` runs `console/tests/site-hermes-charts-browser.mjs` in Chromium on the served root site: Hermes install section with localized screenshot and code blocks plus all three R526 charts in six languages. Site point added to `lazy-{en,pl,de,es,fr,uk}.ts`. Docs updated; proof: `console/docs/proof/r527-automatic-sync-sla.md`.
+
 ### R526 observability loop, queue and SLA (26 December 2026)
 
 - R526 verification now requires the complete 4x window (`nowMs >= window.endAt`, exposed as `verifiedWindowComplete`). Task, effect and regression changes emit OTLP log events (`observability.task|effect|regression`) with task id, status, triggers and window numbers.

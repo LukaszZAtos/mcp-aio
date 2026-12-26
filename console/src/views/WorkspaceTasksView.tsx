@@ -39,6 +39,7 @@ import type {
   SnapshotVerificationResult,
   SnapshotWorkspaceDiff,
   SourceRecordView,
+  SkillSyncStatusView,
   TaskRecord,
   TaskStatus,
   WorkspaceSnapshotDetailResponse,
@@ -172,6 +173,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
   const loadRevision = useRef(0)
   const sourceRevision = useRef(0)
   const [sources, setSources] = useState<SourceRecordView[]>([])
+  const [skillSync, setSkillSync] = useState<SkillSyncStatusView | null>(null)
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null)
   const [catalogQuery, setCatalogQuery] = useState('')
   const [catalogSkills, setCatalogSkills] = useState<CatalogBrowseItem[]>([])
@@ -197,7 +199,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
         apiRequest<{ items: GoalRecord[] }>('/api/goals'),
         apiRequest<{ items: TaskRecord[]; handovers: HandoverRecord[] }>('/api/tasks'),
         apiRequest<{ root: string; entries: WorkspaceWalkEntry[] }>('/api/workspace/files'),
-        apiRequest<{ sources: SourceRecordView[] }>('/api/sources'),
+        apiRequest<{ sources: SourceRecordView[]; skillSync?: SkillSyncStatusView }>('/api/sources'),
         apiRequest<{
           config: SnapshotAutoConfig
           keyInfo: { keyId: string; publicKeyFingerprint: string; publicKeyPem: string }
@@ -213,6 +215,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       setFiles(fRes.entries)
       if (revision === sourceRevision.current) {
         setSources(sRes.sources)
+        setSkillSync(sRes.skillSync ?? null)
         setSelectedSourceId(prev => sRes.sources.some(item => item.id === prev) ? prev : sRes.sources[0]?.id ?? null)
         setError(taskConflict ? __t('tasks.revisionConflict') : null)
       }
@@ -1470,6 +1473,28 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       {/* TAB 3: Remote Skill Sources Catalog */}
       {tab === 'sources' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {skillSync && (
+            <div className="lg:col-span-12 rounded-lg border border-line bg-surface px-4 py-3 text-xs font-mono text-muted-ink space-y-1">
+              <p className="text-ink">
+                {__t('catalog.sync.title')}{' · '}
+                {!skillSync.enabled
+                  ? __t('catalog.sync.disabled')
+                  : skillSync.running
+                    ? __t('catalog.sync.running')
+                    : skillSync.lastRun
+                      ? __t('catalog.sync.summary', {
+                          fetched: skillSync.lastRun.fetched,
+                          skipped: skillSync.lastRun.skipped,
+                          errors: skillSync.lastRun.errors,
+                          entries: skillSync.lastRun.entries,
+                        })
+                      : __t('catalog.sync.waiting')}
+              </p>
+              {skillSync.enabled && skillSync.nextRunAt && (
+                <p>{__t('catalog.sync.nextRun', { at: formatTimestamp(skillSync.nextRunAt) })}</p>
+              )}
+            </div>
+          )}
           <div className="lg:col-span-4 bg-surface border border-line rounded-lg divide-y divide-line">
             {sources.map((src) => (
               <button
