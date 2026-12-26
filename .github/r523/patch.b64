@@ -1,0 +1,2132 @@
+diff --git a/console/CHANGELOG.md b/console/CHANGELOG.md
+index b7955a39..191dc608 100644
+--- a/console/CHANGELOG.md
++++ b/console/CHANGELOG.md
+@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
+ 
+ ## Unreleased
+ 
++### Post-evidence trend, automatic regression reopen and regression export (26 December 2026)
++
++- R523 post-evidence trend for `resolved` tasks with an evidence date `E`: three consecutive windows after `E` — `1x` `(E, E + afterMinutes]`, `2x` `(E + afterMinutes, E + 3*afterMinutes]`, `4x` `(E + 3*afterMinutes, E + 7*afterMinutes]` — compared with the baseline `[E - windowMinutes, E]`, each with calls, errors, errorRate, p95Ms, `patternErrors`, `recurrence`, `measurementId` and status. The task `trend` carries `verdict` (status of the last window with calls, never `IMPROVED` without comparable calls), `verdictSentence`, `latestMeasurementId`, `patternRecurrence`, `regressionDetected` and `regressionWindow`; `taskTrends` is added to `/api/observability/tools` and `/api/observability/recommendations`, and each task in `/api/observability/tasks` carries `trend`.
++- R523 automatic reopen: on tasks/read-model/export reads, a `resolved` task is reopened to `open` without manual action when any post-evidence window is `WORSE` or the original error pattern returns with at least its original error count; the task gets `regressed: true`, `regressionCount`, `reopenReason: "REGRESSED"`, `reopenMeasurementId`, `lastRegression`, a `regressions[]` entry and a `history[]` entry (`actor: "system:effect-watch"`, `action: "regressed"`, from `resolved` to `open`, with timestamp and measurement id). The regression links to `GET /api/observability/tasks/:id/trend?measurement=<measurementId>`, which returns the task, trend and measurement window. Resolve accepts optional `recordedAt`/`at` as the evidence date; history records accept/resolve/dismiss/regress entries.
++- R523 `GET /api/observability/tasks` accepts `status` and `regressed=1`/`0` filters (invalid values return 400 `TASK_FILTER_INVALID`) and reports `summary.regressed`; `GET /api/observability/export?tasks=1` adds `regressions` (JSON) and `[regressions]` (CSV), plus `trend` and `taskTrends`. Call health adds a small **Trend** column in the tasks table (verdict badge, `1x`/`2x`/`4x` mini statuses, one-sentence verdict, regression badge and measurement link) in PL/EN plus DE/ES/FR/UK (`learn.tasks.col.trend`, `learn.trend.*`, PL source as `\uXXXX`).
++- Tests extended in `console/tests/trace-anomaly.test.ts` and `console/tests/console-views.test.ts`; docs updated; proof: `console/docs/proof/r523-trend-and-regressions.md`.
++
+ ### Effect measurement, recommendation tasks and implementation evidence (26 December 2026)
+ 
+ - R522 effect measurement for every recommendation, tool row and feedback error pattern: `effect` carries `baselineAt`/`firstDetectedAt`, `windowMinutes`, `afterMinutes`, `before`/`after` window stats (`calls`, `errors`, `errorRate`, `p95Ms`, `latencySamples`) and status `IMPROVED`, `UNCHANGED`, `WORSE` or `INSUFFICIENT_DATA`. A missing `before` or `after` sample set is always `INSUFFICIENT_DATA` and never `IMPROVED`. The API accepts `afterMinutes` 1–1440 (default 60); recommendation responses add `effectWindow` and `summary.byEffect`, the read model adds `effectWindow` and per-tool `effect`, and feedback insights add `effect` to `topErrorTools`/`topErrorMessages` plus the `errorPatterns` list.
+diff --git a/console/agent-env-mcp-server/src/lib/observability-effect.ts b/console/agent-env-mcp-server/src/lib/observability-effect.ts
+index 06781494..6b1feca9 100644
+--- a/console/agent-env-mcp-server/src/lib/observability-effect.ts
++++ b/console/agent-env-mcp-server/src/lib/observability-effect.ts
+@@ -36,6 +36,46 @@ export interface EffectSample {
+   tsMs: number
+   error: boolean
+   durationMs?: number
++  patternError?: boolean
++}
++
++export type TrendWindowLabel = '1x' | '2x' | '4x'
++
++export interface PostEvidenceTrendWindow {
++  label: TrendWindowLabel
++  multiplier: number
++  startAt: string
++  endAt: string
++  calls: number
++  errors: number
++  errorRate: number
++  p95Ms: number
++  latencySamples: number
++  baselineErrorRate: number
++  status: EffectStatus
++  measurementId: string
++  patternErrors?: number | null
++  recurrence?: boolean
++}
++
++export interface PostEvidenceTrend {
++  evidenceAt: string
++  windowMinutes: number
++  afterMinutes: number
++  baseline: EffectWindowStats
++  windows: PostEvidenceTrendWindow[]
++  verdict: EffectStatus
++  verdictSentence: string
++  latestMeasurementId: string | null
++  evaluatedAt: string
++}
++
++export interface PostEvidenceTrendOptions {
++  evidenceAt: number
++  windowMinutes?: number
++  afterMinutes?: number
++  taskId?: string
++  nowMs?: number
+ }
+ 
+ export interface EffectOptions {
+@@ -193,6 +233,75 @@ export function measureTraceEffect(
+   })
+ }
+ 
++export function measurePostEvidenceTrend(
++  samples: readonly EffectSample[],
++  options: PostEvidenceTrendOptions,
++): PostEvidenceTrend | null {
++  if (!Number.isFinite(options.evidenceAt)) return null
++  const windowMinutes = clampInt(options.windowMinutes, 60, 1, 1440)
++  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
++  const nowMs = options.nowMs ?? Date.now()
++  const evidenceMs = options.evidenceAt
++  const afterMs = afterMinutes * 60_000
++  const baseline = statsFor(samples, evidenceMs - windowMinutes * 60_000, evidenceMs, true)
++  const segments: Array<{ label: TrendWindowLabel; multiplier: number; startMs: number; endMs: number }> = [
++    { label: '1x', multiplier: 1, startMs: evidenceMs, endMs: evidenceMs + afterMs },
++    { label: '2x', multiplier: 2, startMs: evidenceMs + afterMs, endMs: evidenceMs + 3 * afterMs },
++    { label: '4x', multiplier: 4, startMs: evidenceMs + 3 * afterMs, endMs: evidenceMs + 7 * afterMs },
++  ]
++  const taskKey = options.taskId ?? 'task'
++  const windows: PostEvidenceTrendWindow[] = segments.map((segment) => {
++    const stats = statsFor(samples, segment.startMs, segment.endMs, false)
++    let status: EffectStatus
++    if (baseline.calls === 0 || stats.calls === 0) {
++      status = 'INSUFFICIENT_DATA'
++    } else if (stats.errorRate < baseline.errorRate) {
++      status = 'IMPROVED'
++    } else if (stats.errorRate > baseline.errorRate) {
++      status = 'WORSE'
++    } else {
++      status = 'UNCHANGED'
++    }
++    const measurementId = `trend:${taskKey}:${segment.label}:${Math.floor(segment.endMs / 1000)}`
++    return {
++      label: segment.label,
++      multiplier: segment.multiplier,
++      startAt: new Date(segment.startMs).toISOString(),
++      endAt: new Date(segment.endMs).toISOString(),
++      calls: stats.calls,
++      errors: stats.errors,
++      errorRate: stats.errorRate,
++      p95Ms: stats.p95Ms,
++      latencySamples: stats.latencySamples,
++      baselineErrorRate: baseline.errorRate,
++      status,
++      measurementId,
++    }
++  })
++  const latestWithCalls = [...windows].reverse().find((window) => window.calls > 0) ?? null
++  const verdict: EffectStatus =
++    baseline.calls === 0 || latestWithCalls === null ? 'INSUFFICIENT_DATA' : latestWithCalls.status
++  const verdictSentence = (() => {
++    if (verdict === 'INSUFFICIENT_DATA' || latestWithCalls === null) {
++      return 'Resolved task has INSUFFICIENT_DATA: no comparable calls after the evidence date.'
++    }
++    const beforePct = Math.round(baseline.errorRate * 1000) / 10
++    const afterPct = Math.round(latestWithCalls.errorRate * 1000) / 10
++    return `Resolved task is ${verdict}: error rate ${beforePct}% (${baseline.errors}/${baseline.calls}) before the evidence date to ${afterPct}% (${latestWithCalls.errors}/${latestWithCalls.calls}) in the ${latestWithCalls.label} window.`
++  })()
++  return {
++    evidenceAt: new Date(evidenceMs).toISOString(),
++    windowMinutes,
++    afterMinutes,
++    baseline,
++    windows,
++    verdict,
++    verdictSentence,
++    latestMeasurementId: latestWithCalls?.measurementId ?? windows[windows.length - 1]?.measurementId ?? null,
++    evaluatedAt: new Date(nowMs).toISOString(),
++  }
++}
++
+ export function feedbackCallSamples(
+   reports: readonly ObservabilityFeedbackReport[],
+   options: {
+diff --git a/console/agent-env-mcp-server/src/lib/task-trend.ts b/console/agent-env-mcp-server/src/lib/task-trend.ts
+new file mode 100644
+index 00000000..7a58bf95
+--- /dev/null
++++ b/console/agent-env-mcp-server/src/lib/task-trend.ts
+@@ -0,0 +1,200 @@
++/**
++ * R523: post-evidence effect trend for resolved recommendation tasks and the
++ * automatic regression rule that reopens a resolved task.
++ *
++ * Trend windows are consecutive after the evidence date:
++ *   1x: (E, E + 1 * afterMinutes]
++ *   2x: (E + 1 * afterMinutes, E + 3 * afterMinutes]
++ *   4x: (E + 3 * afterMinutes, E + 7 * afterMinutes]
++ * The baseline is the `windowMinutes` window ending at E. A task regresses
++ * when any window is WORSE against that baseline or when the original error
++ * pattern returns with at least its original error count.
++ */
++import type { ObservabilityTask, TaskRegressionInput } from '../store/observability-tasks.js'
++import type { ObservabilityFeedbackReport } from '../store/observability-feedback.js'
++import type { TraceEvent } from '../store/traces.js'
++import {
++  feedbackCallSamples,
++  measurePostEvidenceTrend,
++  traceSamples,
++  type EffectSample,
++  type EffectStatus,
++  type PostEvidenceTrend,
++  type PostEvidenceTrendWindow,
++} from './observability-effect.js'
++import { isValidationFailure, normalizeFeedbackError } from './tool-learning.js'
++import { toolGroupFor } from './tool-observability.js'
++
++export interface TaskTrendWindow extends PostEvidenceTrendWindow {
++  patternErrors: number | null
++  recurrence: boolean
++}
++
++export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
++  status: EffectStatus
++  windows: TaskTrendWindow[]
++  originalPatternCount: number | null
++  patternRecurrence: boolean
++  regressionDetected: boolean
++  regressionWindow: TaskTrendWindow | null
++}
++
++function numberValue(value: number | string | null | undefined): number | null {
++  if (typeof value === 'number' && Number.isFinite(value)) return value
++  if (typeof value === 'string' && value.trim() !== '') {
++    const parsed = Number(value)
++    if (Number.isFinite(parsed)) return parsed
++  }
++  return null
++}
++
++function originalPatternCount(task: ObservabilityTask): number | null {
++  if (task.kind === 'feedback_error_pattern') {
++    return numberValue(task.numbers.count) ?? numberValue(task.numbers.errors)
++  }
++  if (task.kind === 'validation_error_group') {
++    return numberValue(task.numbers.validationErrors)
++  }
++  return null
++}
++
++function feedbackPatternKey(task: ObservabilityTask): string | null {
++  const message = typeof task.numbers.message === 'string' ? task.numbers.message : undefined
++  return normalizeFeedbackError(message)?.key ?? null
++}
++
++export function taskEffectSamples(
++  task: ObservabilityTask,
++  events: readonly TraceEvent[],
++  reports: readonly ObservabilityFeedbackReport[],
++): EffectSample[] {
++  if (task.kind === 'feedback_error_pattern') {
++    const key = feedbackPatternKey(task)
++    return feedbackCallSamples(reports, {
++      tool: task.subject,
++      errorPredicate: (call) => {
++        if (!key) return false
++        return normalizeFeedbackError(call.error)?.key === key
++      },
++    })
++  }
++  if (task.kind === 'validation_error_group') {
++    return traceSamples(events, (event) => {
++      const tool = event.tool?.trim()
++      return Boolean(tool && toolGroupFor(tool) === task.subject)
++    })
++  }
++  return traceSamples(events, (event) => event.tool?.trim() === task.subject)
++}
++
++function patternErrorsInWindow(
++  task: ObservabilityTask,
++  events: readonly TraceEvent[],
++  reports: readonly ObservabilityFeedbackReport[],
++  startMs: number,
++  endMs: number,
++): number | null {
++  if (task.kind === 'feedback_error_pattern') {
++    const key = feedbackPatternKey(task)
++    if (!key) return 0
++    let count = 0
++    for (const report of reports) {
++      for (const call of report.calls) {
++        if (call.tool !== task.subject || call.result !== 'error') continue
++        if (normalizeFeedbackError(call.error)?.key !== key) continue
++        const tsMs = Date.parse(call.time)
++        if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > endMs) continue
++        count += 1
++      }
++    }
++    return count
++  }
++  if (task.kind === 'validation_error_group') {
++    let count = 0
++    for (const event of events) {
++      if (event.kind !== 'tool') continue
++      const tool = event.tool?.trim()
++      if (!tool || toolGroupFor(tool) !== task.subject) continue
++      if (!isValidationFailure(event)) continue
++      const tsMs = Date.parse(event.ts)
++      if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > endMs) continue
++      count += 1
++    }
++    return count
++  }
++  return null
++}
++
++export function buildTaskTrend(
++  task: ObservabilityTask,
++  events: readonly TraceEvent[],
++  reports: readonly ObservabilityFeedbackReport[],
++  options: { nowMs?: number } = {},
++): TaskTrend | null {
++  const evidenceRaw = task.evidence?.recordedAt ?? task.resolvedAt
++  const evidenceMs = evidenceRaw ? Date.parse(evidenceRaw) : Number.NaN
++  if (!Number.isFinite(evidenceMs)) return null
++  const samples = taskEffectSamples(task, events, reports)
++  const base = measurePostEvidenceTrend(samples, {
++    evidenceAt: evidenceMs,
++    windowMinutes: task.windowMinutes,
++    afterMinutes: task.afterMinutes,
++    taskId: task.id,
++    nowMs: options.nowMs,
++  })
++  if (!base) return null
++  const expectedOriginal = originalPatternCount(task)
++  const windows: TaskTrendWindow[] = base.windows.map((window) => {
++    const patternErrors = patternErrorsInWindow(
++      task,
++      events,
++      reports,
++      Date.parse(window.startAt),
++      Date.parse(window.endAt),
++    )
++    const recurrence =
++      expectedOriginal !== null &&
++      expectedOriginal > 0 &&
++      patternErrors !== null &&
++      patternErrors >= expectedOriginal
++    return { ...window, patternErrors, recurrence }
++  })
++  const regressionWindows = windows.filter((window) => window.status === 'WORSE' || window.recurrence)
++  const regressionWindow = regressionWindows.length > 0 ? regressionWindows[regressionWindows.length - 1]! : null
++  return {
++    ...base,
++    status: base.verdict,
++    windows,
++    originalPatternCount: expectedOriginal,
++    patternRecurrence: windows.some((window) => window.recurrence),
++    regressionDetected: regressionWindow !== null,
++    regressionWindow,
++  }
++}
++
++export function buildTaskRegression(
++  task: ObservabilityTask,
++  trend: TaskTrend | null,
++  nowMs: number = Date.now(),
++): TaskRegressionInput | null {
++  if (!trend || task.status !== 'resolved' || !trend.regressionWindow) return null
++  const offending = trend.regressionWindow
++  const measurementId = offending.measurementId
++  const link = `/api/observability/tasks/${encodeURIComponent(task.id)}/trend?measurement=${encodeURIComponent(measurementId)}`
++  const detail =
++    offending.recurrence && offending.status !== 'WORSE'
++      ? `${trend.verdictSentence} The same error pattern returned with ${offending.patternErrors ?? 0} error(s) after the evidence date (original count ${trend.originalPatternCount}).`
++      : trend.verdictSentence
++  return {
++    measurementId,
++    link,
++    windowLabel: offending.label,
++    windowStatus: offending.status,
++    calls: offending.calls,
++    errors: offending.errors,
++    originalCount: trend.originalPatternCount,
++    patternErrors: offending.patternErrors,
++    patternRecurrence: offending.recurrence,
++    detail,
++  }
++}
+diff --git a/console/agent-env-mcp-server/src/lib/tool-learning.ts b/console/agent-env-mcp-server/src/lib/tool-learning.ts
+index 4a7a666e..696c4bcd 100644
+--- a/console/agent-env-mcp-server/src/lib/tool-learning.ts
++++ b/console/agent-env-mcp-server/src/lib/tool-learning.ts
+@@ -845,7 +845,7 @@ export function buildFeedbackSummary(
+   }
+ }
+ 
+-function normalizeFeedbackError(value: string | undefined): { key: string; text: string } | null {
++export function normalizeFeedbackError(value: string | undefined): { key: string; text: string } | null {
+   if (typeof value !== 'string') return null
+   const text = redactFeedbackText(value, 500).replace(/\s+/g, ' ').trim()
+   if (!text) return null
+@@ -1174,6 +1174,24 @@ export interface ToolObservabilityCsvTaskSummary {
+   count: number
+ }
+ 
++export interface ToolObservabilityCsvRegressionRow {
++  taskId: string
++  recommendationId: string
++  subject: string
++  reason: string
++  at: string
++  actor: string
++  measurementId: string
++  windowLabel: string
++  windowStatus: string
++  calls: number
++  errors: number
++  patternErrors: number | string
++  patternRecurrence: boolean
++  link: string
++  detail: string
++}
++
+ export interface ToolObservabilityCsvFeedback {
+   sources?: readonly FeedbackSourceQuality[]
+   topErrorTools?: readonly FeedbackErrorToolStat[]
+@@ -1182,6 +1200,7 @@ export interface ToolObservabilityCsvFeedback {
+   effects?: readonly ToolObservabilityCsvEffectRow[]
+   tasks?: readonly ToolObservabilityCsvTaskRow[]
+   taskSummary?: readonly ToolObservabilityCsvTaskSummary[]
++  regressions?: readonly ToolObservabilityCsvRegressionRow[]
+ }
+ 
+ export function buildToolObservabilityCsv(
+@@ -1381,5 +1400,48 @@ export function buildToolObservabilityCsv(
+       )
+     }
+   }
++  if (feedback?.regressions) {
++    lines.push('', '[regressions]')
++    lines.push([
++      'task_id',
++      'recommendation_id',
++      'subject',
++      'reason',
++      'at',
++      'actor',
++      'measurement_id',
++      'window_label',
++      'window_status',
++      'calls',
++      'errors',
++      'pattern_errors',
++      'pattern_recurrence',
++      'link',
++      'detail',
++    ].join(','))
++    for (const row of feedback.regressions) {
++      lines.push(
++        [
++          row.taskId,
++          row.recommendationId,
++          row.subject,
++          row.reason,
++          row.at,
++          row.actor,
++          row.measurementId,
++          row.windowLabel,
++          row.windowStatus,
++          row.calls,
++          row.errors,
++          row.patternErrors,
++          row.patternRecurrence,
++          row.link,
++          row.detail,
++        ]
++          .map(csvCell)
++          .join(','),
++      )
++    }
++  }
+   return `${lines.join('\n')}\n`
+ }
+diff --git a/console/agent-env-mcp-server/src/store/observability-tasks.ts b/console/agent-env-mcp-server/src/store/observability-tasks.ts
+index 59dd9701..0250b262 100644
+--- a/console/agent-env-mcp-server/src/store/observability-tasks.ts
++++ b/console/agent-env-mcp-server/src/store/observability-tasks.ts
+@@ -25,6 +25,35 @@ export interface ObservabilityTaskEvidence {
+   recordedAt: string
+ }
+ 
++export interface TaskHistoryEntry {
++  at: string
++  actor: string
++  action: string
++  statusFrom: string | null
++  statusTo: string | null
++  reason: string | null
++  measurementId: string | null
++  detail: string | null
++}
++
++export interface TaskRegression {
++  at: string
++  actor: string
++  reason: 'REGRESSED'
++  measurementId: string
++  link: string
++  windowLabel: string | null
++  windowStatus: string | null
++  calls: number
++  errors: number
++  originalCount: number | null
++  patternErrors: number | null
++  patternRecurrence: boolean
++  detail: string
++}
++
++export type TaskRegressionInput = Omit<TaskRegression, 'at' | 'actor' | 'reason'> & { reason?: 'REGRESSED' }
++
+ export interface ObservabilityTask {
+   id: string
+   ownerTokenId: string | null
+@@ -45,6 +74,18 @@ export interface ObservabilityTask {
+   resolvedAt: string | null
+   dismissedAt: string | null
+   evidence: ObservabilityTaskEvidence | null
++  windowMinutes: number
++  afterMinutes: number
++  history: TaskHistoryEntry[]
++  regressions: TaskRegression[]
++  regressed: boolean
++  regressionCount: number
++  regressedAt: string | null
++  regressedReason: 'REGRESSED' | null
++  reopenedAt: string | null
++  reopenReason: 'REGRESSED' | null
++  reopenMeasurementId: string | null
++  lastRegression: TaskRegression | null
+ }
+ 
+ export interface ObservabilityTaskInput {
+@@ -57,6 +98,8 @@ export interface ObservabilityTaskInput {
+   reason: string
+   numbers: Record<string, number | string | null>
+   action: string
++  windowMinutes?: number
++  afterMinutes?: number
+ }
+ 
+ export type TaskMutationResult =
+@@ -64,7 +107,7 @@ export type TaskMutationResult =
+   | { ok: false; code: 'TASK_NOT_FOUND' | 'TASK_ALREADY_RESOLVED' | 'TASK_NOT_ACTIVE' }
+ 
+ export type TaskEvidenceValidation =
+-  | { ok: true; evidence: { commit?: string; sha?: string; description?: string } }
++  | { ok: true; evidence: { commit?: string; sha?: string; description?: string; recordedAt?: string } }
+   | { ok: false; code: 'EVIDENCE_REQUIRED' | 'EVIDENCE_INVALID'; message: string }
+ 
+ interface TaskState {
+@@ -90,6 +133,51 @@ function sanitizeEvidence(raw: unknown): ObservabilityTaskEvidence | null {
+   return evidence.commit || evidence.sha || evidence.description ? evidence : null
+ }
+ 
++function sanitizeHistory(raw: unknown): TaskHistoryEntry[] {
++  if (!Array.isArray(raw)) return []
++  const entries: TaskHistoryEntry[] = []
++  for (const item of raw) {
++    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
++    const row = item as Record<string, unknown>
++    const at = typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)) ? row.at : null
++    if (!at) continue
++    entries.push({
++      at,
++      actor: typeof row.actor === 'string' ? row.actor : 'unknown',
++      action: typeof row.action === 'string' ? row.action : 'changed',
++      statusFrom: typeof row.statusFrom === 'string' ? row.statusFrom : null,
++      statusTo: typeof row.statusTo === 'string' ? row.statusTo : null,
++      reason: typeof row.reason === 'string' ? row.reason : null,
++      measurementId: typeof row.measurementId === 'string' ? row.measurementId : null,
++      detail: typeof row.detail === 'string' ? row.detail : null,
++    })
++  }
++  return entries
++}
++
++function sanitizeRegression(raw: unknown): TaskRegression | null {
++  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
++  const row = raw as Record<string, unknown>
++  const at = typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)) ? row.at : null
++  const measurementId = typeof row.measurementId === 'string' ? row.measurementId : null
++  if (!at || !measurementId) return null
++  return {
++    at,
++    actor: typeof row.actor === 'string' ? row.actor : 'system:effect-watch',
++    reason: 'REGRESSED',
++    measurementId,
++    link: typeof row.link === 'string' ? row.link : '',
++    windowLabel: typeof row.windowLabel === 'string' ? row.windowLabel : null,
++    windowStatus: typeof row.windowStatus === 'string' ? row.windowStatus : null,
++    calls: typeof row.calls === 'number' && Number.isFinite(row.calls) ? row.calls : 0,
++    errors: typeof row.errors === 'number' && Number.isFinite(row.errors) ? row.errors : 0,
++    originalCount: typeof row.originalCount === 'number' && Number.isFinite(row.originalCount) ? row.originalCount : null,
++    patternErrors: typeof row.patternErrors === 'number' && Number.isFinite(row.patternErrors) ? row.patternErrors : null,
++    patternRecurrence: row.patternRecurrence === true,
++    detail: typeof row.detail === 'string' ? row.detail : '',
++  }
++}
++
+ function sanitizeTask(raw: unknown): ObservabilityTask | null {
+   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+   const row = raw as Record<string, unknown>
+@@ -105,6 +193,16 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
+     }
+   }
+   const ownerTokenId = typeof row.ownerTokenId === 'string' && row.ownerTokenId ? row.ownerTokenId : null
++  const regressions = Array.isArray(row.regressions)
++    ? row.regressions.map(sanitizeRegression).filter((entry): entry is TaskRegression => entry !== null)
++    : []
++  const history = sanitizeHistory(row.history)
++  const regressionCount =
++    typeof row.regressionCount === 'number' && Number.isFinite(row.regressionCount)
++      ? Math.max(0, Math.round(row.regressionCount))
++      : regressions.length
++  const lastRegression = sanitizeRegression(row.lastRegression) ?? regressions[regressions.length - 1] ?? null
++  const regressed = row.regressed === true || regressionCount > 0
+   return {
+     id,
+     ownerTokenId,
+@@ -125,6 +223,18 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
+     resolvedAt: typeof row.resolvedAt === 'string' ? row.resolvedAt : null,
+     dismissedAt: typeof row.dismissedAt === 'string' ? row.dismissedAt : null,
+     evidence: sanitizeEvidence(row.evidence),
++    windowMinutes: typeof row.windowMinutes === 'number' && Number.isFinite(row.windowMinutes) ? Math.max(1, Math.min(1440, Math.round(row.windowMinutes))) : 60,
++    afterMinutes: typeof row.afterMinutes === 'number' && Number.isFinite(row.afterMinutes) ? Math.max(1, Math.min(1440, Math.round(row.afterMinutes))) : 60,
++    history,
++    regressions,
++    regressed,
++    regressionCount,
++    regressedAt: typeof row.regressedAt === 'string' ? row.regressedAt : lastRegression?.at ?? null,
++    regressedReason: regressed ? 'REGRESSED' : null,
++    reopenedAt: typeof row.reopenedAt === 'string' ? row.reopenedAt : lastRegression?.at ?? null,
++    reopenReason: regressed ? 'REGRESSED' : null,
++    reopenMeasurementId: typeof row.reopenMeasurementId === 'string' ? row.reopenMeasurementId : lastRegression?.measurementId ?? null,
++    lastRegression,
+   }
+ }
+ 
+@@ -140,6 +250,7 @@ export function validateTaskEvidence(raw: unknown): TaskEvidenceValidation {
+   const rawSha = evidenceSource.sha ?? body.sha
+   const rawDescription =
+     evidenceSource.description ?? body.description ?? (typeof nested === 'string' ? nested : undefined)
++  const rawRecordedAt = evidenceSource.recordedAt ?? body.recordedAt ?? evidenceSource.at ?? body.at
+   const readField = (value: unknown, max: number): { ok: true; value?: string } | { ok: false } => {
+     if (value === undefined || value === null) return { ok: true }
+     if (typeof value !== 'string') return { ok: false }
+@@ -162,9 +273,28 @@ export function validateTaskEvidence(raw: unknown): TaskEvidenceValidation {
+   if (!evidence.commit && !evidence.sha && !evidence.description) {
+     return { ok: false, code: 'EVIDENCE_REQUIRED', message: 'Evidence with commit, SHA or description is required.' }
+   }
++  if (rawRecordedAt !== undefined && rawRecordedAt !== null) {
++    if (typeof rawRecordedAt !== 'string' && typeof rawRecordedAt !== 'number') {
++      return { ok: false, code: 'EVIDENCE_INVALID', message: 'Evidence recordedAt must be an ISO timestamp or epoch milliseconds.' }
++    }
++    const recordedMs = typeof rawRecordedAt === 'number' ? rawRecordedAt : Date.parse(rawRecordedAt)
++    if (!Number.isFinite(recordedMs)) {
++      return { ok: false, code: 'EVIDENCE_INVALID', message: 'Evidence recordedAt must be an ISO timestamp or epoch milliseconds.' }
++    }
++    return { ok: true, evidence: { ...evidence, recordedAt: new Date(recordedMs).toISOString() } }
++  }
+   return { ok: true, evidence }
+ }
+ 
++function actorForAccess(access?: OwnerAccess): string {
++  if (!access || access.operator) return 'operator'
++  return `token:${access.ownerId ?? 'unknown'}`
++}
++
++function actorForOwner(ownerTokenId: string | null): string {
++  return ownerTokenId ? `token:${ownerTokenId}` : 'operator'
++}
++
+ export class ObservabilityTaskStore {
+   constructor(readonly filePath: string) {}
+ 
+@@ -234,6 +364,8 @@ export class ObservabilityTaskStore {
+       )
+       if (existing) return existing
+       const now = new Date(nowMs).toISOString()
++      const windowMinutes = Math.max(1, Math.min(1440, Math.round(input.windowMinutes ?? 60)))
++      const afterMinutes = Math.max(1, Math.min(1440, Math.round(input.afterMinutes ?? 60)))
+       const task: ObservabilityTask = {
+         id: `otk_${nowMs.toString(36)}_${randomBytes(4).toString('hex')}`,
+         ownerTokenId,
+@@ -254,6 +386,27 @@ export class ObservabilityTaskStore {
+         resolvedAt: null,
+         dismissedAt: null,
+         evidence: null,
++        windowMinutes,
++        afterMinutes,
++        history: [{
++          at: now,
++          actor: actorForOwner(ownerTokenId),
++          action: 'accepted',
++          statusFrom: null,
++          statusTo: 'accepted',
++          reason: null,
++          measurementId: null,
++          detail: input.action,
++        }],
++        regressions: [],
++        regressed: false,
++        regressionCount: 0,
++        regressedAt: null,
++        regressedReason: null,
++        reopenedAt: null,
++        reopenReason: null,
++        reopenMeasurementId: null,
++        lastRegression: null,
+       }
+       state.tasks.push(task)
+       while (state.tasks.length > TASK_MAX_STORED) state.tasks.shift()
+@@ -272,15 +425,29 @@ export class ObservabilityTaskStore {
+       const state = await this.load()
+       const existing = this.accessibleForRecommendation(state.tasks, input.recommendationId, access)
+       const now = new Date(nowMs).toISOString()
++      const actor = actorForAccess(access)
+       if (existing) {
+         if (existing.status === 'resolved') return { ok: false, code: 'TASK_ALREADY_RESOLVED' }
++        const previous = existing.status
+         existing.status = 'dismissed'
+         existing.updatedAt = now
+         existing.dismissedAt = now
++        existing.history.push({
++          at: now,
++          actor,
++          action: 'dismissed',
++          statusFrom: previous,
++          statusTo: 'dismissed',
++          reason: null,
++          measurementId: null,
++          detail: null,
++        })
+         await this.persist(state)
+         return { ok: true, task: existing }
+       }
+       const ownerTokenId = access && !access.operator ? (access.ownerId ?? null) : null
++      const windowMinutes = Math.max(1, Math.min(1440, Math.round(input.windowMinutes ?? 60)))
++      const afterMinutes = Math.max(1, Math.min(1440, Math.round(input.afterMinutes ?? 60)))
+       const task: ObservabilityTask = {
+         id: `otk_${nowMs.toString(36)}_${randomBytes(4).toString('hex')}`,
+         ownerTokenId,
+@@ -301,6 +468,27 @@ export class ObservabilityTaskStore {
+         resolvedAt: null,
+         dismissedAt: now,
+         evidence: null,
++        windowMinutes,
++        afterMinutes,
++        history: [{
++          at: now,
++          actor,
++          action: 'dismissed',
++          statusFrom: null,
++          statusTo: 'dismissed',
++          reason: null,
++          measurementId: null,
++          detail: null,
++        }],
++        regressions: [],
++        regressed: false,
++        regressionCount: 0,
++        regressedAt: null,
++        regressedReason: null,
++        reopenedAt: null,
++        reopenReason: null,
++        reopenMeasurementId: null,
++        lastRegression: null,
+       }
+       state.tasks.push(task)
+       while (state.tasks.length > TASK_MAX_STORED) state.tasks.shift()
+@@ -312,7 +500,7 @@ export class ObservabilityTaskStore {
+   async resolve(
+     recommendationId: string,
+     access: OwnerAccess | undefined,
+-    evidenceInput: { commit?: string; sha?: string; description?: string },
++    evidenceInput: { commit?: string; sha?: string; description?: string; recordedAt?: string },
+     nowMs: number = Date.now(),
+   ): Promise<TaskMutationResult> {
+     await this.init()
+@@ -323,15 +511,86 @@ export class ObservabilityTaskStore {
+       if (task.status === 'resolved') return { ok: true, task }
+       if (task.status === 'dismissed') return { ok: false, code: 'TASK_NOT_ACTIVE' }
+       const now = new Date(nowMs).toISOString()
++      const parsedEvidenceAt = evidenceInput.recordedAt ? Date.parse(evidenceInput.recordedAt) : Number.NaN
++      const evidenceAt = Number.isFinite(parsedEvidenceAt) ? new Date(parsedEvidenceAt).toISOString() : now
++      const previous = task.status
+       task.status = 'resolved'
+       task.updatedAt = now
+-      task.resolvedAt = now
++      task.resolvedAt = evidenceAt
+       task.evidence = {
+         ...(evidenceInput.commit ? { commit: evidenceInput.commit } : {}),
+         ...(evidenceInput.sha ? { sha: evidenceInput.sha } : {}),
+         ...(evidenceInput.description ? { description: evidenceInput.description } : {}),
+-        recordedAt: now,
++        recordedAt: evidenceAt,
++      }
++      const evidenceDetail = [
++        evidenceInput.commit ? `commit=${evidenceInput.commit}` : null,
++        evidenceInput.sha ? `sha=${evidenceInput.sha}` : null,
++        evidenceInput.description ? evidenceInput.description : null,
++      ].filter((part): part is string => Boolean(part)).join(' ')
++      task.history.push({
++        at: now,
++        actor: actorForAccess(access),
++        action: 'resolved',
++        statusFrom: previous,
++        statusTo: 'resolved',
++        reason: null,
++        measurementId: null,
++        detail: evidenceDetail || null,
++      })
++      await this.persist(state)
++      return { ok: true, task }
++    })
++  }
++
++  async reopenResolved(
++    taskId: string,
++    regressionInput: TaskRegressionInput,
++    nowMs: number = Date.now(),
++  ): Promise<TaskMutationResult> {
++    await this.init()
++    return withLock(this.lockDir, 'observability-tasks', async () => {
++      const state = await this.load()
++      const task = state.tasks.find((entry) => entry.id === taskId)
++      if (!task) return { ok: false, code: 'TASK_NOT_FOUND' }
++      if (task.status !== 'resolved') return { ok: false, code: 'TASK_NOT_ACTIVE' }
++      const now = new Date(nowMs).toISOString()
++      const regression: TaskRegression = {
++        at: now,
++        actor: 'system:effect-watch',
++        reason: 'REGRESSED',
++        measurementId: regressionInput.measurementId,
++        link: regressionInput.link,
++        windowLabel: regressionInput.windowLabel,
++        windowStatus: regressionInput.windowStatus,
++        calls: regressionInput.calls,
++        errors: regressionInput.errors,
++        originalCount: regressionInput.originalCount,
++        patternErrors: regressionInput.patternErrors,
++        patternRecurrence: regressionInput.patternRecurrence,
++        detail: regressionInput.detail,
+       }
++      task.status = 'open'
++      task.updatedAt = now
++      task.regressed = true
++      task.regressionCount += 1
++      task.regressedAt = now
++      task.regressedReason = 'REGRESSED'
++      task.reopenedAt = now
++      task.reopenReason = 'REGRESSED'
++      task.reopenMeasurementId = regression.measurementId
++      task.lastRegression = regression
++      task.regressions.push(regression)
++      task.history.push({
++        at: now,
++        actor: regression.actor,
++        action: 'regressed',
++        statusFrom: 'resolved',
++        statusTo: 'open',
++        reason: 'REGRESSED',
++        measurementId: regression.measurementId,
++        detail: regression.detail,
++      })
+       await this.persist(state)
+       return { ok: true, task }
+     })
+diff --git a/console/docs/README.md b/console/docs/README.md
+index 24a59700..9aacb9fa 100644
+--- a/console/docs/README.md
++++ b/console/docs/README.md
+@@ -11,7 +11,7 @@ scripts and tests, with the real commands and limits.
+ | --- | --- |
+ | [contributing.md](contributing.md) | Add a tool or a host, change a number, frozen probes, prefix hashes, limits never to change and the local command order before a push |
+ | [tool-observability.md](tool-observability.md) | R519 per-tool behaviour read model (`GET /api/observability/tools`), query parameters, row fields, ownership and alert rules, and the Call health panel |
+-| [tool-recommendations.md](tool-recommendations.md) | R520–R522 data-driven recommendations (`GET /api/observability/recommendations`, `feedback_error_pattern`), feedback report format and limits (`POST /api/observability/feedback`), saved report list and filters (`GET /api/observability/feedback`), feedback insights in the read model, source quality, R522 effect measurement (before/after windows and statuses), recommendation tasks with implementation evidence (`/accept`, `/resolve`, `/dismiss`, `GET /api/observability/tasks`), JSON/CSV export with `feedback=1`/`tasks=1` and the Call health panel |
++| [tool-recommendations.md](tool-recommendations.md) | R520–R523 data-driven recommendations (`GET /api/observability/recommendations`, `feedback_error_pattern`), feedback report format and limits (`POST /api/observability/feedback`), saved report list and filters (`GET /api/observability/feedback`), feedback insights in the read model, source quality, R522 effect measurement (before/after windows and statuses), recommendation tasks with implementation evidence (`/accept`, `/resolve`, `/dismiss`, `GET /api/observability/tasks`), JSON/CSV export with `feedback=1`/`tasks=1`, R523 post-evidence `1x`/`2x`/`4x` trend, automatic `REGRESSED` reopen with task history and measurement link, `status`/`regressed=1` filters, `regressions` export and the Call health panel |
+ | [research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md) | R519 research: what MCP gateways monitor in 2026, sources, and why these per-tool thresholds fit a low-volume local console |
+ | [research/federation-brief.md](research/federation-brief.md) | Federation of outside MCP servers behind one URL: upstream model, security, KPI impact, paths A and B, and the R352–R357 plan (R351 / T109) |
+ | [hosts/README.md](hosts/README.md) | Host configurations, `setup`, `config <host>` and OAuth |
+diff --git a/console/docs/proof-security/dependency-scan.md b/console/docs/proof-security/dependency-scan.md
+index 7b02b0e4..a28b74a1 100644
+--- a/console/docs/proof-security/dependency-scan.md
++++ b/console/docs/proof-security/dependency-scan.md
+@@ -16,8 +16,8 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
+ | Dev dependencies | 13 |
+ | Lockfile packages | 391 |
+ | Packages with integrity hash | 385 |
+-| Source files scanned | 484 |
+-| Source lines scanned | 246431 |
++| Source files scanned | 485 |
++| Source lines scanned | 247232 |
+ | `server.registerTool(` registrations | 281 |
+ | `fetch(` call sites | 134 |
+ | `shell: false` occurrences | 37 |
+@@ -152,7 +152,7 @@ private key / provider token literal, or non-registry dependency was found.
+ | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
+ | plain-http-url | `scripts/verify-sandbox-container.ts:300` | Plain HTTP URL literal in source; check localhost-only use. |
+ | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
+-| plain-http-url | `server.ts:2435` | Plain HTTP URL literal in source; check localhost-only use. |
++| plain-http-url | `server.ts:2440` | Plain HTTP URL literal in source; check localhost-only use. |
+ | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:417,431,433,803` | node:vm context is used for the JavaScript sandbox. |
+ | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:757,767` | node:vm context is used for the JavaScript sandbox. |
+ 
+diff --git a/console/docs/tool-observability.md b/console/docs/tool-observability.md
+index cc0fe866..88d61404 100644
+--- a/console/docs/tool-observability.md
++++ b/console/docs/tool-observability.md
+@@ -72,7 +72,9 @@ console is in
+ The `feedback` block is added by R520/R521: it carries the owner-scoped feedback
+ sources and quality from `POST /api/observability/feedback`; see
+ [tool-recommendations.md](tool-recommendations.md) for its format and for
+-`GET /api/observability/recommendations`, R522 effects and tasks, and
++`GET /api/observability/recommendations`, R522 effects and tasks, R523
++`taskTrends` in `/api/observability/tools` and `/api/observability/recommendations`
++(post-evidence `1x`/`2x`/`4x` trend and automatic `REGRESSED` reopen), and
+ `GET /api/observability/export`.
+ 
+ ## Console panel
+diff --git a/console/docs/tool-recommendations.md b/console/docs/tool-recommendations.md
+index 7500a4cb..b4a85b10 100644
+--- a/console/docs/tool-recommendations.md
++++ b/console/docs/tool-recommendations.md
+@@ -1,4 +1,4 @@
+-# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R522)
++# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R523)
+ 
+ R520 turns the R519 tool behaviour read model into a feedback loop. Every
+ recommendation is computed from stored data, names its reason, shows the
+@@ -21,8 +21,10 @@ uses the same trace rows as `GET /api/observability/tools`.
+ - **Response:** `format: "mcp-aio-tool-recommendations-v1"`, `window`,
+   `effectWindow` (`windowMinutes`, `afterMinutes`), `filters`, `paging`,
+   `summary` (`total`, `high`, `medium`, `low`, `byKind`, `byEffect`),
+-  `recommendations`, and `feedback` (sources, quality and R521/R522 insights of
+-  the caller's feedback). Each recommendation has `id`, `kind`, `severity`,
++  `recommendations`, `feedback` (sources, quality and R521/R522 insights of
++  the caller's feedback) and `taskTrends` (R523 rows with the post-evidence
++  trend of the caller's tasks; `/api/observability/tools` also carries
++  `taskTrends`). Each recommendation has `id`, `kind`, `severity`,
+   `subjectType` (`tool` or `group`), `subject`, `group`, `reason`, `numbers`,
+   `action` and `effect` (R522).
+ 
+@@ -105,9 +107,65 @@ a token sees and resolves only its own tasks.
+   task returns 409 `TASK_ALREADY_RESOLVED`.
+ - `GET /api/observability/tasks` — lists the caller's tasks with `status`
+   (`open`, `accepted`, `resolved`, `dismissed`), `recommendationId`, kind,
+-  subject, reason, numbers, action, `ageMinutes`, timestamps and `evidence`;
+-  filters `status`, paging `limit` 1–100 (default 25) and `offset`; summary
+-  counts by status. Invalid `status` returns 400 `TASK_FILTER_INVALID`.
++  subject, reason, numbers, action, `ageMinutes`, timestamps, `evidence`,
++  `windowMinutes`, `afterMinutes`, `history`, `regressions`, `regressed`,
++  `regressionCount`, `regressedAt`, `regressedReason`, `reopenReason`,
++  `reopenMeasurementId`, `lastRegression` (R523) and `trend`; filters `status`,
++  `regressed=1`/`0` (R523), paging `limit` 1–100 (default 25) and `offset`;
++  summary counts by status plus `regressed`. Invalid `status` or `regressed`
++  returns 400 `TASK_FILTER_INVALID`. Resolve accepts an optional `recordedAt`
++  (or `at`, ISO timestamp or epoch milliseconds, flat or under `evidence`) as
++  the evidence date used for the R523 trend; history records the actor, action,
++  timestamp and status transition for accept, resolve, dismiss and regression.
++
++## R523 post-evidence trend and automatic reopen
++
++A task in `resolved` state with an evidence date `E` is measured in three
++consecutive windows after `E`, each based on the task's `afterMinutes`:
++
++- `1x`: `(E, E + 1 * afterMinutes]`
++- `2x`: `(E + 1 * afterMinutes, E + 3 * afterMinutes]`
++- `4x`: `(E + 3 * afterMinutes, E + 7 * afterMinutes]`
++
++The baseline is `[E - windowMinutes, E]`. Each window carries `calls`,
++`errors`, `errorRate`, `p95Ms`, `baselineErrorRate`, `status`
++(`IMPROVED`/`UNCHANGED`/`WORSE`/`INSUFFICIENT_DATA`), `measurementId`,
++`startAt`/`endAt`, plus R523 `patternErrors` and `recurrence`. The task
++`trend` also has `verdict` (the status of the last window with calls, or
++`INSUFFICIENT_DATA` when the baseline has no calls or no window has calls),
++`verdictSentence` (one sentence stating whether the resolved task is
++`IMPROVED`, `UNCHANGED`, `WORSE` or `INSUFFICIENT_DATA` with before/after
++error rates), `latestMeasurementId`, `evaluatedAt`, `patternRecurrence`,
++`regressionDetected` and `regressionWindow`.
++
++- Samples follow the task kind: trace calls for tool/group tasks, feedback
++  report calls for `feedback_error_pattern` (errors only when the normalised
++  redacted message matches the task pattern), and trace validation errors for
++  `validation_error_group`.
++- **Automatic reopen:** on every read of tasks, read model (`/tools`,
++  `/recommendations`) and `tasks=1` export, each `resolved` task is evaluated
++  lazily without a manual click. If any window is `WORSE` against the baseline
++  **or** the original error pattern returns in a window with at least its
++  original error count (`numbers.count`/`numbers.errors` for
++  `feedback_error_pattern`, `numbers.validationErrors` for
++  `validation_error_group`), the task returns to `open` with reason
++  `REGRESSED`, `regressed: true`, incremented `regressionCount`,
++  `reopenMeasurementId` and `lastRegression`. The regression stores a `link`
++  to the new measurement
++  (`/api/observability/tasks/:id/trend?measurement=<measurementId>`) and an
++  entry in `regressions[]` and `history[]` (`actor: "system:effect-watch"`,
++  `action: "regressed"`, `statusFrom: "resolved"`, `statusTo: "open"`,
++  `reason: "REGRESSED"`, `measurementId`, `at`). One regression per resolved
++  period is recorded; the reopened task is not re-evaluated until it is
++  resolved again with new evidence.
++- `GET /api/observability/tasks/:id/trend?measurement=<id>` returns the task,
++  its `trend` and the requested window as `measurement` (defaults to the
++  regression window or the latest window with calls); unknown task returns
++  404 `TASK_NOT_FOUND`.
++- `GET /api/observability/export?tasks=1` adds `regressions` (flattened task
++  regression rows with `taskId`, `reason: "REGRESSED"`, `measurementId`,
++  `link`, window stats and `patternRecurrence`), adds `trend` per task and
++  `taskTrends`, and appends a `[regressions]` CSV section after `[tasks]`.
+ 
+ ## Feedback reports
+ 
+@@ -251,6 +309,9 @@ at most 10 rows by default (`topLimit` is internal for pure tests).
+   appends `[effects]`, `[task_summary]` and `[tasks]` sections. With both
+   switches the export carries feedback, effects and tasks. Plain export stays
+   unchanged.
++- **R523:** `tasks=1` also returns `regressions`, per-task `trend` and
++  `taskTrends` in JSON, and appends the `[regressions]` CSV section; lazy
++  regression evaluation runs before the export snapshot.
+ 
+ ## Console panel
+ 
+@@ -262,8 +323,10 @@ errors/calls/P95 before → after, first detection) and paging, plus a
+ **Feedback sources** table with source, quality, reports, calls, success rate,
+ tools, the worst tools by error count (R521) and last report. Below it,
+ **Recommendation tasks** (R522) lists tasks with status, recommendation and
+-one step, implementation evidence and age. All strings are in
+-`console/scripts/i18n-base.json` (PL/EN; R522 PL entries use `\uXXXX`
++one step, implementation evidence, a small **Trend** column (R523: verdict
++badge, `1x`/`2x`/`4x` mini statuses, one-sentence verdict, `regressed` badge
++and link to the last regression measurement) and age. All strings are in
++`console/scripts/i18n-base.json` (PL/EN; R522/R523 PL entries use `\uXXXX`
+ escapes) and the `i18n-{de,es,fr,uk}` partials; the palette uses the existing
+ Retro terminal classes and no new dependency. The view fetches
+ `GET /api/observability/tasks?limit=10` with the recommendations and refreshes
+@@ -280,7 +343,10 @@ Existing suites only:
+   messages, feedback-only error tools, `feedback_error_pattern` and CSV
+   feedback sections; R522 effect statuses (including `INSUFFICIENT_DATA`
+   without after data), pattern/tool/recommendation effects, task store
+-  ownership and evidence validation, and `[effects]`/`[tasks]` CSV sections.
++  ownership and evidence validation, and `[effects]`/`[tasks]` CSV sections;
++  R523 `1x`/`2x`/`4x` trend windows, verdict sentences, `WORSE` and pattern
++  recurrence regressions (`UNCHANGED` verdict with recurrence), automatic
++  `reopenResolved` history/regression entries and `[regressions]` CSV.
+ - `console/tests/console-views.test.ts`: real console server; recommendations
+   for operator and owner isolation for tokens A/B; POST feedback 401/403/400/
+   413/201; feedback source isolation in `/api/observability/feedback` and in
+@@ -290,4 +356,7 @@ Existing suites only:
+   effect fields on recommendations/tools/feedback patterns, `never_used`
+   effect `INSUFFICIENT_DATA`, task accept/resolve/dismiss/list with owner
+   isolation, refusal to resolve without evidence, unknown task/recommendation
+-  errors and `tasks=1` JSON/CSV export.
++  errors and `tasks=1` JSON/CSV export; R523 resolve with `recordedAt`, trend
++  `WORSE` auto reopen to `open`/`REGRESSED` with history and measurement link,
++  `/tasks/:id/trend`, `status` + `regressed=1` filters, `taskTrends` in the
++  read model and `regressions`/`[regressions]` in the `tasks=1` export.
+diff --git a/console/scripts/i18n-base.json b/console/scripts/i18n-base.json
+index a390bb71..2db19d3a 100644
+--- a/console/scripts/i18n-base.json
++++ b/console/scripts/i18n-base.json
+@@ -9938,5 +9938,25 @@
+     "key": "learn.tasks.status.dismissed",
+     "pl": "odrzucone",
+     "en": "dismissed"
++  },
++  {
++    "key": "learn.tasks.col.trend",
++    "pl": "Trend",
++    "en": "Trend"
++  },
++  {
++    "key": "learn.trend.noData",
++    "pl": "Brak danych trendu",
++    "en": "No trend data"
++  },
++  {
++    "key": "learn.trend.regressed",
++    "pl": "regresja",
++    "en": "regressed"
++  },
++  {
++    "key": "learn.trend.verdict",
++    "pl": "Werdykt trendu",
++    "en": "Trend verdict"
+   }
+ ]
+diff --git a/console/scripts/i18n-de/part-r520-tool-learning.json b/console/scripts/i18n-de/part-r520-tool-learning.json
+index 45fe6cf4..4d54cbcc 100644
+--- a/console/scripts/i18n-de/part-r520-tool-learning.json
++++ b/console/scripts/i18n-de/part-r520-tool-learning.json
+@@ -66,5 +66,9 @@
+   "learn.tasks.status.open": "offen",
+   "learn.tasks.status.accepted": "angenommen",
+   "learn.tasks.status.resolved": "gelöst",
+-  "learn.tasks.status.dismissed": "verworfen"
++  "learn.tasks.status.dismissed": "verworfen",
++  "learn.tasks.col.trend": "Verlauf",
++  "learn.trend.noData": "Keine Trenddaten",
++  "learn.trend.regressed": "Regression",
++  "learn.trend.verdict": "Trend-Urteil"
+ }
+diff --git a/console/scripts/i18n-es/part-r520-tool-learning.json b/console/scripts/i18n-es/part-r520-tool-learning.json
+index 64f7de1f..35932b52 100644
+--- a/console/scripts/i18n-es/part-r520-tool-learning.json
++++ b/console/scripts/i18n-es/part-r520-tool-learning.json
+@@ -66,5 +66,9 @@
+   "learn.tasks.status.open": "abierta",
+   "learn.tasks.status.accepted": "aceptada",
+   "learn.tasks.status.resolved": "resuelta",
+-  "learn.tasks.status.dismissed": "descartada"
++  "learn.tasks.status.dismissed": "descartada",
++  "learn.tasks.col.trend": "Tendencia",
++  "learn.trend.noData": "Sin datos de tendencia",
++  "learn.trend.regressed": "regresión",
++  "learn.trend.verdict": "Veredicto de tendencia"
+ }
+diff --git a/console/scripts/i18n-fr/part-r520-tool-learning.json b/console/scripts/i18n-fr/part-r520-tool-learning.json
+index f3a9a10e..0be5fb20 100644
+--- a/console/scripts/i18n-fr/part-r520-tool-learning.json
++++ b/console/scripts/i18n-fr/part-r520-tool-learning.json
+@@ -66,5 +66,9 @@
+   "learn.tasks.status.open": "ouverte",
+   "learn.tasks.status.accepted": "acceptée",
+   "learn.tasks.status.resolved": "résolue",
+-  "learn.tasks.status.dismissed": "rejetée"
++  "learn.tasks.status.dismissed": "rejetée",
++  "learn.tasks.col.trend": "Tendance",
++  "learn.trend.noData": "Aucune donnée de tendance",
++  "learn.trend.regressed": "régression",
++  "learn.trend.verdict": "Verdict de tendance"
+ }
+diff --git a/console/scripts/i18n-uk/part-r520-tool-learning.json b/console/scripts/i18n-uk/part-r520-tool-learning.json
+index 10b6e092..151dd850 100644
+--- a/console/scripts/i18n-uk/part-r520-tool-learning.json
++++ b/console/scripts/i18n-uk/part-r520-tool-learning.json
+@@ -66,5 +66,9 @@
+   "learn.tasks.status.open": "відкрите",
+   "learn.tasks.status.accepted": "прийняте",
+   "learn.tasks.status.resolved": "вирішене",
+-  "learn.tasks.status.dismissed": "відхилене"
++  "learn.tasks.status.dismissed": "відхилене",
++  "learn.tasks.col.trend": "Тренд",
++  "learn.trend.noData": "Немає даних тренду",
++  "learn.trend.regressed": "регресія",
++  "learn.trend.verdict": "Вердикт тренду"
+ }
+diff --git a/console/server.ts b/console/server.ts
+index db738376..dfc6bf36 100644
+--- a/console/server.ts
++++ b/console/server.ts
+@@ -111,6 +111,11 @@ import {
+ import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
+ import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
+ import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
++import {
++  buildTaskRegression,
++  buildTaskTrend,
++  type TaskTrend,
++} from './agent-env-mcp-server/src/lib/task-trend.js'
+ import {
+   buildFeedbackReadModel,
+   buildFeedbackSummary,
+@@ -7302,6 +7307,92 @@ export async function createMcpAioApp(
+     return { ...task, ageMinutes: taskAgeMinutes(task, nowMs) }
+   }
+ 
++  async function evaluateTaskRegressions(
++    access: ReturnType<typeof ownerAccessFor>,
++    tasks: readonly ObservabilityTask[],
++    events: Awaited<ReturnType<typeof stores.traces.read>>,
++    reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
++    nowMs: number,
++  ): Promise<ObservabilityTask[]> {
++    const resolved = tasks.filter((task) => task.status === 'resolved' && task.evidence && task.resolvedAt)
++    if (resolved.length === 0) return [...tasks]
++    let changed = false
++    for (const task of resolved) {
++      const trend = buildTaskTrend(task, events, reports, { nowMs })
++      const regression = buildTaskRegression(task, trend, nowMs)
++      if (!regression) continue
++      const result = await stores.observabilityTasks.reopenResolved(task.id, regression, nowMs)
++      if (result.ok) changed = true
++    }
++    return changed ? await stores.observabilityTasks.list(access) : [...tasks]
++  }
++
++  async function listTasksWithTrends(
++    access: ReturnType<typeof ownerAccessFor>,
++    nowMs: number,
++    supplied?: {
++      events?: Awaited<ReturnType<typeof stores.traces.read>>
++      reports?: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>
++    },
++  ): Promise<{ tasks: ObservabilityTask[]; trendByTask: Map<string, TaskTrend | null> }> {
++    let tasks = await stores.observabilityTasks.list(access)
++    const needsTrend = tasks.some((task) => task.evidence && task.resolvedAt)
++    const trendByTask = new Map<string, TaskTrend | null>()
++    if (!needsTrend) return { tasks, trendByTask }
++    const events = supplied?.events ?? (await stores.traces.read({ limit: 5000, access }))
++    const reports = supplied?.reports ?? (await stores.observabilityFeedback.list(access))
++    tasks = await evaluateTaskRegressions(access, tasks, events, reports, nowMs)
++    for (const task of tasks) {
++      if (!task.evidence || !task.resolvedAt) continue
++      trendByTask.set(task.id, buildTaskTrend(task, events, reports, { nowMs }))
++    }
++    return { tasks, trendByTask }
++  }
++
++  function taskTrendRows(
++    tasks: readonly ObservabilityTask[],
++    trendByTask: Map<string, TaskTrend | null>,
++  ): Array<Record<string, unknown>> {
++    const rows: Array<Record<string, unknown>> = []
++    for (const task of tasks) {
++      const trend = trendByTask.get(task.id)
++      if (!trend) continue
++      rows.push({
++        taskId: task.id,
++        recommendationId: task.recommendationId,
++        kind: task.kind,
++        severity: task.severity,
++        subjectType: task.subjectType,
++        subject: task.subject,
++        group: task.group,
++        status: task.status,
++        regressed: task.regressed,
++        regressionCount: task.regressionCount,
++        evidenceAt: task.evidence?.recordedAt ?? task.resolvedAt,
++        trend,
++      })
++    }
++    return rows
++  }
++
++  function taskRegressionRows(tasks: readonly ObservabilityTask[]): Array<Record<string, unknown>> {
++    const rows: Array<Record<string, unknown>> = []
++    for (const task of tasks) {
++      for (const regression of task.regressions) {
++        rows.push({
++          taskId: task.id,
++          recommendationId: task.recommendationId,
++          kind: task.kind,
++          subject: task.subject,
++          group: task.group,
++          status: task.status,
++          ...regression,
++        })
++      }
++    }
++    return rows
++  }
++
+   function taskSummaryRows(tasks: readonly ObservabilityTask[]): Array<{ status: string; count: number }> {
+     return ['open', 'accepted', 'resolved', 'dismissed'].map((status) => ({
+       status,
+@@ -7530,12 +7621,15 @@ export async function createMcpAioApp(
+         limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+       })
+-      const feedback = buildFeedbackReadModel(await stores.observabilityFeedback.list(access), events, {
+-        nowMs: Date.parse(report.generatedAt),
++      const reports = await stores.observabilityFeedback.list(access)
++      const nowMs = Date.parse(report.generatedAt)
++      const feedback = buildFeedbackReadModel(reports, events, {
++        nowMs,
+         windowMinutes: report.window.minutes,
+         afterMinutes,
+       })
+-      sendRedactedJson(res, 200, { ok: true, ...report, feedback })
++      const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
++      sendRedactedJson(res, 200, { ok: true, ...report, feedback, taskTrends: taskTrendRows(accessibleTasks, trendByTask) })
+     } catch (error) {
+       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+     }
+@@ -7565,7 +7659,8 @@ export async function createMcpAioApp(
+         windowMinutes: report.window.minutes,
+         afterMinutes,
+       })
+-      sendRedactedJson(res, 200, { ok: true, ...report, feedback })
++      const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
++      sendRedactedJson(res, 200, { ok: true, ...report, feedback, taskTrends: taskTrendRows(accessibleTasks, trendByTask) })
+     } catch (error) {
+       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+     }
+@@ -7661,14 +7756,22 @@ export async function createMcpAioApp(
+     try {
+       const access = ownerAccessFor(req)
+       const nowMs = Date.now()
+-      const allTasks = await stores.observabilityTasks.list(access)
+       const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : ''
+       const statusFilter = ['open', 'accepted', 'resolved', 'dismissed'].includes(rawStatus) ? rawStatus : null
+-      if (rawStatus && !statusFilter) {
++      const rawRegressed = typeof req.query.regressed === 'string' ? req.query.regressed.trim().toLowerCase() : ''
++      let regressedFilter: boolean | null = null
++      if (rawRegressed === '1' || rawRegressed === 'true') regressedFilter = true
++      else if (rawRegressed === '0' || rawRegressed === 'false') regressedFilter = false
++      if ((rawStatus && !statusFilter) || (rawRegressed && regressedFilter === null)) {
+         sendRedactedJson(res, 400, { ok: false, code: 'TASK_FILTER_INVALID', error: 'TASK_FILTER_INVALID' })
+         return
+       }
+-      const filtered = statusFilter ? allTasks.filter((task) => task.status === statusFilter) : allTasks
++      const { tasks: allTasks, trendByTask } = await listTasksWithTrends(access, nowMs)
++      const filtered = allTasks.filter((task) => {
++        if (statusFilter && task.status !== statusFilter) return false
++        if (regressedFilter !== null && task.regressed !== regressedFilter) return false
++        return true
++      })
+       const parsedLimit = Number.parseInt(String(req.query.limit ?? '25'), 10)
+       const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
+       const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25
+@@ -7680,7 +7783,7 @@ export async function createMcpAioApp(
+       sendRedactedJson(res, 200, {
+         ok: true,
+         generatedAt: new Date(nowMs).toISOString(),
+-        filters: { status: statusFilter },
++        filters: { status: statusFilter, regressed: regressedFilter },
+         paging: {
+           limit,
+           offset,
+@@ -7689,8 +7792,47 @@ export async function createMcpAioApp(
+           hasMore: nextOffset !== null,
+           nextOffset,
+         },
+-        summary: { total: allTasks.length, ...byStatus },
+-        tasks: paged.map((task) => withTaskAge(task, nowMs)),
++        summary: {
++          total: allTasks.length,
++          ...byStatus,
++          regressed: allTasks.filter((task) => task.regressed).length,
++        },
++        tasks: paged.map((task) => ({
++          ...withTaskAge(task, nowMs),
++          trend: trendByTask.get(task.id) ?? null,
++        })),
++      })
++    } catch (error) {
++      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
++    }
++  })
++
++  // R523: link target for an automatic regression measurement. It returns the
++  // task, its full post-evidence trend and the requested window measurement.
++  app.get('/api/observability/tasks/:id/trend', requireScope('traces:read'), async (req, res) => {
++    try {
++      const access = ownerAccessFor(req)
++      const nowMs = Date.now()
++      const id = String(req.params.id ?? '')
++      const { tasks, trendByTask } = await listTasksWithTrends(access, nowMs)
++      const task = tasks.find((entry) => entry.id === id)
++      if (!task) {
++        sendRedactedJson(res, 404, { ok: false, code: 'TASK_NOT_FOUND', error: 'TASK_NOT_FOUND' })
++        return
++      }
++      const trend = trendByTask.get(task.id) ?? null
++      const requestedMeasurement = typeof req.query.measurement === 'string' ? req.query.measurement : null
++      const windows = trend?.windows ?? []
++      const measurementWindow = requestedMeasurement
++        ? (windows.find((window) => window.measurementId === requestedMeasurement) ?? null)
++        : (trend?.regressionWindow ?? windows.find((window) => window.measurementId === trend?.latestMeasurementId) ?? null)
++      sendRedactedJson(res, 200, {
++        ok: true,
++        taskId: task.id,
++        measurementId: measurementWindow?.measurementId ?? requestedMeasurement,
++        measurement: measurementWindow,
++        trend,
++        task: { ...withTaskAge(task, nowMs), trend },
+       })
+     } catch (error) {
+       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+@@ -7723,6 +7865,8 @@ export async function createMcpAioApp(
+           reason: recommendation.reason,
+           numbers: recommendation.numbers,
+           action: recommendation.action,
++          windowMinutes: recommendation.effect.windowMinutes,
++          afterMinutes: recommendation.effect.afterMinutes,
+         },
+         ownerTokenId,
+       )
+@@ -7857,8 +8001,12 @@ export async function createMcpAioApp(
+       const effects = exportsEnabled
+         ? buildEffectsExport(allRecommendations, feedbackDetails, paged, exported.window.minutes, exported.effectWindow.afterMinutes)
+         : null
+-      const allTasks = tasksRequested ? await stores.observabilityTasks.list(access) : []
++      const tasksWithTrends = tasksRequested
++        ? await listTasksWithTrends(access, exportNowMs, { events, reports })
++        : { tasks: [] as ObservabilityTask[], trendByTask: new Map<string, TaskTrend | null>() }
++      const allTasks = tasksWithTrends.tasks
+       const taskSummary = taskSummaryRows(allTasks)
++      const regressions = tasksRequested ? taskRegressionRows(allTasks) : []
+       if (formatRaw === 'csv') {
+         const csvExtras: ToolObservabilityCsvFeedback = {}
+         if (feedback) {
+@@ -7883,6 +8031,23 @@ export async function createMcpAioApp(
+             evidenceSha: task.evidence?.sha ?? '',
+             evidenceDescription: task.evidence?.description ?? '',
+           }))
++          csvExtras.regressions = regressions.map((row) => ({
++            taskId: String(row.taskId ?? ''),
++            recommendationId: String(row.recommendationId ?? ''),
++            subject: String(row.subject ?? ''),
++            reason: String(row.reason ?? 'REGRESSED'),
++            at: String(row.at ?? ''),
++            actor: String(row.actor ?? ''),
++            measurementId: String(row.measurementId ?? ''),
++            windowLabel: String(row.windowLabel ?? ''),
++            windowStatus: String(row.windowStatus ?? ''),
++            calls: typeof row.calls === 'number' ? row.calls : 0,
++            errors: typeof row.errors === 'number' ? row.errors : 0,
++            patternErrors: typeof row.patternErrors === 'number' ? row.patternErrors : '',
++            patternRecurrence: row.patternRecurrence === true,
++            link: String(row.link ?? ''),
++            detail: String(row.detail ?? ''),
++          }))
+         }
+         res.status(200)
+           .setHeader('Content-Type', 'text/csv; charset=utf-8')
+@@ -7899,8 +8064,13 @@ export async function createMcpAioApp(
+       }
+       if (effects) payload.effects = { window: effects.window, summary: effects.summary, recommendations: effects.recommendations, patterns: effects.patterns, tools: effects.tools }
+       if (tasksRequested) {
+-        payload.tasks = allTasks.map((task) => withTaskAge(task, exportNowMs))
++        payload.tasks = allTasks.map((task) => ({
++          ...withTaskAge(task, exportNowMs),
++          trend: tasksWithTrends.trendByTask.get(task.id) ?? null,
++        }))
+         payload.taskSummary = taskSummary
++        payload.regressions = regressions
++        payload.taskTrends = taskTrendRows(allTasks, tasksWithTrends.trendByTask)
+       }
+       sendRedactedJson(res, 200, payload)
+     } catch (error) {
+diff --git a/console/src/lib/locales/de.ts b/console/src/lib/locales/de.ts
+index 82fe6726..c42a5da0 100644
+--- a/console/src/lib/locales/de.ts
++++ b/console/src/lib/locales/de.ts
+@@ -1992,6 +1992,10 @@ export const de: Record<keyof typeof pl, string> = {
+   'learn.tasks.status.accepted': 'angenommen',
+   'learn.tasks.status.resolved': 'gelöst',
+   'learn.tasks.status.dismissed': 'verworfen',
++  'learn.tasks.col.trend': 'Verlauf',
++  'learn.trend.noData': 'Keine Trenddaten',
++  'learn.trend.regressed': 'Regression',
++  'learn.trend.verdict': 'Trend-Urteil',
+   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',
+   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} Zeilen, {3} Zeichen)',
+   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} Aufrufe, p95 {3} ms, Fehler {4} %',
+diff --git a/console/src/lib/locales/en.ts b/console/src/lib/locales/en.ts
+index f5022e85..007c4488 100644
+--- a/console/src/lib/locales/en.ts
++++ b/console/src/lib/locales/en.ts
+@@ -1991,6 +1991,10 @@ export const en: Record<keyof typeof pl, string> = {
+   'learn.tasks.status.accepted': 'accepted',
+   'learn.tasks.status.resolved': 'resolved',
+   'learn.tasks.status.dismissed': 'dismissed',
++  'learn.tasks.col.trend': 'Trend',
++  'learn.trend.noData': 'No trend data',
++  'learn.trend.regressed': 'regressed',
++  'learn.trend.verdict': 'Trend verdict',
+   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> goal: {3}{4}',
+   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lines, {3} chars)',
+   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} calls, p95 {3} ms, errors {4}%',
+diff --git a/console/src/lib/locales/es.ts b/console/src/lib/locales/es.ts
+index 51c9a091..98a87a03 100644
+--- a/console/src/lib/locales/es.ts
++++ b/console/src/lib/locales/es.ts
+@@ -1992,6 +1992,10 @@ export const es: Record<keyof typeof pl, string> = {
+   'learn.tasks.status.accepted': 'aceptada',
+   'learn.tasks.status.resolved': 'resuelta',
+   'learn.tasks.status.dismissed': 'descartada',
++  'learn.tasks.col.trend': 'Tendencia',
++  'learn.trend.noData': 'Sin datos de tendencia',
++  'learn.trend.regressed': 'regresión',
++  'learn.trend.verdict': 'Veredicto de tendencia',
+   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objetivo: {3}{4}',
+   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} líneas, {3} caracteres)',
+   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} llamadas, p95 {3} ms, errores {4}%',
+diff --git a/console/src/lib/locales/fr.ts b/console/src/lib/locales/fr.ts
+index e83cea14..bb7f9863 100644
+--- a/console/src/lib/locales/fr.ts
++++ b/console/src/lib/locales/fr.ts
+@@ -1992,6 +1992,10 @@ export const fr: Record<keyof typeof pl, string> = {
+   'learn.tasks.status.accepted': 'acceptée',
+   'learn.tasks.status.resolved': 'résolue',
+   'learn.tasks.status.dismissed': 'rejetée',
++  'learn.tasks.col.trend': 'Tendance',
++  'learn.trend.noData': 'Aucune donnée de tendance',
++  'learn.trend.regressed': 'régression',
++  'learn.trend.verdict': 'Verdict de tendance',
+   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objectif : {3}{4}',
+   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lignes, {3} car.)',
+   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} appels, p95 {3} ms, erreurs {4} %',
+diff --git a/console/src/lib/locales/pl-split/CallHealthView.ts b/console/src/lib/locales/pl-split/CallHealthView.ts
+index aef568a3..6a97f4d2 100644
+--- a/console/src/lib/locales/pl-split/CallHealthView.ts
++++ b/console/src/lib/locales/pl-split/CallHealthView.ts
+@@ -96,6 +96,7 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
+   'learn.tasks.col.evidence': 'Dowód wdrożenia',
+   'learn.tasks.col.recommendation': 'Rekomendacja i krok',
+   'learn.tasks.col.status': 'Status',
++  'learn.tasks.col.trend': 'Trend',
+   'learn.tasks.empty': 'Brak zadań z rekomendacji.',
+   'learn.tasks.loadError': 'Nie udało się pobrać zadań.',
+   'learn.tasks.loading': 'Ładowanie zadań…',
+@@ -107,6 +108,9 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
+   'learn.tasks.subtitle': 'Zadania tworzone przez akceptację rekomendacji. Status resolved wymaga dowodu wdrożenia: commita, SHA lub opisu.',
+   'learn.tasks.title': 'Zadania z rekomendacji',
+   'learn.title': 'Rekomendacje z danych',
++  'learn.trend.noData': 'Brak danych trendu',
++  'learn.trend.regressed': 'regresja',
++  'learn.trend.verdict': 'Werdykt trendu',
+   'toolObs.alert.badge': 'alerty: {count}',
+   'toolObs.alert.heading': 'Alerty anomalii narzędzi ({count})',
+   'toolObs.alert.high': 'wysoki',
+diff --git a/console/src/lib/locales/pl.ts b/console/src/lib/locales/pl.ts
+index 92513421..dfaf6ed6 100644
+--- a/console/src/lib/locales/pl.ts
++++ b/console/src/lib/locales/pl.ts
+@@ -1989,6 +1989,10 @@ export const pl = {
+   'learn.tasks.status.accepted': 'przyjęte',
+   'learn.tasks.status.resolved': 'rozwiązane',
+   'learn.tasks.status.dismissed': 'odrzucone',
++  'learn.tasks.col.trend': 'Trend',
++  'learn.trend.noData': 'Brak danych trendu',
++  'learn.trend.regressed': 'regresja',
++  'learn.trend.verdict': 'Werdykt trendu',
+   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> cel: {3}{4}',
+   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} linii, {3} zn.)',
+   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} wywołań, p95 {3} ms, błędy {4}%',
+diff --git a/console/src/lib/locales/uk.ts b/console/src/lib/locales/uk.ts
+index dd39b29e..20e6367f 100644
+--- a/console/src/lib/locales/uk.ts
++++ b/console/src/lib/locales/uk.ts
+@@ -1992,6 +1992,10 @@ export const uk: Record<keyof typeof pl, string> = {
+   'learn.tasks.status.accepted': 'прийняте',
+   'learn.tasks.status.resolved': 'вирішене',
+   'learn.tasks.status.dismissed': 'відхилене',
++  'learn.tasks.col.trend': 'Тренд',
++  'learn.trend.noData': 'Немає даних тренду',
++  'learn.trend.regressed': 'регресія',
++  'learn.trend.verdict': 'Вердикт тренду',
+   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> мета: {3}{4}',
+   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} рядків, {3} символів)',
+   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} викликів, p95 {3} мс, помилки {4}%',
+diff --git a/console/src/views/CallHealthView.tsx b/console/src/views/CallHealthView.tsx
+index 4135f7ac..6b755b8e 100644
+--- a/console/src/views/CallHealthView.tsx
++++ b/console/src/views/CallHealthView.tsx
+@@ -286,6 +286,23 @@ interface TaskEvidence {
+   recordedAt: string | null
+ }
+ 
++interface TaskTrendWindowRow {
++  label: string
++  status: EffectStatus
++  calls: number
++  errors: number
++  patternErrors: number | null
++  recurrence: boolean
++}
++
++interface TaskTrendRow {
++  verdict: EffectStatus
++  verdictSentence: string
++  windows: TaskTrendWindowRow[]
++  regressionDetected: boolean
++  patternRecurrence: boolean
++}
++
+ interface RecommendationTaskRow {
+   id: string
+   recommendationId: string
+@@ -300,6 +317,10 @@ interface RecommendationTaskRow {
+   updatedAt: string
+   ageMinutes: number
+   evidence: TaskEvidence | null
++  trend: TaskTrendRow | null
++  regressed: boolean
++  regressionCount: number
++  lastRegression: { measurementId: string; link: string; windowLabel: string | null; detail: string } | null
+ }
+ 
+ interface RecommendationTasksData {
+@@ -333,6 +354,39 @@ function parseEffect(value: unknown): EffectMeasurement {
+   }
+ }
+ 
++function parseTaskTrend(value: unknown): TaskTrendRow | null {
++  if (!isRecord(value)) return null
++  const verdict: EffectStatus =
++    value.verdict === 'IMPROVED' || value.verdict === 'UNCHANGED' || value.verdict === 'WORSE' || value.verdict === 'INSUFFICIENT_DATA'
++      ? value.verdict
++      : 'INSUFFICIENT_DATA'
++  const windows: TaskTrendWindowRow[] = []
++  if (Array.isArray(value.windows)) {
++    for (const item of value.windows) {
++      if (!isRecord(item)) continue
++      const status: EffectStatus =
++        item.status === 'IMPROVED' || item.status === 'UNCHANGED' || item.status === 'WORSE' || item.status === 'INSUFFICIENT_DATA'
++          ? item.status
++          : 'INSUFFICIENT_DATA'
++      windows.push({
++        label: strOrNull(item.label) ?? '',
++        status,
++        calls: numOrZero(item.calls),
++        errors: numOrZero(item.errors),
++        patternErrors: numOrNullOr(item.patternErrors),
++        recurrence: item.recurrence === true,
++      })
++    }
++  }
++  return {
++    verdict,
++    verdictSentence: strOrNull(value.verdictSentence) ?? '',
++    windows,
++    regressionDetected: value.regressionDetected === true,
++    patternRecurrence: value.patternRecurrence === true,
++  }
++}
++
+ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
+   const root = isRecord(raw) ? raw : {}
+   const pagingRec = isRecord(root.paging) ? root.paging : {}
+@@ -349,6 +403,7 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
+           ? item.status
+           : 'open'
+       const evidenceRec = isRecord(item.evidence) ? item.evidence : null
++      const lastRegressionRec = isRecord(item.lastRegression) ? item.lastRegression : null
+       tasks.push({
+         id,
+         recommendationId,
+@@ -370,6 +425,17 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
+               recordedAt: strOrNull(evidenceRec.recordedAt),
+             }
+           : null,
++        trend: parseTaskTrend(item.trend),
++        regressed: item.regressed === true,
++        regressionCount: numOrZero(item.regressionCount),
++        lastRegression: lastRegressionRec
++          ? {
++              measurementId: strOrNull(lastRegressionRec.measurementId) ?? '',
++              link: strOrNull(lastRegressionRec.link) ?? '',
++              windowLabel: strOrNull(lastRegressionRec.windowLabel),
++              detail: strOrNull(lastRegressionRec.detail) ?? '',
++            }
++          : null,
+       })
+     }
+   }
+@@ -1446,18 +1512,19 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
+                   <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.status')}</th>
+                   <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.recommendation')}</th>
+                   <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.evidence')}</th>
++                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.trend')}</th>
+                   <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.tasks.col.age')}</th>
+                 </tr>
+               </thead>
+               <tbody>
+                 {tasksLoading && !tasks && (
+                   <tr>
+-                    <td colSpan={4} className="px-2 py-2 text-ink">{__t('learn.tasks.loading')}</td>
++                    <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.tasks.loading')}</td>
+                   </tr>
+                 )}
+                 {tasks && tasks.tasks.length === 0 && !tasksLoading && (
+                   <tr>
+-                    <td colSpan={4} className="px-2 py-2 text-ink">{__t('learn.tasks.empty')}</td>
++                    <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.tasks.empty')}</td>
+                   </tr>
+                 )}
+                 {(tasks?.tasks ?? []).map((task) => {
+@@ -1485,6 +1552,46 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
+                       <td className="break-words px-2 py-1.5 text-ink">
+                         {evidenceParts.length > 0 ? evidenceParts.join(' · ') : __t('learn.tasks.noEvidence')}
+                       </td>
++                      <td className="px-2 py-1.5 align-top">
++                        {task.trend ? (
++                          <div className="space-y-1" title={__t('learn.trend.verdict')}>
++                            <div className="flex flex-wrap items-center gap-1">
++                              <span className={`inline-flex border px-1 font-mono text-micro uppercase ${EFFECT_BOX[task.trend.verdict]}`}>
++                                {__t(EFFECT_LABEL[task.trend.verdict])}
++                              </span>
++                              {task.regressed && (
++                                <span className="inline-flex border border-danger/70 bg-danger/20 px-1 font-mono text-micro uppercase text-danger">
++                                  {__t('learn.trend.regressed')}
++                                </span>
++                              )}
++                            </div>
++                            <div className="flex flex-wrap gap-1">
++                              {task.trend.windows.map((window) => (
++                                <span
++                                  key={window.label}
++                                  className={`inline-flex border px-1 font-mono text-micro ${EFFECT_BOX[window.status]}`}
++                                  title={`${window.label}: ${window.status} (${window.calls} calls, ${window.errors} errors)`}
++                                >
++                                  {window.label} {window.status === 'IMPROVED' ? '\u2191' : window.status === 'WORSE' ? '\u2193' : window.status === 'UNCHANGED' ? '=' : '\u00b7'}
++                                </span>
++                              ))}
++                            </div>
++                            {task.trend.verdictSentence && (
++                              <div className="break-words text-micro text-muted-ink">{task.trend.verdictSentence}</div>
++                            )}
++                            {task.lastRegression && (
++                              <a
++                                className="inline-block break-all font-mono text-micro text-ph underline"
++                                href={task.lastRegression.link}
++                              >
++                                {task.lastRegression.windowLabel ?? task.lastRegression.measurementId}
++                              </a>
++                            )}
++                          </div>
++                        ) : (
++                          <span className="text-micro text-muted-ink">{__t('learn.trend.noData')}</span>
++                        )}
++                      </td>
+                       <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                         {__t('learn.tasks.ageMinutes', { minutes: formatNumber(task.ageMinutes) })}
+                       </td>
+diff --git a/console/tests/console-views.test.ts b/console/tests/console-views.test.ts
+index 5daadde7..b80c320b 100644
+--- a/console/tests/console-views.test.ts
++++ b/console/tests/console-views.test.ts
+@@ -1012,10 +1012,147 @@ async function main(): Promise<void> {
+     assert.equal(exportCsvTasks.includes('[feedback_sources]'), false, 'tasks=1 alone does not add feedback sections')
+     assert.equal(exportCsvFeedback.includes('[effects]'), true, 'feedback=1 also adds effect aggregates to CSV')
+     assert.equal(exportCsv.includes('[tasks]'), false, 'plain CSV has no tasks section')
++
++    // --- R523: post-evidence trend (1x/2x/4x), automatic reopen on WORSE, filters and regressions export ---
++    const r523Now = Date.now()
++    const r523Message = 'Invalid arguments: required field r523 field is missing'
++    const r523Feedback = await postFeedback(
++      {
++        source: 'osiris-r523',
++        calls: [
++          { tool: 'r523_worse_tool', time: new Date(r523Now - 50 * 60_000).toISOString(), result: 'ok' },
++          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
++          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
++          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
++          { tool: 'r523_worse_tool', time: new Date(r523Now - 4 * 60_000).toISOString(), result: 'ok' },
++          { tool: 'r523_worse_tool', time: new Date(r523Now - 4 * 60_000).toISOString(), result: 'ok' },
++        ],
++      },
++      token,
++    )
++    assert.equal(r523Feedback.status, 201)
++    const r523Recommendations = await getJson(
++      '/api/observability/recommendations?windowMinutes=60&afterMinutes=60&kind=feedback_error_pattern&name=r523_worse_tool',
++    )
++    assert.equal(r523Recommendations.recommendations.length, 1)
++    const r523RecId = String(r523Recommendations.recommendations[0].id)
++    const r523Accept = await taskRequest(
++      'POST',
++      `/api/observability/recommendations/${encodeURIComponent(r523RecId)}/accept`,
++      {},
++    )
++    assert.equal(r523Accept.status, 201)
++    const r523TaskAccepted = r523Accept.body.task as AnyRecord
++    assert.equal(r523TaskAccepted.status, 'accepted')
++    assert.equal(r523TaskAccepted.afterMinutes, 60)
++    const r523Resolve = await taskRequest(
++      'POST',
++      `/api/observability/recommendations/${encodeURIComponent(r523RecId)}/resolve`,
++      {
++        evidence: {
++          description: 'R523 regression scenario',
++          recordedAt: new Date(r523Now - 20 * 60_000).toISOString(),
++        },
++      },
++    )
++    assert.equal(r523Resolve.status, 200)
++    const r523ResolvedTask = r523Resolve.body.task as AnyRecord
++    assert.equal(r523ResolvedTask.status, 'resolved')
++    assert.equal(r523ResolvedTask.evidence.recordedAt, new Date(r523Now - 20 * 60_000).toISOString())
++    assert.equal(
++      (r523ResolvedTask.history as AnyRecord[]).map((entry) => entry.action).join(','),
++      'accepted,resolved',
++      'task history records who/what/when for accept and resolve',
++    )
++    const taskInvalidRegressed = await taskRequest('GET', '/api/observability/tasks?regressed=maybe')
++    assert.equal(taskInvalidRegressed.status, 400)
++    assert.equal(taskInvalidRegressed.body.code, 'TASK_FILTER_INVALID')
++    const r523RegressedList = await taskRequest('GET', '/api/observability/tasks?regressed=1&limit=100')
++    assert.equal(r523RegressedList.status, 200)
++    assert.equal(r523RegressedList.body.filters.regressed, true)
++    assert.ok((r523RegressedList.body.summary as AnyRecord).regressed >= 1)
++    const r523Reopened = (r523RegressedList.body.tasks as AnyRecord[]).find((task) => task.id === r523TaskAccepted.id)
++    assert.ok(r523Reopened, 'resolved task with WORSE post-evidence effect is reopened automatically')
++    assert.equal(r523Reopened.status, 'open')
++    assert.equal(r523Reopened.regressed, true)
++    assert.equal(r523Reopened.regressedReason, 'REGRESSED')
++    assert.equal(r523Reopened.reopenReason, 'REGRESSED')
++    assert.equal(r523Reopened.regressionCount, 1)
++    assert.equal(r523Reopened.trend.verdict, 'WORSE')
++    assert.deepEqual((r523Reopened.trend.windows as AnyRecord[]).map((window) => window.label), ['1x', '2x', '4x'])
++    assert.ok(String(r523Reopened.trend.verdictSentence).includes('WORSE'))
++    const r523Regression = r523Reopened.lastRegression as AnyRecord
++    assert.equal(r523Regression.reason, 'REGRESSED')
++    assert.equal(r523Regression.windowLabel, '1x')
++    assert.equal(r523Regression.windowStatus, 'WORSE')
++    assert.ok(String(r523Regression.measurementId).startsWith('trend:'))
++    assert.ok(String(r523Regression.link).includes('/api/observability/tasks/'))
++    assert.equal(r523Reopened.reopenMeasurementId, r523Regression.measurementId)
++    const r523History = r523Reopened.history as AnyRecord[]
++    const r523LastHistory = r523History[r523History.length - 1]!
++    assert.equal(r523LastHistory.action, 'regressed')
++    assert.equal(r523LastHistory.actor, 'system:effect-watch')
++    assert.equal(r523LastHistory.statusFrom, 'resolved')
++    assert.equal(r523LastHistory.statusTo, 'open')
++    assert.equal(r523LastHistory.reason, 'REGRESSED')
++    assert.equal(r523LastHistory.measurementId, r523Regression.measurementId)
++    assert.equal(typeof r523LastHistory.at, 'string')
++    const r523TrendLink = await taskRequest('GET', String(r523Regression.link))
++    assert.equal(r523TrendLink.status, 200)
++    assert.equal(r523TrendLink.body.measurementId, r523Regression.measurementId)
++    assert.equal((r523TrendLink.body.measurement as AnyRecord).status, 'WORSE')
++    assert.equal((r523TrendLink.body.trend as AnyRecord).verdict, 'WORSE')
++    const r523OpenRegressed = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=100')
++    assert.ok((r523OpenRegressed.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id))
++    const r523ResolvedList = await taskRequest('GET', '/api/observability/tasks?status=resolved&limit=100')
++    assert.equal(
++      (r523ResolvedList.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id),
++      false,
++      'reopened task is no longer resolved',
++    )
++    const r523ResolvedOther = (r523ResolvedList.body.tasks as AnyRecord[]).find((task) => task.id === operatorTask.id)
++    assert.ok(r523ResolvedOther)
++    assert.equal(r523ResolvedOther.trend.verdict, 'INSUFFICIENT_DATA', 'resolved without after calls is never IMPROVED')
++    const r523NotRegressed = await taskRequest('GET', '/api/observability/tasks?regressed=0&limit=100')
++    assert.equal(
++      (r523NotRegressed.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id),
++      false,
++    )
++    const r523ReadRecommendations = await getJson(
++      '/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=r523_worse_tool',
++    )
++    assert.ok(Array.isArray(r523ReadRecommendations.taskTrends))
++    const r523TrendRow = (r523ReadRecommendations.taskTrends as AnyRecord[]).find((row) => row.taskId === r523TaskAccepted.id)
++    assert.ok(r523TrendRow, 'recommendations read model carries taskTrends')
++    assert.equal(r523TrendRow.regressed, true)
++    assert.equal(r523TrendRow.trend.verdict, 'WORSE')
++    const r523ReadTools = await getJson('/api/observability/tools?windowMinutes=60&name=r523_worse_tool')
++    assert.ok((r523ReadTools.taskTrends as AnyRecord[]).some((row) => row.taskId === r523TaskAccepted.id))
++    const r523Export = await getJson('/api/observability/export?format=json&windowMinutes=60&afterMinutes=60&tasks=1')
++    assert.ok(Array.isArray(r523Export.regressions))
++    const r523ExportRegression = (r523Export.regressions as AnyRecord[]).find((row) => row.taskId === r523TaskAccepted.id)
++    assert.ok(r523ExportRegression, 'tasks=1 export adds regressions')
++    assert.equal(r523ExportRegression.reason, 'REGRESSED')
++    assert.equal(r523ExportRegression.patternRecurrence, true)
++    assert.ok(r523ExportRegression.patternErrors >= 3)
++    const r523ExportTask = (r523Export.tasks as AnyRecord[]).find((task) => task.id === r523TaskAccepted.id)
++    assert.ok(r523ExportTask)
++    assert.equal(r523ExportTask.regressed, true)
++    assert.equal(r523ExportTask.trend.verdict, 'WORSE')
++    assert.equal((r523ExportTask.regressions as AnyRecord[]).length, 1, 'regression is recorded once')
++    const r523ExportCsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
++      headers: { Authorization: `Bearer ${token}` },
++    })
++    assert.equal(r523ExportCsvRes.status, 200)
++    const r523ExportCsv = await r523ExportCsvRes.text()
++    assert.ok(r523ExportCsv.includes('[regressions]'))
++    assert.ok(r523ExportCsv.includes('REGRESSED'))
+     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
+     assert.ok(callHealthSource.includes('learn.col.effect'))
+     assert.ok(callHealthSource.includes('learn.tasks.title'))
+     assert.ok(callHealthSource.includes('/api/observability/tasks'))
++    assert.ok(callHealthSource.includes('learn.tasks.col.trend'))
++    assert.ok(callHealthSource.includes('learn.trend.regressed'))
+ 
+     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
+     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')
+diff --git a/console/tests/trace-anomaly.test.ts b/console/tests/trace-anomaly.test.ts
+index b86abf06..2eb935f9 100644
+--- a/console/tests/trace-anomaly.test.ts
++++ b/console/tests/trace-anomaly.test.ts
+@@ -5,9 +5,11 @@ import { join } from 'node:path'
+ 
+ import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
+ import { EFFECT_STATUSES, measureEffect } from '../agent-env-mcp-server/src/lib/observability-effect.js'
++import { buildTaskRegression, buildTaskTrend } from '../agent-env-mcp-server/src/lib/task-trend.js'
+ import {
+   ObservabilityTaskStore,
+   validateTaskEvidence,
++  type ObservabilityTask,
+ } from '../agent-env-mcp-server/src/store/observability-tasks.js'
+ import { buildToolObservability, TOOL_OBSERVABILITY_FORMAT } from '../agent-env-mcp-server/src/lib/tool-observability.js'
+ import {
+@@ -639,4 +641,200 @@ try {
+   await rm(taskDir, { recursive: true, force: true })
+ }
+ 
+-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks)')
++// R523: post-evidence trend windows (1x/2x/4x), verdict sentence and automatic regressions.
++const r523Evidence = effectNow - 40 * effectMinute
++const r523Now = r523Evidence + 80 * effectMinute
++const r523Task = (overrides: Partial<ObservabilityTask>): ObservabilityTask => ({
++  id: 'otk_r523',
++  ownerTokenId: null,
++  owner: null,
++  recommendationId: 'high_error_rate:r523_tool',
++  kind: 'high_error_rate',
++  severity: 'high',
++  subjectType: 'tool',
++  subject: 'r523_tool',
++  group: 'other',
++  reason: 'r523 test task',
++  numbers: { errors: 2, calls: 2 },
++  action: 'Fix the tool',
++  status: 'resolved',
++  createdAt: new Date(r523Evidence - 10 * effectMinute).toISOString(),
++  updatedAt: new Date(r523Evidence).toISOString(),
++  acceptedAt: new Date(r523Evidence - 10 * effectMinute).toISOString(),
++  resolvedAt: new Date(r523Evidence).toISOString(),
++  dismissedAt: null,
++  evidence: { commit: 'r523abc', recordedAt: new Date(r523Evidence).toISOString() },
++  windowMinutes: 60,
++  afterMinutes: 10,
++  history: [],
++  regressions: [],
++  regressed: false,
++  regressionCount: 0,
++  regressedAt: null,
++  regressedReason: null,
++  reopenedAt: null,
++  reopenReason: null,
++  reopenMeasurementId: null,
++  lastRegression: null,
++  ...overrides,
++})
++const r523ImprovedEvents: TraceEvent[] = [
++  makeEvent({ offsetMs: effectNow - (r523Evidence - 5 * effectMinute), tool: 'r523_tool', status: 'error' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence - 4 * effectMinute), tool: 'r523_tool', status: 'error' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence + 5 * effectMinute), tool: 'r523_tool', status: 'ok' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence + 6 * effectMinute), tool: 'r523_tool', status: 'ok' }),
++]
++const r523ImprovedTrend = buildTaskTrend(r523Task({}), r523ImprovedEvents, [], { nowMs: r523Now })!
++assert.ok(r523ImprovedTrend)
++assert.deepEqual(r523ImprovedTrend.windows.map((window) => window.label), ['1x', '2x', '4x'])
++assert.equal(r523ImprovedTrend.windows[0]!.status, 'IMPROVED')
++assert.equal(r523ImprovedTrend.verdict, 'IMPROVED')
++assert.equal(r523ImprovedTrend.windows[1]!.calls, 0, '2x window has no calls')
++assert.ok(r523ImprovedTrend.verdictSentence.includes('IMPROVED'))
++assert.equal(r523ImprovedTrend.regressionDetected, false)
++assert.equal(buildTaskRegression(r523Task({}), r523ImprovedTrend, r523Now), null)
++const r523NoAfterTrend = buildTaskTrend(r523Task({ subject: 'r523_quiet' }), [], [], { nowMs: r523Now })!
++assert.equal(r523NoAfterTrend.verdict, 'INSUFFICIENT_DATA')
++assert.ok(r523NoAfterTrend.verdictSentence.includes('INSUFFICIENT_DATA'))
++
++const r523WorseEvents: TraceEvent[] = [
++  makeEvent({ offsetMs: effectNow - (r523Evidence - 30 * effectMinute), tool: 'r523_worse', status: 'ok' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence - 29 * effectMinute), tool: 'r523_worse', status: 'ok' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence - 28 * effectMinute), tool: 'r523_worse', status: 'ok' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence - 27 * effectMinute), tool: 'r523_worse', status: 'ok' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence - 26 * effectMinute), tool: 'r523_worse', status: 'error' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence + 2 * effectMinute), tool: 'r523_worse', status: 'error' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence + 3 * effectMinute), tool: 'r523_worse', status: 'error' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence + 4 * effectMinute), tool: 'r523_worse', status: 'error' }),
++  makeEvent({ offsetMs: effectNow - (r523Evidence + 5 * effectMinute), tool: 'r523_worse', status: 'ok' }),
++]
++const r523WorseTask = r523Task({ subject: 'r523_worse', recommendationId: 'high_error_rate:r523_worse' })
++const r523WorseTrend = buildTaskTrend(r523WorseTask, r523WorseEvents, [], { nowMs: r523Now })!
++assert.equal(r523WorseTrend.windows[0]!.status, 'WORSE')
++assert.equal(r523WorseTrend.verdict, 'WORSE')
++assert.equal(r523WorseTrend.regressionDetected, true)
++const r523WorseRegression = buildTaskRegression(r523WorseTask, r523WorseTrend, r523Now)
++assert.ok(r523WorseRegression)
++assert.equal(r523WorseRegression.reason ?? 'REGRESSED', 'REGRESSED')
++assert.equal(r523WorseRegression.windowLabel, '1x')
++assert.equal(r523WorseRegression.windowStatus, 'WORSE')
++assert.ok(r523WorseRegression.link.includes('/api/observability/tasks/otk_r523/trend?measurement='))
++assert.ok(r523WorseRegression.link.includes(encodeURIComponent(r523WorseTrend.windows[0]!.measurementId)))
++
++// Pattern recurrence with the same error count reopens even when the error rate is not worse.
++const r523PatternText = 'Invalid arguments: required field path is missing'
++const r523RecurrenceReports = [
++  {
++    id: 'r523-f1',
++    source: 'osiris-r523',
++    receivedAt: new Date(r523Evidence).toISOString(),
++    ownerTokenId: null,
++    calls: [
++      { tool: 'memory_set', time: new Date(r523Evidence - 5 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
++      { tool: 'memory_set', time: new Date(r523Evidence - 4 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
++      { tool: 'memory_set', time: new Date(r523Evidence + 5 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
++      { tool: 'memory_set', time: new Date(r523Evidence + 6 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
++    ],
++  },
++]
++const r523PatternTask = r523Task({
++  kind: 'feedback_error_pattern',
++  subject: 'memory_set',
++  recommendationId: 'feedback_error_pattern:memory_set:r523',
++  numbers: { count: 2, errors: 2, message: r523PatternText },
++})
++const r523PatternTrend = buildTaskTrend(r523PatternTask, [], r523RecurrenceReports, { nowMs: r523Now })!
++assert.equal(r523PatternTrend.windows[0]!.patternErrors, 2)
++assert.equal(r523PatternTrend.windows[0]!.recurrence, true)
++assert.equal(r523PatternTrend.patternRecurrence, true)
++assert.equal(r523PatternTrend.verdict, 'UNCHANGED')
++assert.equal(r523PatternTrend.regressionDetected, true)
++const r523PatternRegression = buildTaskRegression(r523PatternTask, r523PatternTrend, r523Now)
++assert.ok(r523PatternRegression)
++assert.equal(r523PatternRegression.patternRecurrence, true)
++assert.equal(r523PatternRegression.patternErrors, 2)
++assert.ok(r523PatternRegression.detail.includes('pattern'))
++
++const r523ReopenDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r523-tasks-'))
++try {
++  const reopenStore = new ObservabilityTaskStore(join(r523ReopenDir, 'observability-tasks.json'))
++  await reopenStore.init()
++  const acceptedReopen = await reopenStore.accept({
++    recommendationId: 'high_error_rate:r523_worse',
++    kind: 'high_error_rate',
++    severity: 'high',
++    subjectType: 'tool',
++    subject: 'r523_worse',
++    group: 'other',
++    reason: 'regression test',
++    numbers: { errors: 2, calls: 5 },
++    action: 'Fix it',
++    windowMinutes: 60,
++    afterMinutes: 10,
++  }, null, r523Evidence - 10 * effectMinute)
++  const resolvedReopen = await reopenStore.resolve(
++    'high_error_rate:r523_worse',
++    { operator: true },
++    { commit: 'r523abc', recordedAt: new Date(r523Evidence).toISOString() },
++    r523Evidence,
++  )
++  assert.equal(resolvedReopen.ok, true)
++  if (resolvedReopen.ok) {
++    assert.equal(resolvedReopen.task.resolvedAt, new Date(r523Evidence).toISOString(), 'evidence date is recordedAt')
++    assert.equal(resolvedReopen.task.history.map((entry) => entry.action).join(','), 'accepted,resolved')
++    assert.equal(resolvedReopen.task.history[1]!.actor, 'operator')
++  }
++  assert.ok(r523WorseRegression)
++  const reopened = await reopenStore.reopenResolved(acceptedReopen.id, r523WorseRegression!, r523Now)
++  assert.equal(reopened.ok, true)
++  if (reopened.ok) {
++    assert.equal(reopened.task.status, 'open')
++    assert.equal(reopened.task.regressed, true)
++    assert.equal(reopened.task.regressionCount, 1)
++    assert.equal(reopened.task.reopenReason, 'REGRESSED')
++    assert.equal(reopened.task.regressedReason, 'REGRESSED')
++    assert.equal(reopened.task.reopenMeasurementId, r523WorseTrend.windows[0]!.measurementId)
++    assert.equal(reopened.task.lastRegression?.reason, 'REGRESSED')
++    assert.equal(reopened.task.regressions.length, 1)
++    const lastHistory = reopened.task.history[reopened.task.history.length - 1]!
++    assert.equal(lastHistory.action, 'regressed')
++    assert.equal(lastHistory.actor, 'system:effect-watch')
++    assert.equal(lastHistory.statusFrom, 'resolved')
++    assert.equal(lastHistory.statusTo, 'open')
++    assert.equal(lastHistory.reason, 'REGRESSED')
++    assert.equal(lastHistory.measurementId, r523WorseTrend.windows[0]!.measurementId)
++    assert.equal(typeof lastHistory.at, 'string')
++  }
++  const reopenAgain = await reopenStore.reopenResolved(acceptedReopen.id, r523WorseRegression!, r523Now + 1000)
++  assert.equal(reopenAgain.ok, false)
++  if (!reopenAgain.ok) assert.equal(reopenAgain.code, 'TASK_NOT_ACTIVE')
++  const persisted = await reopenStore.list({ operator: true })
++  assert.equal(persisted[0]!.status, 'open')
++  assert.equal(persisted[0]!.history.length, 3)
++} finally {
++  await rm(r523ReopenDir, { recursive: true, force: true })
++}
++const r523Csv = buildToolObservabilityCsv(csvReport, {
++  regressions: [{
++    taskId: 'otk_r523',
++    recommendationId: 'high_error_rate:r523_worse',
++    subject: 'r523_worse',
++    reason: 'REGRESSED',
++    at: new Date(r523Now).toISOString(),
++    actor: 'system:effect-watch',
++    measurementId: 'm_1x',
++    windowLabel: '1x',
++    windowStatus: 'WORSE',
++    calls: 4,
++    errors: 3,
++    patternErrors: '',
++    patternRecurrence: false,
++    link: '/api/observability/tasks/otk_r523/trend?measurement=m_1x',
++    detail: 'worse',
++  }],
++})
++assert.ok(r523Csv.includes('[regressions]'))
++assert.ok(r523Csv.includes('REGRESSED'))
++assert.equal(r523Csv.includes('[feedback_sources]'), false)
++
++console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions)')
+diff --git a/src/i18n/copy/lazy-de.ts b/src/i18n/copy/lazy-de.ts
+index a759d6a2..9cebae5c 100644
+--- a/src/i18n/copy/lazy-de.ts
++++ b/src/i18n/copy/lazy-de.ts
+@@ -190,6 +190,7 @@ export const lazyDe: LazyCopy = {
+       'Die Ansicht Aufrufzustand zeigt jetzt auch datengetriebene Werkzeugempfehlungen und Feedback-Quellen. GET /api/observability/recommendations listet hohe Fehlerraten, P95-Regressionen, große Schemata bei geringer Nutzung, nie genutzte Werkzeuge und Gruppen mit Validierungsfehlern, jeweils mit Grund, Zahlen und einem Schritt. POST /api/observability/feedback nimmt begrenzte Berichte mit dem Bereich traces:read und Eigentümertrennung an; GET /api/observability/export liefert JSON oder CSV mit denselben Filtern.',
+       'Feedback-Berichte speisen jetzt das Read-Modell von Aufrufzustand. GET /api/observability/feedback listet gespeicherte Berichte je Quelle mit den Filtern source, windowMinutes, result, tool, limit und offset und liefert ohne Daten eine leere Liste. Das Read-Modell zeigt Quellenqualität, Werkzeuge mit den meisten Fehlern, gruppierte redigierte Fehlermeldungen und Werkzeuge mit Fehlern nur aus Feedback. Empfehlungen ergänzen feedback_error_pattern, wenn derselbe Validierungsfehler ein Werkzeug mindestens 3 Mal im Feedback trifft, und GET /api/observability/export?feedback=1 fügt Feedback-Aggregate zu JSON und CSV hinzu.',
+       'R522 schließt den Kreis: Jedes Fehlermuster und jede Empfehlung zeigt eine Wirkungsmessung mit Baseline der ersten Erkennung, Aufrufen, Fehlern und P95 vor und nach dem Fenster sowie dem Status IMPROVED, UNCHANGED, WORSE oder INSUFFICIENT_DATA (nie IMPROVED ohne Daten danach). Das Annehmen einer Empfehlung erstellt eine eigentümerbezogene Aufgabe mit Grund, Zahlen und einem Schritt; resolved verlangt einen Umsetzungsnachweis (Commit, SHA oder Beschreibung), Status sind open, accepted, resolved und dismissed. Aufrufzustand zeigt die Wirkungsspalte und die Aufgabenliste mit Status, Nachweis und Alter; GET /api/observability/export?tasks=1 fügt Wirkungsaggregate und Aufgaben zu JSON und CSV hinzu.',
++      'R523 ergänzt einen Wirkungstrend nach dem Nachweis für Aufgaben im Status resolved über drei aufeinanderfolgende Fenster (1x, 2x, 4x nach afterMinutes) mit einem Satz Urteil IMPROVED, UNCHANGED, WORSE oder INSUFFICIENT_DATA. Ist ein Fenster WORSE oder kehrt dasselbe Fehlermuster mit derselben Fehlerzahl zurück, öffnet sich die Aufgabe automatisch wieder als open mit Grund REGRESSED, Link zur neuen Messung und einem Systemeintrag in der Aufgabenhistorie. GET /api/observability/tasks akzeptiert die Filter status und regressed=1, der Export tasks=1 ergänzt regressions, und Aufrufzustand zeigt eine kleine Verlaufsspalte.',
+       'Einmalige SSE-Stream-Tickets sind pro Aufrufer-Token und insgesamt begrenzt. Bei Erreichen eines Limits erhält eine neue Ticket-Anfrage 429 SSE_TICKET_LIMIT mit Wartezeit, statt ein aktives Ticket zu annullieren.',
+       'Schreibbereich-Elevationen sind begrenzt. Sind alle Plätze mit aktiven Freigaben belegt, erhält eine neue Anfrage 429 ELEVATION_LIMIT mit Wartezeit, und eine aktive Freigabe eines anderen Aufrufers wird nie entfernt.',
+       'Änderungsbenachrichtigungen laufen über Busse pro Aufrufer-Token. Nur ungenutzte Busse werden entfernt, damit ein aktiver Benachrichtigungsstrom seine Ereignisse behält, wenn andere Aufrufer sich verbinden.',
+diff --git a/src/i18n/copy/lazy-en.ts b/src/i18n/copy/lazy-en.ts
+index d56eb341..bc3864cf 100644
+--- a/src/i18n/copy/lazy-en.ts
++++ b/src/i18n/copy/lazy-en.ts
+@@ -242,6 +242,7 @@ export const lazyEn = {
+       'The Call health view now also shows data-driven tool recommendations and feedback sources. GET /api/observability/recommendations lists high error rates, P95 regressions, large schemas with low usage, never-used tools and groups with validation errors, each with a reason, numbers and one step. POST /api/observability/feedback accepts bounded reports with the traces:read scope and owner isolation; GET /api/observability/export returns JSON or CSV with the same filters.',
+       'Feedback reports now feed the Call health read model. GET /api/observability/feedback lists saved reports per source with source, windowMinutes, result, tool, limit and offset filters and returns an empty list without data. The read model shows source quality, top error tools, grouped redacted error messages and tools with errors only in feedback. Recommendations add feedback_error_pattern when the same validation error hits one tool at least 3 times in feedback, and GET /api/observability/export?feedback=1 adds feedback aggregates to JSON and CSV.',
+       'R522 closes the loop: every error pattern and every recommendation shows effect measurement with a first-detection baseline, before/after window calls, errors and P95, and status IMPROVED, UNCHANGED, WORSE or INSUFFICIENT_DATA (never IMPROVED without after data). Accepting a recommendation creates an owner-scoped task with reason, numbers and one step; resolving it needs implementation evidence (commit, SHA or description), with statuses open, accepted, resolved and dismissed. Call health shows the effect column and the task list with status, evidence and age; GET /api/observability/export?tasks=1 adds effect aggregates and tasks to JSON and CSV.',
++      'R523 adds a post-evidence trend for resolved tasks across three consecutive windows (1x, 2x, 4x after afterMinutes) with a one-sentence verdict IMPROVED, UNCHANGED, WORSE or INSUFFICIENT_DATA. When any window is WORSE or the same error pattern returns with the same error count, the task reopens automatically to open with reason REGRESSED, a link to the new measurement and a system entry in task history. GET /api/observability/tasks accepts status and regressed=1 filters, tasks=1 export adds regressions, and Call health shows a small trend column.',
+       'One-time SSE stream tickets are capped per caller token and in total. At a cap a new ticket request gets 429 SSE_TICKET_LIMIT with a wait time instead of cancelling a live ticket.',
+       'Write-scope elevations are capped. When every slot holds a live grant, a new request gets 429 ELEVATION_LIMIT with a wait time, and an active grant of another caller is never evicted.',
+       'Change notification buses are pooled per caller token. Only idle buses are ever removed, so an active notification stream keeps its events when other callers connect.',
+diff --git a/src/i18n/copy/lazy-es.ts b/src/i18n/copy/lazy-es.ts
+index 7a3ffc07..fe45962c 100644
+--- a/src/i18n/copy/lazy-es.ts
++++ b/src/i18n/copy/lazy-es.ts
+@@ -195,6 +195,7 @@ export const lazyEs: LazyCopy = {
+       'La vista Salud de llamadas muestra ahora también recomendaciones de herramientas basadas en datos y fuentes de feedback. GET /api/observability/recommendations lista tasas de error altas, regresiones de p95, esquemas grandes con poco uso, herramientas nunca usadas y grupos con errores de validación, cada una con motivo, números y un paso. POST /api/observability/feedback acepta informes acotados con el ámbito traces:read y aislamiento por propietario; GET /api/observability/export devuelve JSON o CSV con los mismos filtros.',
+       'Los informes de feedback alimentan ahora el read model de Salud de llamadas. GET /api/observability/feedback lista los informes guardados por fuente con filtros source, windowMinutes, result, tool, limit y offset y devuelve una lista vacía sin datos. El read model muestra la calidad de las fuentes, las herramientas con más errores, los mensajes de error redactados agrupados y las herramientas con errores solo en feedback. Las recomendaciones añaden feedback_error_pattern cuando el mismo error de validación afecta a una herramienta al menos 3 veces en feedback, y GET /api/observability/export?feedback=1 añade agregados de feedback a JSON y CSV.',
+       'R522 cierra el ciclo: cada patrón de error y cada recomendación muestran la medición del efecto con la base de la primera detección, llamadas, errores y P95 antes y después de la ventana, y el estado IMPROVED, UNCHANGED, WORSE o INSUFFICIENT_DATA (nunca IMPROVED sin datos después). Aceptar una recomendación crea una tarea por propietario con motivo, números y un paso; resolved exige evidencia de implementación (commit, SHA o descripción), y los estados son open, accepted, resolved y dismissed. Call health muestra la columna de efecto y la lista de tareas con estado, evidencia y antigüedad; GET /api/observability/export?tasks=1 añade agregados de efecto y tareas a JSON y CSV.',
++      'R523 añade una tendencia posterior a la evidencia para tareas resolved en tres ventanas consecutivas (1x, 2x, 4x tras afterMinutes) con un veredicto de una frase IMPROVED, UNCHANGED, WORSE o INSUFFICIENT_DATA. Si cualquier ventana es WORSE o vuelve el mismo patrón de error con el mismo número de errores, la tarea se reabre automáticamente a open con motivo REGRESSED, un enlace a la nueva medición y una entrada del sistema en el historial. GET /api/observability/tasks acepta los filtros status y regressed=1, la exportación tasks=1 añade regressions y Call health muestra una pequeña columna de tendencia.',
+       'Los billetes de un solo uso para flujos SSE tienen límite por token de quien llama y en total. Al llegar al límite, una nueva solicitud de billete recibe 429 SSE_TICKET_LIMIT con tiempo de espera en lugar de cancelar un billete activo.',
+       'Las elevaciones de permiso de escritura tienen un límite. Cuando todos los lugares tienen concesiones activas, una nueva solicitud recibe 429 ELEVATION_LIMIT con tiempo de espera, y nunca se elimina una concesión activa de otro llamante.',
+       'Los buses de notificaciones de cambios se agrupan por token de quien llama. Solo se eliminan los buses inactivos, así una secuencia de notificaciones activa conserva sus eventos cuando se conectan otros.',
+diff --git a/src/i18n/copy/lazy-fr.ts b/src/i18n/copy/lazy-fr.ts
+index 549aa637..8c5dd1a9 100644
+--- a/src/i18n/copy/lazy-fr.ts
++++ b/src/i18n/copy/lazy-fr.ts
+@@ -192,6 +192,7 @@ export const lazyFr: LazyCopy = {
+       'La vue Santé des appels affiche désormais aussi des recommandations d’outils issues des données et des sources de retour. GET /api/observability/recommendations liste les taux d’erreur élevés, régressions p95, schémas volumineux peu utilisés, outils jamais utilisés et groupes avec erreurs de validation, chacun avec une raison, des chiffres et une étape. POST /api/observability/feedback accepte des rapports bornés avec la portée traces:read et l’isolation par propriétaire ; GET /api/observability/export renvoie JSON ou CSV avec les mêmes filtres.',
+       'Les rapports de retour alimentent désormais le read model de Santé des appels. GET /api/observability/feedback liste les rapports enregistrés par source avec les filtres source, windowMinutes, result, tool, limit et offset et renvoie une liste vide sans données. Le read model montre la qualité des sources, les outils avec le plus d’erreurs, les messages d’erreur rédigés regroupés et les outils avec des erreurs uniquement dans le retour. Les recommandations ajoutent feedback_error_pattern lorsque la même erreur de validation touche un outil au moins 3 fois dans le retour, et GET /api/observability/export?feedback=1 ajoute les agrégats de retour au JSON et au CSV.',
+       'R522 ferme la boucle : chaque motif d’erreur et chaque recommandation montrent une mesure d’effet avec la base de première détection, les appels, erreurs et P95 avant et après la fenêtre, et le statut IMPROVED, UNCHANGED, WORSE ou INSUFFICIENT_DATA (jamais IMPROVED sans données après). Accepter une recommandation crée une tâche par propriétaire avec raison, chiffres et une étape ; resolved exige une preuve de mise en œuvre (commit, SHA ou description), avec les statuts open, accepted, resolved et dismissed. Call health affiche la colonne d’effet et la liste des tâches avec statut, preuve et ancienneté ; GET /api/observability/export?tasks=1 ajoute les agrégats d’effet et les tâches à JSON et CSV.',
++      'R523 ajoute une tendance après preuve pour les tâches resolved sur trois fenêtres consécutives (1x, 2x, 4x après afterMinutes) avec un verdict d’une phrase IMPROVED, UNCHANGED, WORSE ou INSUFFICIENT_DATA. Si une fenêtre est WORSE ou si le même motif d’erreur revient avec le même nombre d’erreurs, la tâche se rouvre automatiquement en open avec le motif REGRESSED, un lien vers la nouvelle mesure et une entrée système dans l’historique. GET /api/observability/tasks accepte les filtres status et regressed=1, l’export tasks=1 ajoute regressions, et Call health affiche une petite colonne de tendance.',
+       'Les billets à usage unique pour les flux SSE sont limités par jeton d’appelant et au total. À la limite, une nouvelle demande de billet reçoit 429 SSE_TICKET_LIMIT avec un délai d’attente au lieu d’annuler un billet actif.',
+       'Les élévations de portée d’écriture sont limitées. Quand toutes les places sont occupées par des autorisations actives, une nouvelle demande reçoit 429 ELEVATION_LIMIT avec un délai d’attente, et l’autorisation active d’un autre appelant n’est jamais supprimée.',
+       'Les bus de notifications de changement sont regroupés par jeton d’appelant. Seuls les bus inactifs sont supprimés, un flux de notifications actif garde donc ses événements quand d’autres appelants se connectent.',
+diff --git a/src/i18n/copy/lazy-pl.ts b/src/i18n/copy/lazy-pl.ts
+index 8c31f834..78ca5916 100644
+--- a/src/i18n/copy/lazy-pl.ts
++++ b/src/i18n/copy/lazy-pl.ts
+@@ -198,6 +198,7 @@ export const lazyPl: LazyCopy = {
+       'Widok Call health pokazuje teraz tak\u017ce rekomendacje narz\u0119dzi z danych i \u017ar\u00f3d\u0142a feedbacku. GET /api/observability/recommendations zwraca wysoki udzia\u0142 b\u0142\u0119d\u00f3w, regresje p95, du\u017ce schematy przy ma\u0142ym u\u017cyciu, narz\u0119dzia nigdy nieu\u017cywane i grupy z b\u0142\u0119dami walidacji, ka\u017cd\u0105 z powodem, liczbami i jednym krokiem. POST /api/observability/feedback przyjmuje ograniczone raporty z zakresem traces:read i izolacj\u0105 w\u0142a\u015bcicieli; GET /api/observability/export zwraca JSON lub CSV z tymi samymi filtrami.',
+       'Raporty feedbacku zasilaj\u0105 teraz read model Call health. GET /api/observability/feedback zwraca list\u0119 zapisanych raport\u00f3w per \u017ar\u00f3d\u0142o z filtrami source, windowMinutes, result, tool, limit i offset i zwraca pust\u0105 list\u0119 bez danych. Read model pokazuje jako\u015b\u0107 \u017ar\u00f3de\u0142, narz\u0119dzia z najwi\u0119ksz\u0105 liczb\u0105 b\u0142\u0119d\u00f3w, pogrupowane zredagowane komunikaty b\u0142\u0119d\u00f3w i narz\u0119dzia z b\u0142\u0119dami tylko z feedbacku. Rekomendacje dodaj\u0105 feedback_error_pattern, gdy ten sam b\u0142\u0105d walidacji wyst\u0119puje w jednym narz\u0119dziu co najmniej 3 razy w feedbacku, a GET /api/observability/export?feedback=1 dodaje agregaty feedbacku do JSON i CSV.',
+       'R522 zamyka p\u0119tl\u0119: ka\u017cdy wzorzec b\u0142\u0119du i ka\u017cda rekomendacja pokazuj\u0105 pomiar efektu z punktem pierwszego wykrycia, wywo\u0142aniami, b\u0142\u0119dami i p95 przed i po, oraz statusem IMPROVED, UNCHANGED, WORSE lub INSUFFICIENT_DATA (nigdy IMPROVED bez danych po). Akceptacja rekomendacji tworzy zadanie per w\u0142a\u015bciciel z powodem, liczbami i jednym krokiem; oznaczenie resolved wymaga dowodu wdro\u017cenia (commit, SHA lub opis), a statusy to open, accepted, resolved i dismissed. Call health pokazuje kolumn\u0119 efektu i list\u0119 zada\u0144 ze statusem, dowodem i wiekiem; GET /api/observability/export?tasks=1 dodaje agregaty efektu i zadania do JSON i CSV.',
++      'R523 dodaje trend efektu po dowodzie dla zada\u0144 resolved w trzech kolejnych oknach (1x, 2x, 4x po afterMinutes) z jednym zdaniem werdyktu IMPROVED, UNCHANGED, WORSE lub INSUFFICIENT_DATA. Gdy dowolne okno ma WORSE albo wraca ten sam wzorzec b\u0142\u0119du z t\u0105 sam\u0105 liczb\u0105 b\u0142\u0119d\u00f3w, zadanie automatycznie wraca do open z powodem REGRESSED, linkiem do nowego pomiaru i wpisem systemowym w historii. GET /api/observability/tasks przyjmuje filtry status i regressed=1, eksport tasks=1 dodaje regressions, a Call health pokazuje ma\u0142\u0105 kolumn\u0119 trendu.',
+       'Jednorazowe bilety strumienia SSE mają limit na token wywołującego i łącznie. Po przekroczeniu limitu nowe żądanie biletu dostaje 429 SSE_TICKET_LIMIT z czasem oczekiwania, zamiast unieważniać aktywny bilet.',
+       'Podniesienia uprawnień do zapisu mają limit. Gdy wszystkie miejsca zajmują aktywne zgody, nowe żądanie dostaje 429 ELEVATION_LIMIT z czasem oczekiwania, a aktywna zgoda innego wywołującego nigdy nie jest usuwana.',
+       'Autobusy powiadomień o zmianach są grupowane per token wywołującego. Usuwane są tylko nieużywane autobusy, więc aktywny strumień powiadomień nie traci zdarzeń, gdy łączą się inni.',
+diff --git a/src/i18n/copy/lazy-uk.ts b/src/i18n/copy/lazy-uk.ts
+index 44a21a05..f3e36c07 100644
+--- a/src/i18n/copy/lazy-uk.ts
++++ b/src/i18n/copy/lazy-uk.ts
+@@ -198,6 +198,7 @@ export const lazyUk: LazyCopy = {
+       'Подання Стан викликів тепер також показує рекомендації інструментів із даних і джерела зворотного зв’язку. GET /api/observability/recommendations перелічує високий рівень помилок, регресії p95, великі схеми за малого використання, невикористані інструменти та групи з помилками валідації, кожну з причиною, числами й одним кроком. POST /api/observability/feedback приймає обмежені звіти з дозволом traces:read і ізоляцією власників; GET /api/observability/export повертає JSON або CSV з тими самими фільтрами.',
+       'Звіти зворотного зв’язку тепер живлять read model Стану викликів. GET /api/observability/feedback перелічує збережені звіти за джерелом із фільтрами source, windowMinutes, result, tool, limit і offset і повертає порожній список без даних. Read model показує якість джерел, інструменти з найбільшою кількістю помилок, згруповані відредаговані повідомлення про помилки та інструменти з помилками лише зі зворотного зв’язку. Рекомендації додають feedback_error_pattern, коли та сама помилка валідації трапляється в одному інструменті щонайменше 3 рази у зворотному зв’язку, а GET /api/observability/export?feedback=1 додає агрегати зворотного зв’язку до JSON і CSV.',
+       'R522 замикає цикл: кожен шаблон помилки та кожна рекомендація показують вимірювання ефекту з базою першого виявлення, викликами, помилками та p95 до і після вікна, а також статусом IMPROVED, UNCHANGED, WORSE або INSUFFICIENT_DATA (ніколи IMPROVED без даних після). Прийняття рекомендації створює завдання для власника з причиною, числами та одним кроком; resolved потребує доказу впровадження (commit, SHA або опис), статуси: open, accepted, resolved і dismissed. Call health показує стовпець ефекту та список завдань зі статусом, доказом і віком; GET /api/observability/export?tasks=1 додає агрегати ефекту та завдання до JSON і CSV.',
++      'R523 додає тренд ефекту після доказу для завдань resolved у трьох послідовних вікнах (1x, 2x, 4x після afterMinutes) з одним реченням вердикту IMPROVED, UNCHANGED, WORSE або INSUFFICIENT_DATA. Якщо будь-яке вікно має WORSE або повертається той самий шаблон помилки з тією самою кількістю помилок, завдання автоматично відкривається знову як open із причиною REGRESSED, посиланням на нове вимірювання та системним записом в історії. GET /api/observability/tasks приймає фільтри status і regressed=1, експорт tasks=1 додає regressions, а Call health показує невеликий стовпець тренду.',
+       'Одноразові квитки для SSE-потоків обмежені на токен викликача й загалом. Після досягнення ліміту новий запит квитка отримує 429 SSE_TICKET_LIMIT із часом очікування, замість скасування активного квитка.',
+       'Підвищення дозволів на запис обмежені. Коли всі місця зайняті активними дозволами, новий запит отримує 429 ELEVATION_LIMIT із часом очікування, а активний дозвіл іншого викликача ніколи не видаляється.',
+       'Шини сповіщень про зміни об’єднуються за токеном викликача. Видаляються лише неактивні шини, тож активний потік сповіщень не втрачає подій, коли підключаються інші.',
