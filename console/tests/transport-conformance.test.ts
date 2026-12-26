@@ -4888,6 +4888,7 @@ async function main(): Promise<void> {
       assert.equal(healthBody.limits?.body?.maxBodyBytes, 1024 * 1024, 'health states the JSON body cap')
       assert.equal(healthBody.limits?.body?.maxFormBytes, 64 * 1024, 'health states the form body cap')
       assert.equal(healthBody.limits?.body?.maxOAuthBodyBytes, 64 * 1024, 'health states the OAuth/auth cap')
+      assert.equal(healthBody.limits?.body?.maxBatchMessages, 100, 'health states the batch message cap')
       assert.equal(healthBody.limits?.headers?.maxCount, 100, 'health states the header count cap')
       assert.equal(healthBody.limits?.headers?.maxBytes, 16 * 1024, 'health states the header bytes cap')
       assert.equal(healthBody.limits?.timeouts?.requestMs, 30_000, 'health states the request timeout')
@@ -5160,6 +5161,19 @@ async function main(): Promise<void> {
         assert.equal(tooBig.closed, true, `${path} closes the connection`)
       }
 
+      // 7b. R504: a JSON-RPC batch over 100 messages is refused with 400 BATCH_TOO_LARGE.
+      const batchPing = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({ jsonrpc: '2.0', id: index + 1, method: 'ping', params: {} }))
+      const overBatch = await post(batchPing(101))
+      assert.equal(overBatch.status, 400, 'a 101-message batch is refused')
+      const overBatchJson = JSON.parse(overBatch.text) as Record<string, unknown>
+      assert.equal(overBatchJson.code, 'BATCH_TOO_LARGE')
+      assert.equal(overBatchJson.limitMessages, 100)
+      assert.equal(overBatchJson.received, 101)
+      assertShortJsonError(overBatch.text)
+      const maxBatch = await post(batchPing(100))
+      assert.equal(maxBatch.status, 200, 'a 100-message batch is still accepted')
+
       // 8. Correct clients still work after every refused request.
       const afterHealth = await fetch(`${base}/api/health`)
       assert.equal(afterHealth.status, 200, 'health still 200 after hostile requests')
@@ -5167,7 +5181,7 @@ async function main(): Promise<void> {
       assert.equal(correct.status, 200, 'normal legacy MCP tools/list still succeeds')
       const modern = await post(modernBody('server/discover'), { headers: modernHeaders('server/discover') })
       assert.equal(modern.status, 200, 'normal modern MCP server/discover still succeeds')
-      console.log('PASS R475 request door limits: 10 MB, lying length, 200 headers, max bytes, slow/request timeout, malformed input, path caps, correct call')
+      console.log('PASS R475 request door limits: 10 MB, lying length, 200 headers, max bytes, slow/request timeout, malformed input, path caps, batch cap (R504), correct call')
     })
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')

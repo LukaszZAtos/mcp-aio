@@ -229,6 +229,7 @@ export const lazyEn = {
       'Team memory notes follow per-prefix roles: three roles see different sets of notes, and a queued change needs a reviewer from an allowed role. If the note changed since the proposal was written, approval refuses with a conflict instead of overwriting the newer value.',
       'The surface pin hashes the full tool definition: name, title, description, input schema, output schema, annotations and icons. A changed parameter schema, a renamed title, a swapped icon URL or a flipped destructive hint changes the digest a client checks.',
       'A tool call carries at most 1 MiB of arguments. Anything larger is refused with ARGUMENTS_TOO_LARGE before the handler runs; the cap can be raised with AGENT_ENV_MAX_TOOL_ARG_BYTES up to 16 MiB.',
+      'A JSON-RPC batch sent to /mcp holds at most 100 messages. A larger batch is refused with 400 BATCH_TOO_LARGE before any message runs; the cap can be changed with AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
     ],
     approvals: {
       title: 'Readable refusals and out-of-band approval',

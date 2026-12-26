@@ -17,6 +17,8 @@ export interface RequestLimits {
   maxUploadBodyBytes: number
   /** /api/feedback* body cap. */
   maxFeedbackBodyBytes: number
+  /** Largest JSON-RPC batch accepted on /mcp (messages in one array body). */
+  maxBatchMessages: number
   maxHeaderCount: number
   maxHeaderBytes: number
   requestTimeoutMs: number
@@ -42,6 +44,7 @@ export const DEFAULT_REQUEST_LIMITS: Readonly<RequestLimits> = Object.freeze({
   maxOAuthBodyBytes: 64 * 1024,
   maxUploadBodyBytes: 1024 * 1024,
   maxFeedbackBodyBytes: 1024 * 1024,
+  maxBatchMessages: 100,
   maxHeaderCount: 100,
   maxHeaderBytes: 16 * 1024,
   requestTimeoutMs: 30_000,
@@ -67,6 +70,7 @@ export function resolveRequestLimits(env: NodeJS.ProcessEnv = process.env): Requ
     maxOAuthBodyBytes: positiveInt(env.AGENT_ENV_HTTP_MAX_OAUTH_BODY_BYTES, defaults.maxOAuthBodyBytes),
     maxUploadBodyBytes: positiveInt(env.AGENT_ENV_HTTP_MAX_UPLOAD_BODY_BYTES, defaults.maxUploadBodyBytes),
     maxFeedbackBodyBytes: positiveInt(env.AGENT_ENV_HTTP_MAX_FEEDBACK_BODY_BYTES, defaults.maxFeedbackBodyBytes),
+    maxBatchMessages: positiveInt(env.AGENT_ENV_HTTP_MAX_BATCH_MESSAGES, defaults.maxBatchMessages),
     maxHeaderCount: positiveInt(env.AGENT_ENV_HTTP_MAX_HEADER_COUNT, defaults.maxHeaderCount),
     maxHeaderBytes: positiveInt(env.AGENT_ENV_HTTP_MAX_HEADER_BYTES, defaults.maxHeaderBytes),
     requestTimeoutMs: positiveInt(env.AGENT_ENV_HTTP_REQUEST_TIMEOUT_MS, defaults.requestTimeoutMs),
@@ -150,6 +154,7 @@ export function requestLimitsHealthSummary(limits: RequestLimits): Record<string
       maxOAuthBodyBytes: limits.maxOAuthBodyBytes,
       maxUploadBodyBytes: limits.maxUploadBodyBytes,
       maxFeedbackBodyBytes: limits.maxFeedbackBodyBytes,
+      maxBatchMessages: limits.maxBatchMessages,
     },
     headers: {
       maxCount: limits.maxHeaderCount,

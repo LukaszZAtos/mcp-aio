@@ -23,6 +23,11 @@ Notable changes to the operator console in `console/`. The format follows
 - Mount `/api/fleet/coordinator`, `/api/fleet/coordinator/machines`, `/api/fleet/coordinator/machines/:machineId/heartbeat`, `/api/fleet/coordinator/tasks`, `/api/fleet/coordinator/tasks/claim`, and `/api/fleet/coordinator/tasks/:taskId/complete` in `console/server.ts`.
 - Register `fleet-coordinator.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/fleet-coordinator.test.ts` (3 machines, 10 overlapping tasks, 0 collisions, offline work stealing).
 
+### Refuse a JSON-RPC batch over 100 messages (26 December 2026)
+
+- A JSON-RPC batch is one request line under the 1 MiB body cap, so thousands of tiny messages could fit in one body and still burn the worker. The MCP TypeScript SDK advisory GHSA-46jr-4wx8-v453 (fixed 1.32.0 / server 2.3.0, opt-in) caps a batch at 100 messages with a 400 answer. `console/agent-env-mcp-server/src/lib/request-limits.ts` now carries `maxBatchMessages` (default 100, override `AGENT_ENV_HTTP_MAX_BATCH_MESSAGES`, listed in `GET /api/health` under `limits.body.maxBatchMessages`).
+- `POST /mcp` in `console/server.ts` checks the raw array length before `bodyMessageList` is built and returns HTTP 400 with `code: "BATCH_TOO_LARGE"`, `limitMessages` and `received`; a batch of 100 messages still passes. Regression in `console/tests/transport-conformance.test.ts` (section 18, R504). Site hardening copy names the batch cap in all 6 languages; `src/build-id.ts` refreshed to `271e4b2f7828bfce`. Proof: `console/docs/proof/r504-batch-limit.md`.
+
 ### Fix the R502 proof path and refresh the dependency scan report (26 December 2026)
 
 - `console/docs/proof/r502-tool-argument-limit.md` cited `lib/request-limits.ts` without its path, so `verify:docs` failed in the Documentation claims job and inside `npm test` on Node 20/22/24. The pointer now reads `console/agent-env-mcp-server/src/lib/request-limits.ts`.
