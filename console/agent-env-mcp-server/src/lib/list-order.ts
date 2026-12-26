@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/server'
+import { ProtocolError, type McpServer } from '@modelcontextprotocol/server'
 
 /**
  * Deterministic lists for the 2026-07-28 revision (roadmap P2).
@@ -107,7 +107,7 @@ export function encodeCursor(item: unknown): string {
   return Buffer.from(JSON.stringify(sortKeyOf(item)), 'utf8').toString('base64url')
 }
 
-/** Reads a cursor back. An unreadable one starts from the first item. */
+/** Accept only the canonical encoding emitted by encodeCursor. */
 export function decodeCursor(cursor: string | undefined): [string, string] | null {
   if (!cursor) return null
   try {
@@ -115,10 +115,19 @@ export function decodeCursor(cursor: string | undefined): [string, string] | nul
     if (!Array.isArray(parsed) || parsed.length !== 2) return null
     const [first, second] = parsed
     if (typeof first !== 'string' || typeof second !== 'string') return null
+    // Buffer.from tolerates stray characters and silently replaces invalid UTF-8.
+    if (Buffer.from(JSON.stringify(parsed), 'utf8').toString('base64url') !== cursor) return null
     return [first, second]
   } catch {
     return null
   }
+}
+
+function requireCursor(value: unknown): [string, string] | null {
+  if (value === undefined) return null
+  const key = typeof value === 'string' && decodeCursor(value)
+  if (!key) throw new ProtocolError(-32602, 'Invalid list cursor. Omit cursor to start from the first page.')
+  return key
 }
 
 export interface ListPage<T> {
@@ -134,9 +143,12 @@ export interface ListPage<T> {
  * a different order holds the same items in the same order.
  */
 export function orderAndPage<T>(items: readonly T[], cursor: string | undefined, pageSize = LIST_PAGE_SIZE): ListPage<T> {
+  return pageAfter(items, requireCursor(cursor), pageSize)
+}
+
+function pageAfter<T>(items: readonly T[], after: [string, string] | null, pageSize: number): ListPage<T> {
   const sorted = [...items].sort((a, b) => compareKeys(sortKeyOf(a), sortKeyOf(b)))
   let start = 0
-  const after = decodeCursor(cursor)
   if (after) {
     const found = sorted.findIndex((item) => compareKeys(sortKeyOf(item), after) > 0)
     start = found === -1 ? sorted.length : found
@@ -175,13 +187,13 @@ export function installDeterministicListings(server: McpServer): void {
     if (typeof previous !== 'function') continue
     const field = RESULT_FIELD[method]
     const handler = async (request: unknown, context: unknown) => {
+      const after = requireCursor((request as { params?: { cursor?: unknown } } | undefined)?.params?.cursor)
       const result = (await (previous as (r: unknown, c: unknown) => Promise<unknown>)(request, context)) as
         | Record<string, unknown>
         | undefined
       const items = result && Array.isArray(result[field]) ? (result[field] as unknown[]) : null
       if (!result || !items) return result
-      const cursorParam = (request as { params?: { cursor?: unknown } } | undefined)?.params?.cursor
-      const page = orderAndPage(items, typeof cursorParam === 'string' ? cursorParam : undefined)
+      const page = pageAfter(items, after, LIST_PAGE_SIZE)
       const next: Record<string, unknown> = { ...result, [field]: page.items }
       if (page.nextCursor) next.nextCursor = page.nextCursor
       else delete next.nextCursor

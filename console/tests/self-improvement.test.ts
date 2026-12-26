@@ -20389,7 +20389,7 @@ async function runListOrderSuite(): Promise<void> {
   // Roadmap P2: two registration orders, one list. Two servers that register the
   // same groups in opposite orders must answer `tools/list` with byte-identical
   // JSON, and a cursor must name an item, not a position.
-  const { McpServer, InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { McpServer, InMemoryTransport, ResourceTemplate } = await import('@modelcontextprotocol/server')
   const { Client } = await import('@modelcontextprotocol/client')
   const { installDeterministicListings, orderAndPage } = await import(
     '../agent-env-mcp-server/src/lib/list-order.js'
@@ -20410,12 +20410,26 @@ async function runListOrderSuite(): Promise<void> {
         )
       }
     }
+    server.registerPrompt('sample', {}, async () => ({ messages: [] }))
+    server.registerResource('sample', new ResourceTemplate('sample://items/{id}', {
+      list: async () => ({ resources: [] }),
+    }), {}, async () => ({ contents: [] }))
     installDeterministicListings(server)
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
     const client = new Client({ name: 'p2-order-client', version: '0.0.1' })
     await client.connect(clientTransport)
     try {
+      for (const method of ['prompts/list', 'resources/list', 'resources/templates/list'] as const) {
+        await assert.rejects(client.request({ method, params: { cursor: 'not-a-cursor' } }), { code: -32602 })
+      }
+      const valid = orderAndPage([{ name: 'bravo' }, { name: 'zulu' }], undefined, 1).nextCursor
+      assert.ok(valid)
+      for (const cursor of ['', 'not-a-cursor', valid + '!', Buffer.from('[1,2]').toString('base64url')]) {
+        await assert.rejects(client.request({ method: 'tools/list', params: { cursor } }), { code: -32602 })
+      }
+      const resumed = await client.request({ method: 'tools/list', params: { cursor: valid } })
+      assert.deepEqual(resumed.tools.map((tool) => tool.name), ['yankee', 'zulu'])
       const listed = await client.listTools()
       return JSON.stringify(listed.tools)
     } finally {
