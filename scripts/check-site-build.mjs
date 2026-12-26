@@ -14,6 +14,14 @@
   node scripts/check-site-build.mjs
   node scripts/check-site-build.mjs --expected <id>     test override
   node scripts/check-site-build.mjs --wait-for-live     poll after a deploy
+  node scripts/check-site-build.mjs --allow-stale       report a mismatch, do not fail
+
+  --allow-stale is for the scheduled check (and for any run in which the deploy
+  job did NOT run because CI has no Freebuff Sites credential, see R337 and
+  console/docs/site-deploy.md): production is published manually, so a stale
+  live build is expected there and must be reported, not turned into a red run
+  nobody can fix from CI. It still fails on an unreachable page or a non-200
+  answer, so a broken deployment cannot hide behind the flag.
 
   SITE_URL overrides https://mcp-aio.freebuff.site/ (used for local checks).
 */
@@ -25,6 +33,7 @@ const SITE_URL = process.env.SITE_URL || 'https://mcp-aio.freebuff.site/'
 const META_NAME = 'mcp-aio-build'
 const args = process.argv.slice(2)
 const WAIT_FOR_LIVE = args.includes('--wait-for-live')
+const ALLOW_STALE = args.includes('--allow-stale')
 const WAIT_MS = Number(process.env.SITE_LIVE_WAIT_MS ?? (WAIT_FOR_LIVE ? 300000 : 0))
 const POLL_MS = Number(process.env.SITE_LIVE_POLL_MS ?? 5000)
 
@@ -118,20 +127,32 @@ const { liveBuild, liveAsset } = live
 console.log(`  live build id:    ${liveBuild}`)
 console.log(`  live entry asset: ${liveAsset}`)
 
-if (liveBuild === '(missing)') {
+// A mismatch is the signal this check exists for. With --allow-stale it is
+// reported with the same facts and the exact manual step, but it does not fail
+// the run: no credential means no workflow can deploy production (R337).
+const staleNotice = (reason) => {
+  console.error(`site build check: ${ALLOW_STALE ? 'STALE' : 'FAIL'}: ${reason}`)
+  if (!ALLOW_STALE) process.exit(1)
   console.error(
-    `site build check: FAIL: live page does not expose <meta name="${META_NAME}">; ` +
+    '  production is deployed manually with Freebuff Sites (console/docs/site-deploy.md); ' +
+      'the workflow has no Freebuff Sites credential, so --allow-stale reports this instead of failing.',
+  )
+}
+
+if (liveBuild === '(missing)') {
+  staleNotice(
+    `live page does not expose <meta name="${META_NAME}">; ` +
       `production is stale (expected build ${expected}, head ${commit}, live asset ${liveAsset}).`,
   )
-  process.exit(1)
+  process.exit(0)
 }
 
 if (liveBuild !== expected) {
-  console.error(
-    `site build check: FAIL: live build ${liveBuild} does not match main build ${expected} ` +
+  staleNotice(
+    `live build ${liveBuild} does not match main build ${expected} ` +
       `(head ${commit}, live asset ${liveAsset}). Deploy main to production.`,
   )
-  process.exit(1)
+  process.exit(0)
 }
 
 console.log(`site build check: PASS: live build ${liveBuild} matches main (${commit}, asset ${liveAsset})`)

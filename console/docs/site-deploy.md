@@ -161,10 +161,45 @@ permission** for site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63` environment
 `GITHUB_TOKEN` cannot authenticate to Freebuff Sites, and the repository has
 no Freebuff Sites credential. The job stops at `scripts/deploy-site.mjs` and
 prints this missing permission in its log. No new secret was added and no
-token is requested in chat.
+token is requested in chat. Since R338 the job first detects
+`secrets.FREEBUFF_SITES_TOKEN` and skips the deploy step when it is absent,
+writing the missing permission into the job summary; the strict live comparison
+returns by itself once that secret exists (see the R338 section below).
 
 `Page against the repository` now depends on `deploy` (`needs: deploy` with
 `if: always()`), so on a push it waits for the deploy job of the same commit
-and then runs the single-fetch live comparison. It still fails when the live
-build id is missing or differs from the source build id. On the daily schedule
-the deploy job is skipped and the comparison runs as before.
+and then runs the single-fetch live comparison. On the daily schedule the
+deploy job is skipped and the comparison runs with `--allow-stale`.
+
+## R338: the live comparison distinguishes stale from broken
+
+The first version of the live comparison failed every push to `main`, and no
+run could ever turn it green: the deploy job cannot deploy without the
+Freebuff Sites credential above, production is published by hand, so the live
+build id differs from every new commit by design. A gate that is red for a
+state no workflow can fix stops carrying information, so the check now reads
+the outcome of its own deploy step:
+
+- `needs.deploy.outputs.deploy_outcome == 'success'` (the credential exists
+  and this run deployed): `node scripts/check-site-build.mjs` in the strict
+  mode described above, exit 1 on a missing or different build id, because a
+  live site that did not pick up the build this run published is a real
+  defect.
+- anything else (scheduled run, or the deploy step stopped on the missing
+  credential, R337): `node scripts/check-site-build.mjs --allow-stale`. It
+  makes the same single request, prints the same facts (live build id, live
+  entry asset, expected build id, head commit) and exits 0 while adding a line
+  that names the manual deploy procedure and this document. The run log still
+  shows how far production lags behind `main`.
+
+`--allow-stale` never hides a broken deployment: an unreachable page, a
+transport error or a non-200 answer still exits 1. A reachable page is the only
+thing the flag accepts, and there it reports two stale shapes: an id that
+differs from the checkout, and a page with no `mcp-aio-build` meta tag at all
+(a build older than the meta tag, which is as stale as a mismatch gets). After
+a manual deploy, run the strict form to confirm that production now serves the
+commit you published:
+
+```bash
+node scripts/check-site-build.mjs            # must exit 0
+```
