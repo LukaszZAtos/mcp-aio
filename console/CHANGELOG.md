@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Resource subscriptions are capped per session (26 December 2026)
+
+- `resources/subscribe` in `console/agent-env-mcp-server/src/runtime.ts` kept a per-session set of subscribed URIs with no limit. A legacy session could keep subscribing to distinct memory, task or goal resource URIs and grow that set for as long as it stayed open.
+- New `MAX_RESOURCE_SUBSCRIPTIONS_PER_SESSION = 64` in `src/lib/resource-subscriptions.ts`; the 65th distinct subscription is refused with JSON-RPC error `-32602` and a clear message. Re-subscribing an existing URI stays allowed and `resources/unsubscribe` frees a slot (R518).
+- Regression in `console/tests/capability-gaps.test.ts` (R159 block): 64 subscriptions succeed, the 65th is refused, an existing URI can be re-subscribed, and unsubscribing lets a new URI in. Proof: `console/docs/proof/r518-resource-subscription-cap.md`.
+
 ### Open SSE streams are capped per caller and in total (26 December 2026)
 
 - `GET /api/events` in `console/server.ts` accepted every valid one-time ticket with no limit on concurrent streams. A caller with `traces:read` could keep minting tickets and open connections without bound, holding sockets, subscribers and heartbeat timers.

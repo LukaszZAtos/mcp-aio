@@ -193,6 +193,7 @@ export const lazyPl: LazyCopy = {
       'Bajty zapisanych zdarzeń SSE mają też limit 512 KiB na sesję i 4 MiB łącznie. Sesja z dużymi zdarzeniami usuwa najpierw własne najstarsze zdarzenia, a pojedyncze zdarzenie ponad limit bajtów sesji nie jest zapisywane.',
       'Zapisane zdarzenia SSE mają też limit 1000 zdarzeń i 2 MiB na token wywołującego, licząc wszystkie jego sesje. Wywołujący usuwa najpierw własne najstarsze zdarzenia, więc nie zapełnia wspólnego bufora i nie wypycha punktu wznawiania innego wywołującego.',
       'Otwarte strumienie SSE mają limit na token wywołującego i łącznie. Po przekroczeniu limitu nowe połączenie dostaje 429 SSE_STREAM_LIMIT, a zamknięcie strumienia zwalnia miejsce.',
+      'Każda sesja może mieć maksymalnie 64 subskrypcje zasobów. Subskrypcja ponad limit dostaje błąd, a wypisanie się zwalnia miejsce.',
       'Jednorazowe bilety strumienia SSE mają limit na token wywołującego i łącznie. Po przekroczeniu limitu nowe żądanie biletu dostaje 429 SSE_TICKET_LIMIT z czasem oczekiwania, zamiast unieważniać aktywny bilet.',
       'Podniesienia uprawnień do zapisu mają limit. Gdy wszystkie miejsca zajmują aktywne zgody, nowe żądanie dostaje 429 ELEVATION_LIMIT z czasem oczekiwania, a aktywna zgoda innego wywołującego nigdy nie jest usuwana.',
       'Autobusy powiadomień o zmianach są grupowane per token wywołującego. Usuwane są tylko nieużywane autobusy, więc aktywny strumień powiadomień nie traci zdarzeń, gdy łączą się inni.',

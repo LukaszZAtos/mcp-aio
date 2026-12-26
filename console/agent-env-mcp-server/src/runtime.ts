@@ -129,7 +129,7 @@ import {
 } from './lib/tool-surface.js'
 import { maybeElicitMissingField } from './lib/elicitation.js'
 import { ClientRootsRegistry, refreshClientRoots } from './lib/client-roots.js'
-import { isSubscribableResourceUri, resourceUrisForToolCall, toolCallChangesResourceList } from './lib/resource-subscriptions.js'
+import { MAX_RESOURCE_SUBSCRIPTIONS_PER_SESSION, isSubscribableResourceUri, resourceUrisForToolCall, toolCallChangesResourceList } from './lib/resource-subscriptions.js'
 import { appOnlyToolRefusal, appVisibilityRefusal, uiHostGuardRefusal } from './mcp-apps/readonly-guard.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
 import { registerMcpAppsResources } from './mcp-apps/resources.js'
@@ -3954,6 +3954,14 @@ export function buildMcpServerInstance(
       }
     }
     const subscribed = mcpRequestStateStorage.getStore()?.subscribedResourceUris ?? localSubscribedResourceUris
+    // R518: bound the per-session subscription set; re-subscribing an existing
+    // URI stays allowed and unsubscribing frees a slot.
+    if (!subscribed.has(uri) && subscribed.size >= MAX_RESOURCE_SUBSCRIPTIONS_PER_SESSION) {
+      throw new ProtocolError(
+        -32602,
+        `Too many resource subscriptions in this session (limit ${MAX_RESOURCE_SUBSCRIPTIONS_PER_SESSION}). Unsubscribe from a resource before subscribing to another.`,
+      )
+    }
     subscribed.add(uri)
     return {}
   })
