@@ -184,6 +184,9 @@ export const lazyDe: LazyCopy = {
       'Gespeicherte SSE-Ereignisse zur Fortsetzung sind auf 50 pro Sitzung und 2000 insgesamt begrenzt. Eine geschäftige Sitzung entfernt zuerst ihre eigenen ältesten Ereignisse und verdrängt nie den Fortsetzungspunkt einer anderen Sitzung.',
       'Auch die Bytes gespeicherter SSE-Ereignisse sind auf 512 KiB pro Sitzung und 4 MiB insgesamt begrenzt. Eine Sitzung mit großen Ereignissen entfernt zuerst ihre eigenen ältesten Ereignisse, und ein einzelnes Ereignis über dem Byte-Limit der Sitzung wird nicht gespeichert.',
       'Gespeicherte SSE-Ereignisse sind außerdem auf 1000 Ereignisse und 2 MiB pro Aufrufer-Token über alle seine Sitzungen begrenzt. Ein Aufrufer entfernt zuerst seine eigenen ältesten Ereignisse und kann so den gemeinsamen Puffer nicht füllen oder den Fortsetzungspunkt eines anderen Aufrufers verdrängen.',
+      'Einmalige SSE-Stream-Tickets sind pro Aufrufer-Token und insgesamt begrenzt. Bei Erreichen eines Limits erhält eine neue Ticket-Anfrage 429 SSE_TICKET_LIMIT mit Wartezeit, statt ein aktives Ticket zu annullieren.',
+      'Schreibbereich-Elevationen sind begrenzt. Sind alle Plätze mit aktiven Freigaben belegt, erhält eine neue Anfrage 429 ELEVATION_LIMIT mit Wartezeit, und eine aktive Freigabe eines anderen Aufrufers wird nie entfernt.',
+      'Änderungsbenachrichtigungen laufen über Busse pro Aufrufer-Token. Nur ungenutzte Busse werden entfernt, damit ein aktiver Benachrichtigungsstrom seine Ereignisse behält, wenn andere Aufrufer sich verbinden.',
       'Die Ausgabe-Guardrails scannen die gesamte Antwort in Abschnitten, nicht nur den ersten Teil: Eine Prompt-Injektion, ein Geheimnis oder ein personenbezogenes Datum nach dem Scanfenster wird weiterhin erkannt, redigiert oder blockiert.',
     ],
     approvals: {

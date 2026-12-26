@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### SSE tickets are capped per caller and never evicted live (26 December 2026)
+
+- `POST /api/events/ticket` in `console/server.ts` removed the oldest ticket when the global cap (`sseTicketsMax`, 200) was reached, even a live ticket another caller was about to exchange for a stream. A caller with `traces:read` could cancel other callers’ pending stream connections.
+- New `reserveSseTicket` in `console/src/server/sse-tickets.ts`: expired tickets are reclaimed first, each caller token holds at most 10 live tickets, and a full pool or full caller quota is refused with 429 `SSE_TICKET_LIMIT`, `reason`, `limit`, `Retry-After` and `retryAfterSec`. No live ticket of another caller is removed (R515).
+- Regression in `console/tests/transport-conformance.test.ts` (R515 block): per-caller limit, total limit, wait time, other callers’ tickets kept, slot freed by one-time exchange. Site hardening copy in all 6 languages; proof: `console/docs/proof/r515-sse-ticket-cap.md`.
+
+### Scope elevations are never evicted by another caller (26 December 2026)
+
+- `POST /api/mcp/elevate` in `console/server.ts` capped the live write-scope elevation table at `scopeElevationsMax` (200) but deleted the oldest grant to make room. A caller with a valid `mcp:call` token and many token rotations could revoke other callers’ active write-scope grants. Re-granting the same token also kept its old map position, so a refreshed grant could be the next one dropped.
+- New `reserveScopeElevation` in `console/src/server/scope-elevations.ts`: expired grants are reclaimed first, re-granting the same caller refreshes its entry, and when every slot holds a live grant the request is refused with 429 `ELEVATION_LIMIT`, a `Retry-After` header and `retryAfterSec`. No live grant of another caller is evicted (R514).
+- Regression in `console/tests/transport-conformance.test.ts` (R514 block): cap refusal keeps live grants, same-caller re-grant succeeds, expired slots are reclaimed. Site hardening copy in all 6 languages; proof: `console/docs/proof/r514-scope-elevation-cap.md`.
+
+### Modern notification buses survive other callers (26 December 2026)
+
+- `modernBusFor` in `console/server.ts` kept at most 200 buses in insertion order and evicted the oldest whenever a new caller token appeared, even when that bus had open `subscriptions/listen` streams. A caller rotating tokens could cut off another caller’s change notifications, and the evicted token would get a fresh bus on its next call, splitting its stream from its publishes.
+- The pool now lives in `console/src/server/modern-bus-pool.ts` (`ModernBusPool`): lookups refresh LRU order, eviction removes the least recently used idle bus only, and a bus with open listeners is never removed. With every bus active the pool grows instead of dropping a listener, so active streams always keep receiving events (R513).
+- Regression in `console/tests/transport-conformance.test.ts` (R513 block): LRU touch, idle-only eviction, active bus protection. Site hardening copy in all 6 languages; proof: `console/docs/proof/r513-modern-bus-pool.md`.
+
 ### Scan the whole tool output in the runtime output guardrail (26 December 2026)
 
 - `inspectToolOutput` in `console/agent-env-mcp-server/src/lib/output-guardrail.ts` scanned only the first `maxScanChars` characters and appended the rest untouched. A secret, personal datum, exfiltration beacon or prompt injection placed after that window bypassed detection, sanitize mode and block mode.

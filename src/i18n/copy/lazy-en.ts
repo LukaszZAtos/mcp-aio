@@ -236,6 +236,9 @@ export const lazyEn = {
       'Stored SSE events for resumption are capped at 50 per session and 2000 in total. A busy session drops its own oldest events first and never evicts another session\u2019s replay point.',
       'Stored SSE event bytes are also capped at 512 KiB per session and 4 MiB in total. A session with large events trims its own oldest events first, and a single event over the per-session byte cap is not stored.',
       'Stored SSE events are also capped at 1000 events and 2 MiB per caller token across all its sessions. A caller drops its own oldest events first, so it cannot fill the shared buffer or evict another caller\u2019s replay point.',
+      'One-time SSE stream tickets are capped per caller token and in total. At a cap a new ticket request gets 429 SSE_TICKET_LIMIT with a wait time instead of cancelling a live ticket.',
+      'Write-scope elevations are capped. When every slot holds a live grant, a new request gets 429 ELEVATION_LIMIT with a wait time, and an active grant of another caller is never evicted.',
+      'Change notification buses are pooled per caller token. Only idle buses are ever removed, so an active notification stream keeps its events when other callers connect.',
       'Tool output guardrails scan the whole response in chunks, not only the first part: a prompt injection, secret or personal datum placed after the scan window is still detected, redacted or blocked.',
     ],
     approvals: {

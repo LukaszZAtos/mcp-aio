@@ -48,6 +48,9 @@ import { MANUAL } from '../agent-env-mcp-server/src/manual.js'
 import { SERVER_CARD_NAME } from '../agent-env-mcp-server/src/lib/server-identity.js'
 import { LegacyEventBuffer } from '../src/server/legacy-mcp.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
+import { ModernBusPool } from '../src/server/modern-bus-pool.js'
+import { reserveScopeElevation } from '../src/server/scope-elevations.js'
+import { reserveSseTicket, SSE_TICKETS_PER_CALLER } from '../src/server/sse-tickets.js'
 import { startBuiltServer } from './interop/harness.js'
 import { buildConformanceSummary } from '../scripts/mcp-conformance-audit.mts'
 import { checkConformanceWatchlist, loadConformanceWatchlist } from '../scripts/mcp-conformance-watchlist.mts'
@@ -5540,6 +5543,80 @@ async function main(): Promise<void> {
       assert.equal(modern.status, 200, 'normal modern MCP server/discover still succeeds')
       console.log('PASS R475 request door limits: 10 MB, lying length, 200 headers, max bytes, slow/request timeout, malformed input, path caps, batch cap (R504), correct call')
     })
+
+    // R513: a caller rotating tokens cannot evict another caller's active modern bus.
+    {
+      let created = 0
+      const pool = new ModernBusPool<{ key: string; listenerCount: number }>((key) => {
+        created += 1
+        return { key, listenerCount: 0 }
+      }, 3)
+      const first = pool.get('first')
+      first.listenerCount = 1
+      pool.get('second')
+      pool.get('third')
+      // A fourth owner evicts an idle bus (second), never the active first.
+      const fourth = pool.get('fourth')
+      assert.equal(first.listenerCount, 1)
+      assert.equal(pool.get('first'), first, 'active bus survives and is reused')
+      assert.equal(pool.stats().activeBuses, 1)
+      // Repeated lookups touch the LRU order: an idle bus that was just used stays longer.
+      pool.get('third')
+      pool.get('fifth')
+      const sixth = pool.get('sixth')
+      assert.ok(fourth && sixth, 'idle buses are still capped and recreated on demand')
+      assert.ok(pool.stats().busCount <= 4, 'active bus is extra on top of the cap, never evicted')
+      // With every bus active the pool grows instead of dropping a listener.
+      pool.get('second').listenerCount = 1
+      pool.get('third').listenerCount = 1
+      const more = pool.get('seventh')
+      assert.ok(more)
+      assert.equal(pool.get('first'), first, 'active bus still never evicted')
+      assert.ok(created >= 7)
+      pool.clear()
+      assert.equal(pool.stats().busCount, 0)
+      console.log('PASS R513 modern bus pool: LRU, idle-only eviction, active listeners protected')
+    }
+
+    // R514: scope elevations never evict another caller's live grant.
+    {
+      const grants = new Map<string, { expiresAt: number }>()
+      const now = 10_000
+      assert.equal(reserveScopeElevation(grants, 'a', { expiresAt: now + 60_000 }, 2, now).ok, true)
+      assert.equal(reserveScopeElevation(grants, 'b', { expiresAt: now + 30_000 }, 2, now).ok, true)
+      const refused = reserveScopeElevation(grants, 'c', { expiresAt: now + 60_000 }, 2, now)
+      assert.equal(refused.ok, false)
+      assert.equal(grants.has('a') && grants.has('b'), true, 'live grants of others stay')
+      assert.equal('retryAfterSec' in refused && refused.retryAfterSec, 30)
+      // The same caller can always re-grant and refresh its own entry.
+      assert.equal(reserveScopeElevation(grants, 'a', { expiresAt: now + 120_000 }, 2, now).ok, true)
+      assert.equal(grants.get('a')?.expiresAt, now + 120_000)
+      // Expired grants are reclaimed before the cap is checked.
+      assert.equal(reserveScopeElevation(grants, 'c', { expiresAt: now + 60_000 }, 2, now + 31_000).ok, true)
+      assert.equal(grants.has('b'), false)
+      console.log('PASS R514 scope elevation cap: no eviction of live grants, own re-grant, expiry reclaim')
+    }
+
+    // R515: a caller cannot evict another caller's live SSE ticket.
+    {
+      const tickets = new Map<string, { expiresAt: number; ownerKey?: string }>()
+      const now = 20_000
+      assert.equal(SSE_TICKETS_PER_CALLER, 10)
+      assert.equal(reserveSseTicket(tickets, 't1', 'a', { expiresAt: now + 60_000 }, 2, 1, now).ok, true)
+      const ownFull = reserveSseTicket(tickets, 't2', 'a', { expiresAt: now + 60_000 }, 2, 1, now)
+      assert.equal(ownFull.ok, false)
+      assert.equal('reason' in ownFull && ownFull.reason, 'caller')
+      assert.equal(reserveSseTicket(tickets, 't3', 'b', { expiresAt: now + 30_000 }, 2, 1, now).ok, true)
+      const totalFull = reserveSseTicket(tickets, 't4', 'c', { expiresAt: now + 60_000 }, 2, 1, now)
+      assert.equal(totalFull.ok, false)
+      assert.equal('reason' in totalFull && totalFull.reason, 'total')
+      assert.equal('retryAfterSec' in totalFull && totalFull.retryAfterSec, 30)
+      assert.equal(tickets.has('t1') && tickets.has('t3'), true, 'other caller tickets stay live')
+      // One-time exchange deletes the ticket, freeing a slot.
+      tickets.delete('t3')
+      assert.equal(reserveSseTicket(tickets, 't4', 'c', { expiresAt: now + 60_000 }, 2, 1, now).ok, true)
+      console.log('PASS R515 SSE ticket cap: per-caller and total limits refuse instead of evicting live tickets')
+    }
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')
   } finally {
