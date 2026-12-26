@@ -192,6 +192,7 @@ export const lazyPl: LazyCopy = {
       'Zapisane zdarzenia SSE do wznawiania mają limit 50 na sesję i 2000 łącznie. Zajęta sesja usuwa najpierw własne najstarsze zdarzenia i nigdy nie wypycha punktu wznawiania innej sesji.',
       'Bajty zapisanych zdarzeń SSE mają też limit 512 KiB na sesję i 4 MiB łącznie. Sesja z dużymi zdarzeniami usuwa najpierw własne najstarsze zdarzenia, a pojedyncze zdarzenie ponad limit bajtów sesji nie jest zapisywane.',
       'Zapisane zdarzenia SSE mają też limit 1000 zdarzeń i 2 MiB na token wywołującego, licząc wszystkie jego sesje. Wywołujący usuwa najpierw własne najstarsze zdarzenia, więc nie zapełnia wspólnego bufora i nie wypycha punktu wznawiania innego wywołującego.',
+      'Podniesienia uprawnień do zapisu mają limit. Gdy wszystkie miejsca zajmują aktywne zgody, nowe żądanie dostaje 429 ELEVATION_LIMIT z czasem oczekiwania, a aktywna zgoda innego wywołującego nigdy nie jest usuwana.',
       'Autobusy powiadomień o zmianach są grupowane per token wywołującego. Usuwane są tylko nieużywane autobusy, więc aktywny strumień powiadomień nie traci zdarzeń, gdy łączą się inni.',
       'Guardrail wyników narzędzi skanuje całą odpowiedź w kawałkach, nie tylko pierwszy fragment: wstrzyknięcie polecenia, sekret lub dana osobowa po oknie skanowania i tak zostanie wykryta, zredagowana lub zablokowana.',
     ],

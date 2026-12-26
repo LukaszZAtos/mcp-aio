@@ -49,6 +49,7 @@ import { SERVER_CARD_NAME } from '../agent-env-mcp-server/src/lib/server-identit
 import { LegacyEventBuffer } from '../src/server/legacy-mcp.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
 import { ModernBusPool } from '../src/server/modern-bus-pool.js'
+import { reserveScopeElevation } from '../src/server/scope-elevations.js'
 import { startBuiltServer } from './interop/harness.js'
 import { buildConformanceSummary } from '../scripts/mcp-conformance-audit.mts'
 import { checkConformanceWatchlist, loadConformanceWatchlist } from '../scripts/mcp-conformance-watchlist.mts'
@@ -5574,6 +5575,25 @@ async function main(): Promise<void> {
       pool.clear()
       assert.equal(pool.stats().busCount, 0)
       console.log('PASS R513 modern bus pool: LRU, idle-only eviction, active listeners protected')
+    }
+
+    // R514: scope elevations never evict another caller's live grant.
+    {
+      const grants = new Map<string, { expiresAt: number }>()
+      const now = 10_000
+      assert.equal(reserveScopeElevation(grants, 'a', { expiresAt: now + 60_000 }, 2, now).ok, true)
+      assert.equal(reserveScopeElevation(grants, 'b', { expiresAt: now + 30_000 }, 2, now).ok, true)
+      const refused = reserveScopeElevation(grants, 'c', { expiresAt: now + 60_000 }, 2, now)
+      assert.equal(refused.ok, false)
+      assert.equal(grants.has('a') && grants.has('b'), true, 'live grants of others stay')
+      assert.equal('retryAfterSec' in refused && refused.retryAfterSec, 30)
+      // The same caller can always re-grant and refresh its own entry.
+      assert.equal(reserveScopeElevation(grants, 'a', { expiresAt: now + 120_000 }, 2, now).ok, true)
+      assert.equal(grants.get('a')?.expiresAt, now + 120_000)
+      // Expired grants are reclaimed before the cap is checked.
+      assert.equal(reserveScopeElevation(grants, 'c', { expiresAt: now + 60_000 }, 2, now + 31_000).ok, true)
+      assert.equal(grants.has('b'), false)
+      console.log('PASS R514 scope elevation cap: no eviction of live grants, own re-grant, expiry reclaim')
     }
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')

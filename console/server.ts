@@ -195,6 +195,7 @@ import {
   LegacyEventBuffer,
   type LegacyMcpLimits,
 } from './src/server/legacy-mcp.js'
+import { reserveScopeElevation } from './src/server/scope-elevations.js'
 import { ModernBusPool } from './src/server/modern-bus-pool.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { discoverComposeFiles, listHostContainers } from './agent-env-mcp-server/src/lib/container-inspect.js'
@@ -2762,16 +2763,27 @@ export async function createMcpAioApp(
         ttlSeconds,
         source: 'POST /api/mcp/elevate',
       }
-      for (const [k, v] of scopeElevations.entries()) {
-        if (v.expiresAt <= now) scopeElevations.delete(k)
+      const reserved = reserveScopeElevation(
+        scopeElevations,
+        key,
+        entry,
+        stores.config.scopeElevationsMax,
+        now,
+      )
+      if (!reserved.ok) {
+        res
+          .status(429)
+          .setHeader('Retry-After', String(reserved.retryAfterSec))
+          .json({
+            ok: false,
+            code: 'ELEVATION_LIMIT',
+            error: 'Too many live write-scope elevations on this server. Try again later.',
+            retryAfterSec: reserved.retryAfterSec,
+            limit: stores.config.scopeElevationsMax,
+            hint: 'Wait for an existing elevation to expire, then request a new one.',
+          })
+        return
       }
-      const maxElevations = Math.max(1, stores.config.scopeElevationsMax)
-      while (scopeElevations.size >= maxElevations) {
-        const oldest = scopeElevations.keys().next().value
-        if (!oldest) break
-        scopeElevations.delete(oldest)
-      }
-      scopeElevations.set(key, entry)
       elevationLog.unshift({
         ...entry,
         id: `elev_${randomBytes(5).toString('hex')}`,

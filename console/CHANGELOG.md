@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Scope elevations are never evicted by another caller (26 December 2026)
+
+- `POST /api/mcp/elevate` in `console/server.ts` capped the live write-scope elevation table at `scopeElevationsMax` (200) but deleted the oldest grant to make room. A caller with a valid `mcp:call` token and many token rotations could revoke other callers’ active write-scope grants. Re-granting the same token also kept its old map position, so a refreshed grant could be the next one dropped.
+- New `reserveScopeElevation` in `console/src/server/scope-elevations.ts`: expired grants are reclaimed first, re-granting the same caller refreshes its entry, and when every slot holds a live grant the request is refused with 429 `ELEVATION_LIMIT`, a `Retry-After` header and `retryAfterSec`. No live grant of another caller is evicted (R514).
+- Regression in `console/tests/transport-conformance.test.ts` (R514 block): cap refusal keeps live grants, same-caller re-grant succeeds, expired slots are reclaimed. Site hardening copy in all 6 languages; proof: `console/docs/proof/r514-scope-elevation-cap.md`.
+
 ### Modern notification buses survive other callers (26 December 2026)
 
 - `modernBusFor` in `console/server.ts` kept at most 200 buses in insertion order and evicted the oldest whenever a new caller token appeared, even when that bus had open `subscriptions/listen` streams. A caller rotating tokens could cut off another caller’s change notifications, and the evicted token would get a fresh bus on its next call, splitting its stream from its publishes.
