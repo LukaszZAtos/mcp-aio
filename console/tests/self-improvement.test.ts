@@ -20684,7 +20684,7 @@ async function runMrtrSuite(tempRoot: string): Promise<void> {
     assert.deepEqual(accepted.result.structuredContent, { key: noteA, deleted: true })
     assert.equal(
       (accepted.result.content as Array<{ text?: string }>)[0]?.text,
-      JSON.stringify(accepted.result.structuredContent, null, 2),
+      JSON.stringify(accepted.result.structuredContent),
       'the text block is the same object the schema describes',
     )
     assert.equal((await mcp.callModern('memory_get', { key: noteA })).result.isError, true, 'accept must delete')
