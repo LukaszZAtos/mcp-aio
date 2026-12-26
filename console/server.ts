@@ -11556,6 +11556,7 @@ export async function createMcpAioApp(
   })
 
   const bridgePolicyStore = stores.bridgePolicyStore
+  const outputGuardrailStore = stores.outputGuardrailStore
 
   app.get('/api/mcp-bridge/health', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -19241,8 +19242,6 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, decision })
   })
 
-  const outputGuardrailStore = new OutputGuardrailStore(stores.config.home)
-
   app.get('/api/operator/output-guardrail', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     sendRedactedJson(res, 200, { ok: true, ...(await outputGuardrailStore.snapshot()) })
@@ -19258,6 +19257,7 @@ export async function createMcpAioApp(
       redactPii: z.boolean().optional(),
       neutralizeBeacons: z.boolean().optional(),
       neutralizeInjections: z.boolean().optional(),
+      wrapUntrustedOutput: z.boolean().optional(),
       maxScanChars: z.number().int().min(1000).max(1_000_000).optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
@@ -19276,6 +19276,7 @@ export async function createMcpAioApp(
       sourceName: z.string().max(160).optional(),
       mode: z.enum(['observe', 'sanitize', 'block']).optional(),
       blockOnSeverity: z.enum(['high', 'medium']).optional(),
+      wrapUntrustedOutput: z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -19287,6 +19288,9 @@ export async function createMcpAioApp(
       ...basePolicy,
       ...(parsed.data.mode ? { mode: parsed.data.mode } : {}),
       ...(parsed.data.blockOnSeverity ? { blockOnSeverity: parsed.data.blockOnSeverity } : {}),
+      ...(parsed.data.wrapUntrustedOutput !== undefined
+        ? { wrapUntrustedOutput: parsed.data.wrapUntrustedOutput }
+        : {}),
     }
     const extraSecrets = await stores.secrets.rawValues().catch(() => [])
     const result = inspectToolOutput({

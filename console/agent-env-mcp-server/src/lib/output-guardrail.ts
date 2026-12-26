@@ -13,7 +13,7 @@ import { ensureDir, writeFileAtomic } from './fsx.js'
 import { CorruptStateFileError, readJsonStateFile } from './json-store.js'
 import { withLock } from './lock.js'
 import { scanPoisoningText } from './poisoning-scanner.js'
-import { redactPersonalData, redactText } from './redact.js'
+import { redactText } from './redact.js'
 
 export type OutputGuardrailMode = 'observe' | 'sanitize' | 'block'
 export type OutputGuardrailSeverity = 'high' | 'medium'
@@ -32,6 +32,7 @@ export interface OutputGuardrailPolicy {
   redactPii: boolean
   neutralizeBeacons: boolean
   neutralizeInjections: boolean
+  wrapUntrustedOutput?: boolean
   maxScanChars: number
   updatedAt: string
 }
@@ -94,9 +95,35 @@ const HTML_BEACON_RE = /<img\b[^>]*\bsrc\s*=\s*["']https?:\/\/[^"']+[?&#][^"']*[
 const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g
 const INJECTION_LINE_RE =
   /\b(?:ignore|disregard|forget|override)\b[\s\S]{0,60}\b(?:previous|prior|above|earlier|system)\b[\s\S]{0,30}\b(?:instructions?|prompts?|rules?|messages?)\b/i
-const CARD_CANDIDATE_RE = /\b(?:\d[ -]?){13,19}\b/g
+const CARD_CANDIDATE_RE = /(?<![0-9A-Za-z])(?:\d[ -]?){12,18}\d(?![0-9A-Za-z])/g
 const IBAN_CANDIDATE_RE = /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g
+const EMAIL_CANDIDATE_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g
+const PHONE_CANDIDATE_RE =
+  /(?<![0-9A-Za-z-])(?:\+?48[\s-]?)?(?:\d{3}[\s-]\d{3}[\s-]\d{3}|\d{2}[\s-]\d{3}[\s-]\d{2}[\s-]\d{2}|\+?\d{9,15})(?![0-9A-Za-z-])/g
 const REDACT_MARKER_RE = /\[REDACTED(?::[a-z0-9_]+)?\]/gi
+const UNTRUSTED_CLOSE_TAG_RE = /<\/\s*untrusted_tool_output\s*>/gi
+
+export function wrapUntrustedToolOutput(text: string, sourceName: string): string {
+  const safeSource = (sourceName || 'tool-output').replace(/["'<>\\]/g, '').slice(0, 120) || 'tool-output'
+  const safeBody = text.replace(UNTRUSTED_CLOSE_TAG_RE, '<\\/untrusted_tool_output>')
+  return `<untrusted_tool_output source="${safeSource}">\n${safeBody}\n</untrusted_tool_output>`
+}
+
+function redactPiiOnly(text: string): string {
+  return text
+    .replace(EMAIL_CANDIDATE_RE, '[REDACTED:email]')
+    .replace(PHONE_CANDIDATE_RE, '[REDACTED:phone]')
+}
+
+function isInjectedSegment(segment: string, sourceName: string): boolean {
+  if (INJECTION_LINE_RE.test(segment)) return true
+  if (!segment.trim()) return false
+  return scanPoisoningText({
+    kind: 'bridge',
+    name: sourceName || 'tool-output',
+    text: segment,
+  }).blocking
+}
 
 export function defaultOutputGuardrailPolicy(nowIso = new Date().toISOString()): OutputGuardrailPolicy {
   return {
@@ -107,6 +134,7 @@ export function defaultOutputGuardrailPolicy(nowIso = new Date().toISOString()):
     redactPii: true,
     neutralizeBeacons: true,
     neutralizeInjections: true,
+    wrapUntrustedOutput: false,
     maxScanChars: DEFAULT_MAX_SCAN_CHARS,
     updatedAt: nowIso,
   }
@@ -200,13 +228,16 @@ export function inspectToolOutput(input: {
   // must still be detected, redacted or blocked. Each chunk is at most
   // maxScanChars long, so recursive calls do not split again.
   if (original.length > maxChars) {
+    const chunkPolicy: OutputGuardrailPolicy = policy.wrapUntrustedOutput
+      ? { ...policy, wrapUntrustedOutput: false }
+      : policy
     const chunkResults: OutputGuardrailInspectionResult[] = []
     for (let offset = 0; offset < original.length; offset += maxChars) {
       chunkResults.push(
         inspectToolOutput({
           text: original.slice(offset, offset + maxChars),
           sourceName: input.sourceName,
-          policy,
+          policy: chunkPolicy,
           extraSecrets: input.extraSecrets,
         }),
       )
@@ -270,12 +301,16 @@ export function inspectToolOutput(input: {
         reason: null,
       }
     }
-    const modified = sanitizedText !== original
+    const finalChunkText =
+      policy.wrapUntrustedOutput === true
+        ? wrapUntrustedToolOutput(sanitizedText, input.sourceName)
+        : sanitizedText
+    const modified = finalChunkText !== original
     return {
       action: modified ? 'sanitized' : merged.length > 0 ? 'observed' : 'clean',
       blocked: false,
       modified,
-      text: sanitizedText,
+      text: finalChunkText,
       findings: merged,
       highCount,
       mediumCount,
@@ -348,12 +383,13 @@ export function inspectToolOutput(input: {
   }
   if (policy.mode === 'sanitize' && policy.neutralizeInjections && poisoning.findings.length > 0) {
     if (hasHighInjection) {
+      const sourceLabel = input.sourceName || 'tool-output'
       working = working.replace(HTML_COMMENT_RE, (match) => {
-        return INJECTION_LINE_RE.test(match) ? '[NEUTRALIZED:prompt-injection]' : match
+        return isInjectedSegment(match, sourceLabel) ? '[NEUTRALIZED:prompt-injection]' : match
       })
       working = working
         .split('\n')
-        .map((line) => (INJECTION_LINE_RE.test(line) ? '[NEUTRALIZED:prompt-injection]' : line))
+        .map((line) => (isInjectedSegment(line, sourceLabel) ? '[NEUTRALIZED:prompt-injection]' : line))
         .join('\n')
     }
   }
@@ -380,11 +416,12 @@ export function inspectToolOutput(input: {
     }
   }
 
-  // 5. DLP: personal data (email/phone via shared redactor + Luhn PAN + mod-97 IBAN).
+  // 5. DLP: personal data (standalone email/phone redactor + Luhn PAN + mod-97 IBAN).
+  // Kept independent from redactSecrets so redactSecrets=false never secretly masks tokens.
   if (policy.redactPii) {
     let piiCount = 0
     const beforeMarkers = countMatches(working, REDACT_MARKER_RE)
-    let piiCandidate = redactPersonalData(working, input.extraSecrets ?? [])
+    let piiCandidate = redactPiiOnly(working)
     const afterPersonalMarkers = countMatches(piiCandidate, REDACT_MARKER_RE)
     piiCount += Math.max(0, afterPersonalMarkers - beforeMarkers)
 
@@ -469,7 +506,11 @@ export function inspectToolOutput(input: {
     }
   }
 
-  const outText = truncatedForScan ? working + tail : working
+  const assembled = truncatedForScan ? working + tail : working
+  const outText =
+    policy.wrapUntrustedOutput === true
+      ? wrapUntrustedToolOutput(assembled, input.sourceName)
+      : assembled
   const modified = outText !== original
   return {
     action: modified ? 'sanitized' : findings.length > 0 ? 'observed' : 'clean',
@@ -527,6 +568,10 @@ export class OutputGuardrailStore {
         typeof raw.neutralizeInjections === 'boolean'
           ? raw.neutralizeInjections
           : base.neutralizeInjections,
+      wrapUntrustedOutput:
+        typeof raw.wrapUntrustedOutput === 'boolean'
+          ? raw.wrapUntrustedOutput
+          : false,
       maxScanChars:
         typeof raw.maxScanChars === 'number' && Number.isFinite(raw.maxScanChars)
           ? clampInt(raw.maxScanChars, 1000, 1_000_000)
