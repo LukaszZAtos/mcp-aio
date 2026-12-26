@@ -225,6 +225,13 @@ export const DECLARED_STORES: readonly StoreContractDescriptor[] = [
     description: 'Runtime output guardrail policy for indirect prompt-injection and DLP inspection on outbound bridge/tool outputs.',
   },
   {
+    id: 'gateway-cache-policy',
+    filename: 'gateway-cache-policy.json',
+    format: 'json',
+    schemaVersion: STORE_SCHEMA_VERSION,
+    description: 'Identity-isolated read-only gateway response cache policy and per-tool TTL overrides.',
+  },
+  {
     id: 'host-cli-ops',
     filename: 'host-cli-ops.jsonl',
     format: 'jsonl',

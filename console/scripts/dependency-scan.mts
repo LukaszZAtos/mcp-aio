@@ -44,12 +44,8 @@ interface SourceFile {
 const SOURCE_EXTENSIONS = /\.(?:ts|mts|cts|js|mjs|cjs)$/
 
 async function walkSource(dir: string, out: SourceFile[]): Promise<void> {
-  let entries
-  try {
-    entries = await readdir(dir, { withFileTypes: true })
-  } catch {
-    return
-  }
+  // Unreadable input must not silently produce a clean, partial report.
+  const entries = await readdir(dir, { withFileTypes: true })
   for (const entry of entries) {
     if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue
     const full = join(dir, entry.name)
@@ -114,12 +110,7 @@ async function main(): Promise<void> {
   const sourceFiles: SourceFile[] = []
   await walkSource(join(consoleRoot, 'agent-env-mcp-server', 'src'), sourceFiles)
   await walkSource(join(consoleRoot, 'scripts'), sourceFiles)
-  try {
-    const serverText = await readFile(join(consoleRoot, 'server.ts'), 'utf8')
-    sourceFiles.push({ path: 'server.ts', text: serverText })
-  } catch {
-    // server.ts is optional for the scan
-  }
+  sourceFiles.push({ path: 'server.ts', text: await readFile(join(consoleRoot, 'server.ts'), 'utf8') })
   // The scanner itself names the risky patterns in its rules, so it is not
   // part of the server surface it scans.
   const scanIndex = sourceFiles.findIndex((file) => file.path === 'scripts/dependency-scan.mts')
@@ -258,7 +249,6 @@ async function main(): Promise<void> {
   lines.push(`| Dev dependencies | ${devDeps.length} |`)
   lines.push(`| Lockfile packages | ${packageNames.length} |`)
   lines.push(`| Packages with integrity hash | ${integrityPresent} |`)
-  lines.push(`| Source files scanned | ${sourceFiles.length} |`)
   lines.push(`| \`server.registerTool(\` source matches | ${toolRegistrations} |`)
   lines.push(`| \`fetch(\` call sites | ${fetchCalls} |`)
   lines.push(`| \`shell: false\` occurrences | ${shellFalse} |`)
@@ -278,7 +268,7 @@ async function main(): Promise<void> {
   lines.push('## Medium findings (reviewed, do not fail the gate)')
   lines.push('')
   lines.push('Source rows show the file, match count and a fingerprint of the matching lines.')
-  lines.push('For exact line numbers and total source lines, run `npm run --silent security:scan -- --json` in `console/`.')
+  lines.push('For exact line numbers and source file and line counts, run `npm run --silent security:scan -- --json` in `console/`.')
   lines.push('')
   if (medium.length === 0) {
     lines.push('None.')

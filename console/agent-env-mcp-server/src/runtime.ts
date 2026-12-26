@@ -1,5 +1,7 @@
 import { isCheckedSearch } from './lib/search-learning.js'
 import { BridgePolicyStore, runWithBridgePolicy } from './lib/bridge-policy.js'
+import { GatewayResponseCache } from './lib/gateway-cache.js'
+import { OutputGuardrailStore } from './lib/output-guardrail.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -279,6 +281,10 @@ export interface UnifiedStores {
   tokenLoopGuard: TokenLoopGuard
   /** Shared bridge trust policies, budgets and circuit state for API and MCP call paths. */
   bridgePolicyStore: BridgePolicyStore
+  /** Runtime output guardrail for indirect prompt-injection, beacon and DLP inspection. */
+  outputGuardrailStore: OutputGuardrailStore
+  /** Identity-isolated read-only gateway response cache with domain invalidation. */
+  gatewayCache: GatewayResponseCache
   appStore: AppStore
   apps: AppsManager
   agentControl: AgentControlStore
@@ -1067,6 +1073,8 @@ export async function createUnifiedStores(
   const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'))
   const tokenLoopGuard = new TokenLoopGuard(cfg.home)
   const bridgePolicyStore = new BridgePolicyStore(cfg.home)
+  const outputGuardrailStore = new OutputGuardrailStore(cfg.home)
+  const gatewayCache = new GatewayResponseCache(cfg.home)
   const webhooks = new WebhookService(events, tokens)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
@@ -1277,6 +1285,8 @@ export async function createUnifiedStores(
     observabilityTasks,
     tokenLoopGuard,
     bridgePolicyStore,
+    outputGuardrailStore,
+    gatewayCache,
     appStore,
     apps,
     agentControl,
@@ -3671,6 +3681,24 @@ export function buildMcpServerInstance(
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
   })
   const bridgePolicyStore = stores.bridgePolicyStore
+  const outputGuardrailStore = stores.outputGuardrailStore
+  const inspectBridgeGuardrail = async (
+    serverId: string,
+    sourceName: string,
+    text: string,
+  ): Promise<{ blocked: false; text: string } | { blocked: true; reason: string }> => {
+    const extraSecrets = await stores.secrets.rawValues().catch(() => [])
+    const guard = await outputGuardrailStore.inspectAndRecord({
+      text,
+      sourceName,
+      extraSecrets,
+    })
+    if (guard.blocked) {
+      await bridgePolicyStore.recordOutcome(serverId, false, 'output_guardrail_blocked').catch(() => {})
+      return { blocked: true, reason: guard.reason }
+    }
+    return { blocked: false, text: guard.text }
+  }
   registerBridgeTools(server, stores.bridge, async (serverId, toolName, args) => {
     const target = upstreamInvocation.getStore()
     if (!target || target.serverId !== serverId || target.originalName !== toolName) {
@@ -3680,8 +3708,28 @@ export function buildMcpServerInstance(
   }, {
     auditFile: join(stores.config.home, 'audit', 'bridge-audit.json'),
     auditPathLabel: 'audit/bridge-audit.json',
-    guardCall: (serverId, toolName, args, run) =>
-      runWithBridgePolicy(bridgePolicyStore, { serverId, toolName, args }, run),
+    guardCall: async (serverId, toolName, args, run) => {
+      const result = await runWithBridgePolicy(bridgePolicyStore, { serverId, toolName, args }, run)
+      const maybeContent = (result as { content?: Array<{ type?: string; text?: string }> }).content
+      if (!Array.isArray(maybeContent) || maybeContent.length === 0) return result
+      const sourceName = `bridge:${serverId}:${toolName}`
+      const nextContent: Array<{ type?: string; text?: string }> = []
+      for (const block of maybeContent) {
+        if (block && block.type === 'text' && typeof block.text === 'string') {
+          const checked = await inspectBridgeGuardrail(serverId, sourceName, block.text)
+          if (checked.blocked) {
+            return {
+              isError: true,
+              content: [{ type: 'text' as const, text: checked.reason }],
+            } as unknown as typeof result
+          }
+          nextContent.push({ ...block, text: checked.text })
+        } else {
+          nextContent.push(block)
+        }
+      }
+      return { ...result, content: nextContent }
+    },
   })
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined
   const mountedBridgeNames = new Set<string>(handlerRegistry.keys())
@@ -3726,12 +3774,17 @@ export function buildMcpServerInstance(
               { serverId: srv.id, toolName: bt.name, args: safeArgs },
               (sanitizedArgs) => stores.bridge.callTool(srv.id, bt.name, sanitizedArgs),
             )
+            const rawText = outcome.text || JSON.stringify(outcome.content, null, 2)
+            const checked = await inspectBridgeGuardrail(srv.id, `bridge:${srv.name}:${bt.name}`, rawText)
+            if (checked.blocked) {
+              return fail(checked.reason)
+            }
             return {
               isError: outcome.isError,
               content: [
                 {
                   type: 'text' as const,
-                  text: outcome.text || JSON.stringify(outcome.content, null, 2),
+                  text: checked.text,
                 },
               ],
             }
@@ -4597,6 +4650,36 @@ export function buildMcpServerInstance(
         }
       }
     }
+    const cacheReqState = mcpRequestStateStorage.getStore()
+    const isReadOnlyCacheCall =
+      Boolean(name) &&
+      !options?.internalCatalog &&
+      toolReadOnlyRegistry.get(name!) === true
+    const cacheKeyInput = isReadOnlyCacheCall || (name && !options?.internalCatalog)
+      ? {
+          callerIdentity:
+            cacheReqState?.tokenId ??
+            cacheReqState?.callerId ??
+            loopTokenId ??
+            agent ??
+            'anonymous',
+          profile: traceProfile || 'default',
+          scopes: [
+            cacheReqState?.isAdmin ? 'admin' : 'user',
+            cacheReqState?.artifactOperator ? 'artifact-op' : 'no-artifact-op',
+            cacheReqState?.guardianOperator ? 'guardian-op' : 'no-guardian-op',
+            cacheReqState?.lang ?? 'en',
+          ],
+          toolName: name!,
+          args: params.arguments,
+        }
+      : null
+    if (isReadOnlyCacheCall && cacheKeyInput) {
+      const cached = await stores.gatewayCache.get<Awaited<ReturnType<typeof next>>>(cacheKeyInput).catch(() => null)
+      if (cached && cached.hit) {
+        return cached.value
+      }
+    }
     let budgetedResult: Awaited<ReturnType<typeof next>>
     try {
       budgetedResult = await next(request, ctx)
@@ -4641,6 +4724,18 @@ export function buildMcpServerInstance(
           ok: !isErrResult,
         })
         .catch(() => {})
+    }
+    if (cacheKeyInput && name && !options?.internalCatalog) {
+      const isErrResult = Boolean(
+        budgetedResult && typeof budgetedResult === 'object' && (budgetedResult as { isError?: unknown }).isError === true,
+      )
+      if (isReadOnlyCacheCall) {
+        if (!isErrResult) {
+          await stores.gatewayCache.set(cacheKeyInput, budgetedResult).catch(() => {})
+        }
+      } else {
+        stores.gatewayCache.invalidateForMutation(name)
+      }
     }
     if (!pendingTokenBudget) return budgetedResult
     try {

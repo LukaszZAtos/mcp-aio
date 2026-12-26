@@ -4681,7 +4681,8 @@ Licznik rejestracji pokazuje dopasowania w kodzie, a liczbę opublikowanych
 narzędzi znajdziesz w sekcji opisów narzędzi.
 
 W katalogu `console/` uruchom `npm run --silent security:scan -- --json`, aby
-odczytać numery wierszy z pola `lines` i liczbę wierszy z `summary.sourceLines`.
+odczytać numery wierszy z pola `lines`, liczbę plików z `summary.files` oraz liczbę
+wierszy z `summary.sourceLines`. Brak dostępu do źródeł przerywa skan.
 Tryb JSON obejmuje zależności i kod. Do sprawdzenia również opisów narzędzi i
 umiejętności użyj `npm run security:scan -- --check`. Ta komenda nie zapisuje pliku.
 
