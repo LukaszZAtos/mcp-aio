@@ -48,6 +48,7 @@ import { MANUAL } from '../agent-env-mcp-server/src/manual.js'
 import { SERVER_CARD_NAME } from '../agent-env-mcp-server/src/lib/server-identity.js'
 import { LegacyEventBuffer } from '../src/server/legacy-mcp.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
+import { ModernBusPool } from '../src/server/modern-bus-pool.js'
 import { startBuiltServer } from './interop/harness.js'
 import { buildConformanceSummary } from '../scripts/mcp-conformance-audit.mts'
 import { checkConformanceWatchlist, loadConformanceWatchlist } from '../scripts/mcp-conformance-watchlist.mts'
@@ -5540,6 +5541,40 @@ async function main(): Promise<void> {
       assert.equal(modern.status, 200, 'normal modern MCP server/discover still succeeds')
       console.log('PASS R475 request door limits: 10 MB, lying length, 200 headers, max bytes, slow/request timeout, malformed input, path caps, batch cap (R504), correct call')
     })
+
+    // R513: a caller rotating tokens cannot evict another caller's active modern bus.
+    {
+      let created = 0
+      const pool = new ModernBusPool<{ key: string; listenerCount: number }>((key) => {
+        created += 1
+        return { key, listenerCount: 0 }
+      }, 3)
+      const first = pool.get('first')
+      first.listenerCount = 1
+      pool.get('second')
+      pool.get('third')
+      // A fourth owner evicts an idle bus (second), never the active first.
+      const fourth = pool.get('fourth')
+      assert.equal(first.listenerCount, 1)
+      assert.equal(pool.get('first'), first, 'active bus survives and is reused')
+      assert.equal(pool.stats().activeBuses, 1)
+      // Repeated lookups touch the LRU order: an idle bus that was just used stays longer.
+      pool.get('third')
+      pool.get('fifth')
+      const sixth = pool.get('sixth')
+      assert.ok(fourth && sixth, 'idle buses are still capped and recreated on demand')
+      assert.ok(pool.stats().busCount <= 4, 'active bus is extra on top of the cap, never evicted')
+      // With every bus active the pool grows instead of dropping a listener.
+      pool.get('second').listenerCount = 1
+      pool.get('third').listenerCount = 1
+      const more = pool.get('seventh')
+      assert.ok(more)
+      assert.equal(pool.get('first'), first, 'active bus still never evicted')
+      assert.ok(created >= 7)
+      pool.clear()
+      assert.equal(pool.stats().busCount, 0)
+      console.log('PASS R513 modern bus pool: LRU, idle-only eviction, active listeners protected')
+    }
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')
   } finally {

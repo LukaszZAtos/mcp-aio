@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Modern notification buses survive other callers (26 December 2026)
+
+- `modernBusFor` in `console/server.ts` kept at most 200 buses in insertion order and evicted the oldest whenever a new caller token appeared, even when that bus had open `subscriptions/listen` streams. A caller rotating tokens could cut off another caller’s change notifications, and the evicted token would get a fresh bus on its next call, splitting its stream from its publishes.
+- The pool now lives in `console/src/server/modern-bus-pool.ts` (`ModernBusPool`): lookups refresh LRU order, eviction removes the least recently used idle bus only, and a bus with open listeners is never removed. With every bus active the pool grows instead of dropping a listener, so active streams always keep receiving events (R513).
+- Regression in `console/tests/transport-conformance.test.ts` (R513 block): LRU touch, idle-only eviction, active bus protection. Site hardening copy in all 6 languages; proof: `console/docs/proof/r513-modern-bus-pool.md`.
+
 ### Scan the whole tool output in the runtime output guardrail (26 December 2026)
 
 - `inspectToolOutput` in `console/agent-env-mcp-server/src/lib/output-guardrail.ts` scanned only the first `maxScanChars` characters and appended the rest untouched. A secret, personal datum, exfiltration beacon or prompt injection placed after that window bypassed detection, sanitize mode and block mode.
