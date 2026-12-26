@@ -286,7 +286,7 @@ export class TeamMemoryGovernanceStore {
     return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
-  async snapshot(status?: TeamMemoryProposalStatus): Promise<{
+  async snapshot(status?: TeamMemoryProposalStatus, role?: TeamMemoryRole): Promise<{
     rules: TeamMemoryRule[]
     counts: {
       total: number
@@ -298,20 +298,21 @@ export class TeamMemoryGovernanceStore {
     proposals: TeamMemoryProposal[]
   }> {
     const state = await this.readState()
+    const visible = role ? filterVisibleMemoryRecords(state.proposals, role, state.rules) : state.proposals
     const counts = {
-      total: state.proposals.length,
+      total: visible.length,
       pending: 0,
       approved: 0,
       rejected: 0,
       autoApproved: 0,
     }
-    for (const p of state.proposals) {
+    for (const p of visible) {
       if (p.status === 'pending') counts.pending += 1
       else if (p.status === 'approved') counts.approved += 1
       else if (p.status === 'rejected') counts.rejected += 1
       else if (p.status === 'auto_approved') counts.autoApproved += 1
     }
-    const filtered = status ? state.proposals.filter((p) => p.status === status) : state.proposals
+    const filtered = status ? visible.filter((p) => p.status === status) : visible
     return {
       rules: state.rules,
       counts,
