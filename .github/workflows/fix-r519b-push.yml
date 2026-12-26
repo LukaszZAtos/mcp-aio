@@ -1,0 +1,50 @@
+name: Fix R519 hero commit
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: r519-hero
+          run-id: 51967552253
+          github-token: ${{ github.token }}
+          repository: LukaszZAtos/mcp-aio
+          path: /tmp/r519-hero
+      - name: Commit hero captures and push
+        run: |
+          set -euo pipefail
+          ls -l /tmp/r519-hero/public/images/hero /tmp/r519-hero/src/hero.generated.json
+          cp /tmp/r519-hero/public/images/hero/console-overview-*.png public/images/hero/
+          cp /tmp/r519-hero/src/hero.generated.json src/hero.generated.json
+          node scripts/check-screenshots.mjs --check
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add public/images/hero/console-overview-*.png src/hero.generated.json
+          git commit -m "chore(site): refresh six localized hero captures for R519"
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then break; fi
+            git fetch origin main -q
+            git rebase origin/main -q || { git rebase --abort || true; exit 1; }
+            sleep 3
+          done
+          git fetch origin main -q
+          git reset --hard origin/main -q
+      - name: Remove temporary helper workflows
+        if: always()
+        run: |
+          git fetch origin main -q || true
+          git reset --hard origin/main -q || true
+          git rm --ignore-unmatch .github/workflows/fix-r519-hero.yml .github/workflows/fix-r519b-push.yml
+          git commit -m "chore: remove temporary R519 helper workflows [skip ci]" || true
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then break; fi
+            sleep 2
+          done
