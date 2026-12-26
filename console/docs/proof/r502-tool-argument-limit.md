@@ -5,7 +5,8 @@
 A 20 December 2026 audit of 20,000 public MCP servers (MCP Tower) reported that
 8,619 of the 11,162 servers with a readable tool list (77%) expose at least one
 tool input with no upper bound. Our published schemas carry their own limits
-and the HTTP `/mcp` door caps a request body at 1 MiB (`lib/request-limits.ts`),
+and the HTTP `/mcp` door caps a request body at 1 MiB
+(`console/agent-env-mcp-server/src/lib/request-limits.ts`),
 but the stdio path, a federated or bridged tool, or a future tool that forgets a
 `.max()` could still pass an arbitrarily large argument object to its handler.
 

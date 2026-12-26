@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix the R502 proof path and refresh the dependency scan report (26 December 2026)
+
+- `console/docs/proof/r502-tool-argument-limit.md` cited `lib/request-limits.ts` without its path, so `verify:docs` failed in the Documentation claims job and inside `npm test` on Node 20/22/24. The pointer now reads `console/agent-env-mcp-server/src/lib/request-limits.ts`.
+- `console/docs/proof-security/dependency-scan.md` was stale after R502 added a source file (474 → 475 files, 240630 → 240678 lines), so the Dependency and surface scan job failed its committed-report check. Regenerated with `npm run security:scan`; `surfacePin=match`, `surfaceManifest=match`, high=0. Proof: `console/docs/proof/r503-ci-green.md`.
+
 ### Bound the size of tool call arguments (26 December 2026)
 
 - A December 2026 audit of 20,000 public MCP servers found 77% with at least one unbounded tool input. The HTTP `/mcp` door already capped a body at 1 MiB, but stdio, federated or bridged calls had no shared bound. New `console/agent-env-mcp-server/src/lib/tool-argument-limit.ts` measures the serialized arguments once in the tool handler wrapper (`console/agent-env-mcp-server/src/runtime.ts`) before the strict-key check, validation and any handler. Over the limit (`1 MiB` default, `AGENT_ENV_MAX_TOOL_ARG_BYTES` clamped to 4 KiB..16 MiB) the call returns `ARGUMENTS_TOO_LARGE` with the byte counts and a hint. Regression in `console/tests/capabilities.test.ts` (R502 block). Site hardening copy names the cap in all 6 languages; `src/build-id.ts` refreshed to `87cfc7cccbbbd4a0`. Proof: `console/docs/proof/r502-tool-argument-limit.md`.
