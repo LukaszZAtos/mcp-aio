@@ -61,7 +61,7 @@ export function registerMemoryTools(
     {
       title: 'Save a persistent memory note',
       description:
-        'Store or append a durable note under a key with optional tags. A near-identical fact is deduplicated against the existing note and returns action "duplicate" with the existing id and updated updatedAt. A contradicting fact is stored as a new note and the older note is marked supersededBy it.',
+        'Store or append a durable note under a key with optional tags. A word-identical fact is deduplicated against the existing note and returns action "duplicate" with the existing id and updated updatedAt. A contradicting fact is stored as a new note and the older note is marked supersededBy it.',
       inputSchema: z.object({
         key: z.string().min(1).max(200).describe('Hierarchical key, e.g. architecture/overview'),
         value: z.string().min(1).max(100_000).describe('Note content'),

@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Memory saves no longer drop corrections (26 December 2026)
+
+- `memory_set` compared notes by word overlap (Jaccard 0.85) and answered `duplicate` for anything close, keeping the old text. In a long note a changed port, an added sentence or an inserted "never" was lost without an error. An overwrite of the same key now always stores the new text.
+- Under another key only the same words in the same order count as a duplicate; casing, spacing and sentence punctuation may differ. Close notes are both kept and the reply names the similar one, so `memory_consolidate` can merge them.
+- Two notes that differ only in a workspace path no longer overwrite each other.
+- Regression tests in `console/tests/state.test.ts`.
+
 ### Automatic verification, regression summary and verified export (26 December 2026)
 
 - R524 automatic verification: a `resolved` task with evidence moves automatically to `verified` when its R523 trend has the `4x` window `IMPROVED`, the `2x` window not `WORSE`, and the `4x` error count at most half of the baseline error count (baseline errors > 0, no regression detected). The task stores `verified`, `verifiedAt`, `verifyMeasurementId` and `lastVerification`, and `history[]` adds an entry with actor `system:effect-watch`, action `verified`, timestamp, `measurementId`, `numbers` (window stats, baseline and reduction), and `link` to `/api/observability/tasks/:id/trend?measurement=...`. A `verified` task that later gets a `WORSE` window or pattern recurrence returns to `open` with reason `REGRESSED`, `regressedFrom: "verified"`, `verified: false`, and regression/history entries with `statusFrom: "verified"`.
