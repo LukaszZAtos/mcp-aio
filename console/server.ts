@@ -195,6 +195,7 @@ import {
   LegacyEventBuffer,
   type LegacyMcpLimits,
 } from './src/server/legacy-mcp.js'
+import { reserveSseTicket, SSE_TICKETS_PER_CALLER } from './src/server/sse-tickets.js'
 import { reserveScopeElevation } from './src/server/scope-elevations.js'
 import { ModernBusPool } from './src/server/modern-bus-pool.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
@@ -402,6 +403,7 @@ interface ActiveSessionGrant {
 interface SseStreamTicket {
   ticket: string
   expiresAt: number
+  ownerKey?: string
 }
 
 /**
@@ -2173,21 +2175,37 @@ export async function createMcpAioApp(
   })
 
   // Short-lived one-time SSE ticket so EventSource never needs a long-lived secret in query params
-  app.post('/api/events/ticket', requireScope('traces:read'), (_req, res) => {
+  app.post('/api/events/ticket', requireScope('traces:read'), (req, res) => {
     const now = Date.now()
-    for (const [k, v] of sseTickets.entries()) {
-      if (v.expiresAt <= now) sseTickets.delete(k)
-    }
-    const maxTickets = Math.max(1, stores.config.sseTicketsMax)
-    while (sseTickets.size >= maxTickets) {
-      const oldest = sseTickets.keys().next().value
-      if (!oldest) break
-      sseTickets.delete(oldest)
-    }
     const ticket = `tkt_${randomBytes(16).toString('hex')}`
     const ttlMs = Math.max(50, stores.config.sseTicketTtlMs)
     const expiresAt = now + ttlMs
-    sseTickets.set(ticket, { ticket, expiresAt })
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const ownerKey = caller?.tokenId ?? `tok_${bearerHash(req)}`
+    const reserved = reserveSseTicket(
+      sseTickets,
+      ticket,
+      ownerKey,
+      { ticket, expiresAt },
+      stores.config.sseTicketsMax,
+      SSE_TICKETS_PER_CALLER,
+      now,
+    )
+    if (!reserved.ok) {
+      res
+        .status(429)
+        .setHeader('Retry-After', String(reserved.retryAfterSec))
+        .json({
+          error: localizeServerText('Too many live SSE tickets. Try again later.', resolveServerLang(req.query, req.header('accept-language'))),
+          code: 'SSE_TICKET_LIMIT',
+          reason: reserved.reason,
+          limit: reserved.limit,
+          retryAfterSec: reserved.retryAfterSec,
+          retryable: true,
+          hint: 'Use an existing ticket or wait for one to expire, then request a new one.',
+        })
+      return
+    }
     sendRedactedJson(res, 200, { ticket, expiresAt: new Date(expiresAt).toISOString(), ttlMs })
   })
 
@@ -2777,7 +2795,7 @@ export async function createMcpAioApp(
           .json({
             ok: false,
             code: 'ELEVATION_LIMIT',
-            error: 'Too many live write-scope elevations on this server. Try again later.',
+            error: localizeServerText('Too many live write-scope elevations on this server. Try again later.', resolveServerLang(req.query, req.header('accept-language'))),
             retryAfterSec: reserved.retryAfterSec,
             limit: stores.config.scopeElevationsMax,
             hint: 'Wait for an existing elevation to expire, then request a new one.',

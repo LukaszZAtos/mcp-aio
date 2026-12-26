@@ -1883,6 +1883,8 @@ export const en: Record<keyof typeof pl, string> = {
   'wave19.memgov.rejectedMsg': 'Rejected proposal {0}.',
   'wave19.memgov.errorLoad': 'Failed to load team memory policies.',
   'wave19.memgov.errorReview': 'Failed to submit review decision.',
+  'elevation-limit': 'Too many live write-scope elevations on this server. Try again later.',
+  'sse-ticket-limit': 'Too many live SSE tickets. Try again later.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> goal: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lines, {3} chars)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} calls, p95 {3} ms, errors {4}%',
