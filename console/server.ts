@@ -106,8 +106,8 @@ import {
 } from './agent-env-mcp-server/src/lib/model-benchmark.js'
 import {
   inspectToolOutput,
-  OutputGuardrailStore,
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
+import { evaluateSecurityPosture } from './agent-env-mcp-server/src/lib/security-posture.js'
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
@@ -19321,6 +19321,110 @@ export async function createMcpAioApp(
       baselineWindowMs: baselineMinutes * 60_000,
       tokenId,
       tool,
+    })
+    sendRedactedJson(res, 200, { ok: true, report })
+  })
+
+  app.get('/api/operator/gateway-cache', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    sendRedactedJson(res, 200, { ok: true, ...(await stores.gatewayCache.snapshot()) })
+  })
+
+  app.put('/api/operator/gateway-cache', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      defaultTtlMs: z.number().int().min(1000).max(3_600_000).optional(),
+      maxEntries: z.number().int().min(10).max(10_000).optional(),
+      maxEntryBytes: z.number().int().min(1024).max(2_097_152).optional(),
+      toolTtlOverrides: z.record(z.string().min(1).max(160), z.number().int().min(0).max(3_600_000)).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-gateway-cache-policy' })
+      return
+    }
+    const policy = await stores.gatewayCache.updatePolicy(parsed.data)
+    sendRedactedJson(res, 200, { ok: true, policy })
+  })
+
+  app.post('/api/operator/gateway-cache/purge', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      domain: z.string().max(80).nullable().optional(),
+      callerIdentity: z.string().max(160).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-gateway-cache-purge-request' })
+      return
+    }
+    const removed = stores.gatewayCache.purge({
+      domain: parsed.data.domain ?? null,
+      callerIdentity: parsed.data.callerIdentity ?? null,
+    })
+    sendRedactedJson(res, 200, { ok: true, removed })
+  })
+
+  app.get('/api/operator/security-posture', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const [
+      bridgeList,
+      outputGuardrail,
+      loopGuardSnap,
+      trustedKeys,
+      drift,
+      memGovSnap,
+      recentTraces,
+      gatewayCachePolicy,
+    ] = await Promise.all([
+      stores.bridge.list(),
+      stores.outputGuardrailStore.getPolicy(),
+      stores.tokenLoopGuard.snapshot(),
+      skillProvenanceStore.listTrustedKeys(),
+      skillProvenanceStore.checkInstalledDrift(stores.skills),
+      teamMemoryGovernanceStore.snapshot(),
+      stores.traces.read({ limit: 1000 }),
+      stores.gatewayCache.getPolicy(),
+    ])
+    const bridgedServers = await Promise.all(
+      bridgeList.map(async (srv) => {
+        const policy = await bridgePolicyStore.getPolicy(srv.id)
+        return {
+          id: srv.id,
+          name: srv.name,
+          enabled: srv.enabled,
+          exposeNativeTools: srv.exposeNativeTools,
+          pinStatus: srv.pinStatus ?? null,
+          policy: {
+            allowedTools: policy.allowedTools,
+            allowedEgressFields: policy.allowedEgressFields,
+            maxCallsPerWindow: policy.maxCallsPerWindow,
+          },
+        }
+      }),
+    )
+    const traceAnomalies = analyzeTraceAnomalies(recentTraces)
+    const report = evaluateSecurityPosture({
+      bridgedServers,
+      outputGuardrail,
+      loopGuard: {
+        trackedTokens: loopGuardSnap.trackedTokens,
+        trippedTokens: loopGuardSnap.trippedTokens,
+      },
+      skillProvenance: {
+        trustedKeyCount: trustedKeys.filter((k) => !k.revokedAt).length,
+        drift,
+      },
+      memoryGovernance: {
+        rules: memGovSnap.rules,
+        pendingProposals: memGovSnap.counts.pending,
+      },
+      traceAnomalies,
+      gatewayCache: {
+        enabled: gatewayCachePolicy.enabled,
+        maxEntries: gatewayCachePolicy.maxEntries,
+      },
     })
     sendRedactedJson(res, 200, { ok: true, report })
   })

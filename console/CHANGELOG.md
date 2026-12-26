@@ -5,6 +5,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add live Lethal Trifecta and gateway security posture self-audit (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/security-posture.ts` scoring the hub across six dimensions (`lethal_trifecta`, `output_guardrail`, `loop_guard`, `skill_provenance`, `memory_governance`, `trace_anomalies`) with 0-100 score, A-F grade, and `low`/`medium`/`high` Lethal Trifecta risk classification (pure ASCII English, zero external dependencies).
+- Mount `GET /api/operator/security-posture` (`traces:read` + admin) in `console/server.ts` and add `console/tests/security-posture.test.ts`.
+
+### Add identity-isolated read-only gateway response cache (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/gateway-cache.ts` (`gateway-cache-policy.json`, opt-in disabled by default): canonical SHA-256 cache keys strictly partitioned by `callerIdentity`, `profile`, `scopes`, `toolName`, and canonicalized arguments; deep-clone mutation safety; volatile-tool bypass; oversize skip; LRU eviction; and cross-domain write-through mutation invalidation.
+- Wire `stores.gatewayCache` into `runtime.ts` `tools/call` dispatch, register `gateway-cache-policy.json` in `DECLARED_STORES` (`api-contract.ts`), mount `GET/PUT /api/operator/gateway-cache` and `POST /api/operator/gateway-cache/purge` in `console/server.ts`, and add `console/tests/gateway-cache.test.ts`.
+
+### Close MCP bridge output-guardrail bypass and harden sanitization (26 December 2026)
+
+- Share `outputGuardrailStore` via `UnifiedStores` in `runtime.ts` and enforce it on both `mcp_bridge_call` (`registerBridgeTools` `guardCall`) and dynamically mounted `bridge_*` native tools (previously only the console REST route ran `outputGuardrailStore`).
+- Fix three logic bugs in `output-guardrail.ts`: neutralize multilingual/poisoning-scanner `high` prompt-injection lines in `sanitize` mode (not only English regex matches); decouple `redactPii` from `redactText` so `redactSecrets: false` never masks secrets and tighten `PHONE_CANDIDATE_RE` boundaries so digit runs inside tokens/keys are never corrupted; tighten `CARD_CANDIDATE_RE` boundaries to prevent partial matches inside 20+ digit tracking IDs.
+- Add opt-in `wrapUntrustedOutput` structural demarcation (`<untrusted_tool_output source="...">...</untrusted_tool_output>`) with closing-tag breakout escaping (applied once on multi-chunk outputs) and regression tests in `console/tests/output-guardrail.test.ts`.
+
 ### Scope team-memory governance snapshots and memory reads to the caller role (26 December 2026)
 
 - `GET /api/memory/governance` returned every proposal (including `value` for `security/` and `restricted/` keys) to any `memory:read` caller, and `GET /api/memory` (list and search) bypassed the namespace rules entirely, so a viewer token could read restricted notes. Both routes now derive the effective role from token scopes (`admin` → admin, `memory:write` → contributor, otherwise viewer) and filter through `filterVisibleMemoryRecords` / the new `snapshot(status, role)` parameter; snapshot counts and proposal lists are recomputed over visible items. Regression in `console/tests/team-memory-policy.test.ts` checks viewer/contributor/admin proposal visibility and asserts the route wiring. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/team-memory-role-filtered-reads.md`.
