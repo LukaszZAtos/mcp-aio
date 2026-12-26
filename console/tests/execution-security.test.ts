@@ -1413,6 +1413,10 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
       'io.github.LukaszZAtos/agent-env',
       'input_required still carries serverInfo',
     )
+    // R500: the confirmation form shows the parameters of the exact call.
+    const mrtrMessage = String(mrtr.result.inputRequests?.approve?.params?.message ?? '')
+    assert.match(mrtrMessage, /Approve "memory_delete"/, 'confirmation names the tool')
+    assert.match(mrtrMessage, /key=r114\/deny-note/, 'confirmation shows the call arguments')
 
     // Revoked consent.
     const consents = new ConsentStore(join(home, 'consents', 'consents.jsonl'))

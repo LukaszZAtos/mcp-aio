@@ -99,6 +99,11 @@ import {
   type TeamMemoryProposalStatus,
   type TeamMemoryRole,
 } from './agent-env-mcp-server/src/lib/team-memory-policy.js'
+import { FleetCoordinatorStore } from './agent-env-mcp-server/src/lib/fleet-coordinator.js'
+import {
+  ModelBenchmarkStore,
+  renderLeaderboardMarkdown,
+} from './agent-env-mcp-server/src/lib/model-benchmark.js'
 import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
@@ -18028,6 +18033,162 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'no-store')
     const removed = await toolHookStore.remove(req.params.id!)
     sendRedactedJson(res, removed ? 200 : 404, { ok: removed, removed })
+  })
+
+  // --- Multi-Machine Fleet Coordinator (E1) ---
+  const fleetCoordinatorStore = new FleetCoordinatorStore(stores.config.home)
+
+  app.get('/api/fleet/coordinator', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    sendRedactedJson(res, 200, { ok: true, ...(await fleetCoordinatorStore.snapshot()) })
+  })
+
+  app.post('/api/fleet/coordinator/machines', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      machineId: z.string().min(1).max(80),
+      hostname: z.string().min(1).max(160),
+      capabilities: z.array(z.string().min(1).max(60)).max(32).optional(),
+      maxConcurrent: z.number().int().min(1).max(64).optional(),
+      heartbeatTimeoutMs: z.number().int().min(1000).max(600_000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-fleet-machine-request' })
+      return
+    }
+    const machine = await fleetCoordinatorStore.registerMachine(parsed.data)
+    sendRedactedJson(res, 201, { ok: true, machine })
+  })
+
+  app.post('/api/fleet/coordinator/machines/:machineId/heartbeat', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      load: z.number().finite().min(0).max(1000).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-fleet-heartbeat-request' })
+      return
+    }
+    const machine = await fleetCoordinatorStore.heartbeat({
+      machineId: req.params.machineId!,
+      load: parsed.data.load,
+    })
+    if (!machine) {
+      sendRedactedJson(res, 404, { ok: false, error: 'fleet-machine-not-found' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, machine })
+  })
+
+  app.post('/api/fleet/coordinator/tasks', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      id: z.string().min(1).max(80).optional(),
+      title: z.string().min(1).max(200),
+      paths: z.array(z.string().min(1).max(240)).min(1).max(50),
+      requiredCapabilities: z.array(z.string().min(1).max(60)).max(16).optional(),
+      priority: z.number().int().min(-100).max(100).optional(),
+      maxAttempts: z.number().int().min(1).max(20).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-fleet-task-request' })
+      return
+    }
+    try {
+      const task = await fleetCoordinatorStore.enqueueTask(parsed.data)
+      sendRedactedJson(res, 201, { ok: true, task })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/fleet/coordinator/tasks/claim', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      machineId: z.string().min(1).max(80),
+      leaseTtlMs: z.number().int().min(5000).max(3_600_000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-fleet-claim-request' })
+      return
+    }
+    const result = await fleetCoordinatorStore.claimNextTask(parsed.data)
+    sendRedactedJson(res, result.statusCode, result)
+  })
+
+  app.post('/api/fleet/coordinator/tasks/:taskId/complete', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      machineId: z.string().min(1).max(80),
+      status: z.enum(['completed', 'failed']),
+      summary: z.string().max(1000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-fleet-complete-request' })
+      return
+    }
+    const result = await fleetCoordinatorStore.completeTask({
+      taskId: req.params.taskId!,
+      ...parsed.data,
+    })
+    sendRedactedJson(res, result.statusCode, result)
+  })
+
+  // --- Reproducible Model Benchmark Leaderboard (E5) ---
+  const modelBenchmarkStore = new ModelBenchmarkStore(stores.config.home)
+
+  app.get('/api/benchmarks/models', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const month = typeof req.query.month === 'string' ? req.query.month.trim() : null
+    const suiteId = typeof req.query.suiteId === 'string' ? req.query.suiteId.trim() : null
+    const minTasksRaw = typeof req.query.minTasks === 'string' ? Number(req.query.minTasks) : 1
+    const minTasks = Number.isFinite(minTasksRaw) ? Math.max(1, Math.round(minTasksRaw)) : 1
+    const report = await modelBenchmarkStore.buildLeaderboard({ month, suiteId, minTasks })
+    if (req.query.format === 'markdown') {
+      res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+      res.status(200).send(renderLeaderboardMarkdown(report))
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, report })
+  })
+
+  app.post('/api/benchmarks/models/runs', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+      suiteId: z.string().min(1).max(120),
+      suiteDigestSha256: z.string().regex(/^[a-f0-9]{16,64}$/i),
+      modelId: z.string().min(1).max(120),
+      provider: z.string().min(1).max(80),
+      taskCount: z.number().int().min(1).max(100_000),
+      passedCount: z.number().int().min(0).max(100_000),
+      medianLatencyMs: z.number().finite().min(0).max(3_600_000),
+      p95LatencyMs: z.number().finite().min(0).max(3_600_000),
+      totalInputTokens: z.number().finite().min(0),
+      totalOutputTokens: z.number().finite().min(0),
+      totalCostUsd: z.number().finite().min(0),
+      notes: z.string().max(1000).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-model-benchmark-run' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const run = await modelBenchmarkStore.recordRun({
+        ...parsed.data,
+        recordedBy: caller?.label ?? 'operator',
+      })
+      sendRedactedJson(res, 201, { ok: true, run })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
   })
 
   const evalReceiptStore = new EvalReceiptStore(stores.config.home)
