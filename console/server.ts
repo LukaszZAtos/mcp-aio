@@ -108,6 +108,7 @@ import {
   inspectToolOutput,
   OutputGuardrailStore,
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
+import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
@@ -18207,6 +18208,29 @@ export async function createMcpAioApp(
       extraSecrets,
     })
     sendRedactedJson(res, 200, { ok: true, result })
+  })
+
+  app.get('/api/operator/anomalies', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const numParam = (raw: unknown, fallback: number, min: number, max: number): number => {
+      if (typeof raw !== 'string' || !raw.trim()) return fallback
+      const n = Number(raw)
+      if (!Number.isFinite(n)) return fallback
+      return Math.max(min, Math.min(max, Math.round(n)))
+    }
+    const recentMinutes = numParam(req.query.recentMinutes, 15, 1, 1440)
+    const baselineMinutes = numParam(req.query.baselineMinutes, 105, 5, 10080)
+    const limit = numParam(req.query.limit, 2000, 50, 5000)
+    const tokenId = typeof req.query.tokenId === 'string' && req.query.tokenId.trim() ? req.query.tokenId.trim() : null
+    const tool = typeof req.query.tool === 'string' && req.query.tool.trim() ? req.query.tool.trim() : null
+    const events = await stores.traces.read({ limit })
+    const report = analyzeTraceAnomalies(events, {
+      recentWindowMs: recentMinutes * 60_000,
+      baselineWindowMs: baselineMinutes * 60_000,
+      tokenId,
+      tool,
+    })
+    sendRedactedJson(res, 200, { ok: true, report })
   })
 
   app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), async (req, res) => {
