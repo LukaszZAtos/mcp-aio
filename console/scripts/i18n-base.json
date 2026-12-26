@@ -9138,5 +9138,245 @@
     "key": "wave17.host.errorVerify",
     "pl": "Nie udało się zweryfikować konfiguracji.",
     "en": "Failed to verify client config."
+  },
+  {
+    "key": "wave19.prov.title",
+    "pl": "Proweniencja podpisanych skilli (E2)",
+    "en": "Signed skill provenance (E2)"
+  },
+  {
+    "key": "wave19.prov.subtitle",
+    "pl": "Zaufane klucze publiczne Ed25519 i kontrola dryfu przypiętych digestów SHA-256.",
+    "en": "Trusted Ed25519 publisher keys and SHA-256 pinned bundle drift detection."
+  },
+  {
+    "key": "wave19.prov.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "wave19.prov.kpiKeys",
+    "pl": "Zaufane klucze",
+    "en": "Trusted keys"
+  },
+  {
+    "key": "wave19.prov.kpiPins",
+    "pl": "Przypięte skille",
+    "en": "Pinned skills"
+  },
+  {
+    "key": "wave19.prov.kpiVerified",
+    "pl": "Zweryfikowane",
+    "en": "Verified"
+  },
+  {
+    "key": "wave19.prov.kpiDrifted",
+    "pl": "Dryf / zmiana",
+    "en": "Drifted"
+  },
+  {
+    "key": "wave19.prov.addKeyTitle",
+    "pl": "Dodaj zaufany klucz publiczny Ed25519",
+    "en": "Add trusted Ed25519 public key"
+  },
+  {
+    "key": "wave19.prov.labelField",
+    "pl": "Nazwa wydawcy",
+    "en": "Publisher label"
+  },
+  {
+    "key": "wave19.prov.labelPlaceholder",
+    "pl": "np. official-publisher",
+    "en": "e.g. official-publisher"
+  },
+  {
+    "key": "wave19.prov.pemField",
+    "pl": "Klucz publiczny PEM (nie prywatny)",
+    "en": "Public key PEM (never private)"
+  },
+  {
+    "key": "wave19.prov.adding",
+    "pl": "Dodawanie...",
+    "en": "Adding..."
+  },
+  {
+    "key": "wave19.prov.addKeyBtn",
+    "pl": "Dodaj klucz",
+    "en": "Add key"
+  },
+  {
+    "key": "wave19.prov.keysListTitle",
+    "pl": "Rejestr zaufanych kluczy",
+    "en": "Trusted keyring"
+  },
+  {
+    "key": "wave19.prov.keysEmpty",
+    "pl": "Brak zarejestrowanych kluczy publicznych.",
+    "en": "No trusted public keys registered yet."
+  },
+  {
+    "key": "wave19.prov.statusActive",
+    "pl": "aktywny",
+    "en": "active"
+  },
+  {
+    "key": "wave19.prov.statusRevoked",
+    "pl": "unieważniony",
+    "en": "revoked"
+  },
+  {
+    "key": "wave19.prov.revokeBtn",
+    "pl": "Unieważnij",
+    "en": "Revoke"
+  },
+  {
+    "key": "wave19.prov.pinsTitle",
+    "pl": "Przypięte digesty skilli",
+    "en": "Pinned skill digests"
+  },
+  {
+    "key": "wave19.prov.pinsEmpty",
+    "pl": "Brak przypiętych skilli podpisanych kluczem.",
+    "en": "No signed skills pinned yet."
+  },
+  {
+    "key": "wave19.prov.driftVerified",
+    "pl": "zgodny",
+    "en": "verified"
+  },
+  {
+    "key": "wave19.prov.driftChanged",
+    "pl": "dryf wykryty",
+    "en": "drifted"
+  },
+  {
+    "key": "wave19.prov.driftMissing",
+    "pl": "brak lokalnie",
+    "en": "missing"
+  },
+  {
+    "key": "wave19.prov.keyAdded",
+    "pl": "Dodano zaufany klucz {0}.",
+    "en": "Added trusted key {0}."
+  },
+  {
+    "key": "wave19.prov.keyRevoked",
+    "pl": "Unieważniono klucz {0}.",
+    "en": "Revoked key {0}."
+  },
+  {
+    "key": "wave19.prov.errorLoad",
+    "pl": "Nie udało się pobrać danych proweniencji.",
+    "en": "Failed to load skill provenance."
+  },
+  {
+    "key": "wave19.prov.errorAddKey",
+    "pl": "Nie udało się dodać klucza publicznego.",
+    "en": "Failed to add public key."
+  },
+  {
+    "key": "wave19.prov.errorRevoke",
+    "pl": "Nie udało się unieważnić klucza.",
+    "en": "Failed to revoke key."
+  },
+  {
+    "key": "wave19.memgov.title",
+    "pl": "Polityki i recenzja pamięci zespołowej (E3)",
+    "en": "Team memory policies & review (E3)"
+  },
+  {
+    "key": "wave19.memgov.subtitle",
+    "pl": "Izolacja widoczności po prefiksach oraz kolejka propozycji zmian z blokadą self-approval.",
+    "en": "Namespace visibility isolation and review-gated change proposals."
+  },
+  {
+    "key": "wave19.memgov.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "wave19.memgov.colPrefix",
+    "pl": "Prefiks",
+    "en": "Prefix"
+  },
+  {
+    "key": "wave19.memgov.colVisibility",
+    "pl": "Widoczność",
+    "en": "Visibility"
+  },
+  {
+    "key": "wave19.memgov.colRead",
+    "pl": "Odczyt",
+    "en": "Read"
+  },
+  {
+    "key": "wave19.memgov.colWrite",
+    "pl": "Zapis",
+    "en": "Write"
+  },
+  {
+    "key": "wave19.memgov.colReview",
+    "pl": "Wymaga recenzji",
+    "en": "Review required"
+  },
+  {
+    "key": "wave19.memgov.previewTitle",
+    "pl": "Podgląd widoczności notatek dla roli",
+    "en": "Role visibility preview"
+  },
+  {
+    "key": "wave19.memgov.roleLabel",
+    "pl": "Wybierz rolę",
+    "en": "Select role"
+  },
+  {
+    "key": "wave19.memgov.visibleCount",
+    "pl": "Widoczne notatki dla {1}: {0}",
+    "en": "Visible notes for {1}: {0}"
+  },
+  {
+    "key": "wave19.memgov.proposalsTitle",
+    "pl": "Oczekujące propozycje zmian ({0})",
+    "en": "Pending change proposals ({0})"
+  },
+  {
+    "key": "wave19.memgov.proposalsEmpty",
+    "pl": "Brak oczekujących propozycji zmian.",
+    "en": "No pending change proposals."
+  },
+  {
+    "key": "wave19.memgov.commentPlaceholder",
+    "pl": "Komentarz recenzenta (opcjonalnie)",
+    "en": "Reviewer comment (optional)"
+  },
+  {
+    "key": "wave19.memgov.approveBtn",
+    "pl": "Zatwierdź",
+    "en": "Approve"
+  },
+  {
+    "key": "wave19.memgov.rejectBtn",
+    "pl": "Odrzuć",
+    "en": "Reject"
+  },
+  {
+    "key": "wave19.memgov.approvedMsg",
+    "pl": "Zatwierdzono propozycję {0}.",
+    "en": "Approved proposal {0}."
+  },
+  {
+    "key": "wave19.memgov.rejectedMsg",
+    "pl": "Odrzucono propozycję {0}.",
+    "en": "Rejected proposal {0}."
+  },
+  {
+    "key": "wave19.memgov.errorLoad",
+    "pl": "Nie udało się pobrać polityk pamięci zespołowej.",
+    "en": "Failed to load team memory policies."
+  },
+  {
+    "key": "wave19.memgov.errorReview",
+    "pl": "Nie udało się zapisać decyzji recenzenta.",
+    "en": "Failed to submit review decision."
   }
 ]

@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add Operator Console panels for Skill Provenance (E2) and Team Memory Governance (E3) (26 December 2026)
+
+- Add lazy-loaded `SkillProvenancePanel` (`console/src/components/SkillProvenancePanel.tsx`) mounted in `console/src/views/SkillsGateView.tsx` for managing trusted Ed25519 publisher keys (`GET /api/skills/provenance`, `POST /api/skills/provenance/keys`, `DELETE /api/skills/provenance/keys/:keyId`) and monitoring pinned skill digest drift.
+- Add lazy-loaded `TeamMemoryGovernancePanel` (`console/src/components/TeamMemoryGovernancePanel.tsx`) mounted in `console/src/views/GraphMemoryView.tsx` showing namespace rules, role visibility preview (`GET /api/memory/governance/visible?role=...`), and pending proposal approve/reject controls (`POST /api/memory/governance/proposals/:id/review`).
+- Added complete `wave19.prov.*` and `wave19.memgov.*` translations across all 6 console languages (`pl`, `en`, `de`, `es`, `fr`, `uk`).
+
+### Add reproducible model benchmark leaderboard and monthly cost/quality report (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/model-benchmark.ts` (`all-in-one-plan.md` E5): persisted benchmark run store (`model-benchmarks.json`), Wilson 95% lower-bound ranking with cost-per-passed-task tie-breaking, monthly/suite filtering, digest provenance, and Markdown export.
+- Mount `GET /api/benchmarks/models` (`?month=&suiteId=&minTasks=&format=markdown`) and `POST /api/benchmarks/models/runs` (`admin`) in `console/server.ts`.
+- Register `model-benchmarks.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/model-benchmark.test.ts`.
+
+### Add multi-machine fleet coordinator with file leases and work stealing (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/fleet-coordinator.ts` (`all-in-one-plan.md` E1): machine heartbeats, offline timeout sweeping, parent/child-aware POSIX path-lease collision avoidance, capability filtering, priority claiming, and automatic work stealing (`fleet-coordinator.json`).
+- Mount `/api/fleet/coordinator`, `/api/fleet/coordinator/machines`, `/api/fleet/coordinator/machines/:machineId/heartbeat`, `/api/fleet/coordinator/tasks`, `/api/fleet/coordinator/tasks/claim`, and `/api/fleet/coordinator/tasks/:taskId/complete` in `console/server.ts`.
+- Register `fleet-coordinator.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/fleet-coordinator.test.ts` (3 machines, 10 overlapping tasks, 0 collisions, offline work stealing).
+
 ### Fix the R502 proof path and refresh the dependency scan report (26 December 2026)
 
 - `console/docs/proof/r502-tool-argument-limit.md` cited `lib/request-limits.ts` without its path, so `verify:docs` failed in the Documentation claims job and inside `npm test` on Node 20/22/24. The pointer now reads `console/agent-env-mcp-server/src/lib/request-limits.ts`.
