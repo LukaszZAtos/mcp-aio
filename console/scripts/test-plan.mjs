@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+/*
+  One ordered plan for the console suites, run whole locally and in four shards
+  in CI.
+
+  `npm test` used to be a single 83-command chain glued with `&&`. In CI that
+  chain ran as one step inside the `Operator console` job: 434 s of a 711 s job
+  that no other job could start before, so it was a third of the wall time of a
+  whole CI run.
+
+  The commands still run in the same order, with the same arguments, and any
+  failing command still stops the run with its own exit code — the difference is
+  that `--shard <n>` runs only one part, so the four parts run at the same time
+  in four jobs. `npm test` keeps running everything, in order, for a local
+  check.
+
+    node scripts/test-plan.mjs --shard all          # what `npm test` runs
+    node scripts/test-plan.mjs --shard 2            # one CI shard
+    node scripts/test-plan.mjs --shard 2 --timings=plan.json
+    node scripts/test-plan.mjs --list               # shard sizes, no running
+
+  `--timeout=<seconds>` caps one command and records the cap instead of stopping
+  the run. It exists for the measurement pass: a suite that waits on this
+  machine's filesystem for minutes still has a number, and the rest of the plan
+  gets measured. CI never passes it, so no job there can silently drop a suite.
+
+  Shard sizes come from the measured duration of every command on the CI image
+  (see console/docs/proof/ci-shard-plan.md), not from a guess: the parts are cut
+  so their measured totals stay within a few seconds of each other. A command
+  added to the plan belongs to exactly one shard: `tests/test-plan.test.ts`
+  fails when a command appears twice, disappears, or names a file that is not
+  there.
+*/
+import { spawnSync } from 'node:child_process'
+import { existsSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+// `npm test` gets node_modules/.bin on PATH for free; the plan needs the same
+// so `tsx` resolves when the script is run directly or from a shard runner.
+const env = {
+  ...process.env,
+  PATH: `${join(consoleRoot, 'node_modules', '.bin')}:${join(consoleRoot, '..', 'node_modules', '.bin')}:${process.env.PATH ?? ''}`,
+}
+
+/**
+ * The plan, in the order the single chain used to run. Labels are what the
+ * shard runner prints, so a failure names the suite rather than a command
+ * number.
+ */
+export const PLAN = [
+  'tsx scripts/i18n-build.mts --check',
+  'tsx --test tests/task-queue.test.ts tests/latency-monitor.test.ts tests/workspace-probe.test.ts',
+  'tsx tests/multi-workspace.test.ts',
+  'tsx tests/playbooks.test.ts',
+  'tsx tests/transport-conformance.test.ts',
+  'tsx tests/restart-continuity.test.ts',
+  'tsx tests/r8d-output-otel.test.ts',
+  'tsx tests/self-improvement.test.ts',
+  'tsx --test tests/agent-ux-scenario.test.ts tests/task-outcomes.test.ts',
+  'npm run eval:outcomes',
+  'tsx tests/agent-ux-gateway.test.ts',
+  'tsx tests/gateway-observability.test.ts',
+  'tsx tests/tool-surface.test.ts',
+  'tsx tests/agent-ux-results.test.ts',
+  'tsx tests/tool-descriptions-scan.test.ts',
+  'tsx tests/mcp-apps.test.ts',
+  'tsx tests/execution-security.test.ts',
+  'tsx tests/r473-secret-redaction.test.ts',
+  'tsx tests/oauth-discovery.test.ts',
+  'tsx tests/resilience.test.ts',
+  'tsx tests/token-budget.test.ts',
+  'tsx tests/skill-gate.test.ts',
+  'tsx tests/task-conflict.test.ts',
+  'tsx tests/previous-assets.test.ts',
+  'tsx tests/resource-notification-targets.test.ts',
+  'tsx tests/browser-probe.test.ts',
+  'tsx tests/overview-recovery.test.ts',
+  'tsx tests/swarm-analytics.test.ts',
+  'tsx tests/skill-routing.test.ts',
+  'npm run eval:skills',
+  'npm run eval:transfer',
+  'tsx tests/capability-gaps.test.ts',
+  'tsx tests/capabilities.test.ts',
+  'tsx tests/console-views.test.ts',
+  'tsx tests/state.test.ts',
+  'tsx tests/audit.test.ts',
+  'tsx tests/lazy-tools.test.ts',
+  'tsx scripts/resume-outcomes.mts',
+  'tsx scripts/task-handoff.mts',
+  'tsx tests/usage-learning.test.ts',
+  'npm run eval:usage-ranking',
+  'npm run eval:usage-ambiguous',
+  'tsx tests/site-learning-data.test.ts',
+  'tsx tests/site-improvement-data.test.ts',
+  'tsx tests/site-observability-data.test.ts',
+  'tsx tests/site-context-optimizer-data.test.ts',
+  'tsx tests/site-oauth-conformance-data.test.ts',
+  'tsx tests/site-accuracy-data.test.ts',
+  'tsx tests/site-start-data.test.ts',
+  'tsx tests/site-calculator-data.test.ts',
+  'tsx tests/command-palette.test.ts',
+  'tsx tests/console-find.test.ts',
+  'tsx tests/tool-search-quality.test.ts',
+  'tsx tests/language-intent.test.ts',
+  'tsx tests/snapshot-intent.test.ts',
+  'tsx tests/site-gallery-data.test.ts',
+  'tsx tests/site-structured-data.test.ts',
+  'tsx tests/usage-learning-view.test.ts',
+  'tsx tests/search-probe-view.test.ts',
+  'tsx tests/feedback-view.test.ts',
+  'tsx tests/discovery.test.ts',
+  'tsx tests/discovery-view.test.ts',
+  'tsx tests/deliveries.test.ts',
+  'tsx tests/deliveries-view.test.ts',
+  'tsx tests/feedback.test.ts',
+  'tsx tests/server-card.test.ts',
+  'tsx tests/events-extension.test.ts',
+  'tsx tests/large-results.test.ts',
+  'tsx tests/efficiency-integrity.test.ts',
+  'tsx tests/rag-index-integrity.test.ts',
+  'tsx tests/inference-retry.test.ts',
+  'tsx --test tests/realtime-stream.test.ts',
+  'tsx tests/catalog-snapshot.test.ts',
+  'tsx tests/external-catalog.test.ts',
+  'tsx tests/skills-extension.test.ts',
+  'tsx tests/host-smoke.test.ts',
+  'tsx tests/release-manifest.test.ts',
+  'tsx tests/poisoning-scanner.test.ts',
+  'tsx tests/continuous-improvement.test.ts',
+  'tsx tests/context-optimizer.test.ts',
+  'tsx tests/observability-dashboard.test.ts',
+  'tsx tests/context-ci-hook.test.ts',
+  'tsx tests/instincts.test.ts',
+  // Last, because this one checks the plan itself: a command listed twice, a
+  // command in no part and a part CI does not run all fail here.
+  'tsx tests/test-plan.test.ts',
+]
+
+/**
+ * Which commands of `PLAN` belong to which CI shard, as indexes into `PLAN`.
+ * Measured per-command durations are in console/docs/proof/ci-shard-plan.md;
+ * the parts are laid out so the measured totals stay within a few seconds.
+ */
+export const SHARDS = [
+  [0, 2, 4, 5, 8, 9, 11, 19, 22, 23, 26, 27, 28, 29, 33, 45, 48, 71, 79, 82],
+  [1, 6, 10, 20, 31, 35, 36, 40, 41, 43, 47, 49, 50, 54, 55, 56, 58, 64, 75, 76, 78, 83],
+  [3, 12, 13, 14, 16, 18, 24, 32, 38, 44, 51, 52, 59, 61, 62, 65, 66, 68, 74, 77, 81],
+  [7, 15, 17, 21, 25, 30, 34, 37, 39, 42, 46, 53, 57, 60, 63, 67, 69, 70, 72, 73, 80],
+]
+
+function shardCommands(shard) {
+  return SHARDS[shard - 1].map((index) => {
+    const command = PLAN[index]
+    if (!command) throw new Error(`shard ${shard} refers to PLAN[${index}], which does not exist`)
+    return command
+  })
+}
+
+/**
+ * A planned command as a program and its arguments. The plan holds no shell
+ * syntax — no pipes, no redirections, no quoting, no `&&` — so nothing here is
+ * started through a shell: a suite that a shell would have to interpret is a
+ * suite this runner cannot promise to run the same way twice.
+ */
+function splitCommand(command) {
+  const [program, ...rest] = command.split(/\s+/).filter(Boolean)
+  if (!program) throw new Error(`empty command in the plan: ${JSON.stringify(command)}`)
+  const executable = process.platform === 'win32' && program === 'npm' ? 'npm.cmd' : program
+  return [executable, rest]
+}
+
+function run(command, timeoutSeconds) {
+  const started = Date.now()
+  const [executable, args] = splitCommand(command)
+  const result = spawnSync(executable, args, {
+    stdio: 'inherit',
+    cwd: consoleRoot,
+    env,
+    ...(timeoutSeconds ? { timeout: timeoutSeconds * 1000, killSignal: 'SIGKILL' } : {}),
+  })
+  const seconds = Math.round((Date.now() - started) / 100) / 10
+  if (result.error?.code === 'ETIMEDOUT') {
+    console.error(`\nTIMEOUT console shard step ${seconds}s (cap ${timeoutSeconds}s): ${command}`)
+    return { command, seconds, ok: false, status: 'timeout', capped: true }
+  }
+  if (result.status !== 0) {
+    console.error(`\nFAIL console shard step ${seconds}s: ${command}`)
+    console.error(`     exit ${result.status ?? result.signal ?? 'unknown'}`)
+    return { command, seconds, ok: false, status: result.status }
+  }
+  console.log(`PASS console shard step ${seconds}s: ${command}`)
+  return { command, seconds, ok: true, status: 0 }
+}
+
+function main() {
+  const args = process.argv.slice(2)
+  const shardArg = args.includes('--shard') ? args[args.indexOf('--shard') + 1] : null
+  const inline = args.find((arg) => arg.startsWith('--shard='))
+  const shard = shardArg ?? (inline ? inline.slice('--shard='.length) : null)
+  const list = args.includes('--list')
+  const timingsArg = args.find((arg) => arg.startsWith('--timings='))
+  const timeoutArg = args.find((arg) => arg.startsWith('--timeout='))
+  const timeoutSeconds = timeoutArg ? Number.parseInt(timeoutArg.slice('--timeout='.length), 10) : 0
+
+  if (list || !shard) {
+    console.log(`plan: ${PLAN.length} commands in ${SHARDS.length} shards`)
+    SHARDS.forEach((indexes, position) => {
+      console.log(`  shard ${position + 1}: ${indexes.length} command(s)`)
+    })
+    if (!shard) console.log('\npass --shard <1..' + SHARDS.length + '> or --shard all to run')
+    return 0
+  }
+
+  let commands
+  if (shard === 'all') commands = [...PLAN]
+  else {
+    const index = Number.parseInt(shard, 10)
+    if (!Number.isInteger(index) || index < 1 || index > SHARDS.length) {
+      console.error(`console shard: ${shard} is not a shard number between 1 and ${SHARDS.length}`)
+      return 2
+    }
+    commands = shardCommands(index)
+    console.log(`console shard ${index}/${SHARDS.length}: ${commands.length} of ${PLAN.length} commands`)
+  }
+
+  const results = []
+  for (const command of commands) {
+    const result = run(command, timeoutSeconds)
+    results.push(result)
+    if (!result.ok && result.capped) continue
+    if (!result.ok) {
+      if (timingsArg) writeFileSync(join(consoleRoot, timingsArg.slice('--timings='.length)), `${JSON.stringify(results, null, 2)}\n`)
+      return 1
+    }
+  }
+  if (timingsArg) writeFileSync(join(consoleRoot, timingsArg.slice('--timings='.length)), `${JSON.stringify(results, null, 2)}\n`)
+  const total = Math.round(results.reduce((sum, result) => sum + result.seconds, 0))
+  console.log(`console shard${shard === 'all' ? '' : ` ${shard}`} passed: ${results.length} command(s) in ${total}s`)
+  return 0
+}
+
+if (process.argv[1] && existsSync(process.argv[1]) && process.argv[1].endsWith('test-plan.mjs')) {
+  process.exitCode = main()
+}

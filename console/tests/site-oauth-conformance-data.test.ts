@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { OAUTH_CONFORMANCE_FACTS } from '../../src/oauth-conformance-data.ts'
+import { PLAN } from '../scripts/test-plan.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const read = (path: string) => readFile(join(root, path), 'utf8')
@@ -38,7 +39,7 @@ function shape(value: unknown): unknown {
 }
 
 async function main(): Promise<void> {
-  const [conformance, proof, testSource, runbook, transport, oauthSource, section, chart, lazyEn, packageJson] =
+  const [conformance, proof, testSource, runbook, transport, oauthSource, section, chart, lazyEn] =
     await Promise.all([
       read('console/docs/oauth-conformance.md'),
       read('console/docs/proof/r245-t33-oauth-conformance.md'),
@@ -49,7 +50,6 @@ async function main(): Promise<void> {
       read('src/sections/Control.tsx'),
       read('src/components/charts/OAuthConformanceChart.tsx'),
       read('src/i18n/copy/lazy-en.ts'),
-      read('console/package.json'),
     ])
 
   // Every documented path exists and has readable content.
@@ -203,7 +203,13 @@ async function main(): Promise<void> {
   ]) {
     assert.ok(chart.includes(marker), `chart includes ${marker}`)
   }
-  assert.ok(packageJson.includes('tests/site-oauth-conformance-data.test.ts'), 'console test chain includes the site OAuth conformance test')
+  // The run list is `console/scripts/test-plan.mjs` since the 83-command chain
+  // became a plan; `npm test` runs the whole plan, so membership in the plan is
+  // membership in `npm test`.
+  assert.ok(
+    PLAN.includes('tsx tests/site-oauth-conformance-data.test.ts'),
+    'the console suite plan runs the site OAuth conformance test',
+  )
   assert.ok(lazyEn.includes('oauthConformance:'), 'EN security copy has the oauthConformance block')
 
   // Six-language copy: same shape, technical terms, honest no-bug note, no Polish fallback.

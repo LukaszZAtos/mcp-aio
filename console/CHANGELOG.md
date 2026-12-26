@@ -10,6 +10,13 @@ Notable changes to the operator console in `console/`. The format follows
 - `LegacyEventBuffer` in `console/src/server/legacy-mcp.ts` now also caps stored event payload bytes per session (`maxEventBytesPerSession`, default 512 KiB). A single event over `min(maxEventBytes, maxEventBytesPerSession)` is still not stored, and its id is emitted as before.
 - `store` trims the storing session's own oldest events before the global prune runs, so a new event cannot push another session's replay point out through the global count or byte caps. `GET /api/mcp/sessions` reports `legacyTransport.maxEventBytesPerSession` (R510).
 - Regression in `console/tests/transport-conformance.test.ts` section 10: a 1200-byte per-session buffer keeps session B's replay point while session A stores ten large events, and an oversized event is not kept. Site hardening copy names the byte caps in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r510-event-buffer-session-bytes.md`.
+### Run the console suites and the width proof in parallel parts (26 December 2026)
+
+- The `Operator console` job ran the whole 83-command `npm test` chain in one step: 434 s in CI run `51875029791`, and a chain cannot start its second half before its first half ends. `console/scripts/test-plan.mjs` now holds that one ordered list, `npm test` runs the whole list through it, and `npm run test:shard -- <n>` runs one part, so `Operator console suites (n/4)` runs four parts at the same time. The parts were cut from a measured run of every command (`console/docs/proof/ci-shard-plan.md`), not from a guess, and the runner starts each command without a shell because the plan holds no shell syntax.
+- `Console widths` walked all 51 routes in a real Chromium for 513 s of measurement, the slowest step in the workflow. `scripts/i18n-widths.mts --shard=<n>/4` measures a fourth of the routes per job; every part still covers all four widths in all six languages for its own routes and still measures the English baseline it compares against, so a part is exactly as strict as a full run. Each part keeps its screenshots under its own artifact name, and one part also keeps the HTTP 502 view-recovery browser test.
+- `console/tests/test-plan.test.ts` fails when a planned command repeats, names a file that is not there, is in no part, breaks plan order, or when the workflow asks for parts the plan does not define. `console/tests/site-oauth-conformance-data.test.ts` checked that the `test` script named it; the run list is the plan now, so it checks the plan.
+- Expected effect: the run's wall time falls from 12 min 30 s to about 4 min, bounded by `Memory recall` and `Console widths`; job minutes rise from about 44 to about 50 because the new jobs install their own dependencies. Proof: `console/docs/proof/ci-shard-plan.md`.
+
 
 ### Return Retry-After on legacy session and in-flight 429 refusals (26 December 2026)
 
@@ -80,7 +87,6 @@ Notable changes to the operator console in `console/`. The format follows
 
 - A JSON-RPC batch is one request line under the 1 MiB body cap, so thousands of tiny messages could fit in one body and still burn the worker. The MCP TypeScript SDK advisory GHSA-46jr-4wx8-v453 (fixed 1.32.0 / server 2.3.0, opt-in) caps a batch at 100 messages with a 400 answer. `console/agent-env-mcp-server/src/lib/request-limits.ts` now carries `maxBatchMessages` (default 100, override `AGENT_ENV_HTTP_MAX_BATCH_MESSAGES`, listed in `GET /api/health` under `limits.body.maxBatchMessages`).
 - `POST /mcp` in `console/server.ts` checks the raw array length before `bodyMessageList` is built and returns HTTP 400 with `code: "BATCH_TOO_LARGE"`, `limitMessages` and `received`; a batch of 100 messages still passes. Regression in `console/tests/transport-conformance.test.ts` (section 18, R504). Site hardening copy names the batch cap in all 6 languages; `src/build-id.ts` refreshed to `271e4b2f7828bfce`. Proof: `console/docs/proof/r504-batch-limit.md`.
-
 ### Fix the R502 proof path and refresh the dependency scan report (26 December 2026)
 
 - `console/docs/proof/r502-tool-argument-limit.md` cited `lib/request-limits.ts` without its path, so `verify:docs` failed in the Documentation claims job and inside `npm test` on Node 20/22/24. The pointer now reads `console/agent-env-mcp-server/src/lib/request-limits.ts`.

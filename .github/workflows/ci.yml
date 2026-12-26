@@ -78,8 +78,9 @@ on:
 concurrency:
   # Main pushes get one group per commit, so a later push cannot cancel a
   # running or queued run. Pull requests keep one group per ref and cancel an
-  # older run on the same PR. `Console widths` takes ~8 minutes; cancelling it
-  # made consecutive pushes report a false failure even when the code was fine.
+  # older run on the same PR. `Console widths` walked every route in one job and
+  # took ~8 minutes there; cancelling it made consecutive pushes report a false
+  # failure even when the code was fine. It now runs as four parallel parts.
   group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -404,17 +405,31 @@ jobs:
           grep -F 'ok   a real browser writes a PNG of the requested viewport' "$RUNNER_TEMP/smoke.log"
 
   widths:
-    name: Console widths
+    name: Console widths (${{ matrix.shard }}/4)
     # The console has no routing engine in the loop: `scripts/i18n-widths.mts`
-    # boots the built app, signs in and walks every navigation section at 375,
+    # boots the built app, signs in and walks navigation sections at 375,
     # 768, 1024 and 1440 pixels in six languages in a real Chromium. It
     # fails on a sideways scroll, new Polish text in English or a layout QA
     # finding, and it writes `console/docs/proof-i18n/widths.md` plus one
     # screenshot per case.
     #
+    # One job walked all 51 routes and measured for 513 s, the slowest step in
+    # the workflow. `--shard=<n>/4` measures a fourth of the routes instead:
+    # every part still covers all four widths in all six languages for its own
+    # routes and still measures the English baseline it compares against, so a
+    # part is exactly as strict as a full run — only the set of routes differs,
+    # and the four parts together cover every route.
+    #
+    # The aggregate `widths.md` stays the one a full local run writes; the parts
+    # produce a partial table and their own screenshots.
+    #
     # The image and the browser cache are the ones the browser job uses, so the
     # Chromium download is shared: this job never needs its own copy.
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1', '2', '3', '4']
     env:
       PLAYWRIGHT_VERSION: '1.56.1'
     defaults:
@@ -477,26 +492,29 @@ jobs:
           else
             echo "This image has no AppArmor restriction on unprivileged user namespaces."
           fi
-      - name: Measure all routes at four widths in six languages
+      - name: Measure this part of the routes at four widths in six languages
         shell: bash
         run: |
           set -o pipefail
-          npx tsx scripts/i18n-widths.mts 2>&1 | tee "$RUNNER_TEMP/console-widths.log"
+          npx tsx scripts/i18n-widths.mts --shard=${{ matrix.shard }}/4 2>&1 | tee "$RUNNER_TEMP/console-widths-${{ matrix.shard }}.log"
       - name: Name the first width failure (no masking)
         if: failure()
         shell: bash
         run: |
-          line="$(node "$GITHUB_WORKSPACE/.github/scripts/first-failure.mjs" "$RUNNER_TEMP/console-widths.log" "Console widths")"
-          echo "::error title=Console widths failed::${line}"
+          line="$(node "$GITHUB_WORKSPACE/.github/scripts/first-failure.mjs" "$RUNNER_TEMP/console-widths-${{ matrix.shard }}.log" "Console widths (${{ matrix.shard }}/4)")"
+          echo "::error title=Console widths (${{ matrix.shard }}/4) failed::${line}"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
           exit 1
+      # One part also proves the collaboration view recovers from an HTTP 502:
+      # the browser test is short and does not need to run four times.
       - name: Verify collaboration view recovery after HTTP 502
+        if: matrix.shard == '1'
         run: node tests/view-recovery-browser.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: console-widths-shots
+          name: console-widths-shots-${{ matrix.shard }}
           path: console/docs/proof-i18n/shots
           if-no-files-found: error
 
@@ -799,10 +817,16 @@ jobs:
         run: npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json
 
   console:
-    name: Operator console
+    name: Operator console (typecheck and gates)
     # The console under console/ is a second app: Express plus a React client,
     # its own package.json and its own lockfile. It runs on Node 22 because its
     # SQLite store uses the built-in node:sqlite module, which Node 20 lacks.
+    #
+    # This job is the cheap half: the typecheck, the text gate, the client build
+    # and the caller ranking. It used to also run the whole 83-command suite
+    # chain (434 s) in the same job, which is why that job took 711 s and nothing
+    # else could finish before it. The suites now run as four parts of one plan
+    # in `console-suites`, beside this job and beside `Memory recall`.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -833,15 +857,66 @@ jobs:
         run: npm run i18n:gate
       - name: Build the client bundle
         run: npm run build
-      # The 88 suites boot the server against a temporary AGENT_ENV_HOME and
-      # answer provider and Cloudflare calls with local stand-ins, so they need
-      # no key, no Docker and no browser.
-      - name: Run the end-to-end suite
-        run: npm test
+      # Twelve seconds of frozen rankings: not worth its own job and its own
+      # install, but it must stay in a job that runs on every push.
       - name: Check caller ranking and the experimental query-class tie-break
         run: |
           npm run eval:usage-ranking -- --caller
           npm run eval:usage-ranking -- --caller-warm --class-ties
+
+  console-suites:
+    name: Operator console suites (${{ matrix.shard }}/4)
+    # The 88 suites boot the server against a temporary AGENT_ENV_HOME and
+    # answer provider and Cloudflare calls with local stand-ins, so they need
+    # no key, no Docker and no browser.
+    #
+    # `console/scripts/test-plan.mjs` holds the one ordered list of the 83
+    # commands `npm test` used to chain, and each shard runs its own slice of
+    # that list. `tests/test-plan.test.ts` fails when a command is listed twice,
+    # dropped or names a missing file, and `npm test` still runs the whole list
+    # in order locally. The parts are cut from measured durations, so they end
+    # within a few seconds of each other (console/docs/proof/ci-shard-plan.md).
+    #
+    # `fail-fast: false` is deliberate: three parts passing and one failing is
+    # the useful signal, not three cancelled jobs.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1', '2', '3', '4']
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install root site dependencies imported by shared console tests
+        working-directory: .
+        run: bun install --frozen-lockfile
+      - name: Run the end-to-end suite, part ${{ matrix.shard }} of 4
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:shard -- ${{ matrix.shard }} 2>&1 | tee "$RUNNER_TEMP/console-shard-${{ matrix.shard }}.log"
+      - name: Name the first suite failure (no masking)
+        if: failure()
+        shell: bash
+        run: |
+          line="$(node "$GITHUB_WORKSPACE/.github/scripts/first-failure.mjs" "$RUNNER_TEMP/console-shard-${{ matrix.shard }}.log" "Operator console suites (${{ matrix.shard }}/4)")"
+          echo "::error title=Operator console suites (${{ matrix.shard }}/4) failed::${line}"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
   # The frozen questions and catalogue are tracked inputs. Recall needs no
   # client build or E2E fixtures, so give it a fresh runner in parallel.

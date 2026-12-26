@@ -11,17 +11,17 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 123 |
+| Medium findings | 124 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 479 |
-| Source lines scanned | 243079 |
+| Source files scanned | 480 |
+| Source lines scanned | 243363 |
 | `server.registerTool(` registrations | 281 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
-| Files importing `node:child_process` | 58 |
+| Files importing `node:child_process` | 59 |
 
 ## High findings
 
@@ -67,7 +67,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/i18n-es-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-fr-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-uk-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/i18n-widths.mts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/i18n-widths.mts:36` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/install-matrix.mjs:30` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/mcp-conformance-audit.mts:23` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/memory-load.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -85,6 +85,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/real-model-eval.mts:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/sweep-identity-preflight.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/test-plan.mjs:34` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/trace-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/ui-density.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/verify-generated.mts:31` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -127,7 +128,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/i18n-fr-audit.mts:220` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-render.mts:25,82` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-uk-audit.mts:217` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-widths.mts:556` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-widths.mts:581` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/lang-audit.mts:70` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/mcp-conformance-audit.mts:423,427,447` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/memory-load.mts:151,288` | Plain HTTP URL literal in source; check localhost-only use. |
