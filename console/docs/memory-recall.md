@@ -43,9 +43,9 @@ npx tsx scripts/memory-recall-eval.mts --gate --report=docs/eval/memory-recall/r
 `--gate` prints each metric as PASS or FAIL and exits 1 when any threshold
 breaks, naming every broken metric. `--gate --report=<file>` evaluates a saved
 or artificial report without running queries; it checks that the report's
-`frozenSet.sha256` matches the frozen set. The CI `Operator console` job runs
-`npx tsx scripts/memory-recall-eval.mts --gate --no-json` after the end-to-end
-suite.
+`frozenSet.sha256` matches the frozen set. The CI `Memory recall` job runs
+`npx tsx scripts/memory-recall-eval.mts --gate --json` beside the console jobs,
+not after them.
 
 ## When the gate fails
 
