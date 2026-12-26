@@ -13,11 +13,34 @@ try {
   // 1. Path normalization & overlap checks.
   assert.equal(pathsOverlap('src/auth', 'src/auth/login.ts'), true)
   assert.equal(pathsOverlap('./src/auth/token.ts', 'src/auth/'), true)
+  assert.equal(pathsOverlap('src/./api/server.ts', 'src/api'), true)
   assert.equal(pathsOverlap('src/auth', 'src/auth-extra/file.ts'), false)
   assert.equal(pathsOverlap('src/ui/app.tsx', 'src/api/server.ts'), false)
+  // Dot-segment aliases refer to the same file and must overlap.
+  assert.equal(pathsOverlap('src/auth/./token.ts', 'src/auth/token.ts'), true)
+  assert.equal(pathsOverlap('src/ui/../auth/token.ts', 'src/auth'), true)
+  assert.equal(pathsOverlap('src/other/../auth/token.ts', 'src/auth/token.ts'), true)
 
   const fleet = new FleetCoordinatorStore(tempDir)
+  await assert.rejects(
+    () => fleet.enqueueTask({ title: 'Escape workspace', paths: ['../outside/secret.txt'], nowMs: 1_000_000 }),
+    /inside the workspace root|traversal/i,
+  )
   let now = 1_000_000
+
+  // Reject path traversal and NUL bytes in enqueueTask.
+  await assert.rejects(
+    () => fleet.enqueueTask({ id: 'bad-trav-1', title: 'Escape root', paths: ['../secret'], nowMs: now }),
+    /\.\./,
+  )
+  await assert.rejects(
+    () => fleet.enqueueTask({ id: 'bad-trav-2', title: 'Interior escape', paths: ['src/a/../b'], nowMs: now }),
+    /\.\./,
+  )
+  await assert.rejects(
+    () => fleet.enqueueTask({ id: 'bad-nul', title: 'NUL path', paths: ['src/a\0b'], nowMs: now }),
+    /NUL/i,
+  )
 
   await fleet.registerMachine({ machineId: 'm1', hostname: 'node-1', capabilities: ['ts', 'node'], maxConcurrent: 2, heartbeatTimeoutMs: 10_000, nowMs: now })
   await fleet.registerMachine({ machineId: 'm2', hostname: 'node-2', capabilities: ['ts', 'node'], maxConcurrent: 2, heartbeatTimeoutMs: 10_000, nowMs: now })
@@ -73,11 +96,12 @@ try {
   assert.equal(c3.task?.id, 't5')
   await assertNoOverlappingLeases()
 
-  // 3. Simulate m2 going offline past heartbeatTimeoutMs -> m3 steals t4!
-  now += 15_000
+  // 3. Simulate m2 going offline past heartbeatTimeoutMs while m1 and m3 keep heartbeating.
+  now += 6_000
   await fleet.heartbeat({ machineId: 'm1', nowMs: now })
   await fleet.heartbeat({ machineId: 'm3', nowMs: now })
-  // m2 stays silent -> offline!
+  now += 6_000
+  // m2 has been silent for 12s (> 10s timeout); m1 and m3 heartbeated 6s ago and stay online.
 
   // Wrong owner completion must fail (409).
   const wrongOwner = await fleet.completeTask({ taskId: 't1', machineId: 'm3', status: 'completed', nowMs: now })
@@ -126,7 +150,47 @@ try {
   assert.equal(finalSnap.counts.offlineMachines, 1)
   assert.equal(finalSnap.counts.stolenCount, 1)
 
-  console.log('PASS fleet-coordinator tests (3 machines, 10 overlapping tasks, 0 collisions, offline heartbeat work stealing)')
+  // 4. Ghost-lease revival guard: returning via heartbeat or registerMachine after timeout sweeps stale tasks first.
+  const ghostDir = await mkdtemp(join(tmpdir(), 'fleet-ghost-'))
+  try {
+    const gf = new FleetCoordinatorStore(ghostDir)
+    await gf.registerMachine({ machineId: 'ma', hostname: 'ha', heartbeatTimeoutMs: 5_000, nowMs: 1_000 })
+    await gf.enqueueTask({ id: 'gt1', title: 'Ghost task 1', paths: ['pkg/a.ts'], nowMs: 1_000 })
+    const gClaim1 = await gf.claimNextTask({ machineId: 'ma', leaseTtlMs: 60_000, nowMs: 1_000 })
+    assert.equal(gClaim1.code, 'claimed')
+
+    // Past heartbeatTimeoutMs (1000 + 5000 < 10000): heartbeat must sweep gt1 back to queued, not revive it.
+    await gf.heartbeat({ machineId: 'ma', nowMs: 10_000 })
+    const afterHb = await gf.snapshot(10_000)
+    assert.equal(afterHb.counts.queued, 1)
+    assert.equal(afterHb.counts.inProgress, 0)
+    assert.equal(afterHb.counts.stolenCount, 1)
+
+    // Re-claim gt1, let ma time out again, then call registerMachine -> must also sweep gt1 first.
+    const gClaim2 = await gf.claimNextTask({ machineId: 'ma', leaseTtlMs: 60_000, nowMs: 10_000 })
+    assert.equal(gClaim2.code, 'claimed')
+    await gf.registerMachine({ machineId: 'ma', hostname: 'ha', heartbeatTimeoutMs: 5_000, nowMs: 20_000 })
+    const afterReg = await gf.snapshot(20_000)
+    assert.equal(afterReg.counts.queued, 1)
+    assert.equal(afterReg.counts.inProgress, 0)
+    assert.equal(afterReg.counts.stolenCount, 2)
+  } finally {
+    await rm(ghostDir, { recursive: true, force: true })
+  }
+
+  // 4. Reserved object keys are safe machine ids and must not pollute prototypes.
+  const protoMachine = await fleet.registerMachine({
+    machineId: '__proto__',
+    hostname: 'proto-node',
+    capabilities: ['ts'],
+    nowMs: now,
+  })
+  assert.equal(protoMachine.machineId, '__proto__')
+  const protoHeartbeat = await fleet.heartbeat({ machineId: '__proto__', nowMs: now + 1000 })
+  assert.equal(protoHeartbeat?.hostname, 'proto-node')
+  assert.equal(({} as { hostname?: string }).hostname, undefined)
+
+  console.log('PASS fleet-coordinator tests (3 machines, 10 overlapping tasks, 0 collisions, offline heartbeat work stealing, traversal reject, ghost-lease sweep, path aliases and reserved keys)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }

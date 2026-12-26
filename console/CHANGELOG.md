@@ -11,6 +11,74 @@ Notable changes to the operator console in `console/`. The format follows
 - The `toolGroups` list of names is gone from this answer: `tools/list` names the tools a session can call, `tool_search` finds one by task and `skill_list` returns whole descriptions. The tool schema is unchanged.
 - Regression in `console/tests/overview-recovery.test.ts` builds a hub with 60 long skill descriptions and 200 memory keys.
 
+### Scan the whole tool output in the runtime output guardrail (26 December 2026)
+
+- `inspectToolOutput` in `console/agent-env-mcp-server/src/lib/output-guardrail.ts` scanned only the first `maxScanChars` characters and appended the rest untouched. A secret, personal datum, exfiltration beacon or prompt injection placed after that window bypassed detection, sanitize mode and block mode.
+- Output longer than `maxScanChars` is now scanned in chunks of that size and the findings are merged; sanitize mode joins the sanitized chunks and block mode blocks if any chunk matches the policy. `truncatedForScan` is reported as `false` because no tail is left unscanned (R512).
+- Regression in `console/tests/output-guardrail.test.ts` (5b): a secret and a prompt injection after 1,200 clean characters are still sanitized and blocked. Site hardening copy names the full-output scan in all 6 languages; proof: `console/docs/proof/r512-output-guardrail-full-scan.md`.
+
+### Cap stored SSE events per caller token across all its sessions (26 December 2026)
+
+- `LegacyMcpLimits` adds `maxEventsPerCaller` (default 1000) and `maxEventBytesPerCaller` (default 2 MiB). `LegacyEventBuffer.view` records the caller token that owns a session, and `store` trims that caller's oldest events across its sessions before the global prune.
+- One caller can no longer fill the shared replay buffer with many sessions and push out another caller's events. `GET /api/mcp/sessions` reports both new caps (R511).
+- Regression in `console/tests/transport-conformance.test.ts` section 10: with `maxEventsPerCaller: 2`, caller A stores events in two sessions while caller B's replay point survives, and the buffer holds at most 3 events. Site hardening copy names the caller caps in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r511-event-buffer-caller-cap.md`.
+
+### Cap stored SSE event bytes per session and trim own events before global eviction (26 December 2026)
+
+- `LegacyEventBuffer` in `console/src/server/legacy-mcp.ts` now also caps stored event payload bytes per session (`maxEventBytesPerSession`, default 512 KiB). A single event over `min(maxEventBytes, maxEventBytesPerSession)` is still not stored, and its id is emitted as before.
+- `store` trims the storing session's own oldest events before the global prune runs, so a new event cannot push another session's replay point out through the global count or byte caps. `GET /api/mcp/sessions` reports `legacyTransport.maxEventBytesPerSession` (R510).
+- Regression in `console/tests/transport-conformance.test.ts` section 10: a 1200-byte per-session buffer keeps session B's replay point while session A stores ten large events, and an oversized event is not kept. Site hardening copy names the byte caps in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r510-event-buffer-session-bytes.md`.
+
+### Return Retry-After on legacy session and in-flight 429 refusals (26 December 2026)
+
+- `429 SESSION_LIMIT` and `429 IN_FLIGHT_LIMIT` responses from the legacy `/mcp` transport in `console/server.ts` now carry a positive `Retry-After` header in seconds, matching RFC 6585 and the existing auth-throttle and rate-limit 429s.
+- `console/tests/transport-conformance.test.ts` section 10 asserts the header on the R506 session refusal and the R507 in-flight refusal (R509).
+
+### Add trace anomaly and security-probe detection engine (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/trace-anomaly.ts` analyzing recent tool-call traces against a sliding baseline window for call-rate spikes, error-rate surges, repeated permission/policy/guardrail denial probes, and P95 latency regressions (pure ASCII English, zero external dependencies).
+- Mount `GET /api/operator/anomalies` (`traces:read` + admin) in `console/server.ts` with optional `recentMinutes`, `baselineMinutes`, `limit`, `tokenId`, and `tool` query parameters.
+- Add `console/tests/trace-anomaly.test.ts` covering healthy baselines, spikes, surges, underscore-delimited denial codes (`BRIDGE_POLICY_*`, `output_guardrail_blocked`), P95 regressions, and filter isolation.
+
+### Add runtime output guardrail for indirect prompt injection, beacons and DLP (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/output-guardrail.ts` inspecting outbound tool and MCP bridge outputs for indirect prompt-injection overrides, hidden Unicode control channels, external Markdown/HTML image exfiltration beacons, credentials/secrets, and Luhn-validated PAN / mod-97-validated IBAN / personal contact PII with `'observe' | 'sanitize' | 'block'` modes and persisted `output-guardrails.json` policy.
+- Wire runtime inspection into `POST /api/mcp-bridge/servers/:id/call` (returns `422 output_guardrail_blocked` when blocked, otherwise returns sanitized text and guardrail telemetry metadata), mount `GET/PUT /api/operator/output-guardrail` and `POST /api/operator/output-guardrail/inspect` in `console/server.ts`, register `output-guardrails.json` in `DECLARED_STORES` (`api-contract.ts`), and add `console/tests/output-guardrail.test.ts`.
+
+### Harden Wave 13-19 fleet, memory governance, benchmark, provenance and repo-preview logic (26 December 2026)
+
+- `fleet-coordinator.ts`: add `validateFleetPath()` rejecting `..` traversal and NUL bytes in `enqueueTask()`, collapse interior `/./` segments in `normalizeFleetPath()`, and call `sweepStale()` before `registerMachine()` and `heartbeat()` updates so returning offline nodes cannot revive expired ghost leases.
+- `team-memory-policy.ts`: enforce case-insensitive self-approval blocking (`409 self_approval_forbidden`), validate `authorRole` / `reviewerRole`, and validate visibility enums, role lists, and unique prefixes in `setRules()`.
+- `model-benchmark.ts`: reject `p95LatencyMs < medianLatencyMs`, switch leaderboard `medianLatencyMs` to task-count-weighted averaging, and normalize `qualityPerDollar` to `wilsonLowerBound95 / avgCostUsdPerTask` so duplicate runs do not halve the score.
+- `skill-provenance.ts`: enforce strict ISO-8601 `signedAt`, strict 64-byte base64 Ed25519 signatures, and 64-hex SHA-256 digests in `pinSkill()`.
+- `skill-repo-preview.ts`: add `maxTotalInstructionBytes` budget cap (default 1 MiB) for `includeInstructions: true` previews with `instructionsOmittedByBudget` and `instructionsTruncatedCount` metadata.
+- Added regression assertions across `fleet-coordinator.test.ts`, `team-memory-policy.test.ts`, `model-benchmark.test.ts`, `skill-provenance.test.ts`, and `skill-repo-preview.test.ts`.
+### Cap stored SSE events per session so one session cannot drop another session's replay buffer (26 December 2026)
+
+- `LegacyEventBuffer` in `console/src/server/legacy-mcp.ts` pruned stored events only against the global caps (`maxEvents` 2000, `maxEventBytes` 4 MiB) and dropped the oldest event in the whole buffer. A busy legacy session could push out another session's events, so the other client's `Last-Event-ID` resume got `400`.
+- `LegacyMcpLimits` adds `maxEventsPerSession` (default 50). After storing an event the buffer trims that session's oldest events to its own cap, so global eviction is a last resort. `GET /api/mcp/sessions` reports `legacyTransport.maxEventsPerSession` (R508).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R508): with `maxEvents: 8` and `maxEventsPerSession: 3`, session A sends 10 pings while session B keeps its replay point; B resumes with `200`, and the buffer holds at most 3 events per session. Site hardening copy names the per-session event cap in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r508-event-buffer-session-cap.md`.
+
+### Cap in-flight legacy requests per caller without evicting other callers (26 December 2026)
+
+- `trackLegacyInFlight` in `console/server.ts` evicted the oldest entry in the global in-flight table (cap 1000) when a new request arrived. One caller could fill the table and drop another caller's running request from the cancellation table. A 200-entry batch is under the 1 MiB body cap and the 100-message batch cap allows 100 tracked requests per POST.
+- `console/src/server/legacy-mcp.ts` adds `maxInFlightPerCaller` (default 100) to `LegacyMcpLimits`. Before tracking a request's messages, the server counts the caller's in-flight entries and the table size; over `maxInFlightPerCaller` or `maxInFlight` the POST gets HTTP `429` with JSON-RPC `-32000` and `error.data = { code: "IN_FLIGHT_LIMIT", limitInFlightPerCaller | limitInFlight, retryable: true, recovery: "wait" }`. The eviction loop is gone: another caller's running request is never evicted or aborted. `GET /api/mcp/sessions` reports `legacyTransport.maxInFlightPerCaller` (R507).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R507): with `maxInFlight: 2` and `maxInFlightPerCaller: 2`, caller A and caller B each hold one slow `web_fetch`, caller A's third call gets `429 IN_FLIGHT_LIMIT` with `limitInFlight: 2`, and both running calls finish 200. Site hardening copy names the in-flight cap in all 6 languages; `console/docs/transport-conformance.md` row 13 updated; proof: `console/docs/proof/r507-in-flight-limit.md`.
+
+### Limit legacy sessions per caller so one caller cannot evict the rest (26 December 2026)
+
+- The legacy session table in `console/server.ts` was capped only globally (`maxSessions`, default 100) and evicted the oldest session on every new `initialize`. One caller could loop `initialize`, fill the table and push out live sessions that belong to other callers.
+- `console/src/server/legacy-mcp.ts` adds `maxSessionsPerCaller` (default 20) to `LegacyMcpLimits`. A caller at its cap gets HTTP `429` with JSON-RPC `-32000` and `error.data = { code: "SESSION_LIMIT", limitSessionsPerCaller, retryable: true, recovery: "close_session" }`. When the global table is full, a new session evicts the caller's own oldest session; if the table holds only other callers' sessions, the request gets `429` `SESSION_LIMIT` with `recovery: "wait"` instead of evicting them. `GET /api/mcp/sessions` reports `legacyTransport.maxSessionsPerCaller` (R506).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R506): two callers with a cap of 2 and a table of 4 each open 2 sessions, the 3rd gets `429 SESSION_LIMIT`, and all 4 live sessions still answer `ping`. Site hardening copy names the quota in all 6 languages; `console/docs/transport-conformance.md` row 9 updated; proof: `console/docs/proof/r506-session-quota.md`.
+
+### Normalize fleet lease paths and isolate reserved machine ids (26 December 2026)
+
+- `fleet-coordinator.ts` normalized path leases with string cleanup only: `src/auth/./token.ts`, `src/ui/../auth/token.ts` and `src/other/../auth/token.ts` did not overlap `src/auth` (or `src/auth/token.ts`) and could be claimed in parallel, defeating path-lease isolation. Paths now go through `posix.normalize` (so dot segments alias the same file) and `enqueueTask` refuses any path that escapes the workspace root (`..`, `../...`). Machine lookups/writes use an own-property helper and `Object.defineProperty`, so reserved names such as `__proto__` are stored as ordinary machine ids instead of mutating `Object.prototype`; malformed machine records are skipped during stale sweeps. Regression in `console/tests/fleet-coordinator.test.ts` covers dotted aliases, escaping paths, and a `__proto__` machine register/heartbeat. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/fleet-coordinator-path-and-key.md`.
+
+### Treat edit replacement text literally instead of as a String.replace pattern (26 December 2026)
+
+- `fs_edit` (`console/agent-env-mcp-server/src/tools/workspace.ts`) used `existing.replace(oldText, newText)`. With string arguments JavaScript expands `$&`, `$$`, ``$` ``, `$'` and `$n` in `newText`, so editing code that contains a literal `$&` or `$$` corrupted the file (for example `beta $&` became `beta <old text>`). `fuzzyPatchFile` in `console/agent-env-mcp-server/src/store/agent-efficiency-hub.ts` had the same `String.replace` call on its exact-match branch. Both now splice the replacement at the match offset (`slice` concatenation), so the new text is byte-literal; `replaceAll` already used `split`/`join` and stays unchanged. Regression tests in `console/tests/multi-workspace.test.ts` and `console/tests/efficiency-integrity.test.ts` write replacement text containing `$&`, `$$`, `$1` and ``$` `` and assert the exact file content. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/edit-replacement-literal.md`.
+
 ### Answer a foreign or other-profile session like an expired one (26 December 2026)
 
 - `POST /mcp` in `console/server.ts` answered `403` when a live `Mcp-Session-Id` belonged to another caller or was started with another profile. That confirmed the session id exists. Both cases now return HTTP `404` with JSON-RPC `-32001`, `error.data = { code: "SESSION_EXPIRED", retryable: true, recovery: "initialize" }`, the same body as an unknown or expired id, with no caller or profile detail (R505).

@@ -1,0 +1,6 @@
+{
+  "mcp.session.callerLimit": "Zu viele aktive Sitzungen für diesen Client. Schließen Sie eine mit DELETE oder warten Sie, bis sie abläuft. Starten Sie dann die Initialisierung erneut.",
+  "mcp.session.serverLimit": "Das Sitzungslimit des Servers ist erreicht. Warten Sie, bis eine Sitzung abläuft, und starten Sie die Initialisierung erneut.",
+  "mcp.inFlight.callerLimit": "Dieser Client hat zu viele aktive Anfragen. Warten Sie, bis eine Anfrage abgeschlossen ist, und versuchen Sie es erneut.",
+  "mcp.inFlight.serverLimit": "Der Server verarbeitet zu viele Anfragen. Warten Sie, bis eine Anfrage abgeschlossen ist, und versuchen Sie es erneut."
+}

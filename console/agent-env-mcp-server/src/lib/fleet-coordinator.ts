@@ -4,7 +4,7 @@
  * Pure ASCII English, zero external dependencies.
  */
 import { randomBytes } from 'node:crypto'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from '../store/schema.js'
 import { ensureDir, writeFileAtomic } from './fsx.js'
@@ -89,13 +89,40 @@ function clampInt(value: number, min: number, max: number): number {
 }
 
 export function normalizeFleetPath(raw: string): string {
-  return raw
-    .trim()
-    .replace(/\\/g, '/')
-    .replace(/^\.\/+/, '')
-    .replace(/\/+/g, '/')
-    .replace(/^\/+/, '')
-    .replace(/\/+$/, '')
+  const cleaned = raw.trim().replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!cleaned) return ''
+  const normalized = posix.normalize(cleaned)
+  return normalized === '.' ? '' : normalized.replace(/\/+$/, '')
+}
+
+export function validateFleetPath(raw: string): string {
+  if (raw.includes('\0')) {
+    throw new Error('Task path must not contain ".." traversal or NUL bytes.')
+  }
+  const slashNorm = raw.trim().replace(/\\/g, '/')
+  const rawSegments = slashNorm.split('/')
+  if (rawSegments.some((segment) => segment === '..')) {
+    throw new Error('Task path must not contain ".." traversal or NUL bytes.')
+  }
+  return normalizeFleetPath(slashNorm)
+}
+
+function getMachine(
+  state: FleetCoordinatorFileShape,
+  machineId: string,
+): FleetMachineRecord | undefined {
+  return Object.prototype.hasOwnProperty.call(state.machines, machineId)
+    ? state.machines[machineId]
+    : undefined
+}
+
+function setMachine(state: FleetCoordinatorFileShape, machineId: string, record: FleetMachineRecord): void {
+  Object.defineProperty(state.machines, machineId, {
+    value: record,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  })
 }
 
 export function pathsOverlap(aRaw: string, bRaw: string): boolean {
@@ -179,6 +206,7 @@ export class FleetCoordinatorStore {
     let stolenNow = 0
     const offlineIds = new Set<string>()
     for (const machine of Object.values(state.machines)) {
+      if (!machine || typeof machine !== 'object' || typeof machine.lastHeartbeatAtMs !== 'number') continue
       if (nowMs - machine.lastHeartbeatAtMs > machine.heartbeatTimeoutMs) {
         machine.status = 'offline'
         offlineIds.add(machine.machineId)
@@ -245,7 +273,8 @@ export class FleetCoordinatorStore {
 
     return withLock(this.lockDir, 'fleet-coordinator', async () => {
       const state = await this.readState()
-      const existing = state.machines[machineId]
+      this.sweepStale(state, nowMs)
+      const existing = getMachine(state, machineId)
       const record: FleetMachineRecord = {
         machineId,
         hostname,
@@ -258,7 +287,7 @@ export class FleetCoordinatorStore {
         lastHeartbeatAt: nowIso,
         lastHeartbeatAtMs: nowMs,
       }
-      state.machines[machineId] = record
+      setMachine(state, machineId, record)
       await this.writeState(state)
       return record
     })
@@ -274,7 +303,8 @@ export class FleetCoordinatorStore {
     const nowIso = new Date(nowMs).toISOString()
     return withLock(this.lockDir, 'fleet-coordinator', async () => {
       const state = await this.readState()
-      const machine = state.machines[machineId]
+      this.sweepStale(state, nowMs)
+      const machine = getMachine(state, machineId)
       if (!machine) return null
       machine.status = 'online'
       machine.lastHeartbeatAt = nowIso
@@ -298,8 +328,11 @@ export class FleetCoordinatorStore {
   }): Promise<FleetTaskRecord> {
     const title = input.title.trim()
     if (!title) throw new Error('Task title is required.')
-    const normalizedPaths = [...new Set(input.paths.map(normalizeFleetPath).filter(Boolean))]
+    const normalizedPaths = [...new Set(input.paths.map(validateFleetPath).filter(Boolean))]
     if (normalizedPaths.length === 0) throw new Error('At least one task path is required for lease isolation.')
+    if (normalizedPaths.some((path) => path === '..' || path.startsWith('../'))) {
+      throw new Error('Task paths must stay inside the workspace root.')
+    }
     const nowMs = input.nowMs ?? Date.now()
     const nowIso = new Date(nowMs).toISOString()
     const task: FleetTaskRecord = {
@@ -343,7 +376,7 @@ export class FleetCoordinatorStore {
     return withLock(this.lockDir, 'fleet-coordinator', async () => {
       const state = await this.readState()
       const stolenTasksCount = this.sweepStale(state, nowMs)
-      const machine = state.machines[machineId]
+      const machine = getMachine(state, machineId)
       if (!machine || machine.status !== 'online') {
         await this.writeState(state)
         return {

@@ -11,25 +11,43 @@ import type { EventStore, EventId, JSONRPCMessage, StreamId } from '@modelcontex
 export interface LegacyMcpLimits {
   /** Idle session lifetime before the session and its stream buffer are dropped. */
   sessionTtlMs: number
-  /** Hard cap on live legacy sessions; the least recently used one is evicted. */
+  /** Hard cap on live legacy sessions; the oldest one of the same caller is evicted. */
   maxSessions: number
+  /** Hard cap on live legacy sessions per caller token (R506); over it gets 429 SESSION_LIMIT. */
+  maxSessionsPerCaller: number
   /** Time a stored SSE event can be replayed with Last-Event-ID. */
   eventTtlMs: number
   /** Hard cap on stored SSE events across all legacy sessions. */
   maxEvents: number
+  /** Hard cap on stored SSE events per legacy session (R508); oldest event of that session goes first. */
+  maxEventsPerSession: number
+  /** Hard cap on stored SSE events per caller token (R511); that caller's oldest events go first. */
+  maxEventsPerCaller: number
   /** Hard cap on stored SSE event payload bytes across all legacy sessions. */
   maxEventBytes: number
+  /** Hard cap on stored SSE event payload bytes per legacy session (R510); oldest event of that session goes first. */
+  maxEventBytesPerSession: number
+  /** Hard cap on stored SSE event payload bytes per caller token (R511); that caller's oldest events go first. */
+  maxEventBytesPerCaller: number
   /** Hard cap on tracked in-flight legacy requests (cancellation table). */
   maxInFlight: number
+  /** Hard cap on tracked in-flight legacy requests per caller token (R507); over it gets 429 IN_FLIGHT_LIMIT. */
+  maxInFlightPerCaller: number
 }
 
 export const DEFAULT_LEGACY_MCP_LIMITS: LegacyMcpLimits = {
   sessionTtlMs: 10 * 60_000,
   maxSessions: 100,
+  maxSessionsPerCaller: 20,
   eventTtlMs: 5 * 60_000,
   maxEvents: 2_000,
+  maxEventsPerSession: 50,
+  maxEventsPerCaller: 1_000,
   maxEventBytes: 4 * 1024 * 1024,
+  maxEventBytesPerSession: 512 * 1024,
+  maxEventBytesPerCaller: 2 * 1024 * 1024,
   maxInFlight: 1_000,
+  maxInFlightPerCaller: 100,
 }
 
 interface StoredEvent {
@@ -46,7 +64,11 @@ export interface LegacyEventBufferStats {
   events: number
   eventBytes: number
   maxEvents: number
+  maxEventsPerSession: number
+  maxEventsPerCaller: number
   maxEventBytes: number
+  maxEventBytesPerSession: number
+  maxEventBytesPerCaller: number
   eventTtlMs: number
 }
 
@@ -58,6 +80,7 @@ export interface LegacyEventBufferStats {
  */
 export class LegacyEventBuffer {
   private readonly events = new Map<EventId, StoredEvent>()
+  private readonly sessionOwners = new Map<string, string>()
   private eventBytes = 0
   private seq = 0
 
@@ -99,11 +122,53 @@ export class LegacyEventBuffer {
     const bytes = Buffer.byteLength(serialized, 'utf8') + 96
     // A single oversized event is not kept (the id is still emitted so the
     // stream stays well-formed); a resume after it fails with a clean 400.
-    if (bytes > this.limits.maxEventBytes) return id
+    if (bytes > Math.min(this.limits.maxEventBytes, this.limits.maxEventBytesPerSession)) return id
     this.events.set(id, { id, seq: this.seq, sessionId, streamId, message, bytes, createdAt: now })
     this.eventBytes += bytes
+    // Trim the storing session's own events, then the rest of that caller's
+    // events, before the global prune, so a new event can never push out
+    // another session's or another caller's replay point through a global cap.
+    this.pruneSessionEvents(sessionId)
+    const ownerKey = this.sessionOwners.get(sessionId)
+    if (ownerKey !== undefined) this.pruneCallerEvents(ownerKey)
     this.pruneAt(now)
     return id
+  }
+
+  private pruneCallerEvents(ownerKey: string): void {
+    let callerCount = 0
+    let callerBytes = 0
+    for (const event of this.events.values()) {
+      if (this.sessionOwners.get(event.sessionId) !== ownerKey) continue
+      callerCount += 1
+      callerBytes += event.bytes
+    }
+    for (const [id, event] of this.events) {
+      if (callerCount <= this.limits.maxEventsPerCaller && callerBytes <= this.limits.maxEventBytesPerCaller) break
+      if (this.sessionOwners.get(event.sessionId) !== ownerKey) continue
+      this.events.delete(id)
+      this.eventBytes -= event.bytes
+      callerCount -= 1
+      callerBytes -= event.bytes
+    }
+  }
+
+  private pruneSessionEvents(sessionId: string): void {
+    let ownCount = 0
+    let ownBytes = 0
+    for (const event of this.events.values()) {
+      if (event.sessionId !== sessionId) continue
+      ownCount += 1
+      ownBytes += event.bytes
+    }
+    for (const [id, event] of this.events) {
+      if (ownCount <= this.limits.maxEventsPerSession && ownBytes <= this.limits.maxEventBytesPerSession) break
+      if (event.sessionId !== sessionId) continue
+      this.events.delete(id)
+      this.eventBytes -= event.bytes
+      ownCount -= 1
+      ownBytes -= event.bytes
+    }
   }
 
   hasEvent(sessionId: string, eventId: EventId): boolean {
@@ -132,6 +197,7 @@ export class LegacyEventBuffer {
   }
 
   removeSession(sessionId: string): void {
+    this.sessionOwners.delete(sessionId)
     for (const [id, event] of this.events) {
       if (event.sessionId === sessionId) {
         this.events.delete(id)
@@ -142,6 +208,7 @@ export class LegacyEventBuffer {
 
   clear(): void {
     this.events.clear()
+    this.sessionOwners.clear()
     this.eventBytes = 0
   }
 
@@ -151,13 +218,18 @@ export class LegacyEventBuffer {
       events: this.events.size,
       eventBytes: this.eventBytes,
       maxEvents: this.limits.maxEvents,
+      maxEventsPerSession: this.limits.maxEventsPerSession,
+      maxEventsPerCaller: this.limits.maxEventsPerCaller,
       maxEventBytes: this.limits.maxEventBytes,
+      maxEventBytesPerSession: this.limits.maxEventBytesPerSession,
+      maxEventBytesPerCaller: this.limits.maxEventBytesPerCaller,
       eventTtlMs: this.limits.eventTtlMs,
     }
   }
 
   /** Per-session EventStore view handed to the SDK HTTP transport. */
-  view(sessionId: string): EventStore {
+  view(sessionId: string, ownerKey?: string): EventStore {
+    if (ownerKey !== undefined) this.sessionOwners.set(sessionId, ownerKey)
     return {
       storeEvent: async (streamId, message) => this.store(sessionId, streamId, message),
       getStreamIdForEventId: async (eventId) => this.getStreamId(sessionId, eventId),

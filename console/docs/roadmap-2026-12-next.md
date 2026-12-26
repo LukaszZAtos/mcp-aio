@@ -288,3 +288,11 @@ Order: **R28 → R29 (T12–T14 first, T11 when D3 is yes) → R31/R32 can run i
 | D12 | x402/MPP rail (new) | x402 v2 challenge/retry shape only | T29 |
 
 Carried: D1 (`traces:read` — close at the next security review; R202/R203 restrict operator routes), D2 (Node in start/memory gate — R215 recommends B: Node 22 + recalibration after a separate decision; threshold 675 ms unchanged), D7 (sampling — stay off).
+
+## Kolejne testy zgodności stronicowania MCP
+
+Punktem odniesienia są [zasady stronicowania MCP](https://modelcontextprotocol.io/specification/2025-11-25/server/utilities/pagination).
+
+1. Wdrożone w kodzie i testach SDK. Cztery metody listowania odrzucają uszkodzone kursory kodem `-32602`. Klient może ponowić odczyt bez kursora.
+2. Następny test transportu powinien przejść po 501 zasobach przez HTTP i stdio. Oba wyniki mają zawierać te same identyfikatory, każdy dokładnie raz, także gdy dwa zasoby mają tę samą nazwę.
+3. Następnie sprawdzimy zmianę profilu pomiędzy stronami. Każdy zwrócony element musi należeć do aktualnego profilu, a klient rozpoczynający nową sesję powinien odrzucić poprzedni kursor.

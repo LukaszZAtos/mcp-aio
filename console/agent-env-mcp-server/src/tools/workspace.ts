@@ -350,9 +350,10 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
         if (occurrences > 1 && !args.replaceAll) {
           return fail(`Target text matched ${occurrences} times in "${args.path}". Pass replaceAll=true or provide more context.`)
         }
+        const matchIdx = existing.indexOf(args.oldText)
         const updated = args.replaceAll
           ? existing.split(args.oldText).join(args.newText)
-          : existing.replace(args.oldText, args.newText)
+          : existing.slice(0, matchIdx) + args.newText + existing.slice(matchIdx + args.oldText.length)
         await writeFileAtomic(target, updated)
         return okJson({
           scope: args.scope,

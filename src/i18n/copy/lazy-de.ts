@@ -179,6 +179,12 @@ export const lazyDe: LazyCopy = {
       'Ein Werkzeugaufruf trägt höchstens 1 MiB Argumente. Größere werden mit ARGUMENTS_TOO_LARGE abgelehnt, bevor der Handler läuft; die Grenze lässt sich mit AGENT_ENV_MAX_TOOL_ARG_BYTES bis 16 MiB erhöhen.',
       'Ein JSON-RPC-Batch an /mcp enthält höchstens 100 Nachrichten. Ein größerer Batch wird mit 400 BATCH_TOO_LARGE abgelehnt, bevor eine Nachricht läuft; die Grenze ändert AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
       'Eine Sitzungs-ID, die zu einem anderen Aufrufer gehört oder mit einem anderen Profil gestartet wurde, antwortet mit 404 SESSION_EXPIRED genau wie eine unbekannte ID. Ein Client erfährt nie, dass die Sitzung existiert.',
+      'Jedes Aufrufer-Token hält höchstens 20 lebende Legacy-Sitzungen. Die 21. Initialisierung erhält 429 SESSION_LIMIT, sodass ein Aufrufer die Sitzungstabelle nicht füllt und keine fremden Sitzungen verdrängt.',
+      'Legacy-Anfragen in Bearbeitung sind auf 100 pro Aufrufer und 1000 insgesamt begrenzt. Über der Grenze erhält der Aufruf 429 IN_FLIGHT_LIMIT, und eine laufende Anfrage eines anderen Aufrufers wird nie verdrängt.',
+      'Gespeicherte SSE-Ereignisse zur Fortsetzung sind auf 50 pro Sitzung und 2000 insgesamt begrenzt. Eine geschäftige Sitzung entfernt zuerst ihre eigenen ältesten Ereignisse und verdrängt nie den Fortsetzungspunkt einer anderen Sitzung.',
+      'Auch die Bytes gespeicherter SSE-Ereignisse sind auf 512 KiB pro Sitzung und 4 MiB insgesamt begrenzt. Eine Sitzung mit großen Ereignissen entfernt zuerst ihre eigenen ältesten Ereignisse, und ein einzelnes Ereignis über dem Byte-Limit der Sitzung wird nicht gespeichert.',
+      'Gespeicherte SSE-Ereignisse sind außerdem auf 1000 Ereignisse und 2 MiB pro Aufrufer-Token über alle seine Sitzungen begrenzt. Ein Aufrufer entfernt zuerst seine eigenen ältesten Ereignisse und kann so den gemeinsamen Puffer nicht füllen oder den Fortsetzungspunkt eines anderen Aufrufers verdrängen.',
+      'Die Ausgabe-Guardrails scannen die gesamte Antwort in Abschnitten, nicht nur den ersten Teil: Eine Prompt-Injektion, ein Geheimnis oder ein personenbezogenes Datum nach dem Scanfenster wird weiterhin erkannt, redigiert oder blockiert.',
     ],
     approvals: {
       title: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',

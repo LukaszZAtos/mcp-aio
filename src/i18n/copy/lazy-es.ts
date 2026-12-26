@@ -184,6 +184,12 @@ export const lazyEs: LazyCopy = {
       'Una llamada a una herramienta lleva como máximo 1 MiB de argumentos. Lo más grande se rechaza con ARGUMENTS_TOO_LARGE antes de que se ejecute el gestor; el límite se puede subir con AGENT_ENV_MAX_TOOL_ARG_BYTES hasta 16 MiB.',
       'Un lote JSON-RPC enviado a /mcp contiene como máximo 100 mensajes. Un lote mayor se rechaza con 400 BATCH_TOO_LARGE antes de que se ejecute ningún mensaje; el límite se cambia con AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
       'Un id de sesión de otro llamador, o iniciado con otro perfil, responde 404 SESSION_EXPIRED igual que un id desconocido. El cliente nunca sabe que la sesión existe.',
+      'Cada token de llamador mantiene como máximo 20 sesiones legacy vivas. El initialize número 21 recibe 429 SESSION_LIMIT, así un llamador no llena la tabla de sesiones ni expulsa sesiones de otros.',
+      'Las solicitudes legacy en curso tienen un límite de 100 por llamador y 1000 en total. Por encima del límite la llamada recibe 429 IN_FLIGHT_LIMIT, y una solicitud en curso de otro llamador nunca se expulsa.',
+      'Los eventos SSE guardados para reanudar tienen un límite de 50 por sesión y 2000 en total. Una sesión ocupada elimina primero sus propios eventos más antiguos y nunca expulsa el punto de reanudación de otra sesión.',
+      'Los bytes de los eventos SSE guardados también tienen un límite de 512 KiB por sesión y 4 MiB en total. Una sesión con eventos grandes elimina primero sus propios eventos más antiguos, y un evento individual por encima del límite de bytes de la sesión no se guarda.',
+      'Los eventos SSE guardados también tienen un límite de 1000 eventos y 2 MiB por token de llamante en todas sus sesiones. Un llamante elimina primero sus propios eventos más antiguos, así que no llena el búfer compartido ni expulsa el punto de reanudación de otro llamante.',
+      'Los guardrails de salida de herramientas analizan toda la respuesta en bloques, no solo la primera parte: una inyección de prompt, un secreto o un dato personal colocado después de la ventana de análisis se sigue detectando, redactando o bloqueando.',
     ],
     approvals: {
       title: 'Denegaciones legibles y aprobación fuera de banda',

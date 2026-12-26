@@ -105,6 +105,11 @@ import {
   renderLeaderboardMarkdown,
 } from './agent-env-mcp-server/src/lib/model-benchmark.js'
 import {
+  inspectToolOutput,
+  OutputGuardrailStore,
+} from './agent-env-mcp-server/src/lib/output-guardrail.js'
+import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
+import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
 } from './agent-env-mcp-server/src/lib/private-repo-auth.js'
@@ -459,6 +464,7 @@ interface LegacyMcpSession {
 interface LegacyInFlightEntry {
   key: string
   sessionId: string
+  ownerKey: string
   requestId: string | number
   method: string
   controller: AbortController
@@ -1368,10 +1374,34 @@ export async function createMcpAioApp(
   const legacyLimits: LegacyMcpLimits = {
     sessionTtlMs: Math.max(50, options?.mcpLegacy?.sessionTtlMs ?? DEFAULT_LEGACY_MCP_LIMITS.sessionTtlMs),
     maxSessions: Math.max(1, options?.mcpLegacy?.maxSessions ?? DEFAULT_LEGACY_MCP_LIMITS.maxSessions),
+    maxSessionsPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxSessionsPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxSessionsPerCaller,
+    ),
     eventTtlMs: Math.max(20, options?.mcpLegacy?.eventTtlMs ?? DEFAULT_LEGACY_MCP_LIMITS.eventTtlMs),
     maxEvents: Math.max(1, options?.mcpLegacy?.maxEvents ?? DEFAULT_LEGACY_MCP_LIMITS.maxEvents),
+    maxEventsPerSession: Math.max(
+      1,
+      options?.mcpLegacy?.maxEventsPerSession ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventsPerSession,
+    ),
+    maxEventsPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxEventsPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventsPerCaller,
+    ),
     maxEventBytes: Math.max(256, options?.mcpLegacy?.maxEventBytes ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytes),
+    maxEventBytesPerSession: Math.max(
+      256,
+      options?.mcpLegacy?.maxEventBytesPerSession ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytesPerSession,
+    ),
+    maxEventBytesPerCaller: Math.max(
+      256,
+      options?.mcpLegacy?.maxEventBytesPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytesPerCaller,
+    ),
     maxInFlight: Math.max(1, options?.mcpLegacy?.maxInFlight ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlight),
+    maxInFlightPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxInFlightPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlightPerCaller,
+    ),
   }
   const legacyEventBuffer = new LegacyEventBuffer(legacyLimits)
   const legacySessions = new Map<string, LegacyMcpSession>()
@@ -1488,20 +1518,18 @@ export async function createMcpAioApp(
   const legacyMcpCleanupTimer = setInterval(() => pruneLegacySessions(), 5_000)
   legacyMcpCleanupTimer.unref?.()
 
-  const trackLegacyInFlight = (sessionId: string, requestId: string | number, method: string): AbortController => {
-    if (legacyInFlight.size >= legacyLimits.maxInFlight) {
-      pruneLegacySessions()
-    }
-    while (legacyInFlight.size >= legacyLimits.maxInFlight) {
-      const oldestKey = legacyInFlight.keys().next().value
-      if (oldestKey === undefined) break
-      legacyInFlight.delete(oldestKey)
-    }
+  const trackLegacyInFlight = (
+    sessionId: string,
+    ownerKey: string,
+    requestId: string | number,
+    method: string,
+  ): AbortController => {
     const controller = new AbortController()
     const key = legacyInFlightKey(sessionId, requestId)
     legacyInFlight.set(key, {
       key,
       sessionId,
+      ownerKey,
       requestId,
       method,
       controller,
@@ -3411,11 +3439,50 @@ export async function createMcpAioApp(
             }
           }
         }
+        // R507: in-flight requests are capped per caller and globally. Over the
+        // cap the request is refused with 429 IN_FLIGHT_LIMIT; an older
+        // request that belongs to someone else is never evicted or aborted.
+        if (rpcRequestMessages.length > 0) {
+          pruneLegacySessions()
+          let callerInFlight = 0
+          for (const entry of legacyInFlight.values()) {
+            if (entry.ownerKey === ownerKey) callerInFlight += 1
+          }
+          const overCaller = callerInFlight + rpcRequestMessages.length > legacyLimits.maxInFlightPerCaller
+          const overGlobal = legacyInFlight.size + rpcRequestMessages.length > legacyLimits.maxInFlight
+          if (overCaller || overGlobal) {
+            res.setHeader('Retry-After', '1')
+            res.status(429).json({
+              jsonrpc: '2.0',
+              error: {
+                code: -32000,
+                message: overCaller
+                  ? st(requestLang, 'mcp.inFlight.callerLimit')
+                  : st(requestLang, 'mcp.inFlight.serverLimit'),
+                data: overCaller
+                  ? {
+                      code: 'IN_FLIGHT_LIMIT',
+                      limitInFlightPerCaller: legacyLimits.maxInFlightPerCaller,
+                      retryable: true,
+                      recovery: 'wait',
+                    }
+                  : {
+                      code: 'IN_FLIGHT_LIMIT',
+                      limitInFlight: legacyLimits.maxInFlight,
+                      retryable: true,
+                      recovery: 'wait',
+                    },
+              },
+              id: null,
+            })
+            return
+          }
+        }
         const controllers: AbortController[] = []
         for (const message of rpcRequestMessages) {
           const rid = message.id
           if (typeof rid !== 'string' && typeof rid !== 'number') continue
-          controllers.push(trackLegacyInFlight(presentedLegacySession.id, rid, String(message.method)))
+          controllers.push(trackLegacyInFlight(presentedLegacySession.id, ownerKey, rid, String(message.method)))
           responseInFlightKeys.push(legacyInFlightKey(presentedLegacySession.id, rid))
         }
         const cancelSignal =
@@ -3451,13 +3518,61 @@ export async function createMcpAioApp(
         }
       } else if (creatingLegacySession && newLegacySessionId) {
         pruneLegacySessions()
+        // R506: each caller token can hold only maxSessionsPerCaller live
+        // sessions. A caller at the cap gets 429 SESSION_LIMIT, so one caller
+        // cannot fill the table and evict sessions that belong to others.
+        let ownSessionCount = 0
+        let oldestOwnSessionId: string | undefined
+        for (const [sessionId, session] of legacySessions) {
+          if (session.ownerKey !== ownerKey) continue
+          ownSessionCount += 1
+          if (oldestOwnSessionId === undefined) oldestOwnSessionId = sessionId
+        }
+        if (ownSessionCount >= legacyLimits.maxSessionsPerCaller) {
+          res.setHeader('Retry-After', '1')
+          res.status(429).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: st(requestLang, 'mcp.session.callerLimit'),
+              data: {
+                code: 'SESSION_LIMIT',
+                limitSessionsPerCaller: legacyLimits.maxSessionsPerCaller,
+                retryable: true,
+                recovery: 'close_session',
+              },
+            },
+            id: null,
+          })
+          return
+        }
         while (legacySessions.size >= legacyLimits.maxSessions) {
-          const oldest = legacySessions.keys().next().value
-          if (oldest === undefined) break
-          closeLegacySession(oldest)
+          // Prefer the caller's own oldest session; if the table is full of
+          // other callers' sessions, refuse instead of evicting them.
+          if (oldestOwnSessionId !== undefined) {
+            closeLegacySession(oldestOwnSessionId)
+            oldestOwnSessionId = undefined
+            continue
+          }
+          res.setHeader('Retry-After', '1')
+          res.status(429).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: st(requestLang, 'mcp.session.serverLimit'),
+              data: {
+                code: 'SESSION_LIMIT',
+                limitSessions: legacyLimits.maxSessions,
+                retryable: true,
+                recovery: 'wait',
+              },
+            },
+            id: null,
+          })
+          return
         }
         const server = buildServer()
-        const eventView = legacyEventBuffer.view(newLegacySessionId)
+        const eventView = legacyEventBuffer.view(newLegacySessionId, ownerKey)
         const transport = new WebStandardStreamableHTTPServerTransport({
           sessionIdGenerator: () => newLegacySessionId,
           onsessionclosed: (closedId) => closeLegacySession(closedId),
@@ -3765,8 +3880,10 @@ export async function createMcpAioApp(
         legacyTransport: {
           sessions: legacySessions.size,
           maxSessions: legacyLimits.maxSessions,
+          maxSessionsPerCaller: legacyLimits.maxSessionsPerCaller,
           inFlight: legacyInFlight.size,
           maxInFlight: legacyLimits.maxInFlight,
+          maxInFlightPerCaller: legacyLimits.maxInFlightPerCaller,
           ...legacyEventBuffer.stats(),
         },
       },
@@ -10529,11 +10646,41 @@ export async function createMcpAioApp(
         },
         extraSecrets,
       })
-      const finalText =
+      const rawFinalText =
         (post.result.content ?? [])
           .filter((c) => c.type === 'text' && typeof c.text === 'string')
           .map((c) => c.text!)
           .join('\n') || outcome.text
+      const guard = await outputGuardrailStore.inspectAndRecord({
+        text: rawFinalText,
+        sourceName: `bridge:${outcome.serverName}:${outcome.toolName}`,
+        extraSecrets,
+      })
+      if (guard.blocked) {
+        await bridgePolicyStore.recordOutcome(req.params.id!, false, 'output_guardrail_blocked')
+        stores.traces.record({
+          sessionId,
+          agent: caller.label,
+          tokenId: caller.tokenId ?? null,
+          kind: 'tool',
+          tool: `bridge:${outcome.serverName}:${outcome.toolName}`,
+          status: 'error',
+          durationMs,
+          args: JSON.stringify(decision.sanitizedArgs).slice(0, 500),
+          error: guard.reason.slice(0, 400),
+        })
+        await stores.traces.waitForPending()
+        sendRedactedJson(res, 422, {
+          ok: false,
+          code: 'output_guardrail_blocked',
+          error: guard.reason,
+          findings: guard.findings,
+          highCount: guard.highCount,
+          mediumCount: guard.mediumCount,
+        })
+        return
+      }
+      const finalText = guard.text
       await bridgePolicyStore.recordOutcome(
         req.params.id!,
         !outcome.isError,
@@ -10563,6 +10710,14 @@ export async function createMcpAioApp(
           traceId: traceEvent.id,
           durationMs,
           strippedEgressFields: decision.blockedFields,
+          guardrail: {
+            action: guard.action,
+            modified: guard.modified,
+            findingsCount: guard.findings.length,
+            highCount: guard.highCount,
+            mediumCount: guard.mediumCount,
+            dlpRedactions: guard.dlpRedactions,
+          },
         },
       })
     } catch (error) {
@@ -18014,6 +18169,86 @@ export async function createMcpAioApp(
             dryRun: true,
           })
     sendRedactedJson(res, 200, { ok: true, decision })
+  })
+
+  const outputGuardrailStore = new OutputGuardrailStore(stores.config.home)
+
+  app.get('/api/operator/output-guardrail', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    sendRedactedJson(res, 200, { ok: true, ...(await outputGuardrailStore.snapshot()) })
+  })
+
+  app.put('/api/operator/output-guardrail', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      mode: z.enum(['observe', 'sanitize', 'block']).optional(),
+      blockOnSeverity: z.enum(['high', 'medium']).optional(),
+      redactSecrets: z.boolean().optional(),
+      redactPii: z.boolean().optional(),
+      neutralizeBeacons: z.boolean().optional(),
+      neutralizeInjections: z.boolean().optional(),
+      maxScanChars: z.number().int().min(1000).max(1_000_000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-output-guardrail-policy' })
+      return
+    }
+    const policy = await outputGuardrailStore.updatePolicy(parsed.data)
+    sendRedactedJson(res, 200, { ok: true, policy })
+  })
+
+  app.post('/api/operator/output-guardrail/inspect', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      text: z.string().max(250_000),
+      sourceName: z.string().max(160).optional(),
+      mode: z.enum(['observe', 'sanitize', 'block']).optional(),
+      blockOnSeverity: z.enum(['high', 'medium']).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-output-guardrail-inspect-request' })
+      return
+    }
+    const basePolicy = await outputGuardrailStore.getPolicy()
+    const policy = {
+      ...basePolicy,
+      ...(parsed.data.mode ? { mode: parsed.data.mode } : {}),
+      ...(parsed.data.blockOnSeverity ? { blockOnSeverity: parsed.data.blockOnSeverity } : {}),
+    }
+    const extraSecrets = await stores.secrets.rawValues().catch(() => [])
+    const result = inspectToolOutput({
+      text: parsed.data.text,
+      sourceName: parsed.data.sourceName?.trim() || 'operator-inspect',
+      policy,
+      extraSecrets,
+    })
+    sendRedactedJson(res, 200, { ok: true, result })
+  })
+
+  app.get('/api/operator/anomalies', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const numParam = (raw: unknown, fallback: number, min: number, max: number): number => {
+      if (typeof raw !== 'string' || !raw.trim()) return fallback
+      const n = Number(raw)
+      if (!Number.isFinite(n)) return fallback
+      return Math.max(min, Math.min(max, Math.round(n)))
+    }
+    const recentMinutes = numParam(req.query.recentMinutes, 15, 1, 1440)
+    const baselineMinutes = numParam(req.query.baselineMinutes, 105, 5, 10080)
+    const limit = numParam(req.query.limit, 2000, 50, 5000)
+    const tokenId = typeof req.query.tokenId === 'string' && req.query.tokenId.trim() ? req.query.tokenId.trim() : null
+    const tool = typeof req.query.tool === 'string' && req.query.tool.trim() ? req.query.tool.trim() : null
+    const events = await stores.traces.read({ limit })
+    const report = analyzeTraceAnomalies(events, {
+      recentWindowMs: recentMinutes * 60_000,
+      baselineWindowMs: baselineMinutes * 60_000,
+      tokenId,
+      tool,
+    })
+    sendRedactedJson(res, 200, { ok: true, report })
   })
 
   app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), async (req, res) => {
