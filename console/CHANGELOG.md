@@ -333,6 +333,11 @@ Notable changes to the operator console in `console/`. The format follows
 - `store` trims the storing session's own oldest events before the global prune runs, so a new event cannot push another session's replay point out through the global count or byte caps. `GET /api/mcp/sessions` reports `legacyTransport.maxEventBytesPerSession` (R510).
 - Regression in `console/tests/transport-conformance.test.ts` section 10: a 1200-byte per-session buffer keeps session B's replay point while session A stores ten large events, and an oversized event is not kept. Site hardening copy names the byte caps in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r510-event-buffer-session-bytes.md`.
 
+- Every JSON answer was indented for people, and a model paid for it: on nine live answers the indentation was 18.6% of the tokens (`o200k_base`), and 23% to 27% on eight of them. Answers now leave the context guard as compact JSON. The value, `structuredContent` and the tool schemas are unchanged.
+- An answer that fits the inline limit once compacted is no longer moved to an artifact. A stored artifact keeps its indentation, because `artifact_read` and `artifact_grep` work by line.
+- `/api/tools/invoke` indents the answer again, so the operator console stays readable.
+- Only text that is exactly the hub's own formatting is touched, so large numbers, duplicate keys and plain text keep every byte. Regression in `console/tests/resilience.test.ts`.
+
 ### Return Retry-After on legacy session and in-flight 429 refusals (26 December 2026)
 
 - `429 SESSION_LIMIT` and `429 IN_FLIGHT_LIMIT` responses from the legacy `/mcp` transport in `console/server.ts` now carry a positive `Retry-After` header in seconds, matching RFC 6585 and the existing auth-throttle and rate-limit 429s.
