@@ -185,6 +185,7 @@ export const lazyPl: LazyCopy = {
       'Notatki pamięci zespołu mają role według prefiksu: trzy role widzą różne zestawy notatek, a zmiana w kolejce wymaga recenzenta z dozwolonej roli. Jeśli notatka zmieniła się od utworzenia propozycji, zatwierdzenie zwraca konflikt zamiast nadpisywać nowszą wartość.',
       'Pin powierzchni narzędzi obejmuje pełną definicję: nazwę, tytuł, opis, schemat wejścia, schemat wyjścia, adnotacje i ikony. Zmiana schematu parametru, tytułu, adresu ikony albo przełączony znacznik destrukcyjności zmienia skrót, który sprawdza klient.',
       'Wywołanie narzędzia mieści w sobie najwyżej 1 MiB argumentów. Większe zostaje odrzucone kodem ARGUMENTS_TOO_LARGE, zanim uruchomi się narzędzie; limit można podnieść zmienną AGENT_ENV_MAX_TOOL_ARG_BYTES do 16 MiB.',
+      'Partia JSON-RPC wysłana na /mcp mieści najwyżej 100 komunikatów. Większa zostaje odrzucona kodem 400 BATCH_TOO_LARGE, zanim wykona się choć jeden komunikat; limit zmienia zmienna AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
     ],
     approvals: {
       title: 'Czytelne odmowy i zatwierdzanie poza pasmem',
