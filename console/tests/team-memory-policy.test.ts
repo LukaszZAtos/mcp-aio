@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -234,7 +234,29 @@ try {
   assert.equal(snap.counts.rejected, 2)
   assert.equal(snap.counts.pending, 0)
 
-  console.log('PASS team-memory-policy tests (3-role visibility isolation, viewer 403, review queue, case-insensitive self-approval 409, stale-base 409, rule validation, approve/reject lifecycle)')
+  // 7. Snapshot proposal visibility follows the caller role (no restricted values for viewers/contributors).
+  await governance.proposeChange({
+    key: 'public/readme', value: 'Public onboarding updated', author: 'lead', authorRole: 'admin', memoryStore: memory,
+  })
+  await governance.proposeChange({
+    key: 'security/keys', value: 'Secret rotation details', author: 'lead', authorRole: 'admin', memoryStore: memory,
+  })
+  const viewerSnap = await governance.snapshot(undefined, 'viewer')
+  assert.deepEqual(viewerSnap.proposals.map((p) => p.key), ['public/readme'])
+  const contributorSnap = await governance.snapshot(undefined, 'contributor')
+  assert.deepEqual([...new Set(contributorSnap.proposals.map((p) => p.key))].sort(), ['public/readme', 'team/sprint'])
+  const adminSnap = await governance.snapshot(undefined, 'admin')
+  assert.equal(adminSnap.proposals.some((p) => p.key === 'security/keys'), true)
+  assert.equal(adminSnap.counts.total, contributorSnap.counts.total + 1)
+  const filteredContributor = await governance.snapshot('rejected', 'contributor')
+  assert.equal(filteredContributor.proposals.some((p) => p.key === 'team/sprint'), true)
+  // Route wiring: the console snapshot and memory list must both apply the effective role.
+  const serverSource = await readFile(new URL('../server.ts', import.meta.url), 'utf8')
+  assert.match(serverSource, /teamMemoryGovernanceStore\.snapshot\(validStatus,\s*effectiveRole\)/)
+  assert.match(serverSource, /filterVisibleMemoryRecords\(await stores\.memory\.list\(\),\s*effectiveRole,\s*rules\)/)
+  assert.match(serverSource, /filterVisibleMemoryRecords\(full\.filter\([^\n]+\),\s*effectiveRole,\s*rules\)/)
+
+  console.log('PASS team-memory-policy tests (3-role visibility isolation, viewer 403, review queue, case-insensitive self-approval 409, stale-base 409, rule validation, approve/reject lifecycle, role-filtered snapshots and routes)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }

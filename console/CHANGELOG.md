@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Scope team-memory governance snapshots and memory reads to the caller role (26 December 2026)
+
+- `GET /api/memory/governance` returned every proposal (including `value` for `security/` and `restricted/` keys) to any `memory:read` caller, and `GET /api/memory` (list and search) bypassed the namespace rules entirely, so a viewer token could read restricted notes. Both routes now derive the effective role from token scopes (`admin` → admin, `memory:write` → contributor, otherwise viewer) and filter through `filterVisibleMemoryRecords` / the new `snapshot(status, role)` parameter; snapshot counts and proposal lists are recomputed over visible items. Regression in `console/tests/team-memory-policy.test.ts` checks viewer/contributor/admin proposal visibility and asserts the route wiring. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/team-memory-role-filtered-reads.md`.
+
 ### Automatic verification, regression summary and verified export (26 December 2026)
 
 - R524 automatic verification: a `resolved` task with evidence moves automatically to `verified` when its R523 trend has the `4x` window `IMPROVED`, the `2x` window not `WORSE`, and the `4x` error count at most half of the baseline error count (baseline errors > 0, no regression detected). The task stores `verified`, `verifiedAt`, `verifyMeasurementId` and `lastVerification`, and `history[]` adds an entry with actor `system:effect-watch`, action `verified`, timestamp, `measurementId`, `numbers` (window stats, baseline and reduction), and `link` to `/api/observability/tasks/:id/trend?measurement=...`. A `verified` task that later gets a `WORSE` window or pattern recurrence returns to `open` with reason `REGRESSED`, `regressedFrom: "verified"`, `verified: false`, and regression/history entries with `statusFrom: "verified"`.
