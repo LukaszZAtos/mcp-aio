@@ -1462,6 +1462,84 @@ async function main(): Promise<void> {
         await quotaApp.close()
       }
 
+      // R507: in-flight requests are capped per caller and globally. A caller
+      // over the cap gets 429 IN_FLIGHT_LIMIT and never evicts another
+      // caller's running request.
+      const inFlightApp = await startAuxApp('inflight', {
+        sessionTtlMs: 60_000,
+        maxSessions: 8,
+        maxSessionsPerCaller: 8,
+        eventTtlMs: 60_000,
+        maxEvents: 40,
+        maxEventBytes: 64 * 1024,
+        maxInFlight: 2,
+        maxInFlightPerCaller: 2,
+      })
+      try {
+        const openInFlightSession = async (callerToken: string): Promise<string> => {
+          const init = await fetch(`${inFlightApp.base}/mcp?profile=research`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${callerToken}`,
+            },
+            body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
+          })
+          assert.equal(init.status, 200, 'in-flight test session opens')
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, 'in-flight test session mints an id')
+          await init.text()
+          return sid!
+        }
+        const slowCall = (callerToken: string, sid: string, id: number) =>
+          fetch(`${inFlightApp.base}/mcp?profile=research`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${callerToken}`,
+              ...sessionHeaders(sid),
+            },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id,
+              method: 'tools/call',
+              params: { name: 'web_fetch', arguments: { url: slowUrl(900) } },
+            }),
+          })
+        const sidA = await openInFlightSession(inFlightApp.token)
+        const inFlightMintB = await fetch(`${inFlightApp.base}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${inFlightApp.sessionToken}` },
+          body: JSON.stringify({ label: 'transport-inflight-b', role: 'admin', scopes: ['mcp:call'] }),
+        })
+        const tokenB = ((await inFlightMintB.json()) as { token?: string }).token
+        assert.ok(tokenB, 'second in-flight caller token must be minted')
+        const sidB = await openInFlightSession(tokenB!)
+        const callA1 = slowCall(inFlightApp.token, sidA, 901)
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        const callB1 = slowCall(tokenB!, sidB, 902)
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        const callA2: globalThis.Response = await slowCall(inFlightApp.token, sidA, 903)
+        assert.equal(callA2.status, 429, 'caller A over the global in-flight cap gets 429')
+        const callA2Text = await callA2.text()
+        const callA2Body = JSON.parse(callA2Text) as { error?: { code?: number; data?: Json } }
+        assert.equal(callA2Body.error?.code, -32000)
+        assert.equal(callA2Body.error?.data?.code, 'IN_FLIGHT_LIMIT')
+        assert.equal(callA2Body.error?.data?.limitInFlight, 2)
+        const [resA1, resB1] = await Promise.all([withTimeout(callA1, 3000, 'call A1'), withTimeout(callB1, 3000, 'call B1')])
+        assert.equal(resA1.status, 200, 'caller A first call still finishes')
+        assert.equal(resB1.status, 200, 'caller B running call is not evicted by A')
+        await Promise.all([resA1.text(), resB1.text()])
+        const inFlightStats = await legacyStats(inFlightApp.base, inFlightApp.token)
+        assert.equal(inFlightStats.inFlight, 0, 'the in-flight table is empty after both calls finish')
+        assert.equal(inFlightStats.maxInFlight, 2)
+        assert.equal(inFlightStats.maxInFlightPerCaller, 2)
+      } finally {
+        await inFlightApp.close()
+      }
+
       const expiryApp = await startAuxApp('expiry', {
         sessionTtlMs: 60_000,
         maxSessions: 8,

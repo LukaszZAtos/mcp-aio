@@ -185,6 +185,7 @@ export const lazyEs: LazyCopy = {
       'Un lote JSON-RPC enviado a /mcp contiene como máximo 100 mensajes. Un lote mayor se rechaza con 400 BATCH_TOO_LARGE antes de que se ejecute ningún mensaje; el límite se cambia con AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
       'Un id de sesión de otro llamador, o iniciado con otro perfil, responde 404 SESSION_EXPIRED igual que un id desconocido. El cliente nunca sabe que la sesión existe.',
       'Cada token de llamador mantiene como máximo 20 sesiones legacy vivas. El initialize número 21 recibe 429 SESSION_LIMIT, así un llamador no llena la tabla de sesiones ni expulsa sesiones de otros.',
+      'Las solicitudes legacy en curso tienen un límite de 100 por llamador y 1000 en total. Por encima del límite la llamada recibe 429 IN_FLIGHT_LIMIT, y una solicitud en curso de otro llamador nunca se expulsa.',
     ],
     approvals: {
       title: 'Denegaciones legibles y aprobación fuera de banda',

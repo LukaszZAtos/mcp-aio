@@ -459,6 +459,7 @@ interface LegacyMcpSession {
 interface LegacyInFlightEntry {
   key: string
   sessionId: string
+  ownerKey: string
   requestId: string | number
   method: string
   controller: AbortController
@@ -1376,6 +1377,10 @@ export async function createMcpAioApp(
     maxEvents: Math.max(1, options?.mcpLegacy?.maxEvents ?? DEFAULT_LEGACY_MCP_LIMITS.maxEvents),
     maxEventBytes: Math.max(256, options?.mcpLegacy?.maxEventBytes ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytes),
     maxInFlight: Math.max(1, options?.mcpLegacy?.maxInFlight ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlight),
+    maxInFlightPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxInFlightPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlightPerCaller,
+    ),
   }
   const legacyEventBuffer = new LegacyEventBuffer(legacyLimits)
   const legacySessions = new Map<string, LegacyMcpSession>()
@@ -1492,20 +1497,18 @@ export async function createMcpAioApp(
   const legacyMcpCleanupTimer = setInterval(() => pruneLegacySessions(), 5_000)
   legacyMcpCleanupTimer.unref?.()
 
-  const trackLegacyInFlight = (sessionId: string, requestId: string | number, method: string): AbortController => {
-    if (legacyInFlight.size >= legacyLimits.maxInFlight) {
-      pruneLegacySessions()
-    }
-    while (legacyInFlight.size >= legacyLimits.maxInFlight) {
-      const oldestKey = legacyInFlight.keys().next().value
-      if (oldestKey === undefined) break
-      legacyInFlight.delete(oldestKey)
-    }
+  const trackLegacyInFlight = (
+    sessionId: string,
+    ownerKey: string,
+    requestId: string | number,
+    method: string,
+  ): AbortController => {
     const controller = new AbortController()
     const key = legacyInFlightKey(sessionId, requestId)
     legacyInFlight.set(key, {
       key,
       sessionId,
+      ownerKey,
       requestId,
       method,
       controller,
@@ -3415,11 +3418,49 @@ export async function createMcpAioApp(
             }
           }
         }
+        // R507: in-flight requests are capped per caller and globally. Over the
+        // cap the request is refused with 429 IN_FLIGHT_LIMIT; an older
+        // request that belongs to someone else is never evicted or aborted.
+        if (rpcRequestMessages.length > 0) {
+          pruneLegacySessions()
+          let callerInFlight = 0
+          for (const entry of legacyInFlight.values()) {
+            if (entry.ownerKey === ownerKey) callerInFlight += 1
+          }
+          const overCaller = callerInFlight + rpcRequestMessages.length > legacyLimits.maxInFlightPerCaller
+          const overGlobal = legacyInFlight.size + rpcRequestMessages.length > legacyLimits.maxInFlight
+          if (overCaller || overGlobal) {
+            res.status(429).json({
+              jsonrpc: '2.0',
+              error: {
+                code: -32000,
+                message: overCaller
+                  ? 'Too many requests in flight for this caller. Wait for one to finish, then retry.'
+                  : 'Too many requests in flight on the server. Wait for one to finish, then retry.',
+                data: overCaller
+                  ? {
+                      code: 'IN_FLIGHT_LIMIT',
+                      limitInFlightPerCaller: legacyLimits.maxInFlightPerCaller,
+                      retryable: true,
+                      recovery: 'wait',
+                    }
+                  : {
+                      code: 'IN_FLIGHT_LIMIT',
+                      limitInFlight: legacyLimits.maxInFlight,
+                      retryable: true,
+                      recovery: 'wait',
+                    },
+              },
+              id: null,
+            })
+            return
+          }
+        }
         const controllers: AbortController[] = []
         for (const message of rpcRequestMessages) {
           const rid = message.id
           if (typeof rid !== 'string' && typeof rid !== 'number') continue
-          controllers.push(trackLegacyInFlight(presentedLegacySession.id, rid, String(message.method)))
+          controllers.push(trackLegacyInFlight(presentedLegacySession.id, ownerKey, rid, String(message.method)))
           responseInFlightKeys.push(legacyInFlightKey(presentedLegacySession.id, rid))
         }
         const cancelSignal =
@@ -3819,6 +3860,7 @@ export async function createMcpAioApp(
           maxSessionsPerCaller: legacyLimits.maxSessionsPerCaller,
           inFlight: legacyInFlight.size,
           maxInFlight: legacyLimits.maxInFlight,
+          maxInFlightPerCaller: legacyLimits.maxInFlightPerCaller,
           ...legacyEventBuffer.stats(),
         },
       },

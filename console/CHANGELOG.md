@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Cap in-flight legacy requests per caller without evicting other callers (26 December 2026)
+
+- `trackLegacyInFlight` in `console/server.ts` evicted the oldest entry in the global in-flight table (cap 1000) when a new request arrived. One caller could fill the table and drop another caller's running request from the cancellation table. A 200-entry batch is under the 1 MiB body cap and the 100-message batch cap allows 100 tracked requests per POST.
+- `console/src/server/legacy-mcp.ts` adds `maxInFlightPerCaller` (default 100) to `LegacyMcpLimits`. Before tracking a request's messages, the server counts the caller's in-flight entries and the table size; over `maxInFlightPerCaller` or `maxInFlight` the POST gets HTTP `429` with JSON-RPC `-32000` and `error.data = { code: "IN_FLIGHT_LIMIT", limitInFlightPerCaller | limitInFlight, retryable: true, recovery: "wait" }`. The eviction loop is gone: another caller's running request is never evicted or aborted. `GET /api/mcp/sessions` reports `legacyTransport.maxInFlightPerCaller` (R507).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R507): with `maxInFlight: 2` and `maxInFlightPerCaller: 2`, caller A and caller B each hold one slow `web_fetch`, caller A's third call gets `429 IN_FLIGHT_LIMIT` with `limitInFlight: 2`, and both running calls finish 200. Site hardening copy names the in-flight cap in all 6 languages; `console/docs/transport-conformance.md` row 13 updated; proof: `console/docs/proof/r507-in-flight-limit.md`.
+
 ### Limit legacy sessions per caller so one caller cannot evict the rest (26 December 2026)
 
 - The legacy session table in `console/server.ts` was capped only globally (`maxSessions`, default 100) and evicted the oldest session on every new `initialize`. One caller could loop `initialize`, fill the table and push out live sessions that belong to other callers.

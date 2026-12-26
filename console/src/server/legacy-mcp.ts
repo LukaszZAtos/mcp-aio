@@ -23,6 +23,8 @@ export interface LegacyMcpLimits {
   maxEventBytes: number
   /** Hard cap on tracked in-flight legacy requests (cancellation table). */
   maxInFlight: number
+  /** Hard cap on tracked in-flight legacy requests per caller token (R507); over it gets 429 IN_FLIGHT_LIMIT. */
+  maxInFlightPerCaller: number
 }
 
 export const DEFAULT_LEGACY_MCP_LIMITS: LegacyMcpLimits = {
@@ -33,6 +35,7 @@ export const DEFAULT_LEGACY_MCP_LIMITS: LegacyMcpLimits = {
   maxEvents: 2_000,
   maxEventBytes: 4 * 1024 * 1024,
   maxInFlight: 1_000,
+  maxInFlightPerCaller: 100,
 }
 
 interface StoredEvent {
