@@ -269,6 +269,63 @@ async function main(): Promise<void> {
     ] as const) {
       stores.traces.record(seedTool(session, tool, 0, 'gateway', { meta: { dispatched: true } }))
     }
+    // R519: owned trace rows for the tool observability read model. Token A has
+    // a failing fs_read tool and one call in the previous window; token B has a
+    // quiet memory_list tool. Unattributed rows stay operator-only.
+    const obsReaderAToken = await stores.tokens.create({
+      label: 'obs-reader-a',
+      role: 'agent',
+      scopes: ['traces:read'],
+    })
+    const obsReaderBToken = await stores.tokens.create({
+      label: 'obs-reader-b',
+      role: 'agent',
+      scopes: ['traces:read'],
+    })
+    const obsNoScopeToken = await stores.tokens.create({
+      label: 'obs-no-scope',
+      role: 'agent',
+      scopes: ['mcp:call'],
+    })
+    const obsAt = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * 60_000).toISOString()
+    const addObsEvent = (
+      tokenId: string | null,
+      tool: string,
+      minutesAgo: number,
+      extra: Partial<Omit<TraceEvent, 'id' | 'ts' | 'sessionId' | 'agent' | 'kind' | 'tool' | 'tokenId'>> = {},
+    ): void => {
+      stores.traces.record({
+        sessionId: 'obs-session',
+        agent: 'obs-test',
+        kind: 'tool',
+        tool,
+        status: 'ok',
+        args: '{}',
+        tokenId,
+        ts: obsAt(minutesAgo),
+        ...extra,
+      })
+    }
+    addObsEvent(obsReaderAToken.record.id, 'fs_read', 90, { durationMs: 100, outputBytes: 1000 })
+    for (let i = 0; i < 6; i += 1) {
+      addObsEvent(obsReaderAToken.record.id, 'fs_read', 5 + i * 0.2, {
+        status: i < 5 ? 'error' : 'ok',
+        durationMs: 100 + i * 100,
+        outputBytes: 2000,
+      })
+    }
+    for (let i = 0; i < 2; i += 1) {
+      addObsEvent(obsReaderBToken.record.id, 'memory_list', 4 + i * 0.5, { durationMs: 50, outputChars: 400 })
+    }
+    // R520: unattributed validation errors in the memory group for the operator
+    // recommendations (reader tokens must not see them).
+    for (let i = 0; i < 3; i += 1) {
+      addObsEvent(null, 'memory_get', 7 + i * 0.2, {
+        status: 'error',
+        error: 'Invalid arguments: required field key is missing',
+        durationMs: 20,
+      })
+    }
     // Settle gate transitions before copying, so both sides see the same trace.
     await stores.skillGate.report()
     await stores.traces.waitForPending()
@@ -394,6 +451,896 @@ async function main(): Promise<void> {
     assert.equal(costs.report.gatewaySavings.dispatchSamples, 5)
     assert.equal(costs.report.gatewaySavings.dispatchMeasured, true)
     assert.equal(costs.report.gatewaySavings.gatewayMetaOverheadPerCall, 26)
+
+    // --- R519: tool behaviour read model, paging, filters, alerts, auth and ownership ---
+    const obsAdmin = await getJson('/api/observability/tools?windowMinutes=60&limit=50')
+    assert.equal(obsAdmin.ok, true)
+    assert.equal(obsAdmin.format, 'mcp-aio-tool-observability-v1')
+    assert.equal(obsAdmin.window.minutes, 60)
+    assert.ok(Array.isArray(obsAdmin.tools) && Array.isArray(obsAdmin.alerts))
+    const adminFsRead = (obsAdmin.tools as AnyRecord[]).find((row) => row.tool === 'fs_read')
+    assert.ok(adminFsRead, 'operator sees unattributed fs_read rows')
+    assert.ok(adminFsRead.calls >= 6)
+    assert.ok((obsAdmin.alerts as AnyRecord[]).some((alert) => alert.subject === 'fs_read'), 'operator sees the fs_read alert')
+    assert.ok((obsAdmin.tools as AnyRecord[]).some((row) => row.tool === 'memory_list'), 'operator sees all tools')
+
+    const obsPaged = await getJson('/api/observability/tools?windowMinutes=60&limit=1&offset=1')
+    assert.equal(obsPaged.paging.limit, 1)
+    assert.equal(obsPaged.paging.offset, 1)
+    assert.equal(obsPaged.paging.returned, 1)
+    assert.equal((obsPaged.tools as AnyRecord[]).length, 1)
+    assert.ok(obsPaged.paging.total >= 3)
+    assert.equal(obsPaged.paging.hasMore, true)
+    assert.equal(obsPaged.paging.nextOffset, 2)
+
+    const obsFiltered = await getJson('/api/observability/tools?windowMinutes=60&name=fs_&group=files&sort=errors&order=desc')
+    assert.ok((obsFiltered.tools as AnyRecord[]).length >= 2)
+    assert.ok((obsFiltered.tools as AnyRecord[]).every((row) => String(row.tool).includes('fs_') && row.group === 'files'))
+    assert.equal((obsFiltered.tools as AnyRecord[]).some((row) => row.tool === 'memory_get'), false)
+    const obsGroupOnly = await getJson('/api/observability/tools?windowMinutes=60&group=memory')
+    assert.ok((obsGroupOnly.tools as AnyRecord[]).every((row) => row.group === 'memory'))
+
+    const obsReaderARes = await fetch(`${base}/api/observability/tools?windowMinutes=60&limit=50`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })
+    assert.equal(obsReaderARes.status, 200)
+    const obsReaderA = (await obsReaderARes.json()) as AnyRecord
+    assert.deepEqual((obsReaderA.tools as AnyRecord[]).map((row) => row.tool), ['fs_read'], 'token A sees only its own tool')
+    const ownRow = (obsReaderA.tools as AnyRecord[])[0]!
+    assert.equal(ownRow.calls, 6)
+    assert.equal(ownRow.errors, 5)
+    assert.equal(ownRow.errorRate, 0.833)
+    assert.equal(ownRow.p50Ms, 300)
+    assert.equal(ownRow.p95Ms, 600)
+    assert.equal(ownRow.p99Ms, 600)
+    assert.equal(ownRow.avgPayloadBytes, 2000)
+    assert.equal(ownRow.maxPayloadBytes, 2000)
+    assert.ok(String(ownRow.lastCallAt).length > 0)
+    assert.equal(ownRow.trend.previousCalls, 1, 'previous window has the old fs_read call')
+    assert.equal(ownRow.trend.callsDeltaPct, 500)
+    assert.equal(ownRow.alerts.length, 1, 'tool with errors above threshold carries the alert')
+    assert.equal(ownRow.alerts[0].kind, 'error_rate_surge')
+    assert.ok((obsReaderA.alerts as AnyRecord[]).some((alert) => alert.subject === 'fs_read'))
+
+    const obsReaderBRes = await fetch(`${base}/api/observability/tools?windowMinutes=60&limit=50`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })
+    assert.equal(obsReaderBRes.status, 200)
+    const obsReaderB = (await obsReaderBRes.json()) as AnyRecord
+    assert.deepEqual((obsReaderB.tools as AnyRecord[]).map((row) => row.tool), ['memory_list'], 'token B sees only its own tool')
+    assert.equal((obsReaderB.tools as AnyRecord[])[0]!.calls, 2)
+    assert.equal((obsReaderB.alerts as AnyRecord[]).length, 0, 'token B does not see token A alerts')
+
+    const obsNoAuth = await fetch(`${base}/api/observability/tools`)
+    assert.equal(obsNoAuth.status, 401)
+    assert.equal(((await obsNoAuth.json()) as AnyRecord).denial?.code, 'AUTH_TOKEN_MISSING')
+    const obsNoScopeRes = await fetch(`${base}/api/observability/tools`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(obsNoScopeRes.status, 403)
+    assert.equal(((await obsNoScopeRes.json()) as AnyRecord).denial?.code, 'AUTH_SCOPE_REQUIRED')
+
+    // --- R520: recommendations, feedback ingestion/sources and export ---
+    const emptyFeedback = await getJson('/api/observability/feedback')
+    assert.equal(emptyFeedback.ok, true)
+    assert.deepEqual(emptyFeedback.reports, [], 'feedback list is empty, not an error, before any report')
+    assert.equal(emptyFeedback.paging.total, 0)
+    const recAdmin = await getJson('/api/observability/recommendations?windowMinutes=60&limit=100')
+    assert.equal(recAdmin.ok, true)
+    assert.equal(recAdmin.format, 'mcp-aio-tool-recommendations-v1')
+    const recs = recAdmin.recommendations as AnyRecord[]
+    const adminErrorRec = recs.find((rec) => rec.kind === 'high_error_rate' && rec.subject === 'fs_read')
+    assert.ok(adminErrorRec, 'operator gets the fs_read high error rate recommendation')
+    assert.equal(adminErrorRec.subjectType, 'tool')
+    assert.equal(typeof adminErrorRec.reason, 'string')
+    assert.equal(typeof adminErrorRec.action, 'string')
+    assert.ok(adminErrorRec.numbers.errors >= 5)
+    assert.ok(adminErrorRec.numbers.calls >= 6)
+    const adminGroupRec = recs.find((rec) => rec.kind === 'validation_error_group' && rec.subject === 'memory')
+    assert.ok(adminGroupRec, 'operator sees repeated validation errors in group memory')
+    assert.equal(adminGroupRec.subjectType, 'group')
+    assert.equal(adminGroupRec.numbers.validationErrors, 3)
+    const unusedFiltered = await getJson('/api/observability/recommendations?windowMinutes=60&kind=never_used&name=workflow_list&limit=10')
+    const unusedRec = (unusedFiltered.recommendations as AnyRecord[]).find(
+      (rec) => rec.kind === 'never_used' && rec.subject === 'workflow_list',
+    )
+    assert.ok(unusedRec, 'registered tool with zero calls is recommended for review')
+    assert.equal(unusedRec.numbers.callsAllTime, 0)
+    const schemaRec = recs.find((rec) => rec.kind === 'large_schema_low_usage' && rec.subject === 'continuous_improvement_experiment')
+    assert.ok(schemaRec, 'largest input schema with low usage is recommended')
+    assert.ok(schemaRec.numbers.schemaBytes >= 4096)
+    assert.equal(schemaRec.numbers.calls, 0)
+    assert.ok((recAdmin.summary.byKind as AnyRecord).never_used >= 1)
+    assert.ok((recAdmin.paging as AnyRecord).total >= 5)
+
+    const recFiltered = await getJson('/api/observability/recommendations?windowMinutes=60&kind=high_error_rate&name=fs_&limit=1')
+    assert.equal((recFiltered.recommendations as AnyRecord[]).length, 1)
+    assert.equal(recFiltered.recommendations[0].subject, 'fs_read')
+    assert.equal(recFiltered.recommendations[0].kind, 'high_error_rate')
+    assert.equal(recFiltered.filters.kind, 'high_error_rate')
+    assert.equal(recFiltered.paging.limit, 1)
+    assert.ok(recFiltered.paging.total >= 1)
+    const recPaged = await getJson('/api/observability/recommendations?windowMinutes=60&limit=1&offset=1')
+    assert.equal((recPaged.recommendations as AnyRecord[]).length, 1)
+    assert.equal(recPaged.paging.offset, 1)
+    assert.equal(recPaged.paging.nextOffset, 2)
+
+    const recA = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=high_error_rate&limit=50`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(recA.ok, true)
+    assert.deepEqual((recA.recommendations as AnyRecord[]).map((rec) => rec.subject), ['fs_read'])
+    assert.equal(recA.recommendations[0].numbers.calls, 6)
+    assert.equal(recA.recommendations[0].numbers.errors, 5)
+    const recAValidation = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=validation_error_group`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal((recAValidation.recommendations as AnyRecord[]).length, 0, 'token A does not see operator validation errors')
+    const recB = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=high_error_rate&name=fs_read`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal((recB.recommendations as AnyRecord[]).length, 0, 'token B does not see token A fs_read errors')
+
+    const postFeedback = async (
+      body: unknown,
+      authToken: string | null = token,
+    ): Promise<{ status: number; body: AnyRecord }> => {
+      const response = await fetch(`${base}/api/observability/feedback`, {
+        method: 'POST',
+        headers: {
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      })
+      return { status: response.status, body: (await response.json()) as AnyRecord }
+    }
+    const feedbackNow = new Date().toISOString()
+    const feedbackCalls = (count: number, ok: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        tool: 'fs_read',
+        time: feedbackNow,
+        result: i < ok ? 'ok' : 'error',
+        durationMs: 40 + i,
+        ...(i < ok ? {} : { error: 'timeout' }),
+      }))
+    const noAuthFeedback = await postFeedback({ source: 'osiris', calls: feedbackCalls(1, 1) }, null)
+    assert.equal(noAuthFeedback.status, 401)
+    assert.equal(noAuthFeedback.body.denial?.code, 'AUTH_TOKEN_MISSING')
+    const noScopeFeedback = await postFeedback({ source: 'osiris', calls: feedbackCalls(1, 1) }, obsNoScopeToken.token)
+    assert.equal(noScopeFeedback.status, 403)
+    assert.equal(noScopeFeedback.body.denial?.code, 'AUTH_SCOPE_REQUIRED')
+    const badFeedback = await postFeedback({ source: 'bad source!', calls: [] })
+    assert.equal(badFeedback.status, 400)
+    assert.equal(badFeedback.body.code, 'FEEDBACK_INVALID')
+    const tooManyCalls = await postFeedback({ source: 'osiris', calls: feedbackCalls(501, 500) })
+    assert.equal(tooManyCalls.status, 400)
+    assert.equal(tooManyCalls.body.code, 'FEEDBACK_TOO_MANY_CALLS')
+    const hugeFeedback = await postFeedback({
+      source: 'osiris',
+      calls: [{ tool: 'fs_read', time: feedbackNow, result: 'error', error: 'x'.repeat(300_000) }],
+    })
+    assert.equal(hugeFeedback.status, 413)
+    assert.equal(hugeFeedback.body.code, 'FEEDBACK_TOO_LARGE')
+
+    const feedbackA = await postFeedback({ source: 'osiris-a', calls: feedbackCalls(3, 2) }, obsReaderAToken.token)
+    assert.equal(feedbackA.status, 201)
+    assert.equal(feedbackA.body.ok, true)
+    assert.equal(feedbackA.body.accepted, true)
+    assert.equal(feedbackA.body.report.source, 'osiris-a')
+    assert.equal(feedbackA.body.report.calls, 3)
+    assert.equal((feedbackA.body.feedback.sources as AnyRecord[]).length, 1)
+    assert.equal(feedbackA.body.feedback.sources[0].source, 'osiris-a')
+    assert.equal(feedbackA.body.feedback.sources[0].calls, 3)
+    assert.equal(feedbackA.body.feedback.sources[0].quality, 'limited')
+    const feedbackB = await postFeedback({ source: 'osiris-b', calls: feedbackCalls(5, 5) }, obsReaderBToken.token)
+    assert.equal(feedbackB.status, 201)
+    assert.equal((feedbackB.body.feedback.sources as AnyRecord[]).length, 1)
+    const feedbackOperator = await postFeedback({ source: 'osiris-ops', calls: feedbackCalls(5, 4) }, token)
+    assert.equal(feedbackOperator.status, 201)
+    assert.equal((feedbackOperator.body.feedback.sources as AnyRecord[]).find((row: AnyRecord) => row.source === 'osiris-b')!.quality, 'good')
+
+    const sourcesA = (await (await fetch(`${base}/api/observability/feedback`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(sourcesA.ok, true)
+    assert.deepEqual((sourcesA.sources as AnyRecord[]).map((row) => row.source), ['osiris-a'], 'token A sees only its feedback source')
+    const sourcesB = (await (await fetch(`${base}/api/observability/feedback`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })).json()) as AnyRecord
+    assert.deepEqual((sourcesB.sources as AnyRecord[]).map((row) => row.source), ['osiris-b'], 'token B sees only its feedback source')
+    const sourcesAdmin = await getJson('/api/observability/feedback')
+    const adminSourceNames = (sourcesAdmin.sources as AnyRecord[]).map((row) => row.source).sort()
+    assert.deepEqual(adminSourceNames, ['osiris-a', 'osiris-b', 'osiris-ops'], 'operator sees every owner source')
+    const toolsA = (await (await fetch(`${base}/api/observability/tools?windowMinutes=60&name=fs_read`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.deepEqual((toolsA.feedback.sources as AnyRecord[]).map((row) => row.source), ['osiris-a'], 'read model carries owner-scoped feedback quality')
+    const toolsAdmin = await getJson('/api/observability/tools?windowMinutes=60&name=fs_read')
+    assert.deepEqual((toolsAdmin.feedback.sources as AnyRecord[]).map((row) => row.source).sort(), ['osiris-a', 'osiris-b', 'osiris-ops'])
+    const feedbackNoAuth = await fetch(`${base}/api/observability/feedback`)
+    assert.equal(feedbackNoAuth.status, 401)
+    const feedbackNoScope = await fetch(`${base}/api/observability/feedback`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(feedbackNoScope.status, 403)
+
+    // --- R521: report list filters, feedback insights, feedback_error_pattern and feedback=1 export ---
+    const validationMessage = 'Invalid arguments: required field path is missing'
+    const validationFeedback = await postFeedback(
+      {
+        source: 'osiris-val',
+        calls: Array.from({ length: 3 }, (_, i) => ({
+          tool: 'memory_set',
+          time: new Date(Date.now() - i * 1000).toISOString(),
+          result: 'error',
+          error: validationMessage,
+        })),
+      },
+      token,
+    )
+    assert.equal(validationFeedback.status, 201)
+    assert.equal(validationFeedback.body.report.source, 'osiris-val')
+    const feedbackListFiltered = await getJson(
+      '/api/observability/feedback?source=osiris-val&windowMinutes=60&result=error&tool=memory_set&limit=1&offset=0',
+    )
+    assert.equal(feedbackListFiltered.ok, true)
+    assert.equal(feedbackListFiltered.filters.source, 'osiris-val')
+    assert.equal(feedbackListFiltered.filters.result, 'error')
+    assert.equal(feedbackListFiltered.filters.tool, 'memory_set')
+    assert.equal(feedbackListFiltered.filters.windowMinutes, 60)
+    assert.equal(feedbackListFiltered.paging.limit, 1)
+    assert.equal(feedbackListFiltered.paging.total, 1)
+    assert.equal(feedbackListFiltered.reports.length, 1)
+    assert.equal(feedbackListFiltered.reports[0].source, 'osiris-val')
+    assert.equal(feedbackListFiltered.reports[0].calls, 3)
+    assert.equal(feedbackListFiltered.reports[0].matchedCalls, 3)
+    assert.equal(feedbackListFiltered.reports[0].errorCalls, 3)
+    assert.deepEqual(feedbackListFiltered.reports[0].tools, ['memory_set'])
+    assert.equal((feedbackListFiltered.sources as AnyRecord[]).length, 1)
+    assert.equal(feedbackListFiltered.sources[0].source, 'osiris-val')
+    assert.equal(feedbackListFiltered.sources[0].worstTools[0].tool, 'memory_set')
+    assert.equal(feedbackListFiltered.sources[0].worstTools[0].errors, 3)
+    assert.equal(feedbackListFiltered.topErrorTools[0].tool, 'memory_set')
+    assert.equal(feedbackListFiltered.topErrorTools[0].errors, 3)
+    assert.ok(feedbackListFiltered.topErrorTools[0].sources.includes('osiris-val'))
+    assert.equal(feedbackListFiltered.topErrorMessages[0].message, validationMessage)
+    assert.equal(feedbackListFiltered.topErrorMessages[0].count, 3)
+    assert.equal((feedbackListFiltered.feedbackOnlyErrorTools as AnyRecord[]).some((row) => row.tool === 'memory_set'), true)
+    const feedbackListOtherTool = await getJson(
+      '/api/observability/feedback?source=osiris-val&windowMinutes=60&result=error&tool=fs_read',
+    )
+    assert.equal(feedbackListOtherTool.ok, true)
+    assert.deepEqual(feedbackListOtherTool.reports, [])
+    assert.equal(feedbackListOtherTool.paging.total, 0)
+    const feedbackListOperator = await getJson(
+      '/api/observability/feedback?source=osiris-ops&windowMinutes=60&result=error&tool=fs_read',
+    )
+    assert.equal(feedbackListOperator.paging.total, 1)
+    assert.equal(feedbackListOperator.reports[0].source, 'osiris-ops')
+    assert.equal(feedbackListOperator.reports[0].calls, 5)
+    assert.equal(feedbackListOperator.reports[0].matchedCalls, 1)
+    assert.equal(feedbackListOperator.reports[0].errorCalls, 1)
+    const feedbackListA = (await (await fetch(`${base}/api/observability/feedback?source=osiris-val`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.deepEqual(feedbackListA.reports, [], 'token A does not see operator feedback reports')
+    assert.deepEqual(feedbackListA.sources, [], 'source filter does not leak another owner source')
+    const invalidFeedbackResult = await fetch(`${base}/api/observability/feedback?result=maybe`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(invalidFeedbackResult.status, 400)
+    assert.equal(((await invalidFeedbackResult.json()) as AnyRecord).code, 'FEEDBACK_FILTER_INVALID')
+
+    const toolsAdminInsights = await getJson('/api/observability/tools?windowMinutes=60&name=memory_set')
+    assert.equal(toolsAdminInsights.feedback.topErrorTools[0].tool, 'memory_set')
+    assert.equal(toolsAdminInsights.feedback.topErrorTools[0].errors, 3)
+    assert.equal(toolsAdminInsights.feedback.topErrorMessages[0].message, validationMessage)
+    assert.equal(toolsAdminInsights.feedback.topErrorMessages[0].count, 3)
+    assert.equal(
+      (toolsAdminInsights.feedback.feedbackOnlyErrorTools as AnyRecord[]).some((row) => row.tool === 'memory_set'),
+      true,
+    )
+    assert.equal(
+      (toolsAdminInsights.feedback.sources as AnyRecord[]).find((row) => row.source === 'osiris-val')!.worstTools[0].tool,
+      'memory_set',
+    )
+    const patternAdmin = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=memory_set',
+    )
+    assert.equal(patternAdmin.recommendations.length, 1)
+    assert.equal(patternAdmin.recommendations[0].kind, 'feedback_error_pattern')
+    assert.equal(patternAdmin.recommendations[0].subject, 'memory_set')
+    assert.equal(patternAdmin.recommendations[0].numbers.count, 3)
+    assert.ok(patternAdmin.recommendations[0].reason.includes('memory_set'))
+    assert.ok(patternAdmin.recommendations[0].action.includes('memory_set'))
+    assert.equal(patternAdmin.summary.byKind.feedback_error_pattern, 1)
+    const patternA = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=memory_set`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(patternA.recommendations.length, 0, 'token A does not see operator feedback_error_pattern')
+    const patternB = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=memory_set`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(patternB.recommendations.length, 0, 'token B does not see operator feedback_error_pattern')
+
+    const exportJson = await getJson('/api/observability/export?format=json&windowMinutes=60&name=fs_&group=files&limit=10')
+    assert.equal(exportJson.ok, true)
+    assert.equal(exportJson.exportFormat, 'json')
+    assert.equal(exportJson.format, 'mcp-aio-tool-observability-v1')
+    assert.ok((exportJson.tools as AnyRecord[]).length >= 2)
+    assert.ok((exportJson.tools as AnyRecord[]).every((row) => String(row.tool).includes('fs_') && row.group === 'files'))
+    assert.equal((exportJson.tools as AnyRecord[]).some((row) => row.tool === 'memory_get'), false)
+    const exportCsrfRes = await fetch(`${base}/api/observability/export?format=xml`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(exportCsrfRes.status, 400)
+    assert.equal(((await exportCsrfRes.json()) as AnyRecord).code, 'INVALID_EXPORT_FORMAT')
+    const exportCsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&name=fs_&group=files`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(exportCsvRes.status, 200)
+    assert.ok(String(exportCsvRes.headers.get('content-type')).includes('text/csv'))
+    const exportCsv = await exportCsvRes.text()
+    const exportCsvLines = exportCsv.trimEnd().split('\n')
+    assert.ok(exportCsvLines[0]!.startsWith('tool,group,calls,errors,error_rate,'))
+    assert.ok(exportCsvLines.some((line) => line.startsWith('fs_read,files,')))
+    assert.equal(exportCsv.includes('memory_get'), false)
+    const exportA = (await (await fetch(`${base}/api/observability/export?format=json&windowMinutes=60`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.deepEqual((exportA.tools as AnyRecord[]).map((row) => row.tool), ['fs_read'], 'token export keeps owner isolation')
+    assert.equal(exportA.tools[0].calls, 6)
+    const exportJsonFeedback = await getJson('/api/observability/export?format=json&windowMinutes=60&feedback=1&name=memory_set')
+    assert.equal(exportJsonFeedback.ok, true)
+    assert.equal(exportJsonFeedback.feedback.topErrorTools[0].tool, 'memory_set')
+    assert.equal(exportJsonFeedback.feedback.topErrorTools[0].errors, 3)
+    assert.equal(exportJsonFeedback.feedback.topErrorMessages[0].message, validationMessage)
+    assert.equal(exportJsonFeedback.feedback.topErrorMessages[0].count, 3)
+    assert.equal(
+      (exportJsonFeedback.feedback.feedbackOnlyErrorTools as AnyRecord[]).some((row) => row.tool === 'memory_set'),
+      true,
+    )
+    const exportCsvFeedbackRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&feedback=1&name=memory_set`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(exportCsvFeedbackRes.status, 200)
+    const exportCsvFeedback = await exportCsvFeedbackRes.text()
+    assert.ok(exportCsvFeedback.startsWith('tool,group,calls,errors,error_rate,'))
+    assert.ok(exportCsvFeedback.includes('[feedback_sources]'))
+    assert.ok(exportCsvFeedback.includes('[feedback_top_error_tools]'))
+    assert.ok(exportCsvFeedback.includes('[feedback_top_error_messages]'))
+    assert.ok(exportCsvFeedback.includes('[feedback_only_error_tools]'))
+    assert.ok(exportCsvFeedback.includes(validationMessage))
+    assert.equal(exportCsv.includes('[feedback_sources]'), false, 'CSV export stays per-tool without feedback=1')
+    const exportNoAuth = await fetch(`${base}/api/observability/export?format=json`)
+    assert.equal(exportNoAuth.status, 401)
+    const exportNoScope = await fetch(`${base}/api/observability/export?format=json`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(exportNoScope.status, 403)
+    const recNoAuth = await fetch(`${base}/api/observability/recommendations`)
+    assert.equal(recNoAuth.status, 401)
+    const recNoScope = await fetch(`${base}/api/observability/recommendations`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(recNoScope.status, 403)
+
+    // --- R522: effect measurement (before/after windows, never IMPROVED without after data) and recommendation tasks ---
+    const effectStatuses = ['IMPROVED', 'UNCHANGED', 'WORSE', 'INSUFFICIENT_DATA']
+    const recsEffect = await getJson('/api/observability/recommendations?windowMinutes=60&afterMinutes=45&limit=100')
+    assert.equal(recsEffect.effectWindow.afterMinutes, 45)
+    assert.ok((recsEffect.recommendations as AnyRecord[]).every((rec) => effectStatuses.includes(String(rec.effect?.status))))
+    assert.equal(typeof (recsEffect.recommendations as AnyRecord[])[0]!.effect.before.p95Ms, 'number')
+    assert.equal(typeof (recsEffect.recommendations as AnyRecord[])[0]!.effect.after.calls, 'number')
+    const noAfterLookup = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&afterMinutes=45&kind=never_used&name=workflow_list&limit=10',
+    )
+    const noAfterRec = (noAfterLookup.recommendations as AnyRecord[]).find(
+      (rec) => rec.kind === 'never_used' && rec.subject === 'workflow_list',
+    )
+    assert.ok(noAfterRec, 'never_used recommendation exists for a zero-call tool')
+    assert.equal(noAfterRec.effect.status, 'INSUFFICIENT_DATA', 'no data after the baseline is never IMPROVED')
+    assert.equal(noAfterRec.effect.after.calls, 0)
+    assert.equal(noAfterLookup.effectWindow.afterMinutes, 45)
+    assert.ok((recsEffect.summary.byEffect as AnyRecord).INSUFFICIENT_DATA >= 1)
+    const obsEffect = await getJson('/api/observability/tools?windowMinutes=60&afterMinutes=45&name=fs_read&limit=50')
+    assert.equal(obsEffect.effectWindow.afterMinutes, 45)
+    assert.ok(effectStatuses.includes(String(obsEffect.tools[0].effect.status)))
+    assert.equal(typeof obsEffect.tools[0].effect.before.calls, 'number')
+    assert.equal(typeof obsEffect.tools[0].effect.after.p95Ms, 'number')
+    const obsPatternEffect = await getJson('/api/observability/tools?windowMinutes=60&name=memory_set')
+    assert.ok((obsPatternEffect.feedback.errorPatterns as AnyRecord[]).length >= 1)
+    assert.ok(effectStatuses.includes(String(obsPatternEffect.feedback.errorPatterns[0].effect.status)))
+    assert.ok(effectStatuses.includes(String(obsPatternEffect.feedback.topErrorTools[0].effect.status)))
+    assert.ok(effectStatuses.includes(String(obsPatternEffect.feedback.topErrorMessages[0].effect.status)))
+
+    const taskRequest = async (
+      method: 'GET' | 'POST',
+      path: string,
+      body?: unknown,
+      authToken: string | null = token,
+    ): Promise<{ status: number; body: AnyRecord }> => {
+      const response = await fetch(`${base}${path}`, {
+        method,
+        headers: {
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      })
+      return { status: response.status, body: (await response.json()) as AnyRecord }
+    }
+    const taskAcceptNoAuth = await taskRequest('POST', '/api/observability/recommendations/high_error_rate:fs_read/accept', {}, null)
+    assert.equal(taskAcceptNoAuth.status, 401)
+    const taskAcceptNoScope = await taskRequest(
+      'POST',
+      '/api/observability/recommendations/high_error_rate:fs_read/accept',
+      {},
+      obsNoScopeToken.token,
+    )
+    assert.equal(taskAcceptNoScope.status, 403)
+    const taskMissingRec = await taskRequest('POST', '/api/observability/recommendations/does-not-exist/accept', {})
+    assert.equal(taskMissingRec.status, 404)
+    assert.equal(taskMissingRec.body.code, 'RECOMMENDATION_NOT_FOUND')
+    const operatorRecId = String(patternAdmin.recommendations[0].id)
+    const acceptedOperator = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(operatorRecId)}/accept`,
+      {},
+    )
+    assert.equal(acceptedOperator.status, 201)
+    const operatorTask = acceptedOperator.body.task as AnyRecord
+    assert.equal(operatorTask.status, 'accepted')
+    assert.equal(operatorTask.recommendationId, operatorRecId)
+    assert.equal(operatorTask.ownerTokenId, null)
+    assert.equal(operatorTask.owner, null)
+    assert.equal(operatorTask.subject, 'memory_set')
+    assert.ok(String(operatorTask.reason).includes('memory_set'))
+    assert.equal(operatorTask.numbers.count, 3)
+    assert.ok(String(operatorTask.action).includes('memory_set'))
+    assert.equal(typeof operatorTask.ageMinutes, 'number')
+    assert.equal(operatorTask.evidence, null)
+    const acceptedOperatorAgain = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(operatorRecId)}/accept`,
+      {},
+    )
+    assert.equal(acceptedOperatorAgain.status, 201)
+    assert.equal((acceptedOperatorAgain.body.task as AnyRecord).id, operatorTask.id, 'active task is idempotent')
+
+    const readerARecId = String(recA.recommendations[0].id)
+    const acceptedA = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(readerARecId)}/accept`,
+      {},
+      obsReaderAToken.token,
+    )
+    assert.equal(acceptedA.status, 201)
+    const taskA = acceptedA.body.task as AnyRecord
+    assert.equal(taskA.status, 'accepted')
+    assert.equal(taskA.ownerTokenId, obsReaderAToken.record.id)
+    assert.equal(taskA.recommendationId, readerARecId)
+    const tasksAdmin = await taskRequest('GET', '/api/observability/tasks')
+    assert.equal(tasksAdmin.status, 200)
+    assert.ok((tasksAdmin.body.tasks as AnyRecord[]).some((task) => task.id === operatorTask.id))
+    assert.ok((tasksAdmin.body.tasks as AnyRecord[]).some((task) => task.id === taskA.id))
+    assert.equal((tasksAdmin.body.summary as AnyRecord).accepted, 2)
+    const tasksA = await taskRequest('GET', '/api/observability/tasks', undefined, obsReaderAToken.token)
+    assert.deepEqual((tasksA.body.tasks as AnyRecord[]).map((task) => task.id), [taskA.id], 'token A sees only its own task')
+    const tasksB = await taskRequest('GET', '/api/observability/tasks', undefined, obsReaderBToken.token)
+    assert.deepEqual(tasksB.body.tasks, [], 'token B sees no tasks from other owners')
+    const tasksNoAuth = await fetch(`${base}/api/observability/tasks`)
+    assert.equal(tasksNoAuth.status, 401)
+    const tasksNoScope = await fetch(`${base}/api/observability/tasks`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(tasksNoScope.status, 403)
+    const tasksBadFilter = await taskRequest('GET', '/api/observability/tasks?status=maybe')
+    assert.equal(tasksBadFilter.status, 400)
+    assert.equal(tasksBadFilter.body.code, 'TASK_FILTER_INVALID')
+
+    const resolveOperatorPath = `/api/observability/recommendations/${encodeURIComponent(operatorRecId)}/resolve`
+    const resolveNoEvidence = await taskRequest('POST', resolveOperatorPath, {})
+    assert.equal(resolveNoEvidence.status, 400, 'resolving without evidence is refused')
+    assert.equal(resolveNoEvidence.body.code, 'EVIDENCE_REQUIRED')
+    const resolveBlankEvidence = await taskRequest('POST', resolveOperatorPath, { evidence: { commit: '   ', sha: '', description: '' } })
+    assert.equal(resolveBlankEvidence.status, 400)
+    assert.equal(resolveBlankEvidence.body.code, 'EVIDENCE_REQUIRED')
+    const resolveByOtherOwner = await taskRequest(
+      'POST',
+      resolveOperatorPath,
+      { commit: 'abc1234' },
+      obsReaderBToken.token,
+    )
+    assert.equal(resolveByOtherOwner.status, 404, 'another token cannot resolve an operator task')
+    const stillAccepted = await taskRequest('GET', '/api/observability/tasks?status=accepted')
+    assert.ok((stillAccepted.body.tasks as AnyRecord[]).some((task) => task.id === operatorTask.id))
+    const resolvedOperator = await taskRequest('POST', resolveOperatorPath, {
+      evidence: { commit: 'abc1234', sha: 'deadbeef', description: 'Added a valid argument example' },
+    })
+    assert.equal(resolvedOperator.status, 200)
+    const resolvedTask = resolvedOperator.body.task as AnyRecord
+    assert.equal(resolvedTask.status, 'resolved')
+    assert.equal(resolvedTask.evidence.commit, 'abc1234')
+    assert.equal(resolvedTask.evidence.sha, 'deadbeef')
+    assert.equal(resolvedTask.evidence.description, 'Added a valid argument example')
+    assert.equal(typeof resolvedTask.resolvedAt, 'string')
+    const resolvedFilter = await taskRequest('GET', '/api/observability/tasks?status=resolved')
+    assert.ok((resolvedFilter.body.tasks as AnyRecord[]).some((task) => task.id === operatorTask.id))
+
+    const dismissRecId = String(unusedRec.id)
+    const acceptedForDismiss = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(dismissRecId)}/accept`,
+      {},
+    )
+    assert.equal(acceptedForDismiss.status, 201)
+    const dismissed = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(dismissRecId)}/dismiss`,
+      {},
+    )
+    assert.equal(dismissed.status, 200)
+    assert.equal((dismissed.body.task as AnyRecord).status, 'dismissed')
+    const resolveDismissed = await taskRequest('POST', `/api/observability/recommendations/${encodeURIComponent(dismissRecId)}/resolve`, {
+      commit: 'abc1234',
+    })
+    assert.equal(resolveDismissed.status, 409)
+    assert.equal(resolveDismissed.body.code, 'TASK_NOT_ACTIVE')
+
+    const exportJsonTasks = await getJson('/api/observability/export?format=json&windowMinutes=60&afterMinutes=45&tasks=1')
+    assert.equal(exportJsonTasks.ok, true)
+    assert.equal(exportJsonTasks.effects.window.afterMinutes, 45)
+    assert.ok((exportJsonTasks.effects.summary.byStatus as AnyRecord).INSUFFICIENT_DATA >= 1)
+    assert.ok((exportJsonTasks.effects.recommendations as AnyRecord[]).some((row) => row.kind === 'feedback_error_pattern'))
+    assert.ok((exportJsonTasks.effects.patterns as AnyRecord[]).length >= 1)
+    assert.ok(Array.isArray(exportJsonTasks.tasks) && (exportJsonTasks.tasks as AnyRecord[]).length >= 3)
+    assert.ok((exportJsonTasks.tasks as AnyRecord[]).some((task) => task.status === 'resolved' && task.evidence?.commit === 'abc1234'))
+    assert.ok((exportJsonTasks.taskSummary as AnyRecord[]).some((row) => row.status === 'resolved' && row.count === 1))
+    assert.ok((exportJsonTasks.effects as AnyRecord) && (exportJsonFeedback.effects as AnyRecord), 'feedback=1 also carries effect aggregates')
+    const exportCsvTasksRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(exportCsvTasksRes.status, 200)
+    const exportCsvTasks = await exportCsvTasksRes.text()
+    assert.ok(exportCsvTasks.startsWith('tool,group,calls,errors,error_rate,'))
+    assert.ok(exportCsvTasks.includes('[effects]'))
+    assert.ok(exportCsvTasks.includes('[task_summary]'))
+    assert.ok(exportCsvTasks.includes('[tasks]'))
+    assert.ok(exportCsvTasks.includes('abc1234'))
+    assert.equal(exportCsvTasks.includes('[feedback_sources]'), false, 'tasks=1 alone does not add feedback sections')
+    assert.equal(exportCsvFeedback.includes('[effects]'), true, 'feedback=1 also adds effect aggregates to CSV')
+    assert.equal(exportCsv.includes('[tasks]'), false, 'plain CSV has no tasks section')
+
+    // --- R523: post-evidence trend (1x/2x/4x), automatic reopen on WORSE, filters and regressions export ---
+    const r523Now = Date.now()
+    const r523Message = 'Invalid arguments: required field r523 field is missing'
+    const r523Feedback = await postFeedback(
+      {
+        source: 'osiris-r523',
+        calls: [
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 50 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 4 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 4 * 60_000).toISOString(), result: 'ok' },
+        ],
+      },
+      token,
+    )
+    assert.equal(r523Feedback.status, 201)
+    const r523Recommendations = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&afterMinutes=60&kind=feedback_error_pattern&name=r523_worse_tool',
+    )
+    assert.equal(r523Recommendations.recommendations.length, 1)
+    const r523RecId = String(r523Recommendations.recommendations[0].id)
+    const r523Accept = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(r523RecId)}/accept`,
+      {},
+    )
+    assert.equal(r523Accept.status, 201)
+    const r523TaskAccepted = r523Accept.body.task as AnyRecord
+    assert.equal(r523TaskAccepted.status, 'accepted')
+    assert.equal(r523TaskAccepted.afterMinutes, 60)
+    const r523Resolve = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(r523RecId)}/resolve`,
+      {
+        evidence: {
+          description: 'R523 regression scenario',
+          recordedAt: new Date(r523Now - 20 * 60_000).toISOString(),
+        },
+      },
+    )
+    assert.equal(r523Resolve.status, 200)
+    const r523ResolvedTask = r523Resolve.body.task as AnyRecord
+    assert.equal(r523ResolvedTask.status, 'resolved')
+    assert.equal(r523ResolvedTask.evidence.recordedAt, new Date(r523Now - 20 * 60_000).toISOString())
+    assert.equal(
+      (r523ResolvedTask.history as AnyRecord[]).map((entry) => entry.action).join(','),
+      'accepted,resolved',
+      'task history records who/what/when for accept and resolve',
+    )
+    const taskInvalidRegressed = await taskRequest('GET', '/api/observability/tasks?regressed=maybe')
+    assert.equal(taskInvalidRegressed.status, 400)
+    assert.equal(taskInvalidRegressed.body.code, 'TASK_FILTER_INVALID')
+    const r523RegressedList = await taskRequest('GET', '/api/observability/tasks?regressed=1&limit=100')
+    assert.equal(r523RegressedList.status, 200)
+    assert.equal(r523RegressedList.body.filters.regressed, true)
+    assert.ok((r523RegressedList.body.summary as AnyRecord).regressed >= 1)
+    const r523Reopened = (r523RegressedList.body.tasks as AnyRecord[]).find((task) => task.id === r523TaskAccepted.id)
+    assert.ok(r523Reopened, 'resolved task with WORSE post-evidence effect is reopened automatically')
+    assert.equal(r523Reopened.status, 'open')
+    assert.equal(r523Reopened.regressed, true)
+    assert.equal(r523Reopened.regressedReason, 'REGRESSED')
+    assert.equal(r523Reopened.reopenReason, 'REGRESSED')
+    assert.equal(r523Reopened.regressionCount, 1)
+    assert.equal(r523Reopened.trend.verdict, 'WORSE')
+    assert.deepEqual((r523Reopened.trend.windows as AnyRecord[]).map((window) => window.label), ['1x', '2x', '4x'])
+    assert.ok(String(r523Reopened.trend.verdictSentence).includes('WORSE'))
+    const r523Regression = r523Reopened.lastRegression as AnyRecord
+    assert.equal(r523Regression.reason, 'REGRESSED')
+    assert.equal(r523Regression.windowLabel, '1x')
+    assert.equal(r523Regression.windowStatus, 'WORSE')
+    assert.ok(String(r523Regression.measurementId).startsWith('trend:'))
+    assert.ok(String(r523Regression.link).includes('/api/observability/tasks/'))
+    assert.equal(r523Reopened.reopenMeasurementId, r523Regression.measurementId)
+    const r523History = r523Reopened.history as AnyRecord[]
+    const r523LastHistory = r523History[r523History.length - 1]!
+    assert.equal(r523LastHistory.action, 'regressed')
+    assert.equal(r523LastHistory.actor, 'system:effect-watch')
+    assert.equal(r523LastHistory.statusFrom, 'resolved')
+    assert.equal(r523LastHistory.statusTo, 'open')
+    assert.equal(r523LastHistory.reason, 'REGRESSED')
+    assert.equal(r523LastHistory.measurementId, r523Regression.measurementId)
+    assert.equal(typeof r523LastHistory.at, 'string')
+    const r523TrendLink = await taskRequest('GET', String(r523Regression.link))
+    assert.equal(r523TrendLink.status, 200)
+    assert.equal(r523TrendLink.body.measurementId, r523Regression.measurementId)
+    assert.equal((r523TrendLink.body.measurement as AnyRecord).status, 'WORSE')
+    assert.equal((r523TrendLink.body.trend as AnyRecord).verdict, 'WORSE')
+    const r523OpenRegressed = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=100')
+    assert.ok((r523OpenRegressed.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id))
+    const r523ResolvedList = await taskRequest('GET', '/api/observability/tasks?status=resolved&limit=100')
+    assert.equal(
+      (r523ResolvedList.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id),
+      false,
+      'reopened task is no longer resolved',
+    )
+    const r523ResolvedOther = (r523ResolvedList.body.tasks as AnyRecord[]).find((task) => task.id === operatorTask.id)
+    assert.ok(r523ResolvedOther)
+    assert.equal(r523ResolvedOther.trend.verdict, 'INSUFFICIENT_DATA', 'resolved without after calls is never IMPROVED')
+    const r523NotRegressed = await taskRequest('GET', '/api/observability/tasks?regressed=0&limit=100')
+    assert.equal(
+      (r523NotRegressed.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id),
+      false,
+    )
+    const r523ReadRecommendations = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=r523_worse_tool',
+    )
+    assert.ok(Array.isArray(r523ReadRecommendations.taskTrends))
+    const r523TrendRow = (r523ReadRecommendations.taskTrends as AnyRecord[]).find((row) => row.taskId === r523TaskAccepted.id)
+    assert.ok(r523TrendRow, 'recommendations read model carries taskTrends')
+    assert.equal(r523TrendRow.regressed, true)
+    assert.equal(r523TrendRow.trend.verdict, 'WORSE')
+    const r523ReadTools = await getJson('/api/observability/tools?windowMinutes=60&name=r523_worse_tool')
+    assert.ok((r523ReadTools.taskTrends as AnyRecord[]).some((row) => row.taskId === r523TaskAccepted.id))
+    const r523Export = await getJson('/api/observability/export?format=json&windowMinutes=60&afterMinutes=60&tasks=1')
+    assert.ok(Array.isArray(r523Export.regressions))
+    const r523ExportRegression = (r523Export.regressions as AnyRecord[]).find((row) => row.taskId === r523TaskAccepted.id)
+    assert.ok(r523ExportRegression, 'tasks=1 export adds regressions')
+    assert.equal(r523ExportRegression.reason, 'REGRESSED')
+    assert.equal(r523ExportRegression.patternRecurrence, true)
+    assert.ok(r523ExportRegression.patternErrors >= 3)
+    const r523ExportTask = (r523Export.tasks as AnyRecord[]).find((task) => task.id === r523TaskAccepted.id)
+    assert.ok(r523ExportTask)
+    assert.equal(r523ExportTask.regressed, true)
+    assert.equal(r523ExportTask.trend.verdict, 'WORSE')
+    assert.equal((r523ExportTask.regressions as AnyRecord[]).length, 1, 'regression is recorded once')
+    const r523ExportCsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(r523ExportCsvRes.status, 200)
+    const r523ExportCsv = await r523ExportCsvRes.text()
+    assert.ok(r523ExportCsv.includes('[regressions]'))
+    assert.ok(r523ExportCsv.includes('REGRESSED'))
+
+    // --- R524: automatic verification to verified, regressionSummary, open_regressions and verified export ---
+    const r524Now = Date.now()
+    const r524EvidenceMs = r524Now - 480 * 60_000
+    const r524Message = 'Invalid arguments: required field r524 field is missing'
+    const r524Feedback = await postFeedback(
+      {
+        source: 'osiris-r524',
+        calls: [
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 10 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 9 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 8 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 7 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 6 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r524_good_tool', time: new Date(r524EvidenceMs - 5 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 100 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 99 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 5 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 5 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 5 * 60_000).toISOString(), result: 'error', error: r524Message },
+        ],
+      },
+      token,
+    )
+    assert.equal(r524Feedback.status, 201)
+    const r524Recs = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&afterMinutes=60&kind=feedback_error_pattern&name=r524_good_tool',
+    )
+    assert.equal(r524Recs.recommendations.length, 1)
+    const r524RecId = String(r524Recs.recommendations[0].id)
+    const r524Accept = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(r524RecId)}/accept`,
+      {},
+    )
+    assert.equal(r524Accept.status, 201)
+    const r524TaskAccepted = r524Accept.body.task as AnyRecord
+    const r524Resolve = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(r524RecId)}/resolve`,
+      {
+        evidence: {
+          description: 'R524 verification scenario',
+          recordedAt: new Date(r524EvidenceMs).toISOString(),
+        },
+      },
+    )
+    assert.equal(r524Resolve.status, 200)
+    const r524ResolvedTask = r524Resolve.body.task as AnyRecord
+    assert.equal(r524ResolvedTask.status, 'resolved')
+    assert.equal(r524ResolvedTask.verified, false)
+    const r524BadVerified = await taskRequest('GET', '/api/observability/tasks?verified=maybe')
+    assert.equal(r524BadVerified.status, 400)
+    assert.equal(r524BadVerified.body.code, 'TASK_FILTER_INVALID')
+    const r524VerifiedList = await taskRequest('GET', '/api/observability/tasks?verified=1&limit=100')
+    assert.equal(r524VerifiedList.status, 200)
+    assert.equal(r524VerifiedList.body.filters.verified, true)
+    assert.ok((r524VerifiedList.body.summary as AnyRecord).verified >= 1)
+    assert.ok((r524VerifiedList.body.regressionSummary as AnyRecord).open >= 1)
+    const r524Verified = (r524VerifiedList.body.tasks as AnyRecord[]).find((task) => task.id === r524TaskAccepted.id)
+    assert.ok(r524Verified, 'resolved task with 4x IMPROVED and halved errors becomes verified automatically')
+    assert.equal(r524Verified.status, 'verified')
+    assert.equal(r524Verified.verified, true)
+    assert.equal(typeof r524Verified.verifiedAt, 'string')
+    assert.equal(r524Verified.trend.verdict, 'IMPROVED')
+    assert.equal(r524Verified.trend.errorReductionPct, 100)
+    assert.equal(r524Verified.trend.verificationEligible, true)
+    assert.equal(r524Verified.lastVerification.windowLabel, '4x')
+    assert.equal(r524Verified.lastVerification.baselineErrors, 4)
+    assert.equal(r524Verified.lastVerification.errors, 0)
+    assert.equal(r524Verified.lastVerification.reductionPct, 100)
+    assert.ok(String(r524Verified.lastVerification.link).includes('/api/observability/tasks/'))
+    assert.equal(r524Verified.verifyMeasurementId, r524Verified.lastVerification.measurementId)
+    const r524VerifiedHistory = (r524Verified.history as AnyRecord[]).slice(-1)[0]!
+    assert.equal(r524VerifiedHistory.action, 'verified')
+    assert.equal(r524VerifiedHistory.actor, 'system:effect-watch')
+    assert.equal(r524VerifiedHistory.statusFrom, 'resolved')
+    assert.equal(r524VerifiedHistory.statusTo, 'verified')
+    assert.equal(r524VerifiedHistory.measurementId, r524Verified.lastVerification.measurementId)
+    assert.equal(typeof r524VerifiedHistory.at, 'string')
+    assert.equal(r524VerifiedHistory.numbers.errors, 0)
+    assert.equal(r524VerifiedHistory.numbers.baselineErrors, 4)
+    assert.equal(r524VerifiedHistory.link, r524Verified.lastVerification.link)
+    const r524Summary = r524VerifiedList.body.regressionSummary as AnyRecord
+    assert.equal(typeof r524Summary.open, 'number')
+    assert.equal(typeof r524Summary.verified, 'number')
+    assert.ok(r524Summary.oldest && typeof (r524Summary.oldest as AnyRecord).taskId === 'string')
+    assert.ok(r524Summary.worst && typeof (r524Summary.worst as AnyRecord).errorRate === 'number')
+    const r524ToolsRead = await getJson('/api/observability/tools?windowMinutes=60&name=r524_good_tool')
+    assert.equal(typeof r524ToolsRead.regressionSummary, 'object')
+    assert.equal(typeof (r524ToolsRead.regressionSummary as AnyRecord).open, 'number')
+    const r524RecsRead = await getJson('/api/observability/recommendations?windowMinutes=60&limit=100')
+    assert.equal(typeof r524RecsRead.regressionSummary, 'object')
+    const r524OpenRegressionRec = (r524RecsRead.recommendations as AnyRecord[]).find((rec) => rec.kind === 'open_regressions')
+    assert.ok(r524OpenRegressionRec, 'open_regressions recommendation is present for open regressed tasks')
+    assert.equal(typeof r524OpenRegressionRec.action, 'string')
+    assert.ok(String(r524OpenRegressionRec.action).includes('/api/observability/tasks/'))
+    assert.ok((r524OpenRegressionRec.numbers as AnyRecord).open >= 1)
+    const r524AcceptOpenRegression = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(String(r524OpenRegressionRec.id))}/accept`,
+      {},
+    )
+    assert.equal(r524AcceptOpenRegression.status, 201)
+    assert.equal((r524AcceptOpenRegression.body.task as AnyRecord).kind, 'open_regressions')
+    await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(String(r524OpenRegressionRec.id))}/dismiss`,
+      {},
+    )
+    const r524Export = await getJson('/api/observability/export?format=json&windowMinutes=60&afterMinutes=60&tasks=1')
+    assert.ok(Array.isArray(r524Export.verified))
+    const r524ExportVerified = (r524Export.verified as AnyRecord[]).find((row) => row.taskId === r524TaskAccepted.id)
+    assert.ok(r524ExportVerified, 'tasks=1 export adds verified rows')
+    assert.equal(r524ExportVerified.windowLabel, '4x')
+    assert.equal(r524ExportVerified.reductionPct, 100)
+    assert.ok((r524Export.verifiedCount as number) >= 1)
+    assert.ok((r524Export.taskSummary as AnyRecord[]).some((row) => row.status === 'verified' && row.count >= 1))
+    const r524ExportSummary = r524Export.regressionSummary as AnyRecord
+    assert.equal(typeof r524ExportSummary.open, 'number')
+    assert.equal(typeof r524ExportSummary.verified, 'number')
+    assert.ok(r524ExportSummary.oldest && r524ExportSummary.worst)
+    const r524ExportTask = (r524Export.tasks as AnyRecord[]).find((task) => task.id === r524TaskAccepted.id)
+    assert.ok(r524ExportTask)
+    assert.equal(r524ExportTask.verified, true)
+    assert.equal(r524ExportTask.status, 'verified')
+    const r524ExportCsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(r524ExportCsvRes.status, 200)
+    const r524ExportCsv = await r524ExportCsvRes.text()
+    assert.ok(r524ExportCsv.includes('[verified]'))
+    assert.ok(r524ExportCsv.includes('[regression_summary]'))
+    assert.ok(r524ExportCsv.includes('r524_good_tool'))
+
+    // A verified task returns to open when a later WORSE window appears.
+    const r524WorseFeedback = await postFeedback(
+      {
+        source: 'osiris-r524-worse',
+        calls: [
+          { tool: 'r524_good_tool', time: new Date(r524Now - 100 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 99 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 98 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 97 * 60_000).toISOString(), result: 'error', error: r524Message },
+          { tool: 'r524_good_tool', time: new Date(r524Now - 96 * 60_000).toISOString(), result: 'error', error: r524Message },
+        ],
+      },
+      token,
+    )
+    assert.equal(r524WorseFeedback.status, 201)
+    const r524RegressedList = await taskRequest('GET', '/api/observability/tasks?regressed=1&limit=100')
+    const r524Reopened = (r524RegressedList.body.tasks as AnyRecord[]).find((task) => task.id === r524TaskAccepted.id)
+    assert.ok(r524Reopened, 'verified task returns to open on WORSE')
+    assert.equal(r524Reopened.status, 'open')
+    assert.equal(r524Reopened.verified, false)
+    assert.equal(r524Reopened.regressed, true)
+    assert.equal(r524Reopened.regressedFrom, 'verified')
+    assert.equal(r524Reopened.reopenReason, 'REGRESSED')
+    assert.equal(r524Reopened.lastRegression.fromStatus, 'verified')
+    const r524ReopenHistory = (r524Reopened.history as AnyRecord[]).slice(-1)[0]!
+    assert.equal(r524ReopenHistory.action, 'regressed')
+    assert.equal(r524ReopenHistory.actor, 'system:effect-watch')
+    assert.equal(r524ReopenHistory.statusFrom, 'verified')
+    assert.equal(r524ReopenHistory.statusTo, 'open')
+    assert.equal(r524ReopenHistory.reason, 'REGRESSED')
+    const r524VerifiedAfter = await taskRequest('GET', '/api/observability/tasks?verified=1&limit=100')
+    assert.equal(
+      (r524VerifiedAfter.body.tasks as AnyRecord[]).some((task) => task.id === r524TaskAccepted.id),
+      false,
+      'reopened task is no longer verified',
+    )
+    const r524SummaryAfter = r524RegressedList.body.regressionSummary as AnyRecord
+    assert.ok(r524SummaryAfter.open >= 1)
+    assert.ok(r524SummaryAfter.verified >= 1, 'regressionSummary counts open regressions from verified')
+    const r524OpenList = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=100')
+    assert.ok((r524OpenList.body.tasks as AnyRecord[]).some((task) => task.id === r524TaskAccepted.id))
+    const r524ExportAfter = await getJson('/api/observability/export?format=json&windowMinutes=60&tasks=1')
+    assert.equal(
+      (r524ExportAfter.verified as AnyRecord[]).some((row) => row.taskId === r524TaskAccepted.id),
+      false,
+      'reopened task leaves the verified export rows',
+    )
+    assert.ok((r524ExportAfter.regressionSummary as AnyRecord).verified >= 1)
+
+    const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
+    assert.ok(callHealthSource.includes('learn.col.effect'))
+    assert.ok(callHealthSource.includes('learn.tasks.title'))
+    assert.ok(callHealthSource.includes('/api/observability/tasks'))
+    assert.ok(callHealthSource.includes('learn.tasks.col.trend'))
+    assert.ok(callHealthSource.includes('learn.trend.regressed'))
+    assert.ok(callHealthSource.includes('learn.regressions.title'))
+    assert.ok(callHealthSource.includes('/api/observability/tasks?status=open&regressed=1'))
+    assert.ok(callHealthSource.includes('learn.tasks.status.verified'))
+    assert.ok(callHealthSource.includes('open_regressions'))
 
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')

@@ -94,6 +94,57 @@ try {
   assert.equal(mismatch.ok, false)
   assert.equal(mismatch.code, 'identity_mismatch')
 
+  // Strict ISO-8601 signedAt, strict base64 / 64-byte signature, and SHA-256 pin digest validation.
+  assert.throws(
+    () =>
+      signSkillManifest({
+        ...candidate,
+        publisher: 'org-release-bot',
+        keyId: pair.keyId,
+        privateKeyPem: pair.privateKeyPem,
+        signedAt: 'not-a-timestamp',
+      }),
+    /ISO-8601/,
+  )
+  const badSignedAt = verifySkillManifest({
+    manifest: { ...manifest, signedAt: '2026-99-99' },
+    candidate,
+    trustedKeys: [addedKey],
+  })
+  assert.equal(badSignedAt.ok, false)
+  assert.equal(badSignedAt.code, 'invalid_manifest')
+
+  const badBase64 = verifySkillManifest({
+    manifest: { ...manifest, signatureBase64: '!!!invalid-base64!!!' },
+    candidate,
+    trustedKeys: [addedKey],
+  })
+  assert.equal(badBase64.ok, false)
+  assert.equal(badBase64.code, 'invalid_signature')
+
+  const shortSig = verifySkillManifest({
+    manifest: { ...manifest, signatureBase64: Buffer.from('short').toString('base64') },
+    candidate,
+    trustedKeys: [addedKey],
+  })
+  assert.equal(shortSig.ok, false)
+  assert.equal(shortSig.code, 'invalid_signature')
+
+  await assert.rejects(
+    () =>
+      store.pinSkill({
+        slug: 'bad-pin',
+        version: 'v1',
+        publisher: 'org',
+        keyId: pair.keyId,
+        digestSha256: 'deadbeef',
+        sourceUrl: null,
+        pinnedAt: new Date().toISOString(),
+        pinnedBy: 'tester',
+      }),
+    /SHA-256/,
+  )
+
   // 4. verifyAndInstallSignedSkill: reject unsigned (422), dryRun (200), install+pin (201), drift detection.
   const refused = await store.verifyAndInstallSignedSkill({
     manifest: null,

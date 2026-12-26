@@ -100,6 +100,8 @@ import { configureUntrustedBoundary, markUntrustedResult } from './lib/untrusted
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { getToolCallUsage, installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { TokenBudgetStore } from './store/token-budgets.js'
+import { ObservabilityFeedbackStore } from './store/observability-feedback.js'
+import { ObservabilityTaskStore } from './store/observability-tasks.js'
 import { TokenLoopGuard } from './lib/token-loop-guard.js'
 import {
   withTokenBudgetMeta,
@@ -129,7 +131,7 @@ import {
 } from './lib/tool-surface.js'
 import { maybeElicitMissingField } from './lib/elicitation.js'
 import { ClientRootsRegistry, refreshClientRoots } from './lib/client-roots.js'
-import { isSubscribableResourceUri, resourceUrisForToolCall, toolCallChangesResourceList } from './lib/resource-subscriptions.js'
+import { MAX_RESOURCE_SUBSCRIPTIONS_PER_SESSION, isSubscribableResourceUri, resourceUrisForToolCall, toolCallChangesResourceList } from './lib/resource-subscriptions.js'
 import { appOnlyToolRefusal, appVisibilityRefusal, uiHostGuardRefusal } from './mcp-apps/readonly-guard.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
 import { registerMcpAppsResources } from './mcp-apps/resources.js'
@@ -270,6 +272,10 @@ export interface UnifiedStores {
   tokens: TokenStore
   /** R210: durable per-token period budget counters. */
   tokenBudgets: TokenBudgetStore
+  /** R520: owner-scoped external observability feedback reports. */
+  observabilityFeedback: ObservabilityFeedbackStore
+  /** R522: owner-scoped recommendation tasks and implementation evidence. */
+  observabilityTasks: ObservabilityTaskStore
   tokenLoopGuard: TokenLoopGuard
   /** Shared bridge trust policies, budgets and circuit state for API and MCP call paths. */
   bridgePolicyStore: BridgePolicyStore
@@ -1057,6 +1063,8 @@ export async function createUnifiedStores(
   })
   const tokens = new TokenStore(cfg.tokensFile)
   const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
+  const observabilityFeedback = new ObservabilityFeedbackStore(join(cfg.home, 'observability-feedback.json'))
+  const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'))
   const tokenLoopGuard = new TokenLoopGuard(cfg.home)
   const bridgePolicyStore = new BridgePolicyStore(cfg.home)
   const webhooks = new WebhookService(events, tokens)
@@ -1174,6 +1182,8 @@ export async function createUnifiedStores(
     resume.init(),
     traces.init(),
     usageLearning.init(),
+    observabilityFeedback.init(),
+    observabilityTasks.init(),
     skillGate.init(),
     feedback.init(),
     promptHistory.init(),
@@ -1263,6 +1273,8 @@ export async function createUnifiedStores(
     webhooks,
     tokens,
     tokenBudgets,
+    observabilityFeedback,
+    observabilityTasks,
     tokenLoopGuard,
     bridgePolicyStore,
     appStore,
@@ -3956,6 +3968,14 @@ export function buildMcpServerInstance(
       }
     }
     const subscribed = mcpRequestStateStorage.getStore()?.subscribedResourceUris ?? localSubscribedResourceUris
+    // R518: bound the per-session subscription set; re-subscribing an existing
+    // URI stays allowed and unsubscribing frees a slot.
+    if (!subscribed.has(uri) && subscribed.size >= MAX_RESOURCE_SUBSCRIPTIONS_PER_SESSION) {
+      throw new ProtocolError(
+        -32602,
+        `Too many resource subscriptions in this session (limit ${MAX_RESOURCE_SUBSCRIPTIONS_PER_SESSION}). Unsubscribe from a resource before subscribing to another.`,
+      )
+    }
     subscribed.add(uri)
     return {}
   })

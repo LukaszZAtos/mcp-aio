@@ -105,6 +105,36 @@ import {
   renderLeaderboardMarkdown,
 } from './agent-env-mcp-server/src/lib/model-benchmark.js'
 import {
+  inspectToolOutput,
+  OutputGuardrailStore,
+} from './agent-env-mcp-server/src/lib/output-guardrail.js'
+import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
+import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
+import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
+import {
+  buildTaskRegression,
+  buildTaskTrend,
+  buildTaskVerification,
+  type TaskTrend,
+} from './agent-env-mcp-server/src/lib/task-trend.js'
+import {
+  buildFeedbackReadModel,
+  buildFeedbackSummary,
+  buildToolObservabilityCsv,
+  buildToolRecommendations,
+  listFeedbackReports,
+  validateFeedbackReport,
+  TOOL_LEARNING_FEEDBACK_FORMAT,
+  type ToolObservabilityCsvEffectRow,
+  type ToolObservabilityCsvFeedback,
+  type ToolSchemaInfo,
+} from './agent-env-mcp-server/src/lib/tool-learning.js'
+import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
+import {
+  validateTaskEvidence,
+  type ObservabilityTask,
+} from './agent-env-mcp-server/src/store/observability-tasks.js'
+import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
 } from './agent-env-mcp-server/src/lib/private-repo-auth.js'
@@ -190,6 +220,9 @@ import {
   LegacyEventBuffer,
   type LegacyMcpLimits,
 } from './src/server/legacy-mcp.js'
+import { reserveSseTicket, SSE_TICKETS_PER_CALLER, SseStreamLimiter } from './src/server/sse-tickets.js'
+import { reserveScopeElevation } from './src/server/scope-elevations.js'
+import { ModernBusPool } from './src/server/modern-bus-pool.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { discoverComposeFiles, listHostContainers } from './agent-env-mcp-server/src/lib/container-inspect.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
@@ -395,6 +428,7 @@ interface ActiveSessionGrant {
 interface SseStreamTicket {
   ticket: string
   expiresAt: number
+  ownerKey?: string
 }
 
 /**
@@ -459,6 +493,7 @@ interface LegacyMcpSession {
 interface LegacyInFlightEntry {
   key: string
   sessionId: string
+  ownerKey: string
   requestId: string | number
   method: string
   controller: AbortController
@@ -1316,6 +1351,7 @@ export async function createMcpAioApp(
   const authLockDir = join(stores.config.home, '.locks')
   const memorySessions = new Map<string, ActiveSessionGrant>()
   const sseTickets = new Map<string, SseStreamTicket>()
+  const sseStreamLimiter = new SseStreamLimiter()
   const authFailures = new Map<string, { failures: number; resetAt: number }>()
 
   // A guessed passcode is a guessed login: after N failures from one client the
@@ -1368,10 +1404,34 @@ export async function createMcpAioApp(
   const legacyLimits: LegacyMcpLimits = {
     sessionTtlMs: Math.max(50, options?.mcpLegacy?.sessionTtlMs ?? DEFAULT_LEGACY_MCP_LIMITS.sessionTtlMs),
     maxSessions: Math.max(1, options?.mcpLegacy?.maxSessions ?? DEFAULT_LEGACY_MCP_LIMITS.maxSessions),
+    maxSessionsPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxSessionsPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxSessionsPerCaller,
+    ),
     eventTtlMs: Math.max(20, options?.mcpLegacy?.eventTtlMs ?? DEFAULT_LEGACY_MCP_LIMITS.eventTtlMs),
     maxEvents: Math.max(1, options?.mcpLegacy?.maxEvents ?? DEFAULT_LEGACY_MCP_LIMITS.maxEvents),
+    maxEventsPerSession: Math.max(
+      1,
+      options?.mcpLegacy?.maxEventsPerSession ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventsPerSession,
+    ),
+    maxEventsPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxEventsPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventsPerCaller,
+    ),
     maxEventBytes: Math.max(256, options?.mcpLegacy?.maxEventBytes ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytes),
+    maxEventBytesPerSession: Math.max(
+      256,
+      options?.mcpLegacy?.maxEventBytesPerSession ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytesPerSession,
+    ),
+    maxEventBytesPerCaller: Math.max(
+      256,
+      options?.mcpLegacy?.maxEventBytesPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytesPerCaller,
+    ),
     maxInFlight: Math.max(1, options?.mcpLegacy?.maxInFlight ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlight),
+    maxInFlightPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxInFlightPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlightPerCaller,
+    ),
   }
   const legacyEventBuffer = new LegacyEventBuffer(legacyLimits)
   const legacySessions = new Map<string, LegacyMcpSession>()
@@ -1380,7 +1440,11 @@ export async function createMcpAioApp(
   // R159: modern subscriptions/listen streams listen on a bus shared by all
   // requests with the same caller token, so a tool call in one POST notifies
   // a listener opened by another GET. Bounded so tokens cannot grow memory.
-  const modernBuses = new Map<string, InMemoryServerEventBus>()
+  const modernBuses = new ModernBusPool<InMemoryServerEventBus>((_ownerKey) => {
+    return new InMemoryServerEventBus((error) => {
+      logServerWarning('[mcp] resource event error', error)
+    })
+  }, 200)
   // R206 (L5): log the error class/code and a redacted message; store secret
   // values are redacted whenever the secret store is readable.
   // R331: the official client omits Mcp-Param-Tool on its first tool_dispatch
@@ -1401,20 +1465,7 @@ export async function createMcpAioApp(
       .catch(() => {
         console.warn(`${label}: ${describeUnexpectedError(error)}`)
       })
-  const modernBusFor = (ownerKey: string): InMemoryServerEventBus => {
-    let bus = modernBuses.get(ownerKey)
-    if (!bus) {
-      bus = new InMemoryServerEventBus((error) => {
-        logServerWarning('[mcp] resource event error', error)
-      })
-      modernBuses.set(ownerKey, bus)
-      if (modernBuses.size > 200) {
-        const oldest = modernBuses.keys().next().value
-        if (oldest !== undefined) modernBuses.delete(oldest)
-      }
-    }
-    return bus
-  }
+  const modernBusFor = (ownerKey: string): InMemoryServerEventBus => modernBuses.get(ownerKey)
   // R175: macros and bridge tools are shared by every token/server with the
   // matching group, so a catalog change is broadcast to every connected bus
   // and every active legacy session. The notification carries no tool data
@@ -1488,20 +1539,18 @@ export async function createMcpAioApp(
   const legacyMcpCleanupTimer = setInterval(() => pruneLegacySessions(), 5_000)
   legacyMcpCleanupTimer.unref?.()
 
-  const trackLegacyInFlight = (sessionId: string, requestId: string | number, method: string): AbortController => {
-    if (legacyInFlight.size >= legacyLimits.maxInFlight) {
-      pruneLegacySessions()
-    }
-    while (legacyInFlight.size >= legacyLimits.maxInFlight) {
-      const oldestKey = legacyInFlight.keys().next().value
-      if (oldestKey === undefined) break
-      legacyInFlight.delete(oldestKey)
-    }
+  const trackLegacyInFlight = (
+    sessionId: string,
+    ownerKey: string,
+    requestId: string | number,
+    method: string,
+  ): AbortController => {
     const controller = new AbortController()
     const key = legacyInFlightKey(sessionId, requestId)
     legacyInFlight.set(key, {
       key,
       sessionId,
+      ownerKey,
       requestId,
       method,
       controller,
@@ -2152,21 +2201,37 @@ export async function createMcpAioApp(
   })
 
   // Short-lived one-time SSE ticket so EventSource never needs a long-lived secret in query params
-  app.post('/api/events/ticket', requireScope('traces:read'), (_req, res) => {
+  app.post('/api/events/ticket', requireScope('traces:read'), (req, res) => {
     const now = Date.now()
-    for (const [k, v] of sseTickets.entries()) {
-      if (v.expiresAt <= now) sseTickets.delete(k)
-    }
-    const maxTickets = Math.max(1, stores.config.sseTicketsMax)
-    while (sseTickets.size >= maxTickets) {
-      const oldest = sseTickets.keys().next().value
-      if (!oldest) break
-      sseTickets.delete(oldest)
-    }
     const ticket = `tkt_${randomBytes(16).toString('hex')}`
     const ttlMs = Math.max(50, stores.config.sseTicketTtlMs)
     const expiresAt = now + ttlMs
-    sseTickets.set(ticket, { ticket, expiresAt })
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const ownerKey = caller?.tokenId ?? `tok_${bearerHash(req)}`
+    const reserved = reserveSseTicket(
+      sseTickets,
+      ticket,
+      ownerKey,
+      { ticket, expiresAt },
+      stores.config.sseTicketsMax,
+      SSE_TICKETS_PER_CALLER,
+      now,
+    )
+    if (!reserved.ok) {
+      res
+        .status(429)
+        .setHeader('Retry-After', String(reserved.retryAfterSec))
+        .json({
+          error: localizeServerText('Too many live SSE tickets. Try again later.', resolveServerLang(req.query, req.header('accept-language'))),
+          code: 'SSE_TICKET_LIMIT',
+          reason: reserved.reason,
+          limit: reserved.limit,
+          retryAfterSec: reserved.retryAfterSec,
+          retryable: true,
+          hint: 'Use an existing ticket or wait for one to expire, then request a new one.',
+        })
+      return
+    }
     sendRedactedJson(res, 200, { ticket, expiresAt: new Date(expiresAt).toISOString(), ttlMs })
   })
 
@@ -2182,6 +2247,22 @@ export async function createMcpAioApp(
         retryable: true,
         hint: 'Request a fresh one-time ticket with POST /api/events/ticket, then reconnect to GET /api/events?ticket=...',
       })
+      return
+    }
+    const streamOwner = found.ownerKey ?? `tkt_${createHash('sha256').update(rawTicket, 'utf8').digest('hex').slice(0, 24)}`
+    const opened = sseStreamLimiter.tryOpen(streamOwner)
+    if (!opened.ok) {
+      res
+        .status(429)
+        .setHeader('Retry-After', '1')
+        .json({
+          error: localizeServerText('Too many open SSE streams. Close one or try again later.', resolveServerLang(req.query, req.header('accept-language'))),
+          code: 'SSE_STREAM_LIMIT',
+          reason: opened.reason,
+          limit: opened.limit,
+          retryable: true,
+          hint: 'Close an open stream before opening another one.',
+        })
       return
     }
     sseTickets.delete(rawTicket)
@@ -2202,6 +2283,7 @@ export async function createMcpAioApp(
     }, 20_000)
 
     req.on('close', () => {
+      sseStreamLimiter.close(streamOwner)
       activeSseClients = Math.max(0, activeSseClients - 1)
       clearInterval(heartbeat)
       unsubscribe()
@@ -2742,16 +2824,27 @@ export async function createMcpAioApp(
         ttlSeconds,
         source: 'POST /api/mcp/elevate',
       }
-      for (const [k, v] of scopeElevations.entries()) {
-        if (v.expiresAt <= now) scopeElevations.delete(k)
+      const reserved = reserveScopeElevation(
+        scopeElevations,
+        key,
+        entry,
+        stores.config.scopeElevationsMax,
+        now,
+      )
+      if (!reserved.ok) {
+        res
+          .status(429)
+          .setHeader('Retry-After', String(reserved.retryAfterSec))
+          .json({
+            ok: false,
+            code: 'ELEVATION_LIMIT',
+            error: localizeServerText('Too many live write-scope elevations on this server. Try again later.', resolveServerLang(req.query, req.header('accept-language'))),
+            retryAfterSec: reserved.retryAfterSec,
+            limit: stores.config.scopeElevationsMax,
+            hint: 'Wait for an existing elevation to expire, then request a new one.',
+          })
+        return
       }
-      const maxElevations = Math.max(1, stores.config.scopeElevationsMax)
-      while (scopeElevations.size >= maxElevations) {
-        const oldest = scopeElevations.keys().next().value
-        if (!oldest) break
-        scopeElevations.delete(oldest)
-      }
-      scopeElevations.set(key, entry)
       elevationLog.unshift({
         ...entry,
         id: `elev_${randomBytes(5).toString('hex')}`,
@@ -3345,20 +3438,24 @@ export async function createMcpAioApp(
       res.once('close', () => cleanupLegacyInFlight())
       let webRes: globalThis.Response
       if (presentedLegacySession) {
-        if (presentedLegacySession.ownerKey !== ownerKey) {
-          res.status(403).json({
-            jsonrpc: '2.0',
-            error: { code: -32000, message: 'Forbidden: Mcp-Session-Id belongs to another caller.' },
-            id: null,
-          })
-          return
-        }
-        if (presentedLegacySession.profileId !== enforcedProfile.profileId) {
-          res.status(403).json({
+        // R505: a session owned by another caller or bound to another profile
+        // answers exactly like an expired id, so the endpoint cannot be used
+        // to probe which session ids exist.
+        if (
+          presentedLegacySession.ownerKey !== ownerKey ||
+          presentedLegacySession.profileId !== enforcedProfile.profileId
+        ) {
+          res.status(404).json({
             jsonrpc: '2.0',
             error: {
-              code: -32000,
-              message: `Forbidden: this session was initialized with profile "${presentedLegacySession.profileId}".`,
+              code: -32001,
+              message:
+                'Session expired: the server restarted, the session timed out, or it was evicted. Start over with a new initialize request.',
+              data: {
+                code: 'SESSION_EXPIRED',
+                retryable: true,
+                recovery: 'initialize',
+              },
             },
             id: null,
           })
@@ -3407,11 +3504,50 @@ export async function createMcpAioApp(
             }
           }
         }
+        // R507: in-flight requests are capped per caller and globally. Over the
+        // cap the request is refused with 429 IN_FLIGHT_LIMIT; an older
+        // request that belongs to someone else is never evicted or aborted.
+        if (rpcRequestMessages.length > 0) {
+          pruneLegacySessions()
+          let callerInFlight = 0
+          for (const entry of legacyInFlight.values()) {
+            if (entry.ownerKey === ownerKey) callerInFlight += 1
+          }
+          const overCaller = callerInFlight + rpcRequestMessages.length > legacyLimits.maxInFlightPerCaller
+          const overGlobal = legacyInFlight.size + rpcRequestMessages.length > legacyLimits.maxInFlight
+          if (overCaller || overGlobal) {
+            res.setHeader('Retry-After', '1')
+            res.status(429).json({
+              jsonrpc: '2.0',
+              error: {
+                code: -32000,
+                message: overCaller
+                  ? st(requestLang, 'mcp.inFlight.callerLimit')
+                  : st(requestLang, 'mcp.inFlight.serverLimit'),
+                data: overCaller
+                  ? {
+                      code: 'IN_FLIGHT_LIMIT',
+                      limitInFlightPerCaller: legacyLimits.maxInFlightPerCaller,
+                      retryable: true,
+                      recovery: 'wait',
+                    }
+                  : {
+                      code: 'IN_FLIGHT_LIMIT',
+                      limitInFlight: legacyLimits.maxInFlight,
+                      retryable: true,
+                      recovery: 'wait',
+                    },
+              },
+              id: null,
+            })
+            return
+          }
+        }
         const controllers: AbortController[] = []
         for (const message of rpcRequestMessages) {
           const rid = message.id
           if (typeof rid !== 'string' && typeof rid !== 'number') continue
-          controllers.push(trackLegacyInFlight(presentedLegacySession.id, rid, String(message.method)))
+          controllers.push(trackLegacyInFlight(presentedLegacySession.id, ownerKey, rid, String(message.method)))
           responseInFlightKeys.push(legacyInFlightKey(presentedLegacySession.id, rid))
         }
         const cancelSignal =
@@ -3447,13 +3583,61 @@ export async function createMcpAioApp(
         }
       } else if (creatingLegacySession && newLegacySessionId) {
         pruneLegacySessions()
+        // R506: each caller token can hold only maxSessionsPerCaller live
+        // sessions. A caller at the cap gets 429 SESSION_LIMIT, so one caller
+        // cannot fill the table and evict sessions that belong to others.
+        let ownSessionCount = 0
+        let oldestOwnSessionId: string | undefined
+        for (const [sessionId, session] of legacySessions) {
+          if (session.ownerKey !== ownerKey) continue
+          ownSessionCount += 1
+          if (oldestOwnSessionId === undefined) oldestOwnSessionId = sessionId
+        }
+        if (ownSessionCount >= legacyLimits.maxSessionsPerCaller) {
+          res.setHeader('Retry-After', '1')
+          res.status(429).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: st(requestLang, 'mcp.session.callerLimit'),
+              data: {
+                code: 'SESSION_LIMIT',
+                limitSessionsPerCaller: legacyLimits.maxSessionsPerCaller,
+                retryable: true,
+                recovery: 'close_session',
+              },
+            },
+            id: null,
+          })
+          return
+        }
         while (legacySessions.size >= legacyLimits.maxSessions) {
-          const oldest = legacySessions.keys().next().value
-          if (oldest === undefined) break
-          closeLegacySession(oldest)
+          // Prefer the caller's own oldest session; if the table is full of
+          // other callers' sessions, refuse instead of evicting them.
+          if (oldestOwnSessionId !== undefined) {
+            closeLegacySession(oldestOwnSessionId)
+            oldestOwnSessionId = undefined
+            continue
+          }
+          res.setHeader('Retry-After', '1')
+          res.status(429).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: st(requestLang, 'mcp.session.serverLimit'),
+              data: {
+                code: 'SESSION_LIMIT',
+                limitSessions: legacyLimits.maxSessions,
+                retryable: true,
+                recovery: 'wait',
+              },
+            },
+            id: null,
+          })
+          return
         }
         const server = buildServer()
-        const eventView = legacyEventBuffer.view(newLegacySessionId)
+        const eventView = legacyEventBuffer.view(newLegacySessionId, ownerKey)
         const transport = new WebStandardStreamableHTTPServerTransport({
           sessionIdGenerator: () => newLegacySessionId,
           onsessionclosed: (closedId) => closeLegacySession(closedId),
@@ -3761,8 +3945,10 @@ export async function createMcpAioApp(
         legacyTransport: {
           sessions: legacySessions.size,
           maxSessions: legacyLimits.maxSessions,
+          maxSessionsPerCaller: legacyLimits.maxSessionsPerCaller,
           inFlight: legacyInFlight.size,
           maxInFlight: legacyLimits.maxInFlight,
+          maxInFlightPerCaller: legacyLimits.maxInFlightPerCaller,
           ...legacyEventBuffer.stats(),
         },
       },
@@ -7069,6 +7255,1001 @@ export async function createMcpAioApp(
       new Set(handoverList.map((h) => h.sessionId)),
     )
     sendRedactedJson(res, 200, { events, analysis })
+  })
+
+  // R519/R520: catalogue schema sizes for recommendations come from the
+  // committed tools/list snapshot; when it is absent the registry group table
+  // still gives the 397 tool names so never-used still works.
+  let toolSchemaCatalogCache: ToolSchemaInfo[] | null = null
+  function getToolSchemaCatalog(): ToolSchemaInfo[] {
+    if (toolSchemaCatalogCache) return toolSchemaCatalogCache
+    const byTool = new Map<string, ToolSchemaInfo>()
+    try {
+      const snapshot = JSON.parse(
+        readFileSync(join(process.cwd(), 'docs', 'proof-agent-ux', 'tools-snapshot.json'), 'utf8'),
+      ) as { profiles?: { full?: { tools?: Array<{ name?: unknown; inputSchema?: unknown }> } } }
+      const tools = snapshot.profiles?.full?.tools
+      if (Array.isArray(tools)) {
+        for (const item of tools) {
+          const tool = typeof item.name === 'string' ? item.name.trim() : ''
+          if (!tool || byTool.has(tool)) continue
+          const schemaBytes = Buffer.byteLength(JSON.stringify(item.inputSchema ?? {}), 'utf8')
+          byTool.set(tool, { tool, group: toolGroupFor(tool), schemaBytes })
+        }
+      }
+    } catch {
+      // Fall back to the registry group table below.
+    }
+    if (byTool.size === 0) {
+      for (const entry of TOOL_GROUPS) {
+        for (const tool of entry.tools) {
+          if (!byTool.has(tool)) byTool.set(tool, { tool, group: entry.group, schemaBytes: 0 })
+        }
+      }
+    }
+    toolSchemaCatalogCache = [...byTool.values()]
+    return toolSchemaCatalogCache
+  }
+
+  function parseAfterMinutes(raw: unknown): number | undefined {
+    if (typeof raw !== 'string' || raw.trim() === '') return undefined
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed)) return undefined
+    return Math.max(1, Math.min(1440, Math.round(parsed)))
+  }
+
+  function taskAgeMinutes(task: ObservabilityTask, nowMs = Date.now()): number {
+    const created = Date.parse(task.createdAt)
+    if (!Number.isFinite(created)) return 0
+    return Math.max(0, Math.round((nowMs - created) / 60_000))
+  }
+
+  function withTaskAge(task: ObservabilityTask, nowMs = Date.now()): ObservabilityTask & { ageMinutes: number } {
+    return { ...task, ageMinutes: taskAgeMinutes(task, nowMs) }
+  }
+
+  async function evaluateTaskRegressions(
+    access: ReturnType<typeof ownerAccessFor>,
+    tasks: readonly ObservabilityTask[],
+    events: Awaited<ReturnType<typeof stores.traces.read>>,
+    reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
+    nowMs: number,
+  ): Promise<ObservabilityTask[]> {
+    const observed = tasks.filter(
+      (task) => (task.status === 'resolved' || task.status === 'verified') && task.evidence && task.resolvedAt,
+    )
+    if (observed.length === 0) return [...tasks]
+    let changed = false
+    for (const task of observed) {
+      const trend = buildTaskTrend(task, events, reports, { nowMs })
+      const regression = buildTaskRegression(task, trend, nowMs)
+      if (regression) {
+        const result = await stores.observabilityTasks.reopenResolved(task.id, regression, nowMs)
+        if (result.ok) changed = true
+        continue
+      }
+      if (task.status !== 'resolved') continue
+      const verification = buildTaskVerification(task, trend, nowMs)
+      if (!verification) continue
+      const result = await stores.observabilityTasks.verifyResolved(task.id, verification, nowMs)
+      if (result.ok) changed = true
+    }
+    return changed ? await stores.observabilityTasks.list(access) : [...tasks]
+  }
+
+  async function listTasksWithTrends(
+    access: ReturnType<typeof ownerAccessFor>,
+    nowMs: number,
+    supplied?: {
+      events?: Awaited<ReturnType<typeof stores.traces.read>>
+      reports?: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>
+    },
+  ): Promise<{ tasks: ObservabilityTask[]; trendByTask: Map<string, TaskTrend | null> }> {
+    let tasks = await stores.observabilityTasks.list(access)
+    const needsTrend = tasks.some((task) => task.evidence && task.resolvedAt)
+    const trendByTask = new Map<string, TaskTrend | null>()
+    if (!needsTrend) return { tasks, trendByTask }
+    const events = supplied?.events ?? (await stores.traces.read({ limit: 5000, access }))
+    const reports = supplied?.reports ?? (await stores.observabilityFeedback.list(access))
+    tasks = await evaluateTaskRegressions(access, tasks, events, reports, nowMs)
+    for (const task of tasks) {
+      if (!task.evidence || !task.resolvedAt) continue
+      trendByTask.set(task.id, buildTaskTrend(task, events, reports, { nowMs }))
+    }
+    return { tasks, trendByTask }
+  }
+
+  function taskTrendRows(
+    tasks: readonly ObservabilityTask[],
+    trendByTask: Map<string, TaskTrend | null>,
+  ): Array<Record<string, unknown>> {
+    const rows: Array<Record<string, unknown>> = []
+    for (const task of tasks) {
+      const trend = trendByTask.get(task.id)
+      if (!trend) continue
+      rows.push({
+        taskId: task.id,
+        recommendationId: task.recommendationId,
+        kind: task.kind,
+        severity: task.severity,
+        subjectType: task.subjectType,
+        subject: task.subject,
+        group: task.group,
+        status: task.status,
+        regressed: task.regressed,
+        regressionCount: task.regressionCount,
+        regressedFrom: task.regressedFrom,
+        verified: task.verified,
+        verifiedAt: task.verifiedAt,
+        lastVerification: task.lastVerification,
+        evidenceAt: task.evidence?.recordedAt ?? task.resolvedAt,
+        trend,
+      })
+    }
+    return rows
+  }
+
+  function taskRegressionRows(tasks: readonly ObservabilityTask[]): Array<Record<string, unknown>> {
+    const rows: Array<Record<string, unknown>> = []
+    for (const task of tasks) {
+      for (const regression of task.regressions) {
+        rows.push({
+          taskId: task.id,
+          recommendationId: task.recommendationId,
+          kind: task.kind,
+          subject: task.subject,
+          group: task.group,
+          status: task.status,
+          ...regression,
+        })
+      }
+    }
+    return rows
+  }
+
+  function taskSummaryRows(tasks: readonly ObservabilityTask[]): Array<{ status: string; count: number }> {
+    return ['open', 'accepted', 'resolved', 'verified', 'dismissed'].map((status) => ({
+      status,
+      count: tasks.filter((task) => task.status === status).length,
+    }))
+  }
+
+  function taskVerifiedRows(tasks: readonly ObservabilityTask[]): Array<Record<string, unknown>> {
+    const rows: Array<Record<string, unknown>> = []
+    for (const task of tasks) {
+      if (!task.verified && task.status !== 'verified') continue
+      const verification = task.lastVerification
+      rows.push({
+        taskId: task.id,
+        recommendationId: task.recommendationId,
+        kind: task.kind,
+        subjectType: task.subjectType,
+        subject: task.subject,
+        group: task.group,
+        status: task.status,
+        verified: true,
+        verifiedAt: task.verifiedAt ?? verification?.at ?? null,
+        measurementId: verification?.measurementId ?? task.verifyMeasurementId ?? null,
+        link: verification?.link ?? null,
+        windowLabel: verification?.windowLabel ?? '4x',
+        calls: verification?.calls ?? 0,
+        errors: verification?.errors ?? 0,
+        baselineCalls: verification?.baselineCalls ?? 0,
+        baselineErrors: verification?.baselineErrors ?? 0,
+        baselineErrorRate: verification?.baselineErrorRate ?? 0,
+        errorRate: verification?.errorRate ?? 0,
+        reductionPct: verification?.reductionPct ?? null,
+        verification,
+      })
+    }
+    return rows
+  }
+
+  function taskRegressionSummary(tasks: readonly ObservabilityTask[], nowMs: number): Record<string, unknown> {
+    const openTasks = tasks.filter((task) => task.status === 'open' && task.regressed && task.lastRegression)
+    const rows = openTasks.map((task) => {
+      const regression = task.lastRegression!
+      const calls = regression.calls
+      const errors = regression.errors
+      return {
+        taskId: task.id,
+        recommendationId: task.recommendationId,
+        kind: task.kind,
+        subjectType: task.subjectType,
+        subject: task.subject,
+        group: task.group,
+        status: task.status,
+        regressedAt: task.regressedAt ?? regression.at,
+        fromStatus: regression.fromStatus ?? task.regressedFrom ?? 'resolved',
+        reason: 'REGRESSED' as const,
+        windowLabel: regression.windowLabel,
+        windowStatus: regression.windowStatus,
+        calls,
+        errors,
+        errorRate: calls > 0 ? Math.round((errors / calls) * 1000) / 1000 : 0,
+        originalCount: regression.originalCount,
+        patternErrors: regression.patternErrors,
+        patternRecurrence: regression.patternRecurrence,
+        measurementId: regression.measurementId,
+        link: regression.link,
+        verifiedBefore: (regression.fromStatus ?? task.regressedFrom) === 'verified',
+      }
+    })
+    const oldest = [...rows].sort((a, b) => {
+      const aMs = Date.parse(a.regressedAt)
+      const bMs = Date.parse(b.regressedAt)
+      return (Number.isFinite(aMs) ? aMs : 0) - (Number.isFinite(bMs) ? bMs : 0) || a.taskId.localeCompare(b.taskId)
+    })[0] ?? null
+    const worst = [...rows].sort((a, b) =>
+      b.errorRate - a.errorRate ||
+      b.errors - a.errors ||
+      Number(b.patternRecurrence) - Number(a.patternRecurrence) ||
+      b.calls - a.calls ||
+      a.taskId.localeCompare(b.taskId),
+    )[0] ?? null
+    const fromVerified = rows.filter((row) => row.verifiedBefore).length
+    return {
+      open: rows.length,
+      verified: fromVerified,
+      fromVerified,
+      fromResolved: rows.length - fromVerified,
+      verifiedTasks: tasks.filter((task) => task.verified).length,
+      oldest,
+      worst,
+      generatedAt: new Date(nowMs).toISOString(),
+    }
+  }
+
+  function collectObservabilityRows(
+    events: Awaited<ReturnType<typeof stores.traces.read>>,
+    options: {
+      windowMinutes?: number
+      afterMinutes?: number
+      name?: string | null
+      group?: string | null
+      sort?: string | null
+      order?: string | null
+    },
+  ): { report: ReturnType<typeof buildToolObservability>; rows: ToolObservabilityRow[] } {
+    const rows: ToolObservabilityRow[] = []
+    let report: ReturnType<typeof buildToolObservability> | null = null
+    let offset = 0
+    for (let page = 0; page < 50; page += 1) {
+      const current = buildToolObservability(events, { ...options, limit: 100, offset })
+      if (!report) report = current
+      rows.push(...current.tools)
+      if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      offset = current.paging.nextOffset
+    }
+    return {
+      report: report ?? buildToolObservability(events, { ...options, limit: 100, offset: 0 }),
+      rows,
+    }
+  }
+
+  function collectRecommendationsForExport(
+    events: Awaited<ReturnType<typeof stores.traces.read>>,
+    reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
+    options: {
+      nowMs?: number
+      windowMinutes?: number
+      afterMinutes?: number
+      name?: string | null
+      group?: string | null
+      tasks?: readonly ObservabilityTask[]
+    },
+  ): ReturnType<typeof buildToolRecommendations>['recommendations'] {
+    const catalog = getToolSchemaCatalog()
+    const all: ReturnType<typeof buildToolRecommendations>['recommendations'] = []
+    let offset = 0
+    for (let page = 0; page < 50; page += 1) {
+      const current = buildToolRecommendations(events, catalog, {
+        ...options,
+        limit: 100,
+        offset,
+        reports,
+      })
+      all.push(...current.recommendations)
+      if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      offset = current.paging.nextOffset
+    }
+    return all
+  }
+
+  function findRecommendationById(
+    id: string,
+    events: Awaited<ReturnType<typeof stores.traces.read>>,
+    reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
+    options: {
+      windowMinutes?: number
+      afterMinutes?: number
+      nowMs?: number
+      tasks?: readonly ObservabilityTask[]
+    } = {},
+  ): ReturnType<typeof buildToolRecommendations>['recommendations'][number] | null {
+    const catalog = getToolSchemaCatalog()
+    let offset = 0
+    for (let page = 0; page < 50; page += 1) {
+      const current = buildToolRecommendations(events, catalog, {
+        ...options,
+        limit: 100,
+        offset,
+        reports,
+      })
+      const found = current.recommendations.find((recommendation) => recommendation.id === id)
+      if (found) return found
+      if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      offset = current.paging.nextOffset
+    }
+    return null
+  }
+
+  function buildEffectsExport(
+    recommendations: ReturnType<typeof buildToolRecommendations>['recommendations'],
+    feedbackInsights: ReturnType<typeof buildFeedbackReadModel> | null,
+    toolRows: readonly ToolObservabilityRow[],
+    windowMinutes: number,
+    afterMinutes: number,
+  ): {
+    window: { windowMinutes: number; afterMinutes: number }
+    summary: { total: number; byStatus: Record<string, number> }
+    recommendations: Array<Record<string, unknown>>
+    patterns: Array<Record<string, unknown>>
+    tools: Array<Record<string, unknown>>
+    csv: ToolObservabilityCsvEffectRow[]
+  } {
+    const byStatus: Record<string, number> = Object.fromEntries(EFFECT_STATUSES.map((status) => [status, 0]))
+    const csv: ToolObservabilityCsvEffectRow[] = []
+    const recommendationRows: Array<Record<string, unknown>> = []
+    const patternRows: Array<Record<string, unknown>> = []
+    const toolEffectRows: Array<Record<string, unknown>> = []
+    for (const recommendation of recommendations) {
+      byStatus[recommendation.effect.status] = (byStatus[recommendation.effect.status] ?? 0) + 1
+      recommendationRows.push({
+        id: recommendation.id,
+        kind: recommendation.kind,
+        severity: recommendation.severity,
+        subjectType: recommendation.subjectType,
+        subject: recommendation.subject,
+        group: recommendation.group,
+        status: recommendation.effect.status,
+        baselineAt: recommendation.effect.baselineAt,
+        before: recommendation.effect.before,
+        after: recommendation.effect.after,
+        effect: recommendation.effect,
+      })
+      csv.push({
+        id: recommendation.id,
+        scope: 'recommendation',
+        kind: recommendation.kind,
+        subject: recommendation.subject,
+        status: recommendation.effect.status,
+        baselineAt: recommendation.effect.baselineAt,
+        windowMinutes: recommendation.effect.windowMinutes,
+        afterMinutes: recommendation.effect.afterMinutes,
+        beforeCalls: recommendation.effect.before.calls,
+        beforeErrors: recommendation.effect.before.errors,
+        beforeErrorRate: recommendation.effect.before.errorRate,
+        beforeP95Ms: recommendation.effect.before.p95Ms,
+        afterCalls: recommendation.effect.after.calls,
+        afterErrors: recommendation.effect.after.errors,
+        afterErrorRate: recommendation.effect.after.errorRate,
+        afterP95Ms: recommendation.effect.after.p95Ms,
+      })
+    }
+    for (const pattern of feedbackInsights?.errorPatterns ?? []) {
+      byStatus[pattern.effect.status] = (byStatus[pattern.effect.status] ?? 0) + 1
+      patternRows.push({
+        tool: pattern.tool,
+        message: pattern.message,
+        count: pattern.count,
+        status: pattern.effect.status,
+        baselineAt: pattern.effect.baselineAt,
+        before: pattern.effect.before,
+        after: pattern.effect.after,
+        effect: pattern.effect,
+      })
+      csv.push({
+        id: `feedback_error_pattern:${pattern.tool}:${pattern.message}`.slice(0, 180),
+        scope: 'pattern',
+        kind: 'feedback_error_pattern',
+        subject: pattern.tool,
+        status: pattern.effect.status,
+        baselineAt: pattern.effect.baselineAt,
+        windowMinutes: pattern.effect.windowMinutes,
+        afterMinutes: pattern.effect.afterMinutes,
+        beforeCalls: pattern.effect.before.calls,
+        beforeErrors: pattern.effect.before.errors,
+        beforeErrorRate: pattern.effect.before.errorRate,
+        beforeP95Ms: pattern.effect.before.p95Ms,
+        afterCalls: pattern.effect.after.calls,
+        afterErrors: pattern.effect.after.errors,
+        afterErrorRate: pattern.effect.after.errorRate,
+        afterP95Ms: pattern.effect.after.p95Ms,
+      })
+    }
+    for (const row of toolRows) {
+      byStatus[row.effect.status] = (byStatus[row.effect.status] ?? 0) + 1
+      toolEffectRows.push({
+        tool: row.tool,
+        group: row.group,
+        status: row.effect.status,
+        baselineAt: row.effect.baselineAt,
+        before: row.effect.before,
+        after: row.effect.after,
+        effect: row.effect,
+      })
+      csv.push({
+        id: `tool:${row.tool}`,
+        scope: 'tool',
+        kind: 'tool',
+        subject: row.tool,
+        status: row.effect.status,
+        baselineAt: row.effect.baselineAt,
+        windowMinutes: row.effect.windowMinutes,
+        afterMinutes: row.effect.afterMinutes,
+        beforeCalls: row.effect.before.calls,
+        beforeErrors: row.effect.before.errors,
+        beforeErrorRate: row.effect.before.errorRate,
+        beforeP95Ms: row.effect.before.p95Ms,
+        afterCalls: row.effect.after.calls,
+        afterErrors: row.effect.after.errors,
+        afterErrorRate: row.effect.after.errorRate,
+        afterP95Ms: row.effect.after.p95Ms,
+      })
+    }
+    return {
+      window: { windowMinutes, afterMinutes },
+      summary: { total: recommendations.length + (feedbackInsights?.errorPatterns.length ?? 0) + toolRows.length, byStatus },
+      recommendations: recommendationRows,
+      patterns: patternRows,
+      tools: toolEffectRows,
+      csv,
+    }
+  }
+
+  // R519: tool behaviour read model and per-tool anomaly alerts. Reads the
+  // existing owner-scoped trace events; no new store, no new notification
+  // channel. Operator sees all, a token sees only its own calls. R520 adds the
+  // owner-scoped feedback source quality from the separate feedback store.
+  app.get('/api/observability/tools', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
+      const report = buildToolObservability(events, {
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes,
+        name: typeof req.query.name === 'string' ? req.query.name : null,
+        group: typeof req.query.group === 'string' ? req.query.group : null,
+        sort: typeof req.query.sort === 'string' ? req.query.sort : null,
+        order: typeof req.query.order === 'string' ? req.query.order : null,
+        limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+        offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+      })
+      const reports = await stores.observabilityFeedback.list(access)
+      const nowMs = Date.parse(report.generatedAt)
+      const feedback = buildFeedbackReadModel(reports, events, {
+        nowMs,
+        windowMinutes: report.window.minutes,
+        afterMinutes,
+      })
+      const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...report,
+        feedback,
+        taskTrends: taskTrendRows(accessibleTasks, trendByTask),
+        regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R520/R521: data-driven recommendations per tool and per group. Built from
+  // the R519 read model, the committed tool schema snapshot and feedback.
+  app.get('/api/observability/recommendations', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const reports = await stores.observabilityFeedback.list(access)
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
+      const nowMs = Date.now()
+      const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
+      const report = buildToolRecommendations(events, getToolSchemaCatalog(), {
+        nowMs,
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes,
+        name: typeof req.query.name === 'string' ? req.query.name : null,
+        group: typeof req.query.group === 'string' ? req.query.group : null,
+        kind: typeof req.query.kind === 'string' ? req.query.kind : null,
+        limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+        offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+        reports,
+        tasks: accessibleTasks,
+      })
+      const feedback = buildFeedbackReadModel(reports, events, {
+        nowMs,
+        windowMinutes: report.window.minutes,
+        afterMinutes,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...report,
+        feedback,
+        taskTrends: taskTrendRows(accessibleTasks, trendByTask),
+        regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R520/R521: owner-scoped feedback summary, aggregated insights and the list
+  // of saved reports with source, windowMinutes, result, tool, limit and offset.
+  app.get('/api/observability/feedback', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const resultRaw = typeof req.query.result === 'string' ? req.query.result.trim().toLowerCase() : ''
+      if (resultRaw && resultRaw !== 'ok' && resultRaw !== 'error') {
+        sendRedactedJson(res, 400, { ok: false, code: 'FEEDBACK_FILTER_INVALID', error: 'FEEDBACK_FILTER_INVALID' })
+        return
+      }
+      const nowMs = Date.now()
+      const sourceRaw = typeof req.query.source === 'string' ? req.query.source.trim() : ''
+      let windowMinutes: number | null = null
+      if (typeof req.query.windowMinutes === 'string' && req.query.windowMinutes.trim() !== '') {
+        const parsed = Number(req.query.windowMinutes)
+        if (Number.isFinite(parsed)) windowMinutes = Math.max(1, Math.min(1440, Math.round(parsed)))
+      }
+      const allReports = await stores.observabilityFeedback.list(access)
+      const scopedReports = sourceRaw
+        ? allReports.filter((report) => report.source.toLowerCase() === sourceRaw.toLowerCase())
+        : allReports
+      const events = await stores.traces.read({ limit: 5000, access })
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
+      const feedback = buildFeedbackReadModel(scopedReports, events, { nowMs, windowMinutes, afterMinutes })
+      const list = listFeedbackReports(allReports, {
+        nowMs,
+        source: sourceRaw || null,
+        windowMinutes,
+        result: resultRaw || null,
+        tool: typeof req.query.tool === 'string' ? req.query.tool : null,
+        limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+        offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...feedback,
+        filters: list.filters,
+        paging: list.paging,
+        reports: list.reports,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R520: accept an external observability report (for example from osiris).
+  // Same scope and ownership as /api/traces; bounded size and strict validation.
+  app.post('/api/observability/feedback', requireScope('traces:read'), async (req, res) => {
+    try {
+      const declared = Number.parseInt(String(req.headers['content-length'] ?? ''), 10)
+      if (Number.isFinite(declared) && declared > FEEDBACK_MAX_REPORT_BYTES) {
+        sendRedactedJson(res, 413, {
+          ok: false,
+          code: 'FEEDBACK_TOO_LARGE',
+          error: `Report is ${declared} bytes; limit is ${FEEDBACK_MAX_REPORT_BYTES}.`,
+          limitBytes: FEEDBACK_MAX_REPORT_BYTES,
+        })
+        return
+      }
+      const validation = validateFeedbackReport(req.body)
+      if (!validation.ok) {
+        sendRedactedJson(res, validation.status, { ok: false, code: validation.code, error: validation.message })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const ownerTokenId = access.operator ? null : (access.ownerId ?? null)
+      const saved = await stores.observabilityFeedback.submit(validation.report, ownerTokenId)
+      const reports = await stores.observabilityFeedback.list(access)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const feedback = buildFeedbackReadModel(reports, events, { nowMs: Date.now(), windowMinutes: 60 })
+      sendRedactedJson(res, 201, {
+        ok: true,
+        format: TOOL_LEARNING_FEEDBACK_FORMAT,
+        accepted: true,
+        report: { id: saved.id, source: saved.source, receivedAt: saved.receivedAt, calls: saved.calls.length },
+        feedback,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R522: recommendation tasks with implementation evidence. Accepting a
+  // recommendation creates an owner-scoped task. Resolving it requires a
+  // non-empty commit, SHA or description. A token only sees its own tasks;
+  // an operator sees every task.
+  app.get('/api/observability/tasks', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : ''
+      const statusFilter = ['open', 'accepted', 'resolved', 'verified', 'dismissed'].includes(rawStatus) ? rawStatus : null
+      const rawRegressed = typeof req.query.regressed === 'string' ? req.query.regressed.trim().toLowerCase() : ''
+      let regressedFilter: boolean | null = null
+      if (rawRegressed === '1' || rawRegressed === 'true') regressedFilter = true
+      else if (rawRegressed === '0' || rawRegressed === 'false') regressedFilter = false
+      const rawVerified = typeof req.query.verified === 'string' ? req.query.verified.trim().toLowerCase() : ''
+      let verifiedFilter: boolean | null = null
+      if (rawVerified === '1' || rawVerified === 'true') verifiedFilter = true
+      else if (rawVerified === '0' || rawVerified === 'false') verifiedFilter = false
+      if ((rawStatus && !statusFilter) || (rawRegressed && regressedFilter === null) || (rawVerified && verifiedFilter === null)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'TASK_FILTER_INVALID', error: 'TASK_FILTER_INVALID' })
+        return
+      }
+      const { tasks: allTasks, trendByTask } = await listTasksWithTrends(access, nowMs)
+      const filtered = allTasks.filter((task) => {
+        if (statusFilter && task.status !== statusFilter) return false
+        if (regressedFilter !== null && task.regressed !== regressedFilter) return false
+        if (verifiedFilter !== null && task.verified !== verifiedFilter) return false
+        return true
+      })
+      const parsedLimit = Number.parseInt(String(req.query.limit ?? '25'), 10)
+      const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
+      const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25
+      const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
+      const paged = filtered.slice(offset, offset + limit)
+      const nextOffset = offset + paged.length < filtered.length ? offset + paged.length : null
+      const byStatus = Object.fromEntries(['open', 'accepted', 'resolved', 'verified', 'dismissed'].map((status) => [status, 0])) as Record<string, number>
+      for (const task of allTasks) byStatus[task.status] = (byStatus[task.status] ?? 0) + 1
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date(nowMs).toISOString(),
+        filters: { status: statusFilter, regressed: regressedFilter, verified: verifiedFilter },
+        paging: {
+          limit,
+          offset,
+          total: filtered.length,
+          returned: paged.length,
+          hasMore: nextOffset !== null,
+          nextOffset,
+        },
+        summary: {
+          total: allTasks.length,
+          ...byStatus,
+          regressed: allTasks.filter((task) => task.regressed).length,
+          verifiedTasks: allTasks.filter((task) => task.verified).length,
+        },
+        regressionSummary: taskRegressionSummary(allTasks, nowMs),
+        tasks: paged.map((task) => ({
+          ...withTaskAge(task, nowMs),
+          trend: trendByTask.get(task.id) ?? null,
+        })),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R523: link target for an automatic regression measurement. It returns the
+  // task, its full post-evidence trend and the requested window measurement.
+  app.get('/api/observability/tasks/:id/trend', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const id = String(req.params.id ?? '')
+      const { tasks, trendByTask } = await listTasksWithTrends(access, nowMs)
+      const task = tasks.find((entry) => entry.id === id)
+      if (!task) {
+        sendRedactedJson(res, 404, { ok: false, code: 'TASK_NOT_FOUND', error: 'TASK_NOT_FOUND' })
+        return
+      }
+      const trend = trendByTask.get(task.id) ?? null
+      const requestedMeasurement = typeof req.query.measurement === 'string' ? req.query.measurement : null
+      const windows = trend?.windows ?? []
+      const measurementWindow = requestedMeasurement
+        ? (windows.find((window) => window.measurementId === requestedMeasurement) ?? null)
+        : (trend?.regressionWindow ?? windows.find((window) => window.measurementId === trend?.latestMeasurementId) ?? null)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        taskId: task.id,
+        measurementId: measurementWindow?.measurementId ?? requestedMeasurement,
+        measurement: measurementWindow,
+        trend,
+        task: { ...withTaskAge(task, nowMs), trend },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/recommendations/:id/accept', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const id = String(req.params.id ?? '')
+      const events = await stores.traces.read({ limit: 5000, access })
+      const reports = await stores.observabilityFeedback.list(access)
+      const nowMs = Date.now()
+      const { tasks } = await listTasksWithTrends(access, nowMs, { events, reports })
+      const recommendation = findRecommendationById(id, events, reports, {
+        nowMs,
+        tasks,
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes: parseAfterMinutes(req.query.afterMinutes),
+      })
+      if (!recommendation) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RECOMMENDATION_NOT_FOUND', error: 'RECOMMENDATION_NOT_FOUND' })
+        return
+      }
+      const ownerTokenId = access.operator ? null : (access.ownerId ?? null)
+      const task = await stores.observabilityTasks.accept(
+        {
+          recommendationId: recommendation.id,
+          kind: recommendation.kind,
+          severity: recommendation.severity,
+          subjectType: recommendation.subjectType,
+          subject: recommendation.subject,
+          group: recommendation.group,
+          reason: recommendation.reason,
+          numbers: recommendation.numbers,
+          action: recommendation.action,
+          windowMinutes: recommendation.effect.windowMinutes,
+          afterMinutes: recommendation.effect.afterMinutes,
+        },
+        ownerTokenId,
+      )
+      sendRedactedJson(res, 201, { ok: true, task: withTaskAge(task), recommendation })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/recommendations/:id/resolve', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const id = String(req.params.id ?? '')
+      const validation = validateTaskEvidence(req.body)
+      if (!validation.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validation.code, error: validation.message })
+        return
+      }
+      const result = await stores.observabilityTasks.resolve(id, access, validation.evidence)
+      if (!result.ok) {
+        const status = result.code === 'TASK_NOT_FOUND' ? 404 : 409
+        sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, task: withTaskAge(result.task) })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/recommendations/:id/dismiss', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const id = String(req.params.id ?? '')
+      const events = await stores.traces.read({ limit: 5000, access })
+      const reports = await stores.observabilityFeedback.list(access)
+      const nowMs = Date.now()
+      const { tasks } = await listTasksWithTrends(access, nowMs, { events, reports })
+      const recommendation = findRecommendationById(id, events, reports, {
+        nowMs,
+        tasks,
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes: parseAfterMinutes(req.query.afterMinutes),
+      })
+      if (!recommendation) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RECOMMENDATION_NOT_FOUND', error: 'RECOMMENDATION_NOT_FOUND' })
+        return
+      }
+      const result = await stores.observabilityTasks.dismiss(
+        {
+          recommendationId: recommendation.id,
+          kind: recommendation.kind,
+          severity: recommendation.severity,
+          subjectType: recommendation.subjectType,
+          subject: recommendation.subject,
+          group: recommendation.group,
+          reason: recommendation.reason,
+          numbers: recommendation.numbers,
+          action: recommendation.action,
+        },
+        access,
+      )
+      if (!result.ok) {
+        const status = result.code === 'TASK_NOT_FOUND' ? 404 : 409
+        sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, task: withTaskAge(result.task) })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R520: export the R519 read model as JSON or CSV with the same filters and
+  // owner scope. Default export window is the full filtered set (limit 500,
+  // max 5000); R519 paging stays 1-100.
+  app.get('/api/observability/export', requireScope('traces:read'), async (req, res) => {
+    try {
+      const formatRaw = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (formatRaw !== 'json' && formatRaw !== 'csv') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_EXPORT_FORMAT', error: 'INVALID_EXPORT_FORMAT' })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
+      const { report, rows } = collectObservabilityRows(events, {
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes,
+        name: typeof req.query.name === 'string' ? req.query.name : null,
+        group: typeof req.query.group === 'string' ? req.query.group : null,
+        sort: typeof req.query.sort === 'string' ? req.query.sort : null,
+        order: typeof req.query.order === 'string' ? req.query.order : null,
+      })
+      const parsedLimit = Number.parseInt(String(req.query.limit ?? '500'), 10)
+      const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
+      const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(5000, parsedLimit)) : 500
+      const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
+      const total = rows.length
+      const paged = rows.slice(offset, offset + limit)
+      const nextOffset = offset + paged.length < total ? offset + paged.length : null
+      const exported = {
+        ...report,
+        tools: paged,
+        paging: {
+          limit,
+          offset,
+          total,
+          returned: paged.length,
+          hasMore: nextOffset !== null,
+          nextOffset,
+        },
+      }
+      const feedbackRequested = req.query.feedback === '1' || req.query.feedback === 'true'
+      const tasksRequested = req.query.tasks === '1' || req.query.tasks === 'true'
+      const exportNowMs = Date.parse(exported.generatedAt)
+      const exportsEnabled = feedbackRequested || tasksRequested
+      const reports = exportsEnabled ? await stores.observabilityFeedback.list(access) : []
+      const feedbackDetails = exportsEnabled
+        ? buildFeedbackReadModel(reports, events, {
+            nowMs: exportNowMs,
+            windowMinutes: exported.window.minutes,
+            afterMinutes,
+          })
+        : null
+      const feedback = feedbackRequested ? feedbackDetails : null
+      const tasksWithTrends = exportsEnabled
+        ? await listTasksWithTrends(access, exportNowMs, { events, reports })
+        : { tasks: [] as ObservabilityTask[], trendByTask: new Map<string, TaskTrend | null>() }
+      const allTasks = tasksWithTrends.tasks
+      const allRecommendations = exportsEnabled
+        ? collectRecommendationsForExport(events, reports, {
+            nowMs: exportNowMs,
+            windowMinutes: exported.window.minutes,
+            afterMinutes,
+            name: typeof req.query.name === 'string' ? req.query.name : null,
+            group: typeof req.query.group === 'string' ? req.query.group : null,
+            tasks: allTasks,
+          })
+        : []
+      const effects = exportsEnabled
+        ? buildEffectsExport(allRecommendations, feedbackDetails, paged, exported.window.minutes, exported.effectWindow.afterMinutes)
+        : null
+      const taskSummary = taskSummaryRows(allTasks)
+      const regressions = tasksRequested ? taskRegressionRows(allTasks) : []
+      const verifiedRows = tasksRequested ? taskVerifiedRows(allTasks) : []
+      const regressionSummary = taskRegressionSummary(allTasks, exportNowMs)
+      if (formatRaw === 'csv') {
+        const csvExtras: ToolObservabilityCsvFeedback = {}
+        if (feedback) {
+          csvExtras.sources = feedback.sources
+          csvExtras.topErrorTools = feedback.topErrorTools
+          csvExtras.topErrorMessages = feedback.topErrorMessages
+          csvExtras.feedbackOnlyErrorTools = feedback.feedbackOnlyErrorTools
+        }
+        if (effects) csvExtras.effects = effects.csv
+        if (tasksRequested) {
+          csvExtras.taskSummary = taskSummary
+          csvExtras.tasks = allTasks.map((task) => ({
+            id: task.id,
+            recommendationId: task.recommendationId,
+            kind: task.kind,
+            subject: task.subject,
+            status: task.status,
+            createdAt: task.createdAt,
+            updatedAt: task.updatedAt,
+            ageMinutes: taskAgeMinutes(task, exportNowMs),
+            evidenceCommit: task.evidence?.commit ?? '',
+            evidenceSha: task.evidence?.sha ?? '',
+            evidenceDescription: task.evidence?.description ?? '',
+            verified: task.verified,
+          }))
+          csvExtras.regressions = regressions.map((row) => ({
+            taskId: String(row.taskId ?? ''),
+            recommendationId: String(row.recommendationId ?? ''),
+            subject: String(row.subject ?? ''),
+            reason: String(row.reason ?? 'REGRESSED'),
+            at: String(row.at ?? ''),
+            actor: String(row.actor ?? ''),
+            measurementId: String(row.measurementId ?? ''),
+            windowLabel: String(row.windowLabel ?? ''),
+            windowStatus: String(row.windowStatus ?? ''),
+            calls: typeof row.calls === 'number' ? row.calls : 0,
+            errors: typeof row.errors === 'number' ? row.errors : 0,
+            patternErrors: typeof row.patternErrors === 'number' ? row.patternErrors : '',
+            patternRecurrence: row.patternRecurrence === true,
+            link: String(row.link ?? ''),
+            detail: String(row.detail ?? ''),
+            fromStatus: String(row.fromStatus ?? ''),
+          }))
+          const summary = regressionSummary as Record<string, any>
+          const oldest = summary.oldest as Record<string, any> | null
+          const worst = summary.worst as Record<string, any> | null
+          csvExtras.regressionSummary = {
+            open: typeof summary.open === 'number' ? summary.open : 0,
+            verified: typeof summary.verified === 'number' ? summary.verified : 0,
+            fromResolved: typeof summary.fromResolved === 'number' ? summary.fromResolved : 0,
+            oldestTaskId: String(oldest?.taskId ?? ''),
+            oldestSubject: String(oldest?.subject ?? ''),
+            oldestAt: String(oldest?.regressedAt ?? ''),
+            worstTaskId: String(worst?.taskId ?? ''),
+            worstSubject: String(worst?.subject ?? ''),
+            worstErrorRate: typeof worst?.errorRate === 'number' ? worst.errorRate : 0,
+            worstErrors: typeof worst?.errors === 'number' ? worst.errors : 0,
+            worstCalls: typeof worst?.calls === 'number' ? worst.calls : 0,
+          }
+          csvExtras.verified = verifiedRows.map((row) => ({
+            taskId: String(row.taskId ?? ''),
+            recommendationId: String(row.recommendationId ?? ''),
+            subject: String(row.subject ?? ''),
+            kind: String(row.kind ?? ''),
+            verifiedAt: String(row.verifiedAt ?? ''),
+            measurementId: String(row.measurementId ?? ''),
+            link: String(row.link ?? ''),
+            windowLabel: String(row.windowLabel ?? '4x'),
+            calls: typeof row.calls === 'number' ? row.calls : 0,
+            errors: typeof row.errors === 'number' ? row.errors : 0,
+            baselineCalls: typeof row.baselineCalls === 'number' ? row.baselineCalls : 0,
+            baselineErrors: typeof row.baselineErrors === 'number' ? row.baselineErrors : 0,
+            reductionPct: typeof row.reductionPct === 'number' ? row.reductionPct : 0,
+          }))
+        }
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store')
+          .setHeader('Content-Disposition', 'attachment; filename="tool-observability.csv"')
+          .send(buildToolObservabilityCsv(exported, Object.keys(csvExtras).length > 0 ? csvExtras : undefined))
+        return
+      }
+      const payload: Record<string, unknown> = {
+        ok: true,
+        exportFormat: 'json',
+        ...exported,
+        feedback: feedback ?? buildFeedbackSummary(reports, exportNowMs),
+      }
+      if (effects) payload.effects = { window: effects.window, summary: effects.summary, recommendations: effects.recommendations, patterns: effects.patterns, tools: effects.tools }
+      if (tasksRequested) {
+        payload.tasks = allTasks.map((task) => ({
+          ...withTaskAge(task, exportNowMs),
+          trend: tasksWithTrends.trendByTask.get(task.id) ?? null,
+        }))
+        payload.taskSummary = taskSummary
+        payload.regressions = regressions
+        payload.taskTrends = taskTrendRows(allTasks, tasksWithTrends.trendByTask)
+        payload.verified = verifiedRows
+        payload.verifiedCount = verifiedRows.length
+        payload.regressionSummary = regressionSummary
+      }
+      sendRedactedJson(res, 200, payload)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
   })
 
   // R210: admin-only per-token period budget rows for the costs panel and the
@@ -10525,11 +11706,41 @@ export async function createMcpAioApp(
         },
         extraSecrets,
       })
-      const finalText =
+      const rawFinalText =
         (post.result.content ?? [])
           .filter((c) => c.type === 'text' && typeof c.text === 'string')
           .map((c) => c.text!)
           .join('\n') || outcome.text
+      const guard = await outputGuardrailStore.inspectAndRecord({
+        text: rawFinalText,
+        sourceName: `bridge:${outcome.serverName}:${outcome.toolName}`,
+        extraSecrets,
+      })
+      if (guard.blocked) {
+        await bridgePolicyStore.recordOutcome(req.params.id!, false, 'output_guardrail_blocked')
+        stores.traces.record({
+          sessionId,
+          agent: caller.label,
+          tokenId: caller.tokenId ?? null,
+          kind: 'tool',
+          tool: `bridge:${outcome.serverName}:${outcome.toolName}`,
+          status: 'error',
+          durationMs,
+          args: JSON.stringify(decision.sanitizedArgs).slice(0, 500),
+          error: guard.reason.slice(0, 400),
+        })
+        await stores.traces.waitForPending()
+        sendRedactedJson(res, 422, {
+          ok: false,
+          code: 'output_guardrail_blocked',
+          error: guard.reason,
+          findings: guard.findings,
+          highCount: guard.highCount,
+          mediumCount: guard.mediumCount,
+        })
+        return
+      }
+      const finalText = guard.text
       await bridgePolicyStore.recordOutcome(
         req.params.id!,
         !outcome.isError,
@@ -10559,6 +11770,14 @@ export async function createMcpAioApp(
           traceId: traceEvent.id,
           durationMs,
           strippedEgressFields: decision.blockedFields,
+          guardrail: {
+            action: guard.action,
+            modified: guard.modified,
+            findingsCount: guard.findings.length,
+            highCount: guard.highCount,
+            mediumCount: guard.mediumCount,
+            dlpRedactions: guard.dlpRedactions,
+          },
         },
       })
     } catch (error) {
@@ -18010,6 +19229,86 @@ export async function createMcpAioApp(
             dryRun: true,
           })
     sendRedactedJson(res, 200, { ok: true, decision })
+  })
+
+  const outputGuardrailStore = new OutputGuardrailStore(stores.config.home)
+
+  app.get('/api/operator/output-guardrail', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    sendRedactedJson(res, 200, { ok: true, ...(await outputGuardrailStore.snapshot()) })
+  })
+
+  app.put('/api/operator/output-guardrail', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      mode: z.enum(['observe', 'sanitize', 'block']).optional(),
+      blockOnSeverity: z.enum(['high', 'medium']).optional(),
+      redactSecrets: z.boolean().optional(),
+      redactPii: z.boolean().optional(),
+      neutralizeBeacons: z.boolean().optional(),
+      neutralizeInjections: z.boolean().optional(),
+      maxScanChars: z.number().int().min(1000).max(1_000_000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-output-guardrail-policy' })
+      return
+    }
+    const policy = await outputGuardrailStore.updatePolicy(parsed.data)
+    sendRedactedJson(res, 200, { ok: true, policy })
+  })
+
+  app.post('/api/operator/output-guardrail/inspect', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      text: z.string().max(250_000),
+      sourceName: z.string().max(160).optional(),
+      mode: z.enum(['observe', 'sanitize', 'block']).optional(),
+      blockOnSeverity: z.enum(['high', 'medium']).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-output-guardrail-inspect-request' })
+      return
+    }
+    const basePolicy = await outputGuardrailStore.getPolicy()
+    const policy = {
+      ...basePolicy,
+      ...(parsed.data.mode ? { mode: parsed.data.mode } : {}),
+      ...(parsed.data.blockOnSeverity ? { blockOnSeverity: parsed.data.blockOnSeverity } : {}),
+    }
+    const extraSecrets = await stores.secrets.rawValues().catch(() => [])
+    const result = inspectToolOutput({
+      text: parsed.data.text,
+      sourceName: parsed.data.sourceName?.trim() || 'operator-inspect',
+      policy,
+      extraSecrets,
+    })
+    sendRedactedJson(res, 200, { ok: true, result })
+  })
+
+  app.get('/api/operator/anomalies', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const numParam = (raw: unknown, fallback: number, min: number, max: number): number => {
+      if (typeof raw !== 'string' || !raw.trim()) return fallback
+      const n = Number(raw)
+      if (!Number.isFinite(n)) return fallback
+      return Math.max(min, Math.min(max, Math.round(n)))
+    }
+    const recentMinutes = numParam(req.query.recentMinutes, 15, 1, 1440)
+    const baselineMinutes = numParam(req.query.baselineMinutes, 105, 5, 10080)
+    const limit = numParam(req.query.limit, 2000, 50, 5000)
+    const tokenId = typeof req.query.tokenId === 'string' && req.query.tokenId.trim() ? req.query.tokenId.trim() : null
+    const tool = typeof req.query.tool === 'string' && req.query.tool.trim() ? req.query.tool.trim() : null
+    const events = await stores.traces.read({ limit })
+    const report = analyzeTraceAnomalies(events, {
+      recentWindowMs: recentMinutes * 60_000,
+      baselineWindowMs: baselineMinutes * 60_000,
+      tokenId,
+      tool,
+    })
+    sendRedactedJson(res, 200, { ok: true, report })
   })
 
   app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), async (req, res) => {

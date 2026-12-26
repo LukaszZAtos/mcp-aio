@@ -1,0 +1,105 @@
+# Tool behaviour audit and per-tool alerts (R519)
+
+The console exposes one read model for how each tool behaves, built from the
+trace events it already stores (`TraceStore`). It adds no store, no new metric
+pipeline and no new notification channel.
+
+## Endpoint
+
+`GET /api/observability/tools`
+
+- **Auth:** requires a token with the `traces:read` scope (or `admin`). No
+  token -> 401 `AUTH_TOKEN_MISSING`; wrong scope -> 403 `AUTH_SCOPE_REQUIRED`.
+- **Ownership:** same view as `/api/traces`. An operator (`admin` role) sees all
+  calls including legacy rows with no token; a token sees only events whose
+  `tokenId` matches its own token.
+- **Data source:** `stores.traces.read({ limit: 5000, access })` as of the
+  request. No in-memory cache or new file.
+- **Window:** default last 60 minutes compared with the previous 60 minutes.
+  `windowMinutes` accepts 1–1440.
+
+### Query parameters
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `windowMinutes` | `60` | Recent window length; the previous window has the same length. |
+| `afterMinutes` | `60` | R522 effect comparison window after the first detection, 1–1440; echoed in `effectWindow`. |
+| `name` | none | Case-insensitive tool name substring filter. |
+| `group` | none | Exact tool group from `TOOL_GROUPS`. Tools outside the group table use `other`. |
+| `sort` | `calls` | `tool`, `calls`, `errors`, `errorRate`, `p50Ms`, `p95Ms`, `p99Ms`, `avgPayloadBytes`, `maxPayloadBytes`, `lastCallAt`. |
+| `order` | `desc` (`asc` for `tool`) | `asc` or `desc`. |
+| `limit` | `25` | Page size, 1–100. |
+| `offset` | `0` | Row offset for paging. |
+
+### Row fields
+
+Each row in `tools` has:
+
+- `tool`, `group`
+- `calls`, `errors`, `errorRate` (0–1, three decimals)
+- `p50Ms`, `p95Ms`, `p99Ms` from `durationMs`
+- `avgPayloadBytes`, `maxPayloadBytes` from `outputBytes`, then `outputChars`,
+  then `resultTokens * 4` as fallback
+- `lastCallAt` (ISO timestamp)
+- `trend`: `previousCalls`, `callsDeltaPct`, `errorRateDeltaPts`, `p95DeltaPct`,
+  `avgPayloadDeltaPct` (nullable when the previous window has no calls)
+- `alerts`: per-tool findings from `analyzeTraceAnomalies`
+- `effect` (R522): before/after comparison around the first detected error or call with `status` (`IMPROVED`, `UNCHANGED`, `WORSE`, `INSUFFICIENT_DATA`), `baselineAt`/`firstDetectedAt`, `windowMinutes`, `afterMinutes`, `before` and `after` stats (`calls`, `errors`, `errorRate`, `p95Ms`, `latencySamples`). No data after the baseline is always `INSUFFICIENT_DATA`.
+
+The response also carries `format: "mcp-aio-tool-observability-v1"`,
+`generatedAt`, `window`, `effectWindow` (`windowMinutes`, `afterMinutes`),
+`filters`, `facets.groups`, `sort`, `paging`
+(`limit`, `offset`, `total`, `returned`, `hasMore`, `nextOffset`), `summary`
+and a top-level `alerts` array. Each alert is the existing `TraceAnomalyFinding`
+shape (`id`, `kind`, `severity`, `subjectType: "tool"`, `subject`, `score`,
+`summary`, `metrics`, `remediation`). Only tool-level findings are returned;
+token-level findings stay on `/api/operator/anomalies`.
+
+### Alert thresholds
+
+The alert list comes from the existing `trace-anomaly` engine run with the same
+window length for recent and baseline events:
+
+- **Error-rate surge:** at least 5 errors and error rate >= 40% in the window
+  (high at >= 75% or >= 15 errors).
+- **P95 latency regression:** recent P95 >= 2.5x baseline P95 with at least 5
+  samples on each side and recent P95 >= 500 ms (high at >= 5x).
+
+The research note with sources and why these values fit a low-volume local
+console is in
+[research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md).
+
+The `feedback` block is added by R520/R521: it carries the owner-scoped feedback
+sources and quality from `POST /api/observability/feedback`; see
+[tool-recommendations.md](tool-recommendations.md) for its format and for
+`GET /api/observability/recommendations`, R522 effects and tasks, R523
+`taskTrends` in `/api/observability/tools` and `/api/observability/recommendations`
+(post-evidence `1x`/`2x`/`4x` trend and automatic `REGRESSED` reopen), R524
+`regressionSummary` (open regressions, from verified, oldest, worst) and the
+`open_regressions` recommendation, and
+`GET /api/observability/export`.
+
+## Console panel
+
+The **Call health** view (`console/src/views/CallHealthView.tsx`) shows the tool
+behaviour audit above the call counters:
+
+- anomaly alerts list with severity, tool and summary;
+- name filter, group filter, sort selector and Apply;
+- compact table with calls, errors, error %, p50/p95/p99 ms, average/max payload
+  bytes, last call and trend (calls / error rate / payload);
+- alert badge on each tool row with an alert;
+- previous/next paging.
+
+It uses the existing Retro terminal palette classes and has no new dependency.
+
+## Verification
+
+- `console/tests/trace-anomaly.test.ts` checks the pure read model: default
+  sort, percentiles, payload fallbacks, trend, paging, name/group filters and a
+  per-tool error alert.
+- `console/tests/console-views.test.ts` boots the real console server and
+  checks `GET /api/observability/tools`: operator sees all tools, token A sees
+  only its own failing `fs_read`, token B sees only its `memory_list` and no
+  alert, paging and filters work, 401 without a token, 403 without `traces:read`,
+  and the alert for a tool with errors above the threshold.

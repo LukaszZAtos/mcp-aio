@@ -218,6 +218,13 @@ export const DECLARED_STORES: readonly StoreContractDescriptor[] = [
     description: 'Reproducible monthly model benchmark runs and Wilson-ranked cost/quality leaderboard.',
   },
   {
+    id: 'output-guardrails',
+    filename: 'output-guardrails.json',
+    format: 'json',
+    schemaVersion: STORE_SCHEMA_VERSION,
+    description: 'Runtime output guardrail policy for indirect prompt-injection and DLP inspection on outbound bridge/tool outputs.',
+  },
+  {
     id: 'host-cli-ops',
     filename: 'host-cli-ops.jsonl',
     format: 'jsonl',

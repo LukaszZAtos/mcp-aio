@@ -102,6 +102,14 @@ interface SkillProvenanceFileShape {
   pins: Record<string, SkillPinRecord>
 }
 
+const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/
+const STRICT_BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i
+
+function isValidIsoTimestamp(value: string): boolean {
+  return ISO_TIMESTAMP_RE.test(value) && !Number.isNaN(Date.parse(value))
+}
+
 function normalizeText(value: string | null | undefined): string {
   return (value ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim()
 }
@@ -197,6 +205,9 @@ export function signSkillManifest(input: {
   const signedAt = input.signedAt?.trim() || new Date().toISOString()
   if (!publisher) throw new Error('Publisher is required to sign a skill manifest.')
   if (!keyId) throw new Error('keyId is required to sign a skill manifest.')
+  if (!isValidIsoTimestamp(signedAt)) {
+    throw new Error('signedAt must be a valid ISO-8601 timestamp.')
+  }
   const digestSha256 = computeSkillBundleDigest({
     slug,
     name: input.name,
@@ -289,6 +300,18 @@ export function verifySkillManifest(input: {
     }
   }
 
+  if (!isValidIsoTimestamp(manifest.signedAt.trim())) {
+    return {
+      ok: false,
+      code: 'invalid_manifest',
+      reason: 'Skill manifest signedAt must be a valid ISO-8601 timestamp.',
+      expectedDigestSha256,
+      manifestDigestSha256: manifest.digestSha256,
+      keyId: manifest.keyId,
+      publisher: manifest.publisher,
+    }
+  }
+
   const keyRecord = input.trustedKeys.find((k) => k.keyId === manifest.keyId)
   if (!keyRecord) {
     return {
@@ -348,7 +371,30 @@ export function verifySkillManifest(input: {
       signedAt: manifest.signedAt,
       digestSha256: manifest.digestSha256,
     })
-    const sigBuf = Buffer.from(manifest.signatureBase64.trim(), 'base64')
+    const trimmedSig = manifest.signatureBase64.trim()
+    if (!STRICT_BASE64_RE.test(trimmedSig) || trimmedSig.length % 4 !== 0) {
+      return {
+        ok: false,
+        code: 'invalid_signature',
+        reason: 'Ed25519 signature must be strictly valid base64.',
+        expectedDigestSha256,
+        manifestDigestSha256: manifest.digestSha256,
+        keyId: manifest.keyId,
+        publisher: manifest.publisher,
+      }
+    }
+    const sigBuf = Buffer.from(trimmedSig, 'base64')
+    if (sigBuf.length !== 64) {
+      return {
+        ok: false,
+        code: 'invalid_signature',
+        reason: 'Ed25519 signature must decode to exactly 64 bytes.',
+        expectedDigestSha256,
+        manifestDigestSha256: manifest.digestSha256,
+        keyId: manifest.keyId,
+        publisher: manifest.publisher,
+      }
+    }
     const valid = cryptoVerify(null, payload, publicKey, sigBuf)
     if (!valid) {
       return {
@@ -492,7 +538,11 @@ export class SkillProvenanceStore {
 
   async pinSkill(input: SkillPinRecord): Promise<SkillPinRecord> {
     const slug = normalizeSlug(input.slug)
-    const pin: SkillPinRecord = { ...input, slug }
+    const digestSha256 = input.digestSha256.trim().toLowerCase()
+    if (!SHA256_HEX_RE.test(digestSha256)) {
+      throw new Error('Pin digestSha256 must be a 64-character SHA-256 hex string.')
+    }
+    const pin: SkillPinRecord = { ...input, slug, digestSha256 }
     return withLock(this.lockDir, 'skill-provenance', async () => {
       const state = await this.readState()
       state.pins[slug] = pin

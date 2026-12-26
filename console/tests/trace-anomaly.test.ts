@@ -1,0 +1,1013 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
+import { EFFECT_STATUSES, measureEffect } from '../agent-env-mcp-server/src/lib/observability-effect.js'
+import { buildTaskRegression, buildTaskTrend, buildTaskVerification } from '../agent-env-mcp-server/src/lib/task-trend.js'
+import {
+  ObservabilityTaskStore,
+  validateTaskEvidence,
+  type ObservabilityTask,
+} from '../agent-env-mcp-server/src/store/observability-tasks.js'
+import { buildToolObservability, TOOL_OBSERVABILITY_FORMAT } from '../agent-env-mcp-server/src/lib/tool-observability.js'
+import {
+  buildFeedbackInsights,
+  buildFeedbackReadModel,
+  buildFeedbackSummary,
+  buildToolObservabilityCsv,
+  buildToolRecommendations,
+  listFeedbackReports,
+  validateFeedbackReport,
+  TOOL_RECOMMENDATIONS_FORMAT,
+} from '../agent-env-mcp-server/src/lib/tool-learning.js'
+import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
+
+const nowMs = Date.parse('2026-12-26T12:00:00.000Z')
+const makeEvent = (overrides: Partial<TraceEvent> & { offsetMs: number }): TraceEvent => {
+  const { offsetMs, ...rest } = overrides
+  return {
+    id: `ev_${Math.random().toString(16).slice(2, 10)}`,
+    ts: new Date(nowMs - offsetMs).toISOString(),
+    sessionId: 'sess_1',
+    agent: 'agent-1',
+    kind: 'tool',
+    tool: 'memory_get',
+    status: 'ok',
+    durationMs: 100,
+    tokenId: 'tok_alpha',
+    ...rest,
+  }
+}
+
+// 1. Healthy baseline produces 0 findings.
+const healthyEvents: TraceEvent[] = []
+for (let i = 0; i < 30; i += 1) {
+  healthyEvents.push(makeEvent({ offsetMs: 30 * 60_000 + i * 60_000, durationMs: 100 }))
+}
+for (let i = 0; i < 5; i += 1) {
+  healthyEvents.push(makeEvent({ offsetMs: 2 * 60_000 + i * 60_000, durationMs: 105 }))
+}
+const healthy = analyzeTraceAnomalies(healthyEvents, { nowMs })
+assert.equal(healthy.status, 'healthy')
+assert.equal(healthy.riskScore, 0)
+assert.equal(healthy.counts.total, 0)
+
+// 2. Call-rate spike detection.
+const spikeEvents: TraceEvent[] = []
+// Baseline: 14 calls over 105 min (~0.133/min).
+for (let i = 0; i < 14; i += 1) {
+  spikeEvents.push(makeEvent({ offsetMs: 25 * 60_000 + i * 6 * 60_000, tokenId: 'tok_spike' }))
+}
+// Recent: 20 calls over 15 min (~1.333/min -> 10x ratio -> high!).
+for (let i = 0; i < 20; i += 1) {
+  spikeEvents.push(makeEvent({ offsetMs: 30_000 + i * 30_000, tokenId: 'tok_spike' }))
+}
+const spikeReport = analyzeTraceAnomalies(spikeEvents, { nowMs })
+const spikeFinding = spikeReport.findings.find((f) => f.kind === 'call_rate_spike' && f.subject === 'tok_spike')
+assert.ok(spikeFinding)
+assert.equal(spikeFinding.severity, 'high')
+assert.ok(spikeFinding.metrics.ratio! >= 9.5)
+
+// 3. Error-rate surge & policy-denial probe detection.
+const securityEvents: TraceEvent[] = [
+  makeEvent({ offsetMs: 10_000, tokenId: 'tok_probe', tool: 'bridge:ext:call', status: 'error', error: 'BRIDGE_POLICY_DENIED: tool not allowed' }),
+  makeEvent({ offsetMs: 20_000, tokenId: 'tok_probe', tool: 'bridge:ext:call', status: 'error', error: 'forbidden: missing admin scope' }),
+  makeEvent({ offsetMs: 30_000, tokenId: 'tok_probe', tool: 'bridge:ext:call', status: 'error', error: 'output_guardrail_blocked: indirect prompt injection' }),
+  makeEvent({ offsetMs: 40_000, tokenId: 'tok_probe', tool: 'bridge:ext:call', status: 'error', error: 'Hard loop guard tripped' }),
+  makeEvent({ offsetMs: 50_000, tokenId: 'tok_probe', tool: 'bridge:ext:call', status: 'error', error: 'BRIDGE_POLICY_TOOL_DENIED' }),
+  makeEvent({ offsetMs: 60_000, tokenId: 'tok_probe', tool: 'bridge:ext:call', status: 'error', error: 'unauthorized token' }),
+]
+const secReport = analyzeTraceAnomalies(securityEvents, { nowMs })
+assert.equal(secReport.status, 'critical')
+assert.ok(secReport.findings.some((f) => f.kind === 'policy_denial_probe' && f.subject === 'tok_probe' && f.severity === 'high'))
+assert.ok(secReport.findings.some((f) => f.kind === 'error_rate_surge' && f.subject === 'bridge:ext:call' && f.severity === 'high'))
+
+// 4. Latency regression detection (baseline P95 ~100ms vs recent P95 ~900ms).
+const latencyEvents: TraceEvent[] = []
+for (let i = 0; i < 10; i += 1) {
+  latencyEvents.push(makeEvent({ offsetMs: 40 * 60_000 + i * 60_000, tool: 'rag_search', durationMs: 90 + i * 2 }))
+}
+for (let i = 0; i < 10; i += 1) {
+  latencyEvents.push(makeEvent({ offsetMs: 60_000 + i * 30_000, tool: 'rag_search', durationMs: 850 + i * 10 }))
+}
+const latReport = analyzeTraceAnomalies(latencyEvents, { nowMs })
+const latFinding = latReport.findings.find((f) => f.kind === 'latency_regression' && f.subject === 'rag_search')
+assert.ok(latFinding)
+assert.equal(latFinding.severity, 'high')
+assert.ok(latFinding.metrics.ratio! >= 8)
+
+// 5. Filter isolation by tokenId and tool.
+const filtered = analyzeTraceAnomalies([...securityEvents, ...latencyEvents], {
+  nowMs,
+  tool: 'rag_search',
+})
+assert.ok(filtered.findings.every((f) => f.subject === 'rag_search'))
+
+// 6. R519 tool behaviour read model: paging, filters, payload sizes, trend and
+// per-tool alert from the existing trace-anomaly engine.
+const obsEvents: TraceEvent[] = []
+for (let i = 0; i < 5; i += 1) {
+  obsEvents.push(makeEvent({ offsetMs: 90 * 60_000 + i * 60_000, tool: 'memory_get', durationMs: 100, outputBytes: 200 }))
+}
+for (let i = 0; i < 10; i += 1) {
+  obsEvents.push(makeEvent({ offsetMs: 5 * 60_000 + i * 30_000, tool: 'memory_get', durationMs: 80, outputBytes: 300 }))
+}
+for (let i = 0; i < 6; i += 1) {
+  obsEvents.push(
+    makeEvent({
+      offsetMs: 3 * 60_000 + i * 20_000,
+      tool: 'fs_read',
+      status: i < 5 ? 'error' : 'ok',
+      durationMs: 100 + i * 100,
+      outputBytes: 2000,
+    }),
+  )
+}
+obsEvents.push(makeEvent({ offsetMs: 2 * 60_000, tool: 'fs_list', status: 'ok', durationMs: 40, outputChars: 400 }))
+
+const obs = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60 })
+assert.equal(obs.format, TOOL_OBSERVABILITY_FORMAT)
+assert.deepEqual(obs.tools.map((row) => row.tool), ['memory_get', 'fs_read', 'fs_list'], 'default sort is calls desc')
+const memoryRow = obs.tools.find((row) => row.tool === 'memory_get')!
+assert.equal(memoryRow.group, 'memory')
+assert.equal(memoryRow.calls, 10)
+assert.equal(memoryRow.errors, 0)
+assert.equal(memoryRow.p50Ms, 80)
+assert.equal(memoryRow.p95Ms, 80)
+assert.equal(memoryRow.p99Ms, 80)
+assert.equal(memoryRow.avgPayloadBytes, 300)
+assert.equal(memoryRow.maxPayloadBytes, 300)
+assert.equal(memoryRow.trend.previousCalls, 5)
+assert.equal(memoryRow.trend.callsDeltaPct, 100)
+assert.ok(memoryRow.lastCallAt.length > 0)
+const fsReadRow = obs.tools.find((row) => row.tool === 'fs_read')!
+assert.equal(fsReadRow.group, 'files')
+assert.equal(fsReadRow.errors, 5)
+assert.equal(fsReadRow.errorRate, 0.833)
+assert.equal(fsReadRow.avgPayloadBytes, 2000)
+assert.equal(fsReadRow.maxPayloadBytes, 2000)
+assert.equal(fsReadRow.alerts.length, 1, 'fs_read carries its per-tool anomaly alert')
+assert.equal(fsReadRow.alerts[0]!.kind, 'error_rate_surge')
+assert.equal(fsReadRow.alerts[0]!.severity, 'high')
+assert.ok(obs.alerts.some((alert) => alert.subject === 'fs_read' && alert.subjectType === 'tool'))
+assert.equal(fsReadRow.trend.previousCalls, 0, 'no baseline call in the previous window')
+assert.equal(fsReadRow.trend.callsDeltaPct, null)
+const fsListRow = obs.tools.find((row) => row.tool === 'fs_list')!
+assert.equal(fsListRow.avgPayloadBytes, 400, 'outputChars is the payload fallback')
+assert.equal(obs.summary.tools, 3)
+assert.equal(obs.summary.calls, 17)
+assert.equal(obs.summary.errors, 5)
+assert.equal(obs.summary.highAlerts, 1)
+
+const pagedObs = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60, limit: 1, offset: 1 })
+assert.equal(pagedObs.paging.total, 3)
+assert.equal(pagedObs.paging.returned, 1)
+assert.equal(pagedObs.paging.hasMore, true)
+assert.equal(pagedObs.paging.nextOffset, 2)
+assert.equal(pagedObs.tools[0]!.tool, 'fs_read')
+
+const byName = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60, name: 'FS_' })
+assert.deepEqual(byName.tools.map((row) => row.tool).sort(), ['fs_list', 'fs_read'])
+const byGroup = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60, group: 'files' })
+assert.deepEqual(byGroup.tools.map((row) => row.tool).sort(), ['fs_list', 'fs_read'])
+assert.equal(byGroup.alerts.length, 1)
+const byMemory = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60, group: 'memory' })
+assert.deepEqual(byMemory.tools.map((row) => row.tool), ['memory_get'])
+assert.equal(byMemory.alerts.length, 0)
+const byErrors = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60, sort: 'errors', order: 'desc' })
+assert.equal(byErrors.tools[0]!.tool, 'fs_read')
+
+// 7. R520 data-driven recommendations, feedback validation/quality and CSV export.
+const recEvents: TraceEvent[] = [...obsEvents]
+for (let i = 0; i < 3; i += 1) {
+  recEvents.push(
+    makeEvent({
+      offsetMs: 60_000 + i * 1000,
+      tool: 'fs_read',
+      status: 'error',
+      error: 'Invalid arguments: required field path is missing',
+      durationMs: 50,
+    }),
+  )
+}
+const recCatalog = [
+  { tool: 'memory_get', group: 'memory', schemaBytes: 120 },
+  { tool: 'fs_read', group: 'files', schemaBytes: 300 },
+  { tool: 'fs_list', group: 'files', schemaBytes: 3000 },
+  { tool: 'unused_big', group: 'other', schemaBytes: 5000 },
+  { tool: 'tiny_unused', group: 'other', schemaBytes: 100 },
+]
+const recs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 100 })
+assert.equal(recs.format, TOOL_RECOMMENDATIONS_FORMAT)
+const recByKind = (kind: string) => recs.recommendations.filter((rec) => rec.kind === kind)
+const errorRec = recByKind('high_error_rate').find((rec) => rec.subject === 'fs_read')!
+assert.equal(errorRec.severity, 'high')
+assert.equal(errorRec.subjectType, 'tool')
+assert.equal(errorRec.group, 'files')
+assert.equal(errorRec.numbers.errors, 8)
+assert.equal(errorRec.numbers.calls, 9)
+assert.ok(errorRec.reason.includes('fs_read') || errorRec.reason.includes('calls'))
+assert.ok(errorRec.action.includes('fs_read'))
+assert.equal(recByKind('p95_regression').length, 0, 'memory_get stayed at its baseline p95')
+const largeRec = recByKind('large_schema_low_usage')
+assert.ok(largeRec.some((rec) => rec.subject === 'fs_list' && rec.numbers.schemaBytes === 3000 && rec.numbers.calls === 1))
+assert.ok(largeRec.some((rec) => rec.subject === 'unused_big' && rec.severity === 'medium' && rec.numbers.calls === 0))
+assert.equal(largeRec.some((rec) => rec.subject === 'fs_read'), false, '6+ calls is not low usage')
+const neverUsed = recByKind('never_used')
+assert.deepEqual(neverUsed.map((rec) => rec.subject).sort(), ['tiny_unused', 'unused_big'])
+const groupRec = recByKind('validation_error_group')
+assert.equal(groupRec.length, 1)
+assert.equal(groupRec[0]!.subject, 'files')
+assert.equal(groupRec[0]!.subjectType, 'group')
+assert.equal(groupRec[0]!.numbers.validationErrors, 3)
+assert.equal(groupRec[0]!.numbers.toolsAffected, 1)
+assert.equal(recs.summary.byKind.validation_error_group, 1)
+assert.ok(recs.summary.high >= 1)
+
+const pagedRecs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 1, offset: 0 })
+assert.equal(pagedRecs.recommendations.length, 1)
+assert.equal(pagedRecs.paging.total, recs.paging.total)
+assert.equal(pagedRecs.paging.hasMore, true)
+assert.equal(pagedRecs.paging.nextOffset, 1)
+const fsRecs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, name: 'fs_', limit: 100 })
+assert.ok(fsRecs.recommendations.every((rec) => rec.subject.includes('fs_')))
+assert.equal(fsRecs.recommendations.some((rec) => rec.kind === 'never_used'), false)
+const groupFiltered = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, group: 'other', limit: 100 })
+assert.ok(groupFiltered.recommendations.every((rec) => rec.group === 'other'))
+const kindFiltered = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, kind: 'validation_error_group', limit: 100 })
+assert.equal(kindFiltered.recommendations.length, 1)
+assert.equal(kindFiltered.filters.kind, 'validation_error_group')
+
+const csvReport = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60 })
+const csv = buildToolObservabilityCsv(csvReport)
+const csvLines = csv.trimEnd().split('\n')
+assert.equal(csvLines.length, 4, 'header plus three tools')
+assert.ok(csvLines[0]!.startsWith('tool,group,calls,errors,error_rate,'))
+const fsCsv = csvLines.find((line) => line.startsWith('fs_read,'))!
+assert.ok(fsCsv.startsWith('fs_read,files,6,5,0.833,300,600,600,2000,2000,'))
+assert.ok(fsCsv.endsWith(',1,error_rate_surge'))
+
+const feedbackNow = Date.parse('2026-12-26T12:00:00.000Z')
+const validFeedback = validateFeedbackReport({
+  source: 'osiris',
+  generatedAt: '2026-12-26T11:59:00.000Z',
+  calls: [
+    { tool: 'fs_read', time: '2026-12-26T11:58:00.000Z', result: 'error', error: 'Invalid arguments: token=supersecret123', durationMs: 120.4, tokens: 30 },
+    { tool: 'fs_read', time: feedbackNow, result: 'ok', durationMs: 80 },
+  ],
+})
+assert.equal(validFeedback.ok, true)
+if (validFeedback.ok) {
+  assert.equal(validFeedback.report.source, 'osiris')
+  assert.equal(validFeedback.report.calls.length, 2)
+  assert.equal(validFeedback.report.calls[0]!.time, '2026-12-26T11:58:00.000Z')
+  assert.equal(validFeedback.report.calls[0]!.durationMs, 120)
+  assert.equal(validFeedback.report.calls[0]!.error!.includes('supersecret123'), false, 'error text is redacted')
+  assert.equal(validFeedback.report.calls[1]!.time, '2026-12-26T12:00:00.000Z')
+}
+const badFeedbackCases: Array<[unknown, number, string]> = [
+  [null, 400, 'FEEDBACK_INVALID'],
+  [{ source: 'bad source!', calls: [{ tool: 'fs_read', time: feedbackNow, result: 'ok' }] }, 400, 'FEEDBACK_INVALID'],
+  [{ source: 'osiris', calls: [] }, 400, 'FEEDBACK_INVALID'],
+  [{ source: 'osiris', calls: [{ tool: 'fs_read', time: 'not-a-date', result: 'ok' }] }, 400, 'FEEDBACK_INVALID'],
+  [{ source: 'osiris', calls: [{ tool: 'fs_read', time: feedbackNow, result: 'maybe' }] }, 400, 'FEEDBACK_INVALID'],
+  [
+    { source: 'osiris', calls: Array.from({ length: 501 }, () => ({ tool: 'fs_read', time: feedbackNow, result: 'ok' })) },
+    400,
+    'FEEDBACK_TOO_MANY_CALLS',
+  ],
+  [{ source: 'osiris', generatedAt: 'bad', calls: [{ tool: 'fs_read', time: feedbackNow, result: 'ok' }] }, 400, 'FEEDBACK_INVALID'],
+  [
+    { source: 'osiris', calls: [{ tool: 'fs_read', time: feedbackNow, result: 'error', error: 'x'.repeat(300_000) }] },
+    413,
+    'FEEDBACK_TOO_LARGE',
+  ],
+]
+for (const [input, status, code] of badFeedbackCases) {
+  const checked = validateFeedbackReport(input)
+  assert.equal(checked.ok, false)
+  if (!checked.ok) {
+    assert.equal(checked.status, status)
+    assert.equal(checked.code, code)
+  }
+}
+const feedbackSummary = buildFeedbackSummary(
+  [
+    {
+      id: 'r1',
+      source: 'osiris',
+      receivedAt: '2026-12-26T11:00:00.000Z',
+      ownerTokenId: 'tok-a',
+      calls: [
+        { tool: 'fs_read', time: '2026-12-26T10:50:00.000Z', result: 'ok', durationMs: 100 },
+        { tool: 'fs_read', time: '2026-12-26T10:51:00.000Z', result: 'ok', durationMs: 100 },
+        { tool: 'fs_read', time: '2026-12-26T10:52:00.000Z', result: 'ok', durationMs: 100 },
+        { tool: 'fs_read', time: '2026-12-26T10:53:00.000Z', result: 'ok', durationMs: 100 },
+        { tool: 'fs_list', time: '2026-12-26T10:54:00.000Z', result: 'error', error: 'timeout', durationMs: 300 },
+      ],
+    },
+    {
+      id: 'r2',
+      source: 'other',
+      receivedAt: '2026-12-26T11:30:00.000Z',
+      ownerTokenId: 'tok-b',
+      calls: [{ tool: 'memory_get', time: '2026-12-26T11:20:00.000Z', result: 'ok' }],
+    },
+  ],
+  feedbackNow,
+)
+assert.equal(feedbackSummary.totals.sources, 2)
+assert.equal(feedbackSummary.totals.reports, 2)
+assert.equal(feedbackSummary.totals.calls, 6)
+assert.equal(feedbackSummary.totals.tools, 3)
+const osirisSource = feedbackSummary.sources.find((row) => row.source === 'osiris')!
+assert.equal(osirisSource.calls, 5)
+assert.equal(osirisSource.okCalls, 4)
+assert.equal(osirisSource.errorCalls, 1)
+assert.equal(osirisSource.tools, 2)
+assert.equal(osirisSource.successRate, 0.8)
+assert.equal(osirisSource.quality, 'fair')
+assert.equal(osirisSource.avgDurationMs, 140)
+assert.equal(osirisSource.lastCallAt, '2026-12-26T10:54:00.000Z')
+assert.equal(feedbackSummary.sources.find((row) => row.source === 'other')!.quality, 'limited')
+
+// R521: feedback report list, feedback insights, feedback-only error tools and feedback_error_pattern.
+const feedbackReports = [
+  {
+    id: 'f1',
+    source: 'osiris',
+    receivedAt: '2026-12-26T11:50:00.000Z',
+    ownerTokenId: 'tok-a',
+    calls: [
+      { tool: 'memory_set', time: '2026-12-26T11:40:00.000Z', result: 'error' as const, error: 'Invalid arguments: required field path is missing' },
+      { tool: 'memory_set', time: '2026-12-26T11:41:00.000Z', result: 'error' as const, error: 'Invalid arguments: required field path is missing' },
+      { tool: 'fs_list', time: '2026-12-26T11:42:00.000Z', result: 'error' as const, error: 'timeout' },
+      { tool: 'memory_get', time: '2026-12-26T11:43:00.000Z', result: 'error' as const, error: 'Invalid arguments: required field path is missing' },
+    ],
+  },
+  {
+    id: 'f2',
+    source: 'other',
+    receivedAt: '2026-12-26T11:55:00.000Z',
+    ownerTokenId: 'tok-b',
+    calls: [
+      { tool: 'memory_set', time: '2026-12-26T11:50:00.000Z', result: 'error' as const, error: 'Invalid arguments: required field path is missing' },
+      { tool: 'fs_read', time: '2026-12-26T11:51:00.000Z', result: 'error' as const, error: 'Authorization: Bearer abcdefgh12345678' },
+    ],
+  },
+]
+const emptyFeedbackList = listFeedbackReports([], { nowMs, source: 'osiris', windowMinutes: 60, result: 'error', tool: 'fs_read', limit: 5, offset: 0 })
+assert.deepEqual(emptyFeedbackList.reports, [])
+assert.equal(emptyFeedbackList.paging.total, 0)
+const allFeedbackList = listFeedbackReports(feedbackReports, { nowMs, limit: 10, offset: 0 })
+assert.equal(allFeedbackList.paging.total, 2)
+assert.deepEqual(allFeedbackList.reports.map((row) => row.id), ['f2', 'f1'])
+assert.equal(allFeedbackList.reports[0]!.calls, 2)
+const filteredFeedbackList = listFeedbackReports(feedbackReports, {
+  nowMs,
+  source: 'osiris',
+  windowMinutes: 60,
+  result: 'error',
+  tool: 'memory_set',
+  limit: 1,
+  offset: 0,
+})
+assert.equal(filteredFeedbackList.paging.total, 1)
+assert.equal(filteredFeedbackList.paging.hasMore, false)
+assert.equal(filteredFeedbackList.reports[0]!.id, 'f1')
+assert.equal(filteredFeedbackList.reports[0]!.matchedCalls, 2)
+assert.equal(filteredFeedbackList.reports[0]!.errorCalls, 2)
+const okFeedbackList = listFeedbackReports(feedbackReports, { nowMs, source: 'osiris', result: 'ok' })
+assert.deepEqual(okFeedbackList.reports, [])
+const oldFeedbackList = listFeedbackReports(feedbackReports, { nowMs, windowMinutes: 5 })
+assert.deepEqual(oldFeedbackList.reports, [])
+const pagedFeedbackList = listFeedbackReports(feedbackReports, { nowMs, limit: 1, offset: 1 })
+assert.equal(pagedFeedbackList.paging.total, 2)
+assert.equal(pagedFeedbackList.paging.returned, 1)
+assert.equal(pagedFeedbackList.reports[0]!.id, 'f1')
+
+const localFeedbackEvents = [
+  makeEvent({ offsetMs: 120_000, tool: 'fs_read', status: 'error', error: 'Authorization: Bearer abcdefgh12345678' }),
+]
+const feedbackInsights = buildFeedbackInsights(feedbackReports, localFeedbackEvents, { nowMs, windowMinutes: 60 })
+assert.equal(feedbackInsights.window.minutes, 60)
+const topTool = feedbackInsights.topErrorTools[0]!
+assert.equal(topTool.tool, 'memory_set')
+assert.equal(topTool.errors, 3)
+assert.equal(topTool.calls, 3)
+assert.deepEqual(topTool.sources, ['osiris', 'other'])
+const topMessage = feedbackInsights.topErrorMessages[0]!
+assert.equal(topMessage.message, 'Invalid arguments: required field path is missing')
+assert.equal(topMessage.count, 4)
+assert.deepEqual(topMessage.tools, ['memory_get', 'memory_set'])
+assert.deepEqual(topMessage.sources, ['osiris', 'other'])
+assert.equal(feedbackInsights.topErrorMessages.some((row) => row.message.includes('abcdefgh12345678')), false, 'feedback messages are redacted')
+const feedbackOnlyTools = feedbackInsights.feedbackOnlyErrorTools.map((row) => row.tool).sort()
+assert.deepEqual(feedbackOnlyTools, ['fs_list', 'memory_get', 'memory_set'])
+assert.equal(feedbackOnlyTools.includes('fs_read'), false, 'fs_read also has a local trace error')
+const feedbackRead = buildFeedbackReadModel(feedbackReports, localFeedbackEvents, { nowMs, windowMinutes: 60 })
+assert.equal(feedbackRead.sources.find((row) => row.source === 'osiris')!.worstTools[0]!.tool, 'memory_set')
+assert.equal(feedbackRead.sources.find((row) => row.source === 'osiris')!.worstTools[0]!.errors, 2)
+assert.equal(feedbackRead.topErrorTools[0]!.tool, 'memory_set')
+const feedbackRecs = buildToolRecommendations(recEvents, recCatalog, {
+  nowMs,
+  windowMinutes: 60,
+  limit: 100,
+  reports: feedbackReports,
+})
+const patternRecs = feedbackRecs.recommendations.filter((rec) => rec.kind === 'feedback_error_pattern')
+assert.equal(patternRecs.length, 1)
+assert.equal(patternRecs[0]!.subject, 'memory_set')
+assert.equal(patternRecs[0]!.subjectType, 'tool')
+assert.equal(patternRecs[0]!.group, 'memory')
+assert.equal(patternRecs[0]!.numbers.count, 3)
+assert.equal(patternRecs[0]!.numbers.sources, 2)
+assert.ok(patternRecs[0]!.reason.includes('memory_set'))
+assert.ok(patternRecs[0]!.action.includes('memory_set'))
+assert.equal(feedbackRecs.summary.byKind.feedback_error_pattern, 1)
+const feedbackKindFiltered = buildToolRecommendations(recEvents, recCatalog, {
+  nowMs,
+  windowMinutes: 60,
+  kind: 'feedback_error_pattern',
+  reports: feedbackReports,
+})
+assert.equal(feedbackKindFiltered.recommendations.length, 1)
+assert.equal(feedbackKindFiltered.recommendations[0]!.kind, 'feedback_error_pattern')
+const csvWithFeedback = buildToolObservabilityCsv(csvReport, feedbackRead)
+assert.ok(csvWithFeedback.startsWith('tool,group,calls,errors,error_rate,'))
+assert.ok(csvWithFeedback.includes('[feedback_sources]'))
+assert.ok(csvWithFeedback.includes('[feedback_top_error_tools]'))
+assert.ok(csvWithFeedback.includes('[feedback_top_error_messages]'))
+assert.ok(csvWithFeedback.includes('[feedback_only_error_tools]'))
+assert.ok(csvWithFeedback.includes('memory_set'))
+
+// R522: effect measurement (baseline before/after, statuses) and recommendation tasks with evidence.
+const effectNow = Date.parse('2026-12-26T12:00:00.000Z')
+const effectMinute = 60_000
+const improvedEffect = measureEffect(
+  [
+    { tsMs: effectNow - 50 * effectMinute, error: true, durationMs: 300 },
+    { tsMs: effectNow - 50 * effectMinute, error: true, durationMs: 280 },
+    { tsMs: effectNow - 20 * effectMinute, error: false, durationMs: 90 },
+    { tsMs: effectNow - 19 * effectMinute, error: false, durationMs: 110 },
+  ],
+  { baselineAt: effectNow - 50 * effectMinute, windowMinutes: 60, afterMinutes: 60 },
+)
+assert.equal(improvedEffect.status, 'IMPROVED')
+assert.equal(improvedEffect.firstDetectedAt, improvedEffect.baselineAt)
+assert.equal(improvedEffect.before.calls, 2)
+assert.equal(improvedEffect.before.errors, 2)
+assert.equal(improvedEffect.after.calls, 2)
+assert.equal(improvedEffect.after.errors, 0)
+assert.equal(improvedEffect.after.errorRate, 0)
+assert.equal(improvedEffect.before.p95Ms, 300)
+assert.equal(improvedEffect.after.p95Ms, 110)
+const noAfterEffect = measureEffect(
+  [{ tsMs: effectNow - 50 * effectMinute, error: true, durationMs: 300 }],
+  { baselineAt: effectNow - 50 * effectMinute, windowMinutes: 60, afterMinutes: 60 },
+)
+assert.equal(noAfterEffect.status, 'INSUFFICIENT_DATA', 'no after data is never IMPROVED')
+assert.equal(noAfterEffect.after.calls, 0)
+const worseEffect = measureEffect(
+  [
+    { tsMs: effectNow - 50 * effectMinute, error: false, durationMs: 100 },
+    { tsMs: effectNow - 10 * effectMinute, error: true, durationMs: 100 },
+  ],
+  { baselineAt: effectNow - 50 * effectMinute, windowMinutes: 60, afterMinutes: 60 },
+)
+assert.equal(worseEffect.status, 'WORSE')
+const unchangedEffect = measureEffect(
+  [
+    { tsMs: effectNow - 50 * effectMinute, error: true, durationMs: 100 },
+    { tsMs: effectNow - 10 * effectMinute, error: true, durationMs: 100 },
+  ],
+  { baselineAt: effectNow - 50 * effectMinute, windowMinutes: 60, afterMinutes: 60 },
+)
+assert.equal(unchangedEffect.status, 'UNCHANGED')
+assert.equal(measureEffect([], { baselineAt: null }).status, 'INSUFFICIENT_DATA')
+assert.deepEqual([...EFFECT_STATUSES], ['IMPROVED', 'UNCHANGED', 'WORSE', 'INSUFFICIENT_DATA'])
+
+const effectReports = [
+  {
+    id: 'effect-f1',
+    source: 'osiris-effect',
+    receivedAt: new Date(effectNow - 10 * effectMinute).toISOString(),
+    ownerTokenId: 'tok-effect',
+    calls: [
+      { tool: 'memory_set', time: new Date(effectNow - 50 * effectMinute).toISOString(), result: 'error' as const, error: 'Invalid arguments: required field path is missing', durationMs: 300 },
+      { tool: 'memory_set', time: new Date(effectNow - 50 * effectMinute).toISOString(), result: 'error' as const, error: 'Invalid arguments: required field path is missing', durationMs: 300 },
+      { tool: 'memory_set', time: new Date(effectNow - 50 * effectMinute).toISOString(), result: 'error' as const, error: 'Invalid arguments: required field path is missing', durationMs: 300 },
+      { tool: 'memory_set', time: new Date(effectNow - 20 * effectMinute).toISOString(), result: 'ok' as const, durationMs: 90 },
+      { tool: 'memory_set', time: new Date(effectNow - 19 * effectMinute).toISOString(), result: 'ok' as const, durationMs: 110 },
+    ],
+  },
+]
+const effectFeedbackRead = buildFeedbackReadModel(effectReports, [], { nowMs: effectNow, windowMinutes: 60, afterMinutes: 60 })
+assert.equal(effectFeedbackRead.effectWindow.afterMinutes, 60)
+assert.equal(effectFeedbackRead.errorPatterns.length, 1)
+assert.equal(effectFeedbackRead.errorPatterns[0]!.effect.status, 'IMPROVED')
+assert.equal(effectFeedbackRead.errorPatterns[0]!.effect.after.calls, 2)
+assert.equal(effectFeedbackRead.topErrorTools[0]!.effect.status, 'IMPROVED')
+assert.equal(effectFeedbackRead.topErrorMessages[0]!.effect.status, 'IMPROVED')
+const effectRecs = buildToolRecommendations([], recCatalog, {
+  nowMs: effectNow,
+  windowMinutes: 60,
+  afterMinutes: 60,
+  limit: 100,
+  reports: effectReports,
+})
+const effectPatternRec = effectRecs.recommendations.find((rec) => rec.kind === 'feedback_error_pattern')!
+assert.ok(effectPatternRec)
+assert.equal(effectPatternRec.effect.status, 'IMPROVED')
+assert.equal(effectPatternRec.effect.firstDetectedAt, new Date(effectNow - 50 * effectMinute).toISOString())
+assert.equal(effectPatternRec.effect.before.errors, 3)
+assert.equal(effectPatternRec.effect.after.errors, 0)
+assert.equal(effectRecs.effectWindow.afterMinutes, 60)
+assert.equal(effectRecs.summary.byEffect.IMPROVED >= 1, true)
+for (const rec of effectRecs.recommendations) {
+  assert.ok(EFFECT_STATUSES.includes(rec.effect.status))
+  assert.equal(typeof rec.effect.before.calls, 'number')
+  assert.equal(typeof rec.effect.after.p95Ms, 'number')
+}
+const neverEffect = effectRecs.recommendations.find((rec) => rec.kind === 'never_used' && rec.subject === 'tiny_unused')!
+assert.equal(neverEffect.effect.status, 'INSUFFICIENT_DATA')
+const obsWithEffect = buildToolObservability(recEvents, { nowMs, windowMinutes: 60, afterMinutes: 60 })
+assert.equal(obsWithEffect.effectWindow.afterMinutes, 60)
+assert.ok(obsWithEffect.tools.every((row) => EFFECT_STATUSES.includes(row.effect.status)))
+const effectCsv = buildToolObservabilityCsv(csvReport, {
+  effects: [{
+    id: 'feedback_error_pattern:memory_set',
+    scope: 'recommendation',
+    kind: 'feedback_error_pattern',
+    subject: 'memory_set',
+    status: 'IMPROVED',
+    baselineAt: improvedEffect.baselineAt,
+    windowMinutes: 60,
+    afterMinutes: 60,
+    beforeCalls: 3,
+    beforeErrors: 3,
+    beforeErrorRate: 1,
+    beforeP95Ms: 300,
+    afterCalls: 2,
+    afterErrors: 0,
+    afterErrorRate: 0,
+    afterP95Ms: 110,
+  }],
+})
+assert.ok(effectCsv.includes('[effects]'))
+assert.ok(effectCsv.includes('IMPROVED'))
+assert.equal(effectCsv.includes('[feedback_sources]'), false, 'effects alone do not add feedback sections')
+
+const missingEvidence = validateTaskEvidence({})
+assert.equal(missingEvidence.ok, false)
+if (!missingEvidence.ok) assert.equal(missingEvidence.code, 'EVIDENCE_REQUIRED')
+assert.equal(validateTaskEvidence({ evidence: { commit: '   ' } }).ok, false)
+const validCommitEvidence = validateTaskEvidence({ commit: 'abc1234' })
+assert.equal(validCommitEvidence.ok, true)
+const validNestedEvidence = validateTaskEvidence({ evidence: { sha: 'deadbeef', description: 'Fixed schema example token=supersecret123' } })
+assert.equal(validNestedEvidence.ok, true)
+if (validNestedEvidence.ok) {
+  assert.ok(validNestedEvidence.evidence.sha)
+  assert.equal(validNestedEvidence.evidence.description!.includes('supersecret123'), false, 'task evidence is redacted')
+}
+const taskDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r522-tasks-'))
+try {
+  const taskStore = new ObservabilityTaskStore(join(taskDir, 'observability-tasks.json'))
+  await taskStore.init()
+  const taskInput = {
+    recommendationId: 'feedback_error_pattern:memory_set:abc',
+    kind: 'feedback_error_pattern',
+    severity: 'medium',
+    subjectType: 'tool',
+    subject: 'memory_set',
+    group: 'memory',
+    reason: '3 feedback calls failed with the same validation error',
+    numbers: { count: 3, errors: 3, sources: 1 },
+    action: 'Add one valid argument example for memory_set.',
+  }
+  const accepted = await taskStore.accept(taskInput, 'tok-a', effectNow)
+  assert.equal(accepted.status, 'accepted')
+  assert.equal(accepted.ownerTokenId, 'tok-a')
+  assert.equal(accepted.owner, 'tok-a')
+  assert.equal(accepted.reason, taskInput.reason)
+  assert.deepEqual(accepted.numbers, taskInput.numbers)
+  assert.equal(accepted.action, taskInput.action)
+  assert.equal(accepted.evidence, null)
+  const acceptedAgain = await taskStore.accept(taskInput, 'tok-a', effectNow + 1000)
+  assert.equal(acceptedAgain.id, accepted.id, 'active task is idempotent per owner and recommendation')
+  assert.equal((await taskStore.list({ ownerId: 'tok-a', operator: false })).length, 1)
+  assert.equal((await taskStore.list({ ownerId: 'tok-b', operator: false })).length, 0, 'tasks are owner-scoped')
+  assert.equal((await taskStore.list({ operator: true })).length, 1, 'operator sees every task')
+  const resolved = await taskStore.resolve('feedback_error_pattern:memory_set:abc', { ownerId: 'tok-a', operator: false }, { commit: 'abc1234' }, effectNow + 5000)
+  assert.equal(resolved.ok, true)
+  if (resolved.ok) {
+    assert.equal(resolved.task.status, 'resolved')
+    assert.equal(resolved.task.evidence?.commit, 'abc1234')
+    assert.equal(typeof resolved.task.resolvedAt, 'string')
+  }
+  const missingTask = await taskStore.resolve('missing:task', { operator: true }, { commit: 'abc1234' }, effectNow + 6000)
+  assert.equal(missingTask.ok, false)
+  if (!missingTask.ok) assert.equal(missingTask.code, 'TASK_NOT_FOUND')
+  const dismissedInput = { ...taskInput, recommendationId: 'never_used:tiny_unused', kind: 'never_used', subject: 'tiny_unused' }
+  const dismissed = await taskStore.dismiss(dismissedInput, { ownerId: 'tok-a', operator: false }, effectNow + 7000)
+  assert.equal(dismissed.ok, true)
+  if (dismissed.ok) {
+    assert.equal(dismissed.task.status, 'dismissed')
+    const resolveDismissed = await taskStore.resolve('never_used:tiny_unused', { ownerId: 'tok-a', operator: false }, { description: 'nope' }, effectNow + 8000)
+    assert.equal(resolveDismissed.ok, false)
+    if (!resolveDismissed.ok) assert.equal(resolveDismissed.code, 'TASK_NOT_ACTIVE')
+  }
+  const csvWithTasks = buildToolObservabilityCsv(csvReport, {
+    taskSummary: [{ status: 'accepted', count: 1 }],
+    tasks: [{
+      id: accepted.id,
+      recommendationId: accepted.recommendationId,
+      kind: accepted.kind,
+      subject: accepted.subject,
+      status: accepted.status,
+      createdAt: accepted.createdAt,
+      updatedAt: accepted.updatedAt,
+      ageMinutes: 0,
+      evidenceCommit: '',
+      evidenceSha: '',
+      evidenceDescription: '',
+    }],
+  })
+  assert.ok(csvWithTasks.includes('[tasks]'))
+  assert.ok(csvWithTasks.includes('[task_summary]'))
+} finally {
+  await rm(taskDir, { recursive: true, force: true })
+}
+
+// R523: post-evidence trend windows (1x/2x/4x), verdict sentence and automatic regressions.
+const r523Evidence = effectNow - 40 * effectMinute
+const r523Now = r523Evidence + 80 * effectMinute
+const r523Task = (overrides: Partial<ObservabilityTask>): ObservabilityTask => ({
+  id: 'otk_r523',
+  ownerTokenId: null,
+  owner: null,
+  recommendationId: 'high_error_rate:r523_tool',
+  kind: 'high_error_rate',
+  severity: 'high',
+  subjectType: 'tool',
+  subject: 'r523_tool',
+  group: 'other',
+  reason: 'r523 test task',
+  numbers: { errors: 2, calls: 2 },
+  action: 'Fix the tool',
+  status: 'resolved',
+  createdAt: new Date(r523Evidence - 10 * effectMinute).toISOString(),
+  updatedAt: new Date(r523Evidence).toISOString(),
+  acceptedAt: new Date(r523Evidence - 10 * effectMinute).toISOString(),
+  resolvedAt: new Date(r523Evidence).toISOString(),
+  dismissedAt: null,
+  evidence: { commit: 'r523abc', recordedAt: new Date(r523Evidence).toISOString() },
+  windowMinutes: 60,
+  afterMinutes: 10,
+  history: [],
+  regressions: [],
+  regressed: false,
+  regressionCount: 0,
+  regressedAt: null,
+  regressedReason: null,
+  reopenedAt: null,
+  reopenReason: null,
+  reopenMeasurementId: null,
+  regressedFrom: null,
+  lastRegression: null,
+  verified: false,
+  verifiedAt: null,
+  verifyMeasurementId: null,
+  lastVerification: null,
+  ...overrides,
+})
+const r523ImprovedEvents: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 5 * effectMinute), tool: 'r523_tool', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 4 * effectMinute), tool: 'r523_tool', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 5 * effectMinute), tool: 'r523_tool', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 6 * effectMinute), tool: 'r523_tool', status: 'ok' }),
+]
+const r523ImprovedTrend = buildTaskTrend(r523Task({}), r523ImprovedEvents, [], { nowMs: r523Now })!
+assert.ok(r523ImprovedTrend)
+assert.deepEqual(r523ImprovedTrend.windows.map((window) => window.label), ['1x', '2x', '4x'])
+assert.equal(r523ImprovedTrend.windows[0]!.status, 'IMPROVED')
+assert.equal(r523ImprovedTrend.verdict, 'IMPROVED')
+assert.equal(r523ImprovedTrend.windows[1]!.calls, 0, '2x window has no calls')
+assert.ok(r523ImprovedTrend.verdictSentence.includes('IMPROVED'))
+assert.equal(r523ImprovedTrend.regressionDetected, false)
+assert.equal(buildTaskRegression(r523Task({}), r523ImprovedTrend, r523Now), null)
+const r523NoAfterTrend = buildTaskTrend(r523Task({ subject: 'r523_quiet' }), [], [], { nowMs: r523Now })!
+assert.equal(r523NoAfterTrend.verdict, 'INSUFFICIENT_DATA')
+assert.ok(r523NoAfterTrend.verdictSentence.includes('INSUFFICIENT_DATA'))
+
+const r523WorseEvents: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 30 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 29 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 28 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 27 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 26 * effectMinute), tool: 'r523_worse', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 2 * effectMinute), tool: 'r523_worse', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 3 * effectMinute), tool: 'r523_worse', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 4 * effectMinute), tool: 'r523_worse', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 5 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+]
+const r523WorseTask = r523Task({ subject: 'r523_worse', recommendationId: 'high_error_rate:r523_worse' })
+const r523WorseTrend = buildTaskTrend(r523WorseTask, r523WorseEvents, [], { nowMs: r523Now })!
+assert.equal(r523WorseTrend.windows[0]!.status, 'WORSE')
+assert.equal(r523WorseTrend.verdict, 'WORSE')
+assert.equal(r523WorseTrend.regressionDetected, true)
+const r523WorseRegression = buildTaskRegression(r523WorseTask, r523WorseTrend, r523Now)
+assert.ok(r523WorseRegression)
+assert.equal(r523WorseRegression.reason ?? 'REGRESSED', 'REGRESSED')
+assert.equal(r523WorseRegression.windowLabel, '1x')
+assert.equal(r523WorseRegression.windowStatus, 'WORSE')
+assert.ok(r523WorseRegression.link.includes('/api/observability/tasks/otk_r523/trend?measurement='))
+assert.ok(r523WorseRegression.link.includes(encodeURIComponent(r523WorseTrend.windows[0]!.measurementId)))
+
+// Pattern recurrence with the same error count reopens even when the error rate is not worse.
+const r523PatternText = 'Invalid arguments: required field path is missing'
+const r523RecurrenceReports = [
+  {
+    id: 'r523-f1',
+    source: 'osiris-r523',
+    receivedAt: new Date(r523Evidence).toISOString(),
+    ownerTokenId: null,
+    calls: [
+      { tool: 'memory_set', time: new Date(r523Evidence - 5 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
+      { tool: 'memory_set', time: new Date(r523Evidence - 4 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
+      { tool: 'memory_set', time: new Date(r523Evidence + 5 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
+      { tool: 'memory_set', time: new Date(r523Evidence + 6 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
+    ],
+  },
+]
+const r523PatternTask = r523Task({
+  kind: 'feedback_error_pattern',
+  subject: 'memory_set',
+  recommendationId: 'feedback_error_pattern:memory_set:r523',
+  numbers: { count: 2, errors: 2, message: r523PatternText },
+})
+const r523PatternTrend = buildTaskTrend(r523PatternTask, [], r523RecurrenceReports, { nowMs: r523Now })!
+assert.equal(r523PatternTrend.windows[0]!.patternErrors, 2)
+assert.equal(r523PatternTrend.windows[0]!.recurrence, true)
+assert.equal(r523PatternTrend.patternRecurrence, true)
+assert.equal(r523PatternTrend.verdict, 'UNCHANGED')
+assert.equal(r523PatternTrend.regressionDetected, true)
+const r523PatternRegression = buildTaskRegression(r523PatternTask, r523PatternTrend, r523Now)
+assert.ok(r523PatternRegression)
+assert.equal(r523PatternRegression.patternRecurrence, true)
+assert.equal(r523PatternRegression.patternErrors, 2)
+assert.ok(r523PatternRegression.detail.includes('pattern'))
+
+const r523ReopenDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r523-tasks-'))
+try {
+  const reopenStore = new ObservabilityTaskStore(join(r523ReopenDir, 'observability-tasks.json'))
+  await reopenStore.init()
+  const acceptedReopen = await reopenStore.accept({
+    recommendationId: 'high_error_rate:r523_worse',
+    kind: 'high_error_rate',
+    severity: 'high',
+    subjectType: 'tool',
+    subject: 'r523_worse',
+    group: 'other',
+    reason: 'regression test',
+    numbers: { errors: 2, calls: 5 },
+    action: 'Fix it',
+    windowMinutes: 60,
+    afterMinutes: 10,
+  }, null, r523Evidence - 10 * effectMinute)
+  const resolvedReopen = await reopenStore.resolve(
+    'high_error_rate:r523_worse',
+    { operator: true },
+    { commit: 'r523abc', recordedAt: new Date(r523Evidence).toISOString() },
+    r523Evidence,
+  )
+  assert.equal(resolvedReopen.ok, true)
+  if (resolvedReopen.ok) {
+    assert.equal(resolvedReopen.task.resolvedAt, new Date(r523Evidence).toISOString(), 'evidence date is recordedAt')
+    assert.equal(resolvedReopen.task.history.map((entry) => entry.action).join(','), 'accepted,resolved')
+    assert.equal(resolvedReopen.task.history[1]!.actor, 'operator')
+  }
+  assert.ok(r523WorseRegression)
+  const reopened = await reopenStore.reopenResolved(acceptedReopen.id, r523WorseRegression!, r523Now)
+  assert.equal(reopened.ok, true)
+  if (reopened.ok) {
+    assert.equal(reopened.task.status, 'open')
+    assert.equal(reopened.task.regressed, true)
+    assert.equal(reopened.task.regressionCount, 1)
+    assert.equal(reopened.task.reopenReason, 'REGRESSED')
+    assert.equal(reopened.task.regressedReason, 'REGRESSED')
+    assert.equal(reopened.task.reopenMeasurementId, r523WorseTrend.windows[0]!.measurementId)
+    assert.equal(reopened.task.lastRegression?.reason, 'REGRESSED')
+    assert.equal(reopened.task.regressions.length, 1)
+    const lastHistory = reopened.task.history[reopened.task.history.length - 1]!
+    assert.equal(lastHistory.action, 'regressed')
+    assert.equal(lastHistory.actor, 'system:effect-watch')
+    assert.equal(lastHistory.statusFrom, 'resolved')
+    assert.equal(lastHistory.statusTo, 'open')
+    assert.equal(lastHistory.reason, 'REGRESSED')
+    assert.equal(lastHistory.measurementId, r523WorseTrend.windows[0]!.measurementId)
+    assert.equal(typeof lastHistory.at, 'string')
+  }
+  const reopenAgain = await reopenStore.reopenResolved(acceptedReopen.id, r523WorseRegression!, r523Now + 1000)
+  assert.equal(reopenAgain.ok, false)
+  if (!reopenAgain.ok) assert.equal(reopenAgain.code, 'TASK_NOT_ACTIVE')
+  const persisted = await reopenStore.list({ operator: true })
+  assert.equal(persisted[0]!.status, 'open')
+  assert.equal(persisted[0]!.history.length, 3)
+} finally {
+  await rm(r523ReopenDir, { recursive: true, force: true })
+}
+const r523Csv = buildToolObservabilityCsv(csvReport, {
+  regressions: [{
+    taskId: 'otk_r523',
+    recommendationId: 'high_error_rate:r523_worse',
+    subject: 'r523_worse',
+    reason: 'REGRESSED',
+    at: new Date(r523Now).toISOString(),
+    actor: 'system:effect-watch',
+    measurementId: 'm_1x',
+    windowLabel: '1x',
+    windowStatus: 'WORSE',
+    calls: 4,
+    errors: 3,
+    patternErrors: '',
+    patternRecurrence: false,
+    link: '/api/observability/tasks/otk_r523/trend?measurement=m_1x',
+    detail: 'worse',
+  }],
+})
+assert.ok(r523Csv.includes('[regressions]'))
+assert.ok(r523Csv.includes('REGRESSED'))
+assert.equal(r523Csv.includes('[feedback_sources]'), false)
+
+// R524: automatic verification (4x IMPROVED, 2x not WORSE, errors at least halved) and verified -> open regressions.
+const r524VerifyEvents: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 50 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 49 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 48 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 47 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 46 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 45 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 40 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 41 * effectMinute), tool: 'r524_good', status: 'ok' }),
+]
+const r524VerifyTask = r523Task({ subject: 'r524_good', recommendationId: 'high_error_rate:r524_good' })
+const r524VerifyTrend = buildTaskTrend(r524VerifyTask, r524VerifyEvents, [], { nowMs: r523Now })!
+assert.equal(r524VerifyTrend.windows.find((window) => window.label === '2x')!.status, 'INSUFFICIENT_DATA')
+assert.equal(r524VerifyTrend.windows.find((window) => window.label === '4x')!.status, 'IMPROVED')
+assert.equal(r524VerifyTrend.errorReductionPct, 100)
+assert.equal(r524VerifyTrend.verificationEligible, true)
+assert.equal(r524VerifyTrend.verificationWindow?.label, '4x')
+const r524Verification = buildTaskVerification(r524VerifyTask, r524VerifyTrend, r523Now)
+assert.ok(r524Verification)
+assert.equal(r524Verification.windowLabel, '4x')
+assert.equal(r524Verification.baselineErrors, 4)
+assert.equal(r524Verification.errors, 0)
+assert.equal(r524Verification.reductionPct, 100)
+assert.ok(r524Verification.link.includes('/api/observability/tasks/otk_r523/trend?measurement='))
+assert.ok(r524Verification.detail.includes(encodeURIComponent(r524VerifyTrend.windows.find((window) => window.label === '4x')!.measurementId)))
+
+// 2x WORSE blocks verification even when 4x is IMPROVED and errors fell by half.
+const r524Worse2xEvents: TraceEvent[] = [
+  ...r524VerifyEvents,
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 20 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 21 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 22 * effectMinute), tool: 'r524_good', status: 'error' }),
+]
+const r524Worse2xTrend = buildTaskTrend(r524VerifyTask, r524Worse2xEvents, [], { nowMs: r523Now })!
+assert.equal(r524Worse2xTrend.windows.find((window) => window.label === '2x')!.status, 'WORSE')
+assert.equal(r524Worse2xTrend.windows.find((window) => window.label === '4x')!.status, 'IMPROVED')
+assert.equal(r524Worse2xTrend.verificationEligible, false)
+assert.equal(buildTaskVerification(r524VerifyTask, r524Worse2xTrend, r523Now), null)
+
+// 4x IMPROVED with fewer errors but less than half of the baseline errors is not verified.
+const r524HalfEvents: TraceEvent[] = [
+  ...r524VerifyEvents.slice(0, 6),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 40 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 41 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 42 * effectMinute), tool: 'r524_good', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 43 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 44 * effectMinute), tool: 'r524_good', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 45 * effectMinute), tool: 'r524_good', status: 'ok' }),
+]
+const r524HalfTrend = buildTaskTrend(r524VerifyTask, r524HalfEvents, [], { nowMs: r523Now })!
+assert.equal(r524HalfTrend.windows.find((window) => window.label === '4x')!.status, 'IMPROVED')
+assert.equal(r524HalfTrend.verificationEligible, false)
+assert.equal(buildTaskVerification(r524VerifyTask, r524HalfTrend, r523Now), null)
+
+const r524VerifyDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r524-tasks-'))
+try {
+  const verifyStore = new ObservabilityTaskStore(join(r524VerifyDir, 'observability-tasks.json'))
+  await verifyStore.init()
+  const acceptedVerify = await verifyStore.accept({
+    recommendationId: 'high_error_rate:r524_good',
+    kind: 'high_error_rate',
+    severity: 'high',
+    subjectType: 'tool',
+    subject: 'r524_good',
+    group: 'other',
+    reason: 'verification test',
+    numbers: { errors: 4, calls: 6 },
+    action: 'Fix it',
+    windowMinutes: 60,
+    afterMinutes: 10,
+  }, null, r523Evidence - 10 * effectMinute)
+  const resolvedVerify = await verifyStore.resolve(
+    'high_error_rate:r524_good',
+    { operator: true },
+    { commit: 'r524abc', recordedAt: new Date(r523Evidence).toISOString() },
+    r523Evidence,
+  )
+  assert.equal(resolvedVerify.ok, true)
+  assert.ok(r524Verification)
+  const verified = await verifyStore.verifyResolved(acceptedVerify.id, r524Verification!, r523Now)
+  assert.equal(verified.ok, true)
+  if (verified.ok) {
+    assert.equal(verified.task.status, 'verified')
+    assert.equal(verified.task.verified, true)
+    assert.equal(typeof verified.task.verifiedAt, 'string')
+    assert.equal(verified.task.verifyMeasurementId, r524Verification!.measurementId)
+    assert.equal(verified.task.lastVerification?.reductionPct, 100)
+    assert.equal(verified.task.lastVerification?.link, r524Verification!.link)
+    const lastHistory = verified.task.history[verified.task.history.length - 1]!
+    assert.equal(lastHistory.action, 'verified')
+    assert.equal(lastHistory.actor, 'system:effect-watch')
+    assert.equal(lastHistory.statusFrom, 'resolved')
+    assert.equal(lastHistory.statusTo, 'verified')
+    assert.equal(lastHistory.measurementId, r524Verification!.measurementId)
+    assert.equal(lastHistory.link, r524Verification!.link)
+    assert.equal(lastHistory.numbers?.errors, 0)
+    assert.equal(lastHistory.numbers?.baselineErrors, 4)
+    assert.equal(typeof lastHistory.at, 'string')
+  }
+  const verifyAgain = await verifyStore.verifyResolved(acceptedVerify.id, r524Verification!, r523Now + 1000)
+  assert.equal(verifyAgain.ok, false)
+  if (!verifyAgain.ok) assert.equal(verifyAgain.code, 'TASK_NOT_ACTIVE')
+  const verifyTrend = buildTaskTrend({ ...acceptedVerify, status: 'verified', evidence: { commit: 'r524abc', recordedAt: new Date(r523Evidence).toISOString() } }, r524VerifyEvents, [], { nowMs: r523Now })!
+  const verifyWorse = buildTaskTrend(
+    { ...acceptedVerify, status: 'verified', evidence: { commit: 'r524abc', recordedAt: new Date(r523Evidence).toISOString() } },
+    r523WorseEvents.map((event) => ({ ...event, tool: 'r524_good' })),
+    [],
+    { nowMs: r523Now },
+  )!
+  assert.equal(verifyTrend.regressionDetected, false)
+  const verifyRegression = buildTaskRegression({ ...acceptedVerify, status: 'verified' }, verifyWorse, r523Now)
+  assert.ok(verifyRegression)
+  const reopenedFromVerified = await verifyStore.reopenResolved(acceptedVerify.id, verifyRegression!, r523Now + 2000)
+  assert.equal(reopenedFromVerified.ok, true)
+  if (reopenedFromVerified.ok) {
+    assert.equal(reopenedFromVerified.task.status, 'open')
+    assert.equal(reopenedFromVerified.task.verified, false)
+    assert.equal(reopenedFromVerified.task.regressedFrom, 'verified')
+    assert.equal(reopenedFromVerified.task.lastRegression?.fromStatus, 'verified')
+    const lastHistory = reopenedFromVerified.task.history[reopenedFromVerified.task.history.length - 1]!
+    assert.equal(lastHistory.action, 'regressed')
+    assert.equal(lastHistory.statusFrom, 'verified')
+    assert.equal(lastHistory.statusTo, 'open')
+    assert.equal(lastHistory.reason, 'REGRESSED')
+    assert.equal(typeof lastHistory.numbers, 'object')
+    assert.equal(typeof lastHistory.link, 'string')
+  }
+  const verifyAfterReopen = await verifyStore.verifyResolved(acceptedVerify.id, r524Verification!, r523Now + 3000)
+  assert.equal(verifyAfterReopen.ok, false)
+} finally {
+  await rm(r524VerifyDir, { recursive: true, force: true })
+}
+
+const r524Csv = buildToolObservabilityCsv(csvReport, {
+  verified: [{
+    taskId: 'otk_r523',
+    recommendationId: 'high_error_rate:r524_good',
+    subject: 'r524_good',
+    kind: 'high_error_rate',
+    verifiedAt: new Date(r523Now).toISOString(),
+    measurementId: 'm_4x',
+    link: '/api/observability/tasks/otk_r523/trend?measurement=m_4x',
+    windowLabel: '4x',
+    calls: 2,
+    errors: 0,
+    baselineCalls: 6,
+    baselineErrors: 4,
+    reductionPct: 100,
+  }],
+  regressionSummary: {
+    open: 1,
+    verified: 1,
+    fromResolved: 0,
+    oldestTaskId: 'otk_r523',
+    oldestSubject: 'r524_good',
+    oldestAt: new Date(r523Now).toISOString(),
+    worstTaskId: 'otk_r523',
+    worstSubject: 'r524_good',
+    worstErrorRate: 0.75,
+    worstErrors: 3,
+    worstCalls: 4,
+  },
+})
+assert.ok(r524Csv.includes('[regression_summary]'))
+assert.ok(r524Csv.includes('[verified]'))
+assert.ok(r524Csv.includes('r524_good'))
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary)')

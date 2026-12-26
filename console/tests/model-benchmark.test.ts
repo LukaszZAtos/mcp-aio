@@ -85,6 +85,23 @@ try {
       totalCostUsd: -0.5,
     }),
   )
+  await assert.rejects(() =>
+    store.recordRun({
+      month: '2026-12',
+      suiteId: 'eval-v1',
+      suiteDigestSha256: digestA,
+      modelId: 'm-bad',
+      provider: 'test',
+      taskCount: 5,
+      passedCount: 3,
+      medianLatencyMs: 500,
+      p95LatencyMs: 200,
+      totalInputTokens: 100,
+      totalOutputTokens: 50,
+      totalCostUsd: 0.05,
+    }),
+    /p95LatencyMs/,
+  )
 
   // 3. Seed December & November runs.
   await store.recordRun({
@@ -163,7 +180,76 @@ try {
   assert.ok(md.includes('abcdef012345'))
   assert.ok(md.includes('Wilson 95%'))
 
-  console.log('PASS model-benchmark tests (Wilson 95% ranking, cost tie-break, validation rejects, monthly filter, Markdown export)')
+  // 4. Task-weighted median latency & per-task normalized qualityPerDollar.
+  await store.recordRun({
+    month: '2026-10',
+    suiteId: 'weight-suite',
+    suiteDigestSha256: digestA,
+    modelId: 'model-weighted',
+    provider: 'prov-w',
+    taskCount: 1,
+    passedCount: 1,
+    medianLatencyMs: 1000,
+    p95LatencyMs: 1200,
+    totalInputTokens: 100,
+    totalOutputTokens: 50,
+    totalCostUsd: 0.01,
+  })
+  await store.recordRun({
+    month: '2026-10',
+    suiteId: 'weight-suite',
+    suiteDigestSha256: digestA,
+    modelId: 'model-weighted',
+    provider: 'prov-w',
+    taskCount: 99,
+    passedCount: 99,
+    medianLatencyMs: 100,
+    p95LatencyMs: 180,
+    totalInputTokens: 9900,
+    totalOutputTokens: 4950,
+    totalCostUsd: 0.99,
+  })
+  const weighted = await store.buildLeaderboard({ month: '2026-10', suiteId: 'weight-suite' })
+  assert.equal(weighted.entries[0]?.medianLatencyMs, 109)
+
+  await store.recordRun({
+    month: '2026-09',
+    suiteId: 'qpd-suite',
+    suiteDigestSha256: digestA,
+    modelId: 'model-x',
+    provider: 'prov-x',
+    taskCount: 20,
+    passedCount: 16,
+    medianLatencyMs: 200,
+    p95LatencyMs: 300,
+    totalInputTokens: 2000,
+    totalOutputTokens: 1000,
+    totalCostUsd: 0.4,
+  })
+  const qpdOnce = await store.buildLeaderboard({ month: '2026-09', suiteId: 'qpd-suite' })
+  const e1 = qpdOnce.entries[0]!
+  assert.equal(e1.qualityPerDollar, Math.round((e1.wilsonLowerBound95 / e1.avgCostUsdPerTask) * 10000) / 10000)
+  await store.recordRun({
+    month: '2026-09',
+    suiteId: 'qpd-suite',
+    suiteDigestSha256: digestA,
+    modelId: 'model-x',
+    provider: 'prov-x',
+    taskCount: 20,
+    passedCount: 16,
+    medianLatencyMs: 200,
+    p95LatencyMs: 300,
+    totalInputTokens: 2000,
+    totalOutputTokens: 1000,
+    totalCostUsd: 0.4,
+  })
+  const qpdTwice = await store.buildLeaderboard({ month: '2026-09', suiteId: 'qpd-suite' })
+  const e2 = qpdTwice.entries[0]!
+  assert.equal(e2.avgCostUsdPerTask, e1.avgCostUsdPerTask)
+  assert.equal(e2.qualityPerDollar, Math.round((e2.wilsonLowerBound95 / e2.avgCostUsdPerTask) * 10000) / 10000)
+  assert.ok(e2.qualityPerDollar! >= e1.qualityPerDollar!, 'adding an identical run must not halve qualityPerDollar')
+
+  console.log('PASS model-benchmark tests (Wilson 95% ranking, cost tie-break, weighted latency, normalized qualityPerDollar, validation rejects, monthly filter, Markdown export)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }

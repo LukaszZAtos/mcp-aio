@@ -635,7 +635,10 @@ export class AgentEfficiencyHubStore {
       const beforeOffset = sourceContent.indexOf(input.targetBlock)
       matchedStartLine = sourceContent.slice(0, beforeOffset).split('\n').length
       matchedEndLine = matchedStartLine + targetLines.length - 1
-      updatedContent = sourceContent.replace(input.targetBlock, input.replacementBlock)
+      updatedContent =
+        sourceContent.slice(0, beforeOffset) +
+        input.replacementBlock +
+        sourceContent.slice(beforeOffset + input.targetBlock.length)
     } else if (sourceLines.length > 0 && targetLines.length > 0) {
       // Canonical whitespace-insensitive sliding window match
       const normTarget = targetLines.map((l) => l.trim().replace(/\s+/g, ' '))

@@ -1122,5 +1122,17 @@
  [
   "Wymagane są aktywne szkolenie, zgodna wersja umiejętności i odpowiedni zestaw testów.",
   "evaluation.trainingMismatch"
+ ],
+ [
+  "Too many live write-scope elevations on this server. Try again later.",
+  "elevation-limit"
+ ],
+ [
+  "Too many live SSE tickets. Try again later.",
+  "sse-ticket-limit"
+ ],
+ [
+  "Too many open SSE streams. Close one or try again later.",
+  "sse-stream-limit"
  ]
 ]
