@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Send tool answers without indentation (26 December 2026)
+
+- Every JSON answer was indented for people, and a model paid for it: on nine live answers the indentation was 18.6% of the tokens (`o200k_base`), and 23% to 27% on eight of them. Answers now leave the context guard as compact JSON. The value, `structuredContent` and the tool schemas are unchanged.
+- An answer that fits the inline limit once compacted is no longer moved to an artifact. A stored artifact keeps its indentation, because `artifact_read` and `artifact_grep` work by line.
+- Only text that is exactly the hub's own formatting is touched, so large numbers, duplicate keys and plain text keep every byte. Regression in `console/tests/resilience.test.ts`.
+
 ### Answer a foreign or other-profile session like an expired one (26 December 2026)
 
 - `POST /mcp` in `console/server.ts` answered `403` when a live `Mcp-Session-Id` belonged to another caller or was started with another profile. That confirmed the session id exists. Both cases now return HTTP `404` with JSON-RPC `-32001`, `error.data = { code: "SESSION_EXPIRED", retryable: true, recovery: "initialize" }`, the same body as an unknown or expired id, with no caller or profile detail (R505).

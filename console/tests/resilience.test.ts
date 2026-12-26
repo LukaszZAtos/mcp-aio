@@ -1685,6 +1685,32 @@ async function testCancellationAndBoundedCache(): Promise<void> {
     assert.equal(fresh.meta.idempotentReplay, undefined, 'cancelled call must not write an idempotency result')
     assert.equal(fresh.result.content?.[0]?.text, 'FRESH_RESULT')
 
+    // Answers lose their indentation, never their content, and only a spilled copy keeps it.
+    const stored: string[] = []
+    const compactGuard = new ContextGuardService(join(dir, 'compact-guard.json'), {
+      stats: async () => ({ count: 0, bytes: 0 }),
+      spill: async (input: { content: string }) => {
+        stored.push(input.content)
+        return { artifact: { id: 'art_test', sha256: 'x', totalChars: input.content.length, totalBytes: input.content.length, totalLines: input.content.split('\n').length, savedChars: 0, savedEstimatedTokens: 0 } }
+      },
+    } as unknown as ConstructorParameters<typeof ContextGuardService>[1])
+    const answer = async (text: string, limit?: number) => compactGuard.processAfterToolCall({
+      sessionId: 'compact', agent: 'a', tool: 'memory_get', args: { text }, readOnlyHint: true,
+      result: { content: [{ type: 'text', text }] }, maxInlineOverrideChars: limit ?? null,
+    })
+    const rows = { rows: Array.from({ length: 40 }, (_, i) => ({ id: i, label: `row ${i}`, body: 'two\n  lines' })) }
+    const pretty = JSON.stringify(rows, null, 2)
+    const compact = JSON.stringify(rows)
+    assert.equal((await answer(pretty)).result.content?.[0]?.text, compact)
+    const between = Math.floor((pretty.length + compact.length) / 2)
+    assert.equal((await answer(pretty, between)).spilled, false, 'an answer that fits once compacted stays inline')
+    assert.equal((await answer(pretty, 1_000)).spilled, true)
+    assert.deepEqual(stored, [pretty], 'the stored copy stays readable line by line')
+    // Text that is not exactly our own formatting keeps every byte.
+    for (const other of ['{\n  "id": 12345678901234567890\n}', '{\n  "a": 1,\n  "a": 2\n}', '{\n    "indent": 4\n}', '[not json]', 'plain  text\n  indented']) {
+      assert.equal((await answer(other)).result.content?.[0]?.text, other)
+    }
+
     // R360: the read cache is bounded by entries, bytes and sessions.
     const guard = new ContextGuardService(
       join(dir, 'context-guard.json'),
