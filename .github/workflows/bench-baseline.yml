@@ -1,0 +1,77 @@
+name: Bench baseline
+
+# Regenerates `console/docs/proof-agent-ux/startup-baseline.json` on the same
+# image the `Server speed and memory` job runs on.
+#
+# Why this exists: the regression check (`callP95RegressionPct`, limit 5%) only
+# blocks a run when the baseline was measured with the same load methodology on
+# the same kind of machine (see `console/scripts/lib/bench-regression.mts`).
+# The committed baseline was produced on 2026-12-16 inside a gVisor sandbox with
+# Node 24 and 100 calls per level, while CI measures on an Azure runner with
+# Node 22, 300 calls per level, 600 warm-up calls and the median of 45 trials.
+# Comparing those numbers is not a measurement of a change: across eight runs of
+# unchanged code the reported percentage ranged from -35.65% to +7.65%. Until a
+# baseline exists for the CI image, the check is printed and recorded with the
+# reason it cannot block, and the absolute thresholds (`callP95Ms` and the
+# memory limits) keep blocking every run.
+#
+# This workflow is manual on purpose: a gate must never rewrite its own
+# baseline. Run it, download the artifact, review the numbers and commit the file
+# (or open a pull request with it) — after that commit the percentage comparison
+# blocks again on every run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Measure a baseline on the CI image
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Measure the baseline with the checked-in configuration
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build:server
+          npx tsx scripts/bench-server.mts --write-baseline 2>&1 | tee "$RUNNER_TEMP/bench-baseline.log"
+      - name: Report what the new baseline says
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### Bench baseline'
+            echo ''
+            if [ -f docs/proof-agent-ux/startup-baseline.json ]; then
+              echo 'The regenerated baseline is attached to this run as the `bench-baseline` artifact.'
+              echo ''
+              echo 'Download it with `gh run download <run id> -n bench-baseline`, replace'
+              echo '`console/docs/proof-agent-ux/startup-baseline.json` with it, and commit that file.'
+              echo 'The regression check enforces the 5% limit again from the next run on.'
+            else
+              echo 'No baseline file was written — the measurement failed, see the log above.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the regenerated baseline and its log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-baseline
+          path: |
+            console/docs/proof-agent-ux/startup-baseline.json
+            console/docs/proof-agent-ux/startup.json
+            console/docs/proof-agent-ux/startup.md
+          if-no-files-found: warn
