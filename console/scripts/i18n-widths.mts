@@ -19,6 +19,13 @@
  *
  *   npx tsx scripts/i18n-widths.mts
  *   npx tsx scripts/i18n-widths.mts --widths=375,1440 --langs=en --routes=dojo,graph
+ *   npx tsx scripts/i18n-widths.mts --shard=2/4
+ *
+ * `--shard=<n>/<total>` measures one part of the route list. Every part still
+ * walks all four widths in all six languages for its own routes, and still
+ * measures the English baseline in the same run, so a shard is exactly as strict
+ * as a full run: only the set of routes differs. CI uses four parts, because a
+ * full run is the slowest step of the workflow (513 s of measurement).
  *
  * It writes `docs/proof-i18n/widths.md`, `docs/proof-i18n/shots/*.png` and
  * `docs/proof-i18n/widths-observed.json`. It exits non-zero when any section
@@ -104,6 +111,7 @@ const ALL_LANGS = ['en', 'pl', 'de', 'es', 'uk', 'fr'] as const
 const WIDTHS = pickNumbers('--widths=', ALL_WIDTHS)
 const LANGS = pickStrings('--langs=', ALL_LANGS)
 const ONLY_ROUTES = pickStrings('--routes=', [])
+const SHARD = pickShard('--shard=')
 
 const consoleRoot = resolve(import.meta.dirname, '..')
 
@@ -270,6 +278,23 @@ function pickStrings(flag: string, fallback: readonly string[]): string[] {
 
 function pickNumbers(flag: string, fallback: readonly number[]): number[] {
   return pickStrings(flag, fallback.map(String)).map((value) => Number.parseInt(value, 10))
+}
+
+/**
+ * `--shard=<n>/<total>`, or null for a whole run. The split is a stride over the
+ * route list rather than a contiguous block, so a part of the list that is
+ * heavier than its neighbours does not land in one job on its own.
+ */
+function pickShard(flag: string): { index: number; total: number } | null {
+  const arg = process.argv.find((value) => value.startsWith(flag))
+  if (!arg) return null
+  const [indexText, totalText] = arg.slice(flag.length).split('/')
+  const index = Number.parseInt(indexText ?? '', 10)
+  const total = Number.parseInt(totalText ?? '', 10)
+  if (!Number.isInteger(index) || !Number.isInteger(total) || total < 1 || index < 1 || index > total) {
+    throw new Error(`${arg} is not a shard: pass --shard=<part>/<total>, for example --shard=2/4`)
+  }
+  return { index, total }
 }
 
 /** The Chromium the Playwright cache holds. */
@@ -602,12 +627,24 @@ async function main(): Promise<void> {
     const extraArgs = (process.env.I18N_WIDTHS_ARGS ?? '').split(' ').filter(Boolean)
     browser = await chromium.launch({ executablePath, args: extraArgs })
     const version = browser.version()
+
+    const selectedRoutes = ONLY_ROUTES.length > 0 ? ROUTES.filter((route) => ONLY_ROUTES.includes(route.id)) : ROUTES
+    const measuredRoutes = SHARD
+      ? selectedRoutes.filter((_, position) => position % SHARD.total === SHARD.index - 1)
+      : selectedRoutes
+    if (measuredRoutes.length === 0) {
+      throw new Error(`no route is left to measure: ${selectedRoutes.length} route(s) selected${SHARD ? ` for shard ${SHARD.index}/${SHARD.total}` : ''}`)
+    }
     notes.push(
-      `Run of ${new Date().toISOString()}: ${ROUTES.length} routes x ${WIDTHS.join('/')} px x ${LANGS.join('/')}` +
+      `Run of ${new Date().toISOString()}: ${measuredRoutes.length} routes x ${WIDTHS.join('/')} px x ${LANGS.join('/')}` +
         ` in Chromium ${version}.`,
     )
-
-    const measuredRoutes = ONLY_ROUTES.length > 0 ? ROUTES.filter((route) => ONLY_ROUTES.includes(route.id)) : ROUTES
+    if (SHARD) {
+      notes.push(
+        `Shard ${SHARD.index} of ${SHARD.total}: ${measuredRoutes.length} of ${selectedRoutes.length} selected routes.` +
+          ' The other routes are measured by the other parts of the same workflow run.',
+      )
+    }
 
     for (const lang of LANGS) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 950 }, deviceScaleFactor: 1 })
