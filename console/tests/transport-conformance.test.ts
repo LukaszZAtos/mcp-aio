@@ -50,6 +50,7 @@ import { LegacyEventBuffer } from '../src/server/legacy-mcp.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
 import { ModernBusPool } from '../src/server/modern-bus-pool.js'
 import { reserveScopeElevation } from '../src/server/scope-elevations.js'
+import { reserveSseTicket, SSE_TICKETS_PER_CALLER } from '../src/server/sse-tickets.js'
 import { startBuiltServer } from './interop/harness.js'
 import { buildConformanceSummary } from '../scripts/mcp-conformance-audit.mts'
 import { checkConformanceWatchlist, loadConformanceWatchlist } from '../scripts/mcp-conformance-watchlist.mts'
@@ -5594,6 +5595,27 @@ async function main(): Promise<void> {
       assert.equal(reserveScopeElevation(grants, 'c', { expiresAt: now + 60_000 }, 2, now + 31_000).ok, true)
       assert.equal(grants.has('b'), false)
       console.log('PASS R514 scope elevation cap: no eviction of live grants, own re-grant, expiry reclaim')
+    }
+
+    // R515: a caller cannot evict another caller's live SSE ticket.
+    {
+      const tickets = new Map<string, { expiresAt: number; ownerKey?: string }>()
+      const now = 20_000
+      assert.equal(SSE_TICKETS_PER_CALLER, 10)
+      assert.equal(reserveSseTicket(tickets, 't1', 'a', { expiresAt: now + 60_000 }, 2, 1, now).ok, true)
+      const ownFull = reserveSseTicket(tickets, 't2', 'a', { expiresAt: now + 60_000 }, 2, 1, now)
+      assert.equal(ownFull.ok, false)
+      assert.equal('reason' in ownFull && ownFull.reason, 'caller')
+      assert.equal(reserveSseTicket(tickets, 't3', 'b', { expiresAt: now + 30_000 }, 2, 1, now).ok, true)
+      const totalFull = reserveSseTicket(tickets, 't4', 'c', { expiresAt: now + 60_000 }, 2, 1, now)
+      assert.equal(totalFull.ok, false)
+      assert.equal('reason' in totalFull && totalFull.reason, 'total')
+      assert.equal('retryAfterSec' in totalFull && totalFull.retryAfterSec, 30)
+      assert.equal(tickets.has('t1') && tickets.has('t3'), true, 'other caller tickets stay live')
+      // One-time exchange deletes the ticket, freeing a slot.
+      tickets.delete('t3')
+      assert.equal(reserveSseTicket(tickets, 't4', 'c', { expiresAt: now + 60_000 }, 2, 1, now).ok, true)
+      console.log('PASS R515 SSE ticket cap: per-caller and total limits refuse instead of evicting live tickets')
     }
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')

@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### SSE tickets are capped per caller and never evicted live (26 December 2026)
+
+- `POST /api/events/ticket` in `console/server.ts` removed the oldest ticket when the global cap (`sseTicketsMax`, 200) was reached, even a live ticket another caller was about to exchange for a stream. A caller with `traces:read` could cancel other callers’ pending stream connections.
+- New `reserveSseTicket` in `console/src/server/sse-tickets.ts`: expired tickets are reclaimed first, each caller token holds at most 10 live tickets, and a full pool or full caller quota is refused with 429 `SSE_TICKET_LIMIT`, `reason`, `limit`, `Retry-After` and `retryAfterSec`. No live ticket of another caller is removed (R515).
+- Regression in `console/tests/transport-conformance.test.ts` (R515 block): per-caller limit, total limit, wait time, other callers’ tickets kept, slot freed by one-time exchange. Site hardening copy in all 6 languages; proof: `console/docs/proof/r515-sse-ticket-cap.md`.
+
 ### Scope elevations are never evicted by another caller (26 December 2026)
 
 - `POST /api/mcp/elevate` in `console/server.ts` capped the live write-scope elevation table at `scopeElevationsMax` (200) but deleted the oldest grant to make room. A caller with a valid `mcp:call` token and many token rotations could revoke other callers’ active write-scope grants. Re-granting the same token also kept its old map position, so a refreshed grant could be the next one dropped.
