@@ -25,7 +25,8 @@ try {
     assert.equal(await page.locator('html').getAttribute('lang'), lang, `${lang}: document language`)
 
     // The install and speed sections are deferred until they approach the
-    // viewport; scroll their placeholder sections into view first.
+    // viewport; wait for the page to mount, then scroll their placeholders in.
+    await page.waitForSelector('#install', { state: 'attached' })
     await page.evaluate(() => document.getElementById('install')?.scrollIntoView())
     const hermes = page.locator(`[data-hermes-install][data-hermes-lang="${lang}"]`)
     await hermes.waitFor({ state: 'visible' })
@@ -43,6 +44,7 @@ try {
       await image.elementHandle(),
     )
 
+    await page.waitForSelector('#speed', { state: 'attached' })
     await page.evaluate(() => document.getElementById('speed')?.scrollIntoView())
     const charts = page.locator('[data-round526-charts]')
     await charts.waitFor({ state: 'visible' })
