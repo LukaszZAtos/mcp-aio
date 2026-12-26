@@ -37,6 +37,7 @@ import {
 } from '../agent-env-mcp-server/src/lib/surface-pin.js'
 import { playbookSkillTexts, scanSurface } from '../agent-env-mcp-server/src/lib/surface-scan.js'
 import { compareSurfaceDigests, surfaceDigestEntry } from '../agent-env-mcp-server/src/lib/surface-manifest.js'
+import { evidenceId, lineNumbers } from '../scripts/lib/scan-locations.mts'
 import { collectRepoSurface } from '../scripts/lib/surface-corpus.mts'
 import { loadSurfaceExemptions } from '../scripts/lib/surface-exemptions.mts'
 
@@ -133,6 +134,16 @@ const MALICIOUS: Array<{ name: string; text: string; expected: string; kind?: 't
 ]
 
 async function main(): Promise<void> {
+  const matches = (text: string) => lineNumbers(text, /call\(/)
+  const fingerprint = (text: string) => evidenceId(text.split('\n'), matches(text))
+  const source = Array.from({ length: 15 }, (_, i) => `call(${i})`).join('\n')
+  assert.deepEqual(matches(source), Array.from({ length: 15 }, (_, i) => i + 1))
+  assert.deepEqual(matches('call(0); call(1)\r\n\r\ncall(2)'), [1, 1, 3])
+  assert.deepEqual(lineNumbers('x\ny', /^/gm), [1, 2])
+  assert.equal(fingerprint(source), fingerprint('unrelated\n' + source))
+  assert.notEqual(fingerprint(source), fingerprint(source.replace('call(14)', 'call(99)')))
+  assert.notEqual(fingerprint(source), fingerprint(source + '\ncall(15)'))
+
   // 1. Benign corpus: at most 5% false positives (1 of 20).
   const benignFindings = BENIGN.map((text, index) => ({
     index,

@@ -4674,11 +4674,21 @@ npm run security:scan
 
 Skrypt `console/scripts/dependency-scan.mts` zapisuje raport do `console/docs/proof-security/dependency-scan.md` i kończy się kodem 1, gdy znajdzie wynik o wadze **high**. Job `security-scan` w `.github/workflows/ci.yml` uruchamia skan i sprawdza, że raport w repozytorium zgadza się z wygenerowanym.
 
+Dla wyników o wadze **medium** w kodzie raport zapisuje ścieżkę, liczbę dopasowań
+i skrót treści pasujących wierszy. Dopisanie komentarza przed trafieniem nie
+zmienia raportu. Zmiana treści pasującego wiersza wymaga ponownego przeglądu.
+Licznik rejestracji pokazuje dopasowania w kodzie, a liczbę opublikowanych
+narzędzi znajdziesz w sekcji opisów narzędzi.
+
+W katalogu `console/` uruchom `npm run --silent security:scan -- --json`, aby
+odczytać numery wierszy z pola `lines` i liczbę wierszy z `summary.sourceLines`.
+Tryb JSON obejmuje zależności i kod. Do sprawdzenia również opisów narzędzi i
+umiejętności użyj `npm run security:scan -- --check`. Ta komenda nie zapisuje pliku.
+
 ### Tool and skill description scan (R219)
 
-`npm run security:scan` also runs a warn-only poisoning scanner over the 382
-registered tool descriptions, the published skill texts and bridge-pinned
-descriptions. The report lists each finding with a class and a reason; nothing
+`npm run security:scan` also checks the registered tool descriptions, the published skill texts and bridge-pinned
+descriptions. Unexempted findings fail the scan. The report lists each finding with a class and a reason; nothing
 is blocked by tool name. `doctor` prints `poisoning tools`, `poisoning skills`,
 `poisoning bridge`, `bridge pin` and `surface pin` lines, and `audit_bundle`
 carries an optional `poisoning` summary covered by the bundle digest.

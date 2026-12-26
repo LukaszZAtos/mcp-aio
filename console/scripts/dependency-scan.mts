@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { POISONING_CLASSES } from '../agent-env-mcp-server/src/lib/poisoning-scanner.js'
 import { readSurfacePin } from '../agent-env-mcp-server/src/lib/surface-pin.js'
 import { compareSurfaceDigests, surfaceDigestEntry, type SurfaceDigestObservation } from '../agent-env-mcp-server/src/lib/surface-manifest.js'
+import { evidenceId, lineNumbers } from './lib/scan-locations.mts'
 import { collectRepoSurface } from './lib/surface-corpus.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -29,6 +30,7 @@ interface Finding {
   detail: string
   file?: string
   lines?: number[]
+  evidence?: string
 }
 
 const jsonMode = process.argv.includes('--json')
@@ -71,18 +73,6 @@ const MEDIUM_RULES: Array<{ rule: string; re: RegExp; detail: string }> = [
   { rule: 'vm-sandbox-use', re: /\.runIn(?:New|This)?Context\s*\(/, detail: 'node:vm context is used for the JavaScript sandbox.' },
   { rule: 'plain-http-url', re: /['"`]http:\/\/[^\s'"`]+/, detail: 'Plain HTTP URL literal in source; check localhost-only use.' },
 ]
-
-function lineNumbers(text: string, re: RegExp): number[] {
-  const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`)
-  const lines: number[] = []
-  let match: RegExpExecArray | null
-  while ((match = global.exec(text)) !== null) {
-    lines.push(text.slice(0, match.index).split('\n').length)
-    if (match[0].length === 0) global.lastIndex += 1
-    if (lines.length >= 12) break
-  }
-  return lines
-}
 
 async function main(): Promise<void> {
   const findings: Finding[] = []
@@ -141,7 +131,8 @@ async function main(): Promise<void> {
   let shellFalse = 0
   const childProcessFiles = new Set<string>()
   for (const file of sourceFiles) {
-    totalLines += file.text.split('\n').length
+    const source = file.text.split('\n')
+    totalLines += source.length
     toolRegistrations += lineNumbers(file.text, /server\.registerTool\s*\(/).length
     fetchCalls += lineNumbers(file.text, /\bfetch\s*\(/).length
     shellFalse += lineNumbers(file.text, /shell\s*:\s*false\b/).length
@@ -153,6 +144,8 @@ async function main(): Promise<void> {
           severity: 'high',
           rule: rule.rule,
           location: `${file.path}:${lines.join(',')}`,
+          file: file.path,
+          lines,
           detail: rule.detail,
         })
       }
@@ -168,6 +161,7 @@ async function main(): Promise<void> {
           detail: rule.detail,
           file: file.path,
           lines,
+          evidence: evidenceId(source, lines),
         })
       }
     }
@@ -185,6 +179,7 @@ async function main(): Promise<void> {
       lines: finding.lines ?? [],
       location: finding.location,
       message: finding.detail,
+      ...(finding.evidence ? { evidence: finding.evidence } : {}),
     })
     console.log(
       JSON.stringify(
@@ -264,8 +259,7 @@ async function main(): Promise<void> {
   lines.push(`| Lockfile packages | ${packageNames.length} |`)
   lines.push(`| Packages with integrity hash | ${integrityPresent} |`)
   lines.push(`| Source files scanned | ${sourceFiles.length} |`)
-  lines.push(`| Source lines scanned | ${totalLines} |`)
-  lines.push(`| \`server.registerTool(\` registrations | ${toolRegistrations} |`)
+  lines.push(`| \`server.registerTool(\` source matches | ${toolRegistrations} |`)
   lines.push(`| \`fetch(\` call sites | ${fetchCalls} |`)
   lines.push(`| \`shell: false\` occurrences | ${shellFalse} |`)
   lines.push(`| Files importing \`node:child_process\` | ${childProcessFiles.size} |`)
@@ -283,12 +277,20 @@ async function main(): Promise<void> {
   lines.push('')
   lines.push('## Medium findings (reviewed, do not fail the gate)')
   lines.push('')
+  lines.push('Source rows show the file, match count and a fingerprint of the matching lines.')
+  lines.push('For exact line numbers and total source lines, run `npm run --silent security:scan -- --json` in `console/`.')
+  lines.push('')
   if (medium.length === 0) {
     lines.push('None.')
   } else {
     lines.push('| Rule | Location | Detail |')
     lines.push('| --- | --- | --- |')
-    for (const finding of byRule(medium)) lines.push(`| ${finding.rule} | \`${finding.location}\` | ${finding.detail} |`)
+    for (const finding of byRule(medium)) {
+      const location = finding.evidence
+        ? `${finding.file} (matches: ${finding.lines!.length}, ${finding.evidence})`
+        : finding.location
+      lines.push(`| ${finding.rule} | \`${location}\` | ${finding.detail} |`)
+    }
   }
   lines.push('')
   lines.push('## Dependency notes')
@@ -371,7 +373,7 @@ async function main(): Promise<void> {
     await writeFile(reportPath, renderedReport, 'utf8')
   }
   console.log(
-    `security:scan high=${high.length} medium=${medium.length} files=${sourceFiles.length} packages=${packageNames.length} ` +
+    `security:scan high=${high.length} medium=${medium.length} files=${sourceFiles.length} sourceLines=${totalLines} packages=${packageNames.length} ` +
       `poisoningTools=${surface.report.counts.tools} poisoningSkills=${surface.report.counts.skills} ` +
       `poisoningBridge=${surface.report.counts.bridgeTools} poisoningFindings=${surface.report.counts.findings} ` +
       `poisoningExempted=${surface.report.counts.exempted} poisoningBlocking=${surface.report.counts.blocking} ` +

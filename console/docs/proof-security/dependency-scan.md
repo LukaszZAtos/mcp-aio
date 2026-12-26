@@ -16,9 +16,8 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 485 |
-| Source lines scanned | 247771 |
-| `server.registerTool(` registrations | 281 |
+| Source files scanned | 486 |
+| `server.registerTool(` source matches | 432 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
 | Files importing `node:child_process` | 58 |
@@ -30,131 +29,134 @@ private key / provider token literal, or non-registry dependency was found.
 
 ## Medium findings (reviewed, do not fail the gate)
 
+Source rows show the file, match count and a fingerprint of the matching lines.
+For exact line numbers and total source lines, run `npm run --silent security:scan -- --json` in `console/`.
+
 | Rule | Location | Detail |
 | --- | --- | --- |
-| child-process-use | `agent-env-mcp-server/src/browser/cdp.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/browser/engine.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/cloudflare/pages.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/deploy/deployment.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/env/toolchain.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/eval/runner.ts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/git/pull-request.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/git/service.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/lib/code-diagnostics.ts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/lib/docker.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/lib/external-db.ts:14` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/lib/host-cli-probe.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/lib/image-ocr.ts:5` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/lib/memory-paths.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/runtime/processes.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/sandbox/runner.ts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/setup-installer.ts:8` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/sources/repo.ts:9` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/store/sandboxes.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/test/runner.ts:10` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `agent-env-mcp-server/src/tools/verification.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/agent-ux-eval.mts:20` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/agent-ux-r221-blind.mts:20` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/agent-ux-results.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/auth-extension-evidence.mts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/axe-scan.mts:11` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/bench-server.mts:36,37` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/clean-machine.mjs:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/code-mode-eval.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/coldstart-profile.mts:48` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/context-cost-ci.mts:25` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/i18n-de-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/i18n-es-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/i18n-fr-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/i18n-uk-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/i18n-widths.mts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/install-matrix.mjs:30` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/mcp-conformance-audit.mts:23` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/memory-load.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/p8-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r327-check.mts:6` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r327-look-pass.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r327b-audit.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r327b-check.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r327b-look-pass.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r352-check.mts:8` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r373-federation-shots.mts:8` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r381-a11y-check.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r382-auto-update-dry-run.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/r404-update-watchdog-dry-run.mts:16` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/real-model-eval.mts:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/sweep-identity-preflight.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/trace-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/ui-density.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/verify-generated.mts:31` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/verify-sandbox-container.ts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `server.ts:5` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/browser/cdp.ts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/browser/engine.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/cloudflare/pages.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/deploy/deployment.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/env/toolchain.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/eval/runner.ts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/git/pull-request.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/git/service.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/code-diagnostics.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/docker.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/external-db.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/host-cli-probe.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/image-ocr.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/memory-paths.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/runtime/processes.ts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/sandbox/runner.ts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/setup-installer.ts (matches: 1, cb293e1e3981a0e5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/sources/repo.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/store/sandboxes.ts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/test/runner.ts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/tools/verification.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/agent-ux-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/agent-ux-r221-blind.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/agent-ux-results.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/auth-extension-evidence.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/axe-scan.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/bench-server.mts (matches: 2, 06424d03372bc9a5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/clean-machine.mjs (matches: 1, bd128cc89d971f88)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/code-mode-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/coldstart-profile.mts (matches: 1, bd128cc89d971f88)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/context-cost-ci.mts (matches: 1, cb293e1e3981a0e5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/i18n-de-audit.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/i18n-es-audit.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/i18n-fr-audit.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/i18n-uk-audit.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/i18n-widths.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/install-matrix.mjs (matches: 1, cb293e1e3981a0e5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/mcp-conformance-audit.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/memory-load.mts (matches: 1, a8ad58d7003c56ca)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/p8-ui-proof.mts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r327-check.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r327-look-pass.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r327b-audit.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r327b-check.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r327b-look-pass.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r352-check.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r373-federation-shots.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r381-a11y-check.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r382-auto-update-dry-run.mts (matches: 1, cb293e1e3981a0e5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r404-update-watchdog-dry-run.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/real-model-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/sweep-identity-preflight.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/task-cost-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/trace-ui-proof.mts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/ui-density.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/verify-generated.mts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/verify-sandbox-container.ts (matches: 1, e3a16ed6ea33c18b)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `server.ts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | dependency-install-script | `node_modules/@google/genai` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/esbuild` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/fsevents` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
-| plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:80,114` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:437` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/config.ts:483` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/container-doctor.ts:65` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/doctor.ts:432` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:72,80,87` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts:301,302,303,304` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3245,5430,8114,14204` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/store/dojo-multimodal-drift.ts:218` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts:144,145,146,147` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/store/webhooks.ts:353` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-control-audit.mts:17` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-bench.mts:170` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-control.mts:177` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-eval.mts:257,265` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-r221-blind.mts:137,218` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-results.mts:143,222,230` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/auth-extension-evidence.mts:109,248` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/bench-server.mts:488` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/code-mode-eval.mts:126,192` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/coldstart-profile.mts:410,590` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/context-cost-check.mts:476,517` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/distribution-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/docs-contract-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-de-audit.mts:212` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-es-audit.mts:216` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-fr-audit.mts:220` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-render.mts:25,82` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-uk-audit.mts:217` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-widths.mts:556` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/lang-audit.mts:70` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/mcp-conformance-audit.mts:423,427,447` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/memory-load.mts:151,288` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/proof-r456-bridge-audit.mts:154,247` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/proof-r458-package-verify.mts:155` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r327-check.mts:106` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r327-look-pass.mts:149` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r327b-audit.mts:152` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r327b-check.mts:123` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r327b-look-pass.mts:126` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r352-check.mts:147` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r373-federation-shots.mts:220` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r381-a11y-check.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r382-auto-update-dry-run.mts:162,206` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/real-model-eval.mts:137,186` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/store-quarantine-audit.mts:18` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/sweep-identity-preflight.mts:242` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/task-cost-eval.mts:105,205` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/trace-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/verify-sandbox-container.ts:300` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `server.ts:2441` | Plain HTTP URL literal in source; check localhost-only use. |
-| vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:417,431,433,803` | node:vm context is used for the JavaScript sandbox. |
-| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:757,767` | node:vm context is used for the JavaScript sandbox. |
+| plain-http-url | `agent-env-mcp-server/src/apps/manager.ts (matches: 2, af154809b76940e5)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts (matches: 1, 54d246bfa427d3ac)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/config.ts (matches: 1, ef41b68bbff3e3ea)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/container-doctor.ts (matches: 1, e94b36ba711c9235)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/doctor.ts (matches: 1, df9276067b4cdcf2)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts (matches: 3, 26e0957c79a04245)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts (matches: 1, 408660447cc807cb)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts (matches: 4, e9e4de13f9d0a988)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts (matches: 4, b5f8bb113c40f69a)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/store/dojo-multimodal-drift.ts (matches: 1, 345a4193d5c26083)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts (matches: 4, f19c07cc8c9af9c1)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/store/webhooks.ts (matches: 1, 3b87c6febc3687b1)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/ui/server.ts (matches: 1, 22e5a1bcf02216aa)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-control-audit.mts (matches: 1, 6ddc97364d914ef6)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-bench.mts (matches: 1, b7d2738ffc7ab4c1)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-control.mts (matches: 1, 32622bd9a743035e)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-eval.mts (matches: 2, af8458e3a37bd4e3)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-r221-blind.mts (matches: 2, 79551fdd7e612c6f)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-results.mts (matches: 3, b03910af744c2246)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-snapshot.mts (matches: 1, b7d2738ffc7ab4c1)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/auth-extension-evidence.mts (matches: 2, a1f30ea3c8f45b11)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/axe-scan.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/bench-server.mts (matches: 1, 57bccfb75737986d)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/code-mode-eval.mts (matches: 2, 79551fdd7e612c6f)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/coldstart-profile.mts (matches: 2, 441dd30e6432f1c2)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/context-cost-check.mts (matches: 2, 79551fdd7e612c6f)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/distribution-proof.mts (matches: 1, 6ddc97364d914ef6)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/docs-contract-proof.mts (matches: 1, 6ddc97364d914ef6)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-de-audit.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-es-audit.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-fr-audit.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-render.mts (matches: 2, 006b9daf47ccfdd9)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-uk-audit.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-widths.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/lang-audit.mts (matches: 1, 34bbb8f07ef95d02)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/mcp-conformance-audit.mts (matches: 3, 0321b5c878ae39e0)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/memory-load.mts (matches: 2, 2966be95b94d276a)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/p8-ui-proof.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/proof-r456-bridge-audit.mts (matches: 2, 78d37a159ed05d73)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/proof-r458-package-verify.mts (matches: 1, b7d2738ffc7ab4c1)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/protocol-proof.mts (matches: 1, b7d2738ffc7ab4c1)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r327-check.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r327-look-pass.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r327b-audit.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r327b-check.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r327b-look-pass.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r352-check.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r373-federation-shots.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r381-a11y-check.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r382-auto-update-dry-run.mts (matches: 2, ccc8b5eb595ffc5e)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/real-model-eval.mts (matches: 2, 79551fdd7e612c6f)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/store-quarantine-audit.mts (matches: 1, 6ddc97364d914ef6)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/sweep-identity-preflight.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/task-cost-eval.mts (matches: 2, 79551fdd7e612c6f)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/trace-ui-proof.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/ui-density.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/verify-sandbox-container.ts (matches: 1, f2f779c200651ea1)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/verify-test-tools.mjs (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `server.ts (matches: 1, 0e99e68132f436ac)` | Plain HTTP URL literal in source; check localhost-only use. |
+| vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts (matches: 4, ebb3adce049f8f12)` | node:vm context is used for the JavaScript sandbox. |
+| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts (matches: 2, 18b60b9bd5a1ac05)` | node:vm context is used for the JavaScript sandbox. |
 
 ## Dependency notes
 
