@@ -109,7 +109,16 @@ import {
   OutputGuardrailStore,
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
-import { buildToolObservability } from './agent-env-mcp-server/src/lib/tool-observability.js'
+import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
+import {
+  buildFeedbackSummary,
+  buildToolObservabilityCsv,
+  buildToolRecommendations,
+  validateFeedbackReport,
+  TOOL_LEARNING_FEEDBACK_FORMAT,
+  type ToolSchemaInfo,
+} from './agent-env-mcp-server/src/lib/tool-learning.js'
+import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
 import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
@@ -7233,9 +7242,70 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { events, analysis })
   })
 
+  // R519/R520: catalogue schema sizes for recommendations come from the
+  // committed tools/list snapshot; when it is absent the registry group table
+  // still gives the 397 tool names so never-used still works.
+  let toolSchemaCatalogCache: ToolSchemaInfo[] | null = null
+  function getToolSchemaCatalog(): ToolSchemaInfo[] {
+    if (toolSchemaCatalogCache) return toolSchemaCatalogCache
+    const byTool = new Map<string, ToolSchemaInfo>()
+    try {
+      const snapshot = JSON.parse(
+        readFileSync(join(process.cwd(), 'docs', 'proof-agent-ux', 'tools-snapshot.json'), 'utf8'),
+      ) as { profiles?: { full?: { tools?: Array<{ name?: unknown; inputSchema?: unknown }> } } }
+      const tools = snapshot.profiles?.full?.tools
+      if (Array.isArray(tools)) {
+        for (const item of tools) {
+          const tool = typeof item.name === 'string' ? item.name.trim() : ''
+          if (!tool || byTool.has(tool)) continue
+          const schemaBytes = Buffer.byteLength(JSON.stringify(item.inputSchema ?? {}), 'utf8')
+          byTool.set(tool, { tool, group: toolGroupFor(tool), schemaBytes })
+        }
+      }
+    } catch {
+      // Fall back to the registry group table below.
+    }
+    if (byTool.size === 0) {
+      for (const entry of TOOL_GROUPS) {
+        for (const tool of entry.tools) {
+          if (!byTool.has(tool)) byTool.set(tool, { tool, group: entry.group, schemaBytes: 0 })
+        }
+      }
+    }
+    toolSchemaCatalogCache = [...byTool.values()]
+    return toolSchemaCatalogCache
+  }
+
+  function collectObservabilityRows(
+    events: Awaited<ReturnType<typeof stores.traces.read>>,
+    options: {
+      windowMinutes?: number
+      name?: string | null
+      group?: string | null
+      sort?: string | null
+      order?: string | null
+    },
+  ): { report: ReturnType<typeof buildToolObservability>; rows: ToolObservabilityRow[] } {
+    const rows: ToolObservabilityRow[] = []
+    let report: ReturnType<typeof buildToolObservability> | null = null
+    let offset = 0
+    for (let page = 0; page < 50; page += 1) {
+      const current = buildToolObservability(events, { ...options, limit: 100, offset })
+      if (!report) report = current
+      rows.push(...current.tools)
+      if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      offset = current.paging.nextOffset
+    }
+    return {
+      report: report ?? buildToolObservability(events, { ...options, limit: 100, offset: 0 }),
+      rows,
+    }
+  }
+
   // R519: tool behaviour read model and per-tool anomaly alerts. Reads the
   // existing owner-scoped trace events; no new store, no new notification
-  // channel. Operator sees all, a token sees only its own calls.
+  // channel. Operator sees all, a token sees only its own calls. R520 adds the
+  // owner-scoped feedback source quality from the separate feedback store.
   app.get('/api/observability/tools', requireScope('traces:read'), async (req, res) => {
     try {
       const access = ownerAccessFor(req)
@@ -7249,7 +7319,128 @@ export async function createMcpAioApp(
         limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
       })
-      sendRedactedJson(res, 200, { ok: true, ...report })
+      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      sendRedactedJson(res, 200, { ok: true, ...report, feedback })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R520: data-driven recommendations per tool and per group. Built from the
+  // R519 read model plus the committed tool schema snapshot.
+  app.get('/api/observability/recommendations', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const report = buildToolRecommendations(events, getToolSchemaCatalog(), {
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        name: typeof req.query.name === 'string' ? req.query.name : null,
+        group: typeof req.query.group === 'string' ? req.query.group : null,
+        kind: typeof req.query.kind === 'string' ? req.query.kind : null,
+        limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+        offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+      })
+      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      sendRedactedJson(res, 200, { ok: true, ...report, feedback })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R520: owner-scoped feedback sources and quality (summary only).
+  app.get('/api/observability/feedback', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      sendRedactedJson(res, 200, { ok: true, ...feedback })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R520: accept an external observability report (for example from osiris).
+  // Same scope and ownership as /api/traces; bounded size and strict validation.
+  app.post('/api/observability/feedback', requireScope('traces:read'), async (req, res) => {
+    try {
+      const declared = Number.parseInt(String(req.headers['content-length'] ?? ''), 10)
+      if (Number.isFinite(declared) && declared > FEEDBACK_MAX_REPORT_BYTES) {
+        sendRedactedJson(res, 413, {
+          ok: false,
+          code: 'FEEDBACK_TOO_LARGE',
+          error: `Report is ${declared} bytes; limit is ${FEEDBACK_MAX_REPORT_BYTES}.`,
+          limitBytes: FEEDBACK_MAX_REPORT_BYTES,
+        })
+        return
+      }
+      const validation = validateFeedbackReport(req.body)
+      if (!validation.ok) {
+        sendRedactedJson(res, validation.status, { ok: false, code: validation.code, error: validation.message })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const ownerTokenId = access.operator ? null : (access.ownerId ?? null)
+      const saved = await stores.observabilityFeedback.submit(validation.report, ownerTokenId)
+      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      sendRedactedJson(res, 201, {
+        ok: true,
+        format: TOOL_LEARNING_FEEDBACK_FORMAT,
+        accepted: true,
+        report: { id: saved.id, source: saved.source, receivedAt: saved.receivedAt, calls: saved.calls.length },
+        feedback,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R520: export the R519 read model as JSON or CSV with the same filters and
+  // owner scope. Default export window is the full filtered set (limit 500,
+  // max 5000); R519 paging stays 1-100.
+  app.get('/api/observability/export', requireScope('traces:read'), async (req, res) => {
+    try {
+      const formatRaw = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (formatRaw !== 'json' && formatRaw !== 'csv') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_EXPORT_FORMAT', error: 'INVALID_EXPORT_FORMAT' })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const { report, rows } = collectObservabilityRows(events, {
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        name: typeof req.query.name === 'string' ? req.query.name : null,
+        group: typeof req.query.group === 'string' ? req.query.group : null,
+        sort: typeof req.query.sort === 'string' ? req.query.sort : null,
+        order: typeof req.query.order === 'string' ? req.query.order : null,
+      })
+      const parsedLimit = Number.parseInt(String(req.query.limit ?? '500'), 10)
+      const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
+      const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(5000, parsedLimit)) : 500
+      const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
+      const total = rows.length
+      const paged = rows.slice(offset, offset + limit)
+      const nextOffset = offset + paged.length < total ? offset + paged.length : null
+      const exported = {
+        ...report,
+        tools: paged,
+        paging: {
+          limit,
+          offset,
+          total,
+          returned: paged.length,
+          hasMore: nextOffset !== null,
+          nextOffset,
+        },
+      }
+      if (formatRaw === 'csv') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store')
+          .setHeader('Content-Disposition', 'attachment; filename="tool-observability.csv"')
+          .send(buildToolObservabilityCsv(exported))
+        return
+      }
+      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      sendRedactedJson(res, 200, { ok: true, exportFormat: 'json', ...exported, feedback })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }

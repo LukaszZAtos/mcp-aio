@@ -66,6 +66,11 @@ The research note with sources and why these values fit a low-volume local
 console is in
 [research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md).
 
+The `feedback` block is added by R520: it carries the owner-scoped feedback
+sources and quality from `POST /api/observability/feedback`; see
+[tool-recommendations.md](tool-recommendations.md) for its format and for
+`GET /api/observability/recommendations` and `GET /api/observability/export`.
+
 ## Console panel
 
 The **Call health** view (`console/src/views/CallHealthView.tsx`) shows the tool

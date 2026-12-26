@@ -207,12 +207,46 @@ interface ToolObsRow {
   alerts: ToolAlert[]
 }
 
+interface FeedbackSourceRow {
+  source: string
+  reports: number
+  calls: number
+  okCalls: number
+  errorCalls: number
+  successRate: number
+  errorRate: number
+  tools: number
+  avgDurationMs: number | null
+  lastReceivedAt: string
+  quality: 'good' | 'fair' | 'poor' | 'limited'
+}
+
 interface ToolObsData {
   windowMinutes: number
   paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
   facets: { groups: string[] }
   alerts: ToolAlert[]
   tools: ToolObsRow[]
+  feedback: { sources: FeedbackSourceRow[] }
+}
+
+interface RecommendationRow {
+  id: string
+  kind: string
+  severity: ToolAlertSeverity
+  subjectType: string
+  subject: string
+  group: string
+  reason: string
+  numbers: Record<string, number | string | null>
+  action: string
+}
+
+interface RecommendationData {
+  windowMinutes: number
+  paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
+  summary: { total: number; high: number; medium: number; low: number }
+  recommendations: RecommendationRow[]
 }
 
 function numOrZero(value: unknown): number {
@@ -281,6 +315,32 @@ function parseToolObservability(raw: unknown): ToolObsData {
       })
     }
   }
+  const feedbackRec = isRecord(root.feedback) ? root.feedback : {}
+  const feedbackSources: FeedbackSourceRow[] = []
+  if (Array.isArray(feedbackRec.sources)) {
+    for (const item of feedbackRec.sources) {
+      if (!isRecord(item)) continue
+      const source = strOrNull(item.source)
+      if (!source) continue
+      const quality =
+        item.quality === 'good' || item.quality === 'fair' || item.quality === 'poor' || item.quality === 'limited'
+          ? item.quality
+          : 'limited'
+      feedbackSources.push({
+        source,
+        reports: numOrZero(item.reports),
+        calls: numOrZero(item.calls),
+        okCalls: numOrZero(item.okCalls),
+        errorCalls: numOrZero(item.errorCalls),
+        successRate: numOrZero(item.successRate),
+        errorRate: numOrZero(item.errorRate),
+        tools: numOrZero(item.tools),
+        avgDurationMs: numOrNullOr(item.avgDurationMs),
+        lastReceivedAt: strOrNull(item.lastReceivedAt) ?? '',
+        quality,
+      })
+    }
+  }
   return {
     windowMinutes: numOrZero(windowRec.minutes) || 60,
     paging: {
@@ -298,6 +358,58 @@ function parseToolObservability(raw: unknown): ToolObsData {
     },
     alerts,
     tools,
+    feedback: { sources: feedbackSources },
+  }
+}
+
+function parseRecommendations(raw: unknown): RecommendationData {
+  const root = isRecord(raw) ? raw : {}
+  const windowRec = isRecord(root.window) ? root.window : {}
+  const pagingRec = isRecord(root.paging) ? root.paging : {}
+  const summaryRec = isRecord(root.summary) ? root.summary : {}
+  const recommendations: RecommendationRow[] = []
+  if (Array.isArray(root.recommendations)) {
+    for (const item of root.recommendations) {
+      if (!isRecord(item)) continue
+      const kind = strOrNull(item.kind)
+      const subject = strOrNull(item.subject)
+      if (!kind || !subject) continue
+      const severity = item.severity === 'high' || item.severity === 'medium' || item.severity === 'low' ? item.severity : 'low'
+      const numbersRec = isRecord(item.numbers) ? item.numbers : {}
+      const numbers: Record<string, number | string | null> = {}
+      for (const [key, value] of Object.entries(numbersRec)) {
+        if (typeof value === 'number' || typeof value === 'string' || value === null) numbers[key] = value
+      }
+      recommendations.push({
+        id: strOrNull(item.id) ?? `${kind}:${subject}`,
+        kind,
+        severity,
+        subjectType: strOrNull(item.subjectType) ?? 'tool',
+        subject,
+        group: strOrNull(item.group) ?? 'other',
+        reason: strOrNull(item.reason) ?? '',
+        numbers,
+        action: strOrNull(item.action) ?? '',
+      })
+    }
+  }
+  return {
+    windowMinutes: numOrZero(windowRec.minutes) || 60,
+    paging: {
+      limit: numOrZero(pagingRec.limit) || 5,
+      offset: numOrZero(pagingRec.offset),
+      total: numOrZero(pagingRec.total),
+      returned: numOrZero(pagingRec.returned),
+      hasMore: pagingRec.hasMore === true,
+      nextOffset: numOrNullOr(pagingRec.nextOffset),
+    },
+    summary: {
+      total: numOrZero(summaryRec.total),
+      high: numOrZero(summaryRec.high),
+      medium: numOrZero(summaryRec.medium),
+      low: numOrZero(summaryRec.low),
+    },
+    recommendations,
   }
 }
 
@@ -328,6 +440,47 @@ const OBS_SORTS: Array<{ value: string; labelKey: CatalogKey }> = [
   { value: 'lastCallAt', labelKey: 'toolObs.sort.lastCallAt' },
 ]
 const OBS_LIMIT = 10
+const REC_LIMIT = 5
+
+const REC_KINDS: Array<{ value: string; labelKey: CatalogKey }> = [
+  { value: '', labelKey: 'learn.filter.all' },
+  { value: 'high_error_rate', labelKey: 'learn.kind.high_error_rate' },
+  { value: 'p95_regression', labelKey: 'learn.kind.p95_regression' },
+  { value: 'large_schema_low_usage', labelKey: 'learn.kind.large_schema_low_usage' },
+  { value: 'validation_error_group', labelKey: 'learn.kind.validation_error_group' },
+  { value: 'never_used', labelKey: 'learn.kind.never_used' },
+]
+
+const REC_KIND_LABEL: Record<string, CatalogKey> = {
+  high_error_rate: 'learn.kind.high_error_rate',
+  p95_regression: 'learn.kind.p95_regression',
+  large_schema_low_usage: 'learn.kind.large_schema_low_usage',
+  never_used: 'learn.kind.never_used',
+  validation_error_group: 'learn.kind.validation_error_group',
+}
+
+const REC_REASON_KEYS: Record<string, CatalogKey> = {
+  high_error_rate: 'learn.reason.high_error_rate',
+  p95_regression: 'learn.reason.p95_regression',
+  large_schema_low_usage: 'learn.reason.large_schema_low_usage',
+  never_used: 'learn.reason.never_used',
+  validation_error_group: 'learn.reason.validation_error_group',
+}
+
+const REC_ACTION_KEYS: Record<string, CatalogKey> = {
+  high_error_rate: 'learn.action.high_error_rate',
+  p95_regression: 'learn.action.p95_regression',
+  large_schema_low_usage: 'learn.action.large_schema_low_usage',
+  never_used: 'learn.action.never_used',
+  validation_error_group: 'learn.action.validation_error_group',
+}
+
+const QUALITY_LABEL: Record<FeedbackSourceRow['quality'], CatalogKey> = {
+  good: 'learn.feedback.quality.good',
+  fair: 'learn.feedback.quality.fair',
+  poor: 'learn.feedback.quality.poor',
+  limited: 'learn.feedback.quality.limited',
+}
 
 function parseTraceEvents(raw: unknown): TracePoint[] {
   if (!isRecord(raw) || !Array.isArray(raw.events)) return []
@@ -409,6 +562,10 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const [obsError, setObsError] = useState<string | null>(null)
   const [obsNameInput, setObsNameInput] = useState('')
   const [obsFilters, setObsFilters] = useState({ name: '', group: '', sort: 'p95Ms', order: 'desc', offset: 0 })
+  const [recs, setRecs] = useState<RecommendationData | null>(null)
+  const [recsLoading, setRecsLoading] = useState(true)
+  const [recsError, setRecsError] = useState<string | null>(null)
+  const [recFilters, setRecFilters] = useState({ kind: '', offset: 0 })
 
   const previousRef = useRef<CallHealthTotals | null>(null)
   const inFlightRef = useRef(false)
@@ -435,9 +592,32 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     }
   }, [obsFilters])
 
+  const loadRecs = useCallback(async () => {
+    setRecsLoading(true)
+    try {
+      const params = new URLSearchParams({
+        windowMinutes: '60',
+        limit: String(REC_LIMIT),
+        offset: String(recFilters.offset),
+      })
+      if (recFilters.kind) params.set('kind', recFilters.kind)
+      const raw = await apiRequest<unknown>(`/api/observability/recommendations?${params.toString()}`)
+      setRecs(parseRecommendations(raw))
+      setRecsError(null)
+    } catch (err) {
+      setRecsError(err instanceof Error ? err.message : __t('learn.loadError'))
+    } finally {
+      setRecsLoading(false)
+    }
+  }, [recFilters])
+
   useEffect(() => {
     void loadObs()
   }, [loadObs, refreshSignal])
+
+  useEffect(() => {
+    void loadRecs()
+  }, [loadRecs, refreshSignal])
 
   const load = useCallback(async () => {
     if (inFlightRef.current) return
@@ -481,9 +661,10 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     const timer = window.setInterval(() => {
       void load()
       void loadObs()
+      void loadRecs()
     }, AUTO_REFRESH_MS)
     return () => window.clearInterval(timer)
-  }, [load, loadObs])
+  }, [load, loadObs, loadRecs])
 
   const circuitRows = useMemo<CircuitTableRow[]>(() => {
     if (!data) return []
@@ -559,6 +740,35 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     [data, previousTotals],
   )
 
+  const recParams = (rec: RecommendationRow): Record<string, string> => {
+    const n = rec.numbers
+    return {
+      subject: rec.subject,
+      group: rec.group,
+      rate: formatNumber(numOrZero(n.errorRate) * 100, { maximumFractionDigits: 1 }),
+      errors: formatNumber(numOrZero(n.errors)),
+      validationErrors: formatNumber(numOrZero(n.validationErrors)),
+      calls: formatNumber(numOrZero(n.calls)),
+      minutes: formatNumber(numOrZero(n.windowMinutes)),
+      recent: formatNumber(numOrZero(n.recentP95Ms), { maximumFractionDigits: 1 }),
+      baseline: formatNumber(numOrZero(n.baselineP95Ms), { maximumFractionDigits: 1 }),
+      ratio: formatNumber(numOrZero(n.ratio), { maximumFractionDigits: 2 }),
+      samples: formatNumber(numOrZero(n.recentSamples)),
+      schema: formatNumber(numOrZero(n.schemaBytes)),
+      events: formatNumber(numOrZero(n.toolEvents)),
+      tools: formatNumber(numOrZero(n.toolsAffected)),
+    }
+  }
+  const recReason = (rec: RecommendationRow): string => {
+    const key = REC_REASON_KEYS[rec.kind]
+    return key ? __t(key, recParams(rec)) : rec.reason
+  }
+  const recAction = (rec: RecommendationRow): string => {
+    const key = REC_ACTION_KEYS[rec.kind]
+    return key ? __t(key, recParams(rec)) : rec.action
+  }
+  const feedbackSources = obs?.feedback.sources ?? []
+
   const banner = (
     <div className="tube phosphor">
       <div className="tube-content flex flex-col gap-4 p-5 xl:flex-row xl:items-start xl:justify-between">
@@ -584,10 +794,11 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
             onClick={() => {
               void load()
               void loadObs()
+              void loadRecs()
             }}
             className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-3 py-1.5 text-body text-ph hover:bg-ph/15"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading || obsLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || obsLoading || recsLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{__t('callHealth.refresh')}</span>
           </button>
         </div>
@@ -818,6 +1029,163 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
             </div>
           </div>
         )}
+      </section>
+
+      <section aria-labelledby="tool-learning-heading" className="space-y-3 border-2 border-ph-faint bg-surface p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="tool-learning-heading" className="text-lead uppercase tracking-wide text-ph">
+            {__t('learn.title')}
+          </h3>
+          <span className="font-mono text-micro text-muted-ink">
+            {recs ? __t('toolObs.window', { minutes: formatNumber(recs.windowMinutes) }) : __t('callHealth.loading')}
+          </span>
+        </div>
+        <p className="text-body text-ink">{__t('learn.subtitle')}</p>
+
+        {recsError && (
+          <ListState kind="error" message={safeErrorMessage(recsError, __t('learn.loadError'))} onAction={() => void loadRecs()} />
+        )}
+
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1 font-mono text-micro text-muted-ink">
+            <span>{__t('learn.filter.kind')}</span>
+            <select
+              value={recFilters.kind}
+              onChange={(event) => setRecFilters({ kind: event.target.value, offset: 0 })}
+              className="min-h-8 border border-ph-faint bg-bg px-2 py-1 font-mono text-micro text-ink"
+            >
+              {REC_KINDS.map((item) => (
+                <option key={item.value || 'all'} value={item.value}>
+                  {__t(item.labelKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {recs && (
+            <span className="pb-1 font-mono text-micro text-muted-ink">
+              {__t('learn.summary', {
+                total: formatNumber(recs.summary.total),
+                high: formatNumber(recs.summary.high),
+                medium: formatNumber(recs.summary.medium),
+                low: formatNumber(recs.summary.low),
+              })}
+            </span>
+          )}
+        </div>
+
+        <div className="overflow-x-auto border border-line">
+          <table className="w-full border-collapse text-left text-micro">
+            <thead>
+              <tr className="border-b border-line text-muted-ink">
+                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.severity')}</th>
+                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.kind')}</th>
+                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.subject')}</th>
+                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.reason')}</th>
+                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.action')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recsLoading && !recs && (
+                <tr>
+                  <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.loading')}</td>
+                </tr>
+              )}
+              {recs && recs.recommendations.length === 0 && !recsLoading && (
+                <tr>
+                  <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.none')}</td>
+                </tr>
+              )}
+              {(recs?.recommendations ?? []).map((rec) => (
+                <tr key={rec.id} className="border-b border-line align-top">
+                  <td className="px-2 py-1.5">
+                    <span className={`inline-flex border border-current/40 px-1 font-mono text-micro uppercase ${ALERT_BOX[rec.severity]}`}>
+                      {__t(ALERT_LABEL[rec.severity])}
+                    </span>
+                  </td>
+                  <td className="px-2 py-1.5 text-ink">
+                    {REC_KIND_LABEL[rec.kind] ? __t(REC_KIND_LABEL[rec.kind]!) : rec.kind}
+                  </td>
+                  <td className="break-words px-2 py-1.5 font-mono text-ink">{rec.subject}</td>
+                  <td className="px-2 py-1.5 text-ink">{recReason(rec)}</td>
+                  <td className="px-2 py-1.5 text-ink">{recAction(rec)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {recs && (
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-micro text-muted-ink">
+            <span>
+              {__t('toolObs.paging', {
+                from: formatNumber(recs.paging.total === 0 ? 0 : recs.paging.offset + 1),
+                to: formatNumber(recs.paging.offset + recs.paging.returned),
+                total: formatNumber(recs.paging.total),
+              })}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={recs.paging.offset <= 0}
+                onClick={() => setRecFilters((current) => ({ ...current, offset: Math.max(0, current.offset - REC_LIMIT) }))}
+                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+              >
+                {__t('toolObs.prev')}
+              </button>
+              <button
+                type="button"
+                disabled={!recs.paging.hasMore}
+                onClick={() => setRecFilters((current) => ({ ...current, offset: recs.paging.nextOffset ?? current.offset }))}
+                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+              >
+                {__t('toolObs.next')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-2 border-t border-line pt-3">
+          <h4 className="font-mono text-micro uppercase tracking-wide text-ph">{__t('learn.feedback.title')}</h4>
+          <p className="text-micro text-muted-ink">{__t('learn.feedback.subtitle')}</p>
+          <div className="overflow-x-auto border border-line">
+            <table className="w-full border-collapse text-left text-micro">
+              <thead>
+                <tr className="border-b border-line text-muted-ink">
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.feedback.source')}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.feedback.quality')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.feedback.reports')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.feedback.calls')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.feedback.success')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.feedback.tools')}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.feedback.last')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!obs && (
+                  <tr>
+                    <td colSpan={7} className="px-2 py-2 text-ink">{__t('learn.loading')}</td>
+                  </tr>
+                )}
+                {obs && feedbackSources.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-2 py-2 text-ink">{__t('learn.feedback.empty')}</td>
+                  </tr>
+                )}
+                {feedbackSources.map((row) => (
+                  <tr key={row.source} className="border-b border-line align-top">
+                    <td className="break-words px-2 py-1.5 font-mono text-ink">{row.source}</td>
+                    <td className="px-2 py-1.5 text-ink">{__t(QUALITY_LABEL[row.quality])}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.reports)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.calls)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatPercent(row.successRate, 1)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.tools)}</td>
+                    <td className="px-2 py-1.5 font-mono text-ink">{row.lastReceivedAt ? formatTimestamp(row.lastReceivedAt) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <section aria-labelledby="call-health-totals-heading" className="space-y-3">

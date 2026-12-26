@@ -2,6 +2,13 @@ import assert from 'node:assert/strict'
 
 import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, TOOL_OBSERVABILITY_FORMAT } from '../agent-env-mcp-server/src/lib/tool-observability.js'
+import {
+  buildFeedbackSummary,
+  buildToolObservabilityCsv,
+  buildToolRecommendations,
+  validateFeedbackReport,
+  TOOL_RECOMMENDATIONS_FORMAT,
+} from '../agent-env-mcp-server/src/lib/tool-learning.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 
 const nowMs = Date.parse('2026-12-26T12:00:00.000Z')
@@ -159,4 +166,158 @@ assert.equal(byMemory.alerts.length, 0)
 const byErrors = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60, sort: 'errors', order: 'desc' })
 assert.equal(byErrors.tools[0]!.tool, 'fs_read')
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model)')
+// 7. R520 data-driven recommendations, feedback validation/quality and CSV export.
+const recEvents: TraceEvent[] = [...obsEvents]
+for (let i = 0; i < 3; i += 1) {
+  recEvents.push(
+    makeEvent({
+      offsetMs: 60_000 + i * 1000,
+      tool: 'fs_read',
+      status: 'error',
+      error: 'Invalid arguments: required field path is missing',
+      durationMs: 50,
+    }),
+  )
+}
+const recCatalog = [
+  { tool: 'memory_get', group: 'memory', schemaBytes: 120 },
+  { tool: 'fs_read', group: 'files', schemaBytes: 300 },
+  { tool: 'fs_list', group: 'files', schemaBytes: 3000 },
+  { tool: 'unused_big', group: 'other', schemaBytes: 5000 },
+  { tool: 'tiny_unused', group: 'other', schemaBytes: 100 },
+]
+const recs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 100 })
+assert.equal(recs.format, TOOL_RECOMMENDATIONS_FORMAT)
+const recByKind = (kind: string) => recs.recommendations.filter((rec) => rec.kind === kind)
+const errorRec = recByKind('high_error_rate').find((rec) => rec.subject === 'fs_read')!
+assert.equal(errorRec.severity, 'high')
+assert.equal(errorRec.subjectType, 'tool')
+assert.equal(errorRec.group, 'files')
+assert.equal(errorRec.numbers.errors, 8)
+assert.equal(errorRec.numbers.calls, 9)
+assert.ok(errorRec.reason.includes('fs_read') || errorRec.reason.includes('calls'))
+assert.ok(errorRec.action.includes('fs_read'))
+assert.equal(recByKind('p95_regression').length, 0, 'memory_get stayed at its baseline p95')
+const largeRec = recByKind('large_schema_low_usage')
+assert.ok(largeRec.some((rec) => rec.subject === 'fs_list' && rec.numbers.schemaBytes === 3000 && rec.numbers.calls === 1))
+assert.ok(largeRec.some((rec) => rec.subject === 'unused_big' && rec.severity === 'medium' && rec.numbers.calls === 0))
+assert.equal(largeRec.some((rec) => rec.subject === 'fs_read'), false, '6+ calls is not low usage')
+const neverUsed = recByKind('never_used')
+assert.deepEqual(neverUsed.map((rec) => rec.subject).sort(), ['tiny_unused', 'unused_big'])
+const groupRec = recByKind('validation_error_group')
+assert.equal(groupRec.length, 1)
+assert.equal(groupRec[0]!.subject, 'files')
+assert.equal(groupRec[0]!.subjectType, 'group')
+assert.equal(groupRec[0]!.numbers.validationErrors, 3)
+assert.equal(groupRec[0]!.numbers.toolsAffected, 1)
+assert.equal(recs.summary.byKind.validation_error_group, 1)
+assert.ok(recs.summary.high >= 1)
+
+const pagedRecs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 1, offset: 0 })
+assert.equal(pagedRecs.recommendations.length, 1)
+assert.equal(pagedRecs.paging.total, recs.paging.total)
+assert.equal(pagedRecs.paging.hasMore, true)
+assert.equal(pagedRecs.paging.nextOffset, 1)
+const fsRecs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, name: 'fs_', limit: 100 })
+assert.ok(fsRecs.recommendations.every((rec) => rec.subject.includes('fs_')))
+assert.equal(fsRecs.recommendations.some((rec) => rec.kind === 'never_used'), false)
+const groupFiltered = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, group: 'other', limit: 100 })
+assert.ok(groupFiltered.recommendations.every((rec) => rec.group === 'other'))
+const kindFiltered = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, kind: 'validation_error_group', limit: 100 })
+assert.equal(kindFiltered.recommendations.length, 1)
+assert.equal(kindFiltered.filters.kind, 'validation_error_group')
+
+const csvReport = buildToolObservability(obsEvents, { nowMs, windowMinutes: 60 })
+const csv = buildToolObservabilityCsv(csvReport)
+const csvLines = csv.trimEnd().split('\n')
+assert.equal(csvLines.length, 4, 'header plus three tools')
+assert.ok(csvLines[0]!.startsWith('tool,group,calls,errors,error_rate,'))
+const fsCsv = csvLines.find((line) => line.startsWith('fs_read,'))!
+assert.ok(fsCsv.startsWith('fs_read,files,6,5,0.833,300,600,600,2000,2000,'))
+assert.ok(fsCsv.endsWith(',1,error_rate_surge'))
+
+const feedbackNow = Date.parse('2026-12-26T12:00:00.000Z')
+const validFeedback = validateFeedbackReport({
+  source: 'osiris',
+  generatedAt: '2026-12-26T11:59:00.000Z',
+  calls: [
+    { tool: 'fs_read', time: '2026-12-26T11:58:00.000Z', result: 'error', error: 'Invalid arguments: token=supersecret123', durationMs: 120.4, tokens: 30 },
+    { tool: 'fs_read', time: feedbackNow, result: 'ok', durationMs: 80 },
+  ],
+})
+assert.equal(validFeedback.ok, true)
+if (validFeedback.ok) {
+  assert.equal(validFeedback.report.source, 'osiris')
+  assert.equal(validFeedback.report.calls.length, 2)
+  assert.equal(validFeedback.report.calls[0]!.time, '2026-12-26T11:58:00.000Z')
+  assert.equal(validFeedback.report.calls[0]!.durationMs, 120)
+  assert.equal(validFeedback.report.calls[0]!.error!.includes('supersecret123'), false, 'error text is redacted')
+  assert.equal(validFeedback.report.calls[1]!.time, '2026-12-26T12:00:00.000Z')
+}
+const badFeedbackCases: Array<[unknown, number, string]> = [
+  [null, 400, 'FEEDBACK_INVALID'],
+  [{ source: 'bad source!', calls: [{ tool: 'fs_read', time: feedbackNow, result: 'ok' }] }, 400, 'FEEDBACK_INVALID'],
+  [{ source: 'osiris', calls: [] }, 400, 'FEEDBACK_INVALID'],
+  [{ source: 'osiris', calls: [{ tool: 'fs_read', time: 'not-a-date', result: 'ok' }] }, 400, 'FEEDBACK_INVALID'],
+  [{ source: 'osiris', calls: [{ tool: 'fs_read', time: feedbackNow, result: 'maybe' }] }, 400, 'FEEDBACK_INVALID'],
+  [
+    { source: 'osiris', calls: Array.from({ length: 501 }, () => ({ tool: 'fs_read', time: feedbackNow, result: 'ok' })) },
+    400,
+    'FEEDBACK_TOO_MANY_CALLS',
+  ],
+  [{ source: 'osiris', generatedAt: 'bad', calls: [{ tool: 'fs_read', time: feedbackNow, result: 'ok' }] }, 400, 'FEEDBACK_INVALID'],
+  [
+    { source: 'osiris', calls: [{ tool: 'fs_read', time: feedbackNow, result: 'error', error: 'x'.repeat(300_000) }] },
+    413,
+    'FEEDBACK_TOO_LARGE',
+  ],
+]
+for (const [input, status, code] of badFeedbackCases) {
+  const checked = validateFeedbackReport(input)
+  assert.equal(checked.ok, false)
+  if (!checked.ok) {
+    assert.equal(checked.status, status)
+    assert.equal(checked.code, code)
+  }
+}
+const feedbackSummary = buildFeedbackSummary(
+  [
+    {
+      id: 'r1',
+      source: 'osiris',
+      receivedAt: '2026-12-26T11:00:00.000Z',
+      ownerTokenId: 'tok-a',
+      calls: [
+        { tool: 'fs_read', time: '2026-12-26T10:50:00.000Z', result: 'ok', durationMs: 100 },
+        { tool: 'fs_read', time: '2026-12-26T10:51:00.000Z', result: 'ok', durationMs: 100 },
+        { tool: 'fs_read', time: '2026-12-26T10:52:00.000Z', result: 'ok', durationMs: 100 },
+        { tool: 'fs_read', time: '2026-12-26T10:53:00.000Z', result: 'ok', durationMs: 100 },
+        { tool: 'fs_list', time: '2026-12-26T10:54:00.000Z', result: 'error', error: 'timeout', durationMs: 300 },
+      ],
+    },
+    {
+      id: 'r2',
+      source: 'other',
+      receivedAt: '2026-12-26T11:30:00.000Z',
+      ownerTokenId: 'tok-b',
+      calls: [{ tool: 'memory_get', time: '2026-12-26T11:20:00.000Z', result: 'ok' }],
+    },
+  ],
+  feedbackNow,
+)
+assert.equal(feedbackSummary.totals.sources, 2)
+assert.equal(feedbackSummary.totals.reports, 2)
+assert.equal(feedbackSummary.totals.calls, 6)
+assert.equal(feedbackSummary.totals.tools, 3)
+const osirisSource = feedbackSummary.sources.find((row) => row.source === 'osiris')!
+assert.equal(osirisSource.calls, 5)
+assert.equal(osirisSource.okCalls, 4)
+assert.equal(osirisSource.errorCalls, 1)
+assert.equal(osirisSource.tools, 2)
+assert.equal(osirisSource.successRate, 0.8)
+assert.equal(osirisSource.quality, 'fair')
+assert.equal(osirisSource.avgDurationMs, 140)
+assert.equal(osirisSource.lastCallAt, '2026-12-26T10:54:00.000Z')
+assert.equal(feedbackSummary.sources.find((row) => row.source === 'other')!.quality, 'limited')
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export)')

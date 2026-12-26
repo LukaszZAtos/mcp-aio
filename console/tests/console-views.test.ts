@@ -317,6 +317,15 @@ async function main(): Promise<void> {
     for (let i = 0; i < 2; i += 1) {
       addObsEvent(obsReaderBToken.record.id, 'memory_list', 4 + i * 0.5, { durationMs: 50, outputChars: 400 })
     }
+    // R520: unattributed validation errors in the memory group for the operator
+    // recommendations (reader tokens must not see them).
+    for (let i = 0; i < 3; i += 1) {
+      addObsEvent(null, 'memory_get', 7 + i * 0.2, {
+        status: 'error',
+        error: 'Invalid arguments: required field key is missing',
+        durationMs: 20,
+      })
+    }
     // Settle gate transitions before copying, so both sides see the same trace.
     await stores.skillGate.report()
     await stores.traces.waitForPending()
@@ -510,6 +519,187 @@ async function main(): Promise<void> {
     })
     assert.equal(obsNoScopeRes.status, 403)
     assert.equal(((await obsNoScopeRes.json()) as AnyRecord).denial?.code, 'AUTH_SCOPE_REQUIRED')
+
+    // --- R520: recommendations, feedback ingestion/sources and export ---
+    const recAdmin = await getJson('/api/observability/recommendations?windowMinutes=60&limit=100')
+    assert.equal(recAdmin.ok, true)
+    assert.equal(recAdmin.format, 'mcp-aio-tool-recommendations-v1')
+    const recs = recAdmin.recommendations as AnyRecord[]
+    const adminErrorRec = recs.find((rec) => rec.kind === 'high_error_rate' && rec.subject === 'fs_read')
+    assert.ok(adminErrorRec, 'operator gets the fs_read high error rate recommendation')
+    assert.equal(adminErrorRec.subjectType, 'tool')
+    assert.equal(typeof adminErrorRec.reason, 'string')
+    assert.equal(typeof adminErrorRec.action, 'string')
+    assert.ok(adminErrorRec.numbers.errors >= 5)
+    assert.ok(adminErrorRec.numbers.calls >= 6)
+    const adminGroupRec = recs.find((rec) => rec.kind === 'validation_error_group' && rec.subject === 'memory')
+    assert.ok(adminGroupRec, 'operator sees repeated validation errors in group memory')
+    assert.equal(adminGroupRec.subjectType, 'group')
+    assert.equal(adminGroupRec.numbers.validationErrors, 3)
+    const unusedFiltered = await getJson('/api/observability/recommendations?windowMinutes=60&kind=never_used&name=workflow_list&limit=10')
+    const unusedRec = (unusedFiltered.recommendations as AnyRecord[]).find(
+      (rec) => rec.kind === 'never_used' && rec.subject === 'workflow_list',
+    )
+    assert.ok(unusedRec, 'registered tool with zero calls is recommended for review')
+    assert.equal(unusedRec.numbers.callsAllTime, 0)
+    const schemaRec = recs.find((rec) => rec.kind === 'large_schema_low_usage' && rec.subject === 'continuous_improvement_experiment')
+    assert.ok(schemaRec, 'largest input schema with low usage is recommended')
+    assert.ok(schemaRec.numbers.schemaBytes >= 4096)
+    assert.equal(schemaRec.numbers.calls, 0)
+    assert.ok((recAdmin.summary.byKind as AnyRecord).never_used >= 1)
+    assert.ok((recAdmin.paging as AnyRecord).total >= 5)
+
+    const recFiltered = await getJson('/api/observability/recommendations?windowMinutes=60&kind=high_error_rate&name=fs_&limit=1')
+    assert.equal((recFiltered.recommendations as AnyRecord[]).length, 1)
+    assert.equal(recFiltered.recommendations[0].subject, 'fs_read')
+    assert.equal(recFiltered.recommendations[0].kind, 'high_error_rate')
+    assert.equal(recFiltered.filters.kind, 'high_error_rate')
+    assert.equal(recFiltered.paging.limit, 1)
+    assert.ok(recFiltered.paging.total >= 1)
+    const recPaged = await getJson('/api/observability/recommendations?windowMinutes=60&limit=1&offset=1')
+    assert.equal((recPaged.recommendations as AnyRecord[]).length, 1)
+    assert.equal(recPaged.paging.offset, 1)
+    assert.equal(recPaged.paging.nextOffset, 2)
+
+    const recA = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=high_error_rate&limit=50`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(recA.ok, true)
+    assert.deepEqual((recA.recommendations as AnyRecord[]).map((rec) => rec.subject), ['fs_read'])
+    assert.equal(recA.recommendations[0].numbers.calls, 6)
+    assert.equal(recA.recommendations[0].numbers.errors, 5)
+    const recAValidation = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=validation_error_group`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal((recAValidation.recommendations as AnyRecord[]).length, 0, 'token A does not see operator validation errors')
+    const recB = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=high_error_rate&name=fs_read`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal((recB.recommendations as AnyRecord[]).length, 0, 'token B does not see token A fs_read errors')
+
+    const postFeedback = async (
+      body: unknown,
+      authToken: string | null = token,
+    ): Promise<{ status: number; body: AnyRecord }> => {
+      const response = await fetch(`${base}/api/observability/feedback`, {
+        method: 'POST',
+        headers: {
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      })
+      return { status: response.status, body: (await response.json()) as AnyRecord }
+    }
+    const feedbackNow = new Date().toISOString()
+    const feedbackCalls = (count: number, ok: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        tool: 'fs_read',
+        time: feedbackNow,
+        result: i < ok ? 'ok' : 'error',
+        durationMs: 40 + i,
+        ...(i < ok ? {} : { error: 'timeout' }),
+      }))
+    const noAuthFeedback = await postFeedback({ source: 'osiris', calls: feedbackCalls(1, 1) }, null)
+    assert.equal(noAuthFeedback.status, 401)
+    assert.equal(noAuthFeedback.body.denial?.code, 'AUTH_TOKEN_MISSING')
+    const noScopeFeedback = await postFeedback({ source: 'osiris', calls: feedbackCalls(1, 1) }, obsNoScopeToken.token)
+    assert.equal(noScopeFeedback.status, 403)
+    assert.equal(noScopeFeedback.body.denial?.code, 'AUTH_SCOPE_REQUIRED')
+    const badFeedback = await postFeedback({ source: 'bad source!', calls: [] })
+    assert.equal(badFeedback.status, 400)
+    assert.equal(badFeedback.body.code, 'FEEDBACK_INVALID')
+    const tooManyCalls = await postFeedback({ source: 'osiris', calls: feedbackCalls(501, 500) })
+    assert.equal(tooManyCalls.status, 400)
+    assert.equal(tooManyCalls.body.code, 'FEEDBACK_TOO_MANY_CALLS')
+    const hugeFeedback = await postFeedback({
+      source: 'osiris',
+      calls: [{ tool: 'fs_read', time: feedbackNow, result: 'error', error: 'x'.repeat(300_000) }],
+    })
+    assert.equal(hugeFeedback.status, 413)
+    assert.equal(hugeFeedback.body.code, 'FEEDBACK_TOO_LARGE')
+
+    const feedbackA = await postFeedback({ source: 'osiris-a', calls: feedbackCalls(3, 2) }, obsReaderAToken.token)
+    assert.equal(feedbackA.status, 201)
+    assert.equal(feedbackA.body.ok, true)
+    assert.equal(feedbackA.body.accepted, true)
+    assert.equal(feedbackA.body.report.source, 'osiris-a')
+    assert.equal(feedbackA.body.report.calls, 3)
+    assert.equal((feedbackA.body.feedback.sources as AnyRecord[]).length, 1)
+    assert.equal(feedbackA.body.feedback.sources[0].source, 'osiris-a')
+    assert.equal(feedbackA.body.feedback.sources[0].calls, 3)
+    assert.equal(feedbackA.body.feedback.sources[0].quality, 'limited')
+    const feedbackB = await postFeedback({ source: 'osiris-b', calls: feedbackCalls(5, 5) }, obsReaderBToken.token)
+    assert.equal(feedbackB.status, 201)
+    assert.equal((feedbackB.body.feedback.sources as AnyRecord[]).length, 1)
+    const feedbackOperator = await postFeedback({ source: 'osiris-ops', calls: feedbackCalls(5, 4) }, token)
+    assert.equal(feedbackOperator.status, 201)
+    assert.equal((feedbackOperator.body.feedback.sources as AnyRecord[]).find((row: AnyRecord) => row.source === 'osiris-b')!.quality, 'good')
+
+    const sourcesA = (await (await fetch(`${base}/api/observability/feedback`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(sourcesA.ok, true)
+    assert.deepEqual((sourcesA.sources as AnyRecord[]).map((row) => row.source), ['osiris-a'], 'token A sees only its feedback source')
+    const sourcesB = (await (await fetch(`${base}/api/observability/feedback`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })).json()) as AnyRecord
+    assert.deepEqual((sourcesB.sources as AnyRecord[]).map((row) => row.source), ['osiris-b'], 'token B sees only its feedback source')
+    const sourcesAdmin = await getJson('/api/observability/feedback')
+    const adminSourceNames = (sourcesAdmin.sources as AnyRecord[]).map((row) => row.source).sort()
+    assert.deepEqual(adminSourceNames, ['osiris-a', 'osiris-b', 'osiris-ops'], 'operator sees every owner source')
+    const toolsA = (await (await fetch(`${base}/api/observability/tools?windowMinutes=60&name=fs_read`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.deepEqual((toolsA.feedback.sources as AnyRecord[]).map((row) => row.source), ['osiris-a'], 'read model carries owner-scoped feedback quality')
+    const toolsAdmin = await getJson('/api/observability/tools?windowMinutes=60&name=fs_read')
+    assert.deepEqual((toolsAdmin.feedback.sources as AnyRecord[]).map((row) => row.source).sort(), ['osiris-a', 'osiris-b', 'osiris-ops'])
+    const feedbackNoAuth = await fetch(`${base}/api/observability/feedback`)
+    assert.equal(feedbackNoAuth.status, 401)
+    const feedbackNoScope = await fetch(`${base}/api/observability/feedback`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(feedbackNoScope.status, 403)
+
+    const exportJson = await getJson('/api/observability/export?format=json&windowMinutes=60&name=fs_&group=files&limit=10')
+    assert.equal(exportJson.ok, true)
+    assert.equal(exportJson.exportFormat, 'json')
+    assert.equal(exportJson.format, 'mcp-aio-tool-observability-v1')
+    assert.ok((exportJson.tools as AnyRecord[]).length >= 2)
+    assert.ok((exportJson.tools as AnyRecord[]).every((row) => String(row.tool).includes('fs_') && row.group === 'files'))
+    assert.equal((exportJson.tools as AnyRecord[]).some((row) => row.tool === 'memory_get'), false)
+    const exportCsrfRes = await fetch(`${base}/api/observability/export?format=xml`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(exportCsrfRes.status, 400)
+    assert.equal(((await exportCsrfRes.json()) as AnyRecord).code, 'INVALID_EXPORT_FORMAT')
+    const exportCsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&name=fs_&group=files`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(exportCsvRes.status, 200)
+    assert.ok(String(exportCsvRes.headers.get('content-type')).includes('text/csv'))
+    const exportCsv = await exportCsvRes.text()
+    const exportCsvLines = exportCsv.trimEnd().split('\n')
+    assert.ok(exportCsvLines[0]!.startsWith('tool,group,calls,errors,error_rate,'))
+    assert.ok(exportCsvLines.some((line) => line.startsWith('fs_read,files,')))
+    assert.equal(exportCsv.includes('memory_get'), false)
+    const exportA = (await (await fetch(`${base}/api/observability/export?format=json&windowMinutes=60`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.deepEqual((exportA.tools as AnyRecord[]).map((row) => row.tool), ['fs_read'], 'token export keeps owner isolation')
+    assert.equal(exportA.tools[0].calls, 6)
+    const exportNoAuth = await fetch(`${base}/api/observability/export?format=json`)
+    assert.equal(exportNoAuth.status, 401)
+    const exportNoScope = await fetch(`${base}/api/observability/export?format=json`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(exportNoScope.status, 403)
+    const recNoAuth = await fetch(`${base}/api/observability/recommendations`)
+    assert.equal(recNoAuth.status, 401)
+    const recNoScope = await fetch(`${base}/api/observability/recommendations`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(recNoScope.status, 403)
 
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')

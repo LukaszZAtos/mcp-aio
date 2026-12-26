@@ -11,6 +11,7 @@ scripts and tests, with the real commands and limits.
 | --- | --- |
 | [contributing.md](contributing.md) | Add a tool or a host, change a number, frozen probes, prefix hashes, limits never to change and the local command order before a push |
 | [tool-observability.md](tool-observability.md) | R519 per-tool behaviour read model (`GET /api/observability/tools`), query parameters, row fields, ownership and alert rules, and the Call health panel |
+| [tool-recommendations.md](tool-recommendations.md) | R520 data-driven recommendations (`GET /api/observability/recommendations`), feedback report format and limits (`POST /api/observability/feedback`), source quality, JSON/CSV export and the Call health panel |
 | [research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md) | R519 research: what MCP gateways monitor in 2026, sources, and why these per-tool thresholds fit a low-volume local console |
 | [research/federation-brief.md](research/federation-brief.md) | Federation of outside MCP servers behind one URL: upstream model, security, KPI impact, paths A and B, and the R352–R357 plan (R351 / T109) |
 | [hosts/README.md](hosts/README.md) | Host configurations, `setup`, `config <host>` and OAuth |

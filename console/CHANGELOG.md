@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Data-driven tool recommendations, feedback reports and export (26 December 2026)
+
+- New `console/agent-env-mcp-server/src/lib/tool-learning.ts` and `GET /api/observability/recommendations`: recommendations per tool and group computed from the R519 read model and the committed schema snapshot — `high_error_rate` and `p95_regression` (existing trace-anomaly alerts), `large_schema_low_usage` (input schema >= 2048 bytes and <= 2 calls in the window), `never_used` (zero calls in retained traces) and `validation_error_group` (>= 3 validation errors in one group). Each carries reason, numbers and one concrete step; filters `name`, `group`, `kind`, paging and owner scope (R520).
+- New owner-scoped `ObservabilityFeedbackStore` (`observability-feedback.json` under `AGENT_ENV_HOME`, max 500 reports) and `POST /api/observability/feedback`: validates source and calls, caps reports at 256 KiB and 500 calls, redacts error text, uses `traces:read` and `ownerAccessFor`; `GET /api/observability/feedback` and the `feedback` block in `/api/observability/tools` and `/api/observability/recommendations` show source quality (`good`/`fair`/`poor`/`limited`) without mixing owners.
+- New `GET /api/observability/export` with JSON (full filtered read-model envelope) and CSV (per-tool columns) and the same filters, paging and owner scope; `format` defaults to JSON, invalid values return 400 `INVALID_EXPORT_FORMAT`.
+- Call health panel adds the recommendations table, kind filter and feedback sources table in PL/EN plus DE/ES/FR/UK; tests extended in `console/tests/trace-anomaly.test.ts` and `console/tests/console-views.test.ts`. Docs: `console/docs/tool-recommendations.md`; proof: `console/docs/proof/r520-tool-learning.md`.
+
 ### Tool behaviour audit and per-tool anomaly alerts (26 December 2026)
 
 - New read model `console/agent-env-mcp-server/src/lib/tool-observability.ts` and endpoint `GET /api/observability/tools`: per-tool calls, errors, error rate, p50/p95/p99 latency, average and max payload bytes, last call, window trend (previous window comparison), name/group filters, sorting and paging. Built from existing `TraceStore` events through the existing `trace-anomaly` engine; no new store, no new channel and no tool/description change (R519).
