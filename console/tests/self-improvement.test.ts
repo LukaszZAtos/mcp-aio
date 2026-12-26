@@ -15,6 +15,7 @@ import { z } from 'zod'
 const plCatalogText = await readFile(new URL('../scripts/i18n-catalog.json', import.meta.url), 'utf8')
 
 import { computeCloudflareAssetHash } from '../agent-env-mcp-server/src/cloudflare/pages.js'
+import { PLAN } from '../scripts/test-plan.mjs'
 import { config, type Config } from '../agent-env-mcp-server/src/config.js'
 import { createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { EvalStore } from '../agent-env-mcp-server/src/store/evals.js'
@@ -14391,12 +14392,20 @@ async function runTestRunnerToolsSuite(tempRoot: string): Promise<void> {
       assert.ok(noRunnerRun.output.includes('package.json (vitest, jest, node --test, test script)'))
 
       // 60g2. This repository's own console runs its tests through a script, so the
-      // detection names that script instead of guessing a framework.
+      // detection names that script instead of guessing a framework. The script
+      // runs the console plan, so detection names the plan runner and the plan
+      // itself names this suite: two facts, both checked, instead of one string
+      // that only held while `npm test` was a chain.
       const ownRepo = await invoke('test_detect', { cwd: '.' })
       assert.equal(ownRepo.isError, false)
       assert.equal(ownRepo.json?.runner, 'script')
       assert.ok(
-        (ownRepo.json?.evidence as string[]).some((line) => line.includes('tsx tests/self-improvement.test.ts')),
+        (ownRepo.json?.evidence as string[]).some((line) => line.includes('node scripts/test-plan.mjs --shard all')),
+        `detection names the console test script: ${JSON.stringify(ownRepo.json?.evidence)}`,
+      )
+      assert.ok(
+        PLAN.includes('tsx tests/self-improvement.test.ts'),
+        'the console test plan runs this suite',
       )
 
       // 60h. A path outside the workspace is refused before anything runs.

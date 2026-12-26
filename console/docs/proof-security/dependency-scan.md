@@ -17,7 +17,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 480 |
-| Source lines scanned | 243363 |
+| Source lines scanned | 243370 |
 | `server.registerTool(` registrations | 281 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
@@ -85,7 +85,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/real-model-eval.mts:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/sweep-identity-preflight.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/test-plan.mjs:34` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/test-plan.mjs:41` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/trace-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/ui-density.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/verify-generated.mts:31` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |

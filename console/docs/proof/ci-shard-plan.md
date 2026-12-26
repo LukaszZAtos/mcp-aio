@@ -184,6 +184,13 @@ job instances instead of 25 and each new one pays for its own install (~6 s for
 `npm ci`, ~20 s for the root `bun install`, ~40 s of Chromium setup per width
 part). The trade is runner minutes for wall time.
 
+## What the split exposed
+
+The first run of the new workflow (`51946071912`) failed in two of the four parts, and both failures were real findings, not flakiness:
+
+- **`tsx scripts/task-handoff.mts` died with `SdkError: Connection closed` in part 3.** It drives the built stdio server, and in the single chain it found that build because `tests/lazy-tools.test.ts` (plan index 36) runs a few commands earlier and runs `npm run build:server`. `scripts/resume-outcomes.mts` (index 37) has the same need. A part that starts at index 38 has no earlier command to lean on. The `console-suites` job now runs `npm run build:server` once before the part, and `tests/test-plan.test.ts` fails if that step disappears.
+- **`tests/self-improvement.test.ts` check 60g2 failed.** It asks the console's own `test_detect` tool how this repository runs its tests and asserted that the reported evidence names `tsx tests/self-improvement.test.ts` — true only while `npm test` was a chain that spelled every command. It now asserts two facts instead of one string: detection names the console script (`node scripts/test-plan.mjs --shard all`), and the plan it names runs this suite. That is the same claim without depending on the shape of one string.
+
 ## How it was checked
 
 - `npx tsc --noEmit` in `console/`: clean, so the plan runner and the guard test

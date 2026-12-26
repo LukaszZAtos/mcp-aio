@@ -102,6 +102,14 @@ test('CI asks for exactly the parts this plan has', () => {
     suites.includes('npm run test:shard -- ${{ matrix.shard }}'),
     'the console-suites job does not run the part it was given',
   )
+  // `scripts/resume-outcomes.mts` and `scripts/task-handoff.mts` drive the built
+  // stdio server. In the single chain they found it because `tests/lazy-tools.test.ts`
+  // had built it earlier; a part that holds them has no earlier command, so the
+  // job builds it before the part runs.
+  assert.ok(
+    suites.includes('npm run build:server'),
+    'the console-suites job does not build the server the handoff commands drive',
+  )
 })
 
 test('the width proof is split over the same number of parts, one shard flag each', () => {
