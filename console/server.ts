@@ -2986,6 +2986,29 @@ export async function createMcpAioApp(
         }
       }
 
+      // R504: a JSON-RPC batch is one request line with one body cap, so a
+      // million tiny messages could fit under 1 MiB and still burn the worker.
+      // Refuse a batch above the message cap before anything iterates it.
+      if (Array.isArray(req.body) && req.body.length > requestLimits.maxBatchMessages) {
+        res.status(400).json({
+          jsonrpc: '2.0',
+          error: {
+            code: -32600,
+            message: `Invalid Request: a JSON-RPC batch may hold at most ${requestLimits.maxBatchMessages} messages; received ${req.body.length}.`,
+            data: {
+              code: 'BATCH_TOO_LARGE',
+              limitMessages: requestLimits.maxBatchMessages,
+              received: req.body.length,
+              hint: `Split the batch or raise AGENT_ENV_HTTP_MAX_BATCH_MESSAGES (default ${requestLimits.maxBatchMessages}).`,
+            },
+          },
+          id: null,
+          code: 'BATCH_TOO_LARGE',
+          limitMessages: requestLimits.maxBatchMessages,
+          received: req.body.length,
+        })
+        return
+      }
       const bodyMessageList: Array<Record<string, unknown>> = Array.isArray(req.body)
         ? (req.body as unknown[]).filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
         : req.body && typeof req.body === 'object'

@@ -386,6 +386,7 @@ operator can show them without reading the source.
 | `/token`, `/oauth/*`, `/api/auth/*` body | 64 KiB (65,536 bytes) | `AGENT_ENV_HTTP_MAX_OAUTH_BODY_BYTES` |
 | `/api/sources/:id/import`, `/api/sandboxes/:id/files`, `/api/uploads*`, `/upload*` body | 1 MiB (1,048,576 bytes) | `AGENT_ENV_HTTP_MAX_UPLOAD_BODY_BYTES` |
 | `/api/feedback*` body | 1 MiB (1,048,576 bytes) | `AGENT_ENV_HTTP_MAX_FEEDBACK_BODY_BYTES` |
+| JSON-RPC batch on `/mcp` (messages in one array body) | 100 messages | `AGENT_ENV_HTTP_MAX_BATCH_MESSAGES` |
 | Request headers, count | 100 | `AGENT_ENV_HTTP_MAX_HEADER_COUNT` |
 | Request headers, raw name/value bytes | 16 KiB (16,384 bytes) | `AGENT_ENV_HTTP_MAX_HEADER_BYTES` |
 | Whole request deadline | 30 s (30,000 ms) | `AGENT_ENV_HTTP_REQUEST_TIMEOUT_MS` |
@@ -418,8 +419,11 @@ Door behaviour:
 - Malformed input gets a short JSON code: broken JSON `400 INVALID_JSON`,
   wrong content type `415 UNSUPPORTED_MEDIA_TYPE`, bad `Origin` `403
   ORIGIN_NOT_ALLOWED`, missing legacy `Accept` `406 NOT_ACCEPTABLE`, oversized
-  cursor `400 CURSOR_TOO_LARGE`, oversized session id `400
-  SESSION_ID_TOO_LARGE`, malformed HTTP framing `400 MALFORMED_HTTP_REQUEST`.
+  cursor `400 CURSOR_TOO_LARGE`,   oversized session id `400
+  SESSION_ID_TOO_LARGE`, JSON-RPC batch over 100 messages `400
+  BATCH_TOO_LARGE` (R504: refused before any message is read or run; the
+  answer carries `limitMessages` and `received`), malformed HTTP framing `400
+  MALFORMED_HTTP_REQUEST`.
   No stack trace, file path or internal detail is returned. Correct clients
   keep their paths, success codes, OAuth flow, `GET /mcp = 405` and
   `GET /api/health = 200`.
@@ -427,7 +431,8 @@ Door behaviour:
   10 MiB body, both lying-`Content-Length` directions, 200 headers, an
   oversized header block, slow and request-timeout trickles, broken JSON, bad
   `Origin`, missing `Accept`, wrong content type, oversized cursor/session
-  ids, oversized OAuth/auth/upload/feedback bodies and a normal correct MCP
+  ids, a 101-message batch (refused) and a 100-message batch (accepted),
+  oversized OAuth/auth/upload/feedback bodies and a normal correct MCP
   call after all refusals.
 
 `Host` and `Origin` still refuse a compressed request before dispatch: a
