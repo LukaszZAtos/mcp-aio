@@ -115,6 +115,8 @@ export const plPartial: Partial<Record<keyof typeof pl, string>> = {
   'haslo-operatora-musi-miec-co-nz42d9': 'Hasło operatora musi mieć co najmniej 6 znaków.',
   'inference.probeConfigurationChanged': 'Konfiguracja dostawcy zmieniła się przed rozpoczęciem sondy.',
   'irreversible-consent-required-0-2ajdv8': 'IRREVERSIBLE_CONSENT_REQUIRED:{0}',
+  'learn.feedback.subtitle': 'Raporty zwrotne z zewnątrz (POST /api/observability/feedback). Jakość liczona z wywołań w raportach; źródła są rozdzielone per właściciel.',
+  'learn.trend.verdict': 'Werdykt trendu',
   'mcp.inFlight.callerLimit': 'Ten klient ma zbyt wiele aktywnych żądań. Poczekaj na zakończenie jednego z nich i spróbuj ponownie.',
   'mcp.inFlight.serverLimit': 'Serwer przetwarza zbyt wiele żądań. Poczekaj na zakończenie jednego z nich i spróbuj ponownie.',
   'mcp.session.callerLimit': 'Osiągnięto limit aktywnych sesji dla tego klienta. Zamknij jedną metodą DELETE lub poczekaj na jej wygaśnięcie, a następnie ponów inicjalizację.',

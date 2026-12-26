@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile as readFsFile, rm, stat, writeFile } from 'node:fs/promises'
 import { deflateRawSync, gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { defaultSources, SourceStore } from '../agent-env-mcp-server/src/store/sources.js'
-import { catalogSchedule, loadCatalog, skillSyncEnabled } from '../agent-env-mcp-server/src/sources/catalog.js'
+import { catalogSchedule, diffCatalogEntries, loadCatalog, skillSyncEnabled } from '../agent-env-mcp-server/src/sources/catalog.js'
 import { SkillSyncService } from '../agent-env-mcp-server/src/sources/sync.js'
 import { readFile } from 'node:fs/promises'
 import { registerSourceTools } from '../agent-env-mcp-server/src/tools/sources.js'
@@ -148,7 +148,9 @@ try {
     globalThis.fetch = async () => Response.json([{ name: winner }])
     await loadCatalog({ ...manifest, store: second, refresh: true })
     finish()
-    assert.deepEqual(await slow, { id: manual.id, count: 1, ok: true })
+    const slowResult = await slow
+    assert.deepEqual({ id: slowResult.id, count: slowResult.count, ok: slowResult.ok }, { id: manual.id, count: 1, ok: true })
+    assert.ok(slowResult.diff.addedSkills.includes(winner), 'manual skill_sync returns the catalog diff for the accepted catalog')
     assert.equal((await store.readCatalog(manual.id))?.entries[0]?.name, winner)
     assert.equal((await store.get(manual.id))?.lastError, null)
   }
@@ -448,6 +450,118 @@ try {
     console.log = previousLog
     globalThis.fetch = originalFetch
     await rm(syncDir, { recursive: true, force: true })
+  }
+}
+
+
+// R528: catalog diff, diff event callback, redacted/bounded sync state and
+// hardened state parsing (audit finding: sync error/state secrets and growth).
+{
+  const r528Dir = await mkdtemp(join(tmpdir(), 'skill-sync-r528-'))
+  const r528BigDir = await mkdtemp(join(tmpdir(), 'skill-sync-r528-big-'))
+  try {
+    globalThis.fetch = async () => Response.json({ message: 'unused' })
+    const baseEntries = [
+      { name: 'alpha', description: 'v1', path: 'skills/alpha', url: 'https://example.org/alpha/SKILL.md' },
+      { name: 'beta', description: 'v1', path: 'skills/beta', url: 'https://example.org/beta/SKILL.md' },
+    ]
+    type DiffEntry = Parameters<typeof diffCatalogEntries>[1][number]
+    const baseForDiff = baseEntries as unknown as DiffEntry[]
+    const baseline = diffCatalogEntries(null, baseForDiff)
+    assert.equal(baseline.baseline, true, 'first catalog snapshot is a baseline')
+    assert.equal(baseline.added + baseline.removed + baseline.changed, 0)
+    const edited: DiffEntry[] = [
+      { ...baseForDiff[0]!, description: 'changed description' },
+      { ...baseForDiff[1]!, name: 'brand-new-skill', path: 'skills/brand-new-skill' },
+    ]
+    const direct = diffCatalogEntries(baseForDiff, edited)
+    assert.equal(direct.baseline, false)
+    assert.equal(direct.changed, 1)
+    assert.equal(direct.added, 1)
+    assert.equal(direct.removed, 1)
+    assert.deepEqual(direct.addedSkills, ['brand-new-skill (skills/brand-new-skill)'])
+    assert.deepEqual(direct.removedSkills, ['beta (skills/beta)'])
+    assert.deepEqual(direct.changedSkills, ['alpha (skills/alpha)'])
+
+    let catalogRows: Array<{ name: string; description?: string }> = [
+      { name: 'alpha', description: 'v1' },
+      { name: 'beta', description: 'v1' },
+    ]
+    const r528Cfg = { ...config, home: r528Dir, skillSyncMaxSources: 1, skillSyncIntervalMs: 60_000, skillSyncBackoffMs: 5000 }
+    const diffStore = new SourceStore(join(r528Dir, 'sources.json'), join(r528Dir, 'cache'), [])
+    await diffStore.init()
+    await diffStore.add({ kind: 'url', label: 'Diff source', target: 'https://example.org/catalog-diff.json' } as never)
+    const diffEvents: Array<{ runId: string; sourceId: string; added: number; removed: number; changed: number; addedSkills: string[]; removedSkills: string[]; changedSkills: string[]; baseline: boolean }> = []
+    globalThis.fetch = async () => Response.json(catalogRows)
+    const diffService = new SkillSyncService(diffStore, r528Cfg, { onDiff: async (event) => { diffEvents.push(event) } })
+    const firstRun = await diffService.runOnce('manual')
+    assert.deepEqual(firstRun.diff, { added: 0, removed: 0, changed: 0 }, 'baseline sync reports zero diff')
+    assert.equal(firstRun.sources[0]?.diff?.baseline, true)
+    assert.equal(diffEvents.length, 0, 'baseline sync does not emit a diff event')
+    catalogRows = [
+      { name: 'alpha', description: 'v2' },
+      { name: 'gamma', description: 'v1' },
+    ]
+    const secondRun = await diffService.runOnce('manual')
+    assert.deepEqual(secondRun.diff, { added: 1, removed: 1, changed: 1 }, 'second sync reports added/removed/changed skills')
+    assert.deepEqual(secondRun.sources[0]?.diff?.addedSkills, ['gamma'])
+    assert.deepEqual(secondRun.sources[0]?.diff?.removedSkills, ['beta'])
+    assert.deepEqual(secondRun.sources[0]?.diff?.changedSkills, ['alpha'])
+    assert.equal(diffEvents.length, 1, 'changed sync emits one diff event')
+    assert.equal(diffEvents[0]!.runId, secondRun.id)
+    assert.equal(diffEvents[0]!.sourceId, (await diffStore.list())[0]!.id)
+    assert.deepEqual(diffEvents[0]!.addedSkills, ['gamma'])
+    assert.deepEqual(diffEvents[0]!.changedSkills, ['alpha'])
+    const unchangedRun = await diffService.runOnce('manual')
+    assert.deepEqual(unchangedRun.diff, { added: 0, removed: 0, changed: 0 })
+    assert.equal(diffEvents.length, 1, 'unchanged sync does not emit again')
+
+    // Audit: sync errors and persisted state must redact secrets and stay bounded.
+    const leakDir = join(r528Dir, 'leak')
+    await mkdir(leakDir, { recursive: true })
+    const leakStore = new SourceStore(join(leakDir, 'sources.json'), join(leakDir, 'cache'), [])
+    await leakStore.init()
+    await leakStore.add({ kind: 'url', label: 'Leaky', target: 'https://example.org/leak.json' } as never)
+    globalThis.fetch = async () => {
+      throw new Error('sync failed sk-R528SECRET1234567890 https://user:pass@example.org/x?token=TOPSECRET1234567890 ' + 'x'.repeat(400))
+    }
+    const leakService = new SkillSyncService(leakStore, { ...r528Cfg, home: leakDir })
+    const leaked = await leakService.runOnce('manual')
+    const leakError = leaked.sources[0]?.error ?? ''
+    assert.equal(leaked.errors, 1)
+    assert.equal(leakError.includes('sk-R528SECRET1234567890'), false, 'sync source error must not keep API keys')
+    assert.equal(leakError.includes('TOPSECRET1234567890'), false, 'sync source error must not keep query tokens')
+    assert.equal(leakError.includes('pass@example.org'), false, 'sync source error must not keep URL passwords')
+    assert.ok(leakError.length <= 240, 'sync source error is capped at 240 chars')
+    const leakStatePath = join(leakDir, 'skill-sync-state.json')
+    const leakState = await readFsFile(leakStatePath, 'utf8')
+    assert.equal(leakState.includes('sk-R528SECRET1234567890'), false, 'persisted state must not keep API keys')
+    assert.equal(leakState.includes('TOPSECRET1234567890'), false, 'persisted state must not keep query tokens')
+    if (process.platform !== 'win32') {
+      const leakMode = (await stat(leakStatePath)).mode & 0o777
+      assert.equal(leakMode & 0o077, 0, 'sync state file is not group/world readable')
+    }
+
+    // Audit: oversized/crafted state cannot exhaust memory or bypass caps.
+    const bigStore = new SourceStore(join(r528BigDir, 'sources.json'), join(r528BigDir, 'cache'), [])
+    await bigStore.init()
+    await writeFile(join(r528BigDir, 'skill-sync-state.json'), ' '.repeat(2 * 1024 * 1024 + 64))
+    const bigService = new SkillSyncService(bigStore, { ...r528Cfg, home: r528BigDir })
+    const bigRun = await bigService.runOnce('manual')
+    assert.equal(bigRun.errors, 0, 'oversized state is ignored instead of parsed')
+    assert.equal(bigService.status().runs.length, 1)
+    const craftedBackoffs: Record<string, { failures: number; until: string; lastError: string }> = {}
+    for (let i = 0; i < 300; i += 1) craftedBackoffs[`source-${i}`] = { failures: 1, until: '2099-01-01T00:00:00.000Z', lastError: 'x' }
+    await writeFile(join(r528BigDir, 'skill-sync-state.json'), JSON.stringify({ version: 1, runs: [], backoffs: craftedBackoffs }))
+    const cappedService = new SkillSyncService(bigStore, { ...r528Cfg, home: r528BigDir })
+    const cappedRun = await cappedService.runOnce('manual')
+    assert.equal(cappedRun.errors, 0)
+    assert.equal(cappedRun.skipped, 0, 'source list is empty; only crafted backoffs exist')
+    assert.equal(cappedService.status().backoffCount, 200, 'persisted backoff map is capped at 200 entries')
+    assert.ok(cappedService.status().runs.length <= 20, 'run history is capped at 20 entries')
+  } finally {
+    await rm(r528Dir, { recursive: true, force: true })
+    await rm(r528BigDir, { recursive: true, force: true })
   }
 }
 

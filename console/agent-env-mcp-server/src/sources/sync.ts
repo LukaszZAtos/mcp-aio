@@ -1,8 +1,9 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { redactText } from '../lib/redact.js'
 import type { Config } from '../config.js'
-import type { SourceRecord, SourceStore } from '../store/sources.js'
-import { loadCatalog } from './catalog.js'
+import type { CachedCatalog, SourceRecord, SourceStore } from '../store/sources.js'
+import { diffCatalogEntries, loadCatalog, type CatalogDiff } from './catalog.js'
 
 export type SkillSyncTrigger = 'startup' | 'interval' | 'manual'
 
@@ -15,6 +16,7 @@ export interface SkillSyncSourceResult {
   reason?: 'backoff' | 'limit' | 'refresh_failed' | 'exception'
   error?: string
   backoffUntil?: string
+  diff?: CatalogDiff
 }
 
 export interface SkillSyncRun {
@@ -28,7 +30,26 @@ export interface SkillSyncRun {
   errors: number
   entries: number
   sources: SkillSyncSourceResult[]
+  diff: SkillSyncRunDiff
   skippedReason?: 'already_running'
+}
+
+export interface SkillSyncRunDiff {
+  added: number
+  removed: number
+  changed: number
+}
+
+export interface SkillSyncDiffEvent extends CatalogDiff {
+  runId: string
+  trigger: SkillSyncTrigger
+  sourceId: string
+  sourceKind: SourceRecord['kind']
+  sourceLabel: string
+}
+
+export interface SkillSyncServiceOptions {
+  onDiff?: (event: SkillSyncDiffEvent) => Promise<void> | void
 }
 
 interface BackoffState {
@@ -57,30 +78,96 @@ export interface SkillSyncStatus {
 
 const MAX_HISTORY = 20
 const MAX_ERROR_CHARS = 240
+const MAX_STATE_BYTES = 2 * 1024 * 1024
+const MAX_STATE_BACKOFFS = 200
+const MAX_SOURCE_RESULTS = 100
+const MAX_DIFF_LIST = 50
 
 function safeError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
-  return message.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MAX_ERROR_CHARS) || 'sync failed'
+  const clean = redactText(message).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MAX_ERROR_CHARS)
+  return clean || 'sync failed'
+}
+
+function cleanText(value: unknown, max: number): string {
+  if (typeof value !== 'string') return ''
+  return redactText(value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max)
+}
+
+function cleanStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .slice(0, MAX_DIFF_LIST)
+    .map((item) => cleanText(item, 160))
+    .filter(Boolean)
+}
+
+function parseDiff(raw: unknown): CatalogDiff | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const row = raw as Record<string, unknown>
+  const num = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0
+  return {
+    baseline: row.baseline === true,
+    added: num(row.added),
+    removed: num(row.removed),
+    changed: num(row.changed),
+    addedSkills: cleanStringList(row.addedSkills),
+    removedSkills: cleanStringList(row.removedSkills),
+    changedSkills: cleanStringList(row.changedSkills),
+  }
+}
+
+function emptyDiff(): SkillSyncRunDiff {
+  return { added: 0, removed: 0, changed: 0 }
 }
 
 function parseRun(raw: unknown): SkillSyncRun | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const row = raw as Record<string, unknown>
-  if (typeof row.id !== 'string' || typeof row.startedAt !== 'string' || typeof row.finishedAt !== 'string') return null
-  const sources = Array.isArray(row.sources)
-    ? row.sources.filter((item): item is SkillSyncSourceResult => Boolean(item && typeof item === 'object' && typeof (item as Record<string, unknown>).id === 'string'))
-    : []
+  const runId = cleanText(row.id, 120)
+  if (!runId || typeof row.startedAt !== 'string' || typeof row.finishedAt !== 'string') return null
+  const num = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0
+  const sources: SkillSyncSourceResult[] = []
+  if (Array.isArray(row.sources)) {
+    for (const item of row.sources.slice(0, MAX_SOURCE_RESULTS)) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+      const src = item as Record<string, unknown>
+      const id = cleanText(src.id, 120)
+      if (!id) continue
+      const status: SkillSyncSourceResult['status'] = src.status === 'ok' || src.status === 'skipped' || src.status === 'error' ? src.status : 'error'
+      const kind: SourceRecord['kind'] = src.kind === 'github' || src.kind === 'git' || src.kind === 'url' || src.kind === 'skills-sh' || src.kind === 'mcp' ? src.kind : 'url'
+      const reason = src.reason === 'backoff' || src.reason === 'limit' || src.reason === 'refresh_failed' || src.reason === 'exception' ? src.reason : undefined
+      const rawError = cleanText(src.error, MAX_ERROR_CHARS)
+      const rawBackoff = cleanText(src.backoffUntil, 80)
+      const diff = parseDiff(src.diff)
+      sources.push({
+        id,
+        label: cleanText(src.label, 120) || id,
+        kind,
+        status,
+        entries: num(src.entries),
+        ...(reason ? { reason } : {}),
+        ...(rawError ? { error: rawError } : {}),
+        ...(rawBackoff && Number.isFinite(Date.parse(rawBackoff)) ? { backoffUntil: new Date(Date.parse(rawBackoff)).toISOString() } : {}),
+        ...(diff ? { diff } : {}),
+      })
+    }
+  }
+  const rawDiff = row.diff && typeof row.diff === 'object' && !Array.isArray(row.diff) ? (row.diff as Record<string, unknown>) : null
+  const diff: SkillSyncRunDiff = rawDiff ? { added: num(rawDiff.added), removed: num(rawDiff.removed), changed: num(rawDiff.changed) } : emptyDiff()
   return {
-    id: row.id,
+    id: runId,
     trigger: row.trigger === 'startup' || row.trigger === 'interval' || row.trigger === 'manual' ? row.trigger : 'interval',
-    startedAt: row.startedAt,
-    finishedAt: row.finishedAt,
-    durationMs: typeof row.durationMs === 'number' && Number.isFinite(row.durationMs) ? Math.max(0, Math.round(row.durationMs)) : 0,
-    fetched: typeof row.fetched === 'number' && Number.isFinite(row.fetched) ? Math.max(0, Math.round(row.fetched)) : 0,
-    skipped: typeof row.skipped === 'number' && Number.isFinite(row.skipped) ? Math.max(0, Math.round(row.skipped)) : 0,
-    errors: typeof row.errors === 'number' && Number.isFinite(row.errors) ? Math.max(0, Math.round(row.errors)) : 0,
-    entries: typeof row.entries === 'number' && Number.isFinite(row.entries) ? Math.max(0, Math.round(row.entries)) : 0,
+    startedAt: cleanText(row.startedAt, 80),
+    finishedAt: cleanText(row.finishedAt, 80),
+    durationMs: num(row.durationMs),
+    fetched: num(row.fetched),
+    skipped: num(row.skipped),
+    errors: num(row.errors),
+    entries: num(row.entries),
     sources,
+    diff,
+    ...(row.skippedReason === 'already_running' ? { skippedReason: 'already_running' as const } : {}),
   }
 }
 
@@ -93,16 +180,17 @@ function parseState(raw: unknown): PersistedSkillSyncState {
     : []
   const backoffs: Record<string, BackoffState> = {}
   if (row.backoffs && typeof row.backoffs === 'object' && !Array.isArray(row.backoffs)) {
-    for (const [id, value] of Object.entries(row.backoffs as Record<string, unknown>)) {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+    for (const [rawId, value] of Object.entries(row.backoffs as Record<string, unknown>).slice(0, MAX_STATE_BACKOFFS)) {
+      const id = cleanText(rawId, 120)
+      if (!id || !value || typeof value !== 'object' || Array.isArray(value)) continue
       const entry = value as Record<string, unknown>
       const until = typeof entry.until === 'string' ? Date.parse(entry.until) : Number.NaN
       const failures = typeof entry.failures === 'number' && Number.isFinite(entry.failures) ? Math.max(1, Math.round(entry.failures)) : 0
       if (!Number.isFinite(until) || failures === 0) continue
       backoffs[id] = {
-        failures,
+        failures: Math.min(1000, failures),
         until: new Date(until).toISOString(),
-        lastError: typeof entry.lastError === 'string' ? entry.lastError.slice(0, MAX_ERROR_CHARS) : '',
+        lastError: cleanText(entry.lastError, MAX_ERROR_CHARS),
       }
     }
   }
@@ -129,6 +217,7 @@ export class SkillSyncService {
   constructor(
     private readonly store: SourceStore,
     private readonly config: Config,
+    private readonly options: SkillSyncServiceOptions = {},
   ) {
     this.stateFile = join(config.home, 'skill-sync-state.json')
   }
@@ -138,6 +227,8 @@ export class SkillSyncService {
     if (this.loading) return this.loading
     this.loading = (async () => {
       try {
+        const info = await stat(this.stateFile)
+        if (!info.isFile() || info.size > MAX_STATE_BYTES) throw new Error('state file too large')
         const raw = await readFile(this.stateFile, 'utf8')
         const parsed = parseState(JSON.parse(raw))
         this.runs = parsed.runs
@@ -160,9 +251,9 @@ export class SkillSyncService {
       backoffs: this.backoffs,
     }
     try {
-      await mkdir(dirname(this.stateFile), { recursive: true })
-      const temp = `${this.stateFile}.${process.pid}.tmp`
-      await writeFile(temp, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+      await mkdir(dirname(this.stateFile), { recursive: true, mode: 0o700 })
+      const temp = `${this.stateFile}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`
+      await writeFile(temp, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
       await rename(temp, this.stateFile)
     } catch (error) {
       console.warn('[skill-sync] state persist failed', safeError(error))
@@ -191,6 +282,7 @@ export class SkillSyncService {
         errors: 0,
         entries: 0,
         sources: [],
+        diff: emptyDiff(),
         skippedReason: 'already_running',
       }
     }
@@ -206,7 +298,9 @@ export class SkillSyncService {
   private async execute(trigger: SkillSyncTrigger, startedAt: Date): Promise<SkillSyncRun> {
     await this.loadState()
     const startedMs = startedAt.getTime()
+    const runId = `skill-sync-${startedMs}-${Math.random().toString(36).slice(2, 8)}`
     const results: SkillSyncSourceResult[] = []
+    const runDiff: SkillSyncRunDiff = emptyDiff()
     let fetched = 0
     let skipped = 0
     let errors = 0
@@ -258,12 +352,19 @@ export class SkillSyncService {
         continue
       }
       try {
+        let previous: CachedCatalog | null = null
+        try {
+          previous = await this.store.readCatalog(source.id)
+        } catch {
+          previous = null
+        }
         const result = await loadCatalog({ source, store: this.store, config: this.config, refresh: true })
         if (result.refreshFailed) {
-          const message = (await this.store.get(source.id))?.lastError ?? 'Catalog refresh failed; cached entries retained.'
+          const rawMessage = (await this.store.get(source.id))?.lastError ?? 'Catalog refresh failed; cached entries retained.'
+          const message = redactText(rawMessage).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MAX_ERROR_CHARS) || 'Catalog refresh failed; cached entries retained.'
           const failures = (this.backoffs[source.id]?.failures ?? 0) + 1
           const until = new Date(Date.now() + this.backoffDelayMs(failures)).toISOString()
-          this.backoffs[source.id] = { failures, until, lastError: message.slice(0, MAX_ERROR_CHARS) }
+          this.backoffs[source.id] = { failures, until, lastError: message }
           errors += 1
           results.push({
             id: source.id,
@@ -272,20 +373,41 @@ export class SkillSyncService {
             status: 'error',
             entries: result.catalog.entries.length,
             reason: 'refresh_failed',
-            error: message.slice(0, MAX_ERROR_CHARS),
+            error: message,
             backoffUntil: until,
           })
         } else {
           delete this.backoffs[source.id]
           fetched += 1
           entries += result.catalog.entries.length
+          const diff = diffCatalogEntries(previous?.entries ?? null, result.catalog.entries)
+          if (!diff.baseline) {
+            runDiff.added += diff.added
+            runDiff.removed += diff.removed
+            runDiff.changed += diff.changed
+          }
           results.push({
             id: source.id,
             label: source.label,
             kind: source.kind,
             status: 'ok',
             entries: result.catalog.entries.length,
+            diff,
           })
+          if (!diff.baseline && diff.added + diff.removed + diff.changed > 0) {
+            try {
+              await this.options.onDiff?.({
+                ...diff,
+                runId,
+                trigger,
+                sourceId: source.id,
+                sourceKind: source.kind,
+                sourceLabel: source.label,
+              })
+            } catch (error) {
+              console.warn('[skill-sync] diff notification failed', safeError(error))
+            }
+          }
         }
       } catch (error) {
         const message = safeError(error)
@@ -307,7 +429,7 @@ export class SkillSyncService {
     }
     const finishedAt = new Date()
     const run: SkillSyncRun = {
-      id: `skill-sync-${startedMs}-${Math.random().toString(36).slice(2, 8)}`,
+      id: runId,
       trigger,
       startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
@@ -317,12 +439,13 @@ export class SkillSyncService {
       errors,
       entries,
       sources: results,
+      diff: runDiff,
     }
     this.runs.unshift(run)
     this.runs = this.runs.slice(0, MAX_HISTORY)
     const outcome = results.map((item) => `${item.id}:${item.status}${item.reason ? `:${item.reason}` : ''}${item.status === 'ok' ? `:${item.entries}` : ''}`).join(',')
     console.log(
-      `[skill-sync] run=${run.id} trigger=${run.trigger} fetched=${run.fetched} skipped=${run.skipped} errors=${run.errors} entries=${run.entries} durationMs=${run.durationMs} sources=${outcome || 'none'}`,
+      `[skill-sync] run=${run.id} trigger=${run.trigger}       fetched=${run.fetched} skipped=${run.skipped} errors=${run.errors} entries=${run.entries} diff=+${run.diff.added}/-${run.diff.removed}/~${run.diff.changed} durationMs=${run.durationMs} sources=${outcome || 'none'}`,
     )
     await this.saveState()
     return run

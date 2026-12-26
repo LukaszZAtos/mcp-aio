@@ -400,6 +400,12 @@ async function main(): Promise<void> {
         AGENT_ENV_UI_TOKEN: token,
         AGENT_ENV_DEMO: '',
         AGENT_ENV_SKILL_SYNC: '0',
+        AGENT_ENV_SLA_ROUTES: JSON.stringify({
+          platform: { level1: 'plat-oncall', level2: 'plat-lead' },
+          default: { level1: 'default-oncall', level2: 'default-lead' },
+        }),
+        AGENT_ENV_SLA_SECOND_LEVEL_MINUTES: '30',
+        AGENT_ENV_SLA_DIGEST_HOUR_UTC: '0',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -1491,7 +1497,17 @@ async function main(): Promise<void> {
     assert.equal(r527SlaWatch.body.ok, true)
     assert.equal(typeof r527SlaWatch.body.breached, 'number')
     assert.equal(typeof r527SlaWatch.body.reminded, 'number')
+    assert.equal(typeof r527SlaWatch.body.escalatedLevel2, 'number')
+    assert.equal(typeof r527SlaWatch.body.digestEmitted, 'boolean')
     assert.ok(Array.isArray(r527SlaWatch.body.changes))
+    const r528DigestState = JSON.parse(await readFile(join(consoleHome, 'sla-digest-state.json'), 'utf8')) as AnyRecord
+    assert.equal(typeof r528DigestState.lastDigestDate, 'string', 'SLA digest writes a per-day state file')
+    const r528SlaNonAdmin = await taskRequest('POST', '/api/observability/sla/evaluate', {}, obsReaderAToken.token)
+    assert.equal(r528SlaNonAdmin.status, 403, 'non-admin agent token cannot run the global SLA watch')
+    assert.equal((r528SlaNonAdmin.body.denial as AnyRecord)?.code, 'AUTH_SCOPE_REQUIRED')
+    const r528SlaWatchAgain = await taskRequest('POST', '/api/observability/sla/evaluate', {})
+    assert.equal(r528SlaWatchAgain.status, 200)
+    assert.equal(r528SlaWatchAgain.body.digestEmitted, false, 'digest is emitted at most once per UTC day')
     const r527Effectiveness = await getJson('/api/observability/recommendations/effectiveness?days=7')
     assert.equal(r527Effectiveness.ok, true)
     assert.equal(r527Effectiveness.days, 7)
@@ -1499,6 +1515,31 @@ async function main(): Promise<void> {
     assert.ok(Number((r527Effectiveness.totals as AnyRecord).recommendations) >= 1)
     assert.equal(typeof (r527Effectiveness.totals as AnyRecord).effectiveRatePct, 'number')
     assert.equal(typeof (r527Effectiveness.totals as AnyRecord).meanResolutionMinutes, 'number')
+    assert.ok(Array.isArray(r527Effectiveness.byKind), 'effectiveness JSON carries per-kind groups')
+    assert.ok(Array.isArray(r527Effectiveness.cohorts), 'effectiveness JSON carries weekly cohorts')
+    const r528Alert = r527Effectiveness.alert as AnyRecord
+    assert.equal(typeof r528Alert.active, 'boolean')
+    assert.equal(typeof r528Alert.dropPct, 'number')
+    assert.equal(r527Effectiveness.days, 7, 'explicit numeric days is accepted')
+    const r528BadDays = await fetch(`${base}/api/observability/recommendations/effectiveness?days=10abc`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r528BadDays.status, 400, 'non-numeric days are rejected')
+    assert.equal(((await r528BadDays.json()) as AnyRecord).code, 'INVALID_EFFECTIVENESS_DAYS')
+    const r528BadFormat = await fetch(`${base}/api/observability/recommendations/effectiveness?format=xml`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r528BadFormat.status, 400, 'unknown export format is rejected')
+    assert.equal(((await r528BadFormat.json()) as AnyRecord).code, 'INVALID_EFFECTIVENESS_FORMAT')
+    const r528CsvRes = await fetch(`${base}/api/observability/recommendations/effectiveness?days=14&format=csv`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r528CsvRes.status, 200)
+    assert.match(r528CsvRes.headers.get('content-type') ?? '', /^text\/csv/)
+    const r528CsvBody = await r528CsvRes.text()
+    assert.ok(r528CsvBody.startsWith('section,key,recommendations,'), 'CSV export has a stable header')
+    assert.ok(r528CsvBody.includes('\ntotals,all,'))
+    const r528MdRes = await fetch(`${base}/api/observability/recommendations/effectiveness?days=14&format=md`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r528MdRes.status, 200)
+    assert.match(r528MdRes.headers.get('content-type') ?? '', /^text\/markdown/)
+    const r528MdBody = await r528MdRes.text()
+    assert.ok(r528MdBody.startsWith('# Recommendation effectiveness'), 'Markdown export has a title')
+    assert.ok(r528MdBody.includes('## By kind'))
+    assert.ok(r528MdBody.includes('## Alert'))
     const r527Sources = await getJson('/api/sources')
     const r527Sync = r527Sources.skillSync as AnyRecord
     assert.equal(r527Sync.enabled, false, 'AGENT_ENV_SKILL_SYNC=0 disables automatic skill sync in this server run')
@@ -1525,10 +1566,25 @@ async function main(): Promise<void> {
     assert.ok(callHealthQueueSource.includes('learn.tasks.assignOnCall'))
     const r527EffectivenessSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
     assert.ok(r527EffectivenessSource.includes('/api/observability/recommendations/effectiveness'))
-    assert.ok(callHealthQueueSource.includes('RecommendationEffectiveness'))
+    assert.ok(r527EffectivenessSource.includes('data-effectiveness'))
+    assert.ok(r527EffectivenessSource.includes('data-effectiveness-alert'))
+    assert.ok(r527EffectivenessSource.includes('data-effectiveness-kind'))
+    assert.ok(callHealthSource.includes("import('../components/RecommendationEffectiveness')"), 'effectiveness panel is lazy-loaded once from Call health')
+    assert.ok(callHealthSource.includes('raw: item'), 'Call health parser keeps the raw task fields for owner labels')
+    assert.ok(callHealthQueueSource.includes('raw.assignee'), 'queue row reads assignee from raw task')
+    assert.ok(callHealthQueueSource.includes('raw.team'), 'queue row reads team from raw task')
+    assert.ok(callHealthQueueSource.includes('raw.onCall'), 'queue row reads on-call from raw task')
+    assert.ok(callHealthQueueSource.includes('data-queue-actions'))
+    assert.ok(callHealthQueueSource.includes('data-queue-sla'))
+    assert.ok(callHealthQueueSource.includes('data-queue-owner'))
+    assert.ok(callHealthQueueSource.includes('data-queue-escalation'))
+    assert.ok(callHealthQueueSource.includes('learn.tasks.owner'))
+    assert.equal(callHealthQueueSource.includes('RecommendationEffectiveness'), false, 'queue rows do not render the effectiveness panel per task')
     const workspaceTasksSource = await readFile(join(process.cwd(), 'src', 'views', 'WorkspaceTasksView.tsx'), 'utf8')
     assert.ok(workspaceTasksSource.includes('catalog.sync.summary'))
     assert.ok(workspaceTasksSource.includes('skillSync'))
+    assert.ok(workspaceTasksSource.includes('catalog.sync.diff'))
+    assert.ok(workspaceTasksSource.includes('data-skill-sync-diff'))
 
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')

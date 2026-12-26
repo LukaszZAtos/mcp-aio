@@ -879,6 +879,40 @@ export interface SourceRecordView {
   schedule?: 'scheduled' | 'registry' | 'custom' | 'disabled'
 }
 
+export interface SkillSyncDiffView {
+  added: number
+  removed: number
+  changed: number
+  addedSkills?: string[]
+  removedSkills?: string[]
+  changedSkills?: string[]
+  baseline?: boolean
+}
+
+export interface SkillSyncSourceRunView {
+  id: string
+  label: string
+  kind: string
+  status: 'ok' | 'skipped' | 'error'
+  entries: number
+  error?: string
+  diff?: SkillSyncDiffView
+}
+
+export interface SkillSyncRunView {
+  id: string
+  trigger: string
+  startedAt: string
+  finishedAt: string
+  durationMs: number
+  fetched: number
+  skipped: number
+  errors: number
+  entries: number
+  diff?: { added: number; removed: number; changed: number }
+  sources?: SkillSyncSourceRunView[]
+}
+
 export interface SkillSyncStatusView {
   enabled: boolean
   intervalMs: number
@@ -886,17 +920,8 @@ export interface SkillSyncStatusView {
   backoffMs: number
   running: boolean
   nextRunAt: string | null
-  lastRun: {
-    id: string
-    trigger: string
-    startedAt: string
-    finishedAt: string
-    durationMs: number
-    fetched: number
-    skipped: number
-    errors: number
-    entries: number
-  } | null
+  lastRun: SkillSyncRunView | null
+  runs?: SkillSyncRunView[]
   backoffCount: number
 }
 

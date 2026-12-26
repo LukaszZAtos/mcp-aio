@@ -2,12 +2,20 @@ import { homedir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 
 import { readProductVersion, SERVER_CARD_NAME } from './lib/server-identity.js'
+import { parseSlaRoutes, type SlaRouteMap } from './lib/sla-routing.js'
 
 function intEnv(name: string, fallback: number): number {
   const raw = process.env[name]?.trim()
   if (!raw) return fallback
   const n = Number.parseInt(raw, 10)
   return Number.isFinite(n) && n > 0 ? n : fallback
+}
+
+function boundedIntEnv(name: string, fallback: number, min: number, max: number): number {
+  const raw = process.env[name]?.trim()
+  if (!raw) return fallback
+  const n = Number.parseInt(raw, 10)
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
 }
 
 function boolEnv(name: string, fallback: boolean): boolean {
@@ -256,6 +264,10 @@ export interface Config {
   skillSyncBackoffMs: number
   /** R527: SLA watch interval for breach events and snooze reminders. */
   slaWatchIntervalMs: number
+  /** R528: SLA routing by team/on-call, second-level delay and daily digest hour. */
+  slaRoutes: SlaRouteMap
+  slaSecondLevelMinutes: number
+  slaDigestHourUtc: number
   githubApi: string
   githubRaw: string
   githubToken: string
@@ -530,6 +542,9 @@ export const config: Config = {
   skillSyncMaxSources: intEnv('AGENT_ENV_SKILL_SYNC_MAX_SOURCES', 12),
   skillSyncBackoffMs: intEnv('AGENT_ENV_SKILL_SYNC_BACKOFF_MS', 15 * 60_000),
   slaWatchIntervalMs: intEnv('AGENT_ENV_SLA_WATCH_INTERVAL_MS', 60_000),
+  slaRoutes: parseSlaRoutes(process.env.AGENT_ENV_SLA_ROUTES),
+  slaSecondLevelMinutes: intEnv('AGENT_ENV_SLA_SECOND_LEVEL_MINUTES', 30),
+  slaDigestHourUtc: boundedIntEnv('AGENT_ENV_SLA_DIGEST_HOUR_UTC', 8, 0, 23),
   githubApi: process.env.AGENT_ENV_GITHUB_API?.trim() || 'https://api.github.com',
   githubRaw: process.env.AGENT_ENV_GITHUB_RAW?.trim() || 'https://raw.githubusercontent.com',
   githubToken: process.env.GITHUB_TOKEN?.trim() || process.env.AGENT_ENV_GITHUB_TOKEN?.trim() || '',

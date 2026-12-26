@@ -1490,6 +1490,41 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         })
                       : __t('catalog.sync.waiting')}
               </p>
+              {skillSync.lastRun && (() => {
+                const diff = skillSync.lastRun.diff ?? { added: 0, removed: 0, changed: 0 }
+                const total = diff.added + diff.removed + diff.changed
+                const sources = skillSync.lastRun.sources ?? []
+                const baseline = sources.some((source) => source.diff?.baseline)
+                if (total === 0 && baseline) {
+                  return (
+                    <p data-skill-sync-diff="baseline">
+                      {__t('catalog.sync.diffBaseline', { count: skillSync.lastRun.entries })}
+                    </p>
+                  )
+                }
+                if (total === 0) {
+                  return <p data-skill-sync-diff="empty">{__t('catalog.sync.diffEmpty')}</p>
+                }
+                const names = sources.flatMap((source) => {
+                  const sourceDiff = source.diff
+                  if (!sourceDiff) return []
+                  return [
+                    ...(sourceDiff.addedSkills ?? []).map((name) => `+${name}`),
+                    ...(sourceDiff.removedSkills ?? []).map((name) => `-${name}`),
+                    ...(sourceDiff.changedSkills ?? []).map((name) => `~${name}`),
+                  ]
+                }).slice(0, 20)
+                return (
+                  <div data-skill-sync-diff="changed" data-diff-added={diff.added} data-diff-removed={diff.removed} data-diff-changed={diff.changed}>
+                    <p>
+                      {__t('catalog.sync.diff', { added: diff.added, removed: diff.removed, changed: diff.changed })}
+                    </p>
+                    {names.length > 0 && (
+                      <p className="break-words text-muted-ink">{names.join(' · ')}</p>
+                    )}
+                  </div>
+                )
+              })()}
               {skillSync.enabled && skillSync.nextRunAt && (
                 <p>{__t('catalog.sync.nextRun', { at: formatTimestamp(skillSync.nextRunAt) })}</p>
               )}

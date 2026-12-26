@@ -242,3 +242,23 @@ Imported instructions are written by someone else. Read them before following th
 - The GitHub token is sent to the GitHub API only, never to a raw file host, a registry or a skill's own URL.
 - Skills are written through the same path guard as `skill_create`, so an import cannot escape the skills directory.
 - Fetched content is not executed, not imported into the host config and not traced beyond the call's measured size.
+
+
+## Automatic sync diff and hardened state (R528)
+
+- After each automatic or manual catalog refresh, `diffCatalogEntries` compares
+  skills by path (or lowercase name) and fingerprints name, description, URL,
+  path and instructions. First sync is a baseline; later runs return added,
+  removed and changed counts and names (up to 50 per list in the run, 10 in
+  the `skills.sync.diff` event). Manual `skill_sync` returns `diff`; automatic
+  runs emit the event through the server callback and `GET /api/sources`
+  exposes `lastRun.diff` and per-source diff for the Sources panel.
+- Sync errors are redacted, stripped of control characters and capped at 240
+  chars; labels are capped at 120 chars. The state file
+  (`$AGENT_ENV_HOME/skill-sync-state.json`) is written atomically with mode 0600
+  and read only when its size is at most 2 MB. Parsing caps runs at 20, source
+  results per run at 100, diff labels at 50 and backoff entries at 200. An
+  oversized or corrupt state file is ignored; these limits are intentional and
+  documented rather than a silent migration.
+- Skill source search errors in `skill_browse` are redacted and capped at 240
+  chars so upstream URLs or credentials are not reflected in tool results.

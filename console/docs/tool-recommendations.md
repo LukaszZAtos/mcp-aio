@@ -519,3 +519,28 @@ Existing suites only:
   stored tasks into daily buckets and totals (effective = verified without a
   later regression) with mean resolution and verification times. The Call
   health task area shows the last 14 days in a lazy component.
+
+
+## R528 effectiveness by kind, cohorts, exports and alert
+
+- `console/agent-env-mcp-server/src/lib/task-trend.ts` adds `byKind` groups,
+  Monday-start UTC weekly `cohorts` (up to 60 newest cohorts), and `alert` to
+  `GET /api/observability/recommendations/effectiveness`.
+- **Alert rule** (deterministic, documented): the window must be at least 14
+  days; the last 7 days and the previous 7 days must each have at least 5
+  recommendations; the effective rate (verified without a later regression)
+  must drop by at least 15 percentage points; and at least 3 consecutive days in
+  the recent window must have at least one recommendation and an effective
+  rate below the previous window's rate. Fields: `active`, `reason`
+  (`sustained_decline`), rates, `dropPct`, `consecutiveDecliningDays`,
+  thresholds and `detail`.
+- Export formats: `?format=json` (default), `?format=csv` (stable header, rows
+  for totals, alert, day, kind and cohort) and `?format=md` (tables for totals,
+  alert, kind, cohorts and daily). Invalid `days` or `format` return 400.
+- `console/src/components/RecommendationEffectiveness.tsx` renders the alert,
+  per-kind chips and CSV/MD links once from `console/src/views/CallHealthView.tsx`
+  as a lazy chunk instead of once per queue row.
+- Tests: `console/tests/trace-anomaly.test.ts` checks `byKind`, weekly cohort,
+  the sustained-decline alert, the 14-day and sample-count guards, and CSV/MD
+  rendering; `console/tests/console-views.test.ts` checks the HTTP formats,
+  validation and UI markers.

@@ -316,9 +316,11 @@ interface RecommendationTaskRow {
   regressed: boolean
   lastRegression: { measurementId: string; link: string; windowLabel: string | null; trigger: string | null } | null
   sla: { state: string; ageMinutes: number } | null
+  raw: Record<string, unknown>
 }
 
 const QueueActions = lazy(() => import('../components/CallHealthQueueActions'))
+const RecommendationEffectiveness = lazy(() => import('../components/RecommendationEffectiveness'))
 
 interface RecommendationTasksData {
   tasks: RecommendationTaskRow[]
@@ -420,6 +422,7 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
         sla: isRecord(item.sla)
           ? { state: strOrNull(item.sla.state) ?? 'ok', ageMinutes: numOrZero(item.sla.ageMinutes) }
           : null,
+        raw: item,
       })
     }
   }
@@ -1444,7 +1447,6 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
 
         <div className="space-y-2 border-t border-line pt-3">
           <h4 className="font-mono text-micro uppercase tracking-wide text-ph">{__t('learn.feedback.title')}</h4>
-          <p className="text-micro text-muted-ink">{__t('learn.feedback.subtitle')}</p>
           <div className="overflow-x-auto border border-line">
             <table className="w-full border-collapse text-left text-micro">
               <thead>
@@ -1511,6 +1513,9 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
               {__t('learn.regressions.link')}
             </a>
           </div>
+          <Suspense fallback={null}>
+            <RecommendationEffectiveness />
+          </Suspense>
           {tasksError && (
             <ListState
               kind="error"
@@ -1567,7 +1572,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                       </td>
                       <td className="px-2 py-1.5 align-top">
                         {task.trend ? (
-                          <div className="space-y-1" title={__t('learn.trend.verdict')}>
+                          <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-1">
                               <span className={`inline-flex border px-1 font-mono text-micro uppercase ${EFFECT_BOX[task.trend.verdict]}`}>
                                 {__t(EFFECT_LABEL[task.trend.verdict])}

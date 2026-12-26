@@ -42,6 +42,10 @@ export const EVENT_NAMES = [
   'observability.regression.opened',
   // R527: an open regressed task passed its SLA target or reached escalation.
   'observability.sla.breached',
+  // R528: catalog diff, second-level SLA escalation and daily SLA digest.
+  'skills.sync.diff',
+  'observability.sla.escalated',
+  'observability.sla.digest',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -280,10 +284,31 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
   if (name === 'artifact.created' || name === 'artifact.deleted') {
     return (event) => !tool || event.data.tool === tool
   }
-  if (name === 'observability.regression.opened' || name === 'observability.sla.breached') {
+  if (name === 'observability.regression.opened' || name === 'observability.sla.breached' || name === 'observability.sla.escalated') {
     const trigger = str('trigger')
     const taskId = str('taskId')
     return (event) => (!trigger || event.data.trigger === trigger) && (!taskId || event.data.taskId === taskId)
+  }
+  if (name === 'skills.sync.diff') {
+    const sourceId = str('sourceId')
+    const change = str('change')
+    return (event) => {
+      if (sourceId && event.data.sourceId !== sourceId) return false
+      if (!change) return true
+      if (change !== 'added' && change !== 'removed' && change !== 'changed') return false
+      const count = event.data[change]
+      return typeof count === 'number' && count > 0
+    }
+  }
+  if (name === 'observability.sla.digest') {
+    const date = str('date')
+    const team = str('team')
+    return (event) => {
+      if (date && event.data.date !== date) return false
+      if (!team) return true
+      const groups = Array.isArray(event.data.groups) ? event.data.groups : []
+      return groups.some((group) => group && typeof group === 'object' && (group as Record<string, unknown>).team === team)
+    }
   }
   if (name === 'memory.changed') {
     const profile = str('profile')
@@ -345,6 +370,12 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Regression${text('taskId') ? ` ${text('taskId')}` : ''} reopened${text('subject') ? ` ${text('subject')}` : ''} (${text('trigger') || 'error_rate'}) in window ${text('windowLabel') || 'n/a'}: ${typeof data.errors === 'number' ? data.errors : 0}/${typeof data.calls === 'number' ? data.calls : 0} errors.`
     case 'observability.sla.breached':
       return `SLA breached for${text('taskId') ? ` task ${text('taskId')}` : ' regression'}${text('subject') ? ` (${text('subject')})` : ''} after ${typeof data.ageMinutes === 'number' ? data.ageMinutes : 0} min (target ${typeof data.targetMinutes === 'number' ? data.targetMinutes : 60} min)${text('onCall') ? `; on-call ${text('onCall')}` : text('team') ? `; team ${text('team')}` : ''}.`
+    case 'skills.sync.diff':
+      return `Skill sync diff for ${text('sourceId') || 'source'}: +${typeof data.added === 'number' ? data.added : 0} added, -${typeof data.removed === 'number' ? data.removed : 0} removed, ~${typeof data.changed === 'number' ? data.changed : 0} changed.`
+    case 'observability.sla.escalated':
+      return `Second-level SLA escalation for${text('taskId') ? ` task ${text('taskId')}` : ' regression'}${text('subject') ? ` (${text('subject')})` : ''} to ${text('target') || 'sla-lead'} after ${typeof data.secondLevelMinutes === 'number' ? data.secondLevelMinutes : 30} min.`
+    case 'observability.sla.digest':
+      return `Daily SLA digest for ${text('date') || 'today'}: ${typeof data.openRegressions === 'number' ? data.openRegressions : 0} open regression(s), ${typeof data.breached === 'number' ? data.breached : 0} breached, ${typeof data.secondLevel === 'number' ? data.secondLevel : 0} at second level.`
     default:
       return 'Event.'
   }

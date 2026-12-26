@@ -306,7 +306,47 @@ log and replay path as every other event:
 The SLA watch also records a `reminded` history entry once after a snooze
 expires (no duplicate while the task stays open) and emits the same task
 transition to OTel logs. `POST /api/observability/sla/evaluate` runs the same
-check on demand.
+check on demand (admin operator only).
+
+### R528 catalog diff, second-level SLA and daily digest webhooks
+
+Three more typed events use the same poll, stream, webhook signing/retry,
+delivery log and replay path (event type count is 19):
+
+- `skills.sync.diff`: fires after an automatic or manual skill refresh when
+  skills were added, removed or changed against the previous cached catalog.
+  The first sync is a baseline and does not emit. Payload: `runId`, `trigger`,
+  `sourceId`, `sourceKind`, `sourceLabel`, `baseline`, `added`, `removed`,
+  `changed`, plus `addedSkills`, `removedSkills`, `changedSkills` (at most 10
+  names in the event; at most 50 in the sync run). Filters: `sourceId` and
+  `change` (`added` | `removed` | `changed`; matches when that count is > 0).
+- `observability.sla.escalated`: fires once per regression cycle after
+  `AGENT_ENV_SLA_SECOND_LEVEL_MINUTES` past an SLA breach while the task is
+  still open. Payload: `taskId`, `subject`, `subjectType`, `group`, `trigger`,
+  `level` (2), `target`, `escalationTarget`, `secondLevelTarget`, `routedBy`
+  (`team` | `on-call` | `default` | `fallback`), `ageMinutes`,
+  `secondLevelMinutes`, `assignee`, `team`, `onCall`, `link`. Filters:
+  `taskId` and `trigger`.
+- `observability.sla.digest`: fires at most once per UTC day at
+  `AGENT_ENV_SLA_DIGEST_HOUR_UTC` when at least one open regression exists.
+  Payload: `date`, `generatedAt`, `targetMinutes`, `openRegressions`,
+  `breached`, `secondLevel`, and `groups` (at most 10 in the event), each with
+  route targets, `team`, `onCall`, `routedBy`, counts and oldest age. Filters:
+  `date` and `team`.
+
+Example subscription for catalog changes:
+
+```json
+{
+  "method": "events/subscribe",
+  "params": {
+    "name": "skills.sync.diff",
+    "url": "https://ops.example.test/hooks/skills",
+    "arguments": { "change": "added" },
+    "ttlMs": 86400000
+  }
+}
+```
 
 ### Draft ChatGPT contract (R184, L2 round 20)
 

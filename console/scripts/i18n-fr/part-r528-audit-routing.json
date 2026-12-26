@@ -1,0 +1,10 @@
+{
+  "catalog.sync.diff": "Diff de synchronisation : +{added} ajoutés, -{removed} supprimés, ~{changed} modifiés",
+  "catalog.sync.diffEmpty": "Aucun changement de catalogue depuis la dernière synchronisation.",
+  "catalog.sync.diffBaseline": "Première synchronisation : référence enregistrée ({count} compétences).",
+  "learn.tasks.escalation": "Escalade : niveau {level} · {target}",
+  "learn.effectiveness.alert": "Baisse durable : {previous}% → {recent}% (baisse {drop} pts, {days} jours consécutifs)",
+  "learn.effectiveness.alertNone": "Pas de baisse durable (avant {previous}%, maintenant {recent}%).",
+  "learn.effectiveness.byKind": "Par type",
+  "learn.effectiveness.kindRow": "{kind} : {recommendations} rec. · {effectiveRate}% efficaces · {regressed} régressions"
+}

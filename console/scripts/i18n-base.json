@@ -10128,5 +10128,45 @@
     "key": "learn.effectiveness.col.regressed",
     "pl": "Regresje",
     "en": "Regressed"
+  },
+  {
+    "key": "catalog.sync.diff",
+    "pl": "R\u00f3\u017cnica po synchronizacji: +{added} nowych, -{removed} usuni\u0119tych, ~{changed} zmienionych",
+    "en": "Sync diff: +{added} added, -{removed} removed, ~{changed} changed"
+  },
+  {
+    "key": "catalog.sync.diffEmpty",
+    "pl": "Brak zmian w katalogu od poprzedniej synchronizacji.",
+    "en": "No catalog changes since the previous sync."
+  },
+  {
+    "key": "catalog.sync.diffBaseline",
+    "pl": "Pierwsza synchronizacja: zapisano punkt odniesienia ({count} umiej\u0119tno\u015bci).",
+    "en": "First sync: baseline saved ({count} skills)."
+  },
+  {
+    "key": "learn.tasks.escalation",
+    "pl": "Eskalacja: poziom {level} \u00b7 {target}",
+    "en": "Escalation: level {level} \u00b7 {target}"
+  },
+  {
+    "key": "learn.effectiveness.alert",
+    "pl": "Trwa\u0142y spadek: {previous}% \u2192 {recent}% (spadek {drop} pkt, {days} kolejnych dni)",
+    "en": "Sustained decline: {previous}% \u2192 {recent}% (drop {drop} pts, {days} consecutive days)"
+  },
+  {
+    "key": "learn.effectiveness.alertNone",
+    "pl": "Brak trwa\u0142ego spadku (poprzednio {previous}%, teraz {recent}%).",
+    "en": "No sustained decline (previous {previous}%, recent {recent}%)."
+  },
+  {
+    "key": "learn.effectiveness.byKind",
+    "pl": "Wed\u0142ug rodzaju",
+    "en": "By kind"
+  },
+  {
+    "key": "learn.effectiveness.kindRow",
+    "pl": "{kind}: {recommendations} rek. \u00b7 {effectiveRate}% skutecznych \u00b7 {regressed} regresji",
+    "en": "{kind}: {recommendations} recs \u00b7 {effectiveRate}% effective \u00b7 {regressed} regressed"
   }
 ]

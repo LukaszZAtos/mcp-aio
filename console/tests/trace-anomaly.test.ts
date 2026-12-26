@@ -10,6 +10,9 @@ import {
   buildTaskTrend,
   buildTaskVerification,
   buildRecommendationEffectivenessTimeline,
+  buildSlaDigest,
+  renderRecommendationEffectivenessCsv,
+  renderRecommendationEffectivenessMarkdown,
   renderTaskInvestigationMarkdown,
   sortTasksByRegression,
   taskQueueSla,
@@ -33,6 +36,7 @@ import {
 } from '../agent-env-mcp-server/src/lib/tool-learning.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src/store/events.js'
+import { parseSlaRoutes, resolveSlaRoute } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 
 const nowMs = Date.parse('2026-12-26T12:00:00.000Z')
 const makeEvent = (overrides: Partial<TraceEvent> & { offsetMs: number }): TraceEvent => {
@@ -699,6 +703,10 @@ const r523Task = (overrides: Partial<ObservabilityTask>): ObservabilityTask => (
   snoozedUntil: null,
   slaBreachedAt: null,
   lastReminderAt: null,
+  escalationLevel: 0,
+  escalationTarget: null,
+  secondLevelTarget: null,
+  secondEscalatedAt: null,
   acceptedSurfacePin: null,
   ...overrides,
 })
@@ -1484,4 +1492,242 @@ try {
   assert.equal(r527Empty.totals.effectiveRatePct, 0)
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness)')
+
+// R528: SLA routing by team/on-call, second-level escalation, daily digest,
+// effectiveness by kind/cohorts/alert with CSV/MD export, and event filters.
+{
+  const r528Dir = await mkdtemp(join(tmpdir(), 'r528-trace-'))
+  try {
+    const parsedRoutes = parseSlaRoutes(JSON.stringify({
+      platform: { level1: 'plat-oncall', level2: 'plat-lead' },
+      'pager-primary': { level1: 'pager-oncall', level2: 'pager-lead' },
+      default: { level1: 'default-oncall', level2: 'default-lead' },
+      'string-route': 'string-oncall',
+    }))
+    assert.deepEqual(parsedRoutes.platform, { level1: 'plat-oncall', level2: 'plat-lead' })
+    assert.deepEqual(parsedRoutes['string-route'], { level1: 'string-oncall', level2: 'sla-lead' })
+    assert.deepEqual(parseSlaRoutes('not-json'), {}, 'invalid route JSON falls back to empty routes')
+    const manyRoutes: Record<string, string> = {}
+    for (let i = 0; i < 80; i += 1) manyRoutes[`team-${i}`] = `target-${i}`
+    assert.equal(Object.keys(parseSlaRoutes(JSON.stringify(manyRoutes))).length, 50, 'route map is capped at 50 entries')
+    assert.equal(resolveSlaRoute({ team: 'platform', onCall: 'pager-primary', assignee: 'alice' }, parsedRoutes).routedBy, 'team', 'team route wins')
+    const byOnCall = resolveSlaRoute({ team: 'unknown-team', onCall: 'pager-primary' }, parsedRoutes)
+    assert.equal(byOnCall.routedBy, 'on-call')
+    assert.equal(byOnCall.level1, 'pager-oncall')
+    const byDefault = resolveSlaRoute({ team: 'unknown-team', onCall: 'unknown-pager' }, parsedRoutes)
+    assert.equal(byDefault.routedBy, 'default')
+    assert.equal(byDefault.level2, 'default-lead')
+    const byFallback = resolveSlaRoute({ team: 'ops', onCall: null, assignee: 'bob' }, {})
+    assert.equal(byFallback.routedBy, 'fallback')
+    assert.equal(byFallback.level1, 'ops')
+    assert.equal(byFallback.level2, 'sla-lead')
+
+    const r528Store = new ObservabilityTaskStore(join(r528Dir, 'tasks.json'))
+    const r528Access = { ownerId: 'tok-r528', operator: false }
+    const r528Accepted = await r528Store.accept({
+      recommendationId: 'high_error_rate:r528_tool',
+      kind: 'high_error_rate',
+      severity: 'high',
+      subjectType: 'tool',
+      subject: 'r528_tool',
+      group: 'other',
+      reason: 'r528 routing test',
+      numbers: { errors: 2, calls: 4 },
+      action: 'Fix r528_tool',
+    }, 'tok-r528', r526Evidence)
+    await r528Store.queueUpdate(r528Accepted.id, r528Access, { assignee: 'alice', team: 'platform', onCall: 'pager-primary' }, r526Evidence + 5 * effectMinute)
+    await r528Store.resolve('high_error_rate:r528_tool', r528Access, { description: 'fixed' }, r526Evidence + 10 * effectMinute)
+    const r528Reopened = await r528Store.reopenResolved(r528Accepted.id, {
+      measurementId: 'm-r528',
+      link: '/api/observability/tasks/' + r528Accepted.id + '/report',
+      trigger: 'error_rate',
+      triggers: ['error_rate'],
+      windowLabel: '1x',
+      windowStatus: 'WORSE',
+      calls: 4,
+      errors: 2,
+      originalCount: 2,
+      patternErrors: null,
+      patternRecurrence: false,
+      p95Ms: null,
+      baselineP95Ms: null,
+      p95Regression: false,
+      detail: 'r528 regression',
+    }, r526Evidence + 10 * effectMinute)
+    assert.equal(r528Reopened.ok, true)
+    if (r528Reopened.ok) {
+      assert.equal(r528Reopened.task.escalationLevel, 0)
+      assert.equal(r528Reopened.task.escalationTarget, null)
+    }
+    const r528Breach = await r528Store.evaluateSla(r526Evidence + 75 * effectMinute, 60, { routes: parsedRoutes, secondLevelMinutes: 30 })
+    assert.equal(r528Breach.length, 1)
+    assert.equal(r528Breach[0]!.action, 'sla_breached')
+    assert.equal(r528Breach[0]!.escalation?.level, 1)
+    assert.equal(r528Breach[0]!.escalation?.target, 'plat-oncall')
+    assert.equal(r528Breach[0]!.escalation?.routedBy, 'team')
+    assert.equal(r528Breach[0]!.task.escalationLevel, 1)
+    assert.equal(r528Breach[0]!.task.escalationTarget, 'plat-oncall')
+    assert.equal(r528Breach[0]!.task.secondLevelTarget, 'plat-lead')
+    assert.equal(r528Breach[0]!.task.secondEscalatedAt, null)
+    assert.equal((await r528Store.evaluateSla(r526Evidence + 104 * effectMinute, 60, { routes: parsedRoutes, secondLevelMinutes: 30 })).length, 0, 'second level waits for the configured delay')
+    const r528Second = await r528Store.evaluateSla(r526Evidence + 105 * effectMinute, 60, { routes: parsedRoutes, secondLevelMinutes: 30 })
+    assert.equal(r528Second.length, 1, 'second-level escalation fires once after the delay')
+    assert.equal(r528Second[0]!.action, 'escalated_level2')
+    assert.equal(r528Second[0]!.escalation?.level, 2)
+    assert.equal(r528Second[0]!.escalation?.target, 'plat-lead')
+    assert.equal(r528Second[0]!.task.escalationLevel, 2)
+    assert.ok(r528Second[0]!.task.secondEscalatedAt)
+    assert.equal(r528Second[0]!.task.history.slice(-1)[0]!.action, 'escalated_level2')
+    assert.equal(r528Second[0]!.task.history.slice(-1)[0]!.numbers?.secondLevelTarget, 'plat-lead')
+    assert.equal((await r528Store.evaluateSla(r526Evidence + 106 * effectMinute, 60, { routes: parsedRoutes, secondLevelMinutes: 30 })).length, 0, 'second-level escalation is not repeated')
+    // Reopen resets level-1 and level-2 escalation state for a fresh cycle.
+    await r528Store.resolve('high_error_rate:r528_tool', r528Access, { description: 'fixed again' }, r526Evidence + 110 * effectMinute)
+    const r528Cycle2 = await r528Store.reopenResolved(r528Accepted.id, {
+      measurementId: 'm-r528-2',
+      link: '/api/observability/tasks/' + r528Accepted.id + '/report',
+      trigger: 'error_rate',
+      triggers: ['error_rate'],
+      windowLabel: '1x',
+      windowStatus: 'WORSE',
+      calls: 4,
+      errors: 2,
+      originalCount: 2,
+      patternErrors: null,
+      patternRecurrence: false,
+      p95Ms: null,
+      baselineP95Ms: null,
+      p95Regression: false,
+      detail: 'r528 regression 2',
+    }, r526Evidence + 115 * effectMinute)
+    assert.equal(r528Cycle2.ok, true)
+    if (r528Cycle2.ok) {
+      assert.equal(r528Cycle2.task.escalationLevel, 0)
+      assert.equal(r528Cycle2.task.escalationTarget, null)
+      assert.equal(r528Cycle2.task.secondLevelTarget, null)
+      assert.equal(r528Cycle2.task.secondEscalatedAt, null)
+    }
+
+    // Daily digest groups open regressed tasks by route and counts.
+    const r528DigestTasks = (await r528Store.list()).map((task) => ({ ...task, status: 'open' as const, regressed: true, regressedAt: new Date(r526Evidence + 10 * effectMinute).toISOString(), escalationLevel: 2 as const, secondEscalatedAt: new Date(r526Evidence + 100 * effectMinute).toISOString() }))
+    const r528Digest = buildSlaDigest(r528DigestTasks, { nowMs: r526Evidence + 120 * effectMinute, targetMinutes: 60, routes: parsedRoutes })
+    assert.equal(r528Digest.date, new Date(r526Evidence + 120 * effectMinute).toISOString().slice(0, 10))
+    assert.equal(r528Digest.openRegressions, 1)
+    assert.equal(r528Digest.breached, 1)
+    assert.equal(r528Digest.secondLevel, 1)
+    assert.equal(r528Digest.groups.length, 1)
+    assert.equal(r528Digest.groups[0]!.team, 'platform')
+    assert.equal(r528Digest.groups[0]!.onCall, 'pager-primary')
+    assert.equal(r528Digest.groups[0]!.level1Target, 'plat-oncall')
+    assert.equal(r528Digest.groups[0]!.level2Target, 'plat-lead')
+    assert.equal(r528Digest.groups[0]!.routedBy, 'team')
+    assert.equal(r528Digest.groups[0]!.taskIds[0], r528Accepted.id)
+
+    // Event filter/description for the three R528 events.
+    const r528EscData = {
+      taskId: r528Accepted.id, subject: 'r528_tool', subjectType: 'tool', group: 'other', trigger: 'error_rate',
+      level: 2, target: 'plat-lead', escalationTarget: 'plat-oncall', secondLevelTarget: 'plat-lead', routedBy: 'team',
+      ageMinutes: 95, secondLevelMinutes: 30, assignee: 'alice', team: 'platform', onCall: 'pager-primary',
+      link: `/api/observability/tasks/${r528Accepted.id}/report`,
+    }
+    const r528EscDesc = describeEvent('observability.sla.escalated', r528EscData)
+    assert.ok(r528EscDesc.includes('Second-level SLA escalation'))
+    assert.ok(r528EscDesc.includes('plat-lead'))
+    const r528EscFilter = eventArgumentsFilter('observability.sla.escalated', { taskId: r528Accepted.id, trigger: 'error_rate' })
+    assert.equal(r528EscFilter({ id: 'e528-1', seq: 1, name: 'observability.sla.escalated', ts: new Date(r526Evidence).toISOString(), ownerId: 'tok-r528', data: r528EscData, description: r528EscDesc }), true)
+    assert.equal(r528EscFilter({ id: 'e528-2', seq: 2, name: 'observability.sla.escalated', ts: new Date(r526Evidence).toISOString(), ownerId: 'tok-r528', data: { ...r528EscData, trigger: 'p95_latency' }, description: r528EscDesc }), false)
+    const r528DiffData = { runId: 'run-1', trigger: 'interval', sourceId: 'src-1', sourceKind: 'url', sourceLabel: 'Cat', baseline: false, added: 1, removed: 1, changed: 1, addedSkills: ['gamma'], removedSkills: ['beta'], changedSkills: ['alpha'] }
+    const r528DiffDesc = describeEvent('skills.sync.diff', r528DiffData)
+    assert.ok(r528DiffDesc.includes('+1 added'))
+    assert.ok(r528DiffDesc.includes('-1 removed'))
+    const r528DiffFilter = eventArgumentsFilter('skills.sync.diff', { sourceId: 'src-1', change: 'added' })
+    assert.equal(r528DiffFilter({ id: 'e528-3', seq: 3, name: 'skills.sync.diff', ts: new Date(r526Evidence).toISOString(), ownerId: null, data: r528DiffData, description: r528DiffDesc }), true)
+    assert.equal(r528DiffFilter({ id: 'e528-4', seq: 4, name: 'skills.sync.diff', ts: new Date(r526Evidence).toISOString(), ownerId: null, data: { ...r528DiffData, added: 0 }, description: r528DiffDesc }), false)
+    assert.equal(eventArgumentsFilter('skills.sync.diff', { sourceId: 'other' })({ id: 'e528-5', seq: 5, name: 'skills.sync.diff', ts: new Date(r526Evidence).toISOString(), ownerId: null, data: r528DiffData, description: r528DiffDesc }), false)
+    const r528DigestData = {
+      date: r528Digest.date, generatedAt: r528Digest.generatedAt, targetMinutes: 60, openRegressions: 1, breached: 1, secondLevel: 1,
+      groups: [{ key: r528Digest.groups[0]!.key, team: 'platform', onCall: 'pager-primary', level1Target: 'plat-oncall', level2Target: 'plat-lead', routedBy: 'team', open: 1, breached: 1, atRisk: 0, secondLevel: 1, oldestAgeMinutes: 110 }],
+    }
+    const r528DigestDesc = describeEvent('observability.sla.digest', r528DigestData)
+    assert.ok(r528DigestDesc.includes('Daily SLA digest'))
+    const r528DigestFilter = eventArgumentsFilter('observability.sla.digest', { date: r528Digest.date, team: 'platform' })
+    assert.equal(r528DigestFilter({ id: 'e528-6', seq: 6, name: 'observability.sla.digest', ts: new Date(r526Evidence).toISOString(), ownerId: null, data: r528DigestData, description: r528DigestDesc }), true)
+    assert.equal(r528DigestFilter({ id: 'e528-7', seq: 7, name: 'observability.sla.digest', ts: new Date(r526Evidence).toISOString(), ownerId: null, data: { ...r528DigestData, date: '1999-01-01' }, description: r528DigestDesc }), false)
+    assert.equal(eventArgumentsFilter('observability.sla.digest', { team: 'other' })({ id: 'e528-8', seq: 8, name: 'observability.sla.digest', ts: new Date(r526Evidence).toISOString(), ownerId: null, data: r528DigestData, description: r528DigestDesc }), false)
+
+    // Effectiveness by kind, weekly cohorts, sustained-decline alert and exports.
+    const r528DayMs = 24 * 60 * 60_000
+    const r528BaseNow = Date.UTC(2026, 0, 10, 12, 0, 0)
+    const r528BaseTimeline = buildRecommendationEffectivenessTimeline([
+      r523Task({
+        id: 'otk_r528_eff_1', createdAt: new Date(r528BaseNow - 2 * r528DayMs).toISOString(),
+        status: 'verified', verified: true, regressed: false, regressionCount: 0,
+        resolvedAt: new Date(r528BaseNow - 2 * r528DayMs + 20 * effectMinute).toISOString(),
+        verifiedAt: new Date(r528BaseNow - 2 * r528DayMs + 30 * effectMinute).toISOString(),
+      }),
+      r523Task({
+        id: 'otk_r528_eff_2', createdAt: new Date(r528BaseNow - r528DayMs).toISOString(),
+        status: 'open', regressed: true, regressionCount: 1, verified: false,
+        resolvedAt: null, verifiedAt: null, dismissedAt: null,
+      }),
+      r523Task({
+        id: 'otk_r528_eff_3', createdAt: new Date(r528BaseNow).toISOString(),
+        status: 'dismissed', verified: false, regressed: false, regressionCount: 0,
+        resolvedAt: null, verifiedAt: null,
+      }),
+    ], { nowMs: r528BaseNow, days: 3 })
+    assert.equal(r528BaseTimeline.byKind.length, 1)
+    assert.equal(r528BaseTimeline.byKind[0]!.kind, 'high_error_rate')
+    assert.equal(r528BaseTimeline.byKind[0]!.recommendations, 3)
+    assert.equal(r528BaseTimeline.byKind[0]!.effectiveRatePct, 33.3)
+    assert.equal(r528BaseTimeline.cohorts.length, 1, 'all three tasks belong to one UTC week')
+    assert.equal(r528BaseTimeline.cohorts[0]!.cohort, '2026-01-05')
+    assert.equal(r528BaseTimeline.alert.active, false, 'no alert for a short window')
+    const r528AlertNow = Date.UTC(2026, 2, 20, 12, 0, 0)
+    const r528AlertTasks: ObservabilityTask[] = []
+    for (let day = 0; day < 14; day += 1) {
+      const createdAt = new Date(r528AlertNow - (13 - day) * r528DayMs).toISOString()
+      for (let i = 0; i < 2; i += 1) {
+        const isRecent = day >= 7
+        r528AlertTasks.push(r523Task({
+          id: `otk_alert_${day}_${i}`,
+          createdAt,
+          resolvedAt: new Date(r528AlertNow - (13 - day) * r528DayMs + 10 * effectMinute).toISOString(),
+          verifiedAt: isRecent ? null : new Date(r528AlertNow - (13 - day) * r528DayMs + 20 * effectMinute).toISOString(),
+          status: isRecent ? 'resolved' : 'verified',
+          verified: !isRecent,
+          regressed: false,
+          regressionCount: 0,
+        }))
+      }
+    }
+    const r528AlertTimeline = buildRecommendationEffectivenessTimeline(r528AlertTasks, { nowMs: r528AlertNow, days: 14 })
+    assert.equal(r528AlertTimeline.alert.active, true, 'sustained decline over two full weeks triggers the alert')
+    assert.equal(r528AlertTimeline.alert.reason, 'sustained_decline')
+    assert.equal(r528AlertTimeline.alert.previousEffectiveRatePct, 100)
+    assert.equal(r528AlertTimeline.alert.recentEffectiveRatePct, 0)
+    assert.equal(r528AlertTimeline.alert.dropPct, 100)
+    assert.equal(r528AlertTimeline.alert.consecutiveDecliningDays, 7)
+    assert.ok(r528AlertTimeline.alert.detail.includes('Sustained decline'))
+    const r528NoAlertTimeline = buildRecommendationEffectivenessTimeline(r528AlertTasks, { nowMs: r528AlertNow, days: 7 })
+    assert.equal(r528NoAlertTimeline.alert.active, false, 'window shorter than 14 days never alerts')
+    const r528SparseTimeline = buildRecommendationEffectivenessTimeline(r528AlertTasks.slice(0, 4), { nowMs: r528AlertNow, days: 14 })
+    assert.equal(r528SparseTimeline.alert.active, false, 'too few recommendations suppress the alert')
+    const r528Csv = renderRecommendationEffectivenessCsv(r528AlertTimeline)
+    assert.ok(r528Csv.startsWith('section,key,recommendations,open,resolved,verified,regressed,dismissed,effective'))
+    assert.ok(r528Csv.includes('\ntotals,all,'))
+    assert.ok(r528Csv.includes('\nalert,sustained_decline,'))
+    assert.ok(r528Csv.includes('\nkind,high_error_rate,'))
+    assert.ok(r528Csv.includes('\ncohort,2026-03-16,'))
+    const r528Md = renderRecommendationEffectivenessMarkdown(r528AlertTimeline)
+    assert.ok(r528Md.startsWith('# Recommendation effectiveness'))
+    assert.ok(r528Md.includes('## By kind'))
+    assert.ok(r528Md.includes('## Cohorts (UTC weeks)'))
+    assert.ok(r528Md.includes('## Alert'))
+    assert.ok(r528Md.includes('Active: Sustained decline'))
+    assert.ok(r528Md.includes('| high_error_rate |'))
+  } finally {
+    await rm(r528Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports)')

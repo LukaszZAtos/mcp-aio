@@ -1,0 +1,10 @@
+{
+  "catalog.sync.diff": "Diferencia de sincronización: +{added} añadidos, -{removed} eliminados, ~{changed} cambiados",
+  "catalog.sync.diffEmpty": "Sin cambios en el catálogo desde la última sincronización.",
+  "catalog.sync.diffBaseline": "Primera sincronización: línea base guardada ({count} habilidades).",
+  "learn.tasks.escalation": "Escalada: nivel {level} · {target}",
+  "learn.effectiveness.alert": "Caída sostenida: {previous}% → {recent}% (caída {drop} pts, {days} días consecutivos)",
+  "learn.effectiveness.alertNone": "Sin caída sostenida (antes {previous}%, ahora {recent}%).",
+  "learn.effectiveness.byKind": "Por tipo",
+  "learn.effectiveness.kindRow": "{kind}: {recommendations} rec. · {effectiveRate}% eficaces · {regressed} regresiones"
+}

@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R528 audit fixes, catalog diff, SLA routing and Call health E2E (26 December 2026)
+
+- Audit fixes with regression tests: sync errors and state no longer keep raw secret/URL text and are bounded (`MAX_STATE_BYTES=2MB`, capped runs/sources/diffs/backoffs, mode 0600); `POST /api/observability/sla/evaluate` is admin-only so an agent token cannot mutate all owners' tasks; `CallHealthView.tsx` keeps `assignee`/`team`/`onCall` and escalation fields (owner labels were `—`); effectiveness `days`/`format` are validated strictly (400 on junk); source search errors are redacted and capped. Conscious limits are listed in the proof.
+- `skill_sync` catalog diff: added/removed/changed skills against the previous cache, baseline on first sync, `diff` in manual results and `GET /api/sources`, `skills.sync.diff` event (webhook-capable) and Sources panel view in six languages.
+- SLA escalation routing: `AGENT_ENV_SLA_ROUTES` resolves team, then on-call, then default, then fallback; first breach routes level 1 and a one-time second-level escalation fires after `AGENT_ENV_SLA_SECOND_LEVEL_MINUTES` with `observability.sla.escalated`; a once-per-UTC-day `observability.sla.digest` groups open regressions by route at `AGENT_ENV_SLA_DIGEST_HOUR_UTC`. Event type count is 19.
+- Recommendation effectiveness: `byKind` groups, Monday UTC `cohorts`, sustained-decline `alert` (last 7 days vs previous 7, >=5 recommendations each, >=15 pt drop, >=3 consecutive declining days), `format=json|csv|md` export and alert/per-kind UI.
+- Real-browser E2E: `console/tests/call-health-browser.mjs` runs in the CI widths job and checks queue actions, SLA breach, owner labels, second-level target, effectiveness alert/kind/export links in `en,pl,de,es,fr,uk`. Site point added to `lazy-{en,pl,de,es,fr,uk}.ts`; docs and proof `console/docs/proof/r528-audit-and-routing.md` updated.
+
 ### R527 automatic skill sync, SLA escalation and effectiveness (26 December 2026)
 
 - Automatic skill sync (`console/agent-env-mcp-server/src/sources/sync.ts`): starts one run with the server and repeats every `AGENT_ENV_SKILL_SYNC_INTERVAL_MS` (default 6 hours; `AGENT_ENV_SKILL_SYNC=0` disables it). Each run syncs configured skill sources (not the manual MCP registry), logs one line with fetched/skipped/errors/entries, persists up to 20 runs in `$AGENT_ENV_HOME/skill-sync-state.json`, and exposes status in `GET /api/sources` (`skillSync`) and the Sources panel. A process-wide lock rejects overlapping runs; `AGENT_ENV_SKILL_SYNC_MAX_SOURCES` caps sources per run; a failing source enters exponential backoff (`AGENT_ENV_SKILL_SYNC_BACKOFF_MS`, capped at the interval) and is skipped without a network call until it expires.

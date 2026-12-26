@@ -492,6 +492,8 @@ jobs:
           exit 1
       - name: Verify collaboration view recovery after HTTP 502
         run: node tests/view-recovery-browser.mjs
+      - name: Verify Call health queue, SLA and effectiveness in six languages
+        run: node tests/call-health-browser.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -294,3 +294,20 @@ To share knowledge between machines, point `AGENT_ENV_MEMORY_DIR`, `AGENT_ENV_SK
 ## Local usage learning (console, R54)
 
 The console server counts tool calls and `tool_search` outcomes in `$AGENT_ENV_HOME/usage-learning.json` and never sends them outside the machine. `AGENT_ENV_USAGE_LEARNING=0` turns counting, ranking and the report off; `AGENT_ENV_USAGE_RANKING=0` keeps counting and the report but disables the ranking bonus and pins. `AGENT_ENV_USAGE_LEARNING_FILE` changes the state file (default `$AGENT_ENV_HOME/usage-learning.json`), `AGENT_ENV_USAGE_LEARNING_TTL_MS` the TTL (default 30 days), `AGENT_ENV_USAGE_LEARNING_MAX_BYTES` the byte cap (default 262144), `AGENT_ENV_USAGE_RANKING_WEIGHT` the small weight (default 4), `AGENT_ENV_USAGE_RANKING_DECAY_MS` the half-life (default 7 days) and `AGENT_ENV_USAGE_PIN_LIMIT` the gateway pinned tools (default 5). The read-only `usage_learning_report` tool and `GET /api/usage-learning` return the report; see [console/docs/usage-learning.md](../../console/docs/usage-learning.md).
+
+
+## SLA routing and digest (console, R528)
+
+- `AGENT_ENV_SLA_ROUTES` — JSON object mapping a team name, on-call label or
+  `default` to `{ "level1": "target", "level2": "target" }` (a string value is
+  shorthand for level 1 with `sla-lead` as level 2). Resolution order: task
+  team, then on-call, then `default`, then fallback (`onCall`/`team`/`assignee`/
+  `oncall`, level 2 `sla-lead`). At most 50 routes; labels are redacted and
+  capped at 80 chars. Example:
+  `{"platform":{"level1":"platform-oncall","level2":"platform-lead"},"default":{"level1":"oncall","level2":"sla-lead"}}`.
+- `AGENT_ENV_SLA_SECOND_LEVEL_MINUTES` — minutes after the first SLA breach
+  before the one-time second-level escalation, default `30`, bounded `1–1440`.
+- `AGENT_ENV_SLA_DIGEST_HOUR_UTC` — UTC hour (0–23, default `8`) at/after which
+  the daily SLA digest is built once per UTC day. State is stored in
+  `$AGENT_ENV_HOME/sla-digest-state.json` under `$AGENT_ENV_HOME/.locks` with
+  mode 0600; the digest event fires only when at least one regression is open.

@@ -172,3 +172,59 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   (queue API, SLA evaluate route, effectiveness endpoint, source sync status),
   `console/tests/events-extension.test.ts` and `console/tests/host-smoke.test.ts`
   (16 event types).
+
+
+## R528 audit fixes, SLA routing, digest and skill diff
+
+- **Audit fix — sync errors and state**: `console/agent-env-mcp-server/src/sources/sync.ts`
+  redacts every sync error with the shared redactor, strips control characters,
+  caps error/label text at 240/120 chars and caps saved run/source/diff lists.
+  State reads reject files over 2 MB before parsing, parse caps history at 20
+  runs, 100 sources per run, 50 skill labels per list and 200 backoff entries;
+  writes use a random temp file and mode 0600. Source search errors in
+  `console/agent-env-mcp-server/src/sources/catalog.ts` are redacted and capped.
+- **Audit fix — authorization**: `POST /api/observability/sla/evaluate` now
+  requires the admin operator role in addition to `traces:read`; an agent token
+  receives 403 `AUTH_SCOPE_REQUIRED` because the watch mutates all owners' tasks.
+- **Audit fix — Call health owner labels**: `console/src/views/CallHealthView.tsx`
+  keeps the raw task object (`raw: item`) and
+  `console/src/components/CallHealthQueueActions.tsx` reads `assignee`, `team`,
+  `onCall`, `escalationLevel`, `escalationTarget` and `secondLevelTarget` from
+  it, so queue rows show the real owner and escalation state instead of `—`.
+- **Audit fix — effectiveness input**: `days` must be digits only (clamped
+  1–365) and `format` must be `json`, `csv` or `md`; other values return 400
+  `INVALID_EFFECTIVENESS_DAYS` / `INVALID_EFFECTIVENESS_FORMAT`.
+- **SLA routing and second level**: `console/agent-env-mcp-server/src/lib/sla-routing.ts`
+  parses `AGENT_ENV_SLA_ROUTES` (JSON map of team/on-call/default to
+  `{level1, level2}` or a level-1 shorthand; at most 50 routes, 80-char
+  redacted labels). Resolution tries team, then on-call, then `default`, then
+  fallback (`onCall`/`team`/`assignee`/`oncall`, second level `sla-lead`).
+  First breach records level 1 and targets; when the task is still open and
+  breached `AGENT_ENV_SLA_SECOND_LEVEL_MINUTES` (default 30, 1–1440) after the
+  breach, one `escalated_level2` history entry is written and
+  `observability.sla.escalated` fires. Reopening resets escalation.
+- **Daily digest**: at/after `AGENT_ENV_SLA_DIGEST_HOUR_UTC` (default 8, 0–23)
+  once per UTC day, the watch groups open regressed tasks by team/on-call and
+  route, writes `$AGENT_ENV_HOME/sla-digest-state.json` (locked, mode 0600) and
+  emits `observability.sla.digest` when at least one regression is open. Digest
+  arrays in events are capped at 10 groups; the API response carries the full
+  bounded digest (at most 50 groups).
+- **Skill catalog diff**: `console/agent-env-mcp-server/src/sources/catalog.ts`
+  fingerprints skills (name, description, URL, path, instructions) and returns
+  added/removed/changed lists; first sync is a baseline and emits nothing.
+  Subsequent automatic runs emit `skills.sync.diff` (arrays capped at 10 in the
+  event), manual `skill_sync` returns `diff`, and `GET /api/sources` exposes
+  `lastRun.diff` and per-source diff for the Sources panel
+  (`console/src/views/WorkspaceTasksView.tsx`).
+- **Events**: `console/agent-env-mcp-server/src/store/events.ts` and
+  `console/agent-env-mcp-server/src/lib/events-extension.ts` add
+  `skills.sync.diff`, `observability.sla.escalated` and
+  `observability.sla.digest` with schemas, filters and descriptions; event type
+  count is 19.
+- **Conscious limits**: real external source calls need `MCP_AIO_TOKEN` (or a
+  configured token); without it they answer 401 and the tests use mocked fetch.
+  The daily digest state is local to one `$AGENT_ENV_HOME`, so multiple
+  instances on separate homes can each emit one digest per day. Route labels
+  are strings, not delivery channels; webhook/poll delivery is still the job of
+  the Events subscriber. The sync state file is trusted local data; an
+  oversized or invalid file is ignored rather than migrated.

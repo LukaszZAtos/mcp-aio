@@ -13,6 +13,7 @@ import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 import { canAccessOwner, type OwnerAccess } from './access.js'
 import { TASK_SLA_TARGET_MINUTES, taskQueueSla, type TaskSla } from '../lib/task-trend.js'
+import { resolveSlaRoute, type SlaRouteMap, type SlaRouteResolution } from '../lib/sla-routing.js'
 
 export const TASK_MAX_STORED = 500
 
@@ -145,6 +146,10 @@ export interface ObservabilityTask {
   acknowledgedAt: string | null
   snoozedUntil: string | null
   slaBreachedAt: string | null
+  escalationLevel: 0 | 1 | 2
+  escalationTarget: string | null
+  secondLevelTarget: string | null
+  secondEscalatedAt: string | null
   lastReminderAt: string | null
   acceptedSurfacePin: TaskSurfacePin | null
 }
@@ -400,6 +405,10 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
     acknowledgedAt: isoOrNull(row.acknowledgedAt),
     snoozedUntil: isoOrNull(row.snoozedUntil),
     slaBreachedAt: isoOrNull(row.slaBreachedAt),
+    escalationLevel: row.escalationLevel === 2 ? 2 : row.escalationLevel === 1 || isoOrNull(row.slaBreachedAt) ? 1 : 0,
+    escalationTarget: cleanTaskOwnerField(row.escalationTarget),
+    secondLevelTarget: cleanTaskOwnerField(row.secondLevelTarget),
+    secondEscalatedAt: isoOrNull(row.secondEscalatedAt),
     lastReminderAt: isoOrNull(row.lastReminderAt),
     acceptedSurfacePin: sanitizeSurfacePin(row.acceptedSurfacePin),
   }
@@ -468,10 +477,16 @@ function cleanTaskOwnerField(value: unknown): string | null {
   return next || null
 }
 
+export interface SlaEscalationInfo extends SlaRouteResolution {
+  level: 1 | 2
+  target: string
+}
+
 export interface SlaWatchChange {
-  action: 'sla_breached' | 'snooze_reminded'
+  action: 'sla_breached' | 'snooze_reminded' | 'escalated_level2'
   task: ObservabilityTask
   sla: TaskSla | null
+  escalation?: SlaEscalationInfo
 }
 
 export class ObservabilityTaskStore {
@@ -600,6 +615,10 @@ export class ObservabilityTaskStore {
         acknowledgedAt: null,
         snoozedUntil: null,
         slaBreachedAt: null,
+        escalationLevel: 0,
+        escalationTarget: null,
+        secondLevelTarget: null,
+        secondEscalatedAt: null,
         lastReminderAt: null,
         acceptedSurfacePin: input.surfacePin ?? null,
       }
@@ -701,6 +720,10 @@ export class ObservabilityTaskStore {
         acknowledgedAt: null,
         snoozedUntil: null,
         slaBreachedAt: null,
+        escalationLevel: 0,
+        escalationTarget: null,
+        secondLevelTarget: null,
+        secondEscalatedAt: null,
         lastReminderAt: null,
         acceptedSurfacePin: input.surfacePin ?? null,
       }
@@ -876,6 +899,10 @@ export class ObservabilityTaskStore {
       task.acknowledgedAt = null
       task.snoozedUntil = null
       task.slaBreachedAt = null
+      task.escalationLevel = 0
+      task.escalationTarget = null
+      task.secondLevelTarget = null
+      task.secondEscalatedAt = null
       task.lastReminderAt = null
       task.lastRegression = regression
       task.regressions.push(regression)
@@ -981,21 +1008,27 @@ export class ObservabilityTaskStore {
   }
 
   /**
-   * R527: periodic SLA watch across all owners. Emits one breach per
-   * regression cycle and one reminder per expired snooze.
+   * R527/R528: periodic SLA watch across all owners. Emits one breach per
+   * regression cycle, one reminder per expired snooze and one second-level
+   * escalation after the configured delay. Routing follows team, then
+   * on-call, then the default route.
    */
   async evaluateSla(
     nowMs: number = Date.now(),
     targetMinutes: number = TASK_SLA_TARGET_MINUTES,
+    options: { routes?: SlaRouteMap; secondLevelMinutes?: number } = {},
   ): Promise<SlaWatchChange[]> {
     await this.init()
     return withLock(this.lockDir, 'observability-tasks', async () => {
       const state = await this.load()
       const now = new Date(nowMs).toISOString()
       const changes: SlaWatchChange[] = []
+      const routes = options.routes ?? {}
+      const secondLevelMs = Math.max(1, Math.min(1440, Math.round(options.secondLevelMinutes ?? 30))) * 60_000
       let dirty = false
       for (const task of state.tasks) {
         if (task.status !== 'open' || !task.regressed) continue
+        const route = resolveSlaRoute(task, routes)
         const snoozedMs = task.snoozedUntil ? Date.parse(task.snoozedUntil) : Number.NaN
         const snoozeExpired = Number.isFinite(snoozedMs) && snoozedMs <= nowMs && task.lastReminderAt === null
         let reminded = false
@@ -1017,6 +1050,9 @@ export class ObservabilityTaskStore {
               assignee: task.assignee,
               team: task.team,
               onCall: task.onCall,
+              escalationTarget: route.level1,
+              secondLevelTarget: route.level2,
+              routedBy: route.routedBy,
             },
             link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
           })
@@ -1026,6 +1062,9 @@ export class ObservabilityTaskStore {
         const sla = taskQueueSla(task, nowMs, targetMinutes)
         if (sla && sla.state === 'breached' && task.slaBreachedAt === null) {
           task.slaBreachedAt = now
+          task.escalationLevel = 1
+          task.escalationTarget = route.level1
+          task.secondLevelTarget = route.level2
           task.updatedAt = now
           task.history.push({
             at: now,
@@ -1035,7 +1074,7 @@ export class ObservabilityTaskStore {
             statusTo: task.status,
             reason: 'SLA_BREACHED',
             measurementId: task.lastRegression?.measurementId ?? null,
-            detail: `SLA breached after ${sla.ageMinutes} min (target ${sla.targetMinutes} min).`,
+            detail: `SLA breached after ${sla.ageMinutes} min (target ${sla.targetMinutes} min); routed to ${route.level1} (${route.routedBy}).`,
             numbers: {
               targetMinutes: sla.targetMinutes,
               ageMinutes: sla.ageMinutes,
@@ -1043,14 +1082,67 @@ export class ObservabilityTaskStore {
               assignee: task.assignee,
               team: task.team,
               onCall: task.onCall,
+              escalationLevel: 1,
+              escalationTarget: route.level1,
+              secondLevelTarget: route.level2,
+              routedBy: route.routedBy,
             },
             link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
           })
           breached = true
           dirty = true
+          changes.push({
+            action: 'sla_breached',
+            task,
+            sla,
+            escalation: { ...route, level: 1, target: route.level1 },
+          })
+        } else if (
+          task.slaBreachedAt !== null &&
+          task.secondEscalatedAt === null &&
+          sla &&
+          sla.state === 'breached'
+        ) {
+          const breachedMs = Date.parse(task.slaBreachedAt)
+          if (Number.isFinite(breachedMs) && nowMs - breachedMs >= secondLevelMs) {
+            task.secondEscalatedAt = now
+            task.escalationLevel = 2
+            task.escalationTarget = route.level1
+            task.secondLevelTarget = route.level2
+            task.updatedAt = now
+            task.history.push({
+              at: now,
+              actor: 'system:sla-watch',
+              action: 'escalated_level2',
+              statusFrom: task.status,
+              statusTo: task.status,
+              reason: 'SLA_BREACHED_SECOND_LEVEL',
+              measurementId: task.lastRegression?.measurementId ?? null,
+              detail: `Second-level escalation to ${route.level2} after ${Math.round(secondLevelMs / 60_000)} min past the SLA breach.`,
+              numbers: {
+                targetMinutes: sla.targetMinutes,
+                ageMinutes: sla.ageMinutes,
+                assignee: task.assignee,
+                team: task.team,
+                onCall: task.onCall,
+                escalationLevel: 2,
+                escalationTarget: route.level1,
+                secondLevelTarget: route.level2,
+                secondLevelMinutes: Math.round(secondLevelMs / 60_000),
+                routedBy: route.routedBy,
+              },
+              link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+            })
+            dirty = true
+            changes.push({
+              action: 'escalated_level2',
+              task,
+              sla,
+              escalation: { ...route, level: 2, target: route.level2 },
+            })
+          }
         }
         if (reminded) changes.push({ action: 'snooze_reminded', task, sla })
-        if (breached) changes.push({ action: 'sla_breached', task, sla })
       }
       if (dirty) await this.persist(state)
       return changes

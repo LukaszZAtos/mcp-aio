@@ -117,6 +117,9 @@ import {
   buildTaskTrend,
   buildTaskVerification,
   buildRecommendationEffectivenessTimeline,
+  buildSlaDigest,
+  renderRecommendationEffectivenessCsv,
+  renderRecommendationEffectivenessMarkdown,
   renderTaskInvestigationMarkdown,
   sortTasksByRegression,
   taskQueueSla,
@@ -1277,7 +1280,29 @@ export async function createMcpAioApp(
     startupPhase: options?.startupPhase,
   })
   stores.webhooks.start()
-  const skillSync = new SkillSyncService(stores.sources, stores.config)
+  const skillSync = new SkillSyncService(stores.sources, stores.config, {
+    onDiff: async (diff) => {
+      await stores.events.record({
+        name: 'skills.sync.diff',
+        ownerId: null,
+        ts: new Date().toISOString(),
+        data: {
+          runId: diff.runId,
+          trigger: diff.trigger,
+          sourceId: diff.sourceId,
+          sourceKind: diff.sourceKind,
+          sourceLabel: diff.sourceLabel,
+          baseline: diff.baseline,
+          added: diff.added,
+          removed: diff.removed,
+          changed: diff.changed,
+          addedSkills: diff.addedSkills.slice(0, 10),
+          removedSkills: diff.removedSkills.slice(0, 10),
+          changedSkills: diff.changedSkills.slice(0, 10),
+        },
+      })
+    },
+  })
   let slaWatchTimer: ReturnType<typeof setInterval> | null = null
   const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)
   startupDiag('stores-ready')
@@ -7391,13 +7416,73 @@ export async function createMcpAioApp(
     }, task)
   }
 
-  // R527: automatic SLA escalation and snooze reminders. Runs on server start
-  // and on the configured interval; each transition is written to history and
-  // emitted once (SLA breach also records an observability.sla.breached event).
+  // R527/R528: automatic SLA escalation, snooze reminders, second-level
+  // escalation, daily digest and skill catalog diff events.
+  async function maybeEmitSlaDigest(nowMs: number): Promise<{ emitted: boolean; digest: ReturnType<typeof buildSlaDigest> | null }> {
+    const now = new Date(nowMs)
+    const hour = Math.max(0, Math.min(23, stores.config.slaDigestHourUtc))
+    if (now.getUTCHours() < hour) return { emitted: false, digest: null }
+    const date = now.toISOString().slice(0, 10)
+    const stateFile = join(stores.config.home, 'sla-digest-state.json')
+    return withLock(join(stores.config.home, '.locks'), 'sla-digest', async () => {
+      let lastDate: string | null = null
+      try {
+        const raw = await readTextFile(stateFile)
+        if (raw && raw.length <= 4096) {
+          const parsed = JSON.parse(raw) as { lastDigestDate?: unknown }
+          if (typeof parsed.lastDigestDate === 'string') lastDate = parsed.lastDigestDate
+        }
+      } catch {
+        lastDate = null
+      }
+      if (lastDate === date) return { emitted: false, digest: null }
+      const tasks = await stores.observabilityTasks.list()
+      const digest = buildSlaDigest(tasks, {
+        nowMs,
+        targetMinutes: 60,
+        routes: stores.config.slaRoutes,
+      })
+      if (digest.openRegressions > 0) {
+        await stores.events.record({
+          name: 'observability.sla.digest',
+          ownerId: null,
+          ts: now.toISOString(),
+          data: {
+            date: digest.date,
+            generatedAt: digest.generatedAt,
+            targetMinutes: digest.targetMinutes,
+            openRegressions: digest.openRegressions,
+            breached: digest.breached,
+            secondLevel: digest.secondLevel,
+            groups: digest.groups.slice(0, 10).map((group) => ({
+              key: group.key,
+              team: group.team,
+              onCall: group.onCall,
+              level1Target: group.level1Target,
+              level2Target: group.level2Target,
+              routedBy: group.routedBy,
+              open: group.open,
+              breached: group.breached,
+              atRisk: group.atRisk,
+              secondLevel: group.secondLevel,
+              oldestAgeMinutes: group.oldestAgeMinutes,
+            })),
+          },
+        }).catch(() => undefined)
+      }
+      await writeFileAtomic(stateFile, `${JSON.stringify({ version: 1, lastDigestDate: date })}\n`, { mode: 0o600 })
+      return { emitted: digest.openRegressions > 0, digest }
+    })
+  }
+
   async function evaluateTaskSlaWatch(nowMs = Date.now()): Promise<Record<string, unknown>> {
-    const changes = await stores.observabilityTasks.evaluateSla(nowMs, 60)
+    const changes = await stores.observabilityTasks.evaluateSla(nowMs, 60, {
+      routes: stores.config.slaRoutes,
+      secondLevelMinutes: stores.config.slaSecondLevelMinutes,
+    })
     let breached = 0
     let reminded = 0
+    let escalatedLevel2 = 0
     for (const change of changes) {
       const task = change.task
       if (change.action === 'sla_breached') {
@@ -7419,12 +7504,48 @@ export async function createMcpAioApp(
             assignee: task.assignee,
             team: task.team,
             onCall: task.onCall,
+            escalationLevel: 1,
+            escalationTarget: change.escalation?.target ?? task.escalationTarget,
+            secondLevelTarget: change.escalation?.level2 ?? task.secondLevelTarget,
+            routedBy: change.escalation?.routedBy ?? null,
             link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
           },
         }).catch(() => undefined)
         emitTaskOtel({
           name: 'mcp.observability.task',
           action: 'sla_breached',
+          status: task.status,
+          trigger: task.lastRegression?.trigger,
+          atMs: nowMs,
+        }, task)
+      } else if (change.action === 'escalated_level2') {
+        escalatedLevel2 += 1
+        await stores.events.record({
+          name: 'observability.sla.escalated',
+          ownerId: task.ownerTokenId,
+          ts: new Date(nowMs).toISOString(),
+          data: {
+            taskId: task.id,
+            subject: task.subject,
+            subjectType: task.subjectType,
+            group: task.group,
+            trigger: task.lastRegression?.trigger ?? null,
+            level: 2,
+            target: change.escalation?.target ?? task.secondLevelTarget ?? 'sla-lead',
+            escalationTarget: change.escalation?.level1 ?? task.escalationTarget ?? 'oncall',
+            secondLevelTarget: change.escalation?.level2 ?? task.secondLevelTarget ?? 'sla-lead',
+            routedBy: change.escalation?.routedBy ?? 'fallback',
+            ageMinutes: change.sla?.ageMinutes ?? 0,
+            secondLevelMinutes: stores.config.slaSecondLevelMinutes,
+            assignee: task.assignee,
+            team: task.team,
+            onCall: task.onCall,
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          },
+        }).catch(() => undefined)
+        emitTaskOtel({
+          name: 'mcp.observability.task',
+          action: 'escalated_level2',
           status: task.status,
           trigger: task.lastRegression?.trigger,
           atMs: nowMs,
@@ -7440,11 +7561,15 @@ export async function createMcpAioApp(
         }, task)
       }
     }
+    const digest = await maybeEmitSlaDigest(nowMs)
     return {
       ok: true,
       generatedAt: new Date(nowMs).toISOString(),
       breached,
       reminded,
+      escalatedLevel2,
+      digestEmitted: digest.emitted,
+      digest: digest.digest,
       changes: changes.map((change) => ({
         action: change.action,
         taskId: change.task.id,
@@ -7456,6 +7581,10 @@ export async function createMcpAioApp(
         assignee: change.task.assignee,
         team: change.task.team,
         onCall: change.task.onCall,
+        escalationLevel: change.task.escalationLevel,
+        escalationTarget: change.escalation?.target ?? change.task.escalationTarget,
+        secondLevelTarget: change.escalation?.level2 ?? change.task.secondLevelTarget,
+        routedBy: change.escalation?.routedBy ?? null,
       })),
     }
   }
@@ -8312,8 +8441,9 @@ export async function createMcpAioApp(
     }
   })
 
-  // R527: manual trigger for the SLA watch (same code as the automatic timer).
-  app.post('/api/observability/sla/evaluate', requireScope('traces:read'), async (_req, res) => {
+  // R527/R528: manual trigger for the SLA watch (same code as the automatic timer).
+  // The watch mutates every owner's task and emits system events, so it is operator-only.
+  app.post('/api/observability/sla/evaluate', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       sendRedactedJson(res, 200, await evaluateTaskSlaWatch(Date.now()))
     } catch (error) {
@@ -8321,18 +8451,43 @@ export async function createMcpAioApp(
     }
   })
 
-  // R527: aggregate recommendation effectiveness over time from real tasks.
+  // R527/R528: aggregate recommendation effectiveness by day, kind and cohort,
+  // with JSON, CSV and Markdown export plus the sustained-decline alert.
   app.get('/api/observability/recommendations/effectiveness', requireScope('traces:read'), async (req, res) => {
     try {
       const access = ownerAccessFor(req)
       const nowMs = Date.now()
-      const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 30
+      const rawDays = typeof req.query.days === 'string' ? req.query.days.trim() : '30'
+      if (!/^\d+$/.test(rawDays)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_EFFECTIVENESS_DAYS', error: 'INVALID_EFFECTIVENESS_DAYS' })
+        return
+      }
+      const parsedDays = Number.parseInt(rawDays, 10)
       const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(365, parsedDays)) : 30
+      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (format !== 'json' && format !== 'csv' && format !== 'md') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_EFFECTIVENESS_FORMAT', error: 'INVALID_EFFECTIVENESS_FORMAT' })
+        return
+      }
       const { tasks } = await listTasksWithTrends(access, nowMs)
-      sendRedactedJson(res, 200, {
-        ok: true,
-        ...buildRecommendationEffectivenessTimeline(tasks, { nowMs, days }),
-      })
+      const timeline = buildRecommendationEffectivenessTimeline(tasks, { nowMs, days })
+      if (format === 'csv') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', 'inline; filename="recommendation-effectiveness.csv"')
+          .setHeader('Cache-Control', 'no-store')
+          .send(renderRecommendationEffectivenessCsv(timeline))
+        return
+      }
+      if (format === 'md') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/markdown; charset=utf-8')
+          .setHeader('Content-Disposition', 'inline; filename="recommendation-effectiveness.md"')
+          .setHeader('Cache-Control', 'no-store')
+          .send(renderRecommendationEffectivenessMarkdown(timeline))
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, ...timeline })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
