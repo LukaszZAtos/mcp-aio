@@ -1,0 +1,6 @@
+{
+  "mcp.session.callerLimit": "Trop de sessions actives pour ce client. Fermez une session avec DELETE ou attendez son expiration, puis relancez l’initialisation.",
+  "mcp.session.serverLimit": "Le serveur a atteint sa limite de sessions. Attendez l’expiration d’une session, puis relancez l’initialisation.",
+  "mcp.inFlight.callerLimit": "Ce client a trop de requêtes en cours. Attendez la fin d’une requête et réessayez.",
+  "mcp.inFlight.serverLimit": "Le serveur traite trop de requêtes. Attendez la fin d’une requête et réessayez."
+}

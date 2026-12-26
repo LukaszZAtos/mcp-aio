@@ -3435,8 +3435,8 @@ export async function createMcpAioApp(
               error: {
                 code: -32000,
                 message: overCaller
-                  ? 'Too many requests in flight for this caller. Wait for one to finish, then retry.'
-                  : 'Too many requests in flight on the server. Wait for one to finish, then retry.',
+                  ? st(requestLang, 'mcp.inFlight.callerLimit')
+                  : st(requestLang, 'mcp.inFlight.serverLimit'),
                 data: overCaller
                   ? {
                       code: 'IN_FLIGHT_LIMIT',
@@ -3511,8 +3511,7 @@ export async function createMcpAioApp(
             jsonrpc: '2.0',
             error: {
               code: -32000,
-              message:
-                'Too many live sessions for this caller. Close one with DELETE or wait for it to expire, then initialize again.',
+              message: st(requestLang, 'mcp.session.callerLimit'),
               data: {
                 code: 'SESSION_LIMIT',
                 limitSessionsPerCaller: legacyLimits.maxSessionsPerCaller,
@@ -3536,7 +3535,7 @@ export async function createMcpAioApp(
             jsonrpc: '2.0',
             error: {
               code: -32000,
-              message: 'The server session table is full. Wait for a session to expire, then initialize again.',
+              message: st(requestLang, 'mcp.session.serverLimit'),
               data: {
                 code: 'SESSION_LIMIT',
                 limitSessions: legacyLimits.maxSessions,

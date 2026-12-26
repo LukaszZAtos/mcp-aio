@@ -1394,12 +1394,13 @@ async function main(): Promise<void> {
         maxInFlight: 16,
       })
       try {
-        const initAs = (callerToken: string) =>
+        const initAs = (callerToken: string, language = 'en') =>
           fetch(`${quotaApp.base}/mcp?profile=gateway`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               Accept: 'application/json, text/event-stream',
+              'Accept-Language': language,
               Authorization: `Bearer ${callerToken}`,
             },
             body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
@@ -1439,7 +1440,27 @@ async function main(): Promise<void> {
         }
         const bOver = await initAs(secondToken!)
         assert.equal(bOver.status, 429, 'caller B over its quota gets 429')
-        await bOver.text()
+        assert.match((await bOver.json() as { error: { message: string } }).error.message, /Too many live sessions/)
+        const plOver = await initAs(secondToken!, 'pl-PL')
+        assert.equal(plOver.status, 429)
+        const plBody = await plOver.json() as { error: { message: string; data: Json } }
+        assert.match(plBody.error.message, /limit aktywnych sesji/)
+        assert.equal(plBody.error.data.recovery, 'close_session')
+
+        // A new caller cannot reclaim a session when every slot belongs to someone else.
+        const thirdMint = await fetch(`${quotaApp.base}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${quotaApp.sessionToken}` },
+          body: JSON.stringify({ label: 'transport-quota-c', role: 'admin', scopes: ['mcp:call'] }),
+        })
+        const third = await thirdMint.json() as { token: string }
+        assert.ok(third.token)
+        const full = await initAs(third.token, 'pl')
+        assert.equal(full.status, 429)
+        const fullBody = await full.json() as { error: { message: string; data: Json } }
+        assert.match(fullBody.error.message, /limit sesji serwera/)
+        assert.equal(fullBody.error.data.code, 'SESSION_LIMIT')
+        assert.equal(fullBody.error.data.recovery, 'wait')
         for (const [index, sid] of liveSessions.entries()) {
           const ownerToken: string = index < 2 ? quotaApp.token : secondToken!
           const ping: globalThis.Response = await fetch(`${quotaApp.base}/mcp?profile=gateway`, {
