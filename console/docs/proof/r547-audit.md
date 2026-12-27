@@ -145,7 +145,24 @@ made in the sandbox with a downloaded Chromium headless shell and local
 fontconfig; those tools are not part of the repository. The hero commit also
 carries the refreshed `src/build-id.ts` (`ec5efcc4769e4bea`).
 
-## 6. Blockers and follow-ups
+## 6. CI after push
+
+- Run `52154296880` on `4a6f6589`: `Documentation claims` and the Node jobs
+  failed because this proof cited the osiris-lite validator as a local path
+  (`src/mcpAioLoopFeedback.ts`). The reference was corrected to a file name in
+  `955903ee`; `verify-docs` passes locally on the corrected proof.
+- Run `52155183712` on `955903ee`: 38 of 39 checks passed, including
+  `Console container image` (the arm64 QEMU smoke reported healthy),
+  `Console chunk budget`, `Operator console suites (1/4..4/4)`,
+  `Operator console (typecheck and gates)`, `Node 20/22/24`,
+  `Documentation claims`, `Root site` and `Root site browser E2E`.
+  `Identity and sweep preflight` was cancelled after its checkout step hung in
+  "Fetching the repository" for the five-minute job timeout; this is a GitHub
+  runner/network stall, not a code failure (no step had run yet).
+- The final R547 docs commit on `main` starts a fresh CI run; its result is in
+  the R547 report.
+
+## 7. Blockers and follow-ups
 
 - No blockers for R547.
 - The arm64 QEMU smoke is verified only by the CI job after push; local
