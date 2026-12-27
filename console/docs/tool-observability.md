@@ -508,3 +508,64 @@ returns `orphanMaxAgeHours` and an `orphanPlan`; dry-run prune returns
 `filesToDelete`/`plannedFiles` with file names, sizes, ages and
 `plannedBytes`/`bytesToDelete`. Scan ignores symlinks and delete checks regular
 file type plus `realpath` containment in the exports directory.
+
+## R539 signed archive manifest, scheduled prune, NDJSON audit and filters
+
+`archive-manifest.json` keeps `version: 1` and adds an Ed25519 `signature`
+(`algorithm: "Ed25519"`, `keyId`, `publicKeyFingerprint`, embedded
+`publicKeyPem`, `signature`, `signedAt`) over
+`mcp-aio.task-archive-manifest.v1\n<manifestHash>`, where `manifestHash` is the
+SHA-256 of the canonical manifest without `signature`. The signing key is
+stored outside the archive directory in `task-archive-signing.key` next to the
+archive (mode 0600); the trusted anchor is
+`task-archive-manifest-anchor.json` in the same parent directory (other
+archive basenames use `<archive-basename>.manifest-anchor.json`), so replacing
+the manifest together with all segments is detected. Restore, archive read and
+prune verify signature, trusted key and anchor and raise
+`TaskArchiveIntegrityError` with `codes[]`:
+
+- `TASK_ARCHIVE_MANIFEST_UNSIGNED` (`manifest_unsigned`)
+- `TASK_ARCHIVE_MANIFEST_SIGNATURE_INVALID` (`manifest_signature_invalid`)
+- `TASK_ARCHIVE_MANIFEST_KEY_MISMATCH` (`manifest_key_mismatch`)
+- `TASK_ARCHIVE_MANIFEST_KEY_MISSING` (`manifest_key_missing`)
+- `TASK_ARCHIVE_MANIFEST_REPLACED` (`manifest_replaced`, anchor mismatch/missing)
+- `TASK_ARCHIVE_MANIFEST_ANCHOR_INVALID` (`manifest_anchor_invalid`)
+- `TASK_ARCHIVE_MANIFEST_INVALID` (`manifest_invalid`)
+- `TASK_ARCHIVE_SEGMENT_MISSING` / `CORRUPTED` / `UNLISTED`
+
+Copies moved outside the key/anchor directory need `expectedPublicKeyPem`,
+`expectedKeyId` or `allowEmbeddedKey: true` (`TaskArchiveTrustOptions` in the
+library and `ObservabilityTaskStore` options). Prune records `archiveIntegrity`
+on success, `errorCode`/`errorCodes`/`issues` on failure, and a separate
+`observability.retention.archive.integrity` audit event; the main
+`observability.retention.pruned` event adds `trigger`, `archiveSigned`,
+`archiveManifestHash`, `archiveKeyId` and `archiveErrorCodes`.
+
+Automatic prune schedule: `AGENT_ENV_RETENTION_PRUNE_SCHEDULE_ENABLED` (default
+true), `AGENT_ENV_RETENTION_PRUNE_INTERVAL_MS` (default 6 h, 100 ms–7 d),
+`AGENT_ENV_RETENTION_PRUNE_DRY_RUN` (default true) and
+`AGENT_ENV_RETENTION_PRUNE_ORPHAN_MAX_AGE_HOURS|_MS` (falls back to the SLA
+orphan threshold, default 24 h). Each run calls the shared prune path with
+`trigger: "schedule"`, actor `scheduler`, dry-run by default, records an audit
+event and persists `retention-prune-schedule.json`. `GET
+/api/observability/retention` exposes `schedule`; the operator panel renders
+`[data-retention-schedule]`, `[data-retention-schedule-summary]`,
+`[data-retention-schedule-last-run]`, `[data-retention-schedule-next-run]`
+and `[data-retention-schedule-error]` (run count, last status/time, next run,
+last error).
+
+Audit export/filters: `GET /api/observability/retention/audit` accepts
+`format=ndjson` (one JSON event per line), `eventId`, total `minCount`/`maxCount`
+and named ranges (`minDroppedEntries`/`maxDroppedEntries`,
+`minDroppedFiles`/`maxDroppedFiles`, `minDroppedAlerts`/`maxDroppedAlerts`,
+`minDroppedDeliveries`/`maxDroppedDeliveries`, `minDroppedRuns`/`maxDroppedRuns`,
+`minDroppedTasks`/`maxDroppedTasks`, `minArchivedTasks`/`maxArchivedTasks`,
+`minArchiveRotations`/`maxArchiveRotations`,
+`minArchiveRotatedFiles`/`maxArchiveRotatedFiles`,
+`minOrphanFiles`/`maxOrphanFiles`). Invalid values return
+`INVALID_RETENTION_AUDIT_EVENT_ID`, `INVALID_RETENTION_AUDIT_COUNT_RANGE` or
+`INVALID_RETENTION_AUDIT_FORMAT`. `filtersHash` binds `eventId` and count
+ranges. Panel hooks: `[data-retention-audit-filter="eventId|minCount|maxCount"]`
+and `[data-retention-audit-export="ndjson"]`. Cursor `after` returns the last
+`limit` eligible newer events so multi-page `prev` navigation walks back one
+page at a time.

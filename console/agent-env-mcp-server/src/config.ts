@@ -276,6 +276,11 @@ export interface Config {
   slaWatchIntervalMs: number
   /** R538: configurable orphan export retention threshold (default 24 hours). */
   slaExportOrphanMaxAgeMs: number
+  /** R539: automatic retention prune schedule (dry-run by default). */
+  retentionPruneScheduleEnabled: boolean
+  retentionPruneIntervalMs: number
+  retentionPruneDryRun: boolean
+  retentionPruneOrphanMaxAgeMs: number
   /** R528: SLA routing by team/on-call, second-level delay and daily digest hour. */
   slaRoutes: SlaRouteMap
   slaSecondLevelMinutes: number
@@ -568,6 +573,20 @@ export const config: Config = {
     const hoursRaw = process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_HOURS?.trim()
     const hours = hoursRaw && /^\d+$/.test(hoursRaw) ? Math.max(1, Math.min(8760, Number(hoursRaw))) : Math.round(SLA_EXPORT_ORPHAN_MAX_AGE_MS / 3_600_000)
     return hours * 3_600_000
+  })(),
+  retentionPruneScheduleEnabled: boolEnv('AGENT_ENV_RETENTION_PRUNE_SCHEDULE_ENABLED', true),
+  retentionPruneIntervalMs: boundedIntEnv('AGENT_ENV_RETENTION_PRUNE_INTERVAL_MS', 6 * 60 * 60_000, 100, 7 * 24 * 60 * 60_000),
+  retentionPruneDryRun: boolEnv('AGENT_ENV_RETENTION_PRUNE_DRY_RUN', true),
+  retentionPruneOrphanMaxAgeMs: (() => {
+    const msRaw = process.env.AGENT_ENV_RETENTION_PRUNE_ORPHAN_MAX_AGE_MS?.trim()
+    if (msRaw && /^\d+$/.test(msRaw)) return Math.max(60_000, Math.min(365 * 24 * 60 * 60_000, Number(msRaw)))
+    const hoursRaw = process.env.AGENT_ENV_RETENTION_PRUNE_ORPHAN_MAX_AGE_HOURS?.trim() || process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_HOURS?.trim()
+    if (hoursRaw && /^\d+$/.test(hoursRaw)) return Math.max(1, Math.min(8760, Number(hoursRaw))) * 3_600_000
+    return (() => {
+      const localMsRaw = process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_MS?.trim()
+      if (localMsRaw && /^\d+$/.test(localMsRaw)) return Math.max(60_000, Math.min(365 * 24 * 60 * 60_000, Number(localMsRaw)))
+      return SLA_EXPORT_ORPHAN_MAX_AGE_MS
+    })()
   })(),
   slaRoutes: parseSlaRoutes(process.env.AGENT_ENV_SLA_ROUTES),
   slaSecondLevelMinutes: intEnv('AGENT_ENV_SLA_SECOND_LEVEL_MINUTES', 30),

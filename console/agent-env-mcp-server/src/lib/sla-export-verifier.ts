@@ -358,10 +358,37 @@ function reportSigningPayload(reportHash: string): string {
   return `${SLA_VERIFICATION_REPORT_SIGNING_DOMAIN}\n${reportHash}`
 }
 
-function reportKeyIdentity(publicKeyPem: string): { publicKeyFingerprint: string; keyId: string } {
+function reportKeyIdentity(publicKeyPem: string): { publicKeyFingerprint: string; keyId: string; fullFingerprint: string } {
   const spkiDer = createPublicKey(publicKeyPem).export({ type: 'spki', format: 'der' })
   const fingerprintHex = createHash('sha256').update(spkiDer).digest('hex')
-  return { publicKeyFingerprint: `ed25519:${fingerprintHex.slice(0, 24)}`, keyId: `key_${fingerprintHex.slice(0, 12)}` }
+  return {
+    publicKeyFingerprint: `ed25519:${fingerprintHex.slice(0, 24)}`,
+    keyId: `key_${fingerprintHex.slice(0, 12)}`,
+    fullFingerprint: `sha256:${fingerprintHex}`,
+  }
+}
+
+export function slaVerificationReportKeyIdentity(publicKeyPem: string): { publicKeyFingerprint: string; keyId: string; fullFingerprint: string } {
+  return reportKeyIdentity(publicKeyPem)
+}
+
+export function slaVerificationFingerprintMatches(expectedFingerprint: string, publicKeyPem: string): boolean {
+  let identity: { publicKeyFingerprint: string; keyId: string; fullFingerprint: string }
+  try {
+    identity = reportKeyIdentity(publicKeyPem)
+  } catch {
+    return false
+  }
+  const normalized = expectedFingerprint.trim().toLowerCase().replace(/^ed25519:/, '')
+  const fullHex = identity.fullFingerprint.replace(/^sha256:/, '')
+  return (
+    normalized === identity.publicKeyFingerprint ||
+    normalized === identity.fullFingerprint ||
+    normalized === fullHex ||
+    normalized === identity.keyId ||
+    normalized === `sha256:${fullHex}` ||
+    normalized === fullHex.slice(0, 24)
+  )
 }
 
 /** R537: attach a SHA-256 hash of the report and an Ed25519 signature over that hash. */
@@ -387,7 +414,8 @@ export function signSlaVerificationReport<T extends Record<string, unknown>>(
       reportHash,
       signature: {
         algorithm: 'Ed25519',
-        ...identity,
+        publicKeyFingerprint: identity.publicKeyFingerprint,
+        keyId: identity.keyId,
         publicKeyPem,
         signature,
         signedAt: options.signedAt ?? new Date().toISOString(),
@@ -397,22 +425,27 @@ export function signSlaVerificationReport<T extends Record<string, unknown>>(
 }
 
 /** R537: verify the report hash and the Ed25519 signature embedded in a verification report. */
-export function verifySignedSlaVerificationReport(report: unknown): {
+export function verifySignedSlaVerificationReport(
+  report: unknown,
+  options: { expectedPublicKeyPem?: string; expectedKeyFingerprint?: string } = {},
+): {
   ok: boolean
   reportHash: string | null
   hashValid: boolean
   signatureValid: boolean
+  expectedKeyValid: boolean
+  publicKeyFingerprint: string | null
   reason: string
 } {
   if (!report || typeof report !== 'object' || Array.isArray(report)) {
-    return { ok: false, reportHash: null, hashValid: false, signatureValid: false, reason: 'invalid_report' }
+    return { ok: false, reportHash: null, hashValid: false, signatureValid: false, expectedKeyValid: false, publicKeyFingerprint: null, reason: 'invalid_report' }
   }
   const record = report as Record<string, unknown>
   const integrity = record.integrity && typeof record.integrity === 'object' && !Array.isArray(record.integrity)
     ? record.integrity as Partial<SlaVerificationReportIntegrity>
     : null
   if (!integrity || typeof integrity.reportHash !== 'string' || !/^[a-f0-9]{64}$/.test(integrity.reportHash)) {
-    return { ok: false, reportHash: null, hashValid: false, signatureValid: false, reason: 'missing_integrity' }
+    return { ok: false, reportHash: null, hashValid: false, signatureValid: false, expectedKeyValid: false, publicKeyFingerprint: null, reason: 'missing_integrity' }
   }
   const { integrity: _ignored, ...baseReport } = record
   const computed = sha256Hex(canonicalJson(baseReport))
@@ -431,11 +464,32 @@ export function verifySignedSlaVerificationReport(report: unknown): {
   } catch {
     signatureValid = false
   }
+  let publicKeyFingerprint: string | null = null
+  let expectedKeyValid = true
+  const sig = integrity.signature
+  if (sig && typeof sig.publicKeyPem === 'string') {
+    try {
+      publicKeyFingerprint = reportKeyIdentity(sig.publicKeyPem).publicKeyFingerprint
+      if (options.expectedPublicKeyPem) {
+        const expected = reportKeyIdentity(options.expectedPublicKeyPem)
+        const actual = reportKeyIdentity(sig.publicKeyPem)
+        if (expected.publicKeyFingerprint !== actual.publicKeyFingerprint || expected.keyId !== actual.keyId) expectedKeyValid = false
+      }
+      if (options.expectedKeyFingerprint && !slaVerificationFingerprintMatches(options.expectedKeyFingerprint, sig.publicKeyPem)) {
+        expectedKeyValid = false
+      }
+    } catch {
+      expectedKeyValid = false
+    }
+  }
+  const ok = hashValid && signatureValid && expectedKeyValid
   return {
-    ok: hashValid && signatureValid,
+    ok,
     reportHash: integrity.reportHash,
     hashValid,
     signatureValid,
-    reason: hashValid && signatureValid ? 'ok' : !hashValid ? 'report_hash_mismatch' : 'signature_invalid',
+    expectedKeyValid,
+    publicKeyFingerprint,
+    reason: ok ? 'ok' : !hashValid ? 'report_hash_mismatch' : !signatureValid ? 'signature_invalid' : 'expected_key_mismatch',
   }
 }

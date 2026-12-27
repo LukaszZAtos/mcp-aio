@@ -176,6 +176,8 @@ interface RetentionAuditEvent {
   dryRun: boolean
   changedStates?: string[]
   counts?: Record<string, number>
+  trigger?: string
+  archive?: { signed?: boolean; manifestHash?: string | null; keyId?: string | null; errorCodes?: string[] }
   description?: string
 }
 interface RetentionAuditData {
@@ -215,6 +217,24 @@ interface RetentionStatus {
   osirisStallAlerts?: RetentionStateBase & { alerts?: number }
   slaDeliveries?: RetentionStateBase & { deliveries?: number; history?: number }
   skillSyncState?: RetentionStateBase & { runs?: number; backoffs?: number }
+  schedule?: {
+    file?: string
+    enabled?: boolean
+    intervalMs?: number
+    dryRun?: boolean
+    orphanMaxAgeMs?: number
+    orphanMaxAgeHours?: number
+    active?: boolean
+    nextRunAt?: string | null
+    runs?: number
+    lastRunAt?: string | null
+    lastFinishedAt?: string | null
+    lastStatus?: string
+    lastTrigger?: string | null
+    lastEventId?: string | null
+    lastError?: string | null
+    lastSummary?: { changedStates?: string[]; errorStates?: string[] } | null
+  }
   tasks?: RetentionStateBase & {
     tasks?: number
     retainedTasks?: number
@@ -294,6 +314,9 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [auditDryRun, setAuditDryRun] = useState('all')
   const [auditFrom, setAuditFrom] = useState('')
   const [auditTo, setAuditTo] = useState('')
+  const [auditEventId, setAuditEventId] = useState('')
+  const [auditMinCount, setAuditMinCount] = useState('')
+  const [auditMaxCount, setAuditMaxCount] = useState('')
   const [auditPage, setAuditPage] = useState(1)
   const [auditCursor, setAuditCursor] = useState<{ direction: 'before' | 'after'; token: string } | null>(null)
   const RETENTION_AUDIT_PAGE_SIZE = 5
@@ -310,7 +333,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
 
   const loadRetentionAudit = async (
     page = auditPage,
-    filters?: { actor?: string; dryRun?: string; from?: string; to?: string },
+    filters?: { actor?: string; dryRun?: string; from?: string; to?: string; eventId?: string; minCount?: string; maxCount?: string },
     cursor: { direction: 'before' | 'after'; token: string } | null = auditCursor,
   ): Promise<void> => {
     setRetentionAuditLoading(true)
@@ -327,11 +350,17 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       const dryRun = filters?.dryRun ?? auditDryRun
       const from = (filters?.from ?? auditFrom).trim()
       const to = (filters?.to ?? auditTo).trim()
+      const eventId = (filters?.eventId ?? auditEventId).trim()
+      const minCount = (filters?.minCount ?? auditMinCount).trim()
+      const maxCount = (filters?.maxCount ?? auditMaxCount).trim()
       if (actor) params.set('actor', actor)
       if (dryRun === 'true') params.set('dryRun', 'true')
       else if (dryRun === 'false') params.set('dryRun', 'false')
       if (from) params.set('from', from)
       if (to) params.set('to', to)
+      if (eventId) params.set('eventId', eventId)
+      if (minCount) params.set('minCount', minCount)
+      if (maxCount) params.set('maxCount', maxCount)
       const result = await apiRequest<RetentionAuditData>(`/api/observability/retention/audit?${params.toString()}`)
       setRetentionAudit(result)
       setRetentionAuditError(null)
@@ -353,12 +382,15 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     setAuditDryRun('all')
     setAuditFrom('')
     setAuditTo('')
+    setAuditEventId('')
+    setAuditMinCount('')
+    setAuditMaxCount('')
     setAuditCursor(null)
     setAuditPage(1)
-    void loadRetentionAudit(1, { actor: '', dryRun: 'all', from: '', to: '' }, null)
+    void loadRetentionAudit(1, { actor: '', dryRun: 'all', from: '', to: '', eventId: '', minCount: '', maxCount: '' }, null)
   }
 
-  const downloadRetentionAudit = async (format: 'csv' | 'json'): Promise<void> => {
+  const downloadRetentionAudit = async (format: 'csv' | 'json' | 'ndjson'): Promise<void> => {
     try {
       const token = getMemoryBearerToken()
       const params = new URLSearchParams({ format })
@@ -366,11 +398,17 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       const dryRun = auditDryRun
       const from = auditFrom.trim()
       const to = auditTo.trim()
+      const eventId = auditEventId.trim()
+      const minCount = auditMinCount.trim()
+      const maxCount = auditMaxCount.trim()
       if (actor) params.set('actor', actor)
       if (dryRun === 'true') params.set('dryRun', 'true')
       else if (dryRun === 'false') params.set('dryRun', 'false')
       if (from) params.set('from', from)
       if (to) params.set('to', to)
+      if (eventId) params.set('eventId', eventId)
+      if (minCount) params.set('minCount', minCount)
+      if (maxCount) params.set('maxCount', maxCount)
       const response = await fetch(`/api/observability/retention/audit?${params.toString()}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
@@ -1008,6 +1046,45 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                       )}
                     </div>
                   )}
+                  {slaExports.retention.schedule && (
+                    <div
+                      data-retention-schedule={slaExports.retention.schedule.lastStatus ?? 'never'}
+                      data-retention-schedule-enabled={slaExports.retention.schedule.enabled ? 'true' : 'false'}
+                      data-retention-schedule-event={slaExports.retention.schedule.lastEventId ?? ''}
+                      className="border-t border-line pt-1"
+                    >
+                      <div className="uppercase text-ph">{__t('retention.scheduleTitle')}</div>
+                      <div data-retention-schedule-summary>
+                        {__t('retention.scheduleSummary', {
+                          state: slaExports.retention.schedule.enabled ? __t('retention.scheduleEnabled') : __t('retention.scheduleDisabled'),
+                          interval: formatNumber(Math.max(1, Math.round((slaExports.retention.schedule.intervalMs ?? 0) / 60000))),
+                          dryRun: slaExports.retention.schedule.dryRun ? __t('retention.scheduleDryRunOn') : __t('retention.scheduleDryRunOff'),
+                          hours: formatNumber(slaExports.retention.schedule.orphanMaxAgeHours ?? 24),
+                        })}
+                      </div>
+                      <div data-retention-schedule-last-run={slaExports.retention.schedule.lastStatus ?? 'never'}>
+                        {__t('retention.scheduleLastRun', {
+                          runs: formatNumber(slaExports.retention.schedule.runs ?? 0),
+                          at: slaExports.retention.schedule.lastRunAt ? retentionTime(slaExports.retention.schedule.lastRunAt) : __t('retention.scheduleNever'),
+                          status: slaExports.retention.schedule.lastStatus === 'ok'
+                            ? __t('retention.scheduleStatusOk')
+                            : slaExports.retention.schedule.lastStatus === 'warning'
+                              ? __t('retention.scheduleStatusWarning')
+                              : slaExports.retention.schedule.lastStatus === 'error'
+                                ? __t('retention.scheduleStatusError')
+                                : __t('retention.scheduleStatusNever'),
+                        })}
+                      </div>
+                      <div data-retention-schedule-next-run>
+                        {__t('retention.scheduleNextRun', {
+                          at: slaExports.retention.schedule.nextRunAt ? retentionTime(slaExports.retention.schedule.nextRunAt) : __t('retention.scheduleNever'),
+                        })}
+                      </div>
+                      {slaExports.retention.schedule.lastError && (
+                        <div data-retention-schedule-error className="text-danger">{slaExports.retention.schedule.lastError}</div>
+                      )}
+                    </div>
+                  )}
                   <div data-retention-orphans>
                     <div>
                       {__t('retention.orphansTitle', {
@@ -1147,6 +1224,35 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                         aria-label={__t('retention.auditFilterTo')}
                         className="min-w-24 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
                       />
+                      <input
+                        data-retention-audit-filter="eventId"
+                        type="text"
+                        value={auditEventId}
+                        onChange={(event) => setAuditEventId(event.target.value)}
+                        placeholder={__t('retention.auditFilterEventId')}
+                        aria-label={__t('retention.auditFilterEventId')}
+                        className="min-w-28 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      />
+                      <input
+                        data-retention-audit-filter="minCount"
+                        type="number"
+                        min={0}
+                        value={auditMinCount}
+                        onChange={(event) => setAuditMinCount(event.target.value)}
+                        placeholder={__t('retention.auditFilterMinCount')}
+                        aria-label={__t('retention.auditFilterMinCount')}
+                        className="w-20 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      />
+                      <input
+                        data-retention-audit-filter="maxCount"
+                        type="number"
+                        min={0}
+                        value={auditMaxCount}
+                        onChange={(event) => setAuditMaxCount(event.target.value)}
+                        placeholder={__t('retention.auditFilterMaxCount')}
+                        aria-label={__t('retention.auditFilterMaxCount')}
+                        className="w-20 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      />
                       <button
                         type="button"
                         data-retention-audit-action="apply"
@@ -1182,6 +1288,15 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                         className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
                       >
                         {__t('retention.auditExportJson')}
+                      </button>
+                      <button
+                        type="button"
+                        data-retention-audit-export="ndjson"
+                        disabled={retentionAuditLoading}
+                        onClick={() => void downloadRetentionAudit('ndjson')}
+                        className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                      >
+                        {__t('retention.auditExportNdjson')}
                       </button>
                     </div>
                     {retentionAuditLoading && <div data-retention-audit-loading>{__t('retention.auditLoading')}</div>}

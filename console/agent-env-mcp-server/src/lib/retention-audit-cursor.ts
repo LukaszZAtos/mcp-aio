@@ -28,23 +28,45 @@ export interface RetentionAuditCursor {
   anchor: RetentionAuditCursorAnchor
 }
 
+export interface RetentionAuditCountRange {
+  min: number | null
+  max: number | null
+}
+
 export function retentionAuditFilterContext(input: {
   fromMs?: number | null
   toMs?: number | null
   actor?: string | null
   dryRun?: boolean | null
+  eventId?: string | null
+  countFilters?: Record<string, RetentionAuditCountRange> | null
 } = {}): RetentionAuditFilterContext {
   const fromMs = typeof input.fromMs === 'number' && Number.isFinite(input.fromMs) ? Math.trunc(input.fromMs) : null
   const toMs = typeof input.toMs === 'number' && Number.isFinite(input.toMs) ? Math.trunc(input.toMs) : null
   const actorRaw = typeof input.actor === 'string' ? input.actor.trim() : ''
   const actor = actorRaw ? actorRaw.slice(0, 120) : null
   const dryRun = input.dryRun === true ? true : input.dryRun === false ? false : null
+  const eventIdRaw = typeof input.eventId === 'string' ? input.eventId.trim() : ''
+  const eventId = eventIdRaw ? eventIdRaw : null
+  const countFilters: Record<string, RetentionAuditCountRange> = {}
+  if (input.countFilters && typeof input.countFilters === 'object') {
+    for (const key of Object.keys(input.countFilters).sort()) {
+      const range = input.countFilters[key]
+      if (!range) continue
+      const min = typeof range.min === 'number' && Number.isSafeInteger(range.min) && range.min >= 0 ? range.min : null
+      const max = typeof range.max === 'number' && Number.isSafeInteger(range.max) && range.max >= 0 ? range.max : null
+      if (min === null && max === null) continue
+      countFilters[key] = { min, max }
+    }
+  }
   const hash = createHash('sha256').update(JSON.stringify({
     v: RETENTION_AUDIT_CURSOR_VERSION,
     fromMs,
     toMs,
     actor,
     dryRun,
+    eventId,
+    countFilters,
   }), 'utf8').digest('hex')
   return { fromMs, toMs, actor, dryRun, hash }
 }

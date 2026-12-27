@@ -236,6 +236,51 @@ try {
   await page.locator('[data-retention-audit-action="reset"]').click()
   await page.waitForFunction(() => document.querySelectorAll('[data-retention-audit-row]').length >= 2, null, { timeout: 20_000 })
 
+  // R539: seed enough audit events for three pages (5 per page) and verify
+  // before/after cursor navigation in both directions with consistent pages.
+  for (let index = 0; index < 10; index += 1) {
+    const seeded = await fetch(`${base}/api/observability/retention/prune`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dryRun: true }),
+    })
+    assert.equal(seeded.status, 200, `seeded audit event ${index + 1}`)
+  }
+  await page.locator('[data-retention-audit-action="apply"]').click()
+  await page.waitForFunction(() => document.querySelectorAll('[data-retention-audit-row]').length === 5, null, { timeout: 20_000 })
+  const auditPageIds = () => page.locator('[data-retention-audit-row]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-retention-audit-row')))
+  const auditPagingText = async () => (await page.locator('[data-retention-audit-paging]').textContent()) ?? ''
+  const page1Ids = await auditPageIds()
+  assert.equal(page1Ids.length, 5, 'audit page 1 has five rows')
+  assert.match(await auditPagingText(), /3/, 'audit history reports three pages for at least 12 events')
+  await page.locator('[data-retention-audit-nav="next"]').click()
+  await page.waitForFunction((previousFirst) => {
+    const rows = [...document.querySelectorAll('[data-retention-audit-row]')]
+    return rows.length === 5 && rows[0]?.getAttribute('data-retention-audit-row') !== previousFirst
+  }, page1Ids[0], { timeout: 20_000 })
+  const page2Ids = await auditPageIds()
+  assert.equal(new Set([...page1Ids, ...page2Ids]).size, 10, 'audit page 2 is disjoint from page 1')
+  await page.locator('[data-retention-audit-nav="next"]').click()
+  await page.waitForFunction((previousFirst) => {
+    const rows = [...document.querySelectorAll('[data-retention-audit-row]')]
+    return rows.length > 0 && rows.length < 5 && rows.every((row) => row.getAttribute('data-retention-audit-row') !== previousFirst)
+  }, page2Ids[0], { timeout: 20_000 })
+  const page3Ids = await auditPageIds()
+  assert.ok(page3Ids.length >= 2 && page3Ids.length < 5, 'audit page 3 holds the remaining rows')
+  assert.equal(new Set([...page1Ids, ...page2Ids, ...page3Ids]).size, page1Ids.length + page2Ids.length + page3Ids.length, 'audit pages do not overlap')
+  await page.locator('[data-retention-audit-nav="prev"]').click()
+  await page.waitForFunction((expectedFirst) => {
+    const rows = [...document.querySelectorAll('[data-retention-audit-row]')]
+    return rows.length === 5 && rows[0]?.getAttribute('data-retention-audit-row') === expectedFirst
+  }, page2Ids[0], { timeout: 20_000 })
+  assert.deepEqual(await auditPageIds(), page2Ids, 'prev from page 3 returns page 2')
+  await page.locator('[data-retention-audit-nav="prev"]').click()
+  await page.waitForFunction((expectedFirst) => {
+    const rows = [...document.querySelectorAll('[data-retention-audit-row]')]
+    return rows.length === 5 && rows[0]?.getAttribute('data-retention-audit-row') === expectedFirst
+  }, page1Ids[0], { timeout: 20_000 })
+  assert.deepEqual(await auditPageIds(), page1Ids, 'prev from page 2 returns page 1')
+
   // R538: audit export buttons download authenticated CSV and JSON from the panel.
   const auditCsvButton = page.locator('[data-retention-audit-export="csv"]').first()
   const auditJsonButton = page.locator('[data-retention-audit-export="json"]').first()
@@ -250,6 +295,24 @@ try {
   const auditJsonDownloaded = JSON.parse(await readFile(await auditJsonDownload.path(), 'utf8'))
   assert.equal(auditJsonDownloaded.format, 'json')
   assert.ok(auditJsonDownloaded.events.length >= 2, 'audit JSON lists both prune events')
+  // R539: NDJSON export and eventId/count filters in the panel.
+  const auditNdjsonButton = page.locator('[data-retention-audit-export="ndjson"]').first()
+  await auditNdjsonButton.waitFor({ state: 'visible' })
+  const [auditNdjsonDownload] = await Promise.all([page.waitForEvent('download'), auditNdjsonButton.click()])
+  assert.match(auditNdjsonDownload.suggestedFilename(), /^retention-audit-\d{4}-\d{2}-\d{2}\.ndjson$/)
+  const auditNdjsonText = await readFile(await auditNdjsonDownload.path(), 'utf8')
+  const auditNdjsonRows = auditNdjsonText.trim().split('\n').map((line) => JSON.parse(line))
+  assert.ok(auditNdjsonRows.length >= 12, 'audit NDJSON lists all seeded events')
+  const auditFirstEventId = String(auditNdjsonRows[0].id)
+  await page.locator('[data-retention-audit-filter="eventId"]').fill(auditFirstEventId)
+  await page.locator('[data-retention-audit-action="apply"]').click()
+  await page.waitForFunction((eventId) => {
+    const rows = [...document.querySelectorAll('[data-retention-audit-row]')]
+    return rows.length === 1 && rows[0]?.getAttribute('data-retention-audit-row') === eventId
+  }, auditFirstEventId, { timeout: 20_000 })
+  await page.locator('[data-retention-audit-filter="minCount"]').fill('0')
+  await page.locator('[data-retention-audit-action="reset"]').click()
+  await page.waitForFunction(() => document.querySelectorAll('[data-retention-audit-row]').length === 5, null, { timeout: 20_000 })
 
   // R538: switch through all six languages and check key retention texts.
   const expectedTexts = {

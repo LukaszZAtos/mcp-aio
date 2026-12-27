@@ -3084,7 +3084,161 @@ async function main(): Promise<void> {
       const r538BadFormat = await apiCall('/api/observability/retention/audit?format=xml')
       assert.equal(r538BadFormat.status, 400)
       assert.equal(r538BadFormat.json!.code, 'INVALID_RETENTION_AUDIT_FORMAT')
-      for (const attr of ['data-retention-audit-export="csv"', 'data-retention-audit-export="json"', 'data-retention-orphan-plan']) {
+
+      // R539: NDJSON export, eventId/count filters, cursor filter binding and 3-page after/before consistency.
+      const r539FirstEvent = r537AuditEvents[0]!
+      const r539FirstEventId = String(r539FirstEvent.id)
+      assert.equal(typeof r539FirstEvent.trigger, 'string')
+      assert.equal(typeof (r539FirstEvent.archive as AnyRecord).signed, 'boolean')
+      const r539ByEventId = await apiCall(`/api/observability/retention/audit?eventId=${encodeURIComponent(r539FirstEventId)}&limit=100`)
+      assert.equal(r539ByEventId.status, 200, r539ByEventId.text)
+      assert.equal((r539ByEventId.json!.events as AnyRecord[]).length, 1)
+      assert.equal((r539ByEventId.json!.events as AnyRecord[])[0]!.id, r539FirstEventId)
+      assert.equal((r539ByEventId.json!.filters as AnyRecord).eventId, r539FirstEventId)
+      const r539FirstCounts = r539FirstEvent.counts as Record<string, number>
+      const r539FirstTotal = Object.values(r539FirstCounts).reduce((sum, value) => sum + Number(value), 0)
+      const r539ByTotal = await apiCall(`/api/observability/retention/audit?minCount=${r539FirstTotal}&maxCount=${r539FirstTotal}&limit=100`)
+      assert.equal(r539ByTotal.status, 200, r539ByTotal.text)
+      const r539TotalEvents = r539ByTotal.json!.events as AnyRecord[]
+      assert.ok(r539TotalEvents.length >= 1)
+      assert.ok(r539TotalEvents.some((event) => event.id === r539FirstEventId))
+      assert.ok(r539TotalEvents.every((event) => Object.values(event.counts as Record<string, number>).reduce((sum, value) => sum + Number(value), 0) === r539FirstTotal))
+      assert.equal((r539ByTotal.json!.filters as AnyRecord).minCount, r539FirstTotal)
+      assert.equal((r539ByTotal.json!.filters as AnyRecord).maxCount, r539FirstTotal)
+      const r539NamedCount = await apiCall('/api/observability/retention/audit?minDroppedTasks=0&maxDroppedTasks=999999&limit=100')
+      assert.equal(r539NamedCount.status, 200)
+      assert.ok((r539NamedCount.json!.events as AnyRecord[]).every((event) => Number((event.counts as AnyRecord).droppedTasks) >= 0))
+      assert.equal((r539NamedCount.json!.filters as AnyRecord).countFilters && ((r539NamedCount.json!.filters as AnyRecord).countFilters as AnyRecord).droppedTasks !== undefined, true)
+      const r539NoCount = await apiCall('/api/observability/retention/audit?minDroppedTasks=999999&limit=100')
+      assert.equal(r539NoCount.status, 200)
+      assert.equal((r539NoCount.json!.events as AnyRecord[]).length, 0)
+      for (const path of [
+        `/api/observability/retention/audit?eventId=${encodeURIComponent('bad id!')}`,
+        `/api/observability/retention/audit?eventId=${'a'.repeat(201)}`,
+      ]) {
+        const bad = await apiCall(path)
+        assert.equal(bad.status, 400, `${path} must answer 400`)
+        assert.equal(bad.json!.code, 'INVALID_RETENTION_AUDIT_EVENT_ID')
+      }
+      for (const path of [
+        '/api/observability/retention/audit?minCount=-1',
+        '/api/observability/retention/audit?minCount=abc',
+        '/api/observability/retention/audit?maxCount=1.5',
+        '/api/observability/retention/audit?minCount=5&maxCount=2',
+        '/api/observability/retention/audit?minDroppedTasks=10&maxDroppedTasks=1',
+        '/api/observability/retention/audit?minCount=1000000000',
+      ]) {
+        const bad = await apiCall(path)
+        assert.equal(bad.status, 400, `${path} must answer 400`)
+        assert.equal(bad.json!.code, 'INVALID_RETENTION_AUDIT_COUNT_RANGE')
+      }
+      const r539NdjsonRes = await fetch(`${base}/api/observability/retention/audit?format=ndjson&limit=100`, { headers: { Authorization: `Bearer ${token}` } })
+      assert.equal(r539NdjsonRes.status, 200)
+      assert.equal(r539NdjsonRes.headers.get('content-type')?.includes('application/x-ndjson'), true)
+      assert.match(String(r539NdjsonRes.headers.get('content-disposition')), /attachment; filename="retention-audit-\d{4}-\d{2}-\d{2}\.ndjson"/)
+      const r539NdjsonText = await r539NdjsonRes.text()
+      const r539NdjsonLines = r539NdjsonText.trim().split('\n').map((line) => JSON.parse(line) as AnyRecord)
+      assert.equal(r539NdjsonLines.length, r537AuditEvents.length, 'NDJSON has one JSON object per audit event')
+      assert.ok(r539NdjsonLines.every((row) => typeof row.id === 'string' && typeof row.counts === 'object'))
+      const r539NdjsonFiltered = await fetch(`${base}/api/observability/retention/audit?format=ndjson&dryRun=false&minCount=0`, { headers: { Authorization: `Bearer ${token}` } })
+      assert.equal(r539NdjsonFiltered.status, 200)
+      const r539NdjsonFilteredRows = (await r539NdjsonFiltered.text()).trim().split('\n').map((line) => JSON.parse(line) as AnyRecord)
+      assert.equal(r539NdjsonFilteredRows.length, r537DryEvents.length)
+      assert.ok(r539NdjsonFilteredRows.every((row) => row.dryRun === false))
+      const r539CursorP1 = await apiCall('/api/observability/retention/audit?minCount=0&limit=1')
+      assert.equal(r539CursorP1.status, 200)
+      const r539CursorToken = String((r539CursorP1.json!.pagination as AnyRecord).nextCursor)
+      assert.notEqual(r539CursorToken, 'null', 'filtered audit page has a next cursor')
+      const r539CursorSame = await apiCall(`/api/observability/retention/audit?minCount=0&limit=1&before=${encodeURIComponent(r539CursorToken)}`)
+      assert.equal(r539CursorSame.status, 200, 'cursor bound to eventId/count filter context works with same filters')
+      const r539CursorChanged = await apiCall(`/api/observability/retention/audit?minCount=1&limit=1&before=${encodeURIComponent(r539CursorToken)}`)
+      assert.equal(r539CursorChanged.status, 400)
+      assert.equal(r539CursorChanged.json!.code, 'INVALID_RETENTION_AUDIT_CURSOR_CONTEXT')
+      const r539Pages: Array<{ id: string; nextCursor: string | null; prevCursor: string | null }> = []
+      let r539Page = await apiCall('/api/observability/retention/audit?limit=1&page=1')
+      assert.equal(r539Page.status, 200)
+      r539Pages.push({
+        id: String((r539Page.json!.events as AnyRecord[])[0]!.id),
+        nextCursor: (r539Page.json!.pagination as AnyRecord).nextCursor as string | null,
+        prevCursor: (r539Page.json!.pagination as AnyRecord).prevCursor as string | null,
+      })
+      for (let step = 0; step < 2 && r539Pages[r539Pages.length - 1]!.nextCursor; step += 1) {
+        const cursor = r539Pages[r539Pages.length - 1]!.nextCursor!
+        r539Page = await apiCall(`/api/observability/retention/audit?limit=1&before=${encodeURIComponent(cursor)}`)
+        assert.equal(r539Page.status, 200, r539Page.text)
+        r539Pages.push({
+          id: String((r539Page.json!.events as AnyRecord[])[0]!.id),
+          nextCursor: (r539Page.json!.pagination as AnyRecord).nextCursor as string | null,
+          prevCursor: (r539Page.json!.pagination as AnyRecord).prevCursor as string | null,
+        })
+      }
+      assert.ok(r539Pages.length >= 3, 'audit history spans at least three cursor pages')
+      assert.equal(new Set(r539Pages.map((page) => page.id)).size, r539Pages.length, 'next pages are distinct')
+      let r539Back = r539Page
+      for (let index = r539Pages.length - 1; index > 0; index -= 1) {
+        const prevToken = (r539Back.json!.pagination as AnyRecord).prevCursor as string | null
+        assert.ok(prevToken, 'middle/last pages expose a prev cursor')
+        const back = await apiCall(`/api/observability/retention/audit?limit=1&after=${encodeURIComponent(prevToken!)}`)
+        assert.equal(back.status, 200, back.text)
+        assert.equal((back.json!.events as AnyRecord[])[0]!.id, r539Pages[index - 1]!.id, `prev from cursor page ${index + 1} returns cursor page ${index}`)
+        r539Back = back
+      }
+      const r539ScheduleStatus = await apiCall('/api/observability/retention')
+      assert.equal(r539ScheduleStatus.status, 200, r539ScheduleStatus.text)
+      const r539Schedule = r539ScheduleStatus.json!.schedule as AnyRecord
+      assert.equal(r539Schedule.enabled, true)
+      assert.equal(r539Schedule.dryRun, true, 'scheduled prune defaults to dry-run')
+      assert.equal(r539Schedule.intervalMs, 6 * 60 * 60_000)
+      assert.equal(r539Schedule.orphanMaxAgeMs, 24 * 60 * 60_000)
+      assert.equal(r539Schedule.file, 'retention-prune-schedule.json')
+      assert.equal(typeof r539Schedule.runs, 'number')
+      assert.equal(typeof r539Schedule.lastStatus, 'string')
+      assert.equal(typeof r539Schedule.active, 'boolean')
+      const r539PruneResponse = await apiCall('/api/observability/retention/prune', { method: 'POST', body: { dryRun: true } })
+      assert.equal(r539PruneResponse.status, 200, r539PruneResponse.text)
+      assert.equal(r539PruneResponse.json!.trigger, 'operator')
+      assert.equal((r539PruneResponse.json!.audit as AnyRecord).trigger, 'operator')
+      // R539: a tampered archive manifest fails prune with clear codes and a separate audit event.
+      const r539ArchiveManifestPath = join(consoleHome, 'observability-tasks-archive', 'archive-manifest.json')
+      const r539ArchiveManifestRaw = await readFile(r539ArchiveManifestPath, 'utf8')
+      try {
+        const r539Tampered = JSON.parse(r539ArchiveManifestRaw) as Record<string, unknown>
+        delete r539Tampered.signature
+        await writeFile(r539ArchiveManifestPath, JSON.stringify(r539Tampered))
+        const r539TamperedPrune = await apiCall('/api/observability/retention/prune', { method: 'POST', body: { dryRun: true } })
+        assert.equal(r539TamperedPrune.status, 200, r539TamperedPrune.text)
+        assert.equal(r539TamperedPrune.json!.ok, false)
+        const r539TasksAction = (r539TamperedPrune.json!.actions as AnyRecord).tasks as AnyRecord
+        assert.equal(r539TasksAction.errorCode, 'TASK_ARCHIVE_INTEGRITY_ERROR')
+        assert.match(String(r539TasksAction.error), /manifest_unsigned/)
+        assert.deepEqual(r539TasksAction.errorCodes, ['TASK_ARCHIVE_MANIFEST_UNSIGNED'])
+        const r539Failure = r539TamperedPrune.json!.archiveIntegrityFailure as AnyRecord
+        assert.deepEqual(r539Failure.codes, ['TASK_ARCHIVE_MANIFEST_UNSIGNED'])
+        assert.equal((r539Failure.issues as AnyRecord[])[0]!.code, 'TASK_ARCHIVE_MANIFEST_UNSIGNED')
+        const r539AuditAfterTamper = await apiCall('/api/observability/retention/audit?limit=1')
+        assert.equal(r539AuditAfterTamper.status, 200)
+        const r539TamperEvent = (r539AuditAfterTamper.json!.events as AnyRecord[])[0]!
+        assert.equal(typeof r539TamperEvent.actor, 'string')
+        assert.equal(r539TamperEvent.trigger, 'operator')
+        assert.deepEqual((r539TamperEvent.archive as AnyRecord).errorCodes, ['TASK_ARCHIVE_MANIFEST_UNSIGNED'])
+        assert.ok((r539TamperEvent.errorStates as string[]).includes('tasks'))
+        const r539ArchiveRead = await apiCall('/api/observability/retention/tasks-archive')
+        assert.equal(r539ArchiveRead.status, 409, 'archive read reports manifest integrity failure')
+        assert.equal(r539ArchiveRead.json!.code, 'TASK_ARCHIVE_INTEGRITY_ERROR')
+        assert.deepEqual(r539ArchiveRead.json!.codes, ['TASK_ARCHIVE_MANIFEST_UNSIGNED'])
+      } finally {
+        await writeFile(r539ArchiveManifestPath, r539ArchiveManifestRaw)
+      }
+      for (const attr of [
+        'data-retention-audit-export="csv"',
+        'data-retention-audit-export="json"',
+        'data-retention-audit-export="ndjson"',
+        'data-retention-audit-filter="eventId"',
+        'data-retention-audit-filter="minCount"',
+        'data-retention-audit-filter="maxCount"',
+        'data-retention-schedule',
+        'data-retention-orphan-plan',
+      ]) {
         assert.ok(r537UiSource.includes(attr), `R538 operator panel must render ${attr}`)
       }
       const r538AppSource = await readFile(join(process.cwd(), 'src', 'App.tsx'), 'utf8')

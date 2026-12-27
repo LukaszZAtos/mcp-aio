@@ -1,0 +1,19 @@
+{
+  "retention.scheduleTitle": "Planification de l’élagage automatique",
+  "retention.scheduleSummary": "Planification : {state}, toutes les {interval} min, {dryRun}, seuil des orphelins {hours} h",
+  "retention.scheduleEnabled": "activée",
+  "retention.scheduleDisabled": "désactivée",
+  "retention.scheduleDryRunOn": "simulation",
+  "retention.scheduleDryRunOff": "écrit les changements",
+  "retention.scheduleLastRun": "Exécutions : {runs}, dernière : {at} ({status})",
+  "retention.scheduleNever": "jamais",
+  "retention.scheduleStatusOk": "ok",
+  "retention.scheduleStatusWarning": "avertissement",
+  "retention.scheduleStatusError": "erreur",
+  "retention.scheduleStatusNever": "pas encore exécutée",
+  "retention.scheduleNextRun": "Prochaine exécution : {at}",
+  "retention.auditFilterEventId": "ID d’événement",
+  "retention.auditFilterMinCount": "Compteur min.",
+  "retention.auditFilterMaxCount": "Compteur max.",
+  "retention.auditExportNdjson": "Exporter l’audit (NDJSON)"
+}

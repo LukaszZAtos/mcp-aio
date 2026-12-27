@@ -1,0 +1,19 @@
+{
+  "retention.scheduleTitle": "Horario de poda automática",
+  "retention.scheduleSummary": "Horario: {state}, cada {interval} min, {dryRun}, umbral de huérfanos {hours} h",
+  "retention.scheduleEnabled": "activado",
+  "retention.scheduleDisabled": "desactivado",
+  "retention.scheduleDryRunOn": "simulación",
+  "retention.scheduleDryRunOff": "escribe cambios",
+  "retention.scheduleLastRun": "Ejecuciones: {runs}, última: {at} ({status})",
+  "retention.scheduleNever": "nunca",
+  "retention.scheduleStatusOk": "ok",
+  "retention.scheduleStatusWarning": "aviso",
+  "retention.scheduleStatusError": "fallo",
+  "retention.scheduleStatusNever": "aún no ejecutado",
+  "retention.scheduleNextRun": "Próxima ejecución: {at}",
+  "retention.auditFilterEventId": "ID de evento",
+  "retention.auditFilterMinCount": "Contador mín.",
+  "retention.auditFilterMaxCount": "Contador máx.",
+  "retention.auditExportNdjson": "Exportar auditoría (NDJSON)"
+}

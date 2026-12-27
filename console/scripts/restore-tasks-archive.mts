@@ -132,8 +132,9 @@ try {
 } catch (error) {
   if (error instanceof TaskArchiveIntegrityError) {
     console.error(`restore:tasks-archive: ${error.code}: ${error.message}`)
+    if (error.codes.length > 0) console.error(`codes: ${error.codes.join(', ')}`)
     for (const issue of error.issues) {
-      console.error(`  - ${issue.reason}: ${issue.file}${issue.detail ? ` (${issue.detail})` : ''}`)
+      console.error(`  - ${issue.code}: ${issue.reason}: ${issue.file}${issue.detail ? ` (${issue.detail})` : ''}`)
     }
     process.exit(2)
   }

@@ -1323,6 +1323,8 @@ export async function createMcpAioApp(
     },
   })
   let slaWatchTimer: ReturnType<typeof setInterval> | null = null
+  let retentionPruneTimer: ReturnType<typeof setInterval> | null = null
+  let retentionPruneNextRunAt: string | null = null
   const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
@@ -8431,6 +8433,43 @@ export async function createMcpAioApp(
     return { changed, droppedAlerts, droppedKeys, droppedTasks }
   }
 
+  const RETENTION_PRUNE_SCHEDULE_FILE = 'retention-prune-schedule.json'
+
+  async function readRetentionPruneScheduleState(): Promise<Record<string, unknown>> {
+    try {
+      const raw = await readTextFile(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_FILE))
+      if (!raw) return {}
+      const parsed = JSON.parse(raw) as unknown
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+    } catch {
+      return {}
+    }
+  }
+
+  async function retentionPruneScheduleStatus(): Promise<Record<string, unknown>> {
+    const persisted = await readRetentionPruneScheduleState()
+    return {
+      file: RETENTION_PRUNE_SCHEDULE_FILE,
+      enabled: stores.config.retentionPruneScheduleEnabled,
+      intervalMs: stores.config.retentionPruneIntervalMs,
+      dryRun: stores.config.retentionPruneDryRun,
+      orphanMaxAgeMs: stores.config.retentionPruneOrphanMaxAgeMs,
+      orphanMaxAgeHours: Math.round((stores.config.retentionPruneOrphanMaxAgeMs / 3_600_000) * 100) / 100,
+      active: retentionPruneTimer !== null,
+      nextRunAt: retentionPruneNextRunAt,
+      runs: typeof persisted.runs === 'number' && Number.isFinite(persisted.runs) ? persisted.runs : 0,
+      lastRunAt: typeof persisted.lastRunAt === 'string' ? persisted.lastRunAt : null,
+      lastFinishedAt: typeof persisted.lastFinishedAt === 'string' ? persisted.lastFinishedAt : null,
+      lastStatus: typeof persisted.lastStatus === 'string' ? persisted.lastStatus : 'never',
+      lastTrigger: typeof persisted.lastTrigger === 'string' ? persisted.lastTrigger : null,
+      lastEventId: typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null,
+      lastError: typeof persisted.lastError === 'string' ? persisted.lastError : null,
+      lastSummary: persisted.lastSummary && typeof persisted.lastSummary === 'object' && !Array.isArray(persisted.lastSummary)
+        ? persisted.lastSummary
+        : null,
+    }
+  }
+
   async function readRetentionStatus(): Promise<Record<string, unknown>> {
     const nowMs = Date.now()
     const chainState = await readSlaMetricsChainState()
@@ -8673,6 +8712,7 @@ export async function createMcpAioApp(
       slaDeliveries,
       skillSyncState,
       tasks,
+      schedule: await retentionPruneScheduleStatus(),
     }
   }
 
@@ -10230,8 +10270,233 @@ export async function createMcpAioApp(
     }
   })
 
-  // R536: operator-triggered retention prune. dryRun is the default; a real run
-  // writes only after each state computes its plan and records who did what.
+  async function performRetentionPrune(input: {
+    dryRun: boolean
+    actor: string
+    actorTokenId: string | null
+    nowMs: number
+    trigger?: 'operator' | 'schedule'
+    orphanMaxAgeMs?: number
+  }): Promise<Record<string, unknown>> {
+    const dryRun = input.dryRun
+    const actor = input.actor
+    const actorTokenId = input.actorTokenId
+    const nowMs = input.nowMs
+    const trigger = input.trigger ?? 'operator'
+    const orphanMaxAgeMs = typeof input.orphanMaxAgeMs === 'number' && Number.isFinite(input.orphanMaxAgeMs)
+      ? Math.max(0, Math.trunc(input.orphanMaxAgeMs))
+      : stores.config.retentionPruneOrphanMaxAgeMs
+    let integrityFailure: { message: string; codes: string[]; issues: Array<Record<string, unknown>> } | null = null
+    const actions: Record<string, Record<string, unknown>> = {}
+    try {
+      const chainResult = await withLock(join(stores.config.home, '.locks'), 'sla-metrics-audit-chain', async () => {
+        const chainState = await readSlaMetricsChainState()
+        if (chainState.error) throw new Error(`SLA_EXPORT_CHAIN_${chainState.error.toUpperCase()}`)
+        const chainEntries = chainState.entries as Array<Record<string, unknown> & { id: string; index: number; createdAt: string }>
+        const trimmed = trimSlaMetricsChain(chainEntries, nowMs, {
+          maxEntries: SLA_EXPORT_CHAIN_MAX_ENTRIES,
+          maxAgeMs: SLA_EXPORT_CHAIN_MAX_AGE_MS,
+        })
+        const files = await pruneSlaExportFiles(trimmed.kept, nowMs, { apply: !dryRun, maxAgeMs: orphanMaxAgeMs })
+        const entriesDropped = chainState.entries.length - files.kept.length
+        const chainChanged = trimmed.trimmed || entriesDropped > 0
+        let trimmedStart = chainState.trimmedStart
+        let firstIndex = chainState.firstIndex
+        let trimmedAt = chainState.trimmedAt
+        if (chainChanged) {
+          trimmedStart = true
+          const firstKept = files.kept[0]?.index
+          if (typeof firstKept === 'number' && Number.isInteger(firstKept)) firstIndex = firstKept
+          trimmedAt = new Date(nowMs).toISOString()
+          if (!dryRun) {
+            const persisted = { version: 1, entries: files.kept, trimmedStart, firstIndex, trimmedAt }
+            await writeFileAtomic(slaMetricsChainFile, `${JSON.stringify(persisted)}\n`, { mode: 0o600 })
+          }
+        }
+        return {
+          changed: chainChanged || files.trimmed,
+          droppedEntries: entriesDropped,
+          keptEntries: files.kept.length,
+          droppedFiles: files.droppedIds.length,
+          droppedFileIds: files.droppedIds,
+          droppedBytes: files.droppedBytes,
+          droppedFilesPlan: files.filesToDelete,
+          filesToDelete: files.filesToDelete,
+          plannedFiles: files.plannedFiles,
+          plannedBytes: files.plannedBytes,
+          bytesToDelete: files.bytesToDelete,
+          orphanPlan: files.orphanPlan,
+          blockedFiles: files.blockedFiles,
+          trimmedStart,
+          firstIndex: firstIndex ?? null,
+          trimmedAt,
+        }
+      })
+      actions.chain = {
+        applied: !dryRun,
+        changed: chainResult.changed,
+        droppedEntries: chainResult.droppedEntries,
+        keptEntries: chainResult.keptEntries,
+        trimmedStart: chainResult.trimmedStart,
+        firstIndex: chainResult.firstIndex,
+        trimmedAt: chainResult.trimmedAt,
+      }
+      actions.exports = {
+        applied: !dryRun,
+        changed: chainResult.droppedFiles > 0,
+        droppedFiles: chainResult.droppedFiles,
+        droppedFileIds: chainResult.droppedFileIds,
+        droppedBytes: chainResult.droppedBytes,
+        filesToDelete: chainResult.filesToDelete,
+        plannedFiles: chainResult.plannedFiles,
+        plannedBytes: chainResult.plannedBytes,
+        bytesToDelete: chainResult.bytesToDelete,
+        orphanPlan: chainResult.orphanPlan,
+        blockedFiles: chainResult.blockedFiles,
+      }
+    } catch (error) {
+      const message = describeError(error)
+      actions.chain = { applied: !dryRun, changed: false, error: message }
+      actions.exports = { applied: !dryRun, changed: false, error: message }
+    }
+    try {
+      const result = await pruneOsirisStallAlerts(nowMs, { apply: !dryRun })
+      actions.osirisStallAlerts = { applied: !dryRun, ...result }
+    } catch (error) {
+      actions.osirisStallAlerts = { applied: !dryRun, changed: false, error: describeError(error) }
+    }
+    try {
+      const result = await slaDelivery.pruneRetention(nowMs, { dryRun })
+      actions.slaDeliveries = { applied: !dryRun, ...result }
+    } catch (error) {
+      actions.slaDeliveries = { applied: !dryRun, changed: false, error: describeError(error) }
+    }
+    try {
+      const result = await skillSync.pruneRetention(nowMs, { dryRun })
+      actions.skillSyncState = { applied: !dryRun, ...result }
+    } catch (error) {
+      actions.skillSyncState = { applied: !dryRun, changed: false, error: describeError(error) }
+    }
+    try {
+      const result = await stores.observabilityTasks.prune(nowMs, { dryRun })
+      const rotatedFiles = result.archiveRotations.reduce((sum, rotation) => sum + rotation.removedFiles.length, 0)
+      actions.tasks = {
+        applied: !dryRun,
+        changed: result.trimmed || result.archived > 0 || result.archiveRotations.length > 0,
+        dropped: result.dropped,
+        trimmed: result.trimmed,
+        archived: result.archived,
+        archiveFile: result.archiveFile,
+        archiveRotations: result.archiveRotations.length,
+        archiveRotatedFiles: rotatedFiles,
+        archiveIntegrity: result.archiveIntegrity,
+      }
+    } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        integrityFailure = {
+          message: error.message,
+          codes: error.codes,
+          issues: error.issues.map((issue) => ({ code: issue.code, reason: issue.reason, file: issue.file, ...(issue.detail ? { detail: issue.detail } : {}) })),
+        }
+        actions.tasks = {
+          applied: !dryRun,
+          changed: false,
+          error: error.message,
+          errorCode: error.code,
+          errorCodes: error.codes,
+          issues: integrityFailure.issues,
+        }
+      } else {
+        actions.tasks = { applied: !dryRun, changed: false, error: describeError(error) }
+      }
+    }
+    const status = await readRetentionStatus()
+    const errors = Object.entries(actions).filter(([, action]) => typeof action.error === 'string').map(([state]) => state)
+    const changedStates = Object.entries(actions)
+      .filter(([, action]) => action.changed === true)
+      .map(([state]) => state)
+    const at = new Date(nowMs).toISOString()
+    let event: { id?: string } | null = null
+    try {
+      event = await stores.events.record({
+        name: 'observability.retention.pruned',
+        ownerId: null,
+        ts: at,
+        data: {
+          actor,
+          actorTokenId,
+          dryRun,
+          trigger,
+          changedStates: changedStates.join(',') || 'none',
+          droppedEntries: Number(actions.chain?.droppedEntries ?? 0),
+          droppedFiles: Number(actions.exports?.droppedFiles ?? 0),
+          droppedAlerts: Number(actions.osirisStallAlerts?.droppedAlerts ?? 0),
+          droppedDeliveries: Number(actions.slaDeliveries?.droppedDeliveries ?? 0),
+          droppedRuns: Number(actions.skillSyncState?.droppedRuns ?? 0),
+          droppedTasks: Number(actions.tasks?.dropped ?? 0),
+          archivedTasks: Number(actions.tasks?.archived ?? 0),
+          archiveRotations: Number(actions.tasks?.archiveRotations ?? 0),
+          archiveRotatedFiles: Number(actions.tasks?.archiveRotatedFiles ?? 0),
+          orphanFiles: status.exports ? (status.exports as { orphanFiles?: number }).orphanFiles ?? 0 : 0,
+          errorStates: errors.join(',') || 'none',
+          archiveSigned: (actions.tasks?.archiveIntegrity as { signed?: boolean } | undefined)?.signed === true ? 'true' : 'false',
+          archiveManifestHash: typeof (actions.tasks?.archiveIntegrity as { manifestHash?: unknown } | undefined)?.manifestHash === 'string'
+            ? String((actions.tasks?.archiveIntegrity as { manifestHash?: string }).manifestHash)
+            : 'none',
+          archiveKeyId: typeof (actions.tasks?.archiveIntegrity as { keyId?: unknown } | undefined)?.keyId === 'string'
+            ? String((actions.tasks?.archiveIntegrity as { keyId?: string }).keyId)
+            : 'none',
+          archiveErrorCodes: Array.isArray(actions.tasks?.errorCodes) ? (actions.tasks?.errorCodes as string[]).join(',') : 'none',
+        },
+      })
+    } catch { event = null }
+    if (integrityFailure) {
+      try {
+        await stores.events.record({
+          name: 'observability.retention.archive.integrity',
+          ownerId: null,
+          ts: at,
+          data: {
+            actor,
+            actorTokenId,
+            dryRun,
+            trigger,
+            message: integrityFailure.message,
+            codes: integrityFailure.codes.join(','),
+            issues: JSON.stringify(integrityFailure.issues),
+            pruneEventId: event?.id ?? '',
+          },
+        })
+      } catch { /* audit failure must not hide the prune result */ }
+    }
+
+    return {
+      ok: errors.length === 0,
+      dryRun,
+      trigger,
+      archiveIntegrityFailure: integrityFailure,
+      generatedAt: at,
+      actor: { label: actor, tokenId: actorTokenId, role: 'admin' },
+      actions,
+      orphanPlan: (actions.exports as { orphanPlan?: unknown } | undefined)?.orphanPlan ?? null,
+      orphans: (status.exports as { orphans?: unknown }).orphans ?? [],
+      health: status.health,
+      audit: {
+        recorded: Boolean(event),
+        eventId: event?.id ?? null,
+        event: 'observability.retention.pruned',
+        at,
+        actor,
+        dryRun,
+        trigger,
+        changedStates,
+      },
+      retention: status,
+    }
+  }
+
+  // R539: operator-triggered retention prune; dryRun is the default. Automatic
+  // schedule runs the same function with trigger='schedule' and an audit entry.
   app.post('/api/observability/retention/prune', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
@@ -10243,164 +10508,8 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
-      const nowMs = Date.now()
-      const actions: Record<string, Record<string, unknown>> = {}
-      try {
-        const chainResult = await withLock(join(stores.config.home, '.locks'), 'sla-metrics-audit-chain', async () => {
-          const chainState = await readSlaMetricsChainState()
-          if (chainState.error) throw new Error(`SLA_EXPORT_CHAIN_${chainState.error.toUpperCase()}`)
-          const chainEntries = chainState.entries as Array<Record<string, unknown> & { id: string; index: number; createdAt: string }>
-          const trimmed = trimSlaMetricsChain(chainEntries, nowMs, {
-            maxEntries: SLA_EXPORT_CHAIN_MAX_ENTRIES,
-            maxAgeMs: SLA_EXPORT_CHAIN_MAX_AGE_MS,
-          })
-          const files = await pruneSlaExportFiles(trimmed.kept, nowMs, { apply: !dryRun })
-          const entriesDropped = chainState.entries.length - files.kept.length
-          const chainChanged = trimmed.trimmed || entriesDropped > 0
-          let trimmedStart = chainState.trimmedStart
-          let firstIndex = chainState.firstIndex
-          let trimmedAt = chainState.trimmedAt
-          if (chainChanged) {
-            trimmedStart = true
-            const firstKept = files.kept[0]?.index
-            if (typeof firstKept === 'number' && Number.isInteger(firstKept)) firstIndex = firstKept
-            trimmedAt = new Date(nowMs).toISOString()
-            if (!dryRun) {
-              const persisted = { version: 1, entries: files.kept, trimmedStart, firstIndex, trimmedAt }
-              await writeFileAtomic(slaMetricsChainFile, `${JSON.stringify(persisted)}\n`, { mode: 0o600 })
-            }
-          }
-          return {
-            changed: chainChanged || files.trimmed,
-            droppedEntries: entriesDropped,
-            keptEntries: files.kept.length,
-            droppedFiles: files.droppedIds.length,
-            droppedFileIds: files.droppedIds,
-            droppedBytes: files.droppedBytes,
-            droppedFilesPlan: files.filesToDelete,
-            filesToDelete: files.filesToDelete,
-            plannedFiles: files.plannedFiles,
-            plannedBytes: files.plannedBytes,
-            bytesToDelete: files.bytesToDelete,
-            orphanPlan: files.orphanPlan,
-            blockedFiles: files.blockedFiles,
-            trimmedStart,
-            firstIndex: firstIndex ?? null,
-            trimmedAt,
-          }
-        })
-        actions.chain = {
-          applied: !dryRun,
-          changed: chainResult.changed,
-          droppedEntries: chainResult.droppedEntries,
-          keptEntries: chainResult.keptEntries,
-          trimmedStart: chainResult.trimmedStart,
-          firstIndex: chainResult.firstIndex,
-          trimmedAt: chainResult.trimmedAt,
-        }
-        actions.exports = {
-          applied: !dryRun,
-          changed: chainResult.droppedFiles > 0,
-          droppedFiles: chainResult.droppedFiles,
-          droppedFileIds: chainResult.droppedFileIds,
-          droppedBytes: chainResult.droppedBytes,
-          filesToDelete: chainResult.filesToDelete,
-          plannedFiles: chainResult.plannedFiles,
-          plannedBytes: chainResult.plannedBytes,
-          bytesToDelete: chainResult.bytesToDelete,
-          orphanPlan: chainResult.orphanPlan,
-          blockedFiles: chainResult.blockedFiles,
-        }
-      } catch (error) {
-        const message = describeError(error)
-        actions.chain = { applied: !dryRun, changed: false, error: message }
-        actions.exports = { applied: !dryRun, changed: false, error: message }
-      }
-      try {
-        const result = await pruneOsirisStallAlerts(nowMs, { apply: !dryRun })
-        actions.osirisStallAlerts = { applied: !dryRun, ...result }
-      } catch (error) {
-        actions.osirisStallAlerts = { applied: !dryRun, changed: false, error: describeError(error) }
-      }
-      try {
-        const result = await slaDelivery.pruneRetention(nowMs, { dryRun })
-        actions.slaDeliveries = { applied: !dryRun, ...result }
-      } catch (error) {
-        actions.slaDeliveries = { applied: !dryRun, changed: false, error: describeError(error) }
-      }
-      try {
-        const result = await skillSync.pruneRetention(nowMs, { dryRun })
-        actions.skillSyncState = { applied: !dryRun, ...result }
-      } catch (error) {
-        actions.skillSyncState = { applied: !dryRun, changed: false, error: describeError(error) }
-      }
-      try {
-        const result = await stores.observabilityTasks.prune(nowMs, { dryRun })
-        const rotatedFiles = result.archiveRotations.reduce((sum, rotation) => sum + rotation.removedFiles.length, 0)
-        actions.tasks = {
-          applied: !dryRun,
-          changed: result.trimmed || result.archived > 0 || result.archiveRotations.length > 0,
-          dropped: result.dropped,
-          trimmed: result.trimmed,
-          archived: result.archived,
-          archiveFile: result.archiveFile,
-          archiveRotations: result.archiveRotations.length,
-          archiveRotatedFiles: rotatedFiles,
-        }
-      } catch (error) {
-        actions.tasks = { applied: !dryRun, changed: false, error: describeError(error) }
-      }
-      const status = await readRetentionStatus()
-      const errors = Object.entries(actions).filter(([, action]) => typeof action.error === 'string').map(([state]) => state)
-      const changedStates = Object.entries(actions)
-        .filter(([, action]) => action.changed === true)
-        .map(([state]) => state)
-      const at = new Date(nowMs).toISOString()
-      let event: { id?: string } | null = null
-      try {
-        event = await stores.events.record({
-          name: 'observability.retention.pruned',
-          ownerId: null,
-          ts: at,
-          data: {
-            actor,
-            actorTokenId,
-            dryRun,
-            changedStates: changedStates.join(',') || 'none',
-            droppedEntries: Number(actions.chain?.droppedEntries ?? 0),
-            droppedFiles: Number(actions.exports?.droppedFiles ?? 0),
-            droppedAlerts: Number(actions.osirisStallAlerts?.droppedAlerts ?? 0),
-            droppedDeliveries: Number(actions.slaDeliveries?.droppedDeliveries ?? 0),
-            droppedRuns: Number(actions.skillSyncState?.droppedRuns ?? 0),
-            droppedTasks: Number(actions.tasks?.dropped ?? 0),
-            archivedTasks: Number(actions.tasks?.archived ?? 0),
-            archiveRotations: Number(actions.tasks?.archiveRotations ?? 0),
-            archiveRotatedFiles: Number(actions.tasks?.archiveRotatedFiles ?? 0),
-            orphanFiles: status.exports ? (status.exports as { orphanFiles?: number }).orphanFiles ?? 0 : 0,
-            errorStates: errors.join(',') || 'none',
-          },
-        })
-      } catch { event = null }
-      sendRedactedJson(res, 200, {
-        ok: errors.length === 0,
-        dryRun,
-        generatedAt: at,
-        actor: { label: actor, tokenId: actorTokenId, role: 'admin' },
-        actions,
-        orphanPlan: (actions.exports as { orphanPlan?: unknown } | undefined)?.orphanPlan ?? null,
-        orphans: (status.exports as { orphans?: unknown }).orphans ?? [],
-        health: status.health,
-        audit: {
-          recorded: Boolean(event),
-          eventId: event?.id ?? null,
-          event: 'observability.retention.pruned',
-          at,
-          actor,
-          dryRun,
-          changedStates,
-        },
-        retention: status,
-      })
+      const result = await performRetentionPrune({ dryRun, actor, actorTokenId, nowMs: Date.now(), trigger: 'operator' })
+      sendRedactedJson(res, 200, result)
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -10474,7 +10583,7 @@ export async function createMcpAioApp(
       })
     } catch (error) {
       if (error instanceof TaskArchiveIntegrityError) {
-        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, issues: error.issues })
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
       }
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -10532,7 +10641,7 @@ export async function createMcpAioApp(
       })
     } catch (error) {
       if (error instanceof TaskArchiveIntegrityError) {
-        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, issues: error.issues })
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
       }
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -10553,9 +10662,52 @@ export async function createMcpAioApp(
       const rawBefore = typeof req.query.before === 'string' ? req.query.before.trim() : ''
       const rawAfter = typeof req.query.after === 'string' ? req.query.after.trim() : ''
       const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : ''
-      if (rawFormat && rawFormat !== 'csv' && rawFormat !== 'json') {
+      const rawEventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : ''
+      if (rawFormat && rawFormat !== 'csv' && rawFormat !== 'json' && rawFormat !== 'ndjson') {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
         return
+      }
+      if (rawEventId && !/^[A-Za-z0-9_.:-]{1,200}$/.test(rawEventId)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_EVENT_ID', error: 'INVALID_RETENTION_AUDIT_EVENT_ID' })
+        return
+      }
+      const eventIdFilter = rawEventId || null
+      const countQuerySpecs: Array<{ key: string; min: string; max: string }> = [
+        { key: 'total', min: 'minCount', max: 'maxCount' },
+        { key: 'droppedEntries', min: 'minDroppedEntries', max: 'maxDroppedEntries' },
+        { key: 'droppedFiles', min: 'minDroppedFiles', max: 'maxDroppedFiles' },
+        { key: 'droppedAlerts', min: 'minDroppedAlerts', max: 'maxDroppedAlerts' },
+        { key: 'droppedDeliveries', min: 'minDroppedDeliveries', max: 'maxDroppedDeliveries' },
+        { key: 'droppedRuns', min: 'minDroppedRuns', max: 'maxDroppedRuns' },
+        { key: 'droppedTasks', min: 'minDroppedTasks', max: 'maxDroppedTasks' },
+        { key: 'archivedTasks', min: 'minArchivedTasks', max: 'maxArchivedTasks' },
+        { key: 'archiveRotations', min: 'minArchiveRotations', max: 'maxArchiveRotations' },
+        { key: 'archiveRotatedFiles', min: 'minArchiveRotatedFiles', max: 'maxArchiveRotatedFiles' },
+        { key: 'orphanFiles', min: 'minOrphanFiles', max: 'maxOrphanFiles' },
+      ]
+      const countRanges: Record<string, { min: number | null; max: number | null }> = {}
+      for (const spec of countQuerySpecs) {
+        const rawMin = typeof req.query[spec.min] === 'string' ? String(req.query[spec.min]).trim() : ''
+        const rawMax = typeof req.query[spec.max] === 'string' ? String(req.query[spec.max]).trim() : ''
+        const parseCount = (raw: string): number | null | 'invalid' => {
+          if (!raw) return null
+          if (!/^(0|[1-9]\d{0,8})$/.test(raw)) return 'invalid'
+          const value = Number(raw)
+          return Number.isSafeInteger(value) && value >= 0 ? value : 'invalid'
+        }
+        const min = parseCount(rawMin)
+        const max = parseCount(rawMax)
+        if (min === 'invalid' || max === 'invalid' || (min !== null && max !== null && min > max)) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COUNT_RANGE', error: 'INVALID_RETENTION_AUDIT_COUNT_RANGE' })
+          return
+        }
+        if (min !== null || max !== null) countRanges[spec.key] = { min, max }
+      }
+      const totalCountRange = countRanges.total ?? { min: null, max: null }
+      const namedCountRanges: Record<string, { min: number | null; max: number | null }> = {}
+      for (const key of Object.keys(countRanges)) {
+        if (key === 'total') continue
+        namedCountRanges[key] = countRanges[key]!
       }
       if (!fromParsed.ok || !toParsed.ok || rawActor.length > 120 || (fromParsed.ms !== null && toParsed.ms !== null && fromParsed.ms > toParsed.ms)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_RANGE', error: 'INVALID_RETENTION_AUDIT_RANGE' })
@@ -10589,6 +10741,8 @@ export async function createMcpAioApp(
         toMs: toParsed.ms,
         actor: rawActor || null,
         dryRun: dryRunFilter,
+        eventId: eventIdFilter,
+        countFilters: countRanges,
       })
       let cursorDirection: 'before' | 'after' | null = null
       let cursorAnchor: { ts: string; seq: number; id: string } | null = null
@@ -10628,7 +10782,27 @@ export async function createMcpAioApp(
           const tsMs = Date.parse(event.ts)
           if (rawActor && actor !== rawActor) continue
           if (dryRunFilter !== null && eventDryRun !== dryRunFilter) continue
+          if (eventIdFilter && event.id !== eventIdFilter) continue
           if (toParsed.ms !== null && (!Number.isFinite(tsMs) || tsMs > toParsed.ms)) continue
+          const counts: Record<string, number> = {
+            droppedEntries: Number(data.droppedEntries ?? 0),
+            droppedFiles: Number(data.droppedFiles ?? 0),
+            droppedAlerts: Number(data.droppedAlerts ?? 0),
+            droppedDeliveries: Number(data.droppedDeliveries ?? 0),
+            droppedRuns: Number(data.droppedRuns ?? 0),
+            droppedTasks: Number(data.droppedTasks ?? 0),
+            archivedTasks: Number(data.archivedTasks ?? 0),
+            archiveRotations: Number(data.archiveRotations ?? 0),
+            archiveRotatedFiles: Number(data.archiveRotatedFiles ?? 0),
+            orphanFiles: Number(data.orphanFiles ?? 0),
+          }
+          let countMismatch = false
+          for (const [key, range] of Object.entries(countRanges)) {
+            const value = key === 'total' ? Object.values(counts).reduce((sum, item) => sum + item, 0) : counts[key] ?? 0
+            if (range.min !== null && value < range.min) countMismatch = true
+            if (range.max !== null && value > range.max) countMismatch = true
+          }
+          if (countMismatch) continue
           collected.push({
             id: event.id,
             seq: event.seq,
@@ -10638,19 +10812,15 @@ export async function createMcpAioApp(
             actorTokenId: typeof data.actorTokenId === 'string' ? data.actorTokenId : null,
             dryRun: eventDryRun,
             changedStates: typeof data.changedStates === 'string' && data.changedStates !== 'none' ? data.changedStates.split(',') : [],
-            counts: {
-              droppedEntries: Number(data.droppedEntries ?? 0),
-              droppedFiles: Number(data.droppedFiles ?? 0),
-              droppedAlerts: Number(data.droppedAlerts ?? 0),
-              droppedDeliveries: Number(data.droppedDeliveries ?? 0),
-              droppedRuns: Number(data.droppedRuns ?? 0),
-              droppedTasks: Number(data.droppedTasks ?? 0),
-              archivedTasks: Number(data.archivedTasks ?? 0),
-              archiveRotations: Number(data.archiveRotations ?? 0),
-              archiveRotatedFiles: Number(data.archiveRotatedFiles ?? 0),
-              orphanFiles: Number(data.orphanFiles ?? 0),
-            },
+            counts,
             errorStates: typeof data.errorStates === 'string' && data.errorStates !== 'none' ? data.errorStates.split(',') : [],
+            trigger: typeof data.trigger === 'string' ? data.trigger : 'operator',
+            archive: {
+              signed: data.archiveSigned === 'true',
+              manifestHash: typeof data.archiveManifestHash === 'string' && data.archiveManifestHash !== 'none' ? data.archiveManifestHash : null,
+              keyId: typeof data.archiveKeyId === 'string' && data.archiveKeyId !== 'none' ? data.archiveKeyId : null,
+              errorCodes: typeof data.archiveErrorCodes === 'string' && data.archiveErrorCodes !== 'none' ? data.archiveErrorCodes.split(',') : [],
+            },
             description: event.description,
           })
         }
@@ -10669,6 +10839,10 @@ export async function createMcpAioApp(
         to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
         actor: rawActor || null,
         dryRun: dryRunFilter,
+        eventId: eventIdFilter,
+        minCount: totalCountRange.min,
+        maxCount: totalCountRange.max,
+        countFilters: namedCountRanges,
       }
       const generatedAt = new Date().toISOString()
       const stamp = generatedAt.slice(0, 10)
@@ -10677,6 +10851,15 @@ export async function createMcpAioApp(
         return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
       }
       if (rawFormat) {
+        if (rawFormat === 'ndjson') {
+          const lines = collected.map((event) => JSON.stringify(event))
+          res.status(200)
+            .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.ndjson"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(lines.length > 0 ? `${lines.join('\n')}\n` : '')
+          return
+        }
         if (rawFormat === 'csv') {
           const header = 'id,ts,actor,actorTokenId,dryRun,changedStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,errorStates,description'
           const rows = collected.map((event) => {
@@ -10744,7 +10927,7 @@ export async function createMcpAioApp(
         const eligible = cursorDirection === 'before'
           ? collected.filter((event) => compareRetentionAuditNewer(anchorOf(event), anchor) < 0)
           : collected.filter((event) => compareRetentionAuditNewer(anchorOf(event), anchor) > 0)
-        slice = eligible.slice(0, limit)
+        slice = cursorDirection === 'before' ? eligible.slice(0, limit) : eligible.slice(-limit)
         if (slice.length > 0) {
           sliceStart = Math.max(0, collected.indexOf(slice[0]!))
           const firstAnchor = anchorOf(slice[0]!)
@@ -23304,6 +23487,9 @@ export async function createMcpAioApp(
     skillSync.stop()
     if (slaWatchTimer) clearInterval(slaWatchTimer)
     slaWatchTimer = null
+    if (retentionPruneTimer) clearInterval(retentionPruneTimer)
+    retentionPruneTimer = null
+    retentionPruneNextRunAt = null
     // A closing app must not write a task another instance now owns.
     stores.taskJobs.dispose()
     await stores.webhooks.stop()
@@ -23375,6 +23561,111 @@ export async function createMcpAioApp(
     sendRedactedJson(res, status, { error: message, code })
   })
 
+  // R539: scheduled retention prune. Dry-run by default; every run writes an
+  // audit event and its last result is exposed in the operator retention panel.
+  const runScheduledRetentionPrune = async (): Promise<void> => {
+    const startedMs = Date.now()
+    const startedAt = new Date(startedMs).toISOString()
+    const intervalMs = Math.max(100, stores.config.retentionPruneIntervalMs)
+    retentionPruneNextRunAt = new Date(startedMs + intervalMs).toISOString()
+    const previous = await readRetentionPruneScheduleState()
+    const previousRuns = typeof previous.runs === 'number' && Number.isFinite(previous.runs) ? previous.runs : 0
+    const dryRun = stores.config.retentionPruneDryRun
+    const orphanMaxAgeMs = stores.config.retentionPruneOrphanMaxAgeMs
+    let state: Record<string, unknown>
+    try {
+      const payload = await performRetentionPrune({
+        dryRun,
+        actor: 'scheduler',
+        actorTokenId: null,
+        nowMs: startedMs,
+        trigger: 'schedule',
+        orphanMaxAgeMs,
+      })
+      const actions = (payload.actions ?? {}) as Record<string, Record<string, unknown>>
+      const errorStates = Object.entries(actions).filter(([, action]) => typeof action.error === 'string').map(([name]) => name)
+      const changedStates = Object.entries(actions).filter(([, action]) => action.changed === true).map(([name]) => name)
+      const audit = (payload.audit ?? {}) as { eventId?: string | null }
+      const finishedAt = new Date().toISOString()
+      state = {
+        version: 1,
+        enabled: stores.config.retentionPruneScheduleEnabled,
+        intervalMs,
+        dryRun,
+        orphanMaxAgeMs,
+        runs: previousRuns + 1,
+        lastRunAt: startedAt,
+        lastFinishedAt: finishedAt,
+        lastStatus: errorStates.length > 0 ? 'warning' : 'ok',
+        lastTrigger: 'schedule',
+        lastEventId: typeof audit.eventId === 'string' ? audit.eventId : null,
+        lastError: errorStates.length > 0 ? `errors: ${errorStates.join(',')}` : null,
+        lastSummary: {
+          changedStates,
+          errorStates,
+          archiveIntegrityFailure: payload.archiveIntegrityFailure ?? null,
+          actions: Object.fromEntries(Object.entries(actions).map(([name, action]) => [name, {
+            changed: action.changed === true,
+            error: typeof action.error === 'string' ? action.error : null,
+            ...(Array.isArray(action.errorCodes) ? { errorCodes: action.errorCodes } : {}),
+          }])),
+        },
+        nextRunAt: retentionPruneNextRunAt,
+      }
+    } catch (error) {
+      const message = describeError(error)
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.pruned',
+          ownerId: null,
+          ts: startedAt,
+          data: {
+            actor: 'scheduler',
+            actorTokenId: null,
+            dryRun,
+            trigger: 'schedule',
+            changedStates: 'none',
+            errorStates: 'schedule',
+            errorMessage: message,
+          },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* audit failure must not stop the scheduler */ }
+      state = {
+        version: 1,
+        enabled: stores.config.retentionPruneScheduleEnabled,
+        intervalMs,
+        dryRun,
+        orphanMaxAgeMs,
+        runs: previousRuns + 1,
+        lastRunAt: startedAt,
+        lastFinishedAt: new Date().toISOString(),
+        lastStatus: 'error',
+        lastTrigger: 'schedule',
+        lastEventId: eventId,
+        lastError: message,
+        lastSummary: null,
+        nextRunAt: retentionPruneNextRunAt,
+      }
+    }
+    try {
+      await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_FILE), `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 })
+    } catch (error) {
+      logSafeError('[retention-schedule] failed to persist schedule state', error)
+    }
+  }
+
+  const startRetentionPruneSchedule = (): void => {
+    if (!stores.config.retentionPruneScheduleEnabled) return
+    const intervalMs = Math.max(100, stores.config.retentionPruneIntervalMs)
+    retentionPruneNextRunAt = new Date(Date.now() + intervalMs).toISOString()
+    retentionPruneTimer = setInterval(() => {
+      void runScheduledRetentionPrune().catch((error: unknown) => logSafeError('[retention-schedule] failed', error))
+    }, intervalMs)
+    retentionPruneTimer.unref?.()
+  }
+
   // R527: start automatic skill sync and the SLA watch once the server listens.
   const startBackgroundTasks = (): void => {
     skillSync.start()
@@ -23384,6 +23675,7 @@ export async function createMcpAioApp(
     runSlaWatch()
     slaWatchTimer = setInterval(runSlaWatch, Math.max(10, stores.config.slaWatchIntervalMs))
     slaWatchTimer.unref?.()
+    startRetentionPruneSchedule()
   }
 
   return {

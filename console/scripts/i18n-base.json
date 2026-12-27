@@ -10683,5 +10683,90 @@
     "key": "retention.orphanThreshold",
     "pl": "Próg wieku orphanów: {hours} h",
     "en": "Orphan age threshold: {hours} h"
+  },
+  {
+    "key": "retention.scheduleTitle",
+    "pl": "Harmonogram automatycznego prune",
+    "en": "Automatic prune schedule"
+  },
+  {
+    "key": "retention.scheduleSummary",
+    "pl": "Harmonogram: {state}, co {interval} min, {dryRun}, próg orphanów {hours} h",
+    "en": "Schedule: {state}, every {interval} min, {dryRun}, orphan threshold {hours} h"
+  },
+  {
+    "key": "retention.scheduleEnabled",
+    "pl": "włączony",
+    "en": "enabled"
+  },
+  {
+    "key": "retention.scheduleDisabled",
+    "pl": "wyłączony",
+    "en": "disabled"
+  },
+  {
+    "key": "retention.scheduleDryRunOn",
+    "pl": "dry-run",
+    "en": "dry-run"
+  },
+  {
+    "key": "retention.scheduleDryRunOff",
+    "pl": "zapisuje zmiany",
+    "en": "writes changes"
+  },
+  {
+    "key": "retention.scheduleLastRun",
+    "pl": "Przebiegi: {runs}, ostatni: {at} ({status})",
+    "en": "Runs: {runs}, last: {at} ({status})"
+  },
+  {
+    "key": "retention.scheduleNever",
+    "pl": "nigdy",
+    "en": "never"
+  },
+  {
+    "key": "retention.scheduleStatusOk",
+    "pl": "ok",
+    "en": "ok"
+  },
+  {
+    "key": "retention.scheduleStatusWarning",
+    "pl": "ostrzeżenie",
+    "en": "warning"
+  },
+  {
+    "key": "retention.scheduleStatusError",
+    "pl": "błąd",
+    "en": "error"
+  },
+  {
+    "key": "retention.scheduleStatusNever",
+    "pl": "jeszcze nie uruchomiono",
+    "en": "not run yet"
+  },
+  {
+    "key": "retention.scheduleNextRun",
+    "pl": "Następny przebieg: {at}",
+    "en": "Next run: {at}"
+  },
+  {
+    "key": "retention.auditFilterEventId",
+    "pl": "ID zdarzenia",
+    "en": "Event ID"
+  },
+  {
+    "key": "retention.auditFilterMinCount",
+    "pl": "Min. licznik",
+    "en": "Min count"
+  },
+  {
+    "key": "retention.auditFilterMaxCount",
+    "pl": "Maks. licznik",
+    "en": "Max count"
+  },
+  {
+    "key": "retention.auditExportNdjson",
+    "pl": "Eksport audytu (NDJSON)",
+    "en": "Export audit (NDJSON)"
   }
 ]

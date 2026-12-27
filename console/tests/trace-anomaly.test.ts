@@ -51,8 +51,8 @@ import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src
 import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
 import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
-import { parseSlaChainFile, verifySignedSlaVerificationReport, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
-import { appendTaskArchive, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
+import { parseSlaChainFile, signSlaVerificationReport, slaVerificationReportKeyIdentity, verifySignedSlaVerificationReport, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
+import { appendTaskArchive, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE, TASK_ARCHIVE_MANIFEST_FILE, TASK_ARCHIVE_SIGNING_KEY_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -3352,4 +3352,180 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility, R538 gzip archive manifest/integrity, batch signed report CLI/--verify-report, audit cursor/export and orphan plans)')
+// R539: Ed25519 manifest signing, manifest+segment replacement detection, and
+// --verify-report expected key/fingerprint plus batch error summaries.
+{
+  const r539Now = Date.parse('2026-12-27T12:00:00.000Z')
+  const r539Day = 24 * 60 * 60_000
+  const r539Dir = await mkdtemp(join(tmpdir(), 'mcp-aio-r539-'))
+  try {
+    const r539Tsx = join(process.cwd(), 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx')
+    const archiveDir = join(r539Dir, 'observability-tasks-archive')
+    const task = (id: string, timeMs: number) => ({ id, ownerTokenId: 'tok-owner-a', recommendationId: `high_error_rate:${id}`, status: 'resolved', createdAt: new Date(timeMs).toISOString(), updatedAt: new Date(timeMs).toISOString() })
+    await appendTaskArchive(archiveDir, 'observability-tasks-archive', [task('otk_r539_a', r539Now - 3 * r539Day)], r539Now - 3 * r539Day)
+    await appendTaskArchive(archiveDir, 'observability-tasks-archive', [task('otk_r539_b', r539Now - 2 * r539Day)], r539Now - 2 * r539Day)
+    const r539ManifestPath = join(archiveDir, TASK_ARCHIVE_MANIFEST_FILE)
+    const r539ManifestRaw = await readFile(r539ManifestPath, 'utf8')
+    const r539Manifest = JSON.parse(r539ManifestRaw) as { version: number; segments: Array<{ file: string }>; signature?: { algorithm: string; keyId: string; publicKeyFingerprint: string; publicKeyPem: string; signature: string; signedAt: string } }
+    assert.equal(r539Manifest.version, 1)
+    assert.equal(r539Manifest.signature?.algorithm, 'Ed25519')
+    assert.match(String(r539Manifest.signature?.keyId), /^key_[a-f0-9]{12}$/)
+    assert.match(String(r539Manifest.signature?.publicKeyFingerprint), /^ed25519:[a-f0-9]{24}$/)
+    assert.ok(String(r539Manifest.signature?.publicKeyPem).includes('BEGIN PUBLIC KEY'))
+    assert.match(String(r539Manifest.signature?.signature), /^[A-Za-z0-9+/=]+$/)
+    const r539Verify = await verifyTaskArchive(archiveDir)
+    assert.equal(r539Verify.ok, true, JSON.stringify(r539Verify.issues))
+    assert.equal(r539Verify.signed, true)
+    assert.equal(r539Verify.keyId, r539Manifest.signature!.keyId)
+    assert.match(String(r539Verify.manifestHash), /^[a-f0-9]{64}$/)
+    const r539KeyPath = join(r539Dir, TASK_ARCHIVE_SIGNING_KEY_FILE)
+    const r539KeyFile = JSON.parse(await readFile(r539KeyPath, 'utf8')) as { publicKeyPem: string; privateKeyPem: string }
+    const r539PubPath = join(r539Dir, 'archive-public-key.pem')
+    await writeFile(r539PubPath, r539KeyFile.publicKeyPem)
+    assert.equal((await verifyTaskArchive(archiveDir, { expectedPublicKeyPem: r539KeyFile.publicKeyPem })).ok, true, 'expected public key matches the signed manifest')
+    const r539WrongKey = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString()
+    const r539WrongKeyCheck = await verifyTaskArchive(archiveDir, { expectedPublicKeyPem: r539WrongKey })
+    assert.equal(r539WrongKeyCheck.ok, false)
+    assert.ok(r539WrongKeyCheck.issues.some((issue) => issue.code === 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH'))
+    const r539WrongIdCheck = await verifyTaskArchive(archiveDir, { expectedKeyId: 'key_000000000000' })
+    assert.equal(r539WrongIdCheck.ok, false)
+    assert.ok(r539WrongIdCheck.issues.some((issue) => issue.code === 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH' && issue.reason === 'manifest_key_mismatch'))
+
+    // A copy outside the key/anchor directory needs the expected key, an expected key id or allowEmbeddedKey.
+    const movedRoot = join(r539Dir, 'moved-root')
+    const movedArchive = join(movedRoot, 'observability-tasks-archive')
+    await mkdir(movedArchive, { recursive: true })
+    await copyFile(r539ManifestPath, join(movedArchive, TASK_ARCHIVE_MANIFEST_FILE))
+    for (const seg of r539Manifest.segments) await copyFile(join(archiveDir, seg.file), join(movedArchive, seg.file))
+    const movedDefault = await verifyTaskArchive(movedArchive)
+    assert.equal(movedDefault.ok, false)
+    assert.ok(movedDefault.issues.some((issue) => issue.code === 'TASK_ARCHIVE_MANIFEST_KEY_MISSING'))
+    assert.equal((await verifyTaskArchive(movedArchive, { allowEmbeddedKey: true })).ok, true)
+    assert.equal((await verifyTaskArchive(movedArchive, { expectedPublicKeyPem: r539KeyFile.publicKeyPem })).ok, true)
+    assert.equal((await verifyTaskArchive(movedArchive, { expectedPublicKeyPem: r539WrongKey })).ok, false)
+
+    // Unsigned manifest and content tampering without re-signing.
+    const r539Unsigned = { ...JSON.parse(r539ManifestRaw) as Record<string, unknown> }
+    delete r539Unsigned.signature
+    await writeFile(r539ManifestPath, JSON.stringify(r539Unsigned))
+    const r539UnsignedCheck = await verifyTaskArchive(archiveDir)
+    assert.equal(r539UnsignedCheck.ok, false)
+    assert.ok(r539UnsignedCheck.issues.some((issue) => issue.code === 'TASK_ARCHIVE_MANIFEST_UNSIGNED' && issue.reason === 'manifest_unsigned'))
+    const r539TamperedManifest = JSON.parse(r539ManifestRaw) as Record<string, unknown>
+    r539TamperedManifest.totals = { ...(r539TamperedManifest.totals as Record<string, unknown>), entries: 999 }
+    await writeFile(r539ManifestPath, JSON.stringify(r539TamperedManifest))
+    const r539TamperedCheck = await verifyTaskArchive(archiveDir)
+    assert.equal(r539TamperedCheck.ok, false)
+    assert.ok(r539TamperedCheck.issues.some((issue) => issue.code === 'TASK_ARCHIVE_MANIFEST_SIGNATURE_INVALID' && issue.reason === 'manifest_signature_invalid'))
+    await writeFile(r539ManifestPath, r539ManifestRaw)
+    assert.equal((await verifyTaskArchive(archiveDir)).ok, true)
+
+    // Corrupt anchor file reports a clear code.
+    const anchorPath = join(r539Dir, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE)
+    const anchorRaw = await readFile(anchorPath, 'utf8')
+    await writeFile(anchorPath, '{broken')
+    const anchorInvalidCheck = await verifyTaskArchive(archiveDir)
+    assert.equal(anchorInvalidCheck.ok, false)
+    assert.ok(anchorInvalidCheck.issues.some((issue) => issue.code === 'TASK_ARCHIVE_MANIFEST_ANCHOR_INVALID' && issue.reason === 'manifest_anchor_invalid'))
+    await writeFile(anchorPath, anchorRaw)
+
+    // Replace the whole manifest together with its segments using another key.
+    const attackerRoot = join(r539Dir, 'attacker-root')
+    const attackerArchive = join(attackerRoot, 'observability-tasks-archive')
+    await appendTaskArchive(attackerArchive, 'observability-tasks-archive', [task('otk_attacker', r539Now - r539Day)], r539Now - r539Day)
+    const attackerManifest = JSON.parse(await readFile(join(attackerArchive, TASK_ARCHIVE_MANIFEST_FILE), 'utf8')) as { segments: Array<{ file: string }> }
+    for (const seg of r539Manifest.segments) await rm(join(archiveDir, seg.file), { force: true })
+    for (const seg of attackerManifest.segments) await copyFile(join(attackerArchive, seg.file), join(archiveDir, seg.file))
+    await copyFile(join(attackerArchive, TASK_ARCHIVE_MANIFEST_FILE), r539ManifestPath)
+    const r539Replaced = await verifyTaskArchive(archiveDir)
+    assert.equal(r539Replaced.ok, false, 'manifest replacement with segments is detected')
+    assert.ok(r539Replaced.issues.some((issue) => issue.code === 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH' && issue.reason === 'manifest_key_mismatch'))
+    assert.ok(r539Replaced.issues.some((issue) => issue.code === 'TASK_ARCHIVE_MANIFEST_REPLACED' && issue.reason === 'manifest_replaced' && issue.detail === 'anchor_mismatch'))
+    await assert.rejects(
+      () => readTaskArchiveEntries(archiveDir),
+      (error: unknown) => error instanceof TaskArchiveIntegrityError && error.code === 'TASK_ARCHIVE_INTEGRITY_ERROR' && error.codes.includes('TASK_ARCHIVE_MANIFEST_REPLACED') && error.codes.includes('TASK_ARCHIVE_MANIFEST_KEY_MISMATCH'),
+      'restore rejects a replaced manifest with detailed codes',
+    )
+    const r539RestoreCli = spawnSync(r539Tsx, ['scripts/restore-tasks-archive.mts', '--dir', archiveDir, '--json'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(r539RestoreCli.status, 2)
+    assert.match(r539RestoreCli.stderr, /codes: .*TASK_ARCHIVE_MANIFEST_REPLACED/)
+    assert.match(r539RestoreCli.stderr, /TASK_ARCHIVE_MANIFEST_KEY_MISMATCH/)
+
+    // Prune refuses to append to a replaced archive.
+    const r539Store = new ObservabilityTaskStore(join(r539Dir, 'tasks-after-replace.json'))
+    await assert.rejects(() => r539Store.prune(r539Now + 200 * r539Day), (error: unknown) => error instanceof TaskArchiveIntegrityError && error.codes.includes('TASK_ARCHIVE_MANIFEST_REPLACED'))
+
+    // --verify-report expected key/fingerprint and CSV/JSON error summary.
+    const reportKeys = generateKeyPairSync('ed25519')
+    const reportPrivate = reportKeys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+    const reportPublic = reportKeys.publicKey.export({ type: 'spki', format: 'pem' }).toString()
+    const report = signSlaVerificationReport({ version: 1, generatedAt: new Date(r539Now).toISOString(), ok: true, total: 0, passed: 0, failed: 0 }, { privateKeyPem: reportPrivate })
+    const reportPath = join(r539Dir, 'signed-report.json')
+    const reportPubPath = join(r539Dir, 'report-public-key.pem')
+    const wrongPubPath = join(r539Dir, 'wrong-public-key.pem')
+    const badReportPath = join(r539Dir, 'bad-report.json')
+    await writeFile(reportPath, JSON.stringify(report))
+    await writeFile(reportPubPath, reportPublic)
+    await writeFile(wrongPubPath, r539WrongKey)
+    await writeFile(badReportPath, '{not-json')
+    const reportIdentity = slaVerificationReportKeyIdentity(reportPublic)
+    const r539Cli = (...cliArgs: string[]) => spawnSync(r539Tsx, ['scripts/verify-sla-export.mts', ...cliArgs], { cwd: process.cwd(), encoding: 'utf8' })
+    const r539VerifyOk = r539Cli('--verify-report', reportPath, '--expect-public-key', reportPubPath, '--expect-key-fingerprint', reportIdentity.publicKeyFingerprint, '--json')
+    assert.equal(r539VerifyOk.status, 0, r539VerifyOk.stderr || r539VerifyOk.stdout)
+    const r539VerifyOkJson = JSON.parse(r539VerifyOk.stdout) as { ok: boolean; results: Array<{ expectedKeyValid: boolean; publicKeyFingerprint: string }> }
+    assert.equal(r539VerifyOkJson.ok, true)
+    assert.equal(r539VerifyOkJson.results[0]!.expectedKeyValid, true)
+    assert.equal(r539VerifyOkJson.results[0]!.publicKeyFingerprint, reportIdentity.publicKeyFingerprint)
+    const r539VerifyFingerprintOnly = r539Cli('--verify-report', reportPath, '--expect-key-fingerprint', reportIdentity.fullFingerprint)
+    assert.equal(r539VerifyFingerprintOnly.status, 0, r539VerifyFingerprintOnly.stderr || r539VerifyFingerprintOnly.stdout)
+    const r539VerifyWrongFingerprint = r539Cli('--verify-report', reportPath, '--expect-key-fingerprint', 'ed25519:000000000000000000000000', '--json')
+    assert.equal(r539VerifyWrongFingerprint.status, 1)
+    const r539WrongFpJson = JSON.parse(r539VerifyWrongFingerprint.stdout) as { ok: boolean; results: Array<{ reason: string; expectedKeyValid: boolean }> }
+    assert.equal(r539WrongFpJson.ok, false)
+    assert.equal(r539WrongFpJson.results[0]!.reason, 'expected_key_mismatch')
+    assert.equal(r539WrongFpJson.results[0]!.expectedKeyValid, false)
+    const r539VerifyWrongKey = r539Cli('--verify-report', reportPath, '--expect-public-key', wrongPubPath, '--json')
+    assert.equal(r539VerifyWrongKey.status, 1)
+    assert.equal((JSON.parse(r539VerifyWrongKey.stdout) as { results: Array<{ reason: string }> }).results[0]!.reason, 'expected_key_mismatch')
+    const r539InvalidExpectKey = join(r539Dir, 'not-a-key.pem')
+    await writeFile(r539InvalidExpectKey, 'not a public key')
+    assert.equal(r539Cli('--verify-report', reportPath, '--expect-public-key', r539InvalidExpectKey).status, 2, 'invalid expected key file exits 2')
+    const summaryCsv = join(r539Dir, 'errors.csv')
+    const summaryJson = join(r539Dir, 'errors.json')
+    const r539Summary = r539Cli('--verify-report', reportPath, '--verify-report', badReportPath, '--error-summary-csv', summaryCsv, '--error-summary-json', summaryJson, '--json')
+    assert.equal(r539Summary.status, 2, 'one invalid report is a usage error')
+    const r539SummaryOut = JSON.parse(r539Summary.stdout) as { ok: boolean; errorSummary: { csv: string | null; json: string | null } }
+    assert.equal(r539SummaryOut.ok, false)
+    assert.equal(r539SummaryOut.errorSummary.csv, summaryCsv)
+    assert.equal(r539SummaryOut.errorSummary.json, summaryJson)
+    const csvText = await readFile(summaryCsv, 'utf8')
+    assert.ok(csvText.startsWith('scope,id,status,code,reason,file,message,errors\r\n'))
+    assert.equal(csvText.trim().split('\r\n').length, 2, 'error summary CSV has one row for the invalid report')
+    assert.ok(csvText.includes('usage_error') && csvText.includes('INVALID_JSON'))
+    const summary = JSON.parse(await readFile(summaryJson, 'utf8')) as { version: number; mode: string; ok: boolean; totalErrors: number; failed: number; usageErrors: number; errors: Array<{ scope: string; status: string; code: string; file: string; errors: string[] }> }
+    assert.equal(summary.version, 1)
+    assert.equal(summary.mode, 'verify-report')
+    assert.equal(summary.ok, false)
+    assert.equal(summary.totalErrors, 1)
+    assert.equal(summary.failed, 0)
+    assert.equal(summary.usageErrors, 1)
+    assert.equal(summary.errors[0]!.scope, 'report')
+    assert.equal(summary.errors[0]!.status, 'usage_error')
+    assert.equal(summary.errors[0]!.code, 'INVALID_JSON')
+    assert.equal(summary.errors[0]!.file, badReportPath)
+    assert.equal(summary.errors[0]!.errors[0], 'invalid JSON report')
+    const okSummaryCsv = join(r539Dir, 'errors-ok.csv')
+    const okSummaryJson = join(r539Dir, 'errors-ok.json')
+    const r539OkSummary = r539Cli('--verify-report', reportPath, '--error-summary-csv', okSummaryCsv, '--error-summary-json', okSummaryJson)
+    assert.equal(r539OkSummary.status, 0, r539OkSummary.stderr || r539OkSummary.stdout)
+    assert.equal((await readFile(okSummaryCsv, 'utf8')).trim().split('\r\n').length, 1, 'clean error summary CSV has only the header')
+    const okSummary = JSON.parse(await readFile(okSummaryJson, 'utf8')) as { ok: boolean; totalErrors: number; errors: unknown[] }
+    assert.equal(okSummary.ok, true)
+    assert.equal(okSummary.totalErrors, 0)
+    assert.deepEqual(okSummary.errors, [])
+  } finally {
+    await rm(r539Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility, R538 gzip archive manifest/integrity, batch signed report CLI/--verify-report, audit cursor/export and orphan plans, R539 Ed25519 manifest signing/replacement detection and --verify-report key/fingerprint with error summaries)')

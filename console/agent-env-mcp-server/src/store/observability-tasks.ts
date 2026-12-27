@@ -13,8 +13,11 @@ import {
   appendTaskArchive,
   normalizeTaskArchiveLimits,
   TASK_ARCHIVE_DIR_NAME,
+  TaskArchiveIntegrityError,
+  verifyTaskArchive,
   type TaskArchiveLimits,
   type TaskArchiveRotationEvent,
+  type TaskArchiveTrustOptions,
 } from '../lib/task-archive.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
@@ -536,17 +539,25 @@ export interface SlaWatchChange {
   escalation?: SlaEscalationInfo
 }
 
-export interface TaskArchiveOptions extends Partial<TaskArchiveLimits> {
+export interface TaskArchiveOptions extends Partial<TaskArchiveLimits>, TaskArchiveTrustOptions {
   /** R537: called for every archive segment split or oldest-file rotation. */
   onRotate?: (event: TaskArchiveRotationEvent) => void | Promise<void>
 }
 
 export class ObservabilityTaskStore {
   private readonly archiveLimits: TaskArchiveLimits
+  private readonly archiveTrust: TaskArchiveTrustOptions
   private readonly onArchiveRotate?: (event: TaskArchiveRotationEvent) => void | Promise<void>
 
   constructor(readonly filePath: string, options: TaskArchiveOptions = {}) {
     this.archiveLimits = normalizeTaskArchiveLimits(options)
+    this.archiveTrust = {
+      ...(options.signingKeyFile ? { signingKeyFile: options.signingKeyFile } : {}),
+      ...(options.anchorFile ? { anchorFile: options.anchorFile } : {}),
+      ...(options.expectedPublicKeyPem ? { expectedPublicKeyPem: options.expectedPublicKeyPem } : {}),
+      ...(options.expectedKeyId ? { expectedKeyId: options.expectedKeyId } : {}),
+      ...(options.allowEmbeddedKey ? { allowEmbeddedKey: true } : {}),
+    }
     this.onArchiveRotate = options.onRotate
   }
 
@@ -612,6 +623,7 @@ export class ObservabilityTaskStore {
       nowMs,
       this.archiveLimits,
       new Date(nowMs).toISOString(),
+      this.archiveTrust,
     )
     for (const event of result.events) {
       try {
@@ -649,14 +661,26 @@ export class ObservabilityTaskStore {
     archived: number
     archiveFile: string | null
     archiveRotations: TaskArchiveRotationEvent[]
+    archiveIntegrity: { ok: boolean; manifestPresent: boolean; manifestHash: string | null; signed: boolean; keyId: string | null }
   }> {
     await this.init()
     return withLock(this.lockDir, 'observability-tasks', async () => {
+      const integrity = await verifyTaskArchive(this.archiveDir(), this.archiveTrust)
+      if (integrity.manifestPresent && !integrity.ok) {
+        throw new TaskArchiveIntegrityError(integrity.issues)
+      }
+      const archiveIntegrity = {
+        ok: integrity.ok,
+        manifestPresent: integrity.manifestPresent,
+        manifestHash: integrity.manifestHash,
+        signed: integrity.signed,
+        keyId: integrity.keyId,
+      }
       const state = await this.load()
       const pruned = pruneObservabilityTasks(state.tasks, nowMs)
       const persistedTrim = state.trimmedStart === true
       if (!pruned.trimmed && !persistedTrim) {
-        return { dropped: 0, trimmed: false, archived: 0, archiveFile: null, archiveRotations: [] }
+        return { dropped: 0, trimmed: false, archived: 0, archiveFile: null, archiveRotations: [], archiveIntegrity }
       }
       if (options.dryRun) {
         return {
@@ -665,6 +689,7 @@ export class ObservabilityTaskStore {
           archived: pruned.droppedTasks.length,
           archiveFile: pruned.droppedTasks.length > 0 ? this.archivePathFor(nowMs) : null,
           archiveRotations: [],
+          archiveIntegrity,
         }
       }
       const archived = pruned.droppedTasks.length > 0
@@ -680,6 +705,7 @@ export class ObservabilityTaskStore {
         archived: pruned.droppedTasks.length,
         archiveFile: archived.archiveFile,
         archiveRotations: archived.events,
+        archiveIntegrity,
       }
     })
   }

@@ -222,3 +222,35 @@ per-directory report paths.
 Exit codes are 0 when all directories and reports verify, 1 for a verification
 failure or tampered report, and 2 for usage, missing/unreadable files, invalid
 JSON or a report artifact write error.
+
+## R539 expected report key/fingerprint and batch error summaries
+
+`--verify-report` accepts an optional expected signing key or fingerprint:
+
+- `--expect-public-key <pem>` (aliases `--expected-public-key`, `--public-key`)
+  compares the report public key identity with the PEM file; an unreadable or
+  invalid PEM exits 2.
+- `--expect-key-fingerprint <fp>` (aliases `--expected-key-fingerprint`,
+  `--fingerprint`) accepts `ed25519:<24hex>`, `sha256:<64hex>`, the full hex
+  digest or `key_<12hex>`. Both can be supplied together.
+
+Verification rows expose `expectedKeyValid` and `publicKeyFingerprint`; a key
+or fingerprint mismatch exits 1 with `reason: "expected_key_mismatch"`. The
+same options are supported by the library call
+`verifySignedSlaVerificationReport(report, { expectedPublicKeyPem,
+expectedKeyFingerprint })`.
+
+`--error-summary-csv <file>` and `--error-summary-json <file>` (aliases
+`--errors-csv|json`, `--error-report-csv|json`) export the error summary for
+batch `--dir`, single `--dir`, export files and `--verify-report` runs:
+
+- CSV header: `scope,id,status,code,reason,file,message,errors` (CRLF, quoted
+  when needed; a clean run writes only the header).
+- JSON: `{ version: 1, generatedAt, mode, ok, totalErrors, failed,
+  usageErrors, errors: [{ scope, id, status, code, reason, file, message,
+  errors }] }`. Scopes are `directory`, `export`, `report`, `artifact` and
+  `chain`; status is `failed` or `usage_error`.
+
+A write failure prints `error summary: ERROR (...)` and exits 2. Human output
+prints `error summary CSV: <path>` / `error summary JSON: <path>`; signed JSON
+report bodies are unchanged so their Ed25519 signature still verifies.
