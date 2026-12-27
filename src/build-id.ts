@@ -6,4 +6,4 @@
   checks the page meta tag against it, and scripts/check-site-build.mjs compares
   the live page with the value computed from main.
 */
-export const SITE_BUILD_ID = '3f65bd286de50cfb'
+export const SITE_BUILD_ID = '8c5abb2f63110fbe'
