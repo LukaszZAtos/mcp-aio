@@ -125,7 +125,19 @@ and the root build passed. The capture helpers (Chromium headless shell and
 local fontconfig) are sandbox tools, not repository files. The follow-up hero commit
 also carries the refreshed `src/build-id.ts` (`fc5e66f69f797643`).
 
-## 5. Blockers and follow-ups
+## 5. CI after push
+
+- Run `52171281595` on `65b5e91d`: 39 of 40 check runs passed (including the
+  console suites 1/4..4/4, `Console chunk budget`, `Documentation claims`,
+  `Dependency and surface scan`, `Root site browser E2E`, `Console container
+  image`, `Operator console (typecheck and gates)`, the Node versions and the
+  other gates). `Root site` was still in progress after 12 minutes with its
+  checkout step hung in "Fetching the repository" (the same GitHub checkout
+  stall seen in R547); it had no timeout and the job had not run any project
+  step. The final docs commit on `main` starts a fresh CI run; its result is
+  in the R548 report.
+
+## 6. Blockers and follow-ups
 
 - No blockers.
 - SEP-2792 is not Final/merged; the flag stays off by default. The rest of the
