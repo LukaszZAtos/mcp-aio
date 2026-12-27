@@ -29,7 +29,7 @@ import type { DirectoryResource, Skill, SkillReadResult, SkillSource } from '@mo
 import { resolveInsideReal } from './fsx.js'
 import { approvedVersion } from './skill-vectors.js'
 import type { SkillGateService } from '../store/skill-gate.js'
-import type { SkillStore } from '../store/skills.js'
+import type { SkillRecord, SkillStore } from '../store/skills.js'
 import { redactText } from './redact.js'
 import { logSafeError } from './safe-log.js'
 import { PLAYBOOKS, playbookMarkdown } from './playbooks.js'
@@ -41,10 +41,15 @@ export const SKILLS_BASE_URI = 'skill://mcp-aio/'
 export const SKILLS_CACHE_TTL_MS = 60_000
 export const PLAYBOOK_SKILL_PREFIX = 'playbook-'
 
-const MAX_SKILL_FILE_BYTES = 512 * 1024
-const MAX_SKILL_TOTAL_BYTES = 2 * 1024 * 1024
-const MAX_FILES = 200
+/** SEP-2640 interoperability limits: 512 resources per skill and 16 MiB total. */
+const MAX_SKILL_FILE_BYTES = 16384 * 1024
+const MAX_SKILL_TOTAL_BYTES = 16 * 1024 * 1024
+const MAX_FILES = 512
+export const SKILLS_MAX_FILES = MAX_FILES
+export const SKILLS_MAX_TOTAL_BYTES = MAX_SKILL_TOTAL_BYTES
 const PAGE_SIZE = 50
+/** Version reason written by R527 automatic skill sync; only such source skills publish without a gate promotion. */
+export const AUTO_DOWNLOAD_REASON_PREFIX = 'Auto-downloaded by skill sync from '
 const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export interface SkillsExtensionDeps {
@@ -52,7 +57,7 @@ export interface SkillsExtensionDeps {
   skillGate: SkillGateService
 }
 
-type SkillKind = 'playbook' | 'repo-skill' | 'promoted'
+type SkillKind = 'playbook' | 'repo-skill' | 'promoted' | 'synced'
 
 interface SkillMeta {
   kind: SkillKind
@@ -268,70 +273,102 @@ export async function buildPublishedSkills(
     logSafeError('[agent-env-mcp] skills extension: skill gate unreadable', error, { extraSecrets, includeMessage: true })
   }
 
-  for (const gate of promoted) {
-    const record = (await deps.skills.read(gate.slug)) ?? (await deps.skills.read(gate.skill))
-    if (!record || !approvedVersion(record, [gate])) continue
-    const name = safeSkillName(record.slug || gate.slug || record.name)
-    if (!SKILL_NAME_PATTERN.test(name) || name.length > 64 || meta.has(name)) continue
+  const collectStoredFiles = async (
+    record: SkillRecord,
+    name: string,
+  ): Promise<Record<string, Uint8Array | string> | null> => {
     const markdown = promotedSkillMarkdown(name, record.description, record.instructions)
     if (containsSecret(markdown) || extraSecrets.some((secret) => secret.length >= 6 && markdown.includes(secret))) {
-      continue
+      return null
     }
     const files: Record<string, Uint8Array | string> = { 'SKILL.md': markdown }
     let total = Buffer.byteLength(markdown, 'utf8')
-    let excluded = false
+    if (total > MAX_SKILL_TOTAL_BYTES) return null
     const extras = record.files.filter((file) => file !== 'SKILL.md').sort()
-    if (extras.length + 1 > MAX_FILES) continue
+    if (extras.length + 1 > MAX_FILES) return null
     for (const raw of extras) {
       const rel = safeRelative(raw)
-      if (!rel) {
-        excluded = true
-        break
-      }
+      if (!rel) return null
       let full: string
       try {
         full = await resolveInsideReal(record.dir, rel)
       } catch {
-        excluded = true
-        break
+        return null
       }
       let stat
       try {
         stat = await lstat(full)
       } catch {
-        excluded = true
-        break
+        return null
       }
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_SKILL_FILE_BYTES) {
-        excluded = true
-        break
-      }
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_SKILL_FILE_BYTES) return null
       let bytes: Uint8Array
       try {
         bytes = await readFile(full)
       } catch {
-        excluded = true
-        break
+        return null
       }
       total += bytes.byteLength
-      if (total > MAX_SKILL_TOTAL_BYTES) {
-        excluded = true
-        break
-      }
+      if (total > MAX_SKILL_TOTAL_BYTES) return null
       const text = utf8(bytes)
       if (text === undefined || containsSecret(text) || extraSecrets.some((secret) => secret.length >= 6 && text.includes(secret))) {
-        excluded = true
-        break
+        return null
       }
       files[rel] = bytes
     }
-    if (excluded) continue
+    return files
+  }
+
+  for (const gate of promoted) {
+    const record = (await deps.skills.read(gate.slug)) ?? (await deps.skills.read(gate.skill))
+    if (!record || !approvedVersion(record, [gate])) continue
+    const name = safeSkillName(record.slug || gate.slug || record.name)
+    if (!SKILL_NAME_PATTERN.test(name) || name.length > 64 || meta.has(name)) continue
+    const files = await collectStoredFiles(record, name)
+    if (!files) continue
     try {
       const entry = await skillEntry(name, files, { baseUri: SKILLS_BASE_URI })
       entries.push(entry)
       meta.set(name, { kind: 'promoted', name, slug: record.slug || gate.slug })
     } catch (error) {
       logSafeError(`[agent-env-mcp] skills extension: promoted skill ${name} skipped`, error, { extraSecrets, includeMessage: true })
+    }
+  }
+
+  // R545: skills downloaded automatically by R527 skill sync are published
+  // without waiting for a manual gate promotion. Only records whose latest
+  // version carries the sync reason qualify; local edits stop publication
+  // until the gate promotes the new version.
+  let syncedMetas: Awaited<ReturnType<SkillStore['list']>> = []
+  if (typeof deps.skills.list === 'function') {
+    try {
+      syncedMetas = await deps.skills.list()
+    } catch (error) {
+      logSafeError('[agent-env-mcp] skills extension: skill store unreadable', error, { extraSecrets, includeMessage: true })
+    }
+  }
+  for (const stored of syncedMetas) {
+    if (!stored.source) continue
+    const record = await deps.skills.read(stored.slug, true)
+    if (!record) continue
+    let autoDownloaded = false
+    try {
+      const versions = await deps.skills.listVersions(record.slug)
+      autoDownloaded = Boolean(versions[0]?.reason?.startsWith(AUTO_DOWNLOAD_REASON_PREFIX))
+    } catch {
+      autoDownloaded = false
+    }
+    if (!autoDownloaded) continue
+    const name = safeSkillName(record.slug || record.name)
+    if (!SKILL_NAME_PATTERN.test(name) || name.length > 64 || meta.has(name)) continue
+    const files = await collectStoredFiles(record, name)
+    if (!files) continue
+    try {
+      const entry = await skillEntry(name, files, { baseUri: SKILLS_BASE_URI })
+      entries.push(entry)
+      meta.set(name, { kind: 'synced', name, slug: record.slug })
+    } catch (error) {
+      logSafeError(`[agent-env-mcp] skills extension: auto-downloaded skill ${name} skipped`, error, { extraSecrets, includeMessage: true })
     }
   }
 
@@ -385,11 +422,21 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
     }
     const record = await deps.skills.read(meta.slug, true)
     if (!record) return undefined
-    try {
-      const report = await deps.skillGate.report({ status: 'promoted' })
-      if (!approvedVersion(record, report.promoted)) return undefined
-    } catch {
-      return undefined
+    if (meta.kind === 'synced') {
+      if (!record.source) return undefined
+      try {
+        const versions = await deps.skills.listVersions(record.slug)
+        if (!versions[0]?.reason?.startsWith(AUTO_DOWNLOAD_REASON_PREFIX)) return undefined
+      } catch {
+        return undefined
+      }
+    } else {
+      try {
+        const report = await deps.skillGate.report({ status: 'promoted' })
+        if (!approvedVersion(record, report.promoted)) return undefined
+      } catch {
+        return undefined
+      }
     }
     if (rel === 'SKILL.md') {
       return new TextEncoder().encode(promotedSkillMarkdown(meta.name, record.description, record.instructions))

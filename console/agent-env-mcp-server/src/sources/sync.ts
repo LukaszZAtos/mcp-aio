@@ -3,7 +3,10 @@ import { dirname, join } from 'node:path'
 import { redactText } from '../lib/redact.js'
 import type { Config } from '../config.js'
 import type { CachedCatalog, SourceRecord, SourceStore } from '../store/sources.js'
+import type { SkillStore } from '../store/skills.js'
+import { AUTO_DOWNLOAD_REASON_PREFIX } from '../lib/skills-extension.js'
 import { diffCatalogEntries, loadCatalog, type CatalogDiff } from './catalog.js'
+import { importSkillEntry } from './import.js'
 
 export type SkillSyncTrigger = 'startup' | 'interval' | 'manual'
 
@@ -50,6 +53,10 @@ export interface SkillSyncDiffEvent extends CatalogDiff {
 
 export interface SkillSyncServiceOptions {
   onDiff?: (event: SkillSyncDiffEvent) => Promise<void> | void
+  /** R545: when present, new or changed catalog entries are downloaded into the skill store and then published by Skills over MCP. */
+  skills?: SkillStore
+  /** Set false to keep catalog-only sync while a skill store is supplied. */
+  autoDownload?: boolean
 }
 
 interface BackoffState {
@@ -383,6 +390,7 @@ export class SkillSyncService {
     let skipped = 0
     let errors = 0
     let entries = 0
+    let downloaded = 0
     let sources: SourceRecord[]
     try {
       sources = await this.store.list()
@@ -464,6 +472,46 @@ export class SkillSyncService {
             runDiff.removed += diff.removed
             runDiff.changed += diff.changed
           }
+          // R545: automatically download new/changed catalog skills into the
+          // skill store. Existing local edits are never overwritten: only a
+          // record already owned by this source is refreshed. A baseline run
+          // seeds the store once; later runs only touch added or changed entries.
+          if (this.options.skills && this.options.autoDownload !== false) {
+            const prior = new Map((previous?.entries ?? []).map((entry) => [
+              `${entry.name.trim().toLowerCase()}\u0000${(entry.path ?? '').trim()}`,
+              entry,
+            ]))
+            const candidates = result.catalog.entries.filter((entry) => {
+              if (!entry.url && !entry.instructions) return false
+              if (diff.baseline) return true
+              const key = `${entry.name.trim().toLowerCase()}\u0000${(entry.path ?? '').trim()}`
+              const old = prior.get(key)
+              return !old || old.description !== entry.description || old.url !== entry.url ||
+                old.path !== entry.path || old.instructions !== entry.instructions
+            })
+            for (const entry of candidates) {
+              try {
+                const existing = await this.options.skills.read(entry.name)
+                if (existing) {
+                  if (existing.source !== source.id) continue
+                  const versions = await this.options.skills.listVersions(existing.slug)
+                  // listVersions returns newest first.
+                  if (!versions[0]?.reason?.startsWith(AUTO_DOWNLOAD_REASON_PREFIX)) continue
+                }
+                await importSkillEntry({
+                  source,
+                  entry,
+                  skills: this.options.skills,
+                  config: this.config,
+                  overwrite: Boolean(existing),
+                  reason: `${AUTO_DOWNLOAD_REASON_PREFIX}${source.label}`,
+                })
+                downloaded += 1
+              } catch (error) {
+                console.warn('[skill-sync] download skipped', source.id, entry.name, safeError(error))
+              }
+            }
+          }
           results.push({
             id: source.id,
             label: source.label,
@@ -523,7 +571,7 @@ export class SkillSyncService {
     this.runs = this.runs.slice(0, MAX_HISTORY)
     const outcome = results.map((item) => `${item.id}:${item.status}${item.reason ? `:${item.reason}` : ''}${item.status === 'ok' ? `:${item.entries}` : ''}`).join(',')
     console.log(
-      `[skill-sync] run=${run.id} trigger=${run.trigger}       fetched=${run.fetched} skipped=${run.skipped} errors=${run.errors} entries=${run.entries} diff=+${run.diff.added}/-${run.diff.removed}/~${run.diff.changed} durationMs=${run.durationMs} sources=${outcome || 'none'}`,
+      `[skill-sync] run=${run.id} trigger=${run.trigger}       fetched=${run.fetched} skipped=${run.skipped} errors=${run.errors} entries=${run.entries} downloaded=${downloaded} diff=+${run.diff.added}/-${run.diff.removed}/~${run.diff.changed} durationMs=${run.durationMs} sources=${outcome || 'none'}`,
     )
     await this.saveState()
     return run

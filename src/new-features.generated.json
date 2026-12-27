@@ -186,9 +186,9 @@
     "directoryMime": "inode/directory",
     "publishedOnly": true,
     "directoryRead": "resources/directory/read",
-    "maxFiles": 200,
-    "maxTotalMiB": 2,
-    "maxFileKiB": 512,
+    "maxFiles": 512,
+    "maxTotalMiB": 16,
+    "maxFileKiB": 16384,
     "toolsListChanged": false
   },
   "evals": {

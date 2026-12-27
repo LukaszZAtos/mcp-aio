@@ -28,7 +28,7 @@ import { SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/sk
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
-import { buildPublishedSkills, containsSecret, playbookSkillMarkdown } from '../agent-env-mcp-server/src/lib/skills-extension.js'
+import { buildPublishedSkills, containsSecret, playbookSkillMarkdown, SKILLS_MAX_FILES, SKILLS_MAX_TOTAL_BYTES } from '../agent-env-mcp-server/src/lib/skills-extension.js'
 import { PLAYBOOKS } from '../agent-env-mcp-server/src/lib/playbooks.js'
 import { describeError } from '../agent-env-mcp-server/src/lib/result.js'
 
@@ -311,6 +311,15 @@ async function main(): Promise<void> {
   const pagedFiles: Record<string, string> = {}
   for (let i = 1; i <= 51; i += 1) pagedFiles[`f${String(i).padStart(2, '0')}.txt`] = `paged file ${i}`
   await writeSkill(home, 'paged-skill', 'A skill with a paged directory', 'Read a paged supporting file.', pagedFiles)
+  // R545: SEP-2640 limits are 512 resources and 16 MiB per skill; a skill
+  // over either limit is omitted completely, never a truncated manifest.
+  assert.equal(SKILLS_MAX_FILES, 512)
+  assert.equal(SKILLS_MAX_TOTAL_BYTES, 16 * 1024 * 1024)
+  const tooManyFiles: Record<string, string> = {}
+  for (let i = 1; i <= 512; i += 1) tooManyFiles[`part-${String(i).padStart(3, '0')}.txt`] = `part ${i}`
+  await writeSkill(home, 'over-file-limit', 'Too many files', 'Over 512 files.', tooManyFiles)
+  await writeSkill(home, 'over-size-limit', 'Too large', 'Over 16 MiB.')
+  await writeFile(join(home, 'skills', 'over-size-limit', 'huge.bin'), Buffer.alloc(16 * 1024 * 1024 + 1, 65))
   await writeSkill(home, 'candidate-skill', 'A candidate that is not promoted yet', 'Candidate body: never published.')
   await writeSkill(home, 'demoted-skill', 'A demoted skill', 'Demoted body: never published.')
   await writeSkill(home, 'rejected-skill', 'A rejected skill', 'Rejected body: never published.')
@@ -328,6 +337,8 @@ async function main(): Promise<void> {
       gateEntry('Rejected skill', 'rejected-skill', 'rejected'),
       gateEntry('Secret skill', 'secret-skill', 'promoted'),
       gateEntry('Secret extra', 'secret-extra', 'promoted'),
+      gateEntry('Over file limit', 'over-file-limit', 'promoted'),
+      gateEntry('Over size limit', 'over-size-limit', 'promoted'),
     ]
       .map((entry) => JSON.stringify(entry))
       .join('\n') + '\n',
@@ -438,9 +449,18 @@ async function main(): Promise<void> {
     const names = skills.map((skill) => skill.frontmatter.name).sort()
     const expected = ['deploy-checklist', 'mcp-aio', 'paged-skill', ...PLAYBOOKS.map((playbook) => `playbook-${playbook.id}`)].sort()
     assert.deepEqual(names, expected, 'skills/list returns promoted skills, the repository skill and repository playbooks only')
-    for (const forbidden of ['candidate-skill', 'demoted-skill', 'rejected-skill', 'secret-skill', 'secret-extra']) {
+    for (const forbidden of ['candidate-skill', 'demoted-skill', 'rejected-skill', 'secret-skill', 'secret-extra', 'over-file-limit', 'over-size-limit']) {
       assert.equal(names.includes(forbidden), false, `${forbidden} must not be published`)
     }
+    // R545: the whole manifest is atomic; a skill over the 50-entry directory
+    // page size still publishes every file in one skills/list entry.
+    const pagedEntry = skills.find((skill) => skill.frontmatter.name === 'paged-skill')!
+    assert.equal((pagedEntry.resources as Array<Record<string, any>>).length, 52, 'paged-skill manifest is complete, not truncated')
+    assert.equal(
+      (pagedEntry.resources as Array<Record<string, any>>).some((resource) => String(resource.uri).endsWith('/f51.txt')),
+      true,
+      'every supporting file stays in the single atomic manifest',
+    )
     const serialized = JSON.stringify(skills)
     assert.equal(serialized.includes(RAW_SECRET), false, 'a secret skill must not leak its content or description')
     assert.equal(serialized.includes('EXTRASECRET'), false, 'a secret extra file must exclude the skill')

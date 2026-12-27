@@ -8,6 +8,7 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import { defaultSources, SourceStore } from '../agent-env-mcp-server/src/store/sources.js'
 import { catalogSchedule, diffCatalogEntries, loadCatalog, skillSyncEnabled } from '../agent-env-mcp-server/src/sources/catalog.js'
 import { SkillSyncService } from '../agent-env-mcp-server/src/sources/sync.js'
+import { AUTO_DOWNLOAD_REASON_PREFIX, buildPublishedSkills } from '../agent-env-mcp-server/src/lib/skills-extension.js'
 import { readFile } from 'node:fs/promises'
 import { registerSourceTools } from '../agent-env-mcp-server/src/tools/sources.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
@@ -562,6 +563,62 @@ try {
   } finally {
     await rm(r528Dir, { recursive: true, force: true })
     await rm(r528BigDir, { recursive: true, force: true })
+  }
+}
+
+// R545: R527 automatic sync downloads new/changed skills into the store and
+// Skills over MCP publishes them; a local edit is never overwritten.
+{
+  const dir = await mkdtemp(join(tmpdir(), 'skill-sync-r545-'))
+  try {
+    const cfg = { ...config, home: dir, skillSyncMaxSources: 1, skillSyncIntervalMs: 60_000, skillSyncBackoffMs: 5000 }
+    const sourceStore = new SourceStore(join(dir, 'sources.json'), join(dir, 'cache'), [])
+    await sourceStore.init()
+    await sourceStore.add({ kind: 'url', label: 'Auto source', target: 'https://example.org/r545-catalog.json' } as never)
+    const skills = new SkillStore(join(dir, 'skills'))
+    let description = 'Auto description v1'
+    let instructions = 'Do the automated task, version one.'
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url.includes('r545-catalog')) {
+        return Response.json([{ name: 'auto-skill', description, url: 'https://example.org/auto-skill/SKILL.md' }])
+      }
+      return new Response(instructions)
+    }
+    const service = new SkillSyncService(sourceStore, cfg, { skills })
+    const first = await service.runOnce('manual')
+    assert.equal(first.errors, 0)
+    const saved = await skills.read('auto-skill')
+    assert.ok(saved, 'R527 sync must download a new catalog skill')
+    assert.equal(saved!.instructions.trim(), instructions)
+    assert.equal(saved!.source, (await sourceStore.list())[0]!.id)
+    const versions = await skills.listVersions('auto-skill')
+    assert.ok(versions.at(-1)?.reason?.startsWith(AUTO_DOWNLOAD_REASON_PREFIX), 'auto-download carries the sync reason')
+    const built = await buildPublishedSkills(
+      { skills, skillGate: { report: async () => ({ promoted: [] }) } as never },
+      { includePlaybooks: false },
+    )
+    assert.ok(built.entries.some((entry) => entry.uri === 'skill://mcp-aio/auto-skill/SKILL.md'), 'auto-downloaded skill is published through Skills over MCP')
+    // Changed catalog entry updates the auto-managed skill.
+    description = 'Auto description v2'
+    instructions = 'Do the automated task, version two.'
+    await service.runOnce('manual')
+    assert.equal((await skills.read('auto-skill'))!.instructions.trim(), instructions, 'changed auto-managed skill is refreshed')
+    // A local edit stops automatic publication and is never overwritten by the next sync.
+    await skills.save({ name: 'auto-skill', description: 'Local edit', instructions: 'My local instructions.', overwrite: true, reason: 'Local edit' })
+    description = 'Auto description v3'
+    instructions = 'Do the automated task, version three.'
+    await service.runOnce('manual')
+    const edited = await skills.read('auto-skill')
+    assert.equal(edited!.instructions.trim(), 'My local instructions.', 'local edit is preserved')
+    const builtAfterEdit = await buildPublishedSkills(
+      { skills, skillGate: { report: async () => ({ promoted: [] }) } as never },
+      { includePlaybooks: false },
+    )
+    assert.equal(builtAfterEdit.entries.some((entry) => entry.uri === 'skill://mcp-aio/auto-skill/SKILL.md'), false, 'local edit requires gate promotion before publication')
+  } finally {
+    globalThis.fetch = originalFetch
+    await rm(dir, { recursive: true, force: true })
   }
 }
 
