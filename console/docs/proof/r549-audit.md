@@ -120,9 +120,12 @@ original JSON schema). No new runtime dependency was added.
 
 ## 5. CI
 
-Pending push of the R549 commit and check of the `main` CI run. If
-`actions/checkout` stalls, cancel the run and use `workflow_dispatch` as in R548
-and record the run id/result here in the final report.
+Pushed to `main`: `da87660e` (R549 feature, marketplace, simulator, dry-run,
+docs, proof) and `02f9066f` (localized hero screenshots and final build id
+`5cf7e60460eac30c`). CI run **52188324143** on `02f9066f` completed with
+**32/32 jobs success** (all four console test shards, typecheck/gates, widths
+shards, dependency/surface scan, container image, root site checks). There was
+no `actions/checkout` stall, so no `workflow_dispatch` rerun was needed.
 
 ## 6. Limits and follow-ups for R550
 
