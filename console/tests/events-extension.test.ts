@@ -222,7 +222,7 @@ async function main(): Promise<void> {
       return (reply.result.tools as Array<{ name: string }>) ?? []
     }
     assert.equal((await toolsOf('gateway')).length, 5)
-    assert.equal((await toolsOf('full')).length, 384)
+    assert.equal((await toolsOf('full')).length, 385)
     assert.equal((await toolsOf('full')).some((tool) => tool.name.startsWith('events/')), false, 'events methods are not tools')
 
     // 2. events/list returns the event types with schemas, delivery and paging.
@@ -824,7 +824,7 @@ async function main(): Promise<void> {
       for (const type of listEnabled.result.events as Array<Record<string, any>>) {
         assert.deepEqual(type.delivery, ['poll', 'stream', 'webhook'])
       }
-      assert.equal((await toolsOf('full')).length, 384, 'webhook methods add no tools')
+      assert.equal((await toolsOf('full')).length, 385, 'webhook methods add no tools')
 
       // Subscribe: secret shown once, stored only as a digest, URL and TTL set.
       const mainSub = await subscribeWebhook(agentA, {
@@ -1175,10 +1175,13 @@ async function main(): Promise<void> {
       }
 
       // Limit per token, TTL expiry, token isolation and token revocation cleanup.
+      // The cap is counted with expiry pruning, so a short TTL here expires the subscription before
+      // the next request on a loaded machine and the third subscription is legitimately accepted.
+      const expiryTtlMs = 1_200
       const expirySub = await subscribeWebhook(agentA, {
         name: 'feedback.created',
         url: `${receiverBase}/expiry`,
-        ttlMs: 250,
+        ttlMs: expiryTtlMs,
       })
       const expiryId = expirySub.result.subscription.id as string
       const overLimit = await subscribeWebhook(agentA, {
@@ -1202,7 +1205,7 @@ async function main(): Promise<void> {
       await waitForReceived((entry) => entry.path === '/main' && entry.body.includes(bFeedbackId))
       await new Promise((resolveWait) => setTimeout(resolveWait, 300))
       assert.equal(received.some((entry) => entry.path === '/b-iso' && entry.body.includes(bFeedbackId)), false, 'token B must not receive token A events')
-      await new Promise((resolveWait) => setTimeout(resolveWait, 350))
+      await new Promise((resolveWait) => setTimeout(resolveWait, expiryTtlMs))
       const afterExpiry = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
       assert.equal((afterExpiry.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === expiryId), false, 'an expired subscription is removed')
       const fileAfterExpiry = await readFile(stores.webhooks.filePath, 'utf8')

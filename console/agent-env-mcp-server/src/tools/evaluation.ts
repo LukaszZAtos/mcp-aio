@@ -1,15 +1,21 @@
 import type { McpServer } from '@modelcontextprotocol/server'
+import { dirname, join } from 'node:path'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
+import { buildEvalReceipt, signEvalReceipt, verifyEvalReceipt } from '../lib/eval-receipt.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { goldenPaths, runGoldenSuite } from '../eval/nightly.js'
 import { REGRESSION_LIMIT, type GoldenRun, type GoldenScope } from '../store/golden.js'
 import type { SkillStore } from '../store/skills.js'
+import type { SnapshotStore } from '../store/snapshots.js'
 
 export interface EvaluationDeps {
   config: Config
   skills: SkillStore
+  /** Signs receipts with the same Ed25519 key the checkpoints and the audit bundle use. */
+  snapshots?: SnapshotStore
 }
 
 export { REGRESSION_LIMIT }
@@ -39,7 +45,7 @@ function runSummary(run: GoldenRun | null) {
 }
 
 export function registerEvaluationTools(server: McpServer, deps: EvaluationDeps): void {
-  const { config, skills } = deps
+  const { config, skills, snapshots } = deps
 
   server.registerTool(
     'golden_task_list',
@@ -123,6 +129,91 @@ export function registerEvaluationTools(server: McpServer, deps: EvaluationDeps)
           ...(args.cwd ? { cwd: args.cwd } : {}),
         })
         return okJson({ ok: true, ...result, file: goldenPaths(config).runs.filePath })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'evaluation_receipt_get',
+    {
+      title: 'Issue (or verify) a signed receipt for one evaluation run',
+      description:
+        'Name a golden run and get a receipt anybody can check without this server: the run digest, the per-assertion verdicts, the pass rate and an Ed25519 signature from the checkpoint key. The receipt is written under `golden/receipts/<runId>.json` so it can be attached to a review, and the reply carries the verdict of verifying what was just produced, including whether the stored run still hashes to the same digest. Pass `receipt` instead of `runId` to verify a receipt somebody handed you: it needs no run, no store and no key. With `latest: true` the newest run is used, which is what a nightly check wants.',
+      inputSchema: z
+        .object({
+          runId: z.string().min(6).max(80).optional().describe('Run id from eval_run or eval_compare (gtr_...).'),
+          latest: z.boolean().default(false).describe('Use the newest run instead of a run id.'),
+          receipt: z
+            .record(z.string(), z.unknown())
+            .optional()
+            .describe('Verify this receipt instead of issuing one: { body, canonical, digest, signature? }.'),
+          publicKeyPem: z
+            .string()
+            .max(4000)
+            .optional()
+            .describe('Verify against this PEM key instead of the one the receipt carries.'),
+        })
+        .refine((value) => Boolean(value.runId) || value.latest || value.receipt, {
+          message: 'pass runId, latest: true, or receipt to verify',
+        }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        // Verification mode: one pasted receipt, no store, no home, no key of ours.
+        if (args.receipt) {
+          const verdict = verifyEvalReceipt(args.receipt, args.publicKeyPem ? { publicKeyPem: args.publicKeyPem } : {})
+          if (verdict.digest === 'malformed') {
+            return fail('The receipt is not an evaluation receipt: it needs a body object and a canonical string.')
+          }
+          if (verdict.digest === 'mismatch') {
+            return fail(
+              `RECEIPT_DIGEST_MISMATCH — the receipt does not match its own digest (expected ${verdict.expected ?? 'none'}, got ${verdict.actual ?? 'none'}).`,
+            )
+          }
+          return okJson({ verified: verdict, receipt: args.receipt })
+        }
+
+        const { runs } = goldenPaths(config)
+        let run: GoldenRun | null = null
+        if (args.runId) {
+          const found = await runs.getById(args.runId)
+          run = found.run
+          if (!run) return fail(`no golden run with id "${args.runId}" in ${found.file}`)
+        } else {
+          run = (await runs.list({ limit: 1 })).runs[0] ?? null
+          if (!run) return fail('no golden run has been recorded yet; run eval_run first')
+        }
+
+        const unsigned = buildEvalReceipt(run)
+        const receipt = snapshots ? await signEvalReceipt(unsigned, snapshots).catch(() => unsigned) : unsigned
+        const verdict = verifyEvalReceipt(receipt, { run })
+
+        // The receipt is written next to the runs file so a review can quote a path, and a write
+        // failure is reported in the reply instead of silently losing the artifact.
+        const dir = join(dirname(config.goldenRunsFile), 'receipts')
+        const file = join(dir, `${run.id}.json`)
+        let stored = true
+        let storeError: string | undefined
+        try {
+          await ensureDir(dir)
+          await writeFileAtomic(file, `${JSON.stringify(receipt, null, 2)}\n`)
+        } catch (error) {
+          stored = false
+          storeError = describeError(error)
+        }
+
+        return okJson({
+          ok: verdict.valid,
+          runId: run.id,
+          signed: Boolean(receipt.signature),
+          file: stored ? file : null,
+          ...(storeError ? { storeError } : {}),
+          verified: verdict,
+          receipt,
+        })
       } catch (error) {
         return fail(describeError(error))
       }

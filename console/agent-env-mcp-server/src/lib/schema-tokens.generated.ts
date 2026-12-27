@@ -18,6 +18,6 @@ export const MEASURED_SCHEMA_TOKENS: Record<string, MeasuredSchemaTokens> = {
   coding: { tools: 40, tokens: 21207, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
   orchestrator: { tools: 58, tokens: 33618, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
   research: { tools: 177, tokens: 87255, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  ops: { tools: 229, tokens: 113723, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  full: { tools: 384, tokens: 189489, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  ops: { tools: 230, tokens: 114168, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  full: { tools: 385, tokens: 189934, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
 }

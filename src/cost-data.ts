@@ -15,14 +15,14 @@ export const COST_PROFILES: CostProfile[] = [
   { id: 'coding', tools: 40, tokens: 21207, measured: true },
   { id: 'orchestrator', tools: 58, tokens: 33618, measured: true },
   { id: 'research', tools: 177, tokens: 87255, measured: true },
-  { id: 'ops', tools: 229, tokens: 113723, measured: true },
-  { id: 'full', tools: 384, tokens: 189489, measured: true },
+  { id: 'ops', tools: 230, tokens: 114168, measured: true },
+  { id: 'full', tools: 385, tokens: 189934, measured: true },
 ]
 
 export const TASK_COSTS: TaskCost[] = [
-  { id: 'gateway', tokens: 61228, max: 74384 },
-  { id: 'coding', tokens: 178086, max: 192706 },
-  { id: 'full', tokens: 1558084, max: 1707223 },
+  { id: 'gateway', tokens: 61249, max: 74413 },
+  { id: 'coding', tokens: 178111, max: 192724 },
+  { id: 'full', tokens: 1561761, max: 1711249 },
 ]
 
 export const TASK_FACTS: {
@@ -36,8 +36,8 @@ export const TASK_FACTS: {
   measured: boolean
 } = {
   queries: 5,
-  ratio: 25.45,
-  measuredAt: "2026-12-23T22:02:51.102Z",
+  ratio: 25.5,
+  measuredAt: "2026-12-24T10:15:47.487Z",
   missing: [],
   tokenizer: "gpt-tokenizer",
   tokenizerEncoding: "r50k_base",

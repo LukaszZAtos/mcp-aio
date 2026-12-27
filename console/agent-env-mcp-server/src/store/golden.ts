@@ -300,6 +300,12 @@ export class GoldenRunStore {
     }
   }
 
+  /** One run by id, for the receipt path: a receipt names one run, not the newest one. */
+  async getById(id: string): Promise<{ run: GoldenRun | null; skippedLines: number; file: string }> {
+    const { runs, skippedLines } = await this.parseAll()
+    return { run: runs.find((candidate) => candidate.id === id) ?? null, skippedLines, file: this.filePath }
+  }
+
   async latestFor(scope: GoldenScope): Promise<GoldenRun | null> {
     const { runs } = await this.parseAll()
     const matched = runs.filter((run) => scopeMatches(run.scope, scope))

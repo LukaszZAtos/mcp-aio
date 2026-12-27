@@ -26876,8 +26876,8 @@
       ]
     },
     "ops": {
-      "count": 229,
-      "hash": "02fa08fc5b914bee0371845b1c297ba95549dd95d2206878f25a58f19cf60638",
+      "count": 230,
+      "hash": "a97ac8ef022852dff3660173e9e2b8f575767a9e4ae17cdb43383631fc47729f",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -34507,9 +34507,52 @@
           }
         },
         {
+          "name": "evaluation_receipt_get",
+          "title": "Issue (or verify) a signed receipt for one evaluation run",
+          "description": "Name a golden run and get. When to use: modify state; not other tasks (use golden_task_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "latest": {
+                "default": false,
+                "description": "Use the newest run instead of a run id.",
+                "type": "boolean"
+              },
+              "publicKeyPem": {
+                "description": "Verify against this PEM key instead of the one the receipt carries. Maximum length: 4000.",
+                "maxLength": 4000,
+                "type": "string"
+              },
+              "receipt": {
+                "additionalProperties": {},
+                "description": "Verify this receipt instead of issuing one: { body, canonical, digest, signature? }.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "runId": {
+                "description": "Run id from eval_run or eval_compare (gtr_...). Minimum length: 6. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 6,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "golden_task_list",
           "title": "List the golden tasks the evaluation runs",
-          "description": "Read the golden task. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Read the golden task. When to use: read data; not other tasks (use evaluation_receipt_get). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -44071,8 +44114,8 @@
       ]
     },
     "full": {
-      "count": 384,
-      "hash": "460cdc58ccaff77cecdf491a9220c90bd5162aa03081f17174cf66103faea12b",
+      "count": 385,
+      "hash": "8088b390861bf80f42167c1edec360081574748a9fc4f9a3980b2b7ef2b6df17",
       "tools": [
         {
           "name": "agent_activity",
@@ -54501,6 +54544,49 @@
           }
         },
         {
+          "name": "evaluation_receipt_get",
+          "title": "Issue (or verify) a signed receipt for one evaluation run",
+          "description": "Name a golden run and get. When to use: modify state; not other tasks (use golden_task_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "latest": {
+                "default": false,
+                "description": "Use the newest run instead of a run id.",
+                "type": "boolean"
+              },
+              "publicKeyPem": {
+                "description": "Verify against this PEM key instead of the one the receipt carries. Maximum length: 4000.",
+                "maxLength": 4000,
+                "type": "string"
+              },
+              "receipt": {
+                "additionalProperties": {},
+                "description": "Verify this receipt instead of issuing one: { body, canonical, digest, signature? }.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "runId": {
+                "description": "Run id from eval_run or eval_compare (gtr_...). Minimum length: 6. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 6,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "fs_delete",
           "title": "Delete a file or directory",
           "description": "Delete a file. When to use: remove state; not other tasks (use fs_list). Returns: target and status. Side effects: destructive write. Retry safety: safe_idempotent (same arguments have no extra effect).",
@@ -56083,7 +56169,7 @@
         {
           "name": "golden_task_list",
           "title": "List the golden tasks the evaluation runs",
-          "description": "Read the golden task. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Read the golden task. When to use: read data; not other tasks (use evaluation_receipt_get). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
