@@ -154,15 +154,107 @@ export const PLAN = [
  * the parts are laid out so the measured totals stay within a few seconds.
  */
 export const SHARDS = [
-  [0, 2, 4, 5, 8, 9, 11, 19, 23, 24, 27, 28, 29, 30, 34, 35, 48, 51, 74, 82, 85],
-  [1, 6, 10, 20, 21, 32, 38, 39, 43, 44, 46, 50, 52, 53, 57, 58, 59, 61, 67, 78, 79, 81, 86],
-  [3, 12, 13, 14, 16, 18, 25, 33, 36, 41, 47, 54, 55, 62, 64, 65, 68, 69, 71, 77, 80, 84],
-  [7, 15, 17, 22, 26, 31, 37, 40, 42, 45, 49, 56, 60, 63, 66, 70, 72, 73, 75, 76, 83],
+  [
+    'tsx scripts/i18n-build.mts --check',
+    'tsx tests/multi-workspace.test.ts',
+    'tsx tests/transport-conformance.test.ts',
+    'tsx tests/restart-continuity.test.ts',
+    'tsx --test tests/agent-ux-scenario.test.ts tests/task-outcomes.test.ts',
+    'npm run eval:outcomes',
+    'tsx tests/gateway-observability.test.ts',
+    'tsx tests/resilience.test.ts',
+    'tsx tests/task-conflict.test.ts',
+    'tsx tests/previous-assets.test.ts',
+    'tsx tests/overview-recovery.test.ts',
+    'tsx tests/swarm-analytics.test.ts',
+    'tsx tests/skill-routing.test.ts',
+    'npm run eval:skills',
+    'tsx tests/console-views.test.ts',
+    'tsx tests/route-authz-audit.test.ts',
+    'tsx tests/site-context-optimizer-data.test.ts',
+    'tsx tests/site-start-data.test.ts',
+    'tsx --test tests/realtime-stream.test.ts',
+    'tsx tests/context-optimizer.test.ts',
+    'tsx tests/instincts.test.ts',
+  ],
+  [
+    'tsx --test tests/task-queue.test.ts tests/latency-monitor.test.ts tests/workspace-probe.test.ts',
+    'tsx tests/r8d-output-otel.test.ts',
+    'tsx tests/agent-ux-gateway.test.ts',
+    'tsx tests/token-budget.test.ts',
+    'tsx tests/capability-gaps.test.ts',
+    'tsx tests/mcp-surface-docs.test.ts',
+    'tsx tests/audit.test.ts',
+    'tsx tests/lazy-tools.test.ts',
+    'npm run eval:usage-ranking',
+    'npm run eval:usage-ambiguous',
+    'tsx tests/site-improvement-data.test.ts',
+    'tsx tests/site-accuracy-data.test.ts',
+    'tsx tests/site-calculator-data.test.ts',
+    'tsx tests/command-palette.test.ts',
+    'tsx tests/snapshot-intent.test.ts',
+    'tsx tests/site-gallery-data.test.ts',
+    'tsx tests/site-structured-data.test.ts',
+    'tsx tests/search-probe-view.test.ts',
+    'tsx tests/feedback.test.ts',
+    'tsx tests/host-smoke.test.ts',
+    'tsx tests/release-manifest.test.ts',
+    'tsx tests/continuous-improvement.test.ts',
+    'tsx tests/test-plan.test.ts',
+  ],
+  [
+    'tsx tests/playbooks.test.ts',
+    'tsx tests/tool-surface.test.ts',
+    'tsx tests/agent-ux-results.test.ts',
+    'tsx tests/tool-descriptions-scan.test.ts',
+    'tsx tests/execution-security.test.ts',
+    'tsx tests/oauth-discovery.test.ts',
+    'tsx --test tests/bench-regression-gate.test.ts',
+    'tsx tests/resource-notification-targets.test.ts',
+    'tsx tests/capabilities.test.ts',
+    'tsx scripts/task-handoff.mts',
+    'tsx tests/site-observability-data.test.ts',
+    'tsx tests/console-find.test.ts',
+    'tsx tests/tool-search-quality.test.ts',
+    'tsx tests/feedback-view.test.ts',
+    'tsx tests/discovery-view.test.ts',
+    'tsx tests/deliveries.test.ts',
+    'tsx tests/server-card.test.ts',
+    'tsx tests/events-extension.test.ts',
+    'tsx tests/efficiency-integrity.test.ts',
+    'tsx tests/skills-extension.test.ts',
+    'tsx tests/poisoning-scanner.test.ts',
+    'tsx tests/context-ci-hook.test.ts',
+  ],
+  [
+    'tsx tests/self-improvement.test.ts',
+    'tsx tests/mcp-apps.test.ts',
+    'tsx tests/r473-secret-redaction.test.ts',
+    'tsx tests/skill-gate.test.ts',
+    'tsx tests/browser-probe.test.ts',
+    'npm run eval:transfer',
+    'tsx tests/state.test.ts',
+    'tsx scripts/resume-outcomes.mts',
+    'tsx tests/usage-learning.test.ts',
+    'tsx tests/site-learning-data.test.ts',
+    'tsx tests/site-oauth-conformance-data.test.ts',
+    'tsx tests/language-intent.test.ts',
+    'tsx tests/usage-learning-view.test.ts',
+    'tsx tests/discovery.test.ts',
+    'tsx tests/deliveries-view.test.ts',
+    'tsx tests/large-results.test.ts',
+    'tsx tests/rag-index-integrity.test.ts',
+    'tsx tests/inference-retry.test.ts',
+    'tsx tests/catalog-snapshot.test.ts',
+    'tsx tests/external-catalog.test.ts',
+    'tsx tests/observability-dashboard.test.ts',
+  ],
 ]
-function shardCommands(shard) {
-  return SHARDS[shard - 1].map((index) => {
-    const command = PLAN[index]
-    if (!command) throw new Error(`shard ${shard} refers to PLAN[${index}], which does not exist`)
+export function shardCommands(shard) {
+  return SHARDS[shard - 1].map((command) => {
+    // The parts name commands, so a part can only go wrong by naming one the
+    // plan does not hold — never by pointing at a position that moved.
+    if (!PLAN.includes(command)) throw new Error(`shard ${shard} runs ${command}, which is not in the plan`)
     return command
   })
 }
@@ -215,8 +307,8 @@ function main() {
 
   if (list || !shard) {
     console.log(`plan: ${PLAN.length} commands in ${SHARDS.length} shards`)
-    SHARDS.forEach((indexes, position) => {
-      console.log(`  shard ${position + 1}: ${indexes.length} command(s)`)
+    SHARDS.forEach((commands, position) => {
+      console.log(`  shard ${position + 1}: ${commands.length} command(s)`)
     })
     if (!shard) console.log('\npass --shard <1..' + SHARDS.length + '> or --shard all to run')
     return 0

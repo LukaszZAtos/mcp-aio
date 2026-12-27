@@ -163,7 +163,30 @@ Part totals (sum of the table above, capped commands counted at the cap):
 | 4 | 21 | 356 s | 25.0% |
 | total | 84 | 1 425 s | 100% |
 
-Three suites added to `main` after this measurement — `tests/bench-regression-gate.test.ts` (shard 2), `tests/route-authz-audit.test.ts` (shard 1) and `tests/mcp-surface-docs.test.ts` (shard 3) — now sit at their original chain positions, so the plan holds 87 commands (the 84 measured above plus those three). Their durations are short and not part of the measured totals.
+## A merge from `main` moved every index (27 December 2026)
+
+The parts were first written as indexes into `PLAN`, which reads well until
+`main` moves. While this pull request was open, `main` added three suites to the
+chain — `tests/bench-regression-gate.test.ts` (R546), `tests/route-authz-audit.test.ts`
+and `tests/mcp-surface-docs.test.ts` — and the merge that brought them in shifted
+every command after `tests/console-views.test.ts`. Measured indexes would then
+have run the wrong suites in three of the four parts, and the last index in part 2
+would have pointed at the guard instead of the suite it named. CI would have
+reported green: every part still ran commands, just not the ones it said.
+
+`SHARDS` now names each command instead of counting to it. A name cannot shift.
+The three suites arrived in the plan where the chain had them and took the lighter
+parts (1, 2 and 3), and the guard test now checks membership by name:
+a command in two parts, in none, or not in `PLAN` fails. Their durations are not
+part of the measured table above.
+
+| | before the merge | after |
+| --- | --- | --- |
+| commands in the plan | 84 | 87 |
+| `main` chain coverage | 85 of 85 | 86 of 86 + the guard |
+| parts | 20 / 22 / 21 / 21 | 21 / 23 / 22 / 21 |
+
+- **The runner still read the parts as positions.** The first run of the renamed parts failed all four of them in four seconds: `shard 1 refers to PLAN[tsx scripts/i18n-build.mts --check], which does not exist`. The guard test checked that the parts name commands, but the runner that turns a part into a list of commands had kept `PLAN[index]`. `shardCommands(shard)` is exported now and `tests/test-plan.test.ts` asserts that every part resolves to exactly the commands it names, so the two shapes cannot disagree again.
 
 ## What it did to a run
 

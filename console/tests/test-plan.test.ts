@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
-import { PLAN, SHARDS } from '../scripts/test-plan.mjs'
+import { PLAN, SHARDS, shardCommands } from '../scripts/test-plan.mjs'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = join(consoleRoot, '..')
@@ -85,6 +85,15 @@ test('npm test still runs the whole plan and test:shard runs one part', () => {
     'node scripts/test-plan.mjs --shard',
     'test:shard must forward the part number to the plan runner',
   )
+})
+
+test('the runner resolves every part to the commands it names', () => {
+  // This is the failure a real run caught: the parts had become names while the
+  // runner still read them as positions, so every shard threw before running a
+  // single suite and CI went red in all four parts at once.
+  SHARDS.forEach((commands, position) => {
+    assert.deepEqual(shardCommands(position + 1), commands, `part ${position + 1} does not resolve to its own commands`)
+  })
 })
 
 test('CI asks for exactly the parts this plan has', () => {
