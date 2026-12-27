@@ -19,6 +19,7 @@
  * error in one tool >= 3 times in external feedback reports). Existing rules
  * and thresholds are unchanged.
  */
+import { createHash } from 'node:crypto'
 import type { TraceEvent } from '../store/traces.js'
 import type { ObservabilityFeedbackCall, ObservabilityFeedbackReport } from '../store/observability-feedback.js'
 import type { ObservabilityTask } from '../store/observability-tasks.js'
@@ -37,6 +38,7 @@ import {
   type EffectStatus,
 } from './observability-effect.js'
 import { FEEDBACK_MAX_CALLS_PER_REPORT, FEEDBACK_MAX_REPORT_BYTES } from '../store/observability-feedback.js'
+import { buildOsirisFeedbackReadModel } from './osiris-feedback.js'
 
 export const TOOL_RECOMMENDATIONS_FORMAT = 'mcp-aio-tool-recommendations-v1' as const
 export const TOOL_LEARNING_FEEDBACK_FORMAT = 'mcp-aio-observability-feedback-v1' as const
@@ -56,6 +58,8 @@ export const RECOMMENDATION_KINDS = [
   'validation_error_group',
   'feedback_error_pattern',
   'open_regressions',
+  'osiris_error_pattern',
+  'osiris_cost_hotspot',
 ] as const
 export type RecommendationKind = (typeof RECOMMENDATION_KINDS)[number]
 
@@ -75,7 +79,30 @@ export interface ToolRecommendation {
   reason: string
   numbers: RecommendationNumbers
   action: string
+  /** R533: deterministic impact score (0-100) from kind and severity. */
+  impact: number
+  /** R533: 1-based global rank after filters, sorted by impact, severity, calls. */
+  rank: number
   effect: EffectMeasurement
+}
+
+export interface RecommendationGroupSummary {
+  rank: number
+  group: string
+  total: number
+  high: number
+  medium: number
+  low: number
+  impact: number
+  calls: number
+  byKind: Partial<Record<RecommendationKind, number>>
+}
+
+export interface NeverUsedSummary {
+  count: number
+  groups: Record<string, number>
+  /** Present only when expansion was requested (expand=never_used or kind=never_used). */
+  tools?: string[]
 }
 
 export interface ToolSchemaInfo {
@@ -95,14 +122,47 @@ export interface ToolRecommendationsOptions {
   afterMinutes?: number
   reports?: readonly ObservabilityFeedbackReport[]
   tasks?: readonly ObservabilityTask[]
+  /** R529: estimated USD per 1M tokens for osiris_* cost recommendations. */
+  osirisCostPerMillionTokensUsd?: number
+  /** R533: only recommendations backed by real calls (excludes never_used and zero-call schemas). */
+  dataOnly?: boolean
+  /** R533: high, medium or low severity filter. */
+  severity?: string | null
+  /** R533: 'never_used' expands the folded never_used group into recommendations. */
+  expand?: string | null
+  /** R535: opaque cursor from paging.nextCursor; freezes the snapshot at cursor.asOf. */
+  after?: string | null
+  /** R537: requested page size/offset bound into a v3 cursor context. */
+  cursorLimit?: number
+  cursorOffset?: number
+  /** R537: explicit opt-in for changing page size/offset with a cursor. */
+  allowPageSizeChange?: boolean
 }
 
 export interface ToolRecommendationsReport {
   format: typeof TOOL_RECOMMENDATIONS_FORMAT
   generatedAt: string
   window: { minutes: number; startAt: string; endAt: string }
-  filters: { name: string | null; group: string | null; kind: RecommendationKind | null }
-  paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
+  filters: {
+    name: string | null
+    group: string | null
+    kind: RecommendationKind | null
+    dataOnly: boolean
+    severity: RecommendationSeverity | null
+    expand: 'never_used' | null
+    after: string | null
+  }
+  paging: {
+    limit: number
+    offset: number
+    total: number
+    returned: number
+    hasMore: boolean
+    nextOffset: number | null
+    /** R535: cursor for the next page, built from the last returned row and snapshot time. */
+    nextCursor: string | null
+    after: string | null
+  }
   effectWindow: { windowMinutes: number; afterMinutes: number }
   summary: {
     total: number
@@ -111,6 +171,8 @@ export interface ToolRecommendationsReport {
     low: number
     byKind: Record<RecommendationKind, number>
     byEffect: Record<EffectStatus, number>
+    neverUsed: NeverUsedSummary
+    groups: RecommendationGroupSummary[]
   }
   recommendations: ToolRecommendation[]
 }
@@ -278,6 +340,8 @@ const KIND_ORDER: Readonly<Record<RecommendationKind, number>> = {
   feedback_error_pattern: 4,
   never_used: 5,
   open_regressions: 6,
+  osiris_error_pattern: 7,
+  osiris_cost_hotspot: 8,
 }
 const SEVERITY_ORDER: Readonly<Record<RecommendationSeverity, number>> = { high: 0, medium: 1, low: 2 }
 
@@ -339,7 +403,7 @@ function loadAllRows(events: readonly TraceEvent[], options: { nowMs: number; wi
 }
 
 function recommendationEffect(
-  recommendation: Omit<ToolRecommendation, 'effect'>,
+  recommendation: Omit<ToolRecommendation, 'effect' | 'impact' | 'rank'>,
   events: readonly TraceEvent[],
   reports: readonly ObservabilityFeedbackReport[],
   windowMinutes: number,
@@ -375,22 +439,259 @@ function recommendationEffect(
   })
 }
 
+const IMPACT_BY_KIND: Record<RecommendationKind, number> = {
+  open_regressions: 85,
+  high_error_rate: 80,
+  osiris_error_pattern: 75,
+  p95_regression: 60,
+  feedback_error_pattern: 55,
+  validation_error_group: 50,
+  osiris_cost_hotspot: 45,
+  large_schema_low_usage: 25,
+  never_used: 10,
+}
+
+/** R533: deterministic 0-100 impact from kind and severity. */
+export function recommendationImpact(recommendation: Pick<ToolRecommendation, 'kind' | 'severity'>): number {
+  const base = IMPACT_BY_KIND[recommendation.kind] ?? 10
+  const bump = recommendation.severity === 'high' ? 15 : recommendation.severity === 'medium' ? 5 : 0
+  return Math.max(0, Math.min(100, base + bump))
+}
+
+/** R533: number of calls a recommendation is based on, used as a stable tie-breaker. */
+export function recommendationCalls(recommendation: Pick<ToolRecommendation, 'numbers'>): number {
+  for (const key of ['calls', 'callsAllTime', 'count'] as const) {
+    const value = recommendation.numbers[key]
+    if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, Math.trunc(value))
+  }
+  return 0
+}
+
+
+/** R535: sort key in the exact recommendation order (impact, severity, calls, kind, subject, id). */
+export type RecommendationSortKey = readonly [number, number, number, number, string, string]
+
+export const RECOMMENDATION_CURSOR_VERSION = 3
+export const RECOMMENDATION_LEGACY_CURSOR_VERSIONS = [2] as const
+
+export interface RecommendationCursor {
+  v: 2 | 3
+  asOf: number
+  filtersHash: string
+  /** R537: present on v3 cursors and covered by filtersHash. */
+  limit?: number
+  offset?: number
+  key: RecommendationSortKey
+}
+
+export interface RecommendationFilterContext {
+  windowMinutes: number
+  afterMinutes: number
+  limit: number
+  offset: number
+  name: string | null
+  group: string | null
+  kind: RecommendationKind | null
+  severity: RecommendationSeverity | null
+  dataOnly: boolean
+  expand: 'never_used' | null
+  hash: string
+}
+
+/** R536/R537: normalize recommendation filters and hash the exact context bound to a cursor.
+ * v3 includes the requested page size and offset; the legacy v2 hash is kept only
+ * to accept cursors issued by older clients and upgrade them on the next page. */
+export function recommendationFilterContext(
+  options: ToolRecommendationsOptions = {},
+  contextMode: { legacy?: boolean } = {},
+): RecommendationFilterContext {
+  const windowMinutes = clampInt(options.windowMinutes, 60, 1, 1440)
+  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
+  const rawName = typeof options.name === 'string' ? options.name.trim().slice(0, 120) : ''
+  const name = rawName ? rawName.toLowerCase() : null
+  const rawGroup = typeof options.group === 'string' ? options.group.trim().toLowerCase().slice(0, 80) : ''
+  const group = rawGroup || null
+  const kind = isKnownKind(options.kind) ? options.kind : null
+  const rawSeverity = typeof options.severity === 'string' ? options.severity.trim().toLowerCase() : ''
+  const severity = isKnownSeverity(rawSeverity) ? rawSeverity : null
+  const dataOnly = options.dataOnly === true
+  const rawExpand = typeof options.expand === 'string' ? options.expand.trim().toLowerCase() : ''
+  const expand: 'never_used' | null = rawExpand === 'never_used' || kind === 'never_used' ? 'never_used' : null
+  const legacy = contextMode.legacy === true
+  const limit = clampInt(options.cursorLimit ?? options.limit, 25, 1, 1000)
+  const offset = clampInt(options.cursorOffset ?? options.offset, 0, 0, 1_000_000)
+  const hash = createHash('sha256').update(JSON.stringify({
+    v: legacy ? 2 : RECOMMENDATION_CURSOR_VERSION,
+    windowMinutes,
+    afterMinutes,
+    name,
+    group,
+    kind,
+    severity,
+    dataOnly,
+    expand,
+    ...(legacy ? {} : { limit, offset }),
+  }), 'utf8').digest('hex')
+  return { windowMinutes, afterMinutes, limit, offset, name, group, kind, severity, dataOnly, expand, hash }
+}
+
+/** R537: validate a cursor against the current request, with optional explicit page-size changes. */
+export function recommendationCursorMatchesContext(
+  cursor: RecommendationCursor,
+  options: ToolRecommendationsOptions = {},
+  allowPageSizeChange = false,
+): boolean {
+  if (cursor.v === 2) return cursor.filtersHash === recommendationFilterContext(options, { legacy: true }).hash
+  const contextOptions = allowPageSizeChange && cursor.limit !== undefined && cursor.offset !== undefined
+    ? { ...options, cursorLimit: cursor.limit, cursorOffset: cursor.offset }
+    : options
+  return cursor.filtersHash === recommendationFilterContext(contextOptions).hash
+}
+
+export function recommendationSortKey(
+  recommendation: Pick<ToolRecommendation, 'impact' | 'severity' | 'kind' | 'subject' | 'id' | 'numbers'>,
+): RecommendationSortKey {
+  return [
+    recommendation.impact,
+    SEVERITY_ORDER[recommendation.severity] ?? 9,
+    recommendationCalls(recommendation),
+    KIND_ORDER[recommendation.kind] ?? 99,
+    recommendation.subject,
+    recommendation.id,
+  ]
+}
+
+export function compareRecommendationSortKeys(a: RecommendationSortKey, b: RecommendationSortKey): number {
+  if (a[0] !== b[0]) return b[0] - a[0]
+  // Lower severity/kind order values rank first (high before medium/low).
+  if (a[1] !== b[1]) return a[1] - b[1]
+  if (a[2] !== b[2]) return b[2] - a[2]
+  if (a[3] !== b[3]) return a[3] - b[3]
+  const subject = a[4].localeCompare(b[4])
+  if (subject !== 0) return subject
+  return a[5].localeCompare(b[5])
+}
+
+export function compareRecommendations(
+  a: Pick<ToolRecommendation, 'impact' | 'severity' | 'kind' | 'subject' | 'id' | 'numbers'>,
+  b: Pick<ToolRecommendation, 'impact' | 'severity' | 'kind' | 'subject' | 'id' | 'numbers'>,
+): number {
+  return compareRecommendationSortKeys(recommendationSortKey(a), recommendationSortKey(b))
+}
+
+export function encodeRecommendationCursor(
+  asOf: number,
+  key: RecommendationSortKey,
+  filtersHash: string,
+  limit = 25,
+  offset = 0,
+): string {
+  return Buffer.from(JSON.stringify({
+    v: RECOMMENDATION_CURSOR_VERSION,
+    asOf: Math.trunc(asOf),
+    filtersHash,
+    limit: clampInt(limit, 25, 1, 1000),
+    offset: clampInt(offset, 0, 0, 1_000_000),
+    key: [...key],
+  }), 'utf8').toString('base64url')
+}
+
+export function parseRecommendationCursor(raw: string): { ok: true; cursor: RecommendationCursor } | { ok: false; error: string } {
+  if (!/^[A-Za-z0-9_-]{8,2048}$/.test(raw)) return { ok: false, error: 'malformed_cursor' }
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Partial<RecommendationCursor>
+    if (!parsed || typeof parsed !== 'object' || (parsed.v !== RECOMMENDATION_CURSOR_VERSION && parsed.v !== 2)) return { ok: false, error: 'invalid_cursor_version' }
+    if (typeof parsed.asOf !== 'number' || !Number.isSafeInteger(parsed.asOf) || parsed.asOf <= 0) return { ok: false, error: 'invalid_cursor_time' }
+    if (typeof parsed.filtersHash !== 'string' || !/^[a-f0-9]{64}$/.test(parsed.filtersHash)) return { ok: false, error: 'invalid_cursor_filters' }
+    if (parsed.v === RECOMMENDATION_CURSOR_VERSION) {
+      if (typeof parsed.limit !== 'number' || !Number.isSafeInteger(parsed.limit) || parsed.limit < 1 || parsed.limit > 1000) return { ok: false, error: 'invalid_cursor_paging' }
+      if (typeof parsed.offset !== 'number' || !Number.isSafeInteger(parsed.offset) || parsed.offset < 0 || parsed.offset > 1_000_000) return { ok: false, error: 'invalid_cursor_paging' }
+    }
+    if (!Array.isArray(parsed.key) || parsed.key.length !== 6) return { ok: false, error: 'invalid_cursor_key' }
+    const [impact, severity, calls, kind, subject, id] = parsed.key as unknown[]
+    if (
+      typeof impact !== 'number' || !Number.isFinite(impact) ||
+      typeof severity !== 'number' || !Number.isFinite(severity) ||
+      typeof calls !== 'number' || !Number.isFinite(calls) ||
+      typeof kind !== 'number' || !Number.isFinite(kind) ||
+      typeof subject !== 'string' || typeof id !== 'string' ||
+      subject.length > 400 || id.length > 500
+    ) {
+      return { ok: false, error: 'invalid_cursor_key' }
+    }
+    const base = { asOf: parsed.asOf, filtersHash: parsed.filtersHash, key: [impact, severity, calls, kind, subject, id] as RecommendationSortKey }
+    return {
+      ok: true,
+      cursor: parsed.v === 2
+        ? { v: 2, ...base }
+        : { v: 3, ...base, limit: parsed.limit as number, offset: parsed.offset as number },
+    }
+  } catch {
+    return { ok: false, error: 'malformed_cursor' }
+  }
+}
+
+/** R533: dataOnly keeps recommendations supported by at least one real call. */
+export function isDataBackedRecommendation(recommendation: Pick<ToolRecommendation, 'kind' | 'numbers'>): boolean {
+  if (recommendation.kind === 'never_used') return false
+  if (recommendation.kind === 'large_schema_low_usage') return recommendationCalls(recommendation) > 0
+  return true
+}
+
+function isKnownSeverity(value: string): value is RecommendationSeverity {
+  return value === 'high' || value === 'medium' || value === 'low'
+}
+
+function recommendationCsvCell(value: unknown): string {
+  const text = value === null || value === undefined ? '' : String(value)
+  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`
+  return text
+}
+
+/** R534: CSV header shared by the buffered and streamed export paths. */
+export const RECOMMENDATION_CSV_HEADER = 'rank,id,kind,severity,impact,subject_type,subject,group,calls,effect_status,reason,action\n'
+
+/** R533/R534: CSV data rows without the header, usable page by page. */
+export function buildRecommendationsCsvRows(recommendations: readonly ToolRecommendation[]): string {
+  if (recommendations.length === 0) return ''
+  return `${recommendations.map((rec) => [
+    rec.rank, rec.id, rec.kind, rec.severity, rec.impact, rec.subjectType, rec.subject, rec.group,
+    recommendationCalls(rec), rec.effect.status, redactFeedbackText(rec.reason, 400), redactFeedbackText(rec.action, 400),
+  ].map(recommendationCsvCell).join(',')).join('\n')}\n`
+}
+
+/** R533: recommendation list CSV with the same rank, impact and filters as the API. */
+export function buildRecommendationsCsv(recommendations: readonly ToolRecommendation[]): string {
+  return RECOMMENDATION_CSV_HEADER + buildRecommendationsCsvRows(recommendations)
+}
+
 export function buildToolRecommendations(
   events: readonly TraceEvent[],
   catalog: readonly ToolSchemaInfo[],
   options: ToolRecommendationsOptions = {},
 ): ToolRecommendationsReport {
-  const nowMs = options.nowMs ?? Date.now()
-  const windowMinutes = clampInt(options.windowMinutes, 60, 1, 1440)
+  const rawAfter = typeof options.after === 'string' ? options.after.trim() : ''
+  const parsedCursor = rawAfter ? parseRecommendationCursor(rawAfter) : null
+  const cursor = parsedCursor && parsedCursor.ok ? parsedCursor.cursor : null
+  const filterContext = recommendationFilterContext(options)
+  // R536/R537: a cursor is bound to filters, window and (v3) page size/offset; an
+  // explicit allowPageSizeChange lets a client keep its filter context and change paging.
+  if (cursor && !recommendationCursorMatchesContext(cursor, options, options.allowPageSizeChange === true)) {
+    throw Object.assign(new Error('INVALID_RECOMMENDATION_CURSOR_CONTEXT'), { code: 'INVALID_RECOMMENDATION_CURSOR_CONTEXT' })
+  }
+  const nowMs = cursor ? cursor.asOf : (options.nowMs ?? Date.now())
+  const windowMinutes = filterContext.windowMinutes
   const windowMs = windowMinutes * 60_000
   const limit = clampInt(options.limit, 25, 1, 100)
   const offset = clampInt(options.offset, 0, 0, 1_000_000)
-  const rawName = typeof options.name === 'string' ? options.name.trim().slice(0, 120) : ''
-  const nameFilter = rawName ? rawName.toLowerCase() : null
-  const rawGroup = typeof options.group === 'string' ? options.group.trim().toLowerCase().slice(0, 80) : ''
-  const groupFilter = rawGroup || null
-  const kindFilter = isKnownKind(options.kind) ? options.kind : null
-  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
+  const nameFilter = filterContext.name
+  const groupFilter = filterContext.group
+  const kindFilter = filterContext.kind
+  const severityFilter = filterContext.severity
+  const dataOnly = filterContext.dataOnly
+  const expandFilter = filterContext.expand
+  const expandNeverUsed = expandFilter === 'never_used'
+  const afterMinutes = filterContext.afterMinutes
   const recentStartMs = nowMs - windowMs
 
   const catalogByTool = new Map<string, ToolSchemaInfo>()
@@ -430,7 +731,7 @@ export function buildToolRecommendations(
     validationByGroup.set(group, groupStats)
   }
 
-  const recommendations: Omit<ToolRecommendation, 'effect'>[] = []
+  const recommendations: Omit<ToolRecommendation, 'effect' | 'impact' | 'rank'>[] = []
 
   for (const alert of report.alerts) {
     if (alert.subjectType !== 'tool') continue
@@ -542,7 +843,7 @@ export function buildToolRecommendations(
       const errorInfo = normalizeFeedbackError(call.error)
       if (!errorInfo || !VALIDATION_ERROR_RE.test(errorInfo.text)) continue
       const tsMs = Date.parse(call.time)
-      if (!Number.isFinite(tsMs) || tsMs < recentStartMs || tsMs > nowMs) continue
+      if (!Number.isFinite(tsMs) || tsMs <= recentStartMs || tsMs > nowMs) continue
       const tool = call.tool.trim()
       if (!tool) continue
       const key = `${tool}\u0000${errorInfo.key}`
@@ -588,6 +889,28 @@ export function buildToolRecommendations(
     })
   }
 
+  // R529: osiris-lite calls (tools named osiris_*) feed development
+  // recommendations for MCP-AIO itself. Derived from traces and feedback
+  // reports in the same window, with a configurable per-token cost estimate.
+  const osiris = buildOsirisFeedbackReadModel(events, options.reports ?? [], {
+    nowMs,
+    windowMinutes,
+    costPerMillionTokensUsd: options.osirisCostPerMillionTokensUsd,
+  })
+  for (const item of osiris.recommendations) {
+    recommendations.push({
+      id: item.id,
+      kind: item.kind,
+      severity: item.severity,
+      subjectType: 'tool',
+      subject: item.subject,
+      group: toolGroupFor(item.subject),
+      reason: item.reason,
+      numbers: item.numbers,
+      action: item.action,
+    })
+  }
+
   // R524: open regressions are an alert with one concrete step. A task that
   // was verified before it regressed stays in the read model as an open task.
   const openRegressed = (options.tasks ?? []).filter(
@@ -600,6 +923,10 @@ export function buildToolRecommendations(
     const regression = task.lastRegression!
     const fromVerified = (regression.fromStatus ?? task.regressedFrom) === 'verified'
     const errorRate = regression.calls > 0 ? round(regression.errors / regression.calls, 3) : 0
+    const p95Trigger = regression.p95Regression && regression.windowStatus !== 'WORSE'
+    const trigger = p95Trigger
+      ? `P95 latency rose to ${regression.p95Ms ?? 0} ms from ${regression.baselineP95Ms ?? 0} ms baseline`
+      : `${regression.errors}/${regression.calls} errors`
     recommendations.push({
       id: `open_regressions:${task.subject}:${task.id}`,
       kind: 'open_regressions',
@@ -607,13 +934,15 @@ export function buildToolRecommendations(
       subjectType: task.subjectType === 'group' ? 'group' : 'tool',
       subject: task.subject,
       group: task.group,
-      reason: `${task.subject} regressed after the ${regression.windowLabel ?? 'post-evidence'} window (${regression.windowStatus}): ${regression.errors}/${regression.calls} errors${fromVerified ? ' after verification' : ''}.`,
+      reason: `${task.subject} regressed after the ${regression.windowLabel ?? 'post-evidence'} window (${regression.windowStatus}): ${trigger}${fromVerified ? ' after verification' : ''}.`,
       numbers: {
         open: openRegressed.length,
         verified: openFromVerified,
         calls: regression.calls,
         errors: regression.errors,
         errorRate,
+        p95Ms: regression.p95Ms,
+        baselineP95Ms: regression.baselineP95Ms,
         windowLabel: regression.windowLabel,
         windowStatus: regression.windowStatus,
         taskId: task.id,
@@ -625,6 +954,8 @@ export function buildToolRecommendations(
 
   const recommendationsWithEffect: ToolRecommendation[] = recommendations.map((recommendation) => ({
     ...recommendation,
+    impact: recommendationImpact(recommendation),
+    rank: 0,
     effect: recommendationEffect(recommendation, events, options.reports ?? [], windowMinutes, afterMinutes),
   }))
 
@@ -634,27 +965,63 @@ export function buildToolRecommendations(
     }
     if (groupFilter && recommendation.group.toLowerCase() !== groupFilter) return false
     if (kindFilter && recommendation.kind !== kindFilter) return false
+    if (severityFilter && recommendation.severity !== severityFilter) return false
+    if (dataOnly && !isDataBackedRecommendation(recommendation)) return false
     return true
   })
-  filtered.sort((a, b) => {
-    const sev = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
-    if (sev !== 0) return sev
-    const kind = KIND_ORDER[a.kind] - KIND_ORDER[b.kind]
-    if (kind !== 0) return kind
-    const subject = a.subject.localeCompare(b.subject)
-    if (subject !== 0) return subject
-    return a.id.localeCompare(b.id)
-  })
+  const neverUsedAll = filtered.filter((recommendation) => recommendation.kind === 'never_used')
+  const visible = expandNeverUsed ? filtered : filtered.filter((recommendation) => recommendation.kind !== 'never_used')
+  visible.sort(compareRecommendations)
+  visible.forEach((recommendation, index) => { recommendation.rank = index + 1 })
 
   const byKind = Object.fromEntries(RECOMMENDATION_KINDS.map((kind) => [kind, 0])) as Record<RecommendationKind, number>
   const byEffect = Object.fromEntries(EFFECT_STATUSES.map((status) => [status, 0])) as Record<EffectStatus, number>
-  for (const recommendation of filtered) {
-    byKind[recommendation.kind] += 1
-    byEffect[recommendation.effect.status] += 1
+  for (const recommendation of filtered) byKind[recommendation.kind] += 1
+  for (const recommendation of visible) byEffect[recommendation.effect.status] += 1
+  const neverUsedGroups: Record<string, number> = {}
+  for (const recommendation of neverUsedAll) {
+    neverUsedGroups[recommendation.group] = (neverUsedGroups[recommendation.group] ?? 0) + 1
   }
-  const total = filtered.length
-  const paged = filtered.slice(offset, offset + limit)
-  const nextOffset = offset + paged.length < total ? offset + paged.length : null
+  const neverUsedSummary: NeverUsedSummary = {
+    count: neverUsedAll.length,
+    groups: Object.fromEntries(Object.entries(neverUsedGroups).sort(([a], [b]) => a.localeCompare(b))),
+    ...(expandNeverUsed ? { tools: neverUsedAll.map((recommendation) => recommendation.subject).sort() } : {}),
+  }
+  const groupMap = new Map<string, RecommendationGroupSummary>()
+  for (const recommendation of visible) {
+    const row = groupMap.get(recommendation.group) ?? {
+      rank: 0, group: recommendation.group, total: 0, high: 0, medium: 0, low: 0, impact: 0, calls: 0, byKind: {},
+    }
+    row.total += 1
+    row[recommendation.severity] += 1
+    row.impact = Math.max(row.impact, recommendation.impact)
+    row.calls += recommendationCalls(recommendation)
+    row.byKind[recommendation.kind] = (row.byKind[recommendation.kind] ?? 0) + 1
+    groupMap.set(recommendation.group, row)
+  }
+  const groups = [...groupMap.values()].sort((a, b) =>
+    b.impact - a.impact || b.total - a.total || a.group.localeCompare(b.group),
+  )
+  groups.forEach((group, index) => { group.rank = index + 1 })
+  const total = visible.length
+  // R535: cursor paging walks rows strictly after the cursor key in the frozen snapshot.
+  let cursorOffset = 0
+  let cursorStart = 0
+  let remaining = visible
+  if (cursor) {
+    const firstAfter = visible.findIndex((recommendation) => compareRecommendationSortKeys(recommendationSortKey(recommendation), cursor.key) > 0)
+    cursorOffset = firstAfter === -1 ? total : firstAfter
+    cursorStart = cursorOffset
+    remaining = firstAfter === -1 ? [] : visible.slice(firstAfter)
+  }
+  const pageStart = cursor ? 0 : offset
+  const consumed = cursor ? cursorStart + pageStart : offset
+  const paged = remaining.slice(pageStart, pageStart + limit)
+  const nextOffset = consumed + paged.length < total ? consumed + paged.length : null
+  const lastPaged = paged[paged.length - 1]
+  const nextCursor = nextOffset !== null && lastPaged
+    ? encodeRecommendationCursor(nowMs, recommendationSortKey(lastPaged), filterContext.hash, filterContext.limit, filterContext.offset)
+    : null
 
   return {
     format: TOOL_RECOMMENDATIONS_FORMAT,
@@ -664,23 +1031,27 @@ export function buildToolRecommendations(
       startAt: new Date(recentStartMs).toISOString(),
       endAt: new Date(nowMs).toISOString(),
     },
-    filters: { name: nameFilter, group: groupFilter, kind: kindFilter },
+    filters: { name: nameFilter, group: groupFilter, kind: kindFilter, dataOnly, severity: severityFilter, expand: expandFilter, after: cursor ? rawAfter : null },
     paging: {
       limit,
-      offset,
+      offset: consumed,
       total,
       returned: paged.length,
       hasMore: nextOffset !== null,
       nextOffset,
+      nextCursor,
+      after: cursor ? rawAfter : null,
     },
     effectWindow: { windowMinutes, afterMinutes },
     summary: {
       total,
-      high: filtered.filter((item) => item.severity === 'high').length,
-      medium: filtered.filter((item) => item.severity === 'medium').length,
-      low: filtered.filter((item) => item.severity === 'low').length,
+      high: visible.filter((item) => item.severity === 'high').length,
+      medium: visible.filter((item) => item.severity === 'medium').length,
+      low: visible.filter((item) => item.severity === 'low').length,
       byKind,
       byEffect,
+      neverUsed: neverUsedSummary,
+      groups,
     },
     recommendations: paged,
   }
@@ -783,6 +1154,12 @@ export function validateFeedbackReport(raw: unknown): FeedbackValidationResult {
         return { ok: false, status: 400, code: 'FEEDBACK_INVALID', message: `calls[${index}].tokens must be 0-10000000.` }
       }
       call.tokens = Math.round(row.tokens)
+    }
+    if (row.costUsd !== undefined) {
+      if (typeof row.costUsd !== 'number' || !Number.isFinite(row.costUsd) || row.costUsd < 0 || row.costUsd > 1000) {
+        return { ok: false, status: 400, code: 'FEEDBACK_INVALID', message: `calls[${index}].costUsd must be 0-1000.` }
+      }
+      call.costUsd = Math.round(row.costUsd * 1_000_000) / 1_000_000
     }
     calls.push(call)
   }
@@ -1142,7 +1519,9 @@ export function listFeedbackReports(
     })
   }
   rows.sort((a, b) => {
-    const received = b.receivedAt.localeCompare(a.receivedAt)
+    const aMs = Date.parse(a.receivedAt)
+    const bMs = Date.parse(b.receivedAt)
+    const received = (Number.isFinite(bMs) ? bMs : 0) - (Number.isFinite(aMs) ? aMs : 0)
     if (received !== 0) return received
     return a.id.localeCompare(b.id)
   })
@@ -1237,6 +1616,8 @@ export interface ToolObservabilityCsvRegressionSummaryRow {
   worstErrorRate: number
   worstErrors: number
   worstCalls: number
+  triggerCounts?: Record<string, number>
+  queue?: Record<string, number>
 }
 
 export interface ToolObservabilityCsvTaskSummary {
@@ -1252,6 +1633,10 @@ export interface ToolObservabilityCsvRegressionRow {
   at: string
   actor: string
   measurementId: string
+  trigger?: string
+  triggers?: string
+  surfaceDigest?: string
+  surfaceChanged?: boolean | string
   windowLabel: string
   windowStatus: string
   calls: number
@@ -1432,7 +1817,7 @@ export function buildToolObservabilityCsv(
   if (feedback?.tasks) {
     lines.push('', '[task_summary]')
     lines.push(['status', 'count'].join(','))
-    const summary = feedback.taskSummary ?? (['open', 'accepted', 'resolved', 'dismissed'] as const).map((status) => ({
+    const summary = feedback.taskSummary ?? (['open', 'accepted', 'resolved', 'verified', 'dismissed'] as const).map((status) => ({
       status,
       count: feedback.tasks!.filter((task) => task.status === status).length,
     }))
@@ -1494,6 +1879,10 @@ export function buildToolObservabilityCsv(
       'link',
       'detail',
       'from_status',
+      'trigger',
+      'triggers',
+      'surface_digest',
+      'surface_changed',
     ].join(','))
     for (const row of feedback.regressions) {
       lines.push(
@@ -1514,6 +1903,10 @@ export function buildToolObservabilityCsv(
           row.link,
           row.detail,
           row.fromStatus ?? '',
+          row.trigger ?? 'error_rate',
+          row.triggers ?? row.trigger ?? 'error_rate',
+          row.surfaceDigest ?? '',
+          row.surfaceChanged ?? '',
         ]
           .map(csvCell)
           .join(','),
@@ -1536,6 +1929,14 @@ export function buildToolObservabilityCsv(
       ['worst_error_rate', summary.worstErrorRate],
       ['worst_errors', summary.worstErrors],
       ['worst_calls', summary.worstCalls],
+      ['trigger_error_rate', summary.triggerCounts?.error_rate ?? 0],
+      ['trigger_pattern_recurrence', summary.triggerCounts?.pattern_recurrence ?? 0],
+      ['trigger_p95_latency', summary.triggerCounts?.p95_latency ?? 0],
+      ['queue_unassigned', summary.queue?.unassigned ?? 0],
+      ['queue_acknowledged', summary.queue?.acknowledged ?? 0],
+      ['queue_snoozed', summary.queue?.snoozed ?? 0],
+      ['queue_sla_at_risk', summary.queue?.slaAtRisk ?? 0],
+      ['queue_sla_breached', summary.queue?.slaBreached ?? 0],
     ] as const) {
       lines.push([key, value].map(csvCell).join(','))
     }

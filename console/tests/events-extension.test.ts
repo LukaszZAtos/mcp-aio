@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { EventStore, decodeEventCursor, encodeEventCursor } from '../agent-env-mcp-server/src/store/events.js'
-import { WebhookService, isPrivateAddress } from '../agent-env-mcp-server/src/store/webhooks.js'
+import { WebhookService, isPrivateAddress, validateWebhookTarget, webhookTrustedOrigins, WEBHOOK_RETRY_DELAYS_MS } from '../agent-env-mcp-server/src/store/webhooks.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -338,8 +338,8 @@ async function main(): Promise<void> {
     const types = listed.result.events as Array<Record<string, any>>
     assert.deepEqual(types.map((type) => type.name).sort(), [
       'approval.decided', 'approval.expired', 'approval.requested', 'artifact.created', 'artifact.deleted',
-      'budget.exceeded', 'budget.warning', 'feedback.created', 'file.changed', 'memory.changed',
-      'skill.promoted', 'slo.critical', 'slo.warning', 'task.finished',
+      'budget.exceeded', 'budget.warning', 'feedback.created', 'file.changed', 'memory.changed', 'observability.effectiveness.decline', 'observability.osiris.task.stalled', 'observability.regression.opened', 'observability.sla.breached',
+      'observability.sla.digest', 'observability.sla.escalated', 'skill.promoted', 'skills.sync.diff', 'slo.critical', 'slo.warning', 'task.finished',
     ])
     for (const type of types) {
       assert.equal(typeof type.description, 'string')
@@ -361,7 +361,7 @@ async function main(): Promise<void> {
       cursor = lastPage.result.nextCursor as string | undefined
     }
     const pagedNames = allPaged.map((type) => type.name)
-    assert.equal(new Set(pagedNames).size, 14, 'events/list pages cover every type once')
+    assert.equal(new Set(pagedNames).size, 21, 'events/list pages cover every type once')
     assert.equal(lastPage.result.nextCursor, undefined)
 
     // 3. Feedback: real source, no message and no secret in the event.
@@ -849,7 +849,7 @@ async function main(): Promise<void> {
       'AGENT_ENV_EVENTS_WEBHOOK_ENABLED', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE',
       'AGENT_ENV_EVENTS_WEBHOOK_POLL_MS', 'AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS',
       'AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN', 'AGENT_ENV_EVENTS_WEBHOOK_TTL_MS',
-      'AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE',
+      'AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE', 'AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS', 'AGENT_ENV_EVENTS_WEBHOOK_RETRY_DELAYS_MS',
     ]
     for (const key of webhookEnvKeys) delete process.env[key]
     const disabledSubscribe = await rpc(agentA, 'profile=full', 'events/subscribe', {
@@ -877,6 +877,32 @@ async function main(): Promise<void> {
     }
     assert.equal(isPrivateAddress('8.8.8.8'), false)
     assert.equal(isPrivateAddress('1.1.1.1'), false)
+    // R545: SEP-3415 retry queue is exactly 5 s, 30 s, 2 min, 5 min.
+    assert.deepEqual([...WEBHOOK_RETRY_DELAYS_MS], [5_000, 30_000, 120_000, 300_000])
+    // R545: trustedOrigins and local test switches are development-only.
+    const previousNodeEnv = process.env.NODE_ENV
+    const previousTrustedOrigins = process.env.AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS
+    try {
+      process.env.NODE_ENV = 'development'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS = 'http://127.0.0.1:7777'
+      assert.deepEqual(webhookTrustedOrigins(), ['http://127.0.0.1:7777'])
+      assert.equal((await validateWebhookTarget('http://127.0.0.1:7777/hook')).url.origin, 'http://127.0.0.1:7777')
+      process.env.NODE_ENV = 'production'
+      assert.deepEqual(webhookTrustedOrigins(), [], 'trustedOrigins is ignored in production')
+      await assert.rejects(validateWebhookTarget('http://127.0.0.1:7777/hook'), /https/i)
+      // Even explicit test switches do not bypass production URL gates.
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP = '1'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE = '1'
+      await assert.rejects(validateWebhookTarget('http://127.0.0.1:7777/hook'), /https/i)
+      await assert.rejects(validateWebhookTarget('https://127.0.0.1:7777/hook'), /private|loopback|refused/i)
+    } finally {
+      delete process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP
+      delete process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = previousNodeEnv
+      if (previousTrustedOrigins === undefined) delete process.env.AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS
+      else process.env.AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS = previousTrustedOrigins
+    }
 
     // Local test receivers. Only the explicit test switches allow http and loopback.
     interface Received { path: string; headers: Record<string, string>; body: string }
@@ -1528,6 +1554,15 @@ async function main(): Promise<void> {
         entry.path === '/draft-ok' && entry.headers['x-mcp-subscription-id'] === draftId && entry.body.includes(draftFeedbackId),
       )
       assert.equal(verifySignature(draftSecret2, draftEvent.headers, draftEvent.body), true, 'draft delivery is signed with the client key')
+      assert.equal(verifySignature(draftSecret, draftEvent.headers, draftEvent.body), false, 'a different secret produces a bad signature')
+      assert.equal(verifySignature(draftSecret2, draftEvent.headers, `${draftEvent.body} `), false, 'a modified body breaks the signature')
+      const badDraftSecret = await subscribeWebhook(agentA, {
+        name: 'feedback.created', arguments: draftArgs, ttlMs: 30_000,
+        delivery: draftDelivery('/draft-ok', 'not-a-whsec-secret'),
+      })
+      assert.ok(badDraftSecret.error, 'a malformed client HMAC secret must be rejected')
+      assert.match(String(badDraftSecret.error.message), /whsec_/)
+      assert.equal(JSON.stringify(badDraftSecret.error).includes('not-a-whsec-secret'), false, 'errors never echo the secret')
       const draftPayload = JSON.parse(draftEvent.body) as Record<string, any>
       assert.deepEqual(Object.keys(draftPayload).sort(), ['cursor', 'data', 'eventId', 'name', 'timestamp'])
       assert.equal(draftPayload.name, 'feedback.created')

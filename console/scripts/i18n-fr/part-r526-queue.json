@@ -1,0 +1,8 @@
+{
+  "learn.tasks.report": "Rapport d’enquête",
+  "learn.tasks.assign": "Attribuer",
+  "learn.tasks.ack": "Accuser réception",
+  "learn.tasks.snooze": "Reporter 30 min",
+  "learn.tasks.queueError": "Impossible de mettre à jour la file.",
+  "learn.tasks.sla": "SLA {state} · {age} minutes"
+}

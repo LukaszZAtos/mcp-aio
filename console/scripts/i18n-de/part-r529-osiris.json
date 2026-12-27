@@ -1,0 +1,8 @@
+{
+  "osiris.title": "osiris-lite-Rückkopplung",
+  "osiris.subtitle": "osiris_*-Aufrufe: Nutzung, Fehler, Kosten und MCP-Empfehlungen",
+  "osiris.summary": "{calls} Aufrufe, {errors} Fehler, {tokens} Tokens, ~${cost} Kosten, {tools} Werkzeuge",
+  "osiris.empty": "Keine osiris_*-Aufrufe im Fenster.",
+  "osiris.toolRow": "{tool}: {calls} Aufrufe, {errors} Fehl., ${cost}",
+  "osiris.loadError": "osiris-lite-Daten konnten nicht geladen werden."
+}

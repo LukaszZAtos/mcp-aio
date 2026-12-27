@@ -1098,11 +1098,11 @@
  [
   "Task has expired.",
   "tasks.expiredError"
-],
-[
+ ],
+ [
   "Task not found.",
   "nie-znaleziono-zadania-aa073s"
-],
+ ],
  [
   "Invalid result.",
   "nieprawidlowy-wynik-p9xqr5"
@@ -1134,5 +1134,9 @@
  [
   "Too many open SSE streams. Close one or try again later.",
   "sse-stream-limit"
+ ],
+ [
+  "Kursor rekomendacji nie pasuje do bieżących filtrów ani okna. Odśwież listę.",
+  "learn.cursorContextError"
  ]
 ]

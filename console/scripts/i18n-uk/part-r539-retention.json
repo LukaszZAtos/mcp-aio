@@ -1,0 +1,19 @@
+{
+  "retention.scheduleTitle": "Розклад автоматичного очищення",
+  "retention.scheduleSummary": "Розклад: {state}, кожні {interval} хв, {dryRun}, поріг сиріт {hours} год",
+  "retention.scheduleEnabled": "увімкнено",
+  "retention.scheduleDisabled": "вимкнено",
+  "retention.scheduleDryRunOn": "пробний запуск",
+  "retention.scheduleDryRunOff": "записує зміни",
+  "retention.scheduleLastRun": "Запуски: {runs}, останній: {at} ({status})",
+  "retention.scheduleNever": "ніколи",
+  "retention.scheduleStatusOk": "ok",
+  "retention.scheduleStatusWarning": "попередження",
+  "retention.scheduleStatusError": "помилка",
+  "retention.scheduleStatusNever": "ще не запускався",
+  "retention.scheduleNextRun": "Наступний запуск: {at}",
+  "retention.auditFilterEventId": "ID події",
+  "retention.auditFilterMinCount": "Мін. лічильник",
+  "retention.auditFilterMaxCount": "Макс. лічильник",
+  "retention.auditExportNdjson": "Експорт аудиту (NDJSON)"
+}

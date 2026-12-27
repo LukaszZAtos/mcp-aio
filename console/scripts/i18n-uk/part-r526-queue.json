@@ -1,0 +1,8 @@
+{
+  "learn.tasks.report": "Звіт розслідування",
+  "learn.tasks.assign": "Призначити",
+  "learn.tasks.ack": "Підтвердити",
+  "learn.tasks.snooze": "Відкласти 30 хв",
+  "learn.tasks.queueError": "Не вдалося оновити чергу.",
+  "learn.tasks.sla": "SLA {state} · {age} хв"
+}

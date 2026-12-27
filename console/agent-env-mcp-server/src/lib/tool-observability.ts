@@ -328,7 +328,11 @@ export function buildToolObservability(
   rows.sort((a, b) => {
     let diff = 0
     if (sortBy === 'tool') diff = a.tool.localeCompare(b.tool)
-    else if (sortBy === 'lastCallAt') diff = a.lastCallAt.localeCompare(b.lastCallAt)
+    else if (sortBy === 'lastCallAt') {
+      const aMs = Date.parse(a.lastCallAt)
+      const bMs = Date.parse(b.lastCallAt)
+      diff = (Number.isFinite(aMs) ? aMs : 0) - (Number.isFinite(bMs) ? bMs : 0)
+    }
     else diff = a[sortBy] - b[sortBy]
     if (diff !== 0) return order === 'asc' ? diff : -diff
     return a.tool.localeCompare(b.tool)

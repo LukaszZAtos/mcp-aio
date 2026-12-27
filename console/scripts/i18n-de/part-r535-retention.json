@@ -1,0 +1,11 @@
+{
+  "retention.title": "Retention-Status",
+  "retention.chain": "SLA-Kette: {entries} Einträge, {size}, gekürzt {trimmed}, ältester {oldest}, neuester {newest}",
+  "retention.exports": "SLA-Exportdateien: {files} Dateien, {size}, ältester {oldest}, neuester {newest}",
+  "retention.osiris": "Stauwarnungen: {alerts} Warnungen, {size}, gekürzt {trimmed}, ältester {oldest}, neuester {newest}",
+  "retention.deliveries": "SLA-Zustellungen: {records} Einträge, {history} Verlauf, {size}, ältester {oldest}, neuester {newest}",
+  "retention.skills": "Skill-Sync: {runs} Läufe, {backoffs} Backoffs, {size}, ältester {oldest}, neuester {newest}",
+  "retention.tasks": "Aufgaben: {tasks} Aufgaben ({retained} behalten), {size}, gekürzt {trimmed}, ältester {oldest}, neuester {newest}",
+  "retention.yes": "ja",
+  "retention.no": "nein"
+}

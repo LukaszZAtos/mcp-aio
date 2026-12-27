@@ -2,12 +2,27 @@ import { homedir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 
 import { readProductVersion, SERVER_CARD_NAME } from './lib/server-identity.js'
+import { parseSlaRoutes, type SlaRouteMap } from './lib/sla-routing.js'
+import { SLA_EXPORT_ORPHAN_MAX_AGE_MS } from './lib/sla-metrics-export.js'
 
 function intEnv(name: string, fallback: number): number {
   const raw = process.env[name]?.trim()
   if (!raw) return fallback
   const n = Number.parseInt(raw, 10)
   return Number.isFinite(n) && n > 0 ? n : fallback
+}
+
+function boundedIntEnv(name: string, fallback: number, min: number, max: number): number {
+  const raw = process.env[name]?.trim()
+  if (!raw) return fallback
+  const n = Number.parseInt(raw, 10)
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
+}
+
+function boundedFloatEnv(name: string, fallback: number, min: number, max: number): number {
+  const parsed = Number.parseFloat(process.env[name] ?? '')
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.max(min, Math.min(max, parsed))
 }
 
 function boolEnv(name: string, fallback: boolean): boolean {
@@ -97,6 +112,9 @@ export interface Config {
   promptHistoryFile: string
   promptHistoryEnabled: boolean
   promptHistoryMaxBytes: number
+  /** R537: task archive rotation limits (oldest JSONL files are removed first). */
+  observabilityTaskArchiveMaxBytes: number
+  observabilityTaskArchiveMaxFiles: number
   /** ECC point 4: opt-in project instincts. Off by default; hooks/automation stay off. */
   instinctsEnabled: boolean
   instinctHooksEnabled: boolean
@@ -249,6 +267,30 @@ export interface Config {
   webMaxBytes: number
   sourceMaxSkills: number
   sourceMaxFiles: number
+  /** R527: automatic skill catalog sync. Enabled by default; disable with AGENT_ENV_SKILL_SYNC=0. */
+  skillSyncEnabled: boolean
+  skillSyncIntervalMs: number
+  skillSyncMaxSources: number
+  skillSyncBackoffMs: number
+  /** R527: SLA watch interval for breach events and snooze reminders. */
+  slaWatchIntervalMs: number
+  /** R538: configurable orphan export retention threshold (default 24 hours). */
+  slaExportOrphanMaxAgeMs: number
+  /** R539: automatic retention prune schedule (dry-run by default). */
+  retentionPruneScheduleEnabled: boolean
+  retentionPruneIntervalMs: number
+  retentionPruneDryRun: boolean
+  retentionPruneOrphanMaxAgeMs: number
+  /** R528: SLA routing by team/on-call, second-level delay and daily digest hour. */
+  slaRoutes: SlaRouteMap
+  slaSecondLevelMinutes: number
+  slaDigestHourUtc: number
+  /** R529: estimated USD per 1M tokens for osiris_* feedback cost. */
+  osirisCostPerMillionTokensUsd: number
+  /** R531: hours-like milliseconds before an accepted osiris task without verification is stalled. */
+  osirisStallMs: number
+  /** R532: milliseconds after the first stall alert before the second-level escalation fires. */
+  osirisStallLevel2Ms: number
   githubApi: string
   githubRaw: string
   githubToken: string
@@ -351,6 +393,8 @@ export const config: Config = {
   promptHistoryFile: resolve(process.env.AGENT_ENV_PROMPT_HISTORY_FILE?.trim() || join(home, 'prompt-history.jsonl')),
   promptHistoryEnabled: boolEnv('AGENT_ENV_PROMPT_HISTORY', true),
   promptHistoryMaxBytes: intEnv('AGENT_ENV_PROMPT_HISTORY_MAX_BYTES', 4 * 1024 * 1024),
+  observabilityTaskArchiveMaxBytes: intEnv('AGENT_ENV_TASK_ARCHIVE_MAX_BYTES', 20 * 1024 * 1024),
+  observabilityTaskArchiveMaxFiles: intEnv('AGENT_ENV_TASK_ARCHIVE_MAX_FILES', 90),
   instinctsEnabled: boolEnv('AGENT_ENV_INSTINCTS_ENABLED', false),
   instinctHooksEnabled: boolEnv('AGENT_ENV_INSTINCT_HOOKS_ENABLED', false),
   instinctsShared: boolEnv('AGENT_ENV_INSTINCTS_SHARED', true),
@@ -518,6 +562,38 @@ export const config: Config = {
   webMaxBytes: intEnv('AGENT_ENV_WEB_MAX_BYTES', 512_000),
   sourceMaxSkills: intEnv('AGENT_ENV_SOURCE_MAX_SKILLS', 60),
   sourceMaxFiles: intEnv('AGENT_ENV_SOURCE_MAX_FILES', 20),
+  skillSyncEnabled: boolEnv('AGENT_ENV_SKILL_SYNC', true),
+  skillSyncIntervalMs: intEnv('AGENT_ENV_SKILL_SYNC_INTERVAL_MS', 6 * 60 * 60_000),
+  skillSyncMaxSources: intEnv('AGENT_ENV_SKILL_SYNC_MAX_SOURCES', 12),
+  skillSyncBackoffMs: intEnv('AGENT_ENV_SKILL_SYNC_BACKOFF_MS', 15 * 60_000),
+  slaWatchIntervalMs: intEnv('AGENT_ENV_SLA_WATCH_INTERVAL_MS', 60_000),
+  slaExportOrphanMaxAgeMs: (() => {
+    const msRaw = process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_MS?.trim()
+    if (msRaw && /^\d+$/.test(msRaw)) return Math.max(60_000, Math.min(365 * 24 * 60 * 60_000, Number(msRaw)))
+    const hoursRaw = process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_HOURS?.trim()
+    const hours = hoursRaw && /^\d+$/.test(hoursRaw) ? Math.max(1, Math.min(8760, Number(hoursRaw))) : Math.round(SLA_EXPORT_ORPHAN_MAX_AGE_MS / 3_600_000)
+    return hours * 3_600_000
+  })(),
+  retentionPruneScheduleEnabled: boolEnv('AGENT_ENV_RETENTION_PRUNE_SCHEDULE_ENABLED', true),
+  retentionPruneIntervalMs: boundedIntEnv('AGENT_ENV_RETENTION_PRUNE_INTERVAL_MS', 6 * 60 * 60_000, 100, 7 * 24 * 60 * 60_000),
+  retentionPruneDryRun: boolEnv('AGENT_ENV_RETENTION_PRUNE_DRY_RUN', true),
+  retentionPruneOrphanMaxAgeMs: (() => {
+    const msRaw = process.env.AGENT_ENV_RETENTION_PRUNE_ORPHAN_MAX_AGE_MS?.trim()
+    if (msRaw && /^\d+$/.test(msRaw)) return Math.max(60_000, Math.min(365 * 24 * 60 * 60_000, Number(msRaw)))
+    const hoursRaw = process.env.AGENT_ENV_RETENTION_PRUNE_ORPHAN_MAX_AGE_HOURS?.trim() || process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_HOURS?.trim()
+    if (hoursRaw && /^\d+$/.test(hoursRaw)) return Math.max(1, Math.min(8760, Number(hoursRaw))) * 3_600_000
+    return (() => {
+      const localMsRaw = process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_MS?.trim()
+      if (localMsRaw && /^\d+$/.test(localMsRaw)) return Math.max(60_000, Math.min(365 * 24 * 60 * 60_000, Number(localMsRaw)))
+      return SLA_EXPORT_ORPHAN_MAX_AGE_MS
+    })()
+  })(),
+  slaRoutes: parseSlaRoutes(process.env.AGENT_ENV_SLA_ROUTES),
+  slaSecondLevelMinutes: intEnv('AGENT_ENV_SLA_SECOND_LEVEL_MINUTES', 30),
+  slaDigestHourUtc: boundedIntEnv('AGENT_ENV_SLA_DIGEST_HOUR_UTC', 8, 0, 23),
+  osirisCostPerMillionTokensUsd: boundedFloatEnv('AGENT_ENV_OSIRIS_COST_PER_MILLION_TOKENS_USD', 0.6, 0, 1000),
+  osirisStallMs: boundedIntEnv('AGENT_ENV_OSIRIS_STALL_MS', 24 * 60 * 60_000, 1_000, 30 * 24 * 60 * 60_000),
+  osirisStallLevel2Ms: boundedIntEnv('AGENT_ENV_OSIRIS_STALL_LEVEL2_MS', 60 * 60_000, 1_000, 30 * 24 * 60 * 60_000),
   githubApi: process.env.AGENT_ENV_GITHUB_API?.trim() || 'https://api.github.com',
   githubRaw: process.env.AGENT_ENV_GITHUB_RAW?.trim() || 'https://raw.githubusercontent.com',
   githubToken: process.env.GITHUB_TOKEN?.trim() || process.env.AGENT_ENV_GITHUB_TOKEN?.trim() || '',

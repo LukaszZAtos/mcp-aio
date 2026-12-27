@@ -1,0 +1,23 @@
+{
+  "retention.archivePolicy": "Limites de l’archive des tâches : {files}/{maxFiles} fichiers, {size}/{maxSize}{over}",
+  "retention.archiveOver": " — limite dépassée",
+  "retention.orphansDownloadCsv": "Télécharger le rapport des fichiers orphelins (CSV)",
+  "retention.orphansDownloadJson": "Télécharger le rapport des fichiers orphelins (JSON)",
+  "retention.auditTitle": "Historique d’audit du nettoyage",
+  "retention.auditFilterActor": "Acteur",
+  "retention.auditFilterDryRun": "Type d’exécution",
+  "retention.auditFilterAll": "Tous",
+  "retention.auditFilterDryRunOnly": "Simulation (dry-run)",
+  "retention.auditFilterAppliedOnly": "Appliqué",
+  "retention.auditFilterFrom": "Depuis",
+  "retention.auditFilterTo": "Jusqu’à",
+  "retention.auditFilterApply": "Filtrer",
+  "retention.auditFilterReset": "Réinitialiser",
+  "retention.auditLoading": "Chargement de l’historique…",
+  "retention.auditEmpty": "Aucun événement d’audit de nettoyage.",
+  "retention.auditError": "Impossible de charger l’historique d’audit du nettoyage.",
+  "retention.auditRow": "Nettoyage ({mode}) par {actor} à {at} : états modifiés {states} ; chaîne -{entries}, fichiers -{files}, tâches -{tasks}, rotations d’archive {rotations}",
+  "retention.auditPaging": "Page {page} sur {pages} ({total} événements)",
+  "retention.auditPrev": "Précédent",
+  "retention.auditNext": "Suivant"
+}

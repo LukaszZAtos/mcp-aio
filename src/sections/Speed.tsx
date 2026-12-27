@@ -1,4 +1,5 @@
 import { Container } from '../components/Container'
+import { Round526Charts } from '../components/charts/Round526Charts'
 import { SectionHeading } from '../components/SectionHeading'
 import { useDraw } from '../components/diagrams/useDraw'
 import { REPO } from '../content'
@@ -206,6 +207,8 @@ export function Speed() {
             </div>
           </div>
         </div>
+
+        <Round526Charts />
 
         <p className="col-span-12 mt-8 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-line pt-5 t-mono text-[12px] leading-[1.5] text-faint">
           <span>{t.ui.source}</span>

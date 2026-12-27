@@ -1,0 +1,10 @@
+{
+  "catalog.sync.diff": "Різниця синхронізації: +{added} додано, -{removed} видалено, ~{changed} змінено",
+  "catalog.sync.diffEmpty": "Немає змін у каталозі з часу останньої синхронізації.",
+  "catalog.sync.diffBaseline": "Перша синхронізація: збережено базовий рівень ({count} навичок).",
+  "learn.tasks.escalation": "Ескалація: рівень {level} · {target}",
+  "learn.effectiveness.alert": "Стійкий спад: {previous}% → {recent}% (спад {drop} балів, {days} днів поспіль)",
+  "learn.effectiveness.alertNone": "Немає стійкого спаду (раніше {previous}%, тепер {recent}%).",
+  "learn.effectiveness.byKind": "За видом",
+  "learn.effectiveness.kindRow": "{kind}: {recommendations} рек. · {effectiveRate}% ефективних · {regressed} регресій"
+}

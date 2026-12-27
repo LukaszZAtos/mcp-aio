@@ -24,6 +24,7 @@ import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import {
+  describeCore,
   DEPRECATED_ALIASES,
   DUPLICATE_PAIR_DECISIONS,
   MAX_DESCRIPTION_CHARS,
@@ -298,6 +299,25 @@ async function main(): Promise<void> {
       [],
       `description must have When to use / Returns / Side effects and name an alternative tool; fix: ${badSections.join(', ')}`,
     )
+
+    // 2b. The purpose is a whole thought. A 27-character cut once left agents with
+    // "Store or append a durable." and "Return the queued.".
+    const cutPurpose = tools
+      .map((tool) => ({ name: tool.name, purpose: String(tool.description ?? '').split(' When to use:')[0] }))
+      .filter(({ purpose }) =>
+        purpose.length < 30 && !/^\w+ \w+ (?:in|from) a \w+\.$/.test(purpose)
+        || /\s(?:a|an|the|of|to|for|and|or|in|on|by|from|into|as|that|which|its|their|your)\.$/i.test(purpose)
+        || purpose.split('(').length !== purpose.split(')').length)
+      .map(({ name, purpose }) => `${name}: ${purpose}`)
+    assert.deepEqual(cutPurpose, [], `the purpose of a tool must not be cut in the middle: ${cutPurpose.join(' | ')}`)
+    for (const [name, words] of [
+      ['memory_set', 'durable note under a key'],
+      ['agent_inbox', 'queued commands for this agent'],
+      ['fs_read', 'text contents of a file'],
+    ]) assert.ok(byName.get(name)?.description?.includes(words), `${name} must say "${words}"`)
+    assert.equal(describeCore('Read a list (one, two, three, four, five, six, seven, eight) of things.', 45), 'Read a list.')
+    assert.equal(describeCore('Save a file, e.g. SKILL.md, for later use by agents. Second.', 80), 'Save a file, e.g. SKILL.md, for later use by agents.')
+    assert.equal(describeCore('Off by default. Reports duplicates without writing.', 80), 'Off by default. Reports duplicates without writing.')
 
     // 3. Top-level parameter limit.
     const overLimit: string[] = []

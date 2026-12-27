@@ -1,0 +1,11 @@
+{
+  "retention.alarmAck": "Підтвердити тривогу",
+  "retention.alarmAckDone": "Тривогу підтверджено",
+  "retention.scheduleFieldDualApproval": "Потрібне подвійне затвердження",
+  "retention.scheduleDualApprove": "Затвердити",
+  "retention.archiveProgressRefresh": "Оновити прогрес",
+  "retention.archiveProgress": "Зміщення: {offset} Б, сегменти: {segments}, прогрес: {percent}%",
+  "retention.auditExtrasRefresh": "Оновити примітки й аномалії",
+  "retention.auditAnnotate": "Додати примітку",
+  "retention.auditViewShareLink": "Посилання лише для читання"
+}

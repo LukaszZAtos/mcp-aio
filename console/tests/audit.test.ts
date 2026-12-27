@@ -153,6 +153,7 @@ async function main(): Promise<void> {
         AGENT_ENV_HOME: home,
         AGENT_ENV_UI_TOKEN: API_TOKEN,
         AGENT_ENV_DEMO: '',
+        AGENT_ENV_SKILL_SYNC: '0',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })

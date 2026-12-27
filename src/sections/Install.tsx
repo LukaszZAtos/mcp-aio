@@ -2,6 +2,9 @@ import { Container } from '../components/Container'
 import { CopyButton } from '../components/CopyButton'
 import { InstallChooser } from '../components/InstallChooser'
 import { SectionHeading } from '../components/SectionHeading'
+import { Shot } from '../components/Shot'
+import { CONSOLE_SHOTS, HERO_AVIF_WIDTHS, SHOT_LANGS } from '../shell-content'
+import { INSTALL_HOSTS } from '../install-chooser-data'
 import { DISTRIBUTION_COMMANDS, INSTALL_CONFIG_JSON, INSTALL_STEPS_CODE, TOOL_REF } from '../content'
 import { useI18n } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
@@ -12,10 +15,16 @@ import { useLazyCopy } from '../i18n/useLazyCopy'
   and the requirements under them. Distribution and quickstart are one path.
 */
 export function Install() {
-  const { t } = useI18n()
+  const { lang, t } = useI18n()
   const lazy = useLazyCopy()
   if (!lazy) return <section id="install" className="scroll-mt-24 band-panel rhythm-tall" aria-busy="true" />
   const inst = lazy.install
+  const hermesHost = INSTALL_HOSTS.find((host) => host.id === 'hermes')
+  const hermesCopy = inst.chooser.hosts.hermes
+  const overview = CONSOLE_SHOTS[SHOT_LANGS.indexOf(lang)]
+  const shot = overview ? t.shots[overview.key] : null
+  const hermesCommand = hermesHost?.commands[0]?.code ?? ''
+  const hermesConfig = hermesHost?.config ?? ''
   return (
     <section id="install" className="scroll-mt-24 band-panel rhythm-tall" aria-labelledby="install-title">
       <span id="distribution" className="sr-only" />
@@ -23,6 +32,62 @@ export function Install() {
         <SectionHeading id="install-title" eyebrow={inst.heading.eyebrow} title={inst.heading.title} sub={inst.heading.sub} />
 
         <InstallChooser />
+
+
+        {hermesHost && hermesCopy && (
+          <div
+            id="hermes-install"
+            data-hermes-install
+            data-hermes-lang={lang}
+            data-hermes-shot={overview?.file}
+            className="col-span-12 mt-12 min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6"
+          >
+            <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{hermesHost.label}</p>
+            <h3 className="mt-2 max-w-[56ch] break-words t-h3 text-fg">
+              {hermesHost.label} · {inst.stepsHeading}
+            </h3>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{inst.chooser.sub}</p>
+            <ol className="mt-4 grid min-w-0 gap-4 border-t border-line pt-4 lg:grid-cols-3">
+              {hermesCopy.steps.map((step, i) => (
+                <li key={step} data-hermes-step={i + 1} className="min-w-0 rounded-card-sm border border-line bg-page p-3.5">
+                  <p className="t-mono text-[11px] uppercase tracking-[0.12em] text-brand-text">{inst.stepLabel(i + 1)}</p>
+                  <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-soft">{step}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
+              <div className="relative min-w-0">
+                <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{hermesHost.paths[0]}</p>
+                <pre className="scrollbar-thin mt-2 overflow-x-auto rounded-[10px] bg-page px-3 pt-9 pb-3 t-mono leading-[1.7] whitespace-pre-wrap break-words text-muted ring-1 ring-inset ring-line">
+                  {hermesConfig}
+                </pre>
+                <CopyButton text={hermesConfig} label={t.ui.copy} className="absolute top-8 right-1.5" />
+              </div>
+              <div className="relative min-w-0">
+                <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{hermesHost.commands[0]?.file}</p>
+                <pre className="scrollbar-thin mt-2 overflow-x-auto rounded-[10px] bg-page px-3 pt-9 pb-3 t-mono leading-[1.7] whitespace-pre-wrap break-words text-muted ring-1 ring-inset ring-line">
+                  {hermesCommand}
+                </pre>
+                <CopyButton text={hermesCommand} label={t.ui.copy} className="absolute top-8 right-1.5" />
+              </div>
+            </div>
+            <p className="mt-4 break-words t-body-sm leading-[1.45] text-faint" data-hermes-note>{hermesCopy.note}</p>
+            {overview && shot && (
+              <div className="mt-5 min-w-0 border-t border-line pt-4" data-hermes-screenshot>
+                <Shot
+                  key={`hermes-${lang}`}
+                  file={overview.file}
+                  alt={shot.alt}
+                  caption={shot.caption}
+                  w={overview.w}
+                  h={overview.h}
+                  widths={[640, 1280]}
+                  avifWidths={HERO_AVIF_WIDTHS}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="col-span-12 mt-12 grid gap-x-12 gap-y-12 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-5">

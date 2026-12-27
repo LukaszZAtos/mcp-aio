@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { downloadBoundedText, MAX_RESPONSE_BYTES } from '../lib/guarded-response.js'
+import { redactText } from '../lib/redact.js'
 import type { Config } from '../config.js'
 import type { CatalogEntry, CachedCatalog, SourceRecord, SourceStore } from '../store/sources.js'
 import { listRepoSkills } from './repo.js'
@@ -218,7 +219,11 @@ export async function searchAllSources(store: SourceStore, config: Config, query
           }
         })
     } catch (error) {
-      failed.push({ sourceId: source.id, error: error instanceof Error ? error.message : String(error) })
+      const raw = error instanceof Error ? error.message : String(error)
+      failed.push({
+        sourceId: source.id,
+        error: redactText(raw).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 240) || 'source search failed',
+      })
       return []
     }
   }))
@@ -230,29 +235,82 @@ export async function searchAllSources(store: SourceStore, config: Config, query
   return { hits: found.flat().sort((a, b) => rank(a) - rank(b)), failed }
 }
 
-export function catalogSchedule(source: SourceRecord, enabled = process.env.AGENT_ENV_SKILL_SYNC === '1') {
-  if (source.kind === 'mcp') return 'registry'
-  if (!source.builtin) return 'custom'
-  return enabled ? 'scheduled' : 'disabled'
+/** R528: stable catalog diff between two listings, keyed by path or name. */
+export interface CatalogDiff {
+  baseline: boolean
+  added: number
+  removed: number
+  changed: number
+  addedSkills: string[]
+  removedSkills: string[]
+  changedSkills: string[]
 }
 
-export function startCatalogSync(store: SourceStore, config: Config): void {
-  async function refresh() {
-    try {
-      for (const source of await store.list()) {
-        if (catalogSchedule(source, true) !== 'scheduled') continue
-        try {
-          const result = await loadCatalog({ source, store, config, refresh: true })
-          if (result.refreshFailed) console.warn('[catalog] sync failed, retaining cache', source.id)
-        } catch {
-          console.warn('[catalog] sync failed', source.id)
-        }
-      }
-    } catch {
-      console.warn('[catalog] cannot list sources')
-    } finally {
-      setTimeout(refresh, 6 * 60 * 60_000).unref()
+const MAX_DIFF_SKILLS = 50
+
+function entryKey(entry: CatalogEntry): string {
+  const path = (entry.path ?? '').trim()
+  return path ? `path:${path}` : `name:${entry.name.trim().toLowerCase()}`
+}
+
+function entryFingerprint(entry: CatalogEntry): string {
+  return createHash('sha256').update(JSON.stringify([
+    entry.name,
+    entry.description,
+    entry.url ?? '',
+    entry.path ?? '',
+    entry.instructions ?? '',
+  ])).digest('hex')
+}
+
+function cleanSkillLabel(entry: CatalogEntry): string {
+  const name = redactText(String(entry.name ?? '')).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) || 'skill'
+  const path = entry.path ? redactText(String(entry.path)).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : ''
+  return path && path !== name ? `${name} (${path})` : name
+}
+
+export function diffCatalogEntries(previous: readonly CatalogEntry[] | null, next: readonly CatalogEntry[]): CatalogDiff {
+  if (previous === null) {
+    return { baseline: true, added: 0, removed: 0, changed: 0, addedSkills: [], removedSkills: [], changedSkills: [] }
+  }
+  const prior = new Map<string, CatalogEntry>()
+  for (const entry of previous) prior.set(entryKey(entry), entry)
+  const current = new Map<string, CatalogEntry>()
+  for (const entry of next) current.set(entryKey(entry), entry)
+  const addedSkills: string[] = []
+  const removedSkills: string[] = []
+  const changedSkills: string[] = []
+  let added = 0
+  let removed = 0
+  let changed = 0
+  for (const [key, entry] of current) {
+    const old = prior.get(key)
+    if (!old) {
+      added += 1
+      if (addedSkills.length < MAX_DIFF_SKILLS) addedSkills.push(cleanSkillLabel(entry))
+      continue
+    }
+    if (entryFingerprint(old) !== entryFingerprint(entry)) {
+      changed += 1
+      if (changedSkills.length < MAX_DIFF_SKILLS) changedSkills.push(cleanSkillLabel(entry))
     }
   }
-  void refresh()
+  for (const [key, entry] of prior) {
+    if (current.has(key)) continue
+    removed += 1
+    if (removedSkills.length < MAX_DIFF_SKILLS) removedSkills.push(cleanSkillLabel(entry))
+  }
+  return { baseline: false, added, removed, changed, addedSkills, removedSkills, changedSkills }
+}
+
+export function skillSyncEnabled(raw = process.env.AGENT_ENV_SKILL_SYNC): boolean {
+  if (raw === undefined) return true
+  const value = raw.trim().toLowerCase()
+  return value !== '0' && value !== 'false' && value !== 'no' && value !== 'off'
+}
+
+export function catalogSchedule(source: SourceRecord, enabled = skillSyncEnabled()) {
+  if (source.kind === 'mcp') return 'registry'
+  if (enabled) return 'scheduled'
+  return source.builtin ? 'disabled' : 'custom'
 }

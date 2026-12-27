@@ -1,0 +1,4 @@
+{
+  "osiris.stallHistoryTitle": "Historique des alertes de blocage ({count})",
+  "osiris.stallHistoryRow": "{at} · {taskId} · {kind} · niveau {level} · {age} min"
+}

@@ -42,6 +42,24 @@ try {
   const chunks = async (): Promise<RagChunk[]> => JSON.parse(await readFile(file, 'utf8')).chunks
   const lines = ['a'.repeat(100), 'b'.repeat(100), 'c'.repeat(240), 'd'.repeat(180)]
   const doc = { title: 'sample', content: lines.join('\n'), chunkSize: 300 }
+  {
+    const path = join(dir, 'batch.json')
+    const batch = new RagStore(path, { ...config, workspaceDir: dir }, { embedder: null, maxChunks: 4 })
+    await batch.init()
+    const other = { title: 'other', content: 'searchable kiwi' }
+    assert.deepEqual(await batch.ingestTextBatch([]), [])
+    const results = await batch.ingestTextBatch([doc, other, doc])
+    assert.deepEqual(results.map(r => r.chunksAdded), [3, 1, 0])
+    assert.equal((await batch.search({ query: 'kiwi' })).hits[0]?.title, 'other')
+    const saved = await readFile(path, 'utf8')
+    await assert.rejects(batch.ingestTextBatch([{ ...other, content: 'replaced' }, { ...doc, content: '' }]), /empty/)
+    await assert.rejects(batch.ingestTextBatch([{ ...other, title: 'extra' }]), RagIndexFullError)
+    await assert.rejects(batch.ingestTextBatch(Array(65).fill(doc)), RangeError)
+    assert.equal(await readFile(path, 'utf8'), saved)
+    const [replacement] = await batch.ingestTextBatch([{ ...other, content: 'pear' }])
+    assert.equal(replacement?.replaced, true)
+    assert.equal((await batch.search({ query: 'kiwi' })).hits.length, 0)
+  }
   const first = await store.ingestText(doc)
   assert.equal(first.chunksAdded, 3)
   assert.deepEqual((await chunks()).map(c => c.endLine), [2, 3, 4])

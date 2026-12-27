@@ -492,6 +492,12 @@ jobs:
           exit 1
       - name: Verify collaboration view recovery after HTTP 502
         run: node tests/view-recovery-browser.mjs
+      - name: Verify Call health queue, SLA and effectiveness in six languages
+        run: node tests/call-health-browser.mjs
+      - name: Verify retention dry-run, confirmation and real prune in the browser
+        run: node tests/retention-prune-browser.mjs
+      - name: Verify Sources sync diff in six languages
+        run: node tests/sources-diff-browser.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -1488,6 +1494,95 @@ jobs:
             exit 1
           fi
           echo "The root site builds, serves its Worker API and answers on every route."
+
+  site-browser:
+    name: Root site browser E2E
+    # R527: a real Chromium walks the root site in all six languages and verifies
+    # the Hermes install section, its localized screenshot and the three R526
+    # charts (tool groups, p50/p95 latency, recommendation effect).
+    runs-on: ubuntu-24.04
+    env:
+      PLAYWRIGHT_VERSION: '1.56.1'
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install the root site from its lockfile
+        run: bun install --frozen-lockfile
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install the console test dependency (playwright-core)
+        run: cd console && npm ci
+      - name: Restore the Chromium download
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}-chromium
+      - name: Drop apt sources that stop the dependency install
+        shell: bash
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+                     /etc/apt/sources.list.d/microsoft-prod.list.save \
+                     /etc/apt/sources.list.d/azure-cli.list
+          sudo apt-get update -qq || true
+      - name: Install Chromium with the libraries it needs
+        shell: bash
+        run: npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium
+      - name: Prove the browser the script will find
+        shell: bash
+        run: |
+          browser="$(find "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" -type f \( -path '*/chrome-linux/headless_shell' -o -path '*/chrome-linux/chrome' \) -print -quit)"
+          if [ -z "$browser" ]; then
+            echo "::error::No Chromium was installed, so the site browser E2E could not run."
+            exit 1
+          fi
+          echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"
+          "$browser" --version
+      - name: Let Chromium use its sandbox on this image
+        shell: bash
+        run: |
+          if sysctl -a 2>/dev/null | grep -q '^kernel.apparmor_restrict_unprivileged_userns'; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          else
+            echo "This image has no AppArmor restriction on unprivileged user namespaces."
+          fi
+      - name: Build the root site
+        run: bun run build
+      - name: Run the Hermes and charts real-browser E2E
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/site-browser.log"
+          bun run dev -- --port 8788 --strictPort >"$log" 2>&1 &
+          server=$!
+          cleanup() {
+            pkill -P "$server" 2>/dev/null || true
+            kill "$server" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8788/api/health >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then
+            echo "::error::The site never answered /api/health."
+            cat "$log"
+            exit 1
+          fi
+          SITE_URL=http://127.0.0.1:8788 node console/tests/site-hermes-charts-browser.mjs
 
   site-release-sync:
     name: Site release sync

@@ -1,0 +1,8 @@
+{
+  "catalog.sync.title": "Synchronisation des skills",
+  "catalog.sync.disabled": "Synchronisation automatique des skills désactivée",
+  "catalog.sync.running": "Synchronisation automatique des skills en cours…",
+  "catalog.sync.waiting": "En attente de la première exécution",
+  "catalog.sync.summary": "Dernière synchronisation automatique : {fetched} récupérées, {skipped} ignorées, {errors} erreurs, {entries} entrées",
+  "catalog.sync.nextRun": "Prochaine synchronisation automatique : {at}"
+}

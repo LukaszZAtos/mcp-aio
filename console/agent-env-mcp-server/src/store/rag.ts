@@ -649,6 +649,19 @@ interface RagSearchCache {
   vectorDimension: number
 }
 
+export const RAG_INGEST_BATCH_SIZE = 64
+
+export type RagIngestInput = {
+  collection?: string
+  title: string
+  content: string
+  sourcePath?: string | null
+  tags?: string[]
+  chunkSize?: number
+}
+
+type RagIngestResult = { document: RagDocumentRecord; replaced: boolean; chunksAdded: number }
+
 export interface RagStoreOptions {
   maxChunks?: number
   maxBytes?: number
@@ -1387,14 +1400,39 @@ export class RagStore {
     return { collections, documents, totalChunks: data.chunks.length }
   }
 
-  async ingestText(input: {
-    collection?: string
-    title: string
-    content: string
-    sourcePath?: string | null
-    tags?: string[]
-    chunkSize?: number
-  }): Promise<{ document: RagDocumentRecord; replaced: boolean; chunksAdded: number }> {
+  async ingestText(input: RagIngestInput): Promise<RagIngestResult> {
+    return (await this.commitTexts([input], false))[0]!
+  }
+
+  /** For offline index builds. Reject the entire batch instead of evicting earlier chunks. */
+  async ingestTextBatch(inputs: readonly RagIngestInput[]): Promise<RagIngestResult[]> {
+    if (!inputs.length) return []
+    if (inputs.length > RAG_INGEST_BATCH_SIZE) throw new RangeError(`A RAG batch accepts at most ${RAG_INGEST_BATCH_SIZE} documents.`)
+    return this.commitTexts(inputs, true)
+  }
+
+  private async commitTexts(inputs: readonly RagIngestInput[], requireFullCorpus: boolean): Promise<RagIngestResult[]> {
+    return withLock(this.lockDir, 'rag-index', async () => {
+      const data = await this.readFile()
+      const appliedHits = this.applyPendingHits(data)
+      const results = inputs.map((input) => this.applyText(data, input))
+      if (results.every((result) => !result.replaced && result.chunksAdded === 0)) return results
+      if (requireFullCorpus) {
+        const bytes = this.ragIndexBytes(data.chunks)
+        if (data.chunks.length > this.maxChunks || bytes > this.maxBytes) {
+          throw new RagIndexFullError(data.chunks.length, bytes, this.maxChunks, this.maxBytes)
+        }
+      } else {
+        this.enforceRagBudget(data, results[0]!.document.updatedAt)
+      }
+      await this.syncVectors(data)
+      await this.writeFile(data)
+      this.clearAppliedHits(appliedHits)
+      return results
+    })
+  }
+
+  private applyText(data: RagIndexFile, input: RagIngestInput): RagIngestResult {
     const collection = normalizeCollection(input.collection)
     const title = input.title.trim().slice(0, 180)
     if (!title) throw new Error('A document title is required for indexing.')
@@ -1413,79 +1451,65 @@ export class RagStore {
       .filter(Boolean)
       .slice(0, 12)
 
-    return withLock(this.lockDir, 'rag-index', async () => {
-      const data = await this.readFile()
-      const appliedHits = this.applyPendingHits(data)
-      const now = new Date().toISOString()
+    const now = new Date().toISOString()
 
-      const existingIdx = data.documents.findIndex(
-        (d) =>
-          d.collection === collection &&
-          ((sourcePath && d.sourcePath === sourcePath) ||
-            (!sourcePath && !d.sourcePath && d.title.toLowerCase() === title.toLowerCase())),
-      )
+    const existingIdx = data.documents.findIndex(
+      (d) =>
+        d.collection === collection &&
+        ((sourcePath && d.sourcePath === sourcePath) ||
+          (!sourcePath && !d.sourcePath && d.title.toLowerCase() === title.toLowerCase())),
+    )
 
-      const existing = existingIdx >= 0 ? data.documents[existingIdx]! : null
-      if (existing && existing.contentHash === contentHash && existing.title === title &&
-          (input.chunkSize === undefined || existing.chunkSize === chunkSize) &&
-          (input.tags === undefined || JSON.stringify(existing.tags) === JSON.stringify(tags))) {
-        return { document: existing, replaced: false, chunksAdded: 0 }
-      }
+    const existing = existingIdx >= 0 ? data.documents[existingIdx]! : null
+    if (existing && existing.contentHash === contentHash && existing.title === title &&
+        (input.chunkSize === undefined || existing.chunkSize === chunkSize) &&
+        (input.tags === undefined || JSON.stringify(existing.tags) === JSON.stringify(tags))) {
+      return { document: existing, replaced: false, chunksAdded: 0 }
+    }
 
-      // R406: deterministic document id so the same corpus produces the same
-      // lexical and vector index bytes across runs.
-      const docId = existing?.id ?? `doc_${createHash('sha256')
-        .update(`${collection}\u0000${sourcePath ?? ''}\u0000${title.toLowerCase()}`)
-        .digest('hex')
-        .slice(0, 10)}`
-      const rawChunks = chunkTextWithLines(content, chunkSize)
-      const builtChunks: RagChunk[] = rawChunks.map((c, idx) => ({
-        id: `${docId}_c${idx}`,
-        docId,
-        collection,
-        title,
-        sourcePath,
-        chunkIndex: idx,
-        startLine: c.startLine,
-        endLine: c.endLine,
-        text: c.text,
-        tokenCount: c.tokenCount,
-      }))
+    // R406: deterministic document id so the same corpus produces the same
+    // lexical and vector index bytes across runs.
+    const docId = existing?.id ?? `doc_${createHash('sha256')
+      .update(`${collection}\u0000${sourcePath ?? ''}\u0000${title.toLowerCase()}`)
+      .digest('hex')
+      .slice(0, 10)}`
+    const rawChunks = chunkTextWithLines(content, chunkSize)
+    const builtChunks: RagChunk[] = rawChunks.map((c, idx) => ({
+      id: `${docId}_c${idx}`,
+      docId,
+      collection,
+      title,
+      sourcePath,
+      chunkIndex: idx,
+      startLine: c.startLine,
+      endLine: c.endLine,
+      text: c.text,
+      tokenCount: c.tokenCount,
+    }))
 
-      const docRecord: RagDocumentRecord = {
-        id: docId,
-        collection,
-        title,
-        sourcePath,
-        tags: input.tags === undefined && existing ? existing.tags : tags,
-        chunkSize,
-        contentHash,
-        chunkCount: builtChunks.length,
-        charCount: content.length,
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-      }
+    const docRecord: RagDocumentRecord = {
+      id: docId,
+      collection,
+      title,
+      sourcePath,
+      tags: input.tags === undefined && existing ? existing.tags : tags,
+      chunkSize,
+      contentHash,
+      chunkCount: builtChunks.length,
+      charCount: content.length,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    }
 
-      data.chunks = data.chunks.filter((c) => c.docId !== docId)
-      data.chunks.push(...builtChunks)
-      if (existingIdx >= 0) {
-        data.documents[existingIdx] = docRecord
-      } else {
-        data.documents.push(docRecord)
-      }
+    data.chunks = data.chunks.filter((c) => c.docId !== docId)
+    data.chunks.push(...builtChunks)
+    if (existingIdx >= 0) {
+      data.documents[existingIdx] = docRecord
+    } else {
+      data.documents.push(docRecord)
+    }
 
-      // R398: enforce the index budget before writing. Near-duplicates merge
-      // first, then the lowest-value chunks are evicted; a write that still
-      // cannot fit is refused and the stored index stays unchanged.
-      this.enforceRagBudget(data, now)
-
-      // R406: update the vector index beside the lexical index (write path).
-      await this.syncVectors(data)
-
-      await this.writeFile(data)
-      this.clearAppliedHits(appliedHits)
-      return { document: docRecord, replaced: existingIdx >= 0, chunksAdded: Math.max(0, builtChunks.length - (existing?.chunkCount ?? 0)) }
-    })
+    return { document: docRecord, replaced: existingIdx >= 0, chunksAdded: Math.max(0, builtChunks.length - (existing?.chunkCount ?? 0)) }
   }
 
   async indexWorkspace(input: {

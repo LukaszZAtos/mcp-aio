@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile as readFsFile, rm, stat, writeFile } from 'node:fs/promises'
 import { deflateRawSync, gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { defaultSources, SourceStore } from '../agent-env-mcp-server/src/store/sources.js'
-import { catalogSchedule, loadCatalog } from '../agent-env-mcp-server/src/sources/catalog.js'
+import { catalogSchedule, diffCatalogEntries, loadCatalog, skillSyncEnabled } from '../agent-env-mcp-server/src/sources/catalog.js'
+import { SkillSyncService } from '../agent-env-mcp-server/src/sources/sync.js'
+import { AUTO_DOWNLOAD_REASON_PREFIX, buildPublishedSkills } from '../agent-env-mcp-server/src/lib/skills-extension.js'
+import { readFile } from 'node:fs/promises'
 import { registerSourceTools } from '../agent-env-mcp-server/src/tools/sources.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { entryFor, importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
@@ -100,7 +103,12 @@ try {
   assert.equal(catalogSchedule(github.source, false), 'disabled')
   assert.equal(catalogSchedule({ ...github.source, kind: 'mcp' }, true), 'registry')
   const manual = await store.add(custom)
-  assert.equal(catalogSchedule(manual), 'custom')
+  assert.equal(catalogSchedule(manual, false), 'custom')
+  assert.equal(catalogSchedule(manual), 'scheduled')
+  assert.equal(skillSyncEnabled(undefined), true)
+  assert.equal(skillSyncEnabled('0'), false)
+  assert.equal(skillSyncEnabled('false'), false)
+  assert.equal(skillSyncEnabled('1'), true)
   const manifest = { store, source: manual, config: cfg }
   globalThis.fetch = async () => Response.json({ entries: [{ name: 'first' }] })
   const before = await loadCatalog(manifest)
@@ -141,7 +149,9 @@ try {
     globalThis.fetch = async () => Response.json([{ name: winner }])
     await loadCatalog({ ...manifest, store: second, refresh: true })
     finish()
-    assert.deepEqual(await slow, { id: manual.id, count: 1, ok: true })
+    const slowResult = await slow
+    assert.deepEqual({ id: slowResult.id, count: slowResult.count, ok: slowResult.ok }, { id: manual.id, count: 1, ok: true })
+    assert.ok(slowResult.diff.addedSkills.includes(winner), 'manual skill_sync returns the catalog diff for the accepted catalog')
     assert.equal((await store.readCatalog(manual.id))?.entries[0]?.name, winner)
     assert.equal((await store.get(manual.id))?.lastError, null)
   }
@@ -328,6 +338,320 @@ try {
     gzipServer.close(() => resolve())
   })
   await rm(streamDir, { recursive: true, force: true })
+}
+
+// R527: automatic skill sync - schedule, startup run, overlap lock, limits,
+// backoff, persisted summary and log line.
+{
+  const syncDir = await mkdtemp(join(tmpdir(), 'skill-sync-test-'))
+  const previousLog = console.log
+  const logs: string[] = []
+  console.log = (...args: unknown[]) => { logs.push(args.map(String).join(' ')) }
+  try {
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      if (url.includes('skills.sh')) return Response.json({ skills: [{ source: 'a/b', skillId: 's1' }] })
+      if (url.includes('/repos/')) return Response.json([{ type: 'dir', name: 'lint', path: 'skills/lint' }])
+      if (url.includes('custom-a.json')) return Response.json([{ name: 'custom-a-skill' }])
+      return Response.json([{ name: 'custom-b-skill' }])
+    }
+    const syncCfg = {
+      ...config,
+      home: syncDir,
+      skillsShApi: 'https://skills.sh/api',
+      fetchTimeoutMs: 2000,
+      skillSyncEnabled: true,
+      skillSyncIntervalMs: 5000,
+      skillSyncMaxSources: 3,
+      skillSyncBackoffMs: 500,
+    }
+    const syncStore = new SourceStore(join(syncDir, 'sources.json'), join(syncDir, 'cache'), defaultSources(syncCfg))
+    await syncStore.init()
+    await syncStore.add({ kind: 'url', label: 'Custom A', target: 'https://example.org/custom-a.json' } as never)
+    await syncStore.add({ kind: 'url', label: 'Custom B', target: 'https://example.org/custom-b.json' } as never)
+    const service = new SkillSyncService(syncStore, syncCfg)
+    service.start()
+    for (let i = 0; i < 100 && service.status().lastRun?.trigger !== 'startup'; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    try {
+      const first = service.status().lastRun
+      assert.ok(first && first.trigger === 'startup', 'startup run executes automatically without a manual trigger')
+      assert.equal(first.fetched, 3, 'two builtin catalogs and one custom catalog fetched')
+      assert.equal(first.skipped, 1, 'source above maxSources is skipped')
+      assert.equal(first.errors, 0, 'no errors on healthy sources')
+      assert.ok(first.sources.some((item) => item.reason === 'limit'), 'limit skip reason is recorded')
+      assert.ok(service.status().nextRunAt, 'interval timer is scheduled after startup')
+      const [manual, overlap] = await Promise.all([
+        service.runOnce('manual'),
+        service.runOnce('manual'),
+      ])
+      assert.equal(overlap.skippedReason, 'already_running', 'overlap lock rejects second concurrent run')
+      assert.equal(manual.errors, 0)
+      assert.ok(logs.some((line) => line.includes('[skill-sync]') && line.includes('trigger=startup') && /fetched=\d+/.test(line) && /skipped=\d+/.test(line) && /errors=\d+/.test(line)), 'each run writes fetched/skipped/errors to the log')
+      const persisted = JSON.parse(await readFile(join(syncDir, 'skill-sync-state.json'), 'utf8')) as { runs: unknown[] }
+      assert.ok(persisted.runs.length >= 2, 'run history is persisted for the Sources panel')
+    } finally {
+      service.stop()
+    }
+
+    // Timer interval run, isolated from the startup service.
+    const intervalDir = await mkdtemp(join(tmpdir(), 'skill-sync-interval-'))
+    try {
+      const intervalCfg = { ...syncCfg, home: intervalDir, skillSyncIntervalMs: 30 }
+      const intervalStore = new SourceStore(join(intervalDir, 'sources.json'), join(intervalDir, 'cache'), defaultSources(intervalCfg))
+      await intervalStore.init()
+      const intervalService = new SkillSyncService(intervalStore, intervalCfg)
+      intervalService.start()
+      try {
+        for (let i = 0; i < 120 && !intervalService.status().runs.some((run) => run.trigger === 'interval'); i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
+        assert.ok(intervalService.status().runs.some((run) => run.trigger === 'interval'), 'configured interval timer runs sync')
+      } finally {
+        intervalService.stop()
+      }
+    } finally {
+      await rm(intervalDir, { recursive: true, force: true })
+    }
+
+    // Backoff on a failing source, then recovery after the backoff window.
+    const backoffDir = await mkdtemp(join(tmpdir(), 'skill-sync-backoff-'))
+    try {
+      const backoffCfg = {
+        ...syncCfg,
+        home: backoffDir,
+        skillSyncMaxSources: 1,
+        skillSyncBackoffMs: 20,
+        skillSyncIntervalMs: 5000,
+      }
+      const backoffStore = new SourceStore(join(backoffDir, 'sources.json'), join(backoffDir, 'cache'), [])
+      await backoffStore.init()
+      await backoffStore.add({ kind: 'url', label: 'Flaky', target: 'https://example.org/flaky.json' } as never)
+      globalThis.fetch = async () => { throw new Error('offline') }
+      const backoffService = new SkillSyncService(backoffStore, backoffCfg)
+      const failed = await backoffService.runOnce('manual')
+      assert.equal(failed.errors, 1, 'failing source is counted as an error')
+      assert.equal(backoffService.status().backoffCount, 1, 'failing source enters backoff')
+      const skipped = await backoffService.runOnce('manual')
+      assert.equal(skipped.errors, 0, 'source in backoff is not called again')
+      assert.equal(skipped.skipped, 1)
+      assert.equal(skipped.sources[0]?.reason, 'backoff')
+      await new Promise((resolve) => setTimeout(resolve, 35))
+      globalThis.fetch = async () => Response.json([{ name: 'recovered-skill' }])
+      const recovered = await backoffService.runOnce('manual')
+      assert.equal(recovered.fetched, 1, 'source syncs again after the backoff window')
+      assert.equal(recovered.errors, 0)
+      assert.equal(backoffService.status().backoffCount, 0, 'successful sync clears backoff')
+    } finally {
+      await rm(backoffDir, { recursive: true, force: true })
+    }
+  } finally {
+    console.log = previousLog
+    globalThis.fetch = originalFetch
+    await rm(syncDir, { recursive: true, force: true })
+  }
+}
+
+
+// R528: catalog diff, diff event callback, redacted/bounded sync state and
+// hardened state parsing (audit finding: sync error/state secrets and growth).
+{
+  const r528Dir = await mkdtemp(join(tmpdir(), 'skill-sync-r528-'))
+  const r528BigDir = await mkdtemp(join(tmpdir(), 'skill-sync-r528-big-'))
+  try {
+    globalThis.fetch = async () => Response.json({ message: 'unused' })
+    const baseEntries = [
+      { name: 'alpha', description: 'v1', path: 'skills/alpha', url: 'https://example.org/alpha/SKILL.md' },
+      { name: 'beta', description: 'v1', path: 'skills/beta', url: 'https://example.org/beta/SKILL.md' },
+    ]
+    type DiffEntry = Parameters<typeof diffCatalogEntries>[1][number]
+    const baseForDiff = baseEntries as unknown as DiffEntry[]
+    const baseline = diffCatalogEntries(null, baseForDiff)
+    assert.equal(baseline.baseline, true, 'first catalog snapshot is a baseline')
+    assert.equal(baseline.added + baseline.removed + baseline.changed, 0)
+    const edited: DiffEntry[] = [
+      { ...baseForDiff[0]!, description: 'changed description' },
+      { ...baseForDiff[1]!, name: 'brand-new-skill', path: 'skills/brand-new-skill' },
+    ]
+    const direct = diffCatalogEntries(baseForDiff, edited)
+    assert.equal(direct.baseline, false)
+    assert.equal(direct.changed, 1)
+    assert.equal(direct.added, 1)
+    assert.equal(direct.removed, 1)
+    assert.deepEqual(direct.addedSkills, ['brand-new-skill (skills/brand-new-skill)'])
+    assert.deepEqual(direct.removedSkills, ['beta (skills/beta)'])
+    assert.deepEqual(direct.changedSkills, ['alpha (skills/alpha)'])
+
+    let catalogRows: Array<{ name: string; description?: string }> = [
+      { name: 'alpha', description: 'v1' },
+      { name: 'beta', description: 'v1' },
+    ]
+    const r528Cfg = { ...config, home: r528Dir, skillSyncMaxSources: 1, skillSyncIntervalMs: 60_000, skillSyncBackoffMs: 5000 }
+    const diffStore = new SourceStore(join(r528Dir, 'sources.json'), join(r528Dir, 'cache'), [])
+    await diffStore.init()
+    await diffStore.add({ kind: 'url', label: 'Diff source', target: 'https://example.org/catalog-diff.json' } as never)
+    const diffEvents: Array<{ runId: string; sourceId: string; added: number; removed: number; changed: number; addedSkills: string[]; removedSkills: string[]; changedSkills: string[]; baseline: boolean }> = []
+    globalThis.fetch = async () => Response.json(catalogRows)
+    const diffService = new SkillSyncService(diffStore, r528Cfg, { onDiff: async (event) => { diffEvents.push(event) } })
+    const firstRun = await diffService.runOnce('manual')
+    assert.deepEqual(firstRun.diff, { added: 0, removed: 0, changed: 0 }, 'baseline sync reports zero diff')
+    assert.equal(firstRun.sources[0]?.diff?.baseline, true)
+    assert.equal(diffEvents.length, 0, 'baseline sync does not emit a diff event')
+    catalogRows = [
+      { name: 'alpha', description: 'v2' },
+      { name: 'gamma', description: 'v1' },
+    ]
+    const secondRun = await diffService.runOnce('manual')
+    assert.deepEqual(secondRun.diff, { added: 1, removed: 1, changed: 1 }, 'second sync reports added/removed/changed skills')
+    assert.deepEqual(secondRun.sources[0]?.diff?.addedSkills, ['gamma'])
+    assert.deepEqual(secondRun.sources[0]?.diff?.removedSkills, ['beta'])
+    assert.deepEqual(secondRun.sources[0]?.diff?.changedSkills, ['alpha'])
+    assert.equal(diffEvents.length, 1, 'changed sync emits one diff event')
+    assert.equal(diffEvents[0]!.runId, secondRun.id)
+    assert.equal(diffEvents[0]!.sourceId, (await diffStore.list())[0]!.id)
+    assert.deepEqual(diffEvents[0]!.addedSkills, ['gamma'])
+    assert.deepEqual(diffEvents[0]!.changedSkills, ['alpha'])
+    const unchangedRun = await diffService.runOnce('manual')
+    assert.deepEqual(unchangedRun.diff, { added: 0, removed: 0, changed: 0 })
+    assert.equal(diffEvents.length, 1, 'unchanged sync does not emit again')
+
+    // Audit: sync errors and persisted state must redact secrets and stay bounded.
+    const leakDir = join(r528Dir, 'leak')
+    await mkdir(leakDir, { recursive: true })
+    const leakStore = new SourceStore(join(leakDir, 'sources.json'), join(leakDir, 'cache'), [])
+    await leakStore.init()
+    await leakStore.add({ kind: 'url', label: 'Leaky', target: 'https://example.org/leak.json' } as never)
+    globalThis.fetch = async () => {
+      throw new Error('sync failed sk-R528SECRET1234567890 https://user:pass@example.org/x?token=TOPSECRET1234567890 ' + 'x'.repeat(400))
+    }
+    const leakService = new SkillSyncService(leakStore, { ...r528Cfg, home: leakDir })
+    const leaked = await leakService.runOnce('manual')
+    const leakError = leaked.sources[0]?.error ?? ''
+    assert.equal(leaked.errors, 1)
+    assert.equal(leakError.includes('sk-R528SECRET1234567890'), false, 'sync source error must not keep API keys')
+    assert.equal(leakError.includes('TOPSECRET1234567890'), false, 'sync source error must not keep query tokens')
+    assert.equal(leakError.includes('pass@example.org'), false, 'sync source error must not keep URL passwords')
+    assert.ok(leakError.length <= 240, 'sync source error is capped at 240 chars')
+    const leakStatePath = join(leakDir, 'skill-sync-state.json')
+    const leakState = await readFsFile(leakStatePath, 'utf8')
+    assert.equal(leakState.includes('sk-R528SECRET1234567890'), false, 'persisted state must not keep API keys')
+    assert.equal(leakState.includes('TOPSECRET1234567890'), false, 'persisted state must not keep query tokens')
+    if (process.platform !== 'win32') {
+      const leakMode = (await stat(leakStatePath)).mode & 0o777
+      assert.equal(leakMode & 0o077, 0, 'sync state file is not group/world readable')
+    }
+
+    // Audit: oversized/crafted state cannot exhaust memory or bypass caps.
+    const bigStore = new SourceStore(join(r528BigDir, 'sources.json'), join(r528BigDir, 'cache'), [])
+    await bigStore.init()
+    await writeFile(join(r528BigDir, 'skill-sync-state.json'), ' '.repeat(2 * 1024 * 1024 + 64))
+    const bigService = new SkillSyncService(bigStore, { ...r528Cfg, home: r528BigDir })
+    const bigRun = await bigService.runOnce('manual')
+    assert.equal(bigRun.errors, 0, 'oversized state is ignored instead of parsed')
+    assert.equal(bigService.status().runs.length, 1)
+    const craftedBackoffs: Record<string, { failures: number; until: string; lastError: string }> = {}
+    for (let i = 0; i < 300; i += 1) craftedBackoffs[`source-${i}`] = { failures: 1, until: '2099-01-01T00:00:00.000Z', lastError: 'x' }
+    await writeFile(join(r528BigDir, 'skill-sync-state.json'), JSON.stringify({ version: 1, runs: [], backoffs: craftedBackoffs }))
+    const cappedService = new SkillSyncService(bigStore, { ...r528Cfg, home: r528BigDir })
+    const cappedRun = await cappedService.runOnce('manual')
+    assert.equal(cappedRun.errors, 0)
+    assert.equal(cappedRun.skipped, 0, 'source list is empty; only crafted backoffs exist')
+    assert.equal(cappedService.status().backoffCount, 200, 'persisted backoff map is capped at 200 entries')
+    assert.ok(cappedService.status().runs.length <= 20, 'run history is capped at 20 entries')
+  } finally {
+    await rm(r528Dir, { recursive: true, force: true })
+    await rm(r528BigDir, { recursive: true, force: true })
+  }
+}
+
+// R545: R527 automatic sync downloads new/changed skills into the store and
+// Skills over MCP publishes them; a local edit is never overwritten.
+{
+  const dir = await mkdtemp(join(tmpdir(), 'skill-sync-r545-'))
+  try {
+    const cfg = { ...config, home: dir, skillSyncMaxSources: 1, skillSyncIntervalMs: 60_000, skillSyncBackoffMs: 5000 }
+    const sourceStore = new SourceStore(join(dir, 'sources.json'), join(dir, 'cache'), [])
+    await sourceStore.init()
+    await sourceStore.add({ kind: 'url', label: 'Auto source', target: 'https://example.org/r545-catalog.json' } as never)
+    const skills = new SkillStore(join(dir, 'skills'))
+    let description = 'Auto description v1'
+    let instructions = 'Do the automated task, version one.'
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url.includes('r545-catalog')) {
+        return Response.json([{ name: 'auto-skill', description, url: 'https://example.org/auto-skill/SKILL.md' }])
+      }
+      return new Response(instructions)
+    }
+    const service = new SkillSyncService(sourceStore, cfg, { skills })
+    const first = await service.runOnce('manual')
+    assert.equal(first.errors, 0)
+    const saved = await skills.read('auto-skill')
+    assert.ok(saved, 'R527 sync must download a new catalog skill')
+    assert.equal(saved!.instructions.trim(), instructions)
+    assert.equal(saved!.source, (await sourceStore.list())[0]!.id)
+    const versions = await skills.listVersions('auto-skill')
+    assert.ok(versions.at(-1)?.reason?.startsWith(AUTO_DOWNLOAD_REASON_PREFIX), 'auto-download carries the sync reason')
+    const built = await buildPublishedSkills(
+      { skills, skillGate: { report: async () => ({ promoted: [] }) } as never },
+      { includePlaybooks: false },
+    )
+    assert.ok(built.entries.some((entry) => entry.uri === 'skill://mcp-aio/auto-skill/SKILL.md'), 'auto-downloaded skill is published through Skills over MCP')
+    // Changed catalog entry updates the auto-managed skill.
+    description = 'Auto description v2'
+    instructions = 'Do the automated task, version two.'
+    await service.runOnce('manual')
+    assert.equal((await skills.read('auto-skill'))!.instructions.trim(), instructions, 'changed auto-managed skill is refreshed')
+    // A local edit stops automatic publication and is never overwritten by the next sync.
+    await skills.save({ name: 'auto-skill', description: 'Local edit', instructions: 'My local instructions.', overwrite: true, reason: 'Local edit' })
+    description = 'Auto description v3'
+    instructions = 'Do the automated task, version three.'
+    await service.runOnce('manual')
+    const edited = await skills.read('auto-skill')
+    assert.equal(edited!.instructions.trim(), 'My local instructions.', 'local edit is preserved')
+    const builtAfterEdit = await buildPublishedSkills(
+      { skills, skillGate: { report: async () => ({ promoted: [] }) } as never },
+      { includePlaybooks: false },
+    )
+    assert.equal(builtAfterEdit.entries.some((entry) => entry.uri === 'skill://mcp-aio/auto-skill/SKILL.md'), false, 'local edit requires gate promotion before publication')
+  } finally {
+    globalThis.fetch = originalFetch
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+// R545 regression: a built-in source baseline must not download its whole
+// catalog at fresh-home boot; a later added entry still downloads.
+{
+  const dir = await mkdtemp(join(tmpdir(), 'skill-sync-r545-builtin-'))
+  try {
+    const cfg = { ...config, home: dir, skillSyncMaxSources: 1, skillSyncIntervalMs: 60_000, skillSyncBackoffMs: 5000 }
+    const sourceStore = new SourceStore(join(dir, 'sources.json'), join(dir, 'cache'), [{
+      id: 'builtin-source', kind: 'url', label: 'Builtin source',
+      target: 'https://example.org/r545-builtin-catalog.json', path: '', ref: 'main',
+      builtin: true, lastSyncAt: null, lastError: null,
+    }])
+    await sourceStore.init()
+    const skills = new SkillStore(join(dir, 'skills'))
+    let entries = [{ name: 'builtin-one', description: 'First', url: 'https://example.org/builtin-one/SKILL.md' }]
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url.includes('r545-builtin-catalog')) return Response.json(entries)
+      return new Response('Built-in skill instructions.')
+    }
+    const service = new SkillSyncService(sourceStore, cfg, { skills })
+    await service.runOnce('manual')
+    assert.equal(await skills.read('builtin-one'), null, 'built-in baseline does not auto-download existing entries')
+    entries = [...entries, { name: 'builtin-two', description: 'Second', url: 'https://example.org/builtin-two/SKILL.md' }]
+    await service.runOnce('manual')
+    assert.equal(await skills.read('builtin-one'), null, 'existing built-in baseline entry stays untouched')
+    assert.ok(await skills.read('builtin-two'), 'new entry of a built-in source downloads on a later run')
+  } finally {
+    globalThis.fetch = originalFetch
+    await rm(dir, { recursive: true, force: true })
+  }
 }
 
 await import('./skill-repo-import.test.js')

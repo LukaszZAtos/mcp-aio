@@ -1,6 +1,5 @@
 {
   "learn.title": "Datengetriebene Empfehlungen",
-  "learn.subtitle": "Empfehlungen aus dem R519-Read-Modell: Fehler, P95-Regression, großes Schema bei geringer Nutzung, ungenutzte Werkzeuge und Gruppen mit Validierungsfehlern. Feedback-Quellen bleiben getrennt von TraceStore-Metriken.",
   "learn.loading": "Empfehlungen werden geladen…",
   "learn.loadError": "Empfehlungen konnten nicht geladen werden.",
   "learn.filter.kind": "Art der Empfehlung",
@@ -28,7 +27,6 @@
   "learn.action.never_used": "Blende {subject} im aktiven Profil mit excludedTools aus, bis eine Aufgabe es braucht.",
   "learn.action.validation_error_group": "Füge ein gültiges Argumentbeispiel für Gruppe {group} hinzu und prüfe die Feldnamen.",
   "learn.feedback.title": "Feedback-Quellen",
-  "learn.feedback.subtitle": "Externe Feedback-Berichte (POST /api/observability/feedback). Die Qualität stammt aus den Aufrufen in den Berichten; Quellen sind pro Eigentümer getrennt.",
   "learn.feedback.empty": "Keine Feedback-Berichte für diese Ansicht.",
   "learn.feedback.source": "Quelle",
   "learn.feedback.quality": "Qualität",
@@ -51,9 +49,7 @@
   "learn.effect.worse": "Verschlechtert",
   "learn.effect.insufficient": "Zu wenige Daten",
   "learn.effect.summary": "Fehler {beforeErrors}→{afterErrors} · Aufrufe {beforeCalls}→{afterCalls} · p95 {beforeP95}→{afterP95} ms",
-  "learn.effect.baseline": "Erste Erkennung: {at}",
   "learn.tasks.title": "Aufgaben aus Empfehlungen",
-  "learn.tasks.subtitle": "Aufgaben entstehen durch das Annehmen einer Empfehlung. Der Status resolved verlangt einen Umsetzungsnachweis: Commit, SHA oder Beschreibung.",
   "learn.tasks.loadError": "Aufgaben konnten nicht geladen werden.",
   "learn.tasks.loading": "Aufgaben werden geladen…",
   "learn.tasks.empty": "Keine Aufgaben aus Empfehlungen.",
@@ -70,13 +66,11 @@
   "learn.tasks.col.trend": "Verlauf",
   "learn.trend.noData": "Keine Trenddaten",
   "learn.trend.regressed": "Regression",
-  "learn.trend.verdict": "Trend-Urteil",
   "learn.tasks.status.verified": "bestätigt",
   "learn.kind.open_regressions": "offene Regressionen",
   "learn.reason.open_regressions": "{subject}: Aufgabe nach dem Fenster {windowLabel} ({windowStatus}) wieder open mit {errors}/{calls} Fehlern.",
   "learn.action.open_regressions": "Öffne den Messlink für {taskId}, vergleiche das Regressionsfenster mit der Baseline, behebe den neuen Fehler und löse die Aufgabe mit neuem Nachweis.",
   "learn.regressions.title": "Offene Regressionen",
   "learn.regressions.open": "{count} offen",
-  "learn.regressions.fromVerified": "aus verified: {count}",
   "learn.regressions.link": "Gefilterte Aufgabenliste"
 }

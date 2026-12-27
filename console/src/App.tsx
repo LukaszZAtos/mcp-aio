@@ -1054,6 +1054,7 @@ export default function App() {
           {/* Language is one click away, next to the theme. */}
           <button
             type="button"
+            data-language-switch
             onClick={() => setSettingsOpen(true)}
             title={t('settings.languageSwitch')}
             className="flex w-full cursor-pointer items-center justify-between gap-2 border-2 border-ph-faint px-2 py-1.5 uppercase text-ph-dim hover:border-ph hover:text-ph"

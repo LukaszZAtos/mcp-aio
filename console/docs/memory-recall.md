@@ -7,6 +7,12 @@ The knowledge store is measured on a frozen 40-question set in
 checked against `memory-recall-questions.json.sha256`). The set and its
 fixtures do not change between runs.
 
+The temporary evaluation index allows 16,384 chunks and 32 MiB independently
+of operator retention settings. Before scoring, the evaluator compares the
+number of chunks ingested with the number retained. An empty or incomplete
+index stops the run. Review capacity before interpreting recall scores.
+Production retention limits are unchanged.
+
 ## Run the measurement
 
 From `console/`:

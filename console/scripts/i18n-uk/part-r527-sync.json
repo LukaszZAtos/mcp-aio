@@ -1,0 +1,8 @@
+{
+  "catalog.sync.title": "Синхронізація скілів",
+  "catalog.sync.disabled": "Автоматичну синхронізацію скілів вимкнено",
+  "catalog.sync.running": "Триває автоматична синхронізація скілів…",
+  "catalog.sync.waiting": "Очікування першого запуску",
+  "catalog.sync.summary": "Остання автоматична синхронізація: отримано {fetched}, пропущено {skipped}, помилок {errors}, записів {entries}",
+  "catalog.sync.nextRun": "Наступна автоматична синхронізація: {at}"
+}

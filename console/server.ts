@@ -3,16 +3,17 @@ import { ComparisonRunNotFoundError } from './agent-env-mcp-server/src/store/doj
 import { isLegacySwarmSimulation } from './agent-env-mcp-server/src/store/runs.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { appendFile } from 'node:fs/promises'
+import { appendFile, lstat, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { isIP } from 'node:net'
-import { basename, dirname, extname, join, resolve } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
-import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
+import { createBrotliDecompress, createGunzip, createInflate, deflateRawSync, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
+import { autoRotateTaskArchiveTrustStoreKey, loadTaskArchiveTrustStore } from './agent-env-mcp-server/src/lib/task-archive-stream.js'
 import { workspaceProbe } from './src/server/workspace-probe.js'
 import {
   diagnoseProjectBinding,
@@ -108,31 +109,67 @@ import {
   inspectToolOutput,
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
 import { evaluateSecurityPosture } from './agent-env-mcp-server/src/lib/security-posture.js'
+import { simulatePolicyImpact } from './agent-env-mcp-server/src/lib/policy-simulator.js'
+import { buildCostForecastReport, type CostForecastBudgetInput } from './agent-env-mcp-server/src/lib/cost-forecast.js'
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
+import { SlaDeliveryService, SLA_DELIVERY_MAX_RECORDS, SLA_QUEUE_HISTORY_MAX, SLA_DELIVERY_RECORD_MAX_AGE_MS, SLA_QUEUE_HISTORY_MAX_AGE_MS, SLA_QUEUE_MAX_JOBS, SLA_DEAD_LETTER_MAX, SLA_DEAD_LETTER_MAX_AGE_MS, SLA_DELIVERY_DEDUPE_TTL_MS, defaultSlaTemplate } from './agent-env-mcp-server/src/lib/sla-delivery.js'
+import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport, SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_FILE_MAX_COUNT, SLA_EXPORT_ORPHAN_MAX_AGE_MS, type SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
+import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
+import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
+  REGRESSION_TRIGGERS,
   buildTaskRegression,
   buildTaskTrend,
   buildTaskVerification,
+  buildRecommendationEffectivenessTimeline,
+  buildSlaDigest,
+  renderSlaDigestMarkdown,
+  renderRecommendationEffectivenessCsv,
+  renderRecommendationEffectivenessMarkdown,
+  renderTaskInvestigationMarkdown,
+  sortTasksByRegression,
+  taskQueueSla,
   type TaskTrend,
 } from './agent-env-mcp-server/src/lib/task-trend.js'
 import {
+  emitOtelObservabilityEvent,
+  otelConfigFrom,
+  type OtelObservabilityEventInput,
+} from './agent-env-mcp-server/src/lib/otel.js'
+import {
   buildFeedbackReadModel,
   buildFeedbackSummary,
+  buildRecommendationsCsvRows,
   buildToolObservabilityCsv,
   buildToolRecommendations,
   listFeedbackReports,
   validateFeedbackReport,
+  RECOMMENDATION_CSV_HEADER,
+  RECOMMENDATION_KINDS,
   TOOL_LEARNING_FEEDBACK_FORMAT,
+  encodeRecommendationCursor,
+  parseRecommendationCursor,
+  recommendationCursorMatchesContext,
+  recommendationFilterContext,
+  recommendationSortKey,
   type ToolObservabilityCsvEffectRow,
   type ToolObservabilityCsvFeedback,
   type ToolSchemaInfo,
 } from './agent-env-mcp-server/src/lib/tool-learning.js'
 import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
+import { listTaskArchiveFiles, readTaskArchiveAnchorFile, readTaskArchiveKeyRing, readTaskArchiveEntries, rotateTaskArchiveSigningKey, resignTaskArchiveManifest, TaskArchiveIntegrityError } from './agent-env-mcp-server/src/lib/task-archive.js'
+import { compareRetentionAuditNewer, encodeRetentionAuditCursor, parseRetentionAuditCursor, retentionAuditFilterContext } from './agent-env-mcp-server/src/lib/retention-audit-cursor.js'
 import {
+  pruneObservabilityTasks,
+  TASK_MAX_STORED,
+  TASK_MAX_AGE_DAYS,
   validateTaskEvidence,
   type ObservabilityTask,
+  type TaskQueueInput,
+  type TaskRegressionInput,
+  type TaskSurfacePin,
 } from './agent-env-mcp-server/src/store/observability-tasks.js'
 import {
   fetchPrivateRepoSkillText,
@@ -333,7 +370,8 @@ import {
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.js'
 import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-vectors.js'
-import { catalogSchedule, loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
+import { catalogSchedule, loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
+import { SKILL_SYNC_MAX_RUNS, SKILL_SYNC_MAX_BACKOFFS, SKILL_SYNC_MAX_STATE_BYTES, SKILL_SYNC_RUNS_MAX_AGE_MS, SKILL_SYNC_BACKOFF_MAX_AGE_MS, SkillSyncService } from './agent-env-mcp-server/src/sources/sync.js'
 import { importFromSource } from './agent-env-mcp-server/src/sources/import.js'
 import { previewRepoSkills } from './agent-env-mcp-server/src/sources/repo.js'
 import {
@@ -1263,6 +1301,36 @@ export async function createMcpAioApp(
     startupPhase: options?.startupPhase,
   })
   stores.webhooks.start()
+  const slaDelivery = new SlaDeliveryService(join(stores.config.home, 'sla-deliveries.json'))
+  const skillSync = new SkillSyncService(stores.sources, stores.config, {
+    skills: stores.skills,
+    onDiff: async (diff) => {
+      await stores.events.record({
+        name: 'skills.sync.diff',
+        ownerId: null,
+        ts: new Date().toISOString(),
+        data: {
+          runId: diff.runId,
+          trigger: diff.trigger,
+          sourceId: diff.sourceId,
+          sourceKind: diff.sourceKind,
+          sourceLabel: diff.sourceLabel,
+          baseline: diff.baseline,
+          added: diff.added,
+          removed: diff.removed,
+          changed: diff.changed,
+          addedSkills: diff.addedSkills.slice(0, 10),
+          removedSkills: diff.removedSkills.slice(0, 10),
+          changedSkills: diff.changedSkills.slice(0, 10),
+        },
+      })
+    },
+  })
+  let slaWatchTimer: ReturnType<typeof setInterval> | null = null
+  let retentionPruneTimer: ReturnType<typeof setInterval> | null = null
+  let retentionPruneNextRunAt: string | null = null
+  let retentionScheduleStartedAt: number | null = null
+  let retentionScheduleRuntime: RetentionScheduleConfig | null = null
   const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
@@ -3326,6 +3394,7 @@ export async function createMcpAioApp(
           maxInlineOutputChars,
           largeResultsMode,
           artifactOperator,
+          teamMemoryRole: caller.scopes.includes('admin') ? 'admin' : caller.scopes.includes('memory:write') ? 'contributor' : 'viewer',
           enforcePolicyGates: true,
           // Roadmap P4: the confirmation state names the profile and the
           // token, so an approval for one caller never authorizes another.
@@ -4383,7 +4452,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/runs', requireScope('admin'), async (req, res) => {
+  app.post('/api/runs', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       accountingAgentId: z.string().regex(AGENT_ID_PATTERNS.agent).optional(),
       idempotencyKey: z.string().max(120).optional(),
@@ -4438,7 +4507,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/runs/:id/cancel', requireScope('admin'), async (req, res) => {
+  app.post('/api/runs/:id/cancel', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const updated = await runner.requestCancel(req.params.id!)
       sendRedactedJson(res, 200, { run: updated })
@@ -4468,7 +4537,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/batches/resource-governor/config', requireScope('admin'), async (req, res) => {
+  app.patch('/api/batches/resource-governor/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoThrottleEnabled: z.boolean().optional(),
       autoScaleConcurrencyEnabled: z.boolean().optional(),
@@ -4521,7 +4590,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/dojo/auto-scale', requireScope('admin'), async (req, res) => {
+  app.patch('/api/dojo/auto-scale', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoScaleConcurrencyEnabled: z.boolean().optional(),
       autoThrottleEnabled: z.boolean().optional(),
@@ -4660,7 +4729,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, detail)
   })
 
-  app.post('/api/batches', requireScope('admin'), async (req, res) => {
+  app.post('/api/batches', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const taskSchema = z.object({
       key: z.string().min(1).max(40),
       title: z.string().min(1).max(160),
@@ -4702,7 +4771,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/batches/:id/start', requireScope('admin'), async (req, res) => {
+  app.post('/api/batches/:id/start', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const batch = await batchRunner.startBatch(req.params.id!)
       sendRedactedJson(res, 200, { batch })
@@ -4711,7 +4780,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/batches/:id/cancel', requireScope('admin'), async (req, res) => {
+  app.post('/api/batches/:id/cancel', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const batch = await batchRunner.cancelBatch(req.params.id!)
       sendRedactedJson(res, 200, { batch })
@@ -4720,7 +4789,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/batches/:id/retry', requireScope('admin'), async (req, res) => {
+  app.post('/api/batches/:id/retry', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const batch = await batchRunner.retryFailed(req.params.id!)
       sendRedactedJson(res, 200, { batch })
@@ -4729,7 +4798,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/batches/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/batches/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await batchRunner.deleteBatch(req.params.id!)
       if (!deleted) {
@@ -4742,7 +4811,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/tools/invoke', requireScope('admin'), async (req, res) => {
+  app.post('/api/tools/invoke', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       tool: z.string().min(1).max(80),
       args: z.record(z.string(), z.unknown()).default({}),
@@ -5085,7 +5154,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/mcp/guards/config', requireScope('admin'), async (req, res) => {
+  app.patch('/api/mcp/guards/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       spillEnabled: z.boolean().optional(),
@@ -5111,7 +5180,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/guards/reset', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp/guards/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sessionId: z.string().min(1).max(120).optional(),
     })
@@ -5189,7 +5258,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/artifacts/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/artifacts/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const removed = await stores.artifacts.remove(req.params.id!)
       if (removed) hub.publish('context_guard_updated', { action: 'artifact_deleted', artifactId: req.params.id })
@@ -5260,7 +5329,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/optimization-journal/analyze', requireScope('admin'), async (_req, res) => {
+  app.post('/api/optimization-journal/analyze', requireScope('admin'), requireOperatorRole, async (_req, res) => {
     try {
       const findings = await stores.optimizationJournal.analyzeTracesAndGenerateInsights(stores.traces)
       hub.publish('optimization_journal_updated', { action: 'analyzed', findingsCount: findings.length })
@@ -5321,7 +5390,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/continuous-improvement/cycle', requireScope('admin'), async (req, res) => {
+  app.post('/api/continuous-improvement/cycle', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const parsed = z.object({ limit: z.number().int().min(1).max(3).optional() }).safeParse(req.body ?? {})
       if (!parsed.success) {
@@ -5346,7 +5415,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/pattern-analyzer/macros', requireScope('admin'), async (req, res) => {
+  app.post('/api/pattern-analyzer/macros', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       patternId: z.string().max(80).nullable().optional(),
       macroName: z.string().trim().min(3).max(80).optional(),
@@ -5453,7 +5522,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/pattern-analyzer/macros/:id/execute', requireScope('admin'), async (req, res) => {
+  app.post('/api/pattern-analyzer/macros/:id/execute', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       args: z.record(z.string(), z.unknown()).optional().default({}),
       sessionId: z.string().max(120).optional(),
@@ -5508,7 +5577,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/pattern-analyzer/macros/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/pattern-analyzer/macros/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const removed = await stores.patternAnalyzer.deleteMacro(req.params.id!)
       if (removed) notifyToolsListChanged()
@@ -5535,7 +5604,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/roi/config', requireScope('admin'), async (req, res) => {
+  app.patch('/api/roi/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       teamSizeSeats: z.number().int().min(1).max(500).optional(),
       engineerHourlyRateUsd: z.number().int().min(15).max(500).optional(),
@@ -5565,7 +5634,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/roi/cache/store', requireScope('admin'), async (req, res) => {
+  app.post('/api/roi/cache/store', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolName: z.string().trim().min(1).max(80),
       args: z.record(z.string(), z.unknown()).optional().default({}),
@@ -5618,7 +5687,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/roi/cache', requireScope('admin'), async (req, res) => {
+  app.delete('/api/roi/cache', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const id = typeof req.query.id === 'string' ? req.query.id : undefined
     const toolName = typeof req.query.toolName === 'string' ? req.query.toolName : undefined
     const tag = typeof req.query.tag === 'string' ? req.query.tag : undefined
@@ -5680,7 +5749,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/consents/oob/:id/decide', requireScope('admin'), async (req, res) => {
+  app.post('/api/consents/oob/:id/decide', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       decision: z.enum(['approved', 'rejected']),
       note: z.string().max(500).optional(),
@@ -5737,7 +5806,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, localizeSeed({ rules, approvals }, lang))
   })
 
-  app.put('/api/policies/:id', requireScope('admin'), async (req, res) => {
+  app.put('/api/policies/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolPattern: z.string().min(1).max(300),
       riskLevel: z.enum(['low', 'medium', 'high']),
@@ -5809,7 +5878,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { rule: updated, stateSyncEvent: syncOutcome?.event ?? null })
   })
 
-  app.post('/api/approvals/:id/decide', requireScope('admin'), async (req, res) => {
+  app.post('/api/approvals/:id/decide', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       decision: z.enum(['approved', 'rejected']),
       note: z.string().max(500).optional(),
@@ -5916,7 +5985,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skills/reindex-vectors', requireScope('admin'), async (_req, res) => {
+  app.post('/api/skills/reindex-vectors', requireScope('admin'), requireOperatorRole, async (_req, res) => {
     try {
       const result = await reindexAllSkillVectors(stores)
       sendRedactedJson(res, 200, result)
@@ -5945,7 +6014,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skills/pruning/consolidate', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/pruning/consolidate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       clusterId: z.string().max(80).optional(),
       targetName: z.string().trim().min(2).max(120),
@@ -5993,7 +6062,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/profiler/apply', requireScope('admin'), async (req, res) => {
+  app.post('/api/profiler/apply', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       kind: z.enum(['extract_skill', 'refactor_skill', 'cache_memory_rule', 'retry_guard']),
       targetName: z.string().trim().min(1).max(160),
@@ -6134,7 +6203,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { session, approvals })
   })
 
-  app.post('/api/collaborations', requireScope('admin'), async (req, res) => {
+  app.post('/api/collaborations', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const agentSpecSchema = z.object({
       name: z.string().trim().min(2).max(60),
       role: z.string().trim().min(2).max(100),
@@ -6169,7 +6238,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/collaborations/:id/message', requireScope('admin'), async (req, res) => {
+  app.post('/api/collaborations/:id/message', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       message: z.string().trim().min(2).max(2000),
     })
@@ -6201,7 +6270,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/collaborations/:id/cancel', requireScope('admin'), async (req, res) => {
+  app.post('/api/collaborations/:id/cancel', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const session = await collabRunner.requestCancel(req.params.id!)
       sendRedactedJson(res, 200, { session })
@@ -6276,7 +6345,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo-scheduler/tasks', requireScope('admin'), async (req, res) => {
+  app.post('/api/dojo-scheduler/tasks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().trim().min(2).max(120),
       description: z.string().max(500).optional().nullable(),
@@ -6321,7 +6390,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/dojo-scheduler/tasks/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/dojo-scheduler/tasks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       cronExpr: z.string().max(60).optional().nullable(),
@@ -6345,7 +6414,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo-scheduler/tasks/:id/trigger', requireScope('admin'), async (req, res) => {
+  app.post('/api/dojo-scheduler/tasks/:id/trigger', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await dojoSchedulerService.triggerTaskNow(req.params.id!, 'manual_ui')
       sendRedactedJson(res, 200, outcome)
@@ -6354,7 +6423,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo-scheduler/tick', requireScope('admin'), async (_req, res) => {
+  app.post('/api/dojo-scheduler/tick', requireScope('admin'), requireOperatorRole, async (_req, res) => {
     try {
       const outcome = await dojoSchedulerService.tickDueTasks(Date.now(), 'cron_tick')
       sendRedactedJson(res, 200, outcome)
@@ -6363,7 +6432,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/dojo-scheduler/tasks/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/dojo-scheduler/tasks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.dojoScheduler.deleteTask(req.params.id!)
       hub.publish('dojo_schedule_updated', { action: 'task_deleted', taskId: outcome.id })
@@ -6387,7 +6456,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skills/skill-builder/validate-sandbox', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/skill-builder/validate-sandbox', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const paramSchema = z.object({
       name: z.string().min(1).max(80),
       type: z.enum(['string', 'number', 'boolean', 'path_in_sandbox', 'json_object', 'enum']),
@@ -6609,7 +6678,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...report })
   })
 
-  app.post('/api/skills/repo-apply', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/repo-apply', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       candidate: z.object({
@@ -6648,7 +6717,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, result.dryRun ? 200 : 201, result)
   })
 
-  app.post('/api/skills/repo-preview/fetch', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/repo-preview/fetch', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       repo: z.string().min(1).max(500),
@@ -6689,7 +6758,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, total: items.length, items })
   })
 
-  app.post('/api/skills/private-repo/check', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/private-repo/check', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       url: z.string().min(1).max(1000),
@@ -6759,7 +6828,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, trustedKeys, pins, drift })
   })
 
-  app.post('/api/skills/provenance/keys', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/provenance/keys', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       label: z.string().min(1).max(120),
@@ -6783,7 +6852,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/skills/provenance/keys/:keyId', requireScope('admin'), async (req, res) => {
+  app.delete('/api/skills/provenance/keys/:keyId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const revoked = await skillProvenanceStore.revokeTrustedKey(req.params.keyId!)
     if (!revoked) {
@@ -6820,7 +6889,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, verification })
   })
 
-  app.post('/api/skills/provenance/install', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/provenance/install', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       manifest: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -6880,7 +6949,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { skill, versions, suites, results })
   })
 
-  app.post('/api/skills', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(80),
       description: z.string().min(1).max(500),
@@ -6949,7 +7018,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/skills/:slug', requireScope('admin'), async (req, res) => {
+  app.delete('/api/skills/:slug', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const deleted = await stores.skills.delete(req.params.slug!)
     if (!deleted) {
       sendRedactedJson(res, 404, { error: 'Skill nie istnieje.' })
@@ -6996,7 +7065,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { diff })
   })
 
-  app.post('/api/skills/:slug/rollback', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/:slug/rollback', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ targetVersion: z.string().min(1).max(20) })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -7053,7 +7122,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/skills/offline-bundle/import', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/offline-bundle/import', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       bundle: z.unknown(),
@@ -7127,7 +7196,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, localizeSeed({ suites, results }, lang))
   })
 
-  app.post('/api/evals/suites', requireScope('admin'), async (req, res) => {
+  app.post('/api/evals/suites', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       id: z.string().max(80).optional(),
       name: z.string().min(2).max(120),
@@ -7166,12 +7235,12 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { suite })
   })
 
-  app.delete('/api/evals/suites/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/evals/suites/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const deleted = await stores.evals.deleteSuite(req.params.id!)
     sendRedactedJson(res, deleted ? 200 : 404, { deleted })
   })
 
-  app.post('/api/evals/suites/:id/run', requireScope('admin'), async (req, res) => {
+  app.post('/api/evals/suites/:id/run', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       trainingId: z.string().trim().min(1).max(100).optional(),
       skillVersion: z.string().max(20).optional(),
@@ -7308,31 +7377,2890 @@ export async function createMcpAioApp(
     return { ...task, ageMinutes: taskAgeMinutes(task, nowMs) }
   }
 
+  const observabilityOtel = otelConfigFrom(stores.config)
+  let surfacePinCache: { pin: TaskSurfacePin; readAtMs: number } | null = null
+
+  async function currentTaskSurfacePin(nowMs = Date.now()): Promise<TaskSurfacePin | null> {
+    if (surfacePinCache && nowMs - surfacePinCache.readAtMs < 60_000) return surfacePinCache.pin
+    const pin = await readSurfacePin(join(consoleRoot(), 'surface-pin.json'))
+    if (!pin) return null
+    const snapshot: TaskSurfacePin = {
+      toolDescriptionsDigest: pin.toolDescriptionsDigest,
+      skillsDigest: pin.skillsDigest,
+      toolCount: pin.toolCount,
+      skillCount: pin.skillCount,
+      capturedAt: new Date(nowMs).toISOString(),
+    }
+    surfacePinCache = { pin: snapshot, readAtMs: nowMs }
+    return snapshot
+  }
+
+  function ownerLabelForTask(task: ObservabilityTask): string {
+    return task.ownerTokenId ? `tok_${task.ownerTokenId.slice(0, 8)}` : 'operator'
+  }
+
+  function emitTaskOtel(input: Omit<OtelObservabilityEventInput, 'taskId' | 'ownerLabel'>, task: ObservabilityTask): void {
+    if (!observabilityOtel) return
+    void emitOtelObservabilityEvent(
+      { ...input, taskId: task.id, ownerLabel: ownerLabelForTask(task), atMs: input.atMs ?? Date.now() },
+      observabilityOtel,
+    ).catch(() => undefined)
+  }
+
+  async function recordRegressionEvent(
+    task: ObservabilityTask,
+    regression: TaskRegressionInput,
+    nowMs: number,
+  ): Promise<void> {
+    await stores.events.record({
+      name: 'observability.regression.opened',
+      ownerId: task.ownerTokenId,
+      ts: new Date(nowMs).toISOString(),
+      data: {
+        taskId: task.id,
+        subject: task.subject,
+        trigger: regression.trigger,
+        triggers: regression.triggers.join(','),
+        windowLabel: regression.windowLabel,
+        calls: regression.calls,
+        errors: regression.errors,
+        surfaceDigest: regression.surfacePin?.toolDescriptionsDigest ?? null,
+        surfaceChanged: regression.surfaceChangedSinceAccept,
+        measurementId: regression.measurementId,
+        link: regression.link,
+      },
+    }).catch(() => undefined)
+    emitTaskOtel({
+      name: 'mcp.observability.regression',
+      action: 'opened',
+      status: 'open',
+      trigger: regression.trigger,
+      windowLabel: regression.windowLabel ?? undefined,
+      surfaceDigest: regression.surfacePin?.toolDescriptionsDigest,
+      surfaceChanged: regression.surfaceChangedSinceAccept ?? undefined,
+      calls: regression.calls,
+      errors: regression.errors,
+      atMs: nowMs,
+    }, task)
+  }
+
+  // R529: bounded daily digest history and effectiveness alert history.
+  const digestHistoryFile = join(stores.config.home, 'sla-digest-history.json')
+  const effectivenessAlertFile = join(stores.config.home, 'effectiveness-alerts.json')
+  const osirisStallAlertFile = join(stores.config.home, 'osiris-stall-alerts.json')
+  const MAX_HISTORY_FILE_BYTES = 1_000_000
+
+  async function readSlaDigestHistory(): Promise<Array<{ digest: ReturnType<typeof buildSlaDigest>; sentAt: string; deliveries: number }>> {
+    try {
+      const info = await stat(digestHistoryFile)
+      if (!info.isFile() || info.size > MAX_HISTORY_FILE_BYTES) return []
+      const raw = await readTextFile(digestHistoryFile)
+      if (!raw) return []
+      const parsed = JSON.parse(raw) as { digests?: unknown }
+      if (!Array.isArray(parsed.digests)) return []
+      return parsed.digests.filter((entry): entry is { digest: ReturnType<typeof buildSlaDigest>; sentAt: string; deliveries: number } => {
+        if (!entry || typeof entry !== 'object') return false
+        const row = entry as Record<string, unknown>
+        return Boolean(row.digest) && typeof row.digest === 'object' && typeof (row.digest as Record<string, unknown>).date === 'string'
+      }).slice(-60)
+    } catch {
+      return []
+    }
+  }
+
+  async function saveSlaDigestHistory(digest: ReturnType<typeof buildSlaDigest>, nowMs: number, deliveries: number): Promise<void> {
+    await withLock(join(stores.config.home, '.locks'), 'sla-digest-history', async () => {
+      const history = await readSlaDigestHistory()
+      const entry = { digest, sentAt: new Date(nowMs).toISOString(), deliveries }
+      const next = history.filter((row) => row.digest.date !== digest.date).concat(entry).slice(-60)
+      await writeFileAtomic(digestHistoryFile, `${JSON.stringify({ version: 1, digests: next })}\n`, { mode: 0o600 })
+    })
+  }
+
+  async function readEffectivenessAlertHistory(): Promise<Array<{ at: string; date: string; eventId: string | null; alert: Record<string, unknown> }>> {
+    try {
+      const info = await stat(effectivenessAlertFile)
+      if (!info.isFile() || info.size > MAX_HISTORY_FILE_BYTES) return []
+      const raw = await readTextFile(effectivenessAlertFile)
+      if (!raw) return []
+      const parsed = JSON.parse(raw) as { alerts?: unknown }
+      if (!Array.isArray(parsed.alerts)) return []
+      return parsed.alerts.filter((entry): entry is { at: string; date: string; eventId: string | null; alert: Record<string, unknown> } => {
+        if (!entry || typeof entry !== 'object') return false
+        const row = entry as Record<string, unknown>
+        return typeof row.at === 'string' && typeof row.date === 'string' && Boolean(row.alert) && typeof row.alert === 'object'
+      }).slice(-50)
+    } catch {
+      return []
+    }
+  }
+
+  // R529: emit observability.effectiveness.decline once per UTC day while the
+  // sustained-decline alert is active; every emission is kept in bounded history.
+  async function maybeEmitEffectivenessAlert(nowMs: number): Promise<{ emitted: boolean; alert: ReturnType<typeof buildRecommendationEffectivenessTimeline>['alert'] | null }> {
+    return withLock(join(stores.config.home, '.locks'), 'effectiveness-alerts', async () => {
+      const date = new Date(nowMs).toISOString().slice(0, 10)
+      let lastAlertDate: string | null = null
+      try {
+        const raw = await readTextFile(effectivenessAlertFile)
+        if (raw && raw.length <= MAX_HISTORY_FILE_BYTES) {
+          const parsed = JSON.parse(raw) as { lastAlertDate?: unknown }
+          if (typeof parsed.lastAlertDate === 'string') lastAlertDate = parsed.lastAlertDate
+        }
+      } catch {
+        lastAlertDate = null
+      }
+      const { tasks } = await listTasksWithTrends({ ownerId: null, operator: true }, nowMs)
+      const timeline = buildRecommendationEffectivenessTimeline(tasks, { nowMs, days: 30 })
+      if (!timeline.alert.active || lastAlertDate === date) return { emitted: false, alert: timeline.alert }
+      const recorded = await stores.events.record({
+        name: 'observability.effectiveness.decline',
+        ownerId: null,
+        ts: new Date(nowMs).toISOString(),
+        data: {
+          date,
+          reason: timeline.alert.reason ?? 'sustained_decline',
+          recentEffectiveRatePct: timeline.alert.recentEffectiveRatePct,
+          previousEffectiveRatePct: timeline.alert.previousEffectiveRatePct,
+          dropPct: timeline.alert.dropPct,
+          consecutiveDecliningDays: timeline.alert.consecutiveDecliningDays,
+          recentRecommendations: timeline.alert.recentRecommendations,
+          previousRecommendations: timeline.alert.previousRecommendations,
+          detail: timeline.alert.detail,
+          link: '/api/observability/effectiveness/alerts',
+        },
+      }).catch(() => null)
+      const eventId = recorded && typeof recorded === 'object' && typeof (recorded as { id?: unknown }).id === 'string'
+        ? (recorded as { id: string }).id
+        : null
+      const history = await readEffectivenessAlertHistory()
+      history.push({ at: new Date(nowMs).toISOString(), date, eventId, alert: { ...timeline.alert } })
+      await writeFileAtomic(effectivenessAlertFile, `${JSON.stringify({ version: 1, lastAlertDate: date, alerts: history.slice(-50) })}\n`, { mode: 0o600 })
+      return { emitted: true, alert: timeline.alert }
+    })
+  }
+
+  // R527/R528/R529: automatic SLA escalation, snooze reminders, second-level
+  // escalation, daily digest, channel delivery and skill catalog diff events.
+  async function maybeEmitSlaDigest(nowMs: number): Promise<{ emitted: boolean; digest: ReturnType<typeof buildSlaDigest> | null; deliveries: number; queued: number }> {
+    const now = new Date(nowMs)
+    const hour = Math.max(0, Math.min(23, stores.config.slaDigestHourUtc))
+    if (now.getUTCHours() < hour) return { emitted: false, digest: null, deliveries: 0, queued: 0 }
+    const date = now.toISOString().slice(0, 10)
+    const stateFile = join(stores.config.home, 'sla-digest-state.json')
+    return withLock(join(stores.config.home, '.locks'), 'sla-digest', async () => {
+      let lastDate: string | null = null
+      try {
+        const raw = await readTextFile(stateFile)
+        if (raw && raw.length <= 4096) {
+          const parsed = JSON.parse(raw) as { lastDigestDate?: unknown }
+          if (typeof parsed.lastDigestDate === 'string') lastDate = parsed.lastDigestDate
+        }
+      } catch {
+        lastDate = null
+      }
+      if (lastDate === date) return { emitted: false, digest: null, deliveries: 0, queued: 0 }
+      const tasks = await stores.observabilityTasks.list()
+      const digest = buildSlaDigest(tasks, {
+        nowMs,
+        targetMinutes: 60,
+        routes: stores.config.slaRoutes,
+      })
+      if (digest.openRegressions > 0) {
+        await stores.events.record({
+          name: 'observability.sla.digest',
+          ownerId: null,
+          ts: now.toISOString(),
+          data: {
+            date: digest.date,
+            generatedAt: digest.generatedAt,
+            targetMinutes: digest.targetMinutes,
+            openRegressions: digest.openRegressions,
+            breached: digest.breached,
+            secondLevel: digest.secondLevel,
+            groups: digest.groups.slice(0, 10).map((group) => ({
+              key: group.key,
+              team: group.team,
+              onCall: group.onCall,
+              level1Target: group.level1Target,
+              level2Target: group.level2Target,
+              routedBy: group.routedBy,
+              open: group.open,
+              breached: group.breached,
+              atRisk: group.atRisk,
+              secondLevel: group.secondLevel,
+              oldestAgeMinutes: group.oldestAgeMinutes,
+            })),
+          },
+        }).catch(() => undefined)
+      }
+      let queuedCount = 0
+      if (digest.openRegressions > 0) {
+        for (const group of digest.groups.slice(0, 20)) {
+          const resolution = resolveSlaRoute({ team: group.team, onCall: group.onCall }, stores.config.slaRoutes)
+          const route = resolution.routeKey ? stores.config.slaRoutes[resolution.routeKey] : null
+          if (!resolution.routeKey || !route || route.channels.length === 0) continue
+          const queued = await slaDelivery.enqueue(resolution.routeKey, route, 'sla_digest', {
+            event: 'sla_digest',
+            date: digest.date,
+            team: group.team ?? undefined,
+            onCall: group.onCall ?? undefined,
+            openRegressions: group.open,
+            breached: group.breached,
+            secondLevel: group.secondLevel,
+            target: group.level1Target,
+            secondLevelTarget: group.level2Target,
+            link: `/api/observability/sla/digests/${digest.date}?format=md`,
+          }, nowMs)
+          queuedCount += queued.enqueued.length
+        }
+        const processed = await slaDelivery.processQueue(nowMs, { limit: 10 })
+        const digestDelivered = processed.filter((record) => record.event === 'sla_digest' && record.outcome === 'delivered').length
+        await saveSlaDigestHistory(digest, nowMs, digestDelivered)
+        await writeFileAtomic(stateFile, `${JSON.stringify({ version: 1, lastDigestDate: date })}\n`, { mode: 0o600 })
+        return { emitted: true, digest, deliveries: processed.filter((record) => record.outcome === 'delivered').length, queued: queuedCount }
+      }
+      await writeFileAtomic(stateFile, `${JSON.stringify({ version: 1, lastDigestDate: date })}\n`, { mode: 0o600 })
+      return { emitted: false, digest, deliveries: 0, queued: 0 }
+    })
+  }
+
+  // R530: turn current osiris_* development recommendations into real MCP
+  // tasks automatically. Existing tasks for the same recommendation (any
+  // status) are kept, so the watch never recreates a dismissed or verified
+  // task; accept -> resolve(evidence) -> verify then runs through the normal
+  // task loop.
+  async function syncOsirisTasks(nowMs: number): Promise<{ created: number; total: number; recommendations: number }> {
+    const operatorAccess = { operator: true, ownerId: null }
+    const events = await stores.traces.read({ limit: 5000, access: operatorAccess })
+    const reports = await stores.observabilityFeedback.list(operatorAccess)
+    const model = buildOsirisFeedbackReadModel(events, reports, {
+      nowMs,
+      windowMinutes: 1440,
+      costPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
+    })
+    const existing = await stores.observabilityTasks.list(operatorAccess)
+    const existingIds = new Set(existing.map((task) => task.recommendationId))
+    const surfacePin = await currentTaskSurfacePin(nowMs)
+    let created = 0
+    for (const recommendation of model.recommendations) {
+      if (existingIds.has(recommendation.id)) continue
+      const task = await stores.observabilityTasks.accept({
+        recommendationId: recommendation.id,
+        kind: recommendation.kind,
+        severity: recommendation.severity,
+        subjectType: 'tool',
+        subject: recommendation.subject,
+        group: 'osiris',
+        reason: recommendation.reason,
+        numbers: { ...recommendation.numbers },
+        action: recommendation.action,
+        windowMinutes: 1440,
+        afterMinutes: 60,
+        surfacePin,
+      }, null, nowMs)
+      created += 1
+      existingIds.add(recommendation.id)
+      emitTaskOtel({
+        name: 'mcp.observability.task',
+        action: 'accepted',
+        status: task.status,
+        effectStatus: 'osiris_auto',
+        surfaceDigest: surfacePin?.toolDescriptionsDigest,
+        atMs: nowMs,
+      }, task)
+    }
+    return { created, total: existing.length + created, recommendations: model.recommendations.length }
+  }
+
+  // R532: read the bounded stall alert history for Call health.
+  async function readOsirisStallHistory(limit = 20): Promise<Array<Record<string, unknown>>> {
+    try {
+      const raw = await readTextFile(osirisStallAlertFile)
+      if (!raw || raw.length > MAX_HISTORY_FILE_BYTES) return []
+      const parsed = JSON.parse(raw) as { alerts?: unknown }
+      if (!Array.isArray(parsed.alerts)) return []
+      return parsed.alerts
+        .filter((row) => Boolean(row) && typeof row === 'object')
+        .slice(-Math.max(1, Math.min(100, limit)))
+        .reverse() as Array<Record<string, unknown>>
+    } catch {
+      return []
+    }
+  }
+
+  const OSIRIS_STALL_WATCH_MAX_TASKS = 100
+  const OSIRIS_STALL_ALERTS_MAX = 100
+  const OSIRIS_STALL_ALERT_MAX_AGE_MS = 30 * 24 * 60 * 60_000
+  const OSIRIS_STALL_DAILY_KEY_MAX_AGE_MS = 2 * 24 * 60 * 60_000
+
+  async function readOsirisStallHistoryMeta(): Promise<{ trimmedStart: boolean; trimmedAt: string | null }> {
+    try {
+      const raw = await readTextFile(osirisStallAlertFile)
+      if (!raw || raw.length > MAX_HISTORY_FILE_BYTES) return { trimmedStart: false, trimmedAt: null }
+      const parsed = JSON.parse(raw) as { trimmedStart?: unknown; trimmedAt?: unknown }
+      return {
+        trimmedStart: parsed.trimmedStart === true,
+        trimmedAt: typeof parsed.trimmedAt === 'string' ? parsed.trimmedAt : null,
+      }
+    } catch {
+      return { trimmedStart: false, trimmedAt: null }
+    }
+  }
+
+  // R531/R532: alert when an accepted/resolved osiris_* task waits for
+  // verification longer than AGENT_ENV_OSIRIS_STALL_MS (default 24h). The first
+  // alert goes to the SLA route channels; later UTC days send a daily reminder;
+  // after AGENT_ENV_OSIRIS_STALL_LEVEL2_MS the second-level target is paged
+  // once. Webhooks keep SLA quiet hours, paging bypasses them. History is
+  // bounded and exposed to Call health.
+  async function maybeEmitOsirisStalled(
+    loop: ReturnType<typeof buildOsirisTaskLoop>,
+    nowMs: number,
+    stallMs: number,
+    level2Ms: number,
+  ): Promise<{
+    detected: number
+    emitted: number
+    reminders: number
+    escalated: number
+    queued: number
+    thresholdMinutes: number
+    stallThresholdMinutes: number
+    level2Minutes: number
+    taskIds: string[]
+    watched: number
+    watchLimit: number
+    truncated: boolean
+  }> {
+    const stalled = loop.tasks.filter((row) => row.stalled)
+    const thresholdMinutes = Math.max(1, Math.round(stallMs / 60_000))
+    const level2Minutes = Math.max(1, Math.round(level2Ms / 60_000))
+    if (stalled.length === 0) {
+      return { detected: 0, emitted: 0, reminders: 0, escalated: 0, queued: 0, thresholdMinutes, stallThresholdMinutes: thresholdMinutes, level2Minutes, taskIds: [], watched: 0, watchLimit: OSIRIS_STALL_WATCH_MAX_TASKS, truncated: false }
+    }
+    return withLock(join(stores.config.home, '.locks'), 'osiris-stall-alerts', async () => {
+      const date = new Date(nowMs).toISOString().slice(0, 10)
+      const nowIso = new Date(nowMs).toISOString()
+      let keys: Record<string, string> = {}
+      let tasks: Record<string, { firstAlertAt: string; lastAlertDate: string; level2At: string | null }> = {}
+      let alerts: Array<Record<string, unknown>> = []
+      let trimmedStart = false
+      let trimmedAt: string | null = null
+      let trimmedNow = false
+      try {
+        const raw = await readTextFile(osirisStallAlertFile)
+        if (raw && raw.length <= MAX_HISTORY_FILE_BYTES) {
+          const parsed = JSON.parse(raw) as { keys?: unknown; tasks?: unknown; alerts?: unknown; trimmedStart?: unknown; trimmedAt?: unknown }
+          trimmedStart = parsed.trimmedStart === true
+          trimmedAt = typeof parsed.trimmedAt === 'string' ? parsed.trimmedAt : null
+          if (parsed.keys && typeof parsed.keys === 'object' && !Array.isArray(parsed.keys)) {
+            for (const [key, value] of Object.entries(parsed.keys as Record<string, unknown>).slice(-500)) {
+              if (typeof value === 'string') keys[key] = value
+            }
+          }
+          if (parsed.tasks && typeof parsed.tasks === 'object' && !Array.isArray(parsed.tasks)) {
+            for (const [key, value] of Object.entries(parsed.tasks as Record<string, unknown>).slice(-200)) {
+              if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+              const row = value as Record<string, unknown>
+              if (typeof row.firstAlertAt === 'string' && typeof row.lastAlertDate === 'string') {
+                tasks[key] = {
+                  firstAlertAt: row.firstAlertAt,
+                  lastAlertDate: row.lastAlertDate,
+                  level2At: typeof row.level2At === 'string' ? row.level2At : null,
+                }
+              }
+            }
+          }
+          if (Array.isArray(parsed.alerts)) {
+            alerts = parsed.alerts.filter((row) => Boolean(row) && typeof row === 'object').slice(-100) as Array<Record<string, unknown>>
+          }
+        }
+      } catch {
+        keys = {}
+        tasks = {}
+        alerts = []
+      }
+      // R534: age/count retention for stall history; trimming is recorded in state.
+      const alertCutoff = nowMs - OSIRIS_STALL_ALERT_MAX_AGE_MS
+      const keptAlerts = alerts.filter((row) => {
+        const at = typeof row.at === 'string' ? Date.parse(row.at) : Number.NaN
+        return Number.isFinite(at) && at >= alertCutoff
+      })
+      if (keptAlerts.length !== alerts.length) trimmedNow = true
+      alerts = keptAlerts
+      if (alerts.length > OSIRIS_STALL_ALERTS_MAX) {
+        alerts = alerts.slice(-OSIRIS_STALL_ALERTS_MAX)
+        trimmedNow = true
+      }
+      let emitted = 0
+      let reminders = 0
+      let escalated = 0
+      let queued = 0
+      const taskIds: string[] = []
+      const watchBatch = stalled.slice(0, OSIRIS_STALL_WATCH_MAX_TASKS)
+      for (const row of watchBatch) {
+        const baseKey = `${row.id}:${row.status}`
+        let taskState = tasks[baseKey]
+        const existing = Boolean(taskState)
+        if (!taskState) {
+          taskState = { firstAlertAt: nowIso, lastAlertDate: '', level2At: null }
+          tasks[baseKey] = taskState
+        }
+        const resolveRoute = () => {
+          const resolution = resolveSlaRoute({ team: row.team, onCall: row.onCall, assignee: row.assignee }, stores.config.slaRoutes)
+          const route = resolution.routeKey ? stores.config.slaRoutes[resolution.routeKey] ?? null : null
+          return { routeKey: resolution.routeKey, route }
+        }
+        const enqueueStall = async (
+          event: 'osiris_stalled' | 'osiris_stalled_reminder' | 'osiris_stalled_level2',
+          level: 1 | 2,
+        ): Promise<{ routeKey: string | null; queued: number; outcomes: string[] }> => {
+          const { routeKey, route } = resolveRoute()
+          if (!routeKey || !route || route.channels.length === 0) return { routeKey, queued: 0, outcomes: [] }
+          const enqueued = await slaDelivery.enqueue(routeKey, route, event, {
+            event,
+            taskId: row.id,
+            subject: row.subject,
+            team: row.team ?? undefined,
+            onCall: row.onCall ?? undefined,
+            assignee: row.assignee ?? undefined,
+            level,
+            target: level === 2 ? route.level2 : route.level1,
+            secondLevelTarget: route.level2,
+            ageMinutes: row.ageMinutes,
+            targetMinutes: level === 2 ? level2Minutes : thresholdMinutes,
+            date,
+            link: row.link,
+          }, nowMs)
+          return {
+            routeKey,
+            queued: enqueued.enqueued.length,
+            outcomes: [...enqueued.records.map((record) => record.outcome)],
+          }
+        }
+        const dailyKey = `${baseKey}:${date}`
+        if (!keys[dailyKey]) {
+          const isReminder = existing && taskState.lastAlertDate !== '' && taskState.lastAlertDate !== date
+          const alertKind = isReminder ? 'reminder' : 'initial'
+          const event = isReminder ? 'osiris_stalled_reminder' : 'osiris_stalled'
+          const recorded = await stores.events.record({
+            name: 'observability.osiris.task.stalled',
+            ownerId: null,
+            ts: nowIso,
+            data: {
+              date,
+              taskId: row.id,
+              recommendationId: row.recommendationId,
+              kind: row.kind,
+              subject: row.subject,
+              status: row.status,
+              ageMinutes: row.ageMinutes,
+              stalledForMinutes: row.ageMinutes,
+              thresholdMinutes,
+              alertKind,
+              reminder: isReminder,
+              level: 1,
+              link: row.link,
+            },
+          }).catch(() => null)
+          const eventId = recorded && typeof recorded === 'object' && typeof (recorded as { id?: unknown }).id === 'string'
+            ? (recorded as { id: string }).id
+            : null
+          const delivery = await enqueueStall(event, 1)
+          queued += delivery.queued
+          keys[dailyKey] = nowIso
+          if (!taskState.firstAlertAt) taskState.firstAlertAt = nowIso
+          taskState.lastAlertDate = date
+          alerts.push({
+            at: nowIso,
+            date,
+            taskId: row.id,
+            status: row.status,
+            kind: row.kind,
+            subject: row.subject,
+            alertKind,
+            level: 1,
+            ageMinutes: row.ageMinutes,
+            thresholdMinutes,
+            eventId,
+            routeKey: delivery.routeKey,
+            queued: delivery.queued,
+            outcomes: delivery.outcomes,
+          })
+          emitted += 1
+          if (isReminder) reminders += 1
+          if (!taskIds.includes(row.id)) taskIds.push(row.id)
+        }
+        const level2Key = `${baseKey}:level2`
+        const firstMs = Date.parse(taskState.firstAlertAt)
+        if (!keys[level2Key] && Number.isFinite(firstMs) && nowMs - firstMs >= level2Ms) {
+          const recorded = await stores.events.record({
+            name: 'observability.osiris.task.stalled',
+            ownerId: null,
+            ts: nowIso,
+            data: {
+              date,
+              taskId: row.id,
+              recommendationId: row.recommendationId,
+              kind: row.kind,
+              subject: row.subject,
+              status: row.status,
+              ageMinutes: row.ageMinutes,
+              stalledForMinutes: row.ageMinutes,
+              thresholdMinutes,
+              level2Minutes,
+              alertKind: 'level2',
+              reminder: false,
+              level: 2,
+              escalationLevel: 2,
+              secondLevelTarget: resolveRoute().route?.level2 ?? null,
+              link: row.link,
+            },
+          }).catch(() => null)
+          const eventId = recorded && typeof recorded === 'object' && typeof (recorded as { id?: unknown }).id === 'string'
+            ? (recorded as { id: string }).id
+            : null
+          const delivery = await enqueueStall('osiris_stalled_level2', 2)
+          queued += delivery.queued
+          keys[level2Key] = nowIso
+          taskState.level2At = nowIso
+          alerts.push({
+            at: nowIso,
+            date,
+            taskId: row.id,
+            status: row.status,
+            kind: row.kind,
+            subject: row.subject,
+            alertKind: 'level2',
+            level: 2,
+            ageMinutes: row.ageMinutes,
+            thresholdMinutes,
+            level2Minutes,
+            eventId,
+            routeKey: delivery.routeKey,
+            queued: delivery.queued,
+            outcomes: delivery.outcomes,
+          })
+          escalated += 1
+          if (!taskIds.includes(row.id)) taskIds.push(row.id)
+        }
+      }
+      // R533: drop alert state for tasks that are no longer stalled so a
+      // later regression starts a fresh firstAlertAt/level2 episode.
+      const activeBases = new Set(stalled.map((row) => `${row.id}:${row.status}`))
+      const keptTasks: typeof tasks = {}
+      for (const base of activeBases) {
+        if (tasks[base]) keptTasks[base] = tasks[base]!
+      }
+      tasks = keptTasks
+      const keptKeys: Record<string, string> = {}
+      const todayUtcMs = Date.parse(`${date}T00:00:00.000Z`)
+      for (const [key, value] of Object.entries(keys)) {
+        let keep = false
+        for (const base of activeBases) {
+          if (key === `${base}:level2`) {
+            keep = true
+            break
+          }
+          if (key.startsWith(`${base}:`)) {
+            const keyDate = key.slice(base.length + 1)
+            const keyDateMs = /^\d{4}-\d{2}-\d{2}$/.test(keyDate) ? Date.parse(`${keyDate}T00:00:00.000Z`) : Number.NaN
+            keep = !Number.isFinite(keyDateMs) || todayUtcMs - keyDateMs <= OSIRIS_STALL_DAILY_KEY_MAX_AGE_MS
+            break
+          }
+        }
+        if (keep) keptKeys[key] = value
+        else trimmedNow = true
+      }
+      if (Object.keys(keptKeys).length !== Object.keys(keys).length) trimmedNow = true
+      if (Object.keys(tasks).length !== Object.keys(keptTasks).length) trimmedNow = true
+      keys = keptKeys
+      const trimmedKeys = Object.fromEntries(Object.entries(keys).slice(-500))
+      if (Object.keys(trimmedKeys).length !== Object.keys(keys).length) trimmedNow = true
+      const trimmedTasks = Object.fromEntries(Object.entries(tasks).slice(-200))
+      if (Object.keys(trimmedTasks).length !== Object.keys(tasks).length) trimmedNow = true
+      if (alerts.length > OSIRIS_STALL_ALERTS_MAX) {
+        alerts = alerts.slice(-OSIRIS_STALL_ALERTS_MAX)
+        trimmedNow = true
+      }
+      if (trimmedNow) {
+        trimmedStart = true
+        trimmedAt = nowIso
+      }
+      const persistedAlerts = alerts.slice(-OSIRIS_STALL_ALERTS_MAX)
+      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 1, keys: trimmedKeys, tasks: trimmedTasks, alerts: persistedAlerts, trimmedStart, trimmedAt })}\n`, { mode: 0o600 })
+      return {
+        detected: stalled.length, emitted, reminders, escalated, queued, thresholdMinutes, stallThresholdMinutes: thresholdMinutes, level2Minutes, taskIds,
+        watched: watchBatch.length, watchLimit: OSIRIS_STALL_WATCH_MAX_TASKS, truncated: stalled.length > watchBatch.length,
+      }
+    })
+  }
+
+  // R532: Prometheus/JSON export and the signed audit-chain file for SLA queue
+  // metrics. Each export is an Ed25519-signed file under sla-metrics-exports/
+  // and one chain entry whose prevHash matches the previous entry hash.
+  const slaMetricsExportsDir = join(stores.config.home, 'sla-metrics-exports')
+  const slaMetricsChainFile = join(stores.config.home, 'sla-metrics-audit-chain.json')
+
+  interface SlaMetricsChainState {
+    entries: Array<Record<string, unknown>>
+    trimmedStart: boolean
+    firstIndex: number | null
+    trimmedAt: string | null
+    error: string | null
+  }
+
+  async function readSlaMetricsChainState(): Promise<SlaMetricsChainState> {
+    const empty: SlaMetricsChainState = { entries: [], trimmedStart: false, firstIndex: null, trimmedAt: null, error: null }
+    let raw: string | null
+    try {
+      raw = await readTextFile(slaMetricsChainFile)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return empty
+      return { ...empty, error: 'chain_file_unreadable' }
+    }
+    if (!raw) return empty
+    if (raw.length > MAX_HISTORY_FILE_BYTES) return { ...empty, error: 'chain_file_too_large' }
+    try {
+      const parsed = JSON.parse(raw) as { entries?: unknown; trimmedStart?: unknown; firstIndex?: unknown; trimmedAt?: unknown }
+      if (!Array.isArray(parsed.entries)) return { ...empty, error: 'chain_file_invalid' }
+      const entries = parsed.entries.filter((row) => Boolean(row) && typeof row === 'object' && !Array.isArray(row)) as Array<Record<string, unknown>>
+      const firstEntryIndex = typeof entries[0]?.index === 'number' && Number.isInteger(entries[0].index) ? entries[0].index as number : null
+      return {
+        entries,
+        trimmedStart: parsed.trimmedStart === true || (firstEntryIndex !== null && firstEntryIndex > 1),
+        firstIndex: typeof parsed.firstIndex === 'number' && Number.isInteger(parsed.firstIndex) ? parsed.firstIndex : firstEntryIndex,
+        trimmedAt: typeof parsed.trimmedAt === 'string' ? parsed.trimmedAt : null,
+        error: null,
+      }
+    } catch {
+      return { ...empty, error: 'chain_file_invalid' }
+    }
+  }
+
+  async function safeExportUnlink(dir: string, id: string): Promise<{ ok: boolean; blocked?: string }> {
+    if (!/^slaexp_[a-f0-9]{16}$/.test(id)) return { ok: false, blocked: 'invalid_id' }
+    const rootResolved = resolve(dir)
+    const candidate = resolve(rootResolved, `${id}.json`)
+    const rel = relative(rootResolved, candidate)
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) return { ok: false, blocked: 'outside_directory' }
+    const rootReal = await realpath(rootResolved).catch(() => rootResolved)
+    try {
+      const info = await lstat(candidate)
+      if (!info.isFile() || info.isSymbolicLink()) return { ok: false, blocked: 'not_regular_file' }
+      const realCandidate = await realpath(candidate)
+      const realRel = relative(rootReal, realCandidate)
+      if (!realRel || realRel.startsWith('..') || isAbsolute(realRel)) return { ok: false, blocked: 'outside_directory' }
+      await unlink(candidate)
+      return { ok: true }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true }
+      return { ok: false, blocked: 'unlink_failed' }
+    }
+  }
+
+  async function pruneSlaExportFiles(keptEntries: Array<Record<string, unknown>>, nowMs: number, options: { apply?: boolean; maxAgeMs?: number } = {}): Promise<{
+    kept: Array<Record<string, unknown>>
+    trimmed: boolean
+    droppedIds: string[]
+    droppedBytes: number
+    droppedFiles: number
+    filesToDelete: Array<{ id: string; file: string; sizeBytes: number; mtimeAt: string; ageMs: number }>
+    plannedFiles: Array<{ id: string; file: string; sizeBytes: number; mtimeAt: string; ageMs: number }>
+    plannedBytes: number
+    bytesToDelete: number
+    orphanPlan: {
+      thresholdMs: number
+      thresholdHours: number
+      files: Array<Record<string, unknown>>
+      filesToDelete: Array<Record<string, unknown>>
+      totalBytes: number
+      count: number
+    }
+    blockedFiles: string[]
+  }> {
+    const apply = options.apply !== false
+    const maxAgeMs = typeof options.maxAgeMs === 'number' && Number.isFinite(options.maxAgeMs)
+      ? Math.max(0, Math.trunc(options.maxAgeMs))
+      : stores.config.slaExportOrphanMaxAgeMs
+    let files: Array<{ id: string; path: string; size: number; mtimeMs: number }> = []
+    try {
+      const names = await readdir(slaMetricsExportsDir)
+      for (const name of names) {
+        const match = /^(slaexp_[a-f0-9]{16})\.json$/.exec(name)
+        if (!match) continue
+        try {
+          const info = await lstat(join(slaMetricsExportsDir, name))
+          if (info.isFile() && !info.isSymbolicLink()) {
+            files.push({ id: match[1], path: join(slaMetricsExportsDir, name), size: info.size, mtimeMs: info.mtimeMs })
+          }
+        } catch { /* file vanished */ }
+      }
+    } catch { /* directory missing */ }
+    const referenced = (id: string): boolean => keptEntries.some((entry) => entry.id === id)
+    const orphanPlanFiles = files
+      .filter((file) => !referenced(file.id))
+      .sort((a, b) => a.mtimeMs - b.mtimeMs || a.id.localeCompare(b.id))
+      .map((file) => {
+        const ageMs = Math.max(0, nowMs - file.mtimeMs)
+        const oldEnough = nowMs - file.mtimeMs > maxAgeMs
+        return {
+          id: file.id,
+          file: `${file.id}.json`,
+          sizeBytes: file.size,
+          mtimeMs: file.mtimeMs,
+          mtimeAt: new Date(file.mtimeMs).toISOString(),
+          ageMs,
+          olderThanOrphanMaxAge: oldEnough,
+          willDelete: oldEnough,
+        }
+      })
+    const filesToDelete = orphanPlanFiles
+      .filter((file) => file.willDelete)
+      .map((file) => ({ id: file.id, file: file.file, sizeBytes: file.sizeBytes, mtimeAt: file.mtimeAt, ageMs: file.ageMs }))
+    const bytesToDelete = filesToDelete.reduce((sum, file) => sum + file.sizeBytes, 0)
+    const orphanPlan = {
+      thresholdMs: maxAgeMs,
+      thresholdHours: Math.round((maxAgeMs / 3_600_000) * 100) / 100,
+      files: orphanPlanFiles,
+      filesToDelete,
+      totalBytes: bytesToDelete,
+      count: filesToDelete.length,
+    }
+    let trimmed = false
+    const droppedIds: string[] = []
+    const failedDeletes = new Set<string>()
+    const blockedFiles = new Set<string>()
+    const fileById = new Map(files.map((file) => [file.id, file]))
+    const removedIds = new Set<string>()
+    const isPresent = (file: { id: string; path: string }): boolean => apply ? existsSync(file.path) : !removedIds.has(file.id)
+    const dropFile = async (id: string): Promise<boolean> => {
+      if (!id) return false
+      const file = fileById.get(id)
+      if (!apply) {
+        if (!file || removedIds.has(id)) return false
+        removedIds.add(id)
+        droppedIds.push(id)
+        trimmed = true
+        return true
+      }
+      const path = file?.path ?? join(slaMetricsExportsDir, `${id}.json`)
+      const safePath = resolve(path)
+      const rootResolved = resolve(slaMetricsExportsDir)
+      const rel = relative(rootResolved, safePath)
+      if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+        blockedFiles.add(id)
+        return false
+      }
+      const result = await safeExportUnlink(slaMetricsExportsDir, id)
+      if (result.ok) {
+        droppedIds.push(id)
+        trimmed = true
+        return true
+      }
+      if (result.blocked) blockedFiles.add(id)
+      return false
+    }
+    for (const file of files) {
+      if (!referenced(file.id) && nowMs - file.mtimeMs > maxAgeMs) {
+        if (!(await dropFile(file.id))) failedDeletes.add(file.id)
+      }
+    }
+    let kept = [...keptEntries]
+    let remaining = files.filter((file) => isPresent(file))
+    const totalBytes = (list: typeof remaining): number => list.reduce((sum, file) => sum + file.size, 0)
+    let guard = 0
+    while ((remaining.length > SLA_EXPORT_FILE_MAX_COUNT || totalBytes(remaining) > SLA_EXPORT_DIR_MAX_BYTES) && remaining.length > 1 && guard < 1000) {
+      guard += 1
+      const sorted = [...remaining].sort((a, b) => a.mtimeMs - b.mtimeMs || a.id.localeCompare(b.id))
+      const oldestOrphan = sorted.find((file) => !kept.some((entry) => entry.id === file.id) && !failedDeletes.has(file.id))
+      if (oldestOrphan) {
+        // Avoid spinning on a file the process cannot remove.
+        if (!(await dropFile(oldestOrphan.id))) failedDeletes.add(oldestOrphan.id)
+      } else if (kept.length > 1) {
+        let oldestEntry: Record<string, unknown> = kept[0]
+        let oldestEntryIndex = typeof kept[0].index === 'number' ? kept[0].index : Number.MAX_SAFE_INTEGER
+        for (const entry of kept.slice(1)) {
+          const curIndex = typeof entry.index === 'number' ? entry.index : Number.MAX_SAFE_INTEGER
+          if (curIndex < oldestEntryIndex) {
+            oldestEntry = entry
+            oldestEntryIndex = curIndex
+          }
+        }
+        const dropId = typeof oldestEntry.id === 'string' ? oldestEntry.id : ''
+        kept = kept.filter((entry) => entry !== oldestEntry)
+        if (dropId && !(await dropFile(dropId))) failedDeletes.add(dropId)
+        trimmed = true
+      } else {
+        const target = sorted.find((file) => isPresent(file) && !failedDeletes.has(file.id))
+        if (!target) break
+        if (!(await dropFile(target.id))) failedDeletes.add(target.id)
+      }
+      remaining = files.filter((file) => isPresent(file))
+    }
+    const droppedBytes = [...new Set(droppedIds)].reduce((sum, id) => sum + (fileById.get(id)?.size ?? 0), 0)
+    const plannedFiles = filesToDelete
+    return {
+      kept,
+      trimmed,
+      droppedIds,
+      droppedBytes,
+      droppedFiles: droppedIds.length,
+      filesToDelete,
+      plannedFiles,
+      plannedBytes: bytesToDelete,
+      bytesToDelete,
+      orphanPlan,
+      blockedFiles: [...blockedFiles],
+    }
+  }
+
+  async function exportSlaMetricsAudit(format: SlaMetricsFormat): Promise<{
+    entry: Record<string, unknown>
+    file: Record<string, unknown>
+  }> {
+    const status = await slaDelivery.queueStatus(20)
+    return withLock(join(stores.config.home, '.locks'), 'sla-metrics-audit-chain', async () => {
+      await ensureDir(slaMetricsExportsDir)
+      const chainState = await readSlaMetricsChainState()
+      if (chainState.error) throw new Error(`SLA_EXPORT_CHAIN_${chainState.error.toUpperCase()}`)
+      let entries = [...chainState.entries]
+      let trimmedStart = chainState.trimmedStart
+      let trimmedAt = chainState.trimmedAt
+      const last = entries[entries.length - 1]
+      const index = typeof last?.index === 'number' && Number.isFinite(last.index) ? Math.max(0, Math.trunc(last.index)) + 1 : 1
+      const prevHash = typeof last?.entryHash === 'string' && /^[a-f0-9]{64}$/.test(last.entryHash) ? last.entryHash : '0'.repeat(64)
+      const createdAt = new Date().toISOString()
+      const id = `slaexp_${createHash('sha256').update(`${createdAt}:${format}:${prevHash}`).digest('hex').slice(0, 16)}`
+      const { content } = renderSlaMetricsContent(status, format)
+      const contentSha256 = createHash('sha256').update(content, 'utf8').digest('hex')
+      const signingPayload = slaMetricsSigningPayload({ id, createdAt, format, contentSha256, prevHash })
+      const stamp = await stores.snapshots.signCanonicalPayload(signingPayload)
+      const relativePath = `sla-metrics-exports/${id}.json`
+      const built = buildSlaMetricsExport({
+        status,
+        format,
+        id,
+        index,
+        createdAt,
+        prevHash,
+        stamp: { algorithm: 'Ed25519', ...stamp },
+        filePath: relativePath,
+      })
+      const absolutePath = join(slaMetricsExportsDir, `${id}.json`)
+      await writeFileAtomic(absolutePath, `${JSON.stringify(built.file, null, 2)}\n`, { mode: 0o600 })
+      entries.push(built.chainEntry as unknown as Record<string, unknown>)
+      const nowMs = Date.parse(createdAt)
+      const trimmed = trimSlaMetricsChain(
+        entries as Array<{ id: string; index: number; createdAt: string } & Record<string, unknown>>,
+        nowMs,
+        { maxEntries: SLA_EXPORT_CHAIN_MAX_ENTRIES, maxAgeMs: SLA_EXPORT_CHAIN_MAX_AGE_MS },
+      )
+      entries = trimmed.kept as Array<Record<string, unknown>>
+      for (const dropped of trimmed.dropped) {
+        if (/^slaexp_[a-f0-9]{16}$/.test(dropped.id)) {
+          await safeExportUnlink(slaMetricsExportsDir, dropped.id)
+        }
+      }
+      const dirPrune = await pruneSlaExportFiles(entries, nowMs)
+      entries = dirPrune.kept
+      const didTrim = trimmed.trimmed || dirPrune.trimmed
+      if (didTrim) {
+        trimmedStart = true
+        trimmedAt = createdAt
+      }
+      const firstIndex = typeof entries[0]?.index === 'number' && Number.isInteger(entries[0].index) ? entries[0].index as number : null
+      if (firstIndex !== null && firstIndex > 1) trimmedStart = true
+      const persisted: Record<string, unknown> = {
+        version: 1,
+        entries,
+        trimmedStart,
+        firstIndex,
+        trimmedAt,
+      }
+      await writeFileAtomic(slaMetricsChainFile, `${JSON.stringify(persisted)}\n`, { mode: 0o600 })
+      return {
+        entry: built.chainEntry as unknown as Record<string, unknown>,
+        file: built.file as unknown as Record<string, unknown>,
+      }
+    })
+  }
+
+  const OSIRIS_STALL_ALERT_MAX_AGE_DAYS = 30
+  const OSIRIS_STALL_DAILY_KEY_MAX_AGE_DAYS = 2
+  const SLA_DELIVERY_MAX_AGE_DAYS = 365
+  const SKILL_SYNC_RUN_MAX_AGE_DAYS = 30
+  const SKILL_SYNC_BACKOFF_MAX_AGE_DAYS = 7
+
+  function retentionPolicyPreview(policyConfig: RetentionScheduleConfig = getRetentionScheduleConfig()): Record<string, unknown> {
+    const limits = policyConfig.stateLimits
+    const lim = (state: RetentionStateName, field: typeof RETENTION_STATE_LIMIT_FIELDS[number], fallback: number): number => {
+      const value = limits[state]?.[field]
+      return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+    }
+    return {
+      version: 1,
+      scheduleLimitsApplied: limits,
+      slaAuditChain: {
+        maxEntries: lim('chain', 'maxEntries', SLA_EXPORT_CHAIN_MAX_ENTRIES),
+        maxAgeDays: Math.round(SLA_EXPORT_CHAIN_MAX_AGE_MS / 86_400_000),
+        maxFileBytes: MAX_HISTORY_FILE_BYTES,
+      },
+      slaMetricsExports: {
+        maxFiles: lim('exports', 'maxFiles', SLA_EXPORT_FILE_MAX_COUNT),
+        maxDirBytes: lim('exports', 'maxBytes', SLA_EXPORT_DIR_MAX_BYTES),
+        orphanMaxAgeHours: Math.round((stores.config.slaExportOrphanMaxAgeMs / 3_600_000) * 100) / 100,
+        orphanMaxAgeMs: stores.config.slaExportOrphanMaxAgeMs,
+      },
+      osirisStallAlerts: {
+        maxAlerts: lim('osirisStallAlerts', 'maxAlerts', OSIRIS_STALL_ALERTS_MAX),
+        maxAlertAgeDays: lim('osirisStallAlerts', 'maxAgeDays', OSIRIS_STALL_ALERT_MAX_AGE_DAYS),
+        maxKeys: lim('osirisStallAlerts', 'maxKeys', 500),
+        maxTasks: lim('osirisStallAlerts', 'maxTasks', 200),
+        dailyKeyMaxAgeDays: OSIRIS_STALL_DAILY_KEY_MAX_AGE_DAYS,
+        watchLimit: OSIRIS_STALL_WATCH_MAX_TASKS,
+      },
+      slaDeliveries: {
+        maxRecords: lim('slaDeliveries', 'maxRecords', SLA_DELIVERY_MAX_RECORDS),
+        maxHistory: lim('slaDeliveries', 'maxHistory', SLA_QUEUE_HISTORY_MAX),
+        maxAgeDays: lim('slaDeliveries', 'maxAgeDays', SLA_DELIVERY_MAX_AGE_DAYS),
+        maxJobs: lim('slaDeliveries', 'maxJobs', SLA_QUEUE_MAX_JOBS),
+        maxDeadLetters: lim('slaDeliveries', 'maxDeadLetters', SLA_DEAD_LETTER_MAX),
+        deadLetterMaxAgeDays: Math.round(SLA_DEAD_LETTER_MAX_AGE_MS / 86_400_000),
+        dedupeTtlHours: Math.round(SLA_DELIVERY_DEDUPE_TTL_MS / 3_600_000),
+      },
+      skillSyncState: {
+        maxRuns: lim('skillSyncState', 'maxRuns', SKILL_SYNC_MAX_RUNS),
+        maxRunAgeDays: SKILL_SYNC_RUN_MAX_AGE_DAYS,
+        maxBackoffs: lim('skillSyncState', 'maxBackoffs', SKILL_SYNC_MAX_BACKOFFS),
+        maxBackoffAgeDays: SKILL_SYNC_BACKOFF_MAX_AGE_DAYS,
+        maxBytes: SKILL_SYNC_MAX_STATE_BYTES,
+      },
+      tasks: {
+        maxEntries: lim('tasks', 'maxEntries', TASK_MAX_STORED),
+        maxAgeDays: TASK_MAX_AGE_DAYS,
+        archiveMaxBytes: lim('tasks', 'archiveMaxBytes', stores.config.observabilityTaskArchiveMaxBytes),
+        archiveMaxFiles: lim('tasks', 'archiveMaxFiles', stores.config.observabilityTaskArchiveMaxFiles),
+      },
+    }
+  }
+
+  function timeBounds(values: Array<number | null | undefined>): { oldestAt: string | null; newestAt: string | null } {
+    const finite = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+    if (finite.length === 0) return { oldestAt: null, newestAt: null }
+    return { oldestAt: new Date(Math.min(...finite)).toISOString(), newestAt: new Date(Math.max(...finite)).toISOString() }
+  }
+
+  async function statFileInfo(path: string): Promise<{ exists: boolean; sizeBytes: number; mtimeMs: number | null }> {
+    try {
+      const info = await stat(path)
+      return { exists: info.isFile(), sizeBytes: info.isFile() ? info.size : 0, mtimeMs: info.isFile() ? info.mtimeMs : null }
+    } catch {
+      return { exists: false, sizeBytes: 0, mtimeMs: null }
+    }
+  }
+
+  async function readTasksArchiveStatus(archiveDir: string, limits: { maxBytes: number; maxFiles: number }): Promise<{
+    dir: string
+    exists: boolean
+    files: number
+    sizeBytes: number
+    entries: number
+    oldestAt: string | null
+    newestAt: string | null
+    limits: { maxBytes: number; maxFiles: number }
+    overLimit: boolean
+  }> {
+    const files = await listTaskArchiveFiles(archiveDir)
+    const sizeBytes = files.reduce((sum, file) => sum + file.sizeBytes, 0)
+    const entries = files.reduce((sum, file) => sum + file.entries, 0)
+    const times = files.map((file) => file.mtimeMs)
+    return {
+      dir: 'observability-tasks-archive',
+      exists: files.length > 0 || existsSync(archiveDir),
+      files: files.length,
+      sizeBytes,
+      entries,
+      limits,
+      overLimit: files.length > limits.maxFiles || (files.length > 1 && sizeBytes > limits.maxBytes),
+      ...timeBounds(times),
+    }
+  }
+
+  function retentionHealthMetric(used: number, limit: number): { status: 'ok' | 'warn' | 'critical'; used: number; limit: number; percent: number } {
+    const percent = limit > 0 ? Math.round((used / limit) * 100) : 0
+    return { status: percent >= 100 ? 'critical' : percent >= 80 ? 'warn' : 'ok', used, limit, percent }
+  }
+
+  function worstRetentionHealth(statuses: Array<'ok' | 'warn' | 'critical'>): 'ok' | 'warn' | 'critical' {
+    return statuses.includes('critical') ? 'critical' : statuses.includes('warn') ? 'warn' : 'ok'
+  }
+
+  async function pruneOsirisStallAlerts(nowMs: number, options: { apply?: boolean } = {}): Promise<{
+    changed: boolean
+    droppedAlerts: number
+    droppedKeys: number
+    droppedTasks: number
+  }> {
+    const apply = options.apply !== false
+    const raw = await readTextFile(osirisStallAlertFile)
+    if (!raw) return { changed: false, droppedAlerts: 0, droppedKeys: 0, droppedTasks: 0 }
+    const parsed = JSON.parse(raw) as { keys?: unknown; tasks?: unknown; alerts?: unknown; trimmedStart?: unknown; trimmedAt?: unknown }
+    const keys = parsed.keys && typeof parsed.keys === 'object' && !Array.isArray(parsed.keys) ? parsed.keys as Record<string, unknown> : {}
+    const tasks = parsed.tasks && typeof parsed.tasks === 'object' && !Array.isArray(parsed.tasks) ? parsed.tasks as Record<string, unknown> : {}
+    const alerts = Array.isArray(parsed.alerts) ? parsed.alerts.filter((row) => Boolean(row) && typeof row === 'object' && !Array.isArray(row)) as Array<Record<string, unknown>> : []
+    const alertCutoff = nowMs - OSIRIS_STALL_ALERT_MAX_AGE_DAYS * 86_400_000
+    const keptAlerts = alerts.filter((row) => {
+      const at = typeof row.at === 'string' ? Date.parse(row.at) : Number.NaN
+      return Number.isFinite(at) && at >= alertCutoff
+    }).slice(-OSIRIS_STALL_ALERTS_MAX)
+    const todayUtcMs = Date.parse(`${new Date(nowMs).toISOString().slice(0, 10)}T00:00:00.000Z`)
+    const dayCutoff = todayUtcMs - OSIRIS_STALL_DAILY_KEY_MAX_AGE_MS
+    const keptKeys: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(keys)) {
+      const suffix = key.includes(':') ? key.slice(key.indexOf(':') + 1) : ''
+      if (/^\d{4}-\d{2}-\d{2}$/.test(suffix)) {
+        const keyMs = Date.parse(`${suffix}T00:00:00.000Z`)
+        if (!Number.isFinite(keyMs) || keyMs < dayCutoff) continue
+      }
+      keptKeys[key] = value
+    }
+    const trimmedKeys = Object.fromEntries(Object.entries(keptKeys).slice(-500))
+    const trimmedTasks = Object.fromEntries(Object.entries(tasks).slice(-200))
+    const droppedAlerts = alerts.length - keptAlerts.length
+    const droppedKeys = Object.keys(keys).length - Object.keys(trimmedKeys).length
+    const droppedTasks = Object.keys(tasks).length - Object.keys(trimmedTasks).length
+    const changed = droppedAlerts > 0 || droppedKeys > 0 || droppedTasks > 0
+    if (changed && apply) {
+      const trimmedAt = new Date(nowMs).toISOString()
+      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({
+        version: 1,
+        keys: trimmedKeys,
+        tasks: trimmedTasks,
+        alerts: keptAlerts,
+        trimmedStart: true,
+        trimmedAt,
+      })}\n`, { mode: 0o600 })
+    }
+    return { changed, droppedAlerts, droppedKeys, droppedTasks }
+  }
+
+  const RETENTION_PRUNE_SCHEDULE_FILE = 'retention-prune-schedule.json'
+  const RETENTION_PRUNE_SCHEDULE_CONFIG_FILE = 'retention-prune-schedule-config.json'
+  const RETENTION_PRUNE_ALARM_STATE_FILE = 'retention-prune-alarm-state.json'
+  const TASK_ARCHIVE_RESIGN_STATE_FILE = 'task-archive-resign-state.json'
+  const RETENTION_SCHEDULE_MIN_ALARM_INTERVALS = 1
+  const RETENTION_SCHEDULE_MAX_ALARM_INTERVALS = 100
+  const RETENTION_SCHEDULE_MIN_INTERVAL_MS = 100
+  const RETENTION_SCHEDULE_MAX_INTERVAL_MS = 7 * 24 * 60 * 60_000
+  const RETENTION_SCHEDULE_MIN_ORPHAN_MS = 60_000
+  const RETENTION_SCHEDULE_MAX_ORPHAN_MS = 365 * 24 * 60 * 60_000
+
+  type RetentionStateName = 'chain' | 'exports' | 'osirisStallAlerts' | 'slaDeliveries' | 'skillSyncState' | 'tasks'
+  const RETENTION_STATE_NAMES: RetentionStateName[] = ['chain', 'exports', 'osirisStallAlerts', 'slaDeliveries', 'skillSyncState', 'tasks']
+  const RETENTION_STATE_LIMIT_FIELDS = ['maxEntries', 'maxFiles', 'maxBytes', 'maxAlerts', 'maxKeys', 'maxTasks', 'maxRuns', 'maxBackoffs', 'maxJobs', 'maxDeadLetters', 'maxRecords', 'maxHistory', 'maxAgeDays', 'archiveMaxBytes', 'archiveMaxFiles'] as const
+
+  interface RetentionScheduleWindow {
+    id: string
+    days: number[]
+    startMinute: number
+    endMinute: number
+    timezone?: string
+    intervalMs?: number
+    states?: RetentionStateName[]
+    label?: string
+    mode?: 'open' | 'closed'
+  }
+  interface RetentionScheduleMaintenanceWindow {
+    id: string
+    days: number[]
+    startMinute: number
+    endMinute: number
+    timezone?: string
+    reason?: string
+  }
+  interface RetentionScheduleQuietWindow {
+    id: string
+    channel: 'webhook' | 'paging' | '*'
+    routeKey?: string
+    days: number[]
+    startMinute: number
+    endMinute: number
+    timezone?: string
+  }
+  interface RetentionScheduleTemplateRule {
+    id: string
+    channel: 'webhook' | 'paging'
+    template: string
+    severity?: string[]
+    routeKeys?: string[]
+    minLevel?: number
+    maxLevel?: number
+  }
+  type RetentionStateLimits = Partial<Record<RetentionStateName, Partial<Record<typeof RETENTION_STATE_LIMIT_FIELDS[number], number>>>>
+
+  function retentionTimezoneValid(timezone: string): boolean {
+    if (!timezone || timezone.length > 80) return false
+    try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }).format(0); return true } catch { return false }
+  }
+  function retentionZonedParts(ms: number, timezone: string): { year: number; month: number; day: number; hour: number; minute: number; dayOfWeek: number } {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms))
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? '0')
+    const year = get('year'); const month = get('month'); const day = get('day')
+    const hour = get('hour') % 24; const minute = get('minute')
+    return { year, month, day, hour, minute, dayOfWeek: new Date(Date.UTC(year, month - 1, day)).getUTCDay() }
+  }
+  function retentionZonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timezone: string): number {
+    const target = Date.UTC(year, month - 1, day, hour, minute)
+    let guess = target
+    for (let i = 0; i < 4; i += 1) {
+      const p = retentionZonedParts(guess, timezone)
+      const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute)
+      const diff = target - asUtc
+      if (diff === 0) break
+      guess += diff
+    }
+    return guess
+  }
+  function retentionWindowAt(window: { id: string; days: number[]; startMinute: number; endMinute: number; timezone?: string }, nowMs: number): boolean {
+    const p = retentionZonedParts(nowMs, window.timezone ?? 'UTC')
+    const minute = p.hour * 60 + p.minute
+    return window.days.includes(p.dayOfWeek) && minute >= window.startMinute && minute < window.endMinute
+  }
+  function retentionWindowOccurrences(window: { days: number[]; startMinute: number; endMinute: number; timezone?: string }, nowMs: number, daysAhead: number): Array<{ start: number; end: number }> {
+    const tz = window.timezone ?? 'UTC'
+    const p = retentionZonedParts(nowMs, tz)
+    const base = Date.UTC(p.year, p.month - 1, p.day)
+    const occurrences: Array<{ start: number; end: number }> = []
+    for (let offset = -1; offset <= daysAhead; offset += 1) {
+      const civil = new Date(base + offset * 86_400_000)
+      const dow = civil.getUTCDay()
+      if (!window.days.includes(dow)) continue
+      const start = retentionZonedTimeToUtc(civil.getUTCFullYear(), civil.getUTCMonth() + 1, civil.getUTCDate(), Math.floor(window.startMinute / 60), window.startMinute % 60, tz)
+      const end = retentionZonedTimeToUtc(civil.getUTCFullYear(), civil.getUTCMonth() + 1, civil.getUTCDate(), Math.floor(window.endMinute / 60), window.endMinute % 60, tz)
+      occurrences.push({ start, end })
+    }
+    return occurrences
+  }
+  function normalizeRetentionQuietWindows(raw: unknown): { ok: true; windows: RetentionScheduleQuietWindow[] } | { ok: false; code: string } {
+    const code = 'INVALID_RETENTION_SCHEDULE_QUIET_WINDOWS'
+    if (raw === null) return { ok: true, windows: [] }
+    if (!Array.isArray(raw) || raw.length > 48) return { ok: false, code }
+    const windows: RetentionScheduleQuietWindow[] = []
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, code }
+      const value = item as Record<string, unknown>
+      const id = typeof value.id === 'string' && value.id.trim() ? value.id.trim() : `quiet-${windows.length + 1}`
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || seen.has(id)) return { ok: false, code }
+      seen.add(id)
+      const channelRaw = value.channel ?? '*'
+      if (channelRaw !== 'webhook' && channelRaw !== 'paging' && channelRaw !== '*') return { ok: false, code }
+      let routeKey: string | undefined
+      if (value.routeKey !== undefined && value.routeKey !== null && value.routeKey !== '') {
+        if (typeof value.routeKey !== 'string' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(value.routeKey)) return { ok: false, code }
+        routeKey = value.routeKey
+      }
+      let days: number[] = [0, 1, 2, 3, 4, 5, 6]
+      if (value.days !== undefined) {
+        if (!Array.isArray(value.days) || value.days.length === 0 || value.days.length > 7) return { ok: false, code }
+        const out: number[] = []
+        for (const day of value.days) {
+          if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) return { ok: false, code }
+          if (!out.includes(day)) out.push(day)
+        }
+        days = out.sort((a, b) => a - b)
+      }
+      const startMinute = value.startMinute
+      const endMinute = value.endMinute
+      if (typeof startMinute !== 'number' || !Number.isInteger(startMinute) || startMinute < 0 || startMinute > 1439 ||
+        typeof endMinute !== 'number' || !Number.isInteger(endMinute) || endMinute < 1 || endMinute > 1440 || startMinute >= endMinute) return { ok: false, code }
+      let timezone: string | undefined
+      if (value.timezone !== undefined && value.timezone !== null && value.timezone !== '') {
+        if (typeof value.timezone !== 'string' || !retentionTimezoneValid(value.timezone)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_TIMEZONE' }
+        timezone = value.timezone
+      }
+      windows.push({ id, channel: channelRaw, ...(routeKey ? { routeKey } : {}), days, startMinute, endMinute, ...(timezone ? { timezone } : {}) })
+    }
+    return { ok: true, windows }
+  }
+  function normalizeRetentionMaintenanceWindows(raw: unknown): { ok: true; windows: RetentionScheduleMaintenanceWindow[] } | { ok: false; code: string } {
+    const code = 'INVALID_RETENTION_SCHEDULE_MAINTENANCE_WINDOWS'
+    if (raw === null) return { ok: true, windows: [] }
+    if (!Array.isArray(raw) || raw.length > 48) return { ok: false, code }
+    const windows: RetentionScheduleMaintenanceWindow[] = []
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, code }
+      const value = item as Record<string, unknown>
+      const id = typeof value.id === 'string' && value.id.trim() ? value.id.trim() : `maintenance-${windows.length + 1}`
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || seen.has(id)) return { ok: false, code }
+      seen.add(id)
+      let days: number[] = [0, 1, 2, 3, 4, 5, 6]
+      if (value.days !== undefined) {
+        if (!Array.isArray(value.days) || value.days.length === 0 || value.days.length > 7) return { ok: false, code }
+        const out: number[] = []
+        for (const day of value.days) {
+          if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) return { ok: false, code }
+          if (!out.includes(day)) out.push(day)
+        }
+        days = out.sort((a, b) => a - b)
+      }
+      const startMinute = value.startMinute
+      const endMinute = value.endMinute
+      if (typeof startMinute !== 'number' || !Number.isInteger(startMinute) || startMinute < 0 || startMinute > 1439 ||
+        typeof endMinute !== 'number' || !Number.isInteger(endMinute) || endMinute < 1 || endMinute > 1440 || startMinute >= endMinute) return { ok: false, code }
+      let timezone: string | undefined
+      if (value.timezone !== undefined && value.timezone !== null && value.timezone !== '') {
+        if (typeof value.timezone !== 'string' || !retentionTimezoneValid(value.timezone)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_TIMEZONE' }
+        timezone = value.timezone
+      }
+      let reason: string | undefined
+      if (value.reason !== undefined && value.reason !== null && value.reason !== '') {
+        if (typeof value.reason !== 'string' || value.reason.length > 200 || /[\u0000-\u001f\u007f]/.test(value.reason)) return { ok: false, code }
+        reason = value.reason.trim() || undefined
+      }
+      windows.push({ id, days, startMinute, endMinute, ...(timezone ? { timezone } : {}), ...(reason ? { reason } : {}) })
+    }
+    return { ok: true, windows }
+  }
+  function normalizeRetentionLevel3Routes(raw: unknown): { ok: true; routes: string[] } | { ok: false; code: string } {
+    const code = 'INVALID_RETENTION_SCHEDULE_LEVEL3_ROUTES'
+    if (raw === null) return { ok: true, routes: [] }
+    if (!Array.isArray(raw) || raw.length > 24) return { ok: false, code }
+    const routes: string[] = []
+    for (const entry of raw) {
+      if (typeof entry !== 'string' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(entry.trim())) return { ok: false, code }
+      if (!routes.includes(entry.trim())) routes.push(entry.trim())
+    }
+    return { ok: true, routes }
+  }
+  function normalizeRetentionTemplateRules(raw: unknown): { ok: true; rules: RetentionScheduleTemplateRule[] } | { ok: false; code: string } {
+    const code = 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATE_RULES'
+    if (raw === null) return { ok: true, rules: [] }
+    if (!Array.isArray(raw) || raw.length > 48) return { ok: false, code }
+    const rules: RetentionScheduleTemplateRule[] = []
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, code }
+      const value = item as Record<string, unknown>
+      const id = typeof value.id === 'string' && value.id.trim() ? value.id.trim() : `rule-${rules.length + 1}`
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || seen.has(id)) return { ok: false, code }
+      seen.add(id)
+      if (value.channel !== 'webhook' && value.channel !== 'paging') return { ok: false, code }
+      if (typeof value.template !== 'string' || value.template.length > 4000) return { ok: false, code }
+      const list = (input: unknown): string[] | null => {
+        if (input === undefined || input === null || input === '') return null
+        const values = Array.isArray(input) ? input : [input]
+        const out: string[] = []
+        for (const entry of values) {
+          if (typeof entry !== 'string' || !/^[A-Za-z0-9_.:-]{1,80}$/.test(entry)) return null
+          if (!out.includes(entry)) out.push(entry)
+        }
+        return out.length > 0 ? out : null
+      }
+      const severityInput = value.severity ?? value.severities
+      const severity = list(severityInput)
+      if (severityInput !== undefined && severityInput !== null && severityInput !== '' && severity === null) return { ok: false, code }
+      const routeInput = value.routeKeys ?? value.routes ?? value.routeKey
+      const routeKeys = list(routeInput)
+      if (routeInput !== undefined && routeInput !== null && routeInput !== '' && routeKeys === null) return { ok: false, code }
+      let minLevel: number | undefined; let maxLevel: number | undefined
+      for (const key of ['minLevel', 'maxLevel'] as const) {
+        const v = value[key]
+        if (v === undefined) continue
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 3) return { ok: false, code }
+        if (key === 'minLevel') minLevel = v; else maxLevel = v
+      }
+      if (minLevel !== undefined && maxLevel !== undefined && minLevel > maxLevel) return { ok: false, code }
+      rules.push({ id, channel: value.channel, template: value.template, ...(severity ? { severity } : {}), ...(routeKeys ? { routeKeys } : {}), ...(minLevel !== undefined ? { minLevel } : {}), ...(maxLevel !== undefined ? { maxLevel } : {}) })
+    }
+    return { ok: true, rules }
+  }
+
+  function retentionCanonicalJson(value: unknown): string {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+    if (Array.isArray(value)) return `[${value.map((entry) => retentionCanonicalJson(entry)).join(',')}]`
+    const record = value as Record<string, unknown>
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${retentionCanonicalJson(record[key])}`).join(',')}}`
+  }
+
+  function normalizeRetentionScheduleWindows(raw: unknown, options: { checkConflicts?: boolean } = {}): { ok: true; windows: RetentionScheduleWindow[] } | { ok: false; code: string; error: string; conflicts?: Array<Record<string, unknown>> } {
+    if (!Array.isArray(raw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+    if (raw.length > 24) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+    const windows: RetentionScheduleWindow[] = []
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+      const value = item as Record<string, unknown>
+      const idRaw = typeof value.id === 'string' ? value.id.trim() : ''
+      const id = idRaw || `window-${windows.length + 1}`
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || seen.has(id)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+      seen.add(id)
+      let days: number[] = [0, 1, 2, 3, 4, 5, 6]
+      if (value.days !== undefined) {
+        if (!Array.isArray(value.days) || value.days.length === 0 || value.days.length > 7) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        const parsedDays: number[] = []
+        for (const day of value.days) {
+          if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+          if (!parsedDays.includes(day)) parsedDays.push(day)
+        }
+        days = parsedDays.sort((a, b) => a - b)
+      }
+      const startMinute = value.startMinute
+      const endMinute = value.endMinute
+      if (typeof startMinute !== 'number' || !Number.isInteger(startMinute) || startMinute < 0 || startMinute > 1439 ||
+        typeof endMinute !== 'number' || !Number.isInteger(endMinute) || endMinute < 1 || endMinute > 1440 || startMinute >= endMinute) {
+        return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+      }
+      let intervalMs: number | undefined
+      if (value.intervalMs !== undefined || value.intervalMinutes !== undefined) {
+        let candidate: number | null = null
+        if (value.intervalMs !== undefined) {
+          if (typeof value.intervalMs !== 'number' || !Number.isInteger(value.intervalMs)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+          candidate = value.intervalMs
+        } else if (typeof value.intervalMinutes === 'number' && Number.isFinite(value.intervalMinutes)) {
+          candidate = Math.round(value.intervalMinutes * 60_000)
+        }
+        if (candidate === null || candidate < RETENTION_SCHEDULE_MIN_INTERVAL_MS || candidate > RETENTION_SCHEDULE_MAX_INTERVAL_MS) {
+          return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        }
+        intervalMs = candidate
+      }
+      let states: RetentionStateName[] | undefined
+      if (value.states !== undefined) {
+        if (!Array.isArray(value.states) || value.states.length === 0) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        const parsedStates: RetentionStateName[] = []
+        for (const state of value.states) {
+          if (typeof state !== 'string' || !(RETENTION_STATE_NAMES as string[]).includes(state)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+          if (!parsedStates.includes(state as RetentionStateName)) parsedStates.push(state as RetentionStateName)
+        }
+        states = parsedStates
+      }
+      let timezone: string | undefined
+      if (value.timezone !== undefined && value.timezone !== null && value.timezone !== '') {
+        if (typeof value.timezone !== 'string' || !retentionTimezoneValid(value.timezone)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_TIMEZONE', error: 'INVALID_RETENTION_SCHEDULE_TIMEZONE' }
+        timezone = value.timezone
+      }
+      let label: string | undefined
+      if (value.label !== undefined || value.name !== undefined) {
+        const rawLabel = value.label ?? value.name
+        if (typeof rawLabel !== 'string' || rawLabel.length > 80 || /[\u0000-\u001f\u007f]/.test(rawLabel)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        if (rawLabel.trim()) label = rawLabel.trim()
+      }
+      let mode: 'open' | 'closed' | undefined
+      if (value.mode !== undefined) {
+        if (value.mode !== 'open' && value.mode !== 'closed') return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        mode = value.mode
+      }
+      if (value.open !== undefined) {
+        if (typeof value.open !== 'boolean') return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        mode = value.open ? 'open' : 'closed'
+      }
+      windows.push({ id, days, startMinute, endMinute, ...(timezone ? { timezone } : {}), ...(intervalMs !== undefined ? { intervalMs } : {}), ...(states ? { states } : {}), ...(label ? { label } : {}), ...(mode ? { mode } : {}) })
+    }
+    windows.sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute || a.id.localeCompare(b.id))
+    const conflicts: Array<Record<string, unknown>> = []
+    if (options.checkConflicts !== false) {
+      const nowMs = Date.now()
+      for (let i = 0; i < windows.length; i += 1) {
+        for (let j = i + 1; j < windows.length; j += 1) {
+          const a = windows[i]!; const b = windows[j]!
+          if ((a.timezone ?? 'UTC') === (b.timezone ?? 'UTC')) {
+            const sharedDays = a.days.filter((day) => b.days.includes(day))
+            if (sharedDays.length === 0) continue
+            const overlapStart = Math.max(a.startMinute, b.startMinute)
+            const overlapEnd = Math.min(a.endMinute, b.endMinute)
+            if (overlapStart < overlapEnd) conflicts.push({ a: a.id, b: b.id, days: sharedDays, overlapStart, overlapEnd })
+          } else {
+            const occA = retentionWindowOccurrences(a, nowMs, 7)
+            const occB = retentionWindowOccurrences(b, nowMs, 7)
+            const overlap = occA.find((x) => occB.some((y) => Math.max(x.start, y.start) < Math.min(x.end, y.end)))
+            if (overlap) conflicts.push({ a: a.id, b: b.id, overlapStart: overlap.start, overlapEnd: overlap.end, timezoneA: a.timezone ?? 'UTC', timezoneB: b.timezone ?? 'UTC' })
+          }
+        }
+      }
+    }
+    if (conflicts.length > 0) return { ok: false, code: 'RETENTION_SCHEDULE_WINDOW_CONFLICT', error: 'RETENTION_SCHEDULE_WINDOW_CONFLICT', conflicts }
+    return { ok: true, windows }
+  }
+
+  function normalizeRetentionStateLimits(raw: unknown): { ok: true; stateLimits: RetentionStateLimits } | { ok: false; code: string; error: string } {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+    const out: RetentionStateLimits = {}
+    for (const [state, limitsRaw] of Object.entries(raw as Record<string, unknown>)) {
+      if (!(RETENTION_STATE_NAMES as string[]).includes(state)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+      if (!limitsRaw || typeof limitsRaw !== 'object' || Array.isArray(limitsRaw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+      const limits: Partial<Record<typeof RETENTION_STATE_LIMIT_FIELDS[number], number>> = {}
+      for (const [field, value] of Object.entries(limitsRaw as Record<string, unknown>)) {
+        if (!(RETENTION_STATE_LIMIT_FIELDS as readonly string[]).includes(field)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+        if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || (field !== 'maxAgeDays' && !Number.isInteger(value))) {
+          return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+        }
+        if (field === 'maxAgeDays' && value > 3650) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+        limits[field as typeof RETENTION_STATE_LIMIT_FIELDS[number]] = field === 'maxAgeDays' ? Math.round(value * 100) / 100 : Math.trunc(value)
+      }
+      out[state as RetentionStateName] = limits
+    }
+    return { ok: true, stateLimits: out }
+  }
+
+  function retentionExceptionWindowAt(config: RetentionScheduleConfig, nowMs: number): RetentionScheduleWindow | null {
+    return config.exceptionWindows.find((window) => retentionWindowAt(window, nowMs)) ?? null
+  }
+  function retentionCurrentWindow(config: RetentionScheduleConfig, nowMs: number): RetentionScheduleWindow | null {
+    const exception = retentionExceptionWindowAt(config, nowMs)
+    if (exception) return exception.mode === 'open' ? exception : null
+    if (config.windows.length === 0) return null
+    const matching = config.windows.filter((window) => retentionWindowAt(window, nowMs))
+    if (matching.length === 0) return null
+    return [...matching].sort((a, b) => (a.intervalMs ?? config.intervalMs) - (b.intervalMs ?? config.intervalMs))[0] ?? null
+  }
+
+  function retentionScheduleWindowAllows(config: RetentionScheduleConfig, nowMs: number): boolean {
+    const exception = retentionExceptionWindowAt(config, nowMs)
+    if (exception) return exception.mode === 'open'
+    if (config.windows.length === 0) return true
+    return retentionCurrentWindow(config, nowMs) !== null
+  }
+
+  function nextRetentionWindowStart(config: RetentionScheduleConfig, nowMs: number): string | null {
+    if (config.windows.length === 0 && config.exceptionWindows.length === 0) return null
+    let best: number | null = null
+    for (const window of config.windows) {
+      for (const occurrence of retentionWindowOccurrences(window, nowMs, 9)) {
+        if (occurrence.start > nowMs && (best === null || occurrence.start < best)) best = occurrence.start
+      }
+    }
+    return best === null ? null : new Date(best).toISOString()
+  }
+  function retentionMaintenanceWindowAt(config: RetentionScheduleConfig, nowMs: number): RetentionScheduleMaintenanceWindow | null {
+    return config.alarmMaintenanceWindows.find((window) => retentionWindowAt(window, nowMs)) ?? null
+  }
+  function retentionEscalationWindowAllows(config: RetentionScheduleConfig, nowMs: number): boolean {
+    if (config.alarmEscalationWindows.length === 0) return true
+    return config.alarmEscalationWindows.some((window) => retentionWindowAt(window, nowMs))
+  }
+  function retentionChannelQuiet(config: RetentionScheduleConfig, channel: 'webhook' | 'paging', routeKey: string, nowMs: number): RetentionScheduleQuietWindow | null {
+    return config.alarmQuietWindows.find((window) => (window.channel === '*' || window.channel === channel) && (!window.routeKey || window.routeKey === routeKey) && retentionWindowAt(window, nowMs)) ?? null
+  }
+  function retentionTemplateFor(config: RetentionScheduleConfig, channel: 'webhook' | 'paging', routeKey: string, alarm: Record<string, unknown>, level: number): string {
+    const severity = typeof alarm.severity === 'string' ? alarm.severity : 'warn'
+    const rule = config.alarmTemplateRules.find((entry) => entry.channel === channel && (!entry.severity || entry.severity.includes(severity)) && (!entry.routeKeys || entry.routeKeys.includes(routeKey)) && (entry.minLevel === undefined || level >= entry.minLevel) && (entry.maxLevel === undefined || level <= entry.maxLevel))
+    return rule?.template || config.alarmChannelTemplates[channel] || ''
+  }
+  function retentionMergeStateLimits(current: RetentionStateLimits, patch: unknown, mode: unknown): { ok: true; stateLimits: RetentionStateLimits } | { ok: false; code: string } {
+    const merge = mode === true || mode === 'merge' || mode === 'patch' || mode === 'delta'
+    if (!merge) return normalizeRetentionStateLimits(patch)
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+    const merged: Record<string, Record<string, unknown>> = {}
+    for (const [state, limits] of Object.entries(current)) merged[state] = { ...limits }
+    for (const [state, limitsRaw] of Object.entries(patch as Record<string, unknown>)) {
+      if (!(RETENTION_STATE_NAMES as string[]).includes(state) || !limitsRaw || typeof limitsRaw !== 'object' || Array.isArray(limitsRaw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+      const target = merged[state] ?? {}
+      for (const [field, value] of Object.entries(limitsRaw as Record<string, unknown>)) {
+        if (!(RETENTION_STATE_LIMIT_FIELDS as readonly string[]).includes(field)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+        if (value === null) delete target[field]
+        else target[field] = value
+      }
+      if (Object.keys(target).length === 0) delete merged[state]; else merged[state] = target
+    }
+    return normalizeRetentionStateLimits(merged)
+  }
+
+  function retentionScheduleConfigSnapshot(config: RetentionScheduleConfig): Record<string, unknown> {
+    return {
+      enabled: config.enabled,
+      dryRun: config.dryRun,
+      intervalMs: config.intervalMs,
+      orphanMaxAgeMs: config.orphanMaxAgeMs,
+      alarmAfterIntervals: config.alarmAfterIntervals,
+      alarmEscalationIntervals: config.alarmEscalationIntervals,
+      alarmLevel3Intervals: config.alarmLevel3Intervals,
+      alarmLevel3ThresholdMs: config.intervalMs * (config.alarmAfterIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals),
+      alarmChannelTemplates: { ...config.alarmChannelTemplates },
+      alarmEscalationWindows: config.alarmEscalationWindows.map((window) => ({ ...window, days: [...window.days] })),
+      alarmQuietWindows: config.alarmQuietWindows.map((window) => ({ ...window, days: [...window.days] })),
+      alarmTemplateRules: config.alarmTemplateRules.map((rule) => ({ ...rule, ...(rule.severity ? { severity: [...rule.severity] } : {}), ...(rule.routeKeys ? { routeKeys: [...rule.routeKeys] } : {}) })),
+      windows: config.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })),
+      exceptionWindows: config.exceptionWindows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })),
+      scheduleDualApproval: config.scheduleDualApproval,
+      alarmMaintenanceWindows: config.alarmMaintenanceWindows.map((window) => ({ ...window, days: [...window.days] })),
+      alarmLevel3ExtraRoutes: [...config.alarmLevel3ExtraRoutes],
+      stateLimits: config.stateLimits,
+    }
+  }
+
+  function retentionScheduleDiff(before: RetentionScheduleConfig, after: RetentionScheduleConfig, changed: string[]): Array<Record<string, unknown>> {
+    const beforeSnap = retentionScheduleConfigSnapshot(before)
+    const afterSnap = retentionScheduleConfigSnapshot(after)
+    return changed.map((field) => ({ field, before: beforeSnap[field] ?? null, after: afterSnap[field] ?? null }))
+  }
+
+  function retentionSchedulePreviewHash(before: RetentionScheduleConfig, after: RetentionScheduleConfig): string {
+    return createHash('sha256').update(retentionCanonicalJson({ current: retentionScheduleConfigSnapshot(before), next: retentionScheduleConfigSnapshot(after) })).digest('hex')
+  }
+
+  function validateRetentionSchedulePatch(current: RetentionScheduleConfig, body: Record<string, unknown>): { ok: true; next: RetentionScheduleConfig; changed: string[] } | { ok: false; code: string; error: string; conflicts?: Array<Record<string, unknown>> } {
+    const next: RetentionScheduleConfig = { ...current, alarmChannelTemplates: { ...current.alarmChannelTemplates }, alarmEscalationWindows: current.alarmEscalationWindows.map((window) => ({ ...window, days: [...window.days] })), alarmQuietWindows: current.alarmQuietWindows.map((window) => ({ ...window, days: [...window.days] })), alarmMaintenanceWindows: current.alarmMaintenanceWindows.map((window) => ({ ...window, days: [...window.days] })), alarmLevel3ExtraRoutes: [...current.alarmLevel3ExtraRoutes], alarmTemplateRules: current.alarmTemplateRules.map((rule) => ({ ...rule })), windows: current.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })), exceptionWindows: current.exceptionWindows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })), stateLimits: current.stateLimits }
+    const fail = (code: string, conflicts?: Array<Record<string, unknown>>) => ({ ok: false as const, code, error: code, ...(conflicts ? { conflicts } : {}) })
+    if (body.enabled !== undefined) {
+      if (typeof body.enabled !== 'boolean') return fail('INVALID_RETENTION_SCHEDULE_ENABLED')
+      next.enabled = body.enabled
+    }
+    if (body.dryRun !== undefined) {
+      if (typeof body.dryRun !== 'boolean') return fail('INVALID_RETENTION_SCHEDULE_DRY_RUN')
+      next.dryRun = body.dryRun
+    }
+    if (body.intervalMs !== undefined || body.intervalMinutes !== undefined) {
+      let intervalMs: number | null = null
+      if (body.intervalMs !== undefined) {
+        if (typeof body.intervalMs !== 'number' || !Number.isFinite(body.intervalMs) || !Number.isInteger(body.intervalMs)) return fail('INVALID_RETENTION_SCHEDULE_INTERVAL')
+        intervalMs = body.intervalMs
+      } else if (typeof body.intervalMinutes === 'number' && Number.isFinite(body.intervalMinutes)) intervalMs = Math.round(body.intervalMinutes * 60_000)
+      if (intervalMs === null || intervalMs < RETENTION_SCHEDULE_MIN_INTERVAL_MS || intervalMs > RETENTION_SCHEDULE_MAX_INTERVAL_MS) return fail('INVALID_RETENTION_SCHEDULE_INTERVAL')
+      next.intervalMs = intervalMs
+    }
+    if (body.orphanMaxAgeMs !== undefined || body.orphanMaxAgeHours !== undefined) {
+      let orphanMs: number | null = null
+      if (body.orphanMaxAgeMs !== undefined) {
+        if (typeof body.orphanMaxAgeMs !== 'number' || !Number.isFinite(body.orphanMaxAgeMs) || !Number.isInteger(body.orphanMaxAgeMs)) return fail('INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE')
+        orphanMs = body.orphanMaxAgeMs
+      } else if (typeof body.orphanMaxAgeHours === 'number' && Number.isFinite(body.orphanMaxAgeHours)) orphanMs = Math.round(body.orphanMaxAgeHours * 3_600_000)
+      if (orphanMs === null || orphanMs < RETENTION_SCHEDULE_MIN_ORPHAN_MS || orphanMs > RETENTION_SCHEDULE_MAX_ORPHAN_MS) return fail('INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE')
+      next.orphanMaxAgeMs = orphanMs
+    }
+    const rawAlarmIntervals = body.alarmAfterIntervals ?? body.alertAfterIntervals ?? body.missedIntervalsThreshold ?? body.alarmIntervals ?? body.staleAfterIntervals
+    if (rawAlarmIntervals !== undefined) {
+      if (typeof rawAlarmIntervals !== 'number' || !Number.isFinite(rawAlarmIntervals) || !Number.isInteger(rawAlarmIntervals) ||
+        rawAlarmIntervals < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawAlarmIntervals > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) return fail('INVALID_RETENTION_SCHEDULE_ALARM_INTERVALS')
+      next.alarmAfterIntervals = rawAlarmIntervals
+    }
+    const rawEscalation = body.alarmEscalationIntervals ?? body.escalationIntervals ?? body.escalationAfterIntervals
+    if (rawEscalation !== undefined) {
+      if (typeof rawEscalation !== 'number' || !Number.isFinite(rawEscalation) || !Number.isInteger(rawEscalation) ||
+        rawEscalation < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawEscalation > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) return fail('INVALID_RETENTION_SCHEDULE_ESCALATION_INTERVALS')
+      next.alarmEscalationIntervals = rawEscalation
+    }
+    const rawLevel3 = body.alarmLevel3Intervals ?? body.alarmThirdLevelIntervals ?? body.level3EscalationIntervals ?? body.alarmLevel3AfterIntervals
+    if (rawLevel3 !== undefined) {
+      if (typeof rawLevel3 !== 'number' || !Number.isFinite(rawLevel3) || !Number.isInteger(rawLevel3) ||
+        rawLevel3 < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawLevel3 > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) return fail('INVALID_RETENTION_SCHEDULE_LEVEL3_INTERVALS')
+      next.alarmLevel3Intervals = rawLevel3
+    }
+    if (body.alarmEscalationWindows !== undefined) {
+      const normalized = normalizeRetentionScheduleWindows(body.alarmEscalationWindows ?? [], { checkConflicts: false })
+      if (!normalized.ok) return fail(normalized.code === 'INVALID_RETENTION_SCHEDULE_WINDOWS' ? 'INVALID_RETENTION_SCHEDULE_ESCALATION_WINDOWS' : normalized.code, normalized.conflicts)
+      next.alarmEscalationWindows = normalized.windows
+    }
+    if (body.alarmQuietWindows !== undefined) {
+      const normalized = normalizeRetentionQuietWindows(body.alarmQuietWindows)
+      if (!normalized.ok) return fail(normalized.code)
+      next.alarmQuietWindows = normalized.windows
+    }
+    if (body.alarmTemplateRules !== undefined || body.alarmTemplateConditions !== undefined) {
+      const normalized = normalizeRetentionTemplateRules(body.alarmTemplateRules ?? body.alarmTemplateConditions)
+      if (!normalized.ok) return fail(normalized.code)
+      next.alarmTemplateRules = normalized.rules
+    }
+    if (body.alarmChannelTemplates !== undefined) {
+      if (!body.alarmChannelTemplates || typeof body.alarmChannelTemplates !== 'object' || Array.isArray(body.alarmChannelTemplates)) return fail('INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES')
+      const record = body.alarmChannelTemplates as Record<string, unknown>
+      if (Object.keys(record).some((key) => key !== 'webhook' && key !== 'paging') || Object.values(record).some((value) => value !== undefined && (typeof value !== 'string' || value.length > 4000))) return fail('INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES')
+      next.alarmChannelTemplates = {
+        webhook: typeof record.webhook === 'string' ? record.webhook : next.alarmChannelTemplates.webhook,
+        paging: typeof record.paging === 'string' ? record.paging : next.alarmChannelTemplates.paging,
+      }
+    }
+    if (body.windows !== undefined) {
+      const normalized = normalizeRetentionScheduleWindows(body.windows)
+      if (!normalized.ok) return fail(normalized.code, normalized.conflicts)
+      next.windows = normalized.windows
+    }
+    if (body.stateLimits !== undefined) {
+      const mergeMode = body.stateLimitsMerge ?? body.mergeStateLimits ?? body.stateLimitsMode
+      if (mergeMode !== undefined && mergeMode !== false && mergeMode !== true && mergeMode !== 'replace' && mergeMode !== 'merge' && mergeMode !== 'patch' && mergeMode !== 'delta') return fail('INVALID_RETENTION_SCHEDULE_STATE_LIMITS_MERGE')
+      const normalized = retentionMergeStateLimits(next.stateLimits, body.stateLimits, mergeMode)
+      if (!normalized.ok) return fail(normalized.code)
+      next.stateLimits = normalized.stateLimits
+    }
+    if (body.exceptionWindows !== undefined || body.holidayWindows !== undefined) {
+      const normalized = normalizeRetentionScheduleWindows(body.exceptionWindows ?? body.holidayWindows, { checkConflicts: false })
+      if (!normalized.ok) return fail(normalized.code === 'INVALID_RETENTION_SCHEDULE_WINDOWS' ? 'INVALID_RETENTION_SCHEDULE_EXCEPTION_WINDOWS' : normalized.code, normalized.conflicts)
+      next.exceptionWindows = normalized.windows
+    }
+    if (body.scheduleDualApproval !== undefined || body.dualApproval !== undefined || body.requireDualApproval !== undefined || body.dualApprovalRequired !== undefined) {
+      const rawDual = body.scheduleDualApproval ?? body.dualApproval ?? body.requireDualApproval ?? body.dualApprovalRequired
+      if (typeof rawDual !== 'boolean') return fail('INVALID_RETENTION_SCHEDULE_DUAL_APPROVAL')
+      next.scheduleDualApproval = rawDual
+    }
+    if (body.alarmMaintenanceWindows !== undefined) {
+      const normalized = normalizeRetentionMaintenanceWindows(body.alarmMaintenanceWindows)
+      if (!normalized.ok) return fail(normalized.code)
+      next.alarmMaintenanceWindows = normalized.windows
+    }
+    if (body.alarmLevel3ExtraRoutes !== undefined || body.alarmLevel3Routes !== undefined) {
+      const normalized = normalizeRetentionLevel3Routes(body.alarmLevel3ExtraRoutes ?? body.alarmLevel3Routes)
+      if (!normalized.ok) return fail(normalized.code)
+      next.alarmLevel3ExtraRoutes = normalized.routes
+    }
+    if (body.comment !== undefined && (typeof body.comment !== 'string' || body.comment.length > 500 || /[\u0000-\u001f\u007f]/.test(body.comment))) return fail('INVALID_RETENTION_SCHEDULE_COMMENT')
+    const changed: string[] = []
+    const beforeSnap = retentionScheduleConfigSnapshot(current)
+    const afterSnap = retentionScheduleConfigSnapshot(next)
+    for (const field of Object.keys(afterSnap)) {
+      if (retentionCanonicalJson(beforeSnap[field] ?? null) !== retentionCanonicalJson(afterSnap[field] ?? null)) changed.push(field)
+    }
+    return { ok: true, next, changed }
+  }
+
+  interface RetentionScheduleConfig {
+    enabled: boolean
+    intervalMs: number
+    orphanMaxAgeMs: number
+    dryRun: boolean
+    alarmAfterIntervals: number
+    alarmEscalationIntervals: number
+    alarmLevel3Intervals: number
+    alarmChannelTemplates: { webhook: string; paging: string }
+    alarmEscalationWindows: RetentionScheduleWindow[]
+    alarmQuietWindows: RetentionScheduleQuietWindow[]
+    alarmTemplateRules: RetentionScheduleTemplateRule[]
+    alarmMaintenanceWindows: RetentionScheduleMaintenanceWindow[]
+    alarmLevel3ExtraRoutes: string[]
+    windows: RetentionScheduleWindow[]
+    exceptionWindows: RetentionScheduleWindow[]
+    scheduleDualApproval: boolean
+    stateLimits: RetentionStateLimits
+    updatedAt: string | null
+    updatedBy: string | null
+  }
+
+  function defaultRetentionScheduleConfig(): RetentionScheduleConfig {
+    return {
+      enabled: stores.config.retentionPruneScheduleEnabled,
+      intervalMs: Math.min(RETENTION_SCHEDULE_MAX_INTERVAL_MS, Math.max(RETENTION_SCHEDULE_MIN_INTERVAL_MS, stores.config.retentionPruneIntervalMs)),
+      orphanMaxAgeMs: Math.min(RETENTION_SCHEDULE_MAX_ORPHAN_MS, Math.max(0, stores.config.retentionPruneOrphanMaxAgeMs)),
+      dryRun: stores.config.retentionPruneDryRun,
+      alarmAfterIntervals: 2,
+      alarmEscalationIntervals: 2,
+      alarmLevel3Intervals: 0,
+      alarmChannelTemplates: { webhook: '', paging: '' },
+      alarmEscalationWindows: [],
+      alarmQuietWindows: [],
+      alarmTemplateRules: [],
+      alarmMaintenanceWindows: [],
+      alarmLevel3ExtraRoutes: [],
+      windows: [],
+      exceptionWindows: [],
+      scheduleDualApproval: false,
+      stateLimits: {},
+      updatedAt: null,
+      updatedBy: null,
+    }
+  }
+
+  function getRetentionScheduleConfig(): RetentionScheduleConfig {
+    if (retentionScheduleRuntime) return retentionScheduleRuntime
+    const defaults = defaultRetentionScheduleConfig()
+    try {
+      const raw = readFileSync(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), 'utf8')
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      const enabled = typeof parsed.enabled === 'boolean' ? parsed.enabled : defaults.enabled
+      const intervalMs = typeof parsed.intervalMs === 'number' && Number.isFinite(parsed.intervalMs) &&
+        parsed.intervalMs >= RETENTION_SCHEDULE_MIN_INTERVAL_MS && parsed.intervalMs <= RETENTION_SCHEDULE_MAX_INTERVAL_MS
+        ? Math.trunc(parsed.intervalMs) : defaults.intervalMs
+      const orphanMaxAgeMs = typeof parsed.orphanMaxAgeMs === 'number' && Number.isFinite(parsed.orphanMaxAgeMs) &&
+        parsed.orphanMaxAgeMs >= RETENTION_SCHEDULE_MIN_ORPHAN_MS && parsed.orphanMaxAgeMs <= RETENTION_SCHEDULE_MAX_ORPHAN_MS
+        ? Math.trunc(parsed.orphanMaxAgeMs) : defaults.orphanMaxAgeMs
+      const dryRun = typeof parsed.dryRun === 'boolean' ? parsed.dryRun : defaults.dryRun
+      const rawAlarmIntervals = parsed.alarmAfterIntervals ?? parsed.alertAfterIntervals ?? parsed.missedIntervalsThreshold ?? parsed.alarmIntervals ?? parsed.staleAfterIntervals
+      const alarmAfterIntervals = typeof rawAlarmIntervals === 'number' && Number.isInteger(rawAlarmIntervals) &&
+        rawAlarmIntervals >= RETENTION_SCHEDULE_MIN_ALARM_INTERVALS && rawAlarmIntervals <= RETENTION_SCHEDULE_MAX_ALARM_INTERVALS
+        ? rawAlarmIntervals : defaults.alarmAfterIntervals
+      const rawEscalation = parsed.alarmEscalationIntervals ?? parsed.escalationIntervals ?? parsed.escalationAfterIntervals
+      const alarmEscalationIntervals = typeof rawEscalation === 'number' && Number.isInteger(rawEscalation) &&
+        rawEscalation >= RETENTION_SCHEDULE_MIN_ALARM_INTERVALS && rawEscalation <= RETENTION_SCHEDULE_MAX_ALARM_INTERVALS
+        ? rawEscalation : defaults.alarmEscalationIntervals
+      const rawLevel3 = parsed.alarmLevel3Intervals ?? parsed.alarmThirdLevelIntervals ?? parsed.level3EscalationIntervals ?? parsed.alarmLevel3AfterIntervals
+      const alarmLevel3Intervals = typeof rawLevel3 === 'number' && Number.isInteger(rawLevel3) &&
+        rawLevel3 >= RETENTION_SCHEDULE_MIN_ALARM_INTERVALS && rawLevel3 <= RETENTION_SCHEDULE_MAX_ALARM_INTERVALS
+        ? rawLevel3 : defaults.alarmLevel3Intervals
+      const rawEscalationWindows = parsed.alarmEscalationWindows !== undefined ? normalizeRetentionScheduleWindows(parsed.alarmEscalationWindows, { checkConflicts: false }) : null
+      const rawQuietWindows = parsed.alarmQuietWindows !== undefined ? normalizeRetentionQuietWindows(parsed.alarmQuietWindows) : null
+      const rawTemplateRules = parsed.alarmTemplateRules !== undefined || parsed.alarmTemplateConditions !== undefined ? normalizeRetentionTemplateRules(parsed.alarmTemplateRules ?? parsed.alarmTemplateConditions) : null
+      const rawMaintenance = parsed.alarmMaintenanceWindows !== undefined ? normalizeRetentionMaintenanceWindows(parsed.alarmMaintenanceWindows) : null
+      const rawLevel3Routes = parsed.alarmLevel3ExtraRoutes !== undefined || parsed.alarmLevel3Routes !== undefined ? normalizeRetentionLevel3Routes(parsed.alarmLevel3ExtraRoutes ?? parsed.alarmLevel3Routes) : null
+      const rawException = parsed.exceptionWindows !== undefined || parsed.holidayWindows !== undefined ? normalizeRetentionScheduleWindows(parsed.exceptionWindows ?? parsed.holidayWindows, { checkConflicts: false }) : null
+      const rawDual = parsed.scheduleDualApproval ?? parsed.dualApproval ?? parsed.requireDualApproval ?? parsed.dualApprovalRequired
+      const rawTemplates = parsed.alarmChannelTemplates && typeof parsed.alarmChannelTemplates === 'object' && !Array.isArray(parsed.alarmChannelTemplates)
+        ? parsed.alarmChannelTemplates as Record<string, unknown> : null
+      const templateValue = (kind: 'webhook' | 'paging'): string => {
+        const value = rawTemplates?.[kind]
+        return typeof value === 'string' && value.length <= 4000 ? value : ''
+      }
+      const parsedWindows = parsed.windows !== undefined ? normalizeRetentionScheduleWindows(parsed.windows) : null
+      const parsedLimits = parsed.stateLimits !== undefined ? normalizeRetentionStateLimits(parsed.stateLimits) : null
+      retentionScheduleRuntime = {
+        enabled,
+        intervalMs,
+        orphanMaxAgeMs,
+        dryRun,
+        alarmAfterIntervals,
+        alarmEscalationIntervals,
+        alarmLevel3Intervals,
+        alarmChannelTemplates: { webhook: templateValue('webhook'), paging: templateValue('paging') },
+        alarmEscalationWindows: rawEscalationWindows && rawEscalationWindows.ok ? rawEscalationWindows.windows : defaults.alarmEscalationWindows,
+        alarmQuietWindows: rawQuietWindows && rawQuietWindows.ok ? rawQuietWindows.windows : defaults.alarmQuietWindows,
+        alarmTemplateRules: rawTemplateRules && rawTemplateRules.ok ? rawTemplateRules.rules : defaults.alarmTemplateRules,
+        alarmMaintenanceWindows: rawMaintenance && rawMaintenance.ok ? rawMaintenance.windows : defaults.alarmMaintenanceWindows,
+        alarmLevel3ExtraRoutes: rawLevel3Routes && rawLevel3Routes.ok ? rawLevel3Routes.routes : defaults.alarmLevel3ExtraRoutes,
+        windows: parsedWindows && parsedWindows.ok ? parsedWindows.windows : defaults.windows,
+        exceptionWindows: rawException && rawException.ok ? rawException.windows : defaults.exceptionWindows,
+        scheduleDualApproval: typeof rawDual === 'boolean' ? rawDual : defaults.scheduleDualApproval,
+        stateLimits: parsedLimits && parsedLimits.ok ? parsedLimits.stateLimits : defaults.stateLimits,
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+        updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : null,
+      }
+    } catch {
+      retentionScheduleRuntime = defaults
+    }
+    return retentionScheduleRuntime
+  }
+
+  function retentionScheduleConfigView(config: RetentionScheduleConfig): Record<string, unknown> {
+    return {
+      enabled: config.enabled,
+      intervalMs: config.intervalMs,
+      intervalMinutes: Math.round((config.intervalMs / 60_000) * 100) / 100,
+      orphanMaxAgeMs: config.orphanMaxAgeMs,
+      orphanMaxAgeHours: Math.round((config.orphanMaxAgeMs / 3_600_000) * 100) / 100,
+      dryRun: config.dryRun,
+      alarmAfterIntervals: config.alarmAfterIntervals,
+      alertAfterIntervals: config.alarmAfterIntervals,
+      missedIntervalsThreshold: config.alarmAfterIntervals,
+      alarmThresholdMs: config.intervalMs * config.alarmAfterIntervals,
+      alarmEscalationIntervals: config.alarmEscalationIntervals,
+      escalationIntervals: config.alarmEscalationIntervals,
+      escalationAfterIntervals: config.alarmEscalationIntervals,
+      alarmEscalationThresholdMs: config.intervalMs * config.alarmEscalationIntervals,
+      alarmLevel3Intervals: config.alarmLevel3Intervals,
+      alarmLevel3ThresholdIntervals: config.alarmAfterIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals,
+      alarmLevel3ThresholdMs: config.intervalMs * (config.alarmAfterIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals),
+      alarmChannelTemplates: { webhook: config.alarmChannelTemplates.webhook, paging: config.alarmChannelTemplates.paging },
+      alarmEscalationWindows: config.alarmEscalationWindows,
+      alarmQuietWindows: config.alarmQuietWindows,
+      alarmTemplateRules: config.alarmTemplateRules,
+      escalationWindowActive: retentionEscalationWindowAllows(config, Date.now()),
+      alarmMaintenanceWindows: config.alarmMaintenanceWindows,
+      alarmMaintenanceActive: retentionMaintenanceWindowAt(config, Date.now()) !== null,
+      alarmLevel3ExtraRoutes: config.alarmLevel3ExtraRoutes,
+      windows: config.windows,
+      exceptionWindows: config.exceptionWindows,
+      activeExceptionWindow: retentionExceptionWindowAt(config, Date.now()),
+      scheduleDualApproval: config.scheduleDualApproval,
+      dualApprovalRequired: config.scheduleDualApproval,
+      stateLimits: config.stateLimits,
+      windowActive: retentionScheduleWindowAllows(config, Date.now()),
+      currentWindow: retentionCurrentWindow(config, Date.now()),
+      nextWindowAt: nextRetentionWindowStart(config, Date.now()),
+      updatedAt: config.updatedAt,
+      updatedBy: config.updatedBy,
+    }
+  }
+
+  async function readRetentionPruneScheduleState(): Promise<Record<string, unknown>> {
+    try {
+      const raw = await readTextFile(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_FILE))
+      if (!raw) return {}
+      const parsed = JSON.parse(raw) as unknown
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+    } catch {
+      return {}
+    }
+  }
+
+  function buildRetentionScheduleAlarm(
+    persisted: Record<string, unknown>,
+    config: RetentionScheduleConfig,
+    nowMs: number,
+  ): Record<string, unknown> {
+    const lastRunAt = typeof persisted.lastRunAt === 'string' ? persisted.lastRunAt : null
+    const lastStatus = typeof persisted.lastStatus === 'string' ? persisted.lastStatus : 'never'
+    const lastEventId = typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null
+    const reasons: string[] = []
+    const codes: string[] = []
+    let missedIntervals = 0
+    const referenceRaw = lastRunAt ?? (typeof persisted.startedAt === 'string' ? persisted.startedAt : null) ??
+      (retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : null)
+    const referenceMs = referenceRaw ? Date.parse(referenceRaw) : Number.NaN
+    const thresholdIntervals = config.alarmAfterIntervals
+    const thresholdMs = config.intervalMs * thresholdIntervals
+    if (config.enabled) {
+      if (lastStatus === 'error') {
+        reasons.push('last_run_error')
+        codes.push('RETENTION_SCHEDULE_ALARM_ERROR')
+      }
+      if (Number.isFinite(referenceMs) && nowMs - referenceMs > thresholdMs) {
+        reasons.push('missed_intervals')
+        if (thresholdIntervals === 2) reasons.push('missed_two_intervals')
+        codes.push('RETENTION_SCHEDULE_ALARM_STALE')
+        missedIntervals = Math.floor((nowMs - referenceMs) / Math.max(1, config.intervalMs))
+      }
+    }
+    return {
+      active: reasons.length > 0,
+      severity: reasons.includes('last_run_error') ? 'critical' : reasons.length > 0 ? 'warn' : 'ok',
+      reasons,
+      codes,
+      missedIntervals,
+      thresholdMs,
+      thresholdIntervals,
+      alertAfterIntervals: thresholdIntervals,
+      escalationIntervals: config.alarmEscalationIntervals,
+      escalationThresholdIntervals: thresholdIntervals + config.alarmEscalationIntervals,
+      escalationThresholdMs: config.intervalMs * (thresholdIntervals + config.alarmEscalationIntervals),
+      escalationAfterMs: config.intervalMs * config.alarmEscalationIntervals,
+      level2Intervals: thresholdIntervals + config.alarmEscalationIntervals,
+      level3Intervals: config.alarmLevel3Intervals,
+      level3ThresholdIntervals: thresholdIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals,
+      level3ThresholdMs: config.intervalMs * (thresholdIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals),
+      escalationWindowActive: retentionEscalationWindowAllows(config, nowMs),
+      lastRunAt,
+      lastStatus,
+      lastError: typeof persisted.lastError === 'string' ? persisted.lastError : null,
+      lastAuditEventId: lastEventId,
+      auditLink: lastEventId ? `/api/observability/retention/audit?eventId=${encodeURIComponent(lastEventId)}` : null,
+      auditEventId: lastEventId,
+      auditEventLink: lastEventId ? `/api/observability/retention/audit?eventId=${encodeURIComponent(lastEventId)}` : null,
+    }
+  }
+
+  function retentionForcedErrorEnv(): boolean {
+    return ['AGENT_ENV_RETENTION_PRUNE_FORCE_ERROR', 'AGENT_ENV_RETENTION_SCHEDULE_FORCE_ERROR', 'AGENT_ENV_RETENTION_PRUNE_SIMULATE_ERROR', 'AGENT_ENV_RETENTION_SCHEDULE_SIMULATE_ERROR', 'AGENT_ENV_RETENTION_FORCE_ERROR']
+      .some((name) => process.env[name] === '1' || process.env[name] === 'true')
+  }
+
+  function retentionScheduleAlarmFingerprint(alarm: Record<string, unknown>): string | null {
+    if (alarm.active !== true) return null
+    const codes = Array.isArray(alarm.codes) ? alarm.codes.join('+') : ''
+    const reasons = Array.isArray(alarm.reasons) ? alarm.reasons.join('+') : ''
+    return [codes, reasons, String(alarm.lastStatus ?? 'never'), String(alarm.thresholdIntervals ?? '')].join('|')
+  }
+
+  async function readRetentionAlarmState(): Promise<Record<string, unknown>> {
+    try {
+      const raw = await readTextFile(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE))
+      if (!raw) return {}
+      const parsed = JSON.parse(raw) as unknown
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+    } catch {
+      return {}
+    }
+  }
+
+  function retentionAlarmLevel2Due(alarm: Record<string, unknown>, state: Record<string, unknown>, config: RetentionScheduleConfig, nowMs: number): boolean {
+    if (alarm.active !== true) return false
+    const thresholdIntervals = typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals
+    const escalationIntervals = config.alarmEscalationIntervals
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const missedIntervals = typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0
+    if (codes.includes('RETENTION_SCHEDULE_ALARM_STALE') && missedIntervals >= thresholdIntervals + escalationIntervals) return true
+    if (codes.includes('RETENTION_SCHEDULE_ALARM_ERROR')) {
+      const firstNotifiedAt = typeof state.firstNotifiedAt === 'string' ? Date.parse(state.firstNotifiedAt) : Number.NaN
+      const escalationMs = Math.max(1000, config.intervalMs * escalationIntervals)
+      if (Number.isFinite(firstNotifiedAt) && nowMs - firstNotifiedAt >= escalationMs) return true
+    }
+    return false
+  }
+
+  function retentionAlarmLevel3Due(alarm: Record<string, unknown>, state: Record<string, unknown>, config: RetentionScheduleConfig, nowMs: number): boolean {
+    if (alarm.active !== true || config.alarmLevel3Intervals <= 0) return false
+    const thresholdIntervals = typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals
+    const level3Intervals = config.alarmLevel3Intervals
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const missedIntervals = typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0
+    if (codes.includes('RETENTION_SCHEDULE_ALARM_STALE') && missedIntervals >= thresholdIntervals + config.alarmEscalationIntervals + level3Intervals) return true
+    if (codes.includes('RETENTION_SCHEDULE_ALARM_ERROR')) {
+      const firstNotifiedAt = typeof state.firstNotifiedAt === 'string' ? Date.parse(state.firstNotifiedAt) : Number.NaN
+      const level3Ms = Math.max(1000, config.intervalMs * (config.alarmEscalationIntervals + level3Intervals))
+      if (Number.isFinite(firstNotifiedAt) && nowMs - firstNotifiedAt >= level3Ms) return true
+    }
+    return false
+  }
+
+  async function deliverRetentionAlarmNotifications(
+    alarm: Record<string, unknown>,
+    config: RetentionScheduleConfig,
+    nowMs: number,
+    level: 1 | 2 | 3,
+    fingerprint: string | null,
+  ): Promise<{ routes: string[]; deliveries: number; failures: string[]; records: Array<Record<string, unknown>>; suppressed: Array<Record<string, unknown>> }> {
+    const nowIso = new Date(nowMs).toISOString()
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const reasons = Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []
+    const auditEventId = typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : undefined
+    const auditLink = `/api/observability/retention/audit${auditEventId ? `?eventId=${encodeURIComponent(auditEventId)}` : ''}`
+    const eventName = level === 3 ? 'retention_schedule_alarm_level3' as const : level === 2 ? 'retention_schedule_alarm_level2' as const : 'retention_schedule_alarm' as const
+    const alarmData = {
+      event: eventName,
+      taskId: `retention-schedule:${codes.join('+') || 'alarm'}:l${level}:${fingerprint ?? 'none'}`,
+      subject: `Retention prune schedule alarm level ${level}: ${codes.join('+') || 'unknown'}`,
+      alarmFingerprint: fingerprint ?? undefined,
+      fingerprint: fingerprint ?? 'none',
+      alarmCodes: codes.join(',') || 'RETENTION_SCHEDULE_ALARM',
+      codes: codes.join(',') || 'RETENTION_SCHEDULE_ALARM',
+      alarmReasons: reasons.join(',') || 'unknown',
+      reasons: reasons.join(',') || 'unknown',
+      level,
+      escalationLevel: level,
+      severity: typeof alarm.severity === 'string' ? alarm.severity : 'warn',
+      lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
+      lastRunAt: typeof alarm.lastRunAt === 'string' ? alarm.lastRunAt : 'never',
+      lastError: typeof alarm.lastError === 'string' ? alarm.lastError : undefined,
+      thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
+      thresholdMs: typeof alarm.thresholdMs === 'number' ? alarm.thresholdMs : config.intervalMs * config.alarmAfterIntervals,
+      missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
+      escalationIntervals: config.alarmEscalationIntervals,
+      escalationThresholdIntervals: typeof alarm.escalationThresholdIntervals === 'number' ? alarm.escalationThresholdIntervals : config.alarmAfterIntervals + config.alarmEscalationIntervals,
+      level3Intervals: config.alarmLevel3Intervals,
+      level3ThresholdIntervals: typeof alarm.level3ThresholdIntervals === 'number' ? alarm.level3ThresholdIntervals : config.alarmAfterIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals,
+      routeKey: '',
+      auditEventId: auditEventId ?? 'none',
+      auditLink,
+      link: auditLink,
+      sentAt: nowIso,
+      date: nowIso.slice(0, 10),
+    }
+    const routes: string[] = []
+    const failures: string[] = []
+    const records: Array<Record<string, unknown>> = []
+    const suppressed: Array<Record<string, unknown>> = []
+    let deliveries = 0
+    const maintenance = retentionMaintenanceWindowAt(config, nowMs)
+    for (const [routeKey, route] of Object.entries(stores.config.slaRoutes)) {
+      if (!route || !Array.isArray(route.channels) || route.channels.length === 0) continue
+      if (level < 3 && config.alarmLevel3ExtraRoutes.includes(routeKey)) continue
+      routes.push(routeKey)
+      const activeChannels: Array<(typeof route.channels)[number]> = []
+      for (const channel of route.channels) {
+        if (maintenance) {
+          suppressed.push({ routeKey, type: channel.type, quietWindowId: maintenance.id, quietEndMinute: maintenance.endMinute, kind: 'maintenance', ...(maintenance.reason ? { reason: maintenance.reason } : {}) })
+          continue
+        }
+        const quiet = retentionChannelQuiet(config, channel.type, routeKey, nowMs)
+        if (quiet) {
+          suppressed.push({ routeKey, type: channel.type, quietWindowId: quiet.id, quietEndMinute: quiet.endMinute, kind: 'quiet' })
+          continue
+        }
+        const template = retentionTemplateFor(config, channel.type, routeKey, alarm, level) || channel.template || undefined
+        activeChannels.push(template ? { ...channel, template } : channel)
+      }
+      if (activeChannels.length === 0) {
+        records.push({ routeKey, records: [], suppressed: true })
+        continue
+      }
+      const deliveryRoute = { ...route, channels: activeChannels }
+      const routeData = { ...alarmData, routeKey }
+      try {
+        const outcome = await slaDelivery.deliver(routeKey, deliveryRoute, eventName, routeData, nowMs)
+        deliveries += outcome.filter((record) => record.outcome === 'delivered').length
+        records.push({
+          routeKey,
+          records: outcome.map((record) => ({ outcome: record.outcome, type: record.type, httpStatus: record.httpStatus, error: record.error })),
+        })
+      } catch (error) {
+        failures.push(`${routeKey}:${describeError(error)}`)
+      }
+    }
+    return { routes, deliveries, failures, records, suppressed }
+  }
+
+  async function recordRetentionAlarmAudit(
+    alarm: Record<string, unknown>,
+    config: RetentionScheduleConfig,
+    persisted: Record<string, unknown>,
+    nowMs: number,
+    level: 1 | 2 | 3,
+    fingerprint: string,
+    send: { routes: string[]; deliveries: number; failures: string[]; suppressed?: Array<Record<string, unknown>> },
+    manual: boolean,
+    actor: string,
+    actorTokenId: string | null,
+  ): Promise<string | null> {
+    const nowIso = new Date(nowMs).toISOString()
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const reasons = Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []
+    try {
+      const event = await stores.events.record({
+        name: 'observability.retention.schedule.alarm',
+        ownerId: null,
+        ts: nowIso,
+        data: {
+          actor: manual ? actor : 'scheduler',
+          actorTokenId: manual ? actorTokenId : null,
+          trigger: manual ? 'operator' : persisted.lastTrigger === 'operator' ? 'operator' : 'schedule',
+          level,
+          manual: manual ? 'true' : 'false',
+          alarmFingerprint: fingerprint,
+          active: 'true',
+          severity: typeof alarm.severity === 'string' ? alarm.severity : 'warn',
+          codes: codes.join(','),
+          reasons: reasons.join(','),
+          lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
+          lastRunAt: typeof alarm.lastRunAt === 'string' ? alarm.lastRunAt : 'none',
+          lastRunAuditEventId: typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : 'none',
+          thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
+          escalationIntervals: config.alarmEscalationIntervals,
+          level3Intervals: config.alarmLevel3Intervals,
+          missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
+          suppressedCount: (send.suppressed ?? []).length,
+          suppressedChannels: (send.suppressed ?? []).map((entry) => `${String(entry.routeKey)}:${String(entry.type)}:${String(entry.quietWindowId)}`).join(';') || 'none',
+          routes: send.routes.join(','),
+          deliveries: send.deliveries,
+          routeFailures: send.failures.join(';') || 'none',
+        },
+      })
+      return typeof event.id === 'string' ? event.id : null
+    } catch { return null }
+  }
+
+  async function syncRetentionScheduleAlarm(
+    nowMs: number = Date.now(),
+    options: { forceLevel2?: boolean; forceLevel3?: boolean; level?: number; actor?: string; actorTokenId?: string | null } = {},
+  ): Promise<Record<string, unknown>> {
+    const config = getRetentionScheduleConfig()
+    const persisted = await readRetentionPruneScheduleState()
+    const alarm = buildRetentionScheduleAlarm(persisted, config, nowMs)
+    const fingerprint = retentionScheduleAlarmFingerprint(alarm)
+    const previous = await readRetentionAlarmState()
+    const nowIso = new Date(nowMs).toISOString()
+    const previousCount = typeof previous.notificationCount === 'number' ? previous.notificationCount : 0
+    if (!alarm.active) {
+      if (previous.active === true) {
+        const recovered = {
+          version: 1,
+          active: false,
+          fingerprint: null,
+          previousFingerprint: typeof previous.fingerprint === 'string' ? previous.fingerprint : null,
+          firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
+          notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
+          lastRecoveredAt: nowIso,
+          notificationCount: previousCount,
+          lastNotificationEventId: typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
+          deliveryRoutes: Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+          level2Notified: false,
+          level2Fingerprint: null,
+          level2At: typeof previous.level2At === 'string' ? previous.level2At : null,
+          level2EventId: typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
+          level2Count: typeof previous.level2Count === 'number' ? previous.level2Count : 0,
+          level2Deliveries: typeof previous.level2Deliveries === 'number' ? previous.level2Deliveries : 0,
+          level3Notified: false,
+          level3Fingerprint: null,
+          level3At: typeof previous.level3At === 'string' ? previous.level3At : null,
+          level3EventId: typeof previous.level3EventId === 'string' ? previous.level3EventId : null,
+          level3Count: typeof previous.level3Count === 'number' ? previous.level3Count : 0,
+          level3Deliveries: typeof previous.level3Deliveries === 'number' ? previous.level3Deliveries : 0,
+          deliveries: typeof previous.deliveries === 'number' ? previous.deliveries : 0,
+          routeFailures: Array.isArray(previous.routeFailures) ? previous.routeFailures : [],
+          suppressedChannels: Array.isArray(previous.suppressedChannels) ? previous.suppressedChannels : [],
+          acknowledged: false,
+          ackFingerprint: null,
+          ackedAt: null,
+          ackedBy: null,
+          ackedByTokenId: null,
+          ackNote: null,
+          ackedEventId: null,
+        }
+        await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(recovered, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
+        return {
+          active: false, changed: true, notified: false, level2Sent: false, level2Notified: false, level3Sent: false, level3Notified: false, deliveries: 0, fingerprint: null,
+          notifiedAt: recovered.notifiedAt, notificationCount: recovered.notificationCount, firstNotifiedAt: recovered.firstNotifiedAt,
+          lastNotificationEventId: recovered.lastNotificationEventId, deliveryRoutes: recovered.deliveryRoutes,
+          level2At: recovered.level2At, level2EventId: recovered.level2EventId, level2Count: recovered.level2Count,
+          level3At: recovered.level3At, level3EventId: recovered.level3EventId, level3Count: recovered.level3Count,
+        }
+      }
+      return {
+        active: false, changed: false, notified: false, level2Sent: false, level2Notified: false, level3Sent: false, level3Notified: false, deliveries: 0, fingerprint: null,
+        notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
+        notificationCount: previousCount,
+        firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
+        lastNotificationEventId: typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
+        deliveryRoutes: Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+        level2At: typeof previous.level2At === 'string' ? previous.level2At : null,
+        level2EventId: typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
+        level2Count: typeof previous.level2Count === 'number' ? previous.level2Count : 0,
+        level3At: typeof previous.level3At === 'string' ? previous.level3At : null,
+        level3EventId: typeof previous.level3EventId === 'string' ? previous.level3EventId : null,
+        level3Count: typeof previous.level3Count === 'number' ? previous.level3Count : 0,
+      }
+    }
+    const sameFingerprint = previous.active === true && typeof previous.fingerprint === 'string' && previous.fingerprint === fingerprint
+    const state: Record<string, unknown> = {
+      version: 1,
+      active: true,
+      fingerprint,
+      firstNotifiedAt: sameFingerprint && typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : nowIso,
+      notifiedAt: sameFingerprint && typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
+      notificationCount: previousCount,
+      lastNotificationEventId: sameFingerprint && typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
+      deliveryRoutes: sameFingerprint && Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+      deliveries: sameFingerprint && typeof previous.deliveries === 'number' ? previous.deliveries : 0,
+      routeFailures: sameFingerprint && Array.isArray(previous.routeFailures) ? previous.routeFailures : [],
+      level2Notified: sameFingerprint && previous.level2Notified === true && (typeof previous.level2Fingerprint !== 'string' || previous.level2Fingerprint === fingerprint),
+      level2Fingerprint: sameFingerprint && typeof previous.level2Fingerprint === 'string' ? previous.level2Fingerprint : null,
+      level2At: sameFingerprint && typeof previous.level2At === 'string' ? previous.level2At : null,
+      level2EventId: sameFingerprint && typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
+      level2Count: sameFingerprint && typeof previous.level2Count === 'number' ? previous.level2Count : 0,
+      level2Deliveries: sameFingerprint && typeof previous.level2Deliveries === 'number' ? previous.level2Deliveries : 0,
+      level3Notified: sameFingerprint && previous.level3Notified === true && (typeof previous.level3Fingerprint !== 'string' || previous.level3Fingerprint === fingerprint),
+      level3Fingerprint: sameFingerprint && typeof previous.level3Fingerprint === 'string' ? previous.level3Fingerprint : null,
+      level3At: sameFingerprint && typeof previous.level3At === 'string' ? previous.level3At : null,
+      level3EventId: sameFingerprint && typeof previous.level3EventId === 'string' ? previous.level3EventId : null,
+      level3Count: sameFingerprint && typeof previous.level3Count === 'number' ? previous.level3Count : 0,
+      level3Deliveries: sameFingerprint && typeof previous.level3Deliveries === 'number' ? previous.level3Deliveries : 0,
+      suppressedChannels: sameFingerprint && Array.isArray(previous.suppressedChannels) ? previous.suppressedChannels : [],
+      acknowledged: sameFingerprint && previous.acknowledged === true && typeof previous.ackFingerprint === 'string' && previous.ackFingerprint === fingerprint,
+      ackFingerprint: sameFingerprint && typeof previous.ackFingerprint === 'string' ? previous.ackFingerprint : null,
+      ackedAt: sameFingerprint && typeof previous.ackedAt === 'string' ? previous.ackedAt : null,
+      ackedBy: sameFingerprint && typeof previous.ackedBy === 'string' ? previous.ackedBy : null,
+      ackedByTokenId: sameFingerprint && typeof previous.ackedByTokenId === 'string' ? previous.ackedByTokenId : null,
+      ackNote: sameFingerprint && typeof previous.ackNote === 'string' ? previous.ackNote : null,
+      ackedEventId: sameFingerprint && typeof previous.ackedEventId === 'string' ? previous.ackedEventId : null,
+      lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
+      codes: (Array.isArray(alarm.codes) ? alarm.codes as string[] : []).join(','),
+      reasons: (Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []).join(','),
+    }
+    let changed = false
+    let level1Sent = false
+    let level2Sent = false
+    let level3Sent = false
+    let deliveriesDelta = 0
+    const manual = options.actor !== undefined
+    const actor = options.actor ?? 'scheduler'
+    const actorTokenId = options.actorTokenId ?? null
+    if (!sameFingerprint) {
+      const send = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 1, fingerprint)
+      const eventId = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 1, fingerprint ?? 'none', send, manual, actor, actorTokenId)
+      level1Sent = true
+      changed = true
+      deliveriesDelta += send.deliveries
+      state.firstNotifiedAt = nowIso
+      state.notifiedAt = nowIso
+      state.notificationCount = previousCount + 1
+      state.lastNotificationEventId = eventId
+      state.deliveryRoutes = send.routes
+      state.deliveries = send.deliveries
+      state.routeFailures = send.failures
+      state.suppressedChannels = send.suppressed
+    }
+    const alreadyLevel2 = sameFingerprint && previous.level2Notified === true && (typeof previous.level2Fingerprint !== 'string' || previous.level2Fingerprint === fingerprint)
+    const acknowledged = state.acknowledged === true
+    const level2Due = options.forceLevel2 === true || options.level === 3 || (!acknowledged && retentionAlarmLevel2Due(alarm, state, config, nowMs))
+    if (level2Due && !alreadyLevel2) {
+      const send2 = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 2, fingerprint)
+      const eventId2 = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 2, fingerprint ?? 'none', send2, manual || options.forceLevel2 === true, actor, actorTokenId)
+      level2Sent = true
+      changed = true
+      deliveriesDelta += send2.deliveries
+      state.level2Notified = true
+      state.level2Fingerprint = fingerprint
+      state.level2At = nowIso
+      state.level2EventId = eventId2
+      state.level2Count = (typeof state.level2Count === 'number' ? state.level2Count : 0) + 1
+      state.level2Deliveries = send2.deliveries
+      state.deliveryRoutes = [...new Set([...(Array.isArray(state.deliveryRoutes) ? state.deliveryRoutes as string[] : []), ...send2.routes])]
+      state.routeFailures = [...(Array.isArray(state.routeFailures) ? state.routeFailures as string[] : []), ...send2.failures]
+      state.suppressedChannels = [...(Array.isArray(state.suppressedChannels) ? state.suppressedChannels : []), ...send2.suppressed]
+    }
+    const alreadyLevel3 = sameFingerprint && previous.level3Notified === true && (typeof previous.level3Fingerprint !== 'string' || previous.level3Fingerprint === fingerprint)
+    const manualLevel3 = options.forceLevel3 === true || options.level === 3
+    const level3Due = manualLevel3 || (!acknowledged && retentionAlarmLevel3Due(alarm, state, config, nowMs) && retentionEscalationWindowAllows(config, nowMs))
+    if (level3Due && !alreadyLevel3) {
+      const send3 = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 3, fingerprint)
+      const eventId3 = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 3, fingerprint ?? 'none', send3, manual || manualLevel3, actor, actorTokenId)
+      level3Sent = true
+      changed = true
+      deliveriesDelta += send3.deliveries
+      state.level3Notified = true
+      state.level3Fingerprint = fingerprint
+      state.level3At = nowIso
+      state.level3EventId = eventId3
+      state.level3Count = (typeof state.level3Count === 'number' ? state.level3Count : 0) + 1
+      state.level3Deliveries = send3.deliveries
+      state.deliveryRoutes = [...new Set([...(Array.isArray(state.deliveryRoutes) ? state.deliveryRoutes as string[] : []), ...send3.routes])]
+      state.routeFailures = [...(Array.isArray(state.routeFailures) ? state.routeFailures as string[] : []), ...send3.failures]
+      state.suppressedChannels = [...(Array.isArray(state.suppressedChannels) ? state.suppressedChannels : []), ...send3.suppressed]
+    }
+    if (changed) {
+      await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
+    }
+    return {
+      active: true,
+      changed,
+      notified: level1Sent || level2Sent || level3Sent || (typeof state.notifiedAt === 'string' && state.notifiedAt.length > 0),
+      level1Sent,
+      level2Sent,
+      level2Notified: state.level2Notified === true,
+      alreadyLevel2,
+      level3Sent,
+      level3Notified: state.level3Notified === true,
+      alreadyLevel3,
+      escalationLevel: state.level3Notified === true ? 3 : state.level2Notified === true ? 2 : state.notifiedAt ? 1 : 0,
+      suppressedChannels: state.suppressedChannels,
+      deliveries: deliveriesDelta,
+      fingerprint,
+      notifiedAt: state.notifiedAt,
+      firstNotifiedAt: state.firstNotifiedAt,
+      notificationCount: state.notificationCount,
+      lastNotificationEventId: state.lastNotificationEventId,
+      deliveryRoutes: state.deliveryRoutes,
+      routeFailures: state.routeFailures,
+      acknowledged: state.acknowledged === true,
+      ackedAt: state.ackedAt,
+      ackedBy: state.ackedBy,
+      ackedByTokenId: state.ackedByTokenId,
+      ackNote: state.ackNote,
+      ackedEventId: state.ackedEventId,
+      level2At: state.level2At,
+      level2EventId: state.level2EventId,
+      level2Count: state.level2Count,
+      level2Deliveries: state.level2Deliveries,
+      lastLevel2Fingerprint: state.level2Fingerprint,
+      level3At: state.level3At,
+      level3EventId: state.level3EventId,
+      level3Count: state.level3Count,
+      level3Deliveries: state.level3Deliveries,
+      lastLevel3Fingerprint: state.level3Fingerprint,
+    }
+  }
+
+  async function retentionPruneScheduleStatus(nowMs: number = Date.now()): Promise<Record<string, unknown>> {
+    const config = getRetentionScheduleConfig()
+    const persisted = await readRetentionPruneScheduleState()
+    const alarm = buildRetentionScheduleAlarm(persisted, config, nowMs)
+    const alarmState = await readRetentionAlarmState()
+    const alarmFingerprint = retentionScheduleAlarmFingerprint(alarm)
+    alarm.notified = alarm.active === true && alarmState.active === true && alarmState.fingerprint === alarmFingerprint && typeof alarmState.notifiedAt === 'string'
+    alarm.notifiedAt = typeof alarmState.notifiedAt === 'string' ? alarmState.notifiedAt : null
+    alarm.firstNotifiedAt = typeof alarmState.firstNotifiedAt === 'string' ? alarmState.firstNotifiedAt : null
+    alarm.notificationFingerprint = alarm.active === true && alarmState.active === true ? (typeof alarmState.fingerprint === 'string' ? alarmState.fingerprint : null) : null
+    alarm.notificationCount = typeof alarmState.notificationCount === 'number' ? alarmState.notificationCount : 0
+    alarm.lastNotificationEventId = typeof alarmState.lastNotificationEventId === 'string' ? alarmState.lastNotificationEventId : null
+    alarm.deliveryRoutes = Array.isArray(alarmState.deliveryRoutes) ? alarmState.deliveryRoutes : []
+    alarm.lastDeliveries = typeof alarmState.deliveries === 'number' ? alarmState.deliveries : 0
+    alarm.level2Notified = alarm.active === true && alarmState.active === true && alarmState.level2Notified === true && typeof alarmState.level2Fingerprint === 'string' && alarmState.level2Fingerprint === alarmFingerprint
+    alarm.level2At = typeof alarmState.level2At === 'string' ? alarmState.level2At : null
+    alarm.level2EventId = typeof alarmState.level2EventId === 'string' ? alarmState.level2EventId : null
+    alarm.level2Count = typeof alarmState.level2Count === 'number' ? alarmState.level2Count : 0
+    alarm.level2Deliveries = typeof alarmState.level2Deliveries === 'number' ? alarmState.level2Deliveries : 0
+    alarm.level3Notified = alarm.active === true && alarmState.active === true && alarmState.level3Notified === true && typeof alarmState.level3Fingerprint === 'string' && alarmState.level3Fingerprint === alarmFingerprint
+    alarm.level3At = typeof alarmState.level3At === 'string' ? alarmState.level3At : null
+    alarm.level3EventId = typeof alarmState.level3EventId === 'string' ? alarmState.level3EventId : null
+    alarm.level3Count = typeof alarmState.level3Count === 'number' ? alarmState.level3Count : 0
+    alarm.level3Deliveries = typeof alarmState.level3Deliveries === 'number' ? alarmState.level3Deliveries : 0
+    alarm.escalationLevel = alarm.level3Notified ? 3 : alarm.level2Notified ? 2 : alarm.notified ? 1 : 0
+    alarm.acknowledged = alarm.active === true && alarmState.active === true && alarmState.acknowledged === true && typeof alarmState.ackFingerprint === 'string' && alarmState.ackFingerprint === alarmFingerprint
+    alarm.ackedAt = typeof alarmState.ackedAt === 'string' ? alarmState.ackedAt : null
+    alarm.ackedBy = typeof alarmState.ackedBy === 'string' ? alarmState.ackedBy : null
+    alarm.ackedByTokenId = typeof alarmState.ackedByTokenId === 'string' ? alarmState.ackedByTokenId : null
+    alarm.ackNote = typeof alarmState.ackNote === 'string' ? alarmState.ackNote : null
+    alarm.ackedEventId = typeof alarmState.ackedEventId === 'string' ? alarmState.ackedEventId : null
+    alarm.maintenanceActive = retentionMaintenanceWindowAt(config, nowMs) !== null
+    alarm.maintenanceWindow = retentionMaintenanceWindowAt(config, nowMs)
+    alarm.suppressedChannels = Array.isArray(alarmState.suppressedChannels) ? alarmState.suppressedChannels : []
+    alarm.routeFailures = Array.isArray(alarmState.routeFailures) ? alarmState.routeFailures : []
+    const lastEventId = typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null
+    return {
+      file: RETENTION_PRUNE_SCHEDULE_FILE,
+      configFile: RETENTION_PRUNE_SCHEDULE_CONFIG_FILE,
+      enabled: config.enabled,
+      intervalMs: config.intervalMs,
+      intervalMinutes: Math.round((config.intervalMs / 60_000) * 100) / 100,
+      dryRun: config.dryRun,
+      orphanMaxAgeMs: config.orphanMaxAgeMs,
+      orphanMaxAgeHours: Math.round((config.orphanMaxAgeMs / 3_600_000) * 100) / 100,
+      active: retentionPruneTimer !== null,
+      nextRunAt: retentionPruneNextRunAt,
+      startedAt: retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : null,
+      configUpdatedAt: config.updatedAt,
+      configUpdatedBy: config.updatedBy,
+      config: retentionScheduleConfigView(config),
+      windows: config.windows,
+      stateLimits: config.stateLimits,
+      windowActive: retentionScheduleWindowAllows(config, nowMs),
+      currentWindow: retentionCurrentWindow(config, nowMs),
+      nextWindowAt: nextRetentionWindowStart(config, nowMs),
+      alarmEscalationIntervals: config.alarmEscalationIntervals,
+      alarmChannelTemplates: config.alarmChannelTemplates,
+      runs: typeof persisted.runs === 'number' && Number.isFinite(persisted.runs) ? persisted.runs : 0,
+      lastRunAt: typeof persisted.lastRunAt === 'string' ? persisted.lastRunAt : null,
+      lastFinishedAt: typeof persisted.lastFinishedAt === 'string' ? persisted.lastFinishedAt : null,
+      lastStatus: typeof persisted.lastStatus === 'string' ? persisted.lastStatus : 'never',
+      lastTrigger: typeof persisted.lastTrigger === 'string' ? persisted.lastTrigger : null,
+      lastManual: persisted.lastManual === true,
+      lastEventId,
+      lastAuditLink: lastEventId ? `/api/observability/retention/audit?eventId=${encodeURIComponent(lastEventId)}` : null,
+      lastError: typeof persisted.lastError === 'string' ? persisted.lastError : null,
+      lastSummary: persisted.lastSummary && typeof persisted.lastSummary === 'object' && !Array.isArray(persisted.lastSummary)
+        ? persisted.lastSummary
+        : null,
+      alarm,
+    }
+  }
+
+  async function readRetentionStatus(): Promise<Record<string, unknown>> {
+    const nowMs = Date.now()
+    const chainState = await readSlaMetricsChainState()
+    const chainStat = await statFileInfo(slaMetricsChainFile)
+    const chainTimes = chainState.entries.map((entry) => typeof entry.createdAt === 'string' ? Date.parse(entry.createdAt) : Number.NaN)
+    const chain = {
+      file: 'sla-metrics-audit-chain.json',
+      exists: chainStat.exists,
+      sizeBytes: chainStat.sizeBytes,
+      entries: chainState.entries.length,
+      trimmedStart: chainState.trimmedStart,
+      trimmedAt: chainState.trimmedAt,
+      firstIndex: chainState.firstIndex,
+      ...timeBounds(chainTimes),
+      ...(chainState.error ? { error: chainState.error } : {}),
+    }
+    const chainIds = new Set(chainState.entries.map((entry) => typeof entry.id === 'string' ? entry.id : '').filter(Boolean))
+    let exportFiles: Array<{ id: string; sizeBytes: number; mtimeMs: number }> = []
+    try {
+      const names = await readdir(slaMetricsExportsDir)
+      for (const name of names) {
+        const match = /^(slaexp_[a-f0-9]{16})\.json$/.exec(name)
+        if (!match) continue
+        try {
+          const info = await lstat(join(slaMetricsExportsDir, name))
+          if (info.isFile() && !info.isSymbolicLink()) exportFiles.push({ id: match[1], sizeBytes: info.size, mtimeMs: info.mtimeMs })
+        } catch { /* vanished */ }
+      }
+    } catch { /* missing directory */ }
+    const orphanThresholdMs = stores.config.slaExportOrphanMaxAgeMs
+    const orphanEntries = exportFiles
+      .filter((file) => !chainIds.has(file.id))
+      .sort((a, b) => a.mtimeMs - b.mtimeMs || a.id.localeCompare(b.id))
+      .map((file) => ({
+        id: file.id,
+        sizeBytes: file.sizeBytes,
+        mtimeAt: new Date(file.mtimeMs).toISOString(),
+        ageMs: Math.max(0, nowMs - file.mtimeMs),
+        olderThanOrphanMaxAge: nowMs - file.mtimeMs > orphanThresholdMs,
+      }))
+    const orphanPlanEntries = orphanEntries
+      .filter((entry) => entry.olderThanOrphanMaxAge)
+      .map((entry) => ({
+        id: entry.id,
+        file: `${entry.id}.json`,
+        sizeBytes: entry.sizeBytes,
+        mtimeAt: entry.mtimeAt,
+        ageMs: entry.ageMs,
+      }))
+    const exports = {
+      dir: 'sla-metrics-exports',
+      exists: exportFiles.length > 0 || existsSync(slaMetricsExportsDir),
+      files: exportFiles.length,
+      sizeBytes: exportFiles.reduce((sum, file) => sum + file.sizeBytes, 0),
+      orphanFiles: orphanEntries.length,
+      orphanBytes: orphanEntries.reduce((sum, file) => sum + file.sizeBytes, 0),
+      orphanMaxAgeMs: orphanThresholdMs,
+      orphanMaxAgeHours: Math.round((orphanThresholdMs / 3_600_000) * 100) / 100,
+      orphanPlan: {
+        thresholdMs: orphanThresholdMs,
+        thresholdHours: Math.round((orphanThresholdMs / 3_600_000) * 100) / 100,
+        files: orphanEntries,
+        filesToDelete: orphanPlanEntries,
+        count: orphanPlanEntries.length,
+        totalBytes: orphanPlanEntries.reduce((sum, file) => sum + file.sizeBytes, 0),
+      },
+      orphans: orphanEntries,
+      ...timeBounds(exportFiles.map((file) => file.mtimeMs)),
+    }
+    let osirisState: Record<string, unknown> = {}
+    const osirisStat = await statFileInfo(osirisStallAlertFile)
+    if (osirisStat.exists) {
+      try {
+        const raw = await readTextFile(osirisStallAlertFile)
+        if (raw) osirisState = JSON.parse(raw) as Record<string, unknown>
+      } catch { osirisState = {} }
+    }
+    const osirisAlerts = Array.isArray(osirisState.alerts) ? osirisState.alerts.filter((row) => Boolean(row) && typeof row === 'object') as Array<Record<string, unknown>> : []
+    const osirisStallAlerts = {
+      file: 'osiris-stall-alerts.json',
+      exists: osirisStat.exists,
+      sizeBytes: osirisStat.sizeBytes,
+      alerts: osirisAlerts.length,
+      keys: osirisState.keys && typeof osirisState.keys === 'object' && !Array.isArray(osirisState.keys) ? Object.keys(osirisState.keys as Record<string, unknown>).length : 0,
+      tasks: osirisState.tasks && typeof osirisState.tasks === 'object' && !Array.isArray(osirisState.tasks) ? Object.keys(osirisState.tasks as Record<string, unknown>).length : 0,
+      trimmedStart: osirisState.trimmedStart === true,
+      trimmedAt: typeof osirisState.trimmedAt === 'string' ? osirisState.trimmedAt : null,
+      ...timeBounds(osirisAlerts.map((row) => typeof row.at === 'string' ? Date.parse(row.at) : Number.NaN)),
+    }
+    const slaDeliveriesFile = join(stores.config.home, 'sla-deliveries.json')
+    const slaStat = await statFileInfo(slaDeliveriesFile)
+    let slaState: Record<string, unknown> = {}
+    if (slaStat.exists) {
+      try {
+        const raw = await readTextFile(slaDeliveriesFile)
+        if (raw) slaState = JSON.parse(raw) as Record<string, unknown>
+      } catch { slaState = {} }
+    }
+    const slaDeliveriesRows = Array.isArray(slaState.deliveries) ? slaState.deliveries as Array<Record<string, unknown>> : []
+    const slaHistoryRows = Array.isArray(slaState.history) ? slaState.history as Array<Record<string, unknown>> : []
+    const slaDeliveries = {
+      file: 'sla-deliveries.json',
+      exists: slaStat.exists,
+      sizeBytes: slaStat.sizeBytes,
+      deliveries: slaDeliveriesRows.length,
+      history: slaHistoryRows.length,
+      queue: Array.isArray(slaState.queue) ? slaState.queue.length : 0,
+      deadLetters: Array.isArray(slaState.deadLetters) ? slaState.deadLetters.length : 0,
+      ...timeBounds([...slaDeliveriesRows, ...slaHistoryRows].map((row) => typeof row.at === 'string' ? Date.parse(row.at) : Number.NaN)),
+    }
+    const skillFile = join(stores.config.home, 'skill-sync-state.json')
+    const skillStat = await statFileInfo(skillFile)
+    let skillState: Record<string, unknown> = {}
+    if (skillStat.exists) {
+      try {
+        const raw = await readTextFile(skillFile)
+        if (raw) skillState = JSON.parse(raw) as Record<string, unknown>
+      } catch { skillState = {} }
+    }
+    const skillRuns = Array.isArray(skillState.runs) ? skillState.runs as Array<Record<string, unknown>> : []
+    const skillSyncState = {
+      file: 'skill-sync-state.json',
+      exists: skillStat.exists,
+      sizeBytes: skillStat.sizeBytes,
+      runs: skillRuns.length,
+      backoffs: skillState.backoffs && typeof skillState.backoffs === 'object' && !Array.isArray(skillState.backoffs) ? Object.keys(skillState.backoffs as Record<string, unknown>).length : 0,
+      ...timeBounds(skillRuns.map((run) => typeof run.startedAt === 'string' ? Date.parse(run.startedAt) : Number.NaN)),
+    }
+    const tasksFile = join(stores.config.home, 'observability-tasks.json')
+    const tasksStat = await statFileInfo(tasksFile)
+    let tasksState: Record<string, unknown> = {}
+    if (tasksStat.exists) {
+      try {
+        const raw = await readTextFile(tasksFile)
+        if (raw) tasksState = JSON.parse(raw) as Record<string, unknown>
+      } catch { tasksState = {} }
+    }
+    const rawTasks = Array.isArray(tasksState.tasks) ? tasksState.tasks.filter((row) => Boolean(row) && typeof row === 'object') as ObservabilityTask[] : []
+    const prunedTasks = pruneObservabilityTasks(rawTasks, nowMs)
+    const byOwner: Record<string, number> = {}
+    for (const task of prunedTasks.kept) {
+      const owner = task.ownerTokenId ?? 'unattributed'
+      byOwner[owner] = (byOwner[owner] ?? 0) + 1
+    }
+    const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+    const archiveBase = await readTasksArchiveStatus(archiveDir, {
+      maxBytes: stores.config.observabilityTaskArchiveMaxBytes,
+      maxFiles: stores.config.observabilityTaskArchiveMaxFiles,
+    })
+    let archiveSigning: Record<string, unknown> = { anchorPresent: false, keyCount: 0, activeKeyId: null, activeKeyFingerprint: null, keys: [] }
+    try {
+      const anchorRead = await readTaskArchiveAnchorFile(join(archiveDir, 'task-archive-manifest-anchor.json'))
+      const ring = await readTaskArchiveKeyRing(archiveDir)
+      const activeKey = ring.keys.find((key) => key.validUntil === null) ?? null
+      archiveSigning = {
+        anchorPresent: Boolean(anchorRead.anchor),
+        keyCount: ring.keys.length,
+        activeKeyId: activeKey?.keyId ?? null,
+        activeKeyFingerprint: activeKey?.publicKeyFingerprint ?? null,
+        keys: ring.keys.map((key) => ({
+          keyId: key.keyId,
+          publicKeyFingerprint: key.publicKeyFingerprint,
+          validFrom: key.validFrom,
+          validUntil: key.validUntil,
+          retiredAt: key.retiredAt ?? null,
+          status: key.validUntil === null ? 'active' : 'retired',
+        })),
+      }
+    } catch { /* archive not initialised yet */ }
+    const resignState = await readTaskArchiveResignState()
+    const archive = { ...archiveBase, signing: archiveSigning, resign: resignState }
+    const tasks = {
+      file: 'observability-tasks.json',
+      exists: tasksStat.exists,
+      sizeBytes: tasksStat.sizeBytes,
+      tasks: rawTasks.length,
+      retainedTasks: prunedTasks.kept.length,
+      trimmedStart: tasksState.trimmedStart === true || prunedTasks.trimmed,
+      trimmedAt: prunedTasks.trimmed ? new Date(nowMs).toISOString() : (typeof tasksState.trimmedAt === 'string' ? tasksState.trimmedAt : null),
+      byOwner,
+      archive,
+      ...timeBounds(prunedTasks.kept.map((task) => Date.parse(task.updatedAt) || Date.parse(task.createdAt))),
+    }
+    const policy = retentionPolicyPreview() as {
+      slaAuditChain: { maxEntries: number }
+      slaMetricsExports: { maxFiles: number; maxDirBytes: number }
+      osirisStallAlerts: { maxAlerts: number; maxKeys: number; maxTasks: number }
+      slaDeliveries: { maxRecords: number; maxHistory: number; maxJobs: number; maxDeadLetters: number }
+      skillSyncState: { maxRuns: number; maxBackoffs: number }
+      tasks: { maxEntries: number; archiveMaxBytes: number; archiveMaxFiles: number }
+    }
+    const healthStates = {
+      chain: {
+        entries: retentionHealthMetric(chainState.entries.length, policy.slaAuditChain.maxEntries),
+        error: chainState.error,
+      },
+      exports: {
+        files: retentionHealthMetric(exportFiles.length, policy.slaMetricsExports.maxFiles),
+        bytes: retentionHealthMetric(exports.sizeBytes, policy.slaMetricsExports.maxDirBytes),
+        orphans: { count: exports.orphanFiles, bytes: exports.orphanBytes, old: orphanEntries.filter((file) => file.olderThanOrphanMaxAge).length },
+      },
+      osirisStallAlerts: {
+        alerts: retentionHealthMetric(osirisAlerts.length, policy.osirisStallAlerts.maxAlerts),
+        keys: retentionHealthMetric(osirisStallAlerts.keys, policy.osirisStallAlerts.maxKeys),
+        tasks: retentionHealthMetric(osirisStallAlerts.tasks, policy.osirisStallAlerts.maxTasks),
+      },
+      slaDeliveries: {
+        deliveries: retentionHealthMetric(slaDeliveriesRows.length, policy.slaDeliveries.maxRecords),
+        history: retentionHealthMetric(slaHistoryRows.length, policy.slaDeliveries.maxHistory),
+        queue: retentionHealthMetric(slaDeliveries.queue, policy.slaDeliveries.maxJobs),
+        deadLetters: retentionHealthMetric(slaDeliveries.deadLetters, policy.slaDeliveries.maxDeadLetters),
+      },
+      skillSyncState: {
+        runs: retentionHealthMetric(skillRuns.length, policy.skillSyncState.maxRuns),
+        backoffs: retentionHealthMetric(skillSyncState.backoffs, policy.skillSyncState.maxBackoffs),
+      },
+      tasks: {
+        entries: retentionHealthMetric(prunedTasks.kept.length, policy.tasks.maxEntries),
+        archiveFiles: retentionHealthMetric(archive.files, policy.tasks.archiveMaxFiles),
+        archiveBytes: retentionHealthMetric(archive.sizeBytes, policy.tasks.archiveMaxBytes),
+      },
+    }
+    const metricList: Array<{ label: string; metric: { status: 'ok' | 'warn' | 'critical'; used: number; limit: number; percent: number } }> = [
+      { label: 'chain:entries', metric: healthStates.chain.entries },
+      { label: 'exports:files', metric: healthStates.exports.files },
+      { label: 'exports:bytes', metric: healthStates.exports.bytes },
+      { label: 'osirisStallAlerts:alerts', metric: healthStates.osirisStallAlerts.alerts },
+      { label: 'osirisStallAlerts:keys', metric: healthStates.osirisStallAlerts.keys },
+      { label: 'osirisStallAlerts:tasks', metric: healthStates.osirisStallAlerts.tasks },
+      { label: 'slaDeliveries:deliveries', metric: healthStates.slaDeliveries.deliveries },
+      { label: 'slaDeliveries:history', metric: healthStates.slaDeliveries.history },
+      { label: 'slaDeliveries:queue', metric: healthStates.slaDeliveries.queue },
+      { label: 'slaDeliveries:deadLetters', metric: healthStates.slaDeliveries.deadLetters },
+      { label: 'skillSyncState:runs', metric: healthStates.skillSyncState.runs },
+      { label: 'skillSyncState:backoffs', metric: healthStates.skillSyncState.backoffs },
+      { label: 'tasks:entries', metric: healthStates.tasks.entries },
+      { label: 'tasks:archiveFiles', metric: healthStates.tasks.archiveFiles },
+      { label: 'tasks:archiveBytes', metric: healthStates.tasks.archiveBytes },
+    ]
+    const warnings = metricList
+      .filter((entry) => entry.metric.status !== 'ok')
+      .map((entry) => `${entry.label}:${entry.metric.percent}%`)
+    if (healthStates.exports.orphans.old > 0) warnings.push(`exports:orphans:${exports.orphanFiles}`)
+    if (chainState.error) warnings.push(`chain:error:${chainState.error}`)
+    await syncRetentionScheduleAlarm(nowMs).catch(() => null)
+    const scheduleStatus = await retentionPruneScheduleStatus(nowMs)
+    const scheduleAlarm = scheduleStatus.alarm as { active?: boolean; severity?: string; reasons?: string[] } | undefined
+    if (scheduleAlarm?.active) warnings.push(`schedule:alarm:${(scheduleAlarm.reasons ?? []).join('+') || 'unknown'}`)
+    const baseHealthStatus = chainState.error
+      ? 'critical'
+      : healthStates.exports.orphans.old > 0 && worstRetentionHealth(metricList.map((entry) => entry.metric.status)) === 'ok'
+        ? 'warn'
+        : worstRetentionHealth(metricList.map((entry) => entry.metric.status))
+    const healthStatus = scheduleAlarm?.severity === 'critical'
+      ? 'critical'
+      : scheduleAlarm?.severity === 'warn' && baseHealthStatus === 'ok'
+        ? 'warn'
+        : baseHealthStatus
+    const health = {
+      status: healthStatus,
+      warnings,
+      states: healthStates,
+    }
+    return {
+      generatedAt: new Date(nowMs).toISOString(),
+      policy,
+      health,
+      chain,
+      exports,
+      osirisStallAlerts,
+      slaDeliveries,
+      skillSyncState,
+      tasks,
+      schedule: scheduleStatus,
+      alarm: scheduleAlarm,
+    }
+  }
+
+  async function evaluateTaskSlaWatchUnlocked(nowMs = Date.now()): Promise<Record<string, unknown>> {
+    await stores.observabilityTasks.prune(nowMs).catch(() => null)
+    const changes = await stores.observabilityTasks.evaluateSla(nowMs, 60, {
+      routes: stores.config.slaRoutes,
+      secondLevelMinutes: stores.config.slaSecondLevelMinutes,
+    })
+    let breached = 0
+    let reminded = 0
+    let escalatedLevel2 = 0
+    let queued = 0
+    for (const change of changes) {
+      const task = change.task
+      if (change.action === 'sla_breached') {
+        breached += 1
+        await stores.events.record({
+          name: 'observability.sla.breached',
+          ownerId: task.ownerTokenId,
+          ts: new Date(nowMs).toISOString(),
+          data: {
+            taskId: task.id,
+            subject: task.subject,
+            subjectType: task.subjectType,
+            group: task.group,
+            trigger: task.lastRegression?.trigger ?? null,
+            regressedAt: change.sla?.regressedAt ?? null,
+            dueAt: change.sla?.dueAt ?? null,
+            ageMinutes: change.sla?.ageMinutes ?? 0,
+            targetMinutes: change.sla?.targetMinutes ?? 60,
+            assignee: task.assignee,
+            team: task.team,
+            onCall: task.onCall,
+            escalationLevel: 1,
+            escalationTarget: change.escalation?.target ?? task.escalationTarget,
+            secondLevelTarget: change.escalation?.level2 ?? task.secondLevelTarget,
+            routedBy: change.escalation?.routedBy ?? null,
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          },
+        }).catch(() => undefined)
+        const routeResolution = resolveSlaRoute(task, stores.config.slaRoutes)
+        const route = routeResolution.routeKey ? stores.config.slaRoutes[routeResolution.routeKey] : null
+        if (routeResolution.routeKey && route && route.channels.length > 0) {
+          const enqueued = await slaDelivery.enqueue(routeResolution.routeKey, route, 'sla_breached', {
+            event: 'sla_breached',
+            taskId: task.id,
+            subject: task.subject,
+            group: task.group,
+            team: task.team ?? undefined,
+            onCall: task.onCall ?? undefined,
+            assignee: task.assignee ?? undefined,
+            level: 1,
+            target: change.escalation?.target ?? task.escalationTarget ?? route.level1,
+            secondLevelTarget: change.escalation?.level2 ?? task.secondLevelTarget ?? route.level2,
+            ageMinutes: change.sla?.ageMinutes ?? 0,
+            targetMinutes: change.sla?.targetMinutes ?? 60,
+            dueAt: change.sla?.dueAt ?? undefined,
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          }, nowMs)
+          queued += enqueued.enqueued.length
+        }
+        emitTaskOtel({
+          name: 'mcp.observability.task',
+          action: 'sla_breached',
+          status: task.status,
+          trigger: task.lastRegression?.trigger,
+          atMs: nowMs,
+        }, task)
+      } else if (change.action === 'escalated_level2') {
+        escalatedLevel2 += 1
+        await stores.events.record({
+          name: 'observability.sla.escalated',
+          ownerId: task.ownerTokenId,
+          ts: new Date(nowMs).toISOString(),
+          data: {
+            taskId: task.id,
+            subject: task.subject,
+            subjectType: task.subjectType,
+            group: task.group,
+            trigger: task.lastRegression?.trigger ?? null,
+            level: 2,
+            target: change.escalation?.target ?? task.secondLevelTarget ?? 'sla-lead',
+            escalationTarget: change.escalation?.level1 ?? task.escalationTarget ?? 'oncall',
+            secondLevelTarget: change.escalation?.level2 ?? task.secondLevelTarget ?? 'sla-lead',
+            routedBy: change.escalation?.routedBy ?? 'fallback',
+            ageMinutes: change.sla?.ageMinutes ?? 0,
+            secondLevelMinutes: stores.config.slaSecondLevelMinutes,
+            assignee: task.assignee,
+            team: task.team,
+            onCall: task.onCall,
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          },
+        }).catch(() => undefined)
+        const routeResolution = resolveSlaRoute(task, stores.config.slaRoutes)
+        const route = routeResolution.routeKey ? stores.config.slaRoutes[routeResolution.routeKey] : null
+        if (routeResolution.routeKey && route && route.channels.length > 0) {
+          const enqueued = await slaDelivery.enqueue(routeResolution.routeKey, route, 'escalated_level2', {
+            event: 'escalated_level2',
+            taskId: task.id,
+            subject: task.subject,
+            group: task.group,
+            team: task.team ?? undefined,
+            onCall: task.onCall ?? undefined,
+            assignee: task.assignee ?? undefined,
+            level: 2,
+            target: change.escalation?.target ?? change.escalation?.level2 ?? task.secondLevelTarget ?? route.level2,
+            secondLevelTarget: change.escalation?.level2 ?? task.secondLevelTarget ?? route.level2,
+            ageMinutes: change.sla?.ageMinutes ?? 0,
+            targetMinutes: change.sla?.targetMinutes ?? 60,
+            dueAt: change.sla?.dueAt ?? undefined,
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          }, nowMs)
+          queued += enqueued.enqueued.length
+        }
+        emitTaskOtel({
+          name: 'mcp.observability.task',
+          action: 'escalated_level2',
+          status: task.status,
+          trigger: task.lastRegression?.trigger,
+          atMs: nowMs,
+        }, task)
+      } else {
+        reminded += 1
+        emitTaskOtel({
+          name: 'mcp.observability.task',
+          action: 'reminded',
+          status: task.status,
+          trigger: task.lastRegression?.trigger,
+          atMs: nowMs,
+        }, task)
+      }
+    }
+    const digest = await maybeEmitSlaDigest(nowMs)
+    const effectiveness = await maybeEmitEffectivenessAlert(nowMs)
+    const osirisTasks = await syncOsirisTasks(nowMs)
+    const osirisLoop = buildOsirisTaskLoop(await stores.observabilityTasks.list(), { nowMs, stallMs: stores.config.osirisStallMs })
+    const osirisStalled = await maybeEmitOsirisStalled(osirisLoop, nowMs, stores.config.osirisStallMs, stores.config.osirisStallLevel2Ms)
+    const processed = await slaDelivery.processQueue(nowMs, { limit: 10 })
+    const processedDelivered = processed.filter((record) => record.outcome === 'delivered').length
+    const queue = await slaDelivery.queueStatus(20)
+    return {
+      ok: true,
+      generatedAt: new Date(nowMs).toISOString(),
+      breached,
+      reminded,
+      escalatedLevel2,
+      deliveries: processedDelivered + digest.deliveries,
+      queued: queued + digest.queued,
+      queue: {
+        counts: queue.counts,
+        limits: queue.limits,
+        metrics: queue.metrics,
+        deadLetterAging: queue.deadLetterAging,
+        history: queue.history.slice(0, 10),
+        oldestQueuedAt: queue.queued[0]?.createdAt ?? null,
+        deadLetters: queue.deadLetters.slice(0, 10),
+      },
+      osirisTasks,
+      osirisStalled,
+      digestEmitted: digest.emitted,
+      digest: digest.digest,
+      effectivenessAlert: {
+        emitted: effectiveness.emitted,
+        active: effectiveness.alert?.active ?? false,
+        reason: effectiveness.alert?.reason ?? null,
+        dropPct: effectiveness.alert?.dropPct ?? 0,
+      },
+      changes: changes.map((change) => ({
+        action: change.action,
+        taskId: change.task.id,
+        subject: change.task.subject,
+        regressedAt: change.sla?.regressedAt ?? null,
+        dueAt: change.sla?.dueAt ?? null,
+        ageMinutes: change.sla?.ageMinutes ?? 0,
+        state: change.sla?.state ?? null,
+        assignee: change.task.assignee,
+        team: change.task.team,
+        onCall: change.task.onCall,
+        escalationLevel: change.task.escalationLevel,
+        escalationTarget: change.escalation?.target ?? change.task.escalationTarget,
+        secondLevelTarget: change.escalation?.level2 ?? change.task.secondLevelTarget,
+        routedBy: change.escalation?.routedBy ?? null,
+      })),
+    }
+  }
+
+  let slaWatchRunning = false
+
+  // R530: backpressure for the long-running SLA watch. A second manual or
+  // timer call while a watch is still running gets SLA_WATCH_BUSY (HTTP 409)
+  // instead of stacking delivery, digest and task-sync work in parallel.
+  async function evaluateTaskSlaWatch(nowMs = Date.now()): Promise<Record<string, unknown>> {
+    if (slaWatchRunning) {
+      return { ok: false, busy: true, code: 'SLA_WATCH_BUSY', generatedAt: new Date(nowMs).toISOString() }
+    }
+    slaWatchRunning = true
+    try {
+      return await evaluateTaskSlaWatchUnlocked(nowMs)
+    } finally {
+      slaWatchRunning = false
+    }
+  }
+
+  function queueSummaryRows(tasks: readonly ObservabilityTask[], nowMs: number): Record<string, number> {
+    const open = tasks.filter((task) => task.status === 'open')
+    const regressed = open.filter((task) => task.regressed)
+    const slas = regressed.map((task) => taskQueueSla(task, nowMs)).filter((sla): sla is NonNullable<typeof sla> => sla !== null)
+    return {
+      open: open.length,
+      openRegressions: regressed.length,
+      unassigned: regressed.filter((task) => !task.assignee).length,
+      teamAssigned: regressed.filter((task) => Boolean(task.team)).length,
+      onCallAssigned: regressed.filter((task) => Boolean(task.onCall)).length,
+      escalated: regressed.filter((task) => Boolean(task.slaBreachedAt)).length,
+      acknowledged: regressed.filter((task) => task.acknowledged).length,
+      snoozed: slas.filter((sla) => sla.snoozeActive).length,
+      slaOk: slas.filter((sla) => sla.state === 'ok').length,
+      slaAtRisk: slas.filter((sla) => sla.state === 'at_risk').length,
+      slaBreached: slas.filter((sla) => sla.state === 'breached').length,
+    }
+  }
+
   async function evaluateTaskRegressions(
     access: ReturnType<typeof ownerAccessFor>,
     tasks: readonly ObservabilityTask[],
     events: Awaited<ReturnType<typeof stores.traces.read>>,
     reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
     nowMs: number,
+    trendCache?: Map<string, TaskTrend | null>,
   ): Promise<ObservabilityTask[]> {
     const observed = tasks.filter(
       (task) => (task.status === 'resolved' || task.status === 'verified') && task.evidence && task.resolvedAt,
     )
     if (observed.length === 0) return [...tasks]
     let changed = false
+    const surfacePin = await currentTaskSurfacePin(nowMs)
     for (const task of observed) {
-      const trend = buildTaskTrend(task, events, reports, { nowMs })
+      let trend: TaskTrend | null
+      if (trendCache?.has(task.id)) trend = trendCache.get(task.id) ?? null
+      else {
+        trend = buildTaskTrend(task, events, reports, { nowMs })
+        trendCache?.set(task.id, trend)
+      }
       const regression = buildTaskRegression(task, trend, nowMs)
       if (regression) {
+        regression.surfacePin = surfacePin
+        regression.surfaceChangedSinceAccept = surfacePin && task.acceptedSurfacePin
+          ? surfacePin.toolDescriptionsDigest !== task.acceptedSurfacePin.toolDescriptionsDigest
+          : null
         const result = await stores.observabilityTasks.reopenResolved(task.id, regression, nowMs)
-        if (result.ok) changed = true
+        if (result.ok) {
+          changed = true
+          await recordRegressionEvent(result.task, regression, nowMs)
+        }
         continue
       }
       if (task.status !== 'resolved') continue
       const verification = buildTaskVerification(task, trend, nowMs)
       if (!verification) continue
       const result = await stores.observabilityTasks.verifyResolved(task.id, verification, nowMs)
-      if (result.ok) changed = true
+      if (result.ok) {
+        changed = true
+        emitTaskOtel({
+          name: 'mcp.observability.task',
+          action: 'verified',
+          status: 'verified',
+          verdict: trend?.verdict,
+          effectStatus: trend?.verdict,
+          windowLabel: '4x',
+          calls: verification.calls,
+          errors: verification.errors,
+          atMs: nowMs,
+        }, result.task)
+      }
     }
     return changed ? await stores.observabilityTasks.list(access) : [...tasks]
   }
@@ -7351,9 +10279,9 @@ export async function createMcpAioApp(
     if (!needsTrend) return { tasks, trendByTask }
     const events = supplied?.events ?? (await stores.traces.read({ limit: 5000, access }))
     const reports = supplied?.reports ?? (await stores.observabilityFeedback.list(access))
-    tasks = await evaluateTaskRegressions(access, tasks, events, reports, nowMs)
+    tasks = await evaluateTaskRegressions(access, tasks, events, reports, nowMs, trendByTask)
     for (const task of tasks) {
-      if (!task.evidence || !task.resolvedAt) continue
+      if (!task.evidence || !task.resolvedAt || trendByTask.has(task.id)) continue
       trendByTask.set(task.id, buildTaskTrend(task, events, reports, { nowMs }))
     }
     return { tasks, trendByTask }
@@ -7462,6 +10390,10 @@ export async function createMcpAioApp(
         regressedAt: task.regressedAt ?? regression.at,
         fromStatus: regression.fromStatus ?? task.regressedFrom ?? 'resolved',
         reason: 'REGRESSED' as const,
+        trigger: regression.trigger,
+        triggers: regression.triggers,
+        surfacePin: regression.surfacePin,
+        surfaceChangedSinceAccept: regression.surfaceChangedSinceAccept,
         windowLabel: regression.windowLabel,
         windowStatus: regression.windowStatus,
         calls,
@@ -7470,6 +10402,9 @@ export async function createMcpAioApp(
         originalCount: regression.originalCount,
         patternErrors: regression.patternErrors,
         patternRecurrence: regression.patternRecurrence,
+        p95Ms: regression.p95Ms,
+        baselineP95Ms: regression.baselineP95Ms,
+        p95Regression: regression.p95Regression,
         measurementId: regression.measurementId,
         link: regression.link,
         verifiedBefore: (regression.fromStatus ?? task.regressedFrom) === 'verified',
@@ -7488,8 +10423,11 @@ export async function createMcpAioApp(
       a.taskId.localeCompare(b.taskId),
     )[0] ?? null
     const fromVerified = rows.filter((row) => row.verifiedBefore).length
+    const triggerCounts: Record<string, number> = Object.fromEntries(REGRESSION_TRIGGERS.map((trigger) => [trigger, 0]))
+    for (const row of rows) triggerCounts[row.trigger] = (triggerCounts[row.trigger] ?? 0) + 1
     return {
       open: rows.length,
+      triggerCounts,
       verified: fromVerified,
       fromVerified,
       fromResolved: rows.length - fromVerified,
@@ -7527,6 +10465,76 @@ export async function createMcpAioApp(
     }
   }
 
+  // R533/R535/R536: shared validation for recommendation filters, cursor and export.
+  const RECOMMENDATION_EXPORT_MAX_PAGE_SIZE = 1000
+  const RECOMMENDATION_CURSOR_CONTEXT_MESSAGE = 'Kursor rekomendacji nie pasuje do bieżących filtrów ani okna. Odśwież listę.'
+  function parseRecommendationFilterQuery(
+    query: Record<string, unknown>,
+    paging: { limit?: number; offset?: number } = {},
+  ): {
+    ok: boolean
+    code?: string
+    name: string | null
+    group: string | null
+    kind: string | null
+    severity: string | null
+    dataOnly: boolean
+    expand: string | null
+    after: string | null
+    allowPageSizeChange: boolean
+  } {
+    const name = typeof query.name === 'string' ? query.name : null
+    const group = typeof query.group === 'string' ? query.group : null
+    const kind = typeof query.kind === 'string' ? query.kind : null
+    const afterRaw = typeof query.after === 'string' ? query.after.trim() : ''
+    const base = { name, group, kind, severity: null as string | null, dataOnly: false, expand: null as string | null, after: null as string | null, allowPageSizeChange: false }
+    if (kind && !(RECOMMENDATION_KINDS as readonly string[]).includes(kind)) {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_KIND', ...base, kind }
+    }
+    const rawSeverity = typeof query.severity === 'string' ? query.severity.trim().toLowerCase() : ''
+    if (rawSeverity && rawSeverity !== 'high' && rawSeverity !== 'medium' && rawSeverity !== 'low') {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_SEVERITY', ...base, severity: null }
+    }
+    const rawDataOnly = typeof query.dataOnly === 'string' ? query.dataOnly.trim().toLowerCase() : ''
+    if (rawDataOnly && rawDataOnly !== '1' && rawDataOnly !== 'true' && rawDataOnly !== '0' && rawDataOnly !== 'false') {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_DATA_ONLY', ...base, severity: rawSeverity || null }
+    }
+    const dataOnly = rawDataOnly === '1' || rawDataOnly === 'true'
+    const rawExpand = typeof query.expand === 'string' ? query.expand.trim() : ''
+    if (rawExpand && rawExpand !== 'never_used') {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_EXPAND', ...base, severity: rawSeverity || null, dataOnly }
+    }
+    const rawAllowPageSizeChange = typeof query.allowPageSizeChange === 'string' ? query.allowPageSizeChange.trim().toLowerCase() : ''
+    if (rawAllowPageSizeChange && rawAllowPageSizeChange !== '1' && rawAllowPageSizeChange !== 'true' && rawAllowPageSizeChange !== '0' && rawAllowPageSizeChange !== 'false') {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_ALLOW_PAGE_SIZE_CHANGE', ...base, severity: rawSeverity || null, dataOnly }
+    }
+    const allowPageSizeChange = rawAllowPageSizeChange === '1' || rawAllowPageSizeChange === 'true'
+    let after: string | null = null
+    if (afterRaw) {
+      const parsed = parseRecommendationCursor(afterRaw)
+      if (!parsed.ok) return { ok: false, code: 'INVALID_RECOMMENDATION_CURSOR', ...base, severity: rawSeverity || null, dataOnly }
+      // R536/R537: filters and window are always bound; v3 also binds limit/offset
+      // unless the caller explicitly opts into allowPageSizeChange.
+      const contextOptions = {
+        windowMinutes: typeof query.windowMinutes === 'string' ? Number(query.windowMinutes) : undefined,
+        afterMinutes: parseAfterMinutes(query.afterMinutes),
+        name,
+        group,
+        kind,
+        severity: rawSeverity || null,
+        dataOnly,
+        expand: rawExpand || null,
+        cursorLimit: paging.limit,
+        cursorOffset: paging.offset,
+      }
+      if (!recommendationCursorMatchesContext(parsed.cursor, contextOptions, allowPageSizeChange)) {
+        return { ok: false, code: 'INVALID_RECOMMENDATION_CURSOR_CONTEXT', ...base, severity: rawSeverity || null, dataOnly }
+      }
+      after = afterRaw
+    }
+    return { ok: true, name, group, kind, severity: rawSeverity || null, dataOnly, expand: rawExpand || null, after, allowPageSizeChange }
+  }
+
   function collectRecommendationsForExport(
     events: Awaited<ReturnType<typeof stores.traces.read>>,
     reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
@@ -7536,21 +10544,28 @@ export async function createMcpAioApp(
       afterMinutes?: number
       name?: string | null
       group?: string | null
+      kind?: string | null
+      dataOnly?: boolean
+      severity?: string | null
+      expand?: string | null
       tasks?: readonly ObservabilityTask[]
     },
   ): ReturnType<typeof buildToolRecommendations>['recommendations'] {
     const catalog = getToolSchemaCatalog()
     const all: ReturnType<typeof buildToolRecommendations>['recommendations'] = []
     let offset = 0
-    for (let page = 0; page < 50; page += 1) {
+    while (true) {
       const current = buildToolRecommendations(events, catalog, {
         ...options,
+        expand: options.expand ?? undefined,
         limit: 100,
         offset,
         reports,
+        osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
       all.push(...current.recommendations)
       if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      if (current.paging.nextOffset <= offset) break
       offset = current.paging.nextOffset
     }
     return all
@@ -7569,16 +10584,19 @@ export async function createMcpAioApp(
   ): ReturnType<typeof buildToolRecommendations>['recommendations'][number] | null {
     const catalog = getToolSchemaCatalog()
     let offset = 0
-    for (let page = 0; page < 50; page += 1) {
+    while (true) {
       const current = buildToolRecommendations(events, catalog, {
         ...options,
+        expand: 'never_used',
         limit: 100,
         offset,
         reports,
+        osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
       const found = current.recommendations.find((recommendation) => recommendation.id === id)
       if (found) return found
       if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      if (current.paging.nextOffset <= offset) break
       offset = current.paging.nextOffset
     }
     return null
@@ -7749,10 +10767,324 @@ export async function createMcpAioApp(
 
   // R520/R521: data-driven recommendations per tool and per group. Built from
   // the R519 read model, the committed tool schema snapshot and feedback.
+  // R533/R534/R535: ranked recommendation export. CSV and NDJSON stream page
+  // by page with no fixed row cap; page/pageSize return a bounded slice and
+  // pageSize > 100 is assembled from multiple 100-row pages. `after` is a
+  // snapshot cursor; CSV/NDJSON accept it too.
+  app.get('/api/observability/recommendations/export', requireScope('traces:read'), async (req, res) => {
+    try {
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'csv' && rawFormat !== 'json' && rawFormat !== 'ndjson') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_EXPORT_FORMAT', error: 'INVALID_RECOMMENDATION_EXPORT_FORMAT' })
+        return
+      }
+      const rawPageBeforeCursor = typeof req.query.page === 'string' ? req.query.page.trim() : ''
+      const rawAfterBeforeCursor = typeof req.query.after === 'string' ? req.query.after.trim() : ''
+      if (/^[1-9]\d*$/.test(rawPageBeforeCursor) && rawAfterBeforeCursor) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGING', error: 'INVALID_RECOMMENDATION_PAGING' })
+        return
+      }
+      const rawContextPageSize = typeof req.query.pageSize === 'string' ? req.query.pageSize.trim() : ''
+      const contextPageSize = /^[1-9]\d*$/.test(rawContextPageSize) && Number(rawContextPageSize) <= RECOMMENDATION_EXPORT_MAX_PAGE_SIZE
+        ? Number(rawContextPageSize)
+        : 100
+      const filterParams = parseRecommendationFilterQuery(req.query as Record<string, unknown>, { limit: contextPageSize, offset: 0 })
+      if (!filterParams.ok) {
+        sendRedactedJson(res, 400, {
+          ok: false,
+          code: filterParams.code,
+          error: filterParams.code,
+          ...(filterParams.code === 'INVALID_RECOMMENDATION_CURSOR_CONTEXT' ? { message: RECOMMENDATION_CURSOR_CONTEXT_MESSAGE } : {}),
+        })
+        return
+      }
+      const rawPage = typeof req.query.page === 'string' ? req.query.page.trim() : ''
+      const rawPageSize = typeof req.query.pageSize === 'string' ? req.query.pageSize.trim() : ''
+      if (rawPage && !/^[1-9]\d*$/.test(rawPage)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGE', error: 'INVALID_RECOMMENDATION_PAGE' })
+        return
+      }
+      if (rawPageSize && !/^[1-9]\d*$/.test(rawPageSize)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGE_SIZE', error: 'INVALID_RECOMMENDATION_PAGE_SIZE' })
+        return
+      }
+      if (rawPage && filterParams.after) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGING', error: 'INVALID_RECOMMENDATION_PAGING' })
+        return
+      }
+      const parsedPageSize = rawPageSize ? Number(rawPageSize) : 100
+      if (parsedPageSize < 1 || parsedPageSize > RECOMMENDATION_EXPORT_MAX_PAGE_SIZE) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGE_SIZE', error: 'INVALID_RECOMMENDATION_PAGE_SIZE' })
+        return
+      }
+      const page = rawPage ? Number(rawPage) : (rawPageSize && !filterParams.after ? 1 : null)
+      if (page !== null && (!Number.isSafeInteger(page) || page < 1)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGE', error: 'INVALID_RECOMMENDATION_PAGE' })
+        return
+      }
+      const pageSize = parsedPageSize
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const fixedNowMs = Date.now()
+      // R536: follow-up cursor pages keep the original snapshot time (asOf) in every nextCursor.
+      const parsedAfterCursor = filterParams.after ? parseRecommendationCursor(filterParams.after) : null
+      const snapshotMs = parsedAfterCursor && parsedAfterCursor.ok ? parsedAfterCursor.cursor.asOf : fixedNowMs
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
+      const reports = await stores.observabilityFeedback.list(access)
+      const { tasks: accessibleTasks } = await listTasksWithTrends(access, fixedNowMs, { events, reports })
+      const baseOptions: Parameters<typeof buildToolRecommendations>[2] = {
+        nowMs: fixedNowMs,
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes,
+        name: filterParams.name,
+        group: filterParams.group,
+        kind: filterParams.kind,
+        dataOnly: filterParams.dataOnly,
+        severity: filterParams.severity,
+        expand: filterParams.expand,
+        cursorLimit: pageSize,
+        cursorOffset: 0,
+        allowPageSizeChange: filterParams.allowPageSizeChange,
+        reports,
+        tasks: accessibleTasks,
+        osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
+      }
+      const catalog = getToolSchemaCatalog()
+      type RecommendationRow = ReturnType<typeof buildToolRecommendations>['recommendations'][number]
+      type RecommendationReport = ReturnType<typeof buildToolRecommendations>
+      const buildChunk = (after: string | null, offset: number, limit: number): RecommendationReport =>
+        buildToolRecommendations(events, catalog, { ...baseOptions, after, offset, limit: Math.max(1, Math.min(100, limit)) })
+
+      const collectRange = (start: number, count: number): { rows: RecommendationRow[]; total: number; first: RecommendationReport } => {
+        const rows: RecommendationRow[] = []
+        let offset = start
+        let total = 0
+        let first: RecommendationReport | null = null
+        while (rows.length < count) {
+          const chunk = buildChunk(null, offset, count - rows.length)
+          if (!first) {
+            first = chunk
+            total = chunk.paging.total
+          }
+          rows.push(...chunk.recommendations)
+          if (!chunk.paging.hasMore || chunk.paging.nextOffset === null || chunk.paging.nextOffset <= offset || chunk.recommendations.length === 0) break
+          offset = chunk.paging.nextOffset
+        }
+        return { rows: rows.slice(0, count), total, first: first ?? buildChunk(null, start, 1) }
+      }
+
+      const collectAfter = (after: string, count: number): { rows: RecommendationRow[]; total: number; consumed: number; first: RecommendationReport; nextCursor: string | null } => {
+        const rows: RecommendationRow[] = []
+        let token: string | null = after
+        let total = 0
+        let consumed = 0
+        let first: RecommendationReport | null = null
+        let nextCursor: string | null = null
+        while (token && rows.length < count) {
+          const chunk = buildChunk(token, 0, count - rows.length)
+          if (!first) {
+            first = chunk
+            total = chunk.paging.total
+            consumed = chunk.paging.offset
+          }
+          rows.push(...chunk.recommendations)
+          nextCursor = chunk.paging.nextCursor
+          if (rows.length >= count || !nextCursor || chunk.recommendations.length === 0 || nextCursor === token) break
+          token = nextCursor
+        }
+        return { rows: rows.slice(0, count), total, consumed, first: first ?? buildChunk(after, 0, 1), nextCursor }
+      }
+
+      const collectAll = (after: string | null): { rows: RecommendationRow[]; total: number; consumed: number; first: RecommendationReport } => {
+        const rows: RecommendationRow[] = []
+        let token: string | null = after
+        let total = 0
+        let consumed = 0
+        let first: RecommendationReport | null = null
+        while (true) {
+          const chunk = buildChunk(token, 0, 100)
+          if (!first) {
+            first = chunk
+            total = chunk.paging.total
+            consumed = chunk.paging.offset
+          }
+          rows.push(...chunk.recommendations)
+          const next = chunk.paging.nextCursor
+          if (!next || next === token || chunk.recommendations.length === 0) break
+          token = next
+        }
+        return { rows, total, consumed, first: first ?? buildChunk(after, 0, 100) }
+      }
+
+      const bounded = page !== null || Boolean(rawPageSize)
+      if (bounded) {
+        const wantsCursor = page === null && Boolean(filterParams.after)
+        const start = page === null ? 0 : (page - 1) * pageSize
+        const slice = wantsCursor && filterParams.after
+          ? (() => {
+              const result = collectAfter(filterParams.after, pageSize)
+              const hasMore = result.consumed + result.rows.length < result.total
+              const last = result.rows[result.rows.length - 1]
+              return {
+                rows: result.rows,
+                total: result.total,
+                consumed: result.consumed,
+                first: result.first,
+                hasMore,
+                nextCursor: hasMore && last ? (() => { const context = recommendationFilterContext(baseOptions); return encodeRecommendationCursor(snapshotMs, recommendationSortKey(last), context.hash, context.limit, context.offset) })() : null,
+              }
+            })()
+          : (() => {
+              const result = collectRange(start, pageSize)
+              const hasMore = start + result.rows.length < result.total
+              const last = result.rows[result.rows.length - 1]
+              return {
+                rows: result.rows,
+                total: result.total,
+                consumed: start,
+                first: result.first,
+                hasMore,
+                nextCursor: hasMore && last ? (() => { const context = recommendationFilterContext(baseOptions); return encodeRecommendationCursor(snapshotMs, recommendationSortKey(last), context.hash, context.limit, context.offset) })() : null,
+              }
+            })()
+        const { first, rows, total, consumed, hasMore, nextCursor } = slice
+        res.setHeader('X-Total-Count', String(total))
+        res.setHeader('X-Returned-Count', String(rows.length))
+        res.setHeader('X-Recommendation-Ranking', 'impact,severity,calls')
+        res.setHeader('Cache-Control', 'no-store')
+        if (page !== null) {
+          res.setHeader('X-Page', String(page))
+          res.setHeader('X-Page-Size', String(pageSize))
+        }
+        if (nextCursor) res.setHeader('X-Next-Cursor', nextCursor)
+        if (rawFormat === 'ndjson') {
+          res.status(200)
+            .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="${page === null ? 'tool-recommendations-cursor' : `tool-recommendations-p${page}`}.ndjson"`)
+          const meta = {
+            kind: 'meta', format: 'ndjson', ranking: ['impact', 'severity', 'calls'], filters: first.filters,
+            total, returned: rows.length, page, pageSize, after: filterParams.after, nextCursor, generatedAt: first.generatedAt,
+          }
+          res.write(`${JSON.stringify(meta)}\n`)
+          for (const rec of rows) res.write(`${JSON.stringify(rec)}\n`)
+          res.end()
+          return
+        }
+        if (rawFormat === 'csv') {
+          res.status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="${page === null ? 'tool-recommendations-cursor' : `tool-recommendations-p${page}`}.csv"`)
+          res.write(RECOMMENDATION_CSV_HEADER)
+          res.write(buildRecommendationsCsvRows(rows))
+          res.end()
+          return
+        }
+        sendRedactedJson(res, 200, {
+          ok: true,
+          ...first,
+          recommendations: rows,
+          paging: {
+            limit: pageSize,
+            offset: consumed,
+            total,
+            returned: rows.length,
+            hasMore,
+            nextOffset: hasMore ? consumed + rows.length : null,
+            nextCursor,
+            after: filterParams.after,
+          },
+          export: { format: 'json', page, pageSize, total, returned: rows.length, after: filterParams.after, nextCursor, ranking: ['impact', 'severity', 'calls'] },
+        })
+        return
+      }
+
+      const first = buildChunk(filterParams.after, 0, 100)
+      const total = first.paging.total
+      const consumed = first.paging.offset
+      const returned = Math.max(0, total - consumed)
+      res.setHeader('X-Total-Count', String(total))
+      res.setHeader('X-Returned-Count', String(returned))
+      res.setHeader('X-Recommendation-Ranking', 'impact,severity,calls')
+      res.setHeader('Cache-Control', 'no-store')
+      if (rawFormat === 'ndjson') {
+        res.status(200)
+          .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+          .setHeader('Content-Disposition', 'attachment; filename="tool-recommendations.ndjson"')
+        const meta = {
+          kind: 'meta', format: 'ndjson', ranking: ['impact', 'severity', 'calls'], filters: first.filters,
+          total, returned, page: null, pageSize: null, after: filterParams.after, nextCursor: null, generatedAt: first.generatedAt,
+        }
+        res.write(`${JSON.stringify(meta)}\n`)
+        let current = first
+        let token: string | null = filterParams.after
+        while (true) {
+          if (res.destroyed) return
+          for (const rec of current.recommendations) res.write(`${JSON.stringify(rec)}\n`)
+          const next = current.paging.nextCursor
+          if (!next || next === token || current.recommendations.length === 0) break
+          token = next
+          current = buildChunk(next, 0, 100)
+        }
+        res.end()
+        return
+      }
+      if (rawFormat === 'csv') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', 'attachment; filename="tool-recommendations.csv"')
+        res.write(RECOMMENDATION_CSV_HEADER)
+        let current = first
+        let token: string | null = filterParams.after
+        while (true) {
+          if (res.destroyed) return
+          if (current.recommendations.length > 0) res.write(buildRecommendationsCsvRows(current.recommendations))
+          const next = current.paging.nextCursor
+          if (!next || next === token || current.recommendations.length === 0) break
+          token = next
+          current = buildChunk(next, 0, 100)
+        }
+        res.end()
+        return
+      }
+      const all = collectAll(filterParams.after)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...all.first,
+        recommendations: all.rows,
+        paging: {
+          limit: Math.max(1, total),
+          offset: all.consumed,
+          total: all.total,
+          returned: all.rows.length,
+          hasMore: false,
+          nextOffset: null,
+          nextCursor: null,
+          after: filterParams.after,
+        },
+        export: { format: 'json', page: null, pageSize: null, total: all.total, returned: all.rows.length, after: filterParams.after, nextCursor: null, ranking: ['impact', 'severity', 'calls'] },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.get('/api/observability/recommendations', requireScope('traces:read'), async (req, res) => {
     try {
       const access = ownerAccessFor(req)
       const events = await stores.traces.read({ limit: 5000, access })
+      const filterParams = parseRecommendationFilterQuery(req.query as Record<string, unknown>, {
+        limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+        offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+      })
+      if (!filterParams.ok) {
+        sendRedactedJson(res, 400, {
+          ok: false,
+          code: filterParams.code,
+          error: filterParams.code,
+          ...(filterParams.code === 'INVALID_RECOMMENDATION_CURSOR_CONTEXT' ? { message: RECOMMENDATION_CURSOR_CONTEXT_MESSAGE } : {}),
+        })
+        return
+      }
       const reports = await stores.observabilityFeedback.list(access)
       const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
       const nowMs = Date.now()
@@ -7761,13 +11093,19 @@ export async function createMcpAioApp(
         nowMs,
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
         afterMinutes,
-        name: typeof req.query.name === 'string' ? req.query.name : null,
-        group: typeof req.query.group === 'string' ? req.query.group : null,
-        kind: typeof req.query.kind === 'string' ? req.query.kind : null,
+        name: filterParams.name,
+        group: filterParams.group,
+        kind: filterParams.kind,
+        dataOnly: filterParams.dataOnly,
+        severity: filterParams.severity,
+        expand: filterParams.expand,
+        after: filterParams.after,
+        allowPageSizeChange: filterParams.allowPageSizeChange,
         limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
         reports,
         tasks: accessibleTasks,
+        osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
       const feedback = buildFeedbackReadModel(reports, events, {
         nowMs,
@@ -7883,10 +11221,12 @@ export async function createMcpAioApp(
       if (rawRegressed === '1' || rawRegressed === 'true') regressedFilter = true
       else if (rawRegressed === '0' || rawRegressed === 'false') regressedFilter = false
       const rawVerified = typeof req.query.verified === 'string' ? req.query.verified.trim().toLowerCase() : ''
+      const rawTrigger = typeof req.query.trigger === 'string' ? req.query.trigger.trim().toLowerCase() : ''
+      const triggerFilter = rawTrigger && (REGRESSION_TRIGGERS as readonly string[]).includes(rawTrigger) ? rawTrigger : null
       let verifiedFilter: boolean | null = null
       if (rawVerified === '1' || rawVerified === 'true') verifiedFilter = true
       else if (rawVerified === '0' || rawVerified === 'false') verifiedFilter = false
-      if ((rawStatus && !statusFilter) || (rawRegressed && regressedFilter === null) || (rawVerified && verifiedFilter === null)) {
+      if ((rawStatus && !statusFilter) || (rawRegressed && regressedFilter === null) || (rawVerified && verifiedFilter === null) || (rawTrigger && !triggerFilter)) {
         sendRedactedJson(res, 400, { ok: false, code: 'TASK_FILTER_INVALID', error: 'TASK_FILTER_INVALID' })
         return
       }
@@ -7895,20 +11235,28 @@ export async function createMcpAioApp(
         if (statusFilter && task.status !== statusFilter) return false
         if (regressedFilter !== null && task.regressed !== regressedFilter) return false
         if (verifiedFilter !== null && task.verified !== verifiedFilter) return false
+        if (triggerFilter && (!task.regressed || (task.lastRegression?.trigger ?? '') !== triggerFilter)) return false
         return true
       })
-      const parsedLimit = Number.parseInt(String(req.query.limit ?? '25'), 10)
-      const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
-      const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25
-      const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
-      const paged = filtered.slice(offset, offset + limit)
-      const nextOffset = offset + paged.length < filtered.length ? offset + paged.length : null
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '25'
+      const rawOffset = typeof req.query.offset === 'string' ? req.query.offset.trim() : '0'
+      if (!/^\d+$/.test(rawLimit) || !/^\d+$/.test(rawOffset)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'TASK_PAGING_INVALID', error: 'TASK_PAGING_INVALID' })
+        return
+      }
+      const limit = Math.max(1, Math.min(100, Number.parseInt(rawLimit, 10)))
+      const offset = Math.max(0, Number.parseInt(rawOffset, 10))
+      const regressionOrder = regressedFilter === true || statusFilter === 'open'
+      const ordered = regressionOrder ? sortTasksByRegression(filtered) : filtered
+      const paged = ordered.slice(offset, offset + limit)
+      const nextOffset = offset + paged.length < ordered.length ? offset + paged.length : null
       const byStatus = Object.fromEntries(['open', 'accepted', 'resolved', 'verified', 'dismissed'].map((status) => [status, 0])) as Record<string, number>
       for (const task of allTasks) byStatus[task.status] = (byStatus[task.status] ?? 0) + 1
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: new Date(nowMs).toISOString(),
-        filters: { status: statusFilter, regressed: regressedFilter, verified: verifiedFilter },
+        filters: { status: statusFilter, regressed: regressedFilter, verified: verifiedFilter, trigger: triggerFilter },
+        sort: regressionOrder ? 'worst_regression' : 'newest',
         paging: {
           limit,
           offset,
@@ -7924,8 +11272,10 @@ export async function createMcpAioApp(
           verifiedTasks: allTasks.filter((task) => task.verified).length,
         },
         regressionSummary: taskRegressionSummary(allTasks, nowMs),
+        queue: queueSummaryRows(allTasks, nowMs),
         tasks: paged.map((task) => ({
           ...withTaskAge(task, nowMs),
+          sla: taskQueueSla(task, nowMs, 60),
           trend: trendByTask.get(task.id) ?? null,
         })),
       })
@@ -7959,8 +11309,3677 @@ export async function createMcpAioApp(
         measurementId: measurementWindow?.measurementId ?? requestedMeasurement,
         measurement: measurementWindow,
         trend,
-        task: { ...withTaskAge(task, nowMs), trend },
+        task: { ...withTaskAge(task, nowMs), sla: taskQueueSla(task, nowMs, 60), trend },
       })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R526: one-link investigation bundle with task, measurements, windows,
+  // history, proof links and export hashes (JSON or Markdown).
+  app.get('/api/observability/tasks/:id/report', requireScope('traces:read'), async (req, res) => {
+    try {
+      const formatRaw = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (formatRaw !== 'json' && formatRaw !== 'md' && formatRaw !== 'markdown') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_REPORT_FORMAT', error: 'INVALID_REPORT_FORMAT' })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const id = String(req.params.id ?? '')
+      const { tasks, trendByTask } = await listTasksWithTrends(access, nowMs)
+      const task = tasks.find((entry) => entry.id === id)
+      if (!task) {
+        sendRedactedJson(res, 404, { ok: false, code: 'TASK_NOT_FOUND', error: 'TASK_NOT_FOUND' })
+        return
+      }
+      const trend = trendByTask.get(task.id) ?? null
+      const windows = trend?.windows ?? []
+      const proofLinks: Array<{ label: string; href: string }> = [
+        { label: 'Investigation report (JSON)', href: `/api/observability/tasks/${encodeURIComponent(task.id)}/report?format=json` },
+        { label: 'Investigation report (Markdown)', href: `/api/observability/tasks/${encodeURIComponent(task.id)}/report?format=md` },
+      ]
+      for (const window of windows) {
+        proofLinks.push({
+          label: `Trend measurement ${window.label}`,
+          href: `/api/observability/tasks/${encodeURIComponent(task.id)}/trend?measurement=${encodeURIComponent(window.measurementId)}`,
+        })
+      }
+      if (task.lastRegression) proofLinks.push({ label: `Regression ${task.lastRegression.windowLabel ?? ''}`.trim(), href: task.lastRegression.link })
+      if (task.lastVerification) proofLinks.push({ label: `Verification ${task.lastVerification.windowLabel}`, href: task.lastVerification.link })
+      proofLinks.push({ label: 'Observability export', href: '/api/observability/export?format=json&tasks=1' })
+      const base: Record<string, any> = {
+        format: 'mcp-aio-task-investigation-v1',
+        generatedAt: new Date(nowMs).toISOString(),
+        task: { ...withTaskAge(task, nowMs), sla: taskQueueSla(task, nowMs, 60) },
+        measurements: windows,
+        windows,
+        trend,
+        history: task.history,
+        regressions: task.regressions,
+        proofLinks,
+        surfacePin: task.acceptedSurfacePin,
+        exportHashes: { algorithm: 'sha256' },
+      }
+      const jsonDigest = createHash('sha256').update(JSON.stringify(base)).digest('hex')
+      const preHashReport = { ...base, exportHashes: { algorithm: 'sha256', json: jsonDigest } }
+      const markdownDigest = createHash('sha256').update(renderTaskInvestigationMarkdown(preHashReport)).digest('hex')
+      const report = {
+        ...base,
+        exportHashes: { algorithm: 'sha256', json: jsonDigest, markdown: markdownDigest },
+      }
+      if (formatRaw === 'md' || formatRaw === 'markdown') {
+        const markdown = renderTaskInvestigationMarkdown(report)
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+        res.setHeader('Content-Disposition', `inline; filename="task-${task.id}-report.md"`)
+        res.send(markdown)
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, ...report })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R526: queue controls for open regressions: assignee, acknowledge and snooze.
+  app.post('/api/observability/tasks/:id/queue', requireScope('traces:read'), async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {}
+      const input: TaskQueueInput = {}
+      if ('assignee' in body) {
+        if (body.assignee !== null && typeof body.assignee !== 'string') {
+          sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+          return
+        }
+        input.assignee = body.assignee as string | null
+      }
+      for (const field of ['team', 'onCall'] as const) {
+        if (!(field in body)) continue
+        const value = body[field]
+        if (value !== null && typeof value !== 'string') {
+          sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+          return
+        }
+        input[field] = value as string | null
+      }
+      if ('acknowledge' in body) {
+        if (typeof body.acknowledge !== 'boolean') {
+          sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+          return
+        }
+        input.acknowledge = body.acknowledge
+      }
+      if ('snoozeMinutes' in body) {
+        const value = body.snoozeMinutes
+        if (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 10080)) {
+          sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+          return
+        }
+        input.snoozeMinutes = value as number | null
+      }
+      if (Object.keys(input).length === 0) {
+        sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const result = await stores.observabilityTasks.queueUpdate(String(req.params.id ?? ''), access, input, nowMs)
+      if (!result.ok) {
+        const status = result.code === 'TASK_NOT_FOUND' ? 404 : 409
+        sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      emitTaskOtel({
+        name: 'mcp.observability.task',
+        action: result.task.history[result.task.history.length - 1]?.action ?? 'queue',
+        status: result.task.status,
+        atMs: nowMs,
+      }, result.task)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        task: { ...withTaskAge(result.task, nowMs), sla: taskQueueSla(result.task, nowMs, 60) },
+        queue: queueSummaryRows(await stores.observabilityTasks.list(access), nowMs),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R527/R528: manual trigger for the SLA watch (same code as the automatic timer).
+  // The watch mutates every owner's task and emits system events, so it is operator-only.
+  app.post('/api/observability/sla/evaluate', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const result = await evaluateTaskSlaWatch(Date.now())
+      if (result.busy === true) {
+        sendRedactedJson(res, 409, result)
+        return
+      }
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R530: SLA delivery queue preview and manual retry (operator only). The
+  // preview never exposes channel URLs or payload bodies, only hashes and
+  // redacted error text.
+  app.get('/api/observability/sla/queue', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '50'
+      if (!/^\d+$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_QUEUE_LIMIT', error: 'INVALID_QUEUE_LIMIT' })
+        return
+      }
+      const limit = Math.max(1, Math.min(200, Number.parseInt(rawLimit, 10)))
+      const status = await slaDelivery.queueStatus(limit)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: status.generatedAt,
+        counts: status.counts,
+        limits: status.limits,
+        metrics: status.metrics,
+        deadLetterAging: status.deadLetterAging,
+        history: status.history,
+        paging: { limit, queued: status.queued.length, deadLetters: status.deadLetters.length },
+        queued: status.queued.slice(0, limit),
+        deadLetters: status.deadLetters.slice(0, limit),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R532: SLA queue metrics in Prometheus text or JSON form (operator only).
+  app.get('/api/observability/sla/queue/metrics', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      const format: SlaMetricsFormat | null =
+        rawFormat === 'json' ? 'json'
+          : rawFormat === 'prometheus' || rawFormat === 'prom' ? 'prometheus'
+            : null
+      if (!format) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_METRICS_FORMAT', error: 'INVALID_SLA_METRICS_FORMAT' })
+        return
+      }
+      const status = await slaDelivery.queueStatus(20)
+      const rendered = renderSlaMetricsContent(status, format)
+      res.status(200)
+        .setHeader('Content-Type', rendered.contentType)
+        .setHeader('Cache-Control', 'no-store')
+        .send(rendered.content)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R532: write a signed metrics export file and append it to the audit chain.
+  app.post('/api/observability/sla/queue/metrics/export', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {}
+      const rawFormat = typeof body.format === 'string' ? body.format.trim().toLowerCase() : 'json'
+      const format: SlaMetricsFormat | null =
+        rawFormat === 'json' ? 'json'
+          : rawFormat === 'prometheus' || rawFormat === 'prom' ? 'prometheus'
+            : null
+      if (!format) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_METRICS_FORMAT', error: 'INVALID_SLA_METRICS_FORMAT' })
+        return
+      }
+      const result = await exportSlaMetricsAudit(format)
+      sendRedactedJson(res, 201, { ok: true, export: result.entry, file: result.file })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R535: retention status for long-running operator state files.
+  app.get('/api/observability/retention', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const status = await readRetentionStatus()
+      sendRedactedJson(res, 200, { ok: true, ...status })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  async function performRetentionPrune(input: {
+    dryRun: boolean
+    actor: string
+    actorTokenId: string | null
+    nowMs: number
+    trigger?: 'operator' | 'schedule'
+    orphanMaxAgeMs?: number
+  }): Promise<Record<string, unknown>> {
+    const dryRun = input.dryRun
+    const actor = input.actor
+    const actorTokenId = input.actorTokenId
+    const nowMs = input.nowMs
+    const trigger = input.trigger ?? 'operator'
+    const orphanMaxAgeMs = typeof input.orphanMaxAgeMs === 'number' && Number.isFinite(input.orphanMaxAgeMs)
+      ? Math.max(0, Math.trunc(input.orphanMaxAgeMs))
+      : stores.config.retentionPruneOrphanMaxAgeMs
+    let integrityFailure: { message: string; codes: string[]; issues: Array<Record<string, unknown>> } | null = null
+    const actions: Record<string, Record<string, unknown>> = {}
+    try {
+      const chainResult = await withLock(join(stores.config.home, '.locks'), 'sla-metrics-audit-chain', async () => {
+        const chainState = await readSlaMetricsChainState()
+        if (chainState.error) throw new Error(`SLA_EXPORT_CHAIN_${chainState.error.toUpperCase()}`)
+        const chainEntries = chainState.entries as Array<Record<string, unknown> & { id: string; index: number; createdAt: string }>
+        const trimmed = trimSlaMetricsChain(chainEntries, nowMs, {
+          maxEntries: SLA_EXPORT_CHAIN_MAX_ENTRIES,
+          maxAgeMs: SLA_EXPORT_CHAIN_MAX_AGE_MS,
+        })
+        const files = await pruneSlaExportFiles(trimmed.kept, nowMs, { apply: !dryRun, maxAgeMs: orphanMaxAgeMs })
+        const entriesDropped = chainState.entries.length - files.kept.length
+        const chainChanged = trimmed.trimmed || entriesDropped > 0
+        let trimmedStart = chainState.trimmedStart
+        let firstIndex = chainState.firstIndex
+        let trimmedAt = chainState.trimmedAt
+        if (chainChanged) {
+          trimmedStart = true
+          const firstKept = files.kept[0]?.index
+          if (typeof firstKept === 'number' && Number.isInteger(firstKept)) firstIndex = firstKept
+          trimmedAt = new Date(nowMs).toISOString()
+          if (!dryRun) {
+            const persisted = { version: 1, entries: files.kept, trimmedStart, firstIndex, trimmedAt }
+            await writeFileAtomic(slaMetricsChainFile, `${JSON.stringify(persisted)}\n`, { mode: 0o600 })
+          }
+        }
+        return {
+          changed: chainChanged || files.trimmed,
+          droppedEntries: entriesDropped,
+          keptEntries: files.kept.length,
+          droppedFiles: files.droppedIds.length,
+          droppedFileIds: files.droppedIds,
+          droppedBytes: files.droppedBytes,
+          droppedFilesPlan: files.filesToDelete,
+          filesToDelete: files.filesToDelete,
+          plannedFiles: files.plannedFiles,
+          plannedBytes: files.plannedBytes,
+          bytesToDelete: files.bytesToDelete,
+          orphanPlan: files.orphanPlan,
+          blockedFiles: files.blockedFiles,
+          trimmedStart,
+          firstIndex: firstIndex ?? null,
+          trimmedAt,
+        }
+      })
+      actions.chain = {
+        applied: !dryRun,
+        changed: chainResult.changed,
+        droppedEntries: chainResult.droppedEntries,
+        keptEntries: chainResult.keptEntries,
+        trimmedStart: chainResult.trimmedStart,
+        firstIndex: chainResult.firstIndex,
+        trimmedAt: chainResult.trimmedAt,
+      }
+      actions.exports = {
+        applied: !dryRun,
+        changed: chainResult.droppedFiles > 0,
+        droppedFiles: chainResult.droppedFiles,
+        droppedFileIds: chainResult.droppedFileIds,
+        droppedBytes: chainResult.droppedBytes,
+        filesToDelete: chainResult.filesToDelete,
+        plannedFiles: chainResult.plannedFiles,
+        plannedBytes: chainResult.plannedBytes,
+        bytesToDelete: chainResult.bytesToDelete,
+        orphanPlan: chainResult.orphanPlan,
+        blockedFiles: chainResult.blockedFiles,
+      }
+    } catch (error) {
+      const message = describeError(error)
+      actions.chain = { applied: !dryRun, changed: false, error: message }
+      actions.exports = { applied: !dryRun, changed: false, error: message }
+    }
+    try {
+      const result = await pruneOsirisStallAlerts(nowMs, { apply: !dryRun })
+      actions.osirisStallAlerts = { applied: !dryRun, ...result }
+    } catch (error) {
+      actions.osirisStallAlerts = { applied: !dryRun, changed: false, error: describeError(error) }
+    }
+    try {
+      const result = await slaDelivery.pruneRetention(nowMs, { dryRun })
+      actions.slaDeliveries = { applied: !dryRun, ...result }
+    } catch (error) {
+      actions.slaDeliveries = { applied: !dryRun, changed: false, error: describeError(error) }
+    }
+    try {
+      const result = await skillSync.pruneRetention(nowMs, { dryRun })
+      actions.skillSyncState = { applied: !dryRun, ...result }
+    } catch (error) {
+      actions.skillSyncState = { applied: !dryRun, changed: false, error: describeError(error) }
+    }
+    try {
+      const result = await stores.observabilityTasks.prune(nowMs, { dryRun })
+      const rotatedFiles = result.archiveRotations.reduce((sum, rotation) => sum + rotation.removedFiles.length, 0)
+      actions.tasks = {
+        applied: !dryRun,
+        changed: result.trimmed || result.archived > 0 || result.archiveRotations.length > 0,
+        dropped: result.dropped,
+        trimmed: result.trimmed,
+        archived: result.archived,
+        archiveFile: result.archiveFile,
+        archiveRotations: result.archiveRotations.length,
+        archiveRotatedFiles: rotatedFiles,
+        archiveIntegrity: result.archiveIntegrity,
+      }
+    } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        integrityFailure = {
+          message: error.message,
+          codes: error.codes,
+          issues: error.issues.map((issue) => ({ code: issue.code, reason: issue.reason, file: issue.file, ...(issue.detail ? { detail: issue.detail } : {}) })),
+        }
+        actions.tasks = {
+          applied: !dryRun,
+          changed: false,
+          error: error.message,
+          errorCode: error.code,
+          errorCodes: error.codes,
+          issues: integrityFailure.issues,
+        }
+      } else {
+        actions.tasks = { applied: !dryRun, changed: false, error: describeError(error) }
+      }
+    }
+    const status = await readRetentionStatus()
+    const errors = Object.entries(actions).filter(([, action]) => typeof action.error === 'string').map(([state]) => state)
+    const changedStates = Object.entries(actions)
+      .filter(([, action]) => action.changed === true)
+      .map(([state]) => state)
+    const at = new Date(nowMs).toISOString()
+    let event: { id?: string } | null = null
+    try {
+      event = await stores.events.record({
+        name: 'observability.retention.pruned',
+        ownerId: null,
+        ts: at,
+        data: {
+          actor,
+          actorTokenId,
+          dryRun,
+          trigger,
+          changedStates: changedStates.join(',') || 'none',
+          droppedEntries: Number(actions.chain?.droppedEntries ?? 0),
+          droppedFiles: Number(actions.exports?.droppedFiles ?? 0),
+          droppedAlerts: Number(actions.osirisStallAlerts?.droppedAlerts ?? 0),
+          droppedDeliveries: Number(actions.slaDeliveries?.droppedDeliveries ?? 0),
+          droppedRuns: Number(actions.skillSyncState?.droppedRuns ?? 0),
+          droppedTasks: Number(actions.tasks?.dropped ?? 0),
+          archivedTasks: Number(actions.tasks?.archived ?? 0),
+          archiveRotations: Number(actions.tasks?.archiveRotations ?? 0),
+          archiveRotatedFiles: Number(actions.tasks?.archiveRotatedFiles ?? 0),
+          orphanFiles: status.exports ? (status.exports as { orphanFiles?: number }).orphanFiles ?? 0 : 0,
+          errorStates: errors.join(',') || 'none',
+          archiveSigned: (actions.tasks?.archiveIntegrity as { signed?: boolean } | undefined)?.signed === true ? 'true' : 'false',
+          archiveManifestHash: typeof (actions.tasks?.archiveIntegrity as { manifestHash?: unknown } | undefined)?.manifestHash === 'string'
+            ? String((actions.tasks?.archiveIntegrity as { manifestHash?: string }).manifestHash)
+            : 'none',
+          archiveKeyId: typeof (actions.tasks?.archiveIntegrity as { keyId?: unknown } | undefined)?.keyId === 'string'
+            ? String((actions.tasks?.archiveIntegrity as { keyId?: string }).keyId)
+            : 'none',
+          archiveErrorCodes: Array.isArray(actions.tasks?.errorCodes) ? (actions.tasks?.errorCodes as string[]).join(',') : 'none',
+        },
+      })
+    } catch { event = null }
+    if (integrityFailure) {
+      try {
+        await stores.events.record({
+          name: 'observability.retention.archive.integrity',
+          ownerId: null,
+          ts: at,
+          data: {
+            actor,
+            actorTokenId,
+            dryRun,
+            trigger,
+            message: integrityFailure.message,
+            codes: integrityFailure.codes.join(','),
+            issues: JSON.stringify(integrityFailure.issues),
+            pruneEventId: event?.id ?? '',
+          },
+        })
+      } catch { /* audit failure must not hide the prune result */ }
+    }
+
+    return {
+      ok: errors.length === 0,
+      dryRun,
+      trigger,
+      archiveIntegrityFailure: integrityFailure,
+      generatedAt: at,
+      actor: { label: actor, tokenId: actorTokenId, role: 'admin' },
+      actions,
+      orphanPlan: (actions.exports as { orphanPlan?: unknown } | undefined)?.orphanPlan ?? null,
+      orphans: (status.exports as { orphans?: unknown }).orphans ?? [],
+      health: status.health,
+      audit: {
+        recorded: Boolean(event),
+        eventId: event?.id ?? null,
+        event: 'observability.retention.pruned',
+        at,
+        actor,
+        dryRun,
+        trigger,
+        changedStates,
+      },
+      retention: status,
+    }
+  }
+
+  // R540-R543: editable retention prune schedule configuration + audit of each change.
+  async function handleRetentionScheduleUpdate(req: Request, res: Response): Promise<void> {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
+        return
+      }
+      const fields = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours', 'alarmAfterIntervals', 'alertAfterIntervals', 'missedIntervalsThreshold', 'alarmIntervals', 'staleAfterIntervals', 'alarmEscalationIntervals', 'escalationIntervals', 'escalationAfterIntervals', 'alarmLevel3Intervals', 'alarmThirdLevelIntervals', 'level3EscalationIntervals', 'alarmLevel3AfterIntervals', 'alarmChannelTemplates', 'alarmEscalationWindows', 'alarmQuietWindows', 'alarmTemplateRules', 'alarmTemplateConditions', 'alarmMaintenanceWindows', 'alarmLevel3ExtraRoutes', 'alarmLevel3Routes', 'windows', 'exceptionWindows', 'holidayWindows', 'scheduleDualApproval', 'dualApproval', 'requireDualApproval', 'dualApprovalRequired', 'stateLimits', 'comment']
+      if (!fields.some((key) => body[key] !== undefined)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
+        return
+      }
+      const before = getRetentionScheduleConfig()
+      const validated = validateRetentionSchedulePatch(before, body)
+      if (!validated.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error, ...(validated.conflicts ? { conflicts: validated.conflicts } : {}) })
+        return
+      }
+      const next = validated.next
+      const changed = validated.changed
+      const comments = typeof body.comment === 'string' ? body.comment.trim() : ''
+      const beforeSnapshot = retentionScheduleConfigSnapshot(before)
+      const afterSnapshot = retentionScheduleConfigSnapshot(next)
+      if (body.preview === true) {
+        const diff = retentionScheduleDiff(before, next, changed)
+        sendRedactedJson(res, 200, {
+          ok: true, preview: true, saved: false, previewHash: retentionSchedulePreviewHash(before, next),
+          changed, changes: diff, diff, requiresApproval: true,
+          current: retentionScheduleConfigView(before), next: retentionScheduleConfigView(next),
+        })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      let eventId: string | null = null
+      if (changed.length > 0) {
+        next.updatedAt = at
+        next.updatedBy = actor
+        retentionScheduleRuntime = next
+        try {
+          await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+        } catch (error) {
+          retentionScheduleRuntime = before
+          throw error
+        }
+        if (changed.includes('enabled') || changed.includes('intervalMs')) startRetentionPruneSchedule()
+        try {
+          const event = await stores.events.record({
+            name: 'observability.retention.schedule.updated',
+            ownerId: null,
+            ts: at,
+            data: {
+              actor,
+              actorTokenId,
+              trigger: 'operator',
+              changed: changed.join(','),
+              comment: comments || undefined,
+              before: JSON.stringify(beforeSnapshot),
+              after: JSON.stringify(afterSnapshot),
+              ...afterSnapshot,
+            },
+          })
+          eventId = typeof event.id === 'string' ? event.id : null
+          await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at, comments)
+        } catch { /* schedule change succeeds even if audit storage fails */ }
+      } else {
+        retentionScheduleRuntime = next
+      }
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const history = await readRetentionScheduleHistory()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        updated: changed.length > 0,
+        changed,
+        at,
+        actor,
+        comment: comments || null,
+        eventId,
+        event: 'observability.retention.schedule.updated',
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()),
+        schedule,
+        history,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  }
+
+  app.get('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()),
+        schedule,
+        alarm: schedule.alarm,
+        history: await readRetentionScheduleHistory(),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.get('/api/observability/retention/schedule/history', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const history = await readRetentionScheduleHistory(50)
+      sendRedactedJson(res, 200, { ok: true, history })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R543: approval history with operator comments.
+  app.get('/api/observability/retention/schedule/approvals', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const history = await readRetentionScheduleHistory(100)
+      const approvals = history.map((entry) => ({
+        eventId: entry.eventId, name: entry.name, at: entry.ts, ts: entry.ts,
+        actor: entry.actor, actorTokenId: entry.actorTokenId,
+        comment: entry.comment ?? null, changed: entry.changed, trigger: entry.trigger,
+        approved: entry.name === 'observability.retention.schedule.bulk_approved' || entry.name === 'observability.retention.schedule.updated' || entry.name === 'observability.retention.schedule.restored',
+        restorable: entry.restorable, before: entry.before, after: entry.after,
+      }))
+      sendRedactedJson(res, 200, { ok: true, approvals, history })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R543: differential merge of per-state limits (null deletes a field).
+  app.post('/api/observability/retention/schedule/state-limits/merge', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body || body.stateLimits === undefined) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const patch = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? body.changes as Record<string, unknown> : body
+      const mergeMode = patch.stateLimitsMerge ?? patch.mergeStateLimits ?? 'merge'
+      const merged = retentionMergeStateLimits(current.stateLimits, patch.stateLimits, mergeMode)
+      if (!merged.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: merged.code, error: merged.code })
+        return
+      }
+      const before = JSON.stringify(current.stateLimits)
+      const after = JSON.stringify(merged.stateLimits)
+      const perStateDelta: Record<string, unknown> = {}
+      for (const state of RETENTION_STATE_NAMES) {
+        const a = current.stateLimits[state] ?? {}; const b = merged.stateLimits[state] ?? {}
+        const changedFields: Record<string, unknown> = {}
+        for (const field of RETENTION_STATE_LIMIT_FIELDS) {
+          if (JSON.stringify((a as Record<string, unknown>)[field] ?? null) !== JSON.stringify((b as Record<string, unknown>)[field] ?? null)) changedFields[field] = { before: (a as Record<string, unknown>)[field] ?? null, after: (b as Record<string, unknown>)[field] ?? null }
+        }
+        if (Object.keys(changedFields).length > 0) perStateDelta[state] = changedFields
+      }
+      sendRedactedJson(res, 200, {
+        ok: true, merge: true, stateLimits: merged.stateLimits, delta: perStateDelta,
+        changed: before !== after, current: current.stateLimits, effectiveLimits: retentionPolicyPreview({ ...current, stateLimits: merged.stateLimits }),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R542: alarm deliveries, retries and level-2 escalation.
+  app.get('/api/observability/retention/schedule/alarm/deliveries', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const history = (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2' || record.event === 'retention_schedule_alarm_level3').slice(-100).reverse()
+      const queue = await slaDelivery.queueStatus(200)
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2' || job.event === 'retention_schedule_alarm_level3'
+      const queued = queue.queued.filter(isAlarm)
+      const deadLetters = queue.deadLetters.filter(isAlarm)
+      const actions = queue.history.filter((entry) => entry.event === 'retention_schedule_alarm' || entry.event === 'retention_schedule_alarm_level2' || entry.event === 'retention_schedule_alarm_level3')
+      const alarmState = await readRetentionAlarmState()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        deliveries: history,
+        queued,
+        deadLetters,
+        actions,
+        counts: { deliveries: history.length, queued: queued.length, deadLetters: deadLetters.length, retries: queue.metrics.manualRetries, attempts: queue.metrics.attempts, delivered: queue.metrics.delivered, deadLettered: queue.metrics.deadLettered },
+        metrics: queue.metrics,
+        limits: queue.limits,
+        alarm: {
+          active: alarmState.active === true,
+          fingerprint: typeof alarmState.fingerprint === 'string' ? alarmState.fingerprint : null,
+          notifiedAt: typeof alarmState.notifiedAt === 'string' ? alarmState.notifiedAt : null,
+          level2Notified: alarmState.level2Notified === true,
+          level2At: typeof alarmState.level2At === 'string' ? alarmState.level2At : null,
+          level2EventId: typeof alarmState.level2EventId === 'string' ? alarmState.level2EventId : null,
+          level2Deliveries: typeof alarmState.level2Deliveries === 'number' ? alarmState.level2Deliveries : 0,
+          level3Notified: alarmState.level3Notified === true,
+          level3At: typeof alarmState.level3At === 'string' ? alarmState.level3At : null,
+          level3EventId: typeof alarmState.level3EventId === 'string' ? alarmState.level3EventId : null,
+          level3Deliveries: typeof alarmState.level3Deliveries === 'number' ? alarmState.level3Deliveries : 0,
+          escalationLevel: alarmState.level3Notified === true ? 3 : alarmState.level2Notified === true ? 2 : alarmState.notifiedAt ? 1 : 0,
+        },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.get('/api/observability/retention/schedule/alarm', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const queue = await slaDelivery.queueStatus(100)
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2' || job.event === 'retention_schedule_alarm_level3'
+      sendRedactedJson(res, 200, {
+        ok: true,
+        alarm: schedule.alarm,
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()),
+        deliveries: (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2' || record.event === 'retention_schedule_alarm_level3').slice(-50).reverse(),
+        queued: queue.queued.filter(isAlarm),
+        deadLetters: queue.deadLetters.filter(isAlarm),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/alarm/escalate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const requestedLevel = body.level === 3 || body.level === '3' || body.forceLevel3 === true ? 3 : 2
+      const result = await syncRetentionScheduleAlarm(Date.now(), { forceLevel2: requestedLevel >= 2, ...(requestedLevel === 3 ? { forceLevel3: true } : {}), level: requestedLevel, actor, actorTokenId })
+      if (result.active !== true) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE', error: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE' })
+        return
+      }
+      const schedule = await retentionPruneScheduleStatus()
+      sendRedactedJson(res, 200, { ok: true, ...result, alarm: schedule.alarm })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R544: operator alarm acknowledgement (audited, no duplicate ack for the same fingerprint).
+  app.post('/api/observability/retention/schedule/alarm/ack', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const noteRaw = body.note ?? body.comment
+      if (noteRaw !== undefined && (typeof noteRaw !== 'string' || noteRaw.length > 300 || /[\u0000-\u001f\u007f]/.test(noteRaw))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ACK_NOTE', error: 'INVALID_RETENTION_SCHEDULE_ACK_NOTE' })
+        return
+      }
+      const note = typeof noteRaw === 'string' ? noteRaw.trim() : ''
+      const nowMs = Date.now()
+      const config = getRetentionScheduleConfig()
+      const persisted = await readRetentionPruneScheduleState()
+      const alarm = buildRetentionScheduleAlarm(persisted, config, nowMs)
+      if (alarm.active !== true) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE', error: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE' })
+        return
+      }
+      const fingerprint = retentionScheduleAlarmFingerprint(alarm)
+      const previous = await readRetentionAlarmState()
+      if (previous.active === true && previous.acknowledged === true && previous.ackFingerprint === fingerprint) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_ALARM_ALREADY_ACKNOWLEDGED', error: 'RETENTION_SCHEDULE_ALARM_ALREADY_ACKNOWLEDGED', acknowledgedAt: previous.ackedAt ?? null, acknowledgedBy: previous.ackedBy ?? null })
+        return
+      }
+      const at = new Date(nowMs).toISOString()
+      const escalationLevel = previous.level3Notified === true && previous.level3Fingerprint === fingerprint ? 3 : previous.level2Notified === true && previous.level2Fingerprint === fingerprint ? 2 : previous.notifiedAt ? 1 : 0
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.schedule.alarm.acked', ownerId: null, ts: at,
+          data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', fingerprint: fingerprint ?? 'none', escalationLevel, level3Notified: previous.level3Notified === true ? 'true' : 'false', note: note.slice(0, 200), codes: (Array.isArray(alarm.codes) ? alarm.codes as string[] : []).join(',') },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* ack succeeds even if audit storage fails */ }
+      const nextState: Record<string, unknown> = {
+        ...previous, version: 1, active: true, fingerprint,
+        acknowledged: true, ackFingerprint: fingerprint, ackedAt: at, ackedBy: actor, ackedByTokenId: actorTokenId, ackNote: note || null, ackedEventId: eventId,
+        escalationLevel,
+      }
+      await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(nextState, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
+      const schedule = await retentionPruneScheduleStatus()
+      sendRedactedJson(res, 200, { ok: true, acknowledged: true, acknowledgedAt: at, acknowledgedBy: actor, acknowledgedByTokenId: actorTokenId, note: note || null, escalationLevel, fingerprint, eventId, event: 'observability.retention.schedule.alarm.acked', alarm: schedule.alarm, schedule })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/alarm/retry/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      if (!id || !/^[A-Za-z0-9_.:-]{1,200}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_JOB_ID', error: 'INVALID_DELIVERY_JOB_ID' })
+        return
+      }
+      const result = await slaDelivery.retry(id)
+      if (!result.ok) {
+        sendRedactedJson(res, 404, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, id, record: result.record, job: result.job, queue: { counts: result.queue.counts } })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/alarm/retry', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const queue = await slaDelivery.queueStatus(200)
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2' || job.event === 'retention_schedule_alarm_level3'
+      const ids = typeof body.id === 'string' && body.id.trim()
+        ? [body.id.trim()]
+        : [...queue.deadLetters.filter(isAlarm), ...queue.queued.filter(isAlarm)].slice(0, 10).map((job) => job.id)
+      const retried: Array<Record<string, unknown>> = []
+      for (const id of ids) {
+        if (!/^[A-Za-z0-9_.:-]{1,200}$/.test(id)) continue
+        const result = await slaDelivery.retry(id)
+        retried.push(result.ok ? { id, ok: true, outcome: result.record.outcome, jobStatus: result.job.status, attempts: result.job.attempts } : { id, ok: false, code: result.code })
+      }
+      sendRedactedJson(res, 200, { ok: true, requested: ids.length, retried })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.get('/api/observability/retention/schedule/alarm/templates', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const config = getRetentionScheduleConfig()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        templates: {
+          webhook: config.alarmChannelTemplates.webhook || null,
+          paging: config.alarmChannelTemplates.paging || null,
+          defaultWebhook: defaultSlaTemplate('webhook', 'retention_schedule_alarm'),
+          defaultPaging: defaultSlaTemplate('paging', 'retention_schedule_alarm'),
+          defaultWebhookLevel2: defaultSlaTemplate('webhook', 'retention_schedule_alarm_level2'),
+          defaultPagingLevel2: defaultSlaTemplate('paging', 'retention_schedule_alarm_level2'),
+          defaultWebhookLevel3: defaultSlaTemplate('webhook', 'retention_schedule_alarm_level3'),
+          defaultPagingLevel3: defaultSlaTemplate('paging', 'retention_schedule_alarm_level3'),
+          rules: config.alarmTemplateRules,
+        },
+        quietWindows: config.alarmQuietWindows,
+        escalationWindows: config.alarmEscalationWindows,
+        level3Intervals: config.alarmLevel3Intervals,
+        placeholders: ['alarmCodes', 'codes', 'alarmReasons', 'reasons', 'level', 'severity', 'lastStatus', 'lastRunAt', 'thresholdIntervals', 'missedIntervals', 'escalationIntervals', 'auditLink', 'link', 'fingerprint'],
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R542: schedule diff preview and bulk approval (multiple changes applied atomically).
+  app.post('/api/observability/retention/schedule/preview', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const patch = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? body.changes as Record<string, unknown> : body
+      const validated = validateRetentionSchedulePatch(current, patch)
+      if (!validated.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error, ...(validated.conflicts ? { conflicts: validated.conflicts } : {}) })
+        return
+      }
+      const diff = retentionScheduleDiff(current, validated.next, validated.changed)
+      sendRedactedJson(res, 200, {
+        ok: true, preview: true, saved: false, changed: validated.changed, changes: diff, diff,
+        previewHash: retentionSchedulePreviewHash(current, validated.next), requiresApproval: true,
+        current: retentionScheduleConfigView(current), next: retentionScheduleConfigView(validated.next),
+        windows: validated.next.windows, stateLimits: validated.next.stateLimits,
+        effectiveLimits: retentionPolicyPreview(validated.next),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R544: two-person schedule approval requests (persisted, expiring, audited).
+  const RETENTION_SCHEDULE_PENDING_FILE = 'retention-schedule-pending-approvals.json'
+  interface RetentionSchedulePendingApproval { id: string; actor: string; actorTokenId: string | null; authorIdentity: string; patch: Record<string, unknown>; comment: string; previewHash: string; changed: string[]; createdAt: string; expiresAt: string; status: 'pending' | 'approved' | 'rejected'; }
+  async function readRetentionSchedulePending(): Promise<{ version: number; requests: RetentionSchedulePendingApproval[] }> {
+    try {
+      const raw = JSON.parse(await readFile(join(stores.config.home, RETENTION_SCHEDULE_PENDING_FILE), 'utf8')) as Record<string, unknown>
+      const requests = Array.isArray(raw.requests) ? raw.requests.filter((entry): entry is RetentionSchedulePendingApproval => Boolean(entry) && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string') : []
+      return { version: 1, requests }
+    } catch { return { version: 1, requests: [] } }
+  }
+  async function writeRetentionSchedulePending(data: { version: number; requests: RetentionSchedulePendingApproval[] }): Promise<void> {
+    await writeFileAtomic(join(stores.config.home, RETENTION_SCHEDULE_PENDING_FILE), `${JSON.stringify({ version: 1, requests: data.requests.slice(-100) }, null, 2)}\n`, { mode: 0o600 })
+  }
+  app.post('/api/observability/retention/schedule/apply', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
+        return
+      }
+      if (body.reject === true) {
+        sendRedactedJson(res, 200, { ok: true, rejected: true, applied: false, approval: false })
+        return
+      }
+      if (body.confirm !== true || body.approved === false) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_APPLY_CONFIRM_REQUIRED', error: 'RETENTION_SCHEDULE_APPLY_CONFIRM_REQUIRED' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const patchRaw = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? body.changes as Record<string, unknown>
+        : body.config && typeof body.config === 'object' && !Array.isArray(body.config) ? body.config as Record<string, unknown>
+          : Object.fromEntries(Object.entries(body).filter(([key]) => !['confirm', 'approved', 'previewHash', 'reject'].includes(key)))
+      if (body.comment !== undefined && (typeof body.comment !== 'string' || body.comment.length > 500 || /[\u0000-\u001f\u007f]/.test(body.comment))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_COMMENT', error: 'INVALID_RETENTION_SCHEDULE_COMMENT' })
+        return
+      }
+      const validated = validateRetentionSchedulePatch(current, patchRaw)
+      if (!validated.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error, ...(validated.conflicts ? { conflicts: validated.conflicts } : {}) })
+        return
+      }
+      const currentPreviewHash = retentionSchedulePreviewHash(current, validated.next)
+      if (typeof body.previewHash === 'string' && body.previewHash.trim() && body.previewHash.trim() !== currentPreviewHash) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_PREVIEW_STALE', error: 'RETENTION_SCHEDULE_PREVIEW_STALE', previewHash: currentPreviewHash })
+        return
+      }
+      if (validated.changed.length === 0) {
+        sendRedactedJson(res, 200, { ok: true, applied: false, approved: true, changed: [], changes: [], previewHash: currentPreviewHash, config: retentionScheduleConfigView(current), schedule: await retentionPruneScheduleStatus() })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const authorIdentity = actorTokenId ?? `actor:${actor}`
+      const approvalComment = typeof patchRaw.comment === 'string' ? patchRaw.comment.trim() : typeof body.comment === 'string' ? body.comment.trim() : ''
+      const dualRequired = body.dualApproval === false ? false : body.dualApproval === true || body.requireSecondApprover === true || current.scheduleDualApproval === true
+      let secondApprover: { actor: string; actorTokenId: string | null } | null = null
+      if (dualRequired) {
+        if (typeof body.approverToken === 'string' && body.approverToken.trim()) {
+          const approverRecord = await stores.tokens.verify(body.approverToken.trim())
+          if (!approverRecord) {
+            sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_APPROVER_TOKEN', error: 'INVALID_RETENTION_SCHEDULE_APPROVER_TOKEN' })
+            return
+          }
+          if (approverRecord.id === authorIdentity) {
+            sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR' })
+            return
+          }
+          secondApprover = { actor: approverRecord.label, actorTokenId: approverRecord.id }
+        } else {
+          const atRequest = new Date()
+          const requestId = `dual-${randomUUID().replace(/-/g, '').slice(0, 12)}`
+          const expiresAt = new Date(atRequest.getTime() + 24 * 3600_000).toISOString()
+          const pendingData = await readRetentionSchedulePending()
+          const request: RetentionSchedulePendingApproval = { id: requestId, actor, actorTokenId, authorIdentity, patch: { ...patchRaw, ...(approvalComment ? { comment: approvalComment } : {}) }, comment: approvalComment, previewHash: currentPreviewHash, changed: validated.changed, createdAt: atRequest.toISOString(), expiresAt, status: 'pending' }
+          pendingData.requests.push(request)
+          await writeRetentionSchedulePending(pendingData)
+          let requestEventId: string | null = null
+          try {
+            const event = await stores.events.record({
+              name: 'observability.retention.schedule.dual_approval_requested', ownerId: null, ts: atRequest.toISOString(),
+              data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', requestId, changed: validated.changed.join(','), previewHash: currentPreviewHash, expiresAt, comment: approvalComment || undefined },
+            })
+            requestEventId = typeof event.id === 'string' ? event.id : null
+          } catch { /* request still recorded */ }
+          const schedulePending = await retentionPruneScheduleStatus()
+          sendRedactedJson(res, 202, { ok: true, pending: true, applied: false, approvalRequired: true, requestId, id: requestId, author: actor, authorTokenId: actorTokenId, changed: validated.changed, previewHash: currentPreviewHash, expiresAt, eventId: requestEventId, event: 'observability.retention.schedule.dual_approval_requested', config: retentionScheduleConfigView(current), schedule: schedulePending })
+          return
+        }
+      }
+      const at = new Date().toISOString()
+      const next: RetentionScheduleConfig = { ...validated.next, updatedAt: at, updatedBy: actor }
+      const beforeSnapshot = retentionScheduleConfigSnapshot(current)
+      const afterSnapshot = retentionScheduleConfigSnapshot(next)
+      const diff = retentionScheduleDiff(current, next, validated.changed)
+      retentionScheduleRuntime = next
+      try {
+        await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+      } catch (error) {
+        retentionScheduleRuntime = current
+        throw error
+      }
+      if (validated.changed.includes('enabled') || validated.changed.includes('intervalMs')) startRetentionPruneSchedule()
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.schedule.bulk_approved', ownerId: null, ts: at,
+          data: {
+            actor: secondApprover?.actor ?? actor, actorTokenId: secondApprover?.actorTokenId ?? actorTokenId, trigger: 'operator', approved: 'true', changed: validated.changed.join(','),
+            requestedBy: secondApprover ? actor : undefined, dualApproval: secondApprover ? 'true' : 'false',
+            comment: approvalComment || undefined, previewHash: currentPreviewHash, changeCount: validated.changed.length,
+            before: JSON.stringify(beforeSnapshot), after: JSON.stringify(afterSnapshot),
+            diff: JSON.stringify(diff.map((entry) => ({ field: entry.field, before: entry.before, after: entry.after }))),
+            ...afterSnapshot,
+          },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+        await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at, approvalComment)
+      } catch { /* approval succeeds even if audit storage fails */ }
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const history = await readRetentionScheduleHistory()
+      sendRedactedJson(res, 200, {
+        ok: true, applied: true, approved: true, changed: validated.changed, changes: diff, diff,
+        previewHash: currentPreviewHash, at, actor: secondApprover?.actor ?? actor, requestedBy: secondApprover ? actor : null, secondApprover: secondApprover?.actor ?? null, comment: approvalComment || null, eventId, event: 'observability.retention.schedule.bulk_approved',
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()), schedule, history,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.get('/api/observability/retention/schedule/approvals/pending', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const data = await readRetentionSchedulePending()
+      const now = Date.now()
+      const requests = data.requests.filter((entry) => entry.status === 'pending').map((entry) => ({ ...entry, expired: Date.parse(entry.expiresAt) <= now }))
+      sendRedactedJson(res, 200, { ok: true, count: requests.length, requests })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/apply/:requestId/approve', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const requestId = typeof req.params.requestId === 'string' ? req.params.requestId.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const data = await readRetentionSchedulePending()
+      const request = data.requests.find((entry) => entry.id === requestId)
+      if (!request) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_NOT_FOUND', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_NOT_FOUND' })
+        return
+      }
+      if (request.status !== 'pending') {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED' })
+        return
+      }
+      const nowMs = Date.now()
+      if (Date.parse(request.expiresAt) <= nowMs) {
+        sendRedactedJson(res, 410, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_EXPIRED', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_EXPIRED' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const identity = actorTokenId ?? `actor:${actor}`
+      if (identity === request.authorIdentity || identity === request.actor) {
+        sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR' })
+        return
+      }
+      if (body.reject === true) {
+        request.status = 'rejected'
+        await writeRetentionSchedulePending(data)
+        let eventId: string | null = null
+        try {
+          const event = await stores.events.record({ name: 'observability.retention.schedule.dual_rejected', ownerId: null, ts: new Date(nowMs).toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', requestId, requestedBy: request.actor, note: typeof body.comment === 'string' ? body.comment.slice(0, 200) : undefined } })
+          eventId = typeof event.id === 'string' ? event.id : null
+        } catch { /* reject succeeds even if audit storage fails */ }
+        sendRedactedJson(res, 200, { ok: true, rejected: true, applied: false, requestId, actor, eventId, event: 'observability.retention.schedule.dual_rejected' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const validated = validateRetentionSchedulePatch(current, request.patch)
+      if (!validated.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error })
+        return
+      }
+      const currentPreviewHash = retentionSchedulePreviewHash(current, validated.next)
+      if (currentPreviewHash !== request.previewHash) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_PREVIEW_STALE', error: 'RETENTION_SCHEDULE_PREVIEW_STALE', previewHash: currentPreviewHash })
+        return
+      }
+      const at = new Date(nowMs).toISOString()
+      const next: RetentionScheduleConfig = { ...validated.next, updatedAt: at, updatedBy: actor }
+      const beforeSnapshot = retentionScheduleConfigSnapshot(current)
+      const afterSnapshot = retentionScheduleConfigSnapshot(next)
+      const diff = retentionScheduleDiff(current, next, validated.changed)
+      retentionScheduleRuntime = next
+      try {
+        await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+      } catch (error) { retentionScheduleRuntime = current; throw error }
+      if (validated.changed.includes('enabled') || validated.changed.includes('intervalMs')) startRetentionPruneSchedule()
+      let eventId: string | null = null
+      let dualEventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.schedule.bulk_approved', ownerId: null, ts: at,
+          data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', approved: 'true', changed: validated.changed.join(','), requestedBy: request.actor, dualApproval: 'true', comment: request.comment || undefined, previewHash: currentPreviewHash, changeCount: validated.changed.length, before: JSON.stringify(beforeSnapshot), after: JSON.stringify(afterSnapshot), diff: JSON.stringify(diff.map((entry) => ({ field: entry.field, before: entry.before, after: entry.after }))), ...afterSnapshot },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+        const dualEvent = await stores.events.record({ name: 'observability.retention.schedule.dual_approved', ownerId: null, ts: at, data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', requestId, requestedBy: request.actor, changed: validated.changed.join(','), previewHash: currentPreviewHash } })
+        dualEventId = typeof dualEvent.id === 'string' ? dualEvent.id : null
+        await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at, request.comment)
+      } catch { /* approval succeeds even if audit storage fails */ }
+      request.status = 'approved'
+      await writeRetentionSchedulePending(data)
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const history = await readRetentionScheduleHistory()
+      sendRedactedJson(res, 200, { ok: true, applied: true, approved: true, dualApproved: true, requestId, requestedBy: request.actor, approver: actor, changed: validated.changed, changes: diff, diff, previewHash: currentPreviewHash, at, actor, comment: request.comment || null, eventId, dualEventId, event: 'observability.retention.schedule.dual_approved', config: retentionScheduleConfigView(getRetentionScheduleConfig()), schedule, history })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/apply/:requestId/reject', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const requestId = typeof req.params.requestId === 'string' ? req.params.requestId.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const data = await readRetentionSchedulePending()
+      const request = data.requests.find((entry) => entry.id === requestId)
+      if (!request) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_NOT_FOUND', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_NOT_FOUND' })
+        return
+      }
+      if (request.status !== 'pending') {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const identity = actorTokenId ?? `actor:${actor}`
+      if (identity === request.authorIdentity || identity === request.actor) {
+        sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR' })
+        return
+      }
+      request.status = 'rejected'
+      await writeRetentionSchedulePending(data)
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({ name: 'observability.retention.schedule.dual_rejected', ownerId: null, ts: new Date().toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', requestId, requestedBy: request.actor, note: typeof body.comment === 'string' ? body.comment.slice(0, 200) : undefined } })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* reject succeeds even if audit storage fails */ }
+      sendRedactedJson(res, 200, { ok: true, rejected: true, applied: false, requestId, actor, eventId, event: 'observability.retention.schedule.dual_rejected' })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.put('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+  app.patch('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+  app.post('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+  app.put('/api/observability/retention/schedule/config', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+  app.patch('/api/observability/retention/schedule/config', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+
+  // R541: restore a previous schedule configuration from the audit history (one click, confirmed, audited).
+  const handleRetentionScheduleRestore = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const rawEventId = typeof body.eventId === 'string' ? body.eventId.trim() : ''
+      if (!rawEventId || !/^[A-Za-z0-9_.:-]{1,200}$/.test(rawEventId)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_EVENT_ID', error: 'INVALID_RETENTION_SCHEDULE_EVENT_ID' })
+        return
+      }
+      if (body.confirm !== true) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED', error: 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED' })
+        return
+      }
+      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored', 'observability.retention.schedule.bulk_approved', 'observability.retention.schedule.dual_approved'] as const
+      let source: { id: string; data: Record<string, unknown>; ts?: string } | null = null
+      for (const name of names) {
+        let scanCursor: string | undefined
+        for (let pass = 0; pass < 20 && !source; pass += 1) {
+          const page = await stores.events.list({
+            access: { operator: true },
+            name,
+            since: '1970-01-01T00:00:00.000Z',
+            cursor: pass === 0 ? undefined : scanCursor,
+            limit: 100,
+          })
+          const found = page.events.find((event) => event.id === rawEventId)
+          if (found) source = { id: found.id, data: found.data as Record<string, unknown>, ts: found.ts }
+          if (!page.hasMore || !page.cursor || page.cursor === scanCursor) break
+          scanCursor = page.cursor
+        }
+        if (source) break
+      }
+      if (!source) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_SCHEDULE_EVENT_NOT_FOUND', error: 'RETENTION_SCHEDULE_EVENT_NOT_FOUND' })
+        return
+      }
+      const sidecarSnapshots = await readRetentionScheduleSnapshots()
+      const beforeSnapshot = sidecarSnapshots[source.id]?.before ?? parseRetentionScheduleSnapshot(source.data.before)
+      if (!beforeSnapshot) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE', error: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const snapEnabled = beforeSnapshot.enabled
+      const snapDryRun = beforeSnapshot.dryRun
+      const snapInterval = beforeSnapshot.intervalMs
+      const snapOrphan = beforeSnapshot.orphanMaxAgeMs
+      const snapAlarmRaw = beforeSnapshot.alarmAfterIntervals ?? beforeSnapshot.alertAfterIntervals
+      const snapEscalationRaw = beforeSnapshot.alarmEscalationIntervals ?? beforeSnapshot.escalationIntervals ?? beforeSnapshot.escalationAfterIntervals
+      const snapTemplatesRaw = beforeSnapshot.alarmChannelTemplates && typeof beforeSnapshot.alarmChannelTemplates === 'object' && !Array.isArray(beforeSnapshot.alarmChannelTemplates)
+        ? beforeSnapshot.alarmChannelTemplates as Record<string, unknown> : null
+      const snapWindows = beforeSnapshot.windows !== undefined ? normalizeRetentionScheduleWindows(beforeSnapshot.windows) : null
+      const snapLimits = beforeSnapshot.stateLimits !== undefined ? normalizeRetentionStateLimits(beforeSnapshot.stateLimits) : null
+      if ((snapWindows && !snapWindows.ok) || (snapLimits && !snapLimits.ok) || typeof snapEnabled !== 'boolean' || typeof snapDryRun !== 'boolean' ||
+        typeof snapInterval !== 'number' || !Number.isInteger(snapInterval) || snapInterval < RETENTION_SCHEDULE_MIN_INTERVAL_MS || snapInterval > RETENTION_SCHEDULE_MAX_INTERVAL_MS ||
+        typeof snapOrphan !== 'number' || !Number.isInteger(snapOrphan) || snapOrphan < RETENTION_SCHEDULE_MIN_ORPHAN_MS || snapOrphan > RETENTION_SCHEDULE_MAX_ORPHAN_MS ||
+        (snapAlarmRaw !== undefined && (typeof snapAlarmRaw !== 'number' || !Number.isInteger(snapAlarmRaw) ||
+          snapAlarmRaw < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || snapAlarmRaw > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS)) ||
+        (snapEscalationRaw !== undefined && (typeof snapEscalationRaw !== 'number' || !Number.isInteger(snapEscalationRaw) ||
+          snapEscalationRaw < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || snapEscalationRaw > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS)) ||
+        (snapTemplatesRaw !== null && Object.keys(snapTemplatesRaw).some((key) => key !== 'webhook' && key !== 'paging'))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE', error: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const next: RetentionScheduleConfig = {
+        ...current,
+        enabled: snapEnabled,
+        dryRun: snapDryRun,
+        intervalMs: snapInterval,
+        orphanMaxAgeMs: snapOrphan,
+        alarmAfterIntervals: typeof snapAlarmRaw === 'number' ? snapAlarmRaw : current.alarmAfterIntervals,
+        alarmEscalationIntervals: typeof snapEscalationRaw === 'number' ? snapEscalationRaw : current.alarmEscalationIntervals,
+        alarmChannelTemplates: snapTemplatesRaw ? {
+          webhook: typeof snapTemplatesRaw.webhook === 'string' ? snapTemplatesRaw.webhook : current.alarmChannelTemplates.webhook,
+          paging: typeof snapTemplatesRaw.paging === 'string' ? snapTemplatesRaw.paging : current.alarmChannelTemplates.paging,
+        } : current.alarmChannelTemplates,
+        windows: snapWindows && snapWindows.ok ? snapWindows.windows : current.windows,
+        stateLimits: snapLimits && snapLimits.ok ? snapLimits.stateLimits : current.stateLimits,
+        updatedAt: at,
+        updatedBy: actor,
+      }
+      const beforeSnap = retentionScheduleConfigSnapshot(current)
+      const afterSnap = retentionScheduleConfigSnapshot(next)
+      const changed: string[] = Object.keys(afterSnap).filter((field) => retentionCanonicalJson(beforeSnap[field] ?? null) !== retentionCanonicalJson(afterSnap[field] ?? null))
+      retentionScheduleRuntime = next
+      try {
+        await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+      } catch (error) {
+        retentionScheduleRuntime = current
+        throw error
+      }
+      if (changed.includes('enabled') || changed.includes('intervalMs')) startRetentionPruneSchedule()
+      const beforeData = retentionScheduleConfigSnapshot(current)
+      const afterData = retentionScheduleConfigSnapshot(next)
+      let updateEventId: string | null = null
+      let restoredEventId: string | null = null
+      try {
+        const updateEvent = await stores.events.record({
+          name: 'observability.retention.schedule.updated',
+          ownerId: null,
+          ts: at,
+          data: {
+            actor, actorTokenId, trigger: 'operator', changed: changed.join(',') || 'none', restoredFromEventId: rawEventId,
+            before: JSON.stringify(beforeData), after: JSON.stringify(afterData),
+            ...afterData,
+          },
+        })
+        updateEventId = typeof updateEvent.id === 'string' ? updateEvent.id : null
+        const restoredEvent = await stores.events.record({
+          name: 'observability.retention.schedule.restored',
+          ownerId: null,
+          ts: new Date().toISOString(),
+          data: {
+            actor, actorTokenId, trigger: 'operator', changed: changed.join(',') || 'none', sourceEventId: rawEventId, updateEventId: updateEventId ?? 'none',
+            before: JSON.stringify(beforeData), after: JSON.stringify(afterData),
+            ...afterData,
+          },
+        })
+        restoredEventId = typeof restoredEvent.id === 'string' ? restoredEvent.id : null
+        await saveRetentionScheduleSnapshot(updateEventId, beforeData, afterData, at)
+        await saveRetentionScheduleSnapshot(restoredEventId, beforeData, afterData, at)
+      } catch { /* restore succeeds even if audit storage fails */ }
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const history = await readRetentionScheduleHistory()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        restored: true,
+        restoredChanged: changed.length > 0,
+        changed,
+        at,
+        actor,
+        eventId: restoredEventId ?? updateEventId,
+        restoredEventId,
+        updateEventId,
+        sourceEventId: rawEventId,
+        event: 'observability.retention.schedule.restored',
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()),
+        schedule,
+        history,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  }
+  app.post('/api/observability/retention/schedule/restore', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleRestore)
+  app.post('/api/observability/retention/schedule/history/restore', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleRestore)
+
+  // R540: manual schedule run with confirmation; uses the schedule's dry-run/orphan settings.
+  app.post('/api/observability/retention/schedule/run', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (body.confirm !== true) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_RUN_CONFIRM_REQUIRED', error: 'RETENTION_SCHEDULE_RUN_CONFIRM_REQUIRED' })
+        return
+      }
+      if (body.dryRun !== undefined && typeof body.dryRun !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_PRUNE_DRY_RUN', error: 'INVALID_RETENTION_PRUNE_DRY_RUN' })
+        return
+      }
+      if ((body.simulateError !== undefined && typeof body.simulateError !== 'boolean') ||
+        (body.forceError !== undefined && typeof body.forceError !== 'boolean') ||
+        (body.simulateFailure !== undefined && typeof body.simulateFailure !== 'boolean') ||
+        (body.fail !== undefined && typeof body.fail !== 'boolean')) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_SIMULATE_ERROR', error: 'INVALID_RETENTION_SCHEDULE_SIMULATE_ERROR' })
+        return
+      }
+      const simulateError = body.simulateError === true || body.forceError === true || body.simulateFailure === true || body.fail === true
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const result = await executeRetentionPruneRun({
+        actor,
+        actorTokenId,
+        trigger: 'operator',
+        manual: true,
+        simulateError,
+        ...(body.dryRun !== undefined ? { dryRunOverride: body.dryRun as boolean } : {}),
+      })
+      sendRedactedJson(res, 200, {
+        ...result,
+        schedule: await retentionPruneScheduleStatus(),
+        history: await readRetentionScheduleHistory(),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R544: scheduled auto-rotation of the archive encryption trust store (with audit) and import progress inspection.
+  const TASK_ARCHIVE_TRUST_STORE_FILE = 'task-archive-trust-store.json'
+  function parseRetentionImportCheckpointProgress(raw: Record<string, unknown>, streamBytes: number, segmentsTotal = 0): Record<string, unknown> {
+    const offset = Number(raw.offset ?? raw.bytesRead ?? 0)
+    const safeOffset = Number.isFinite(offset) && offset >= 0 ? Math.trunc(offset) : 0
+    const bytesRead = Number(raw.bytesRead ?? safeOffset)
+    const totalBytes = Number.isFinite(streamBytes) && streamBytes > 0 ? streamBytes : safeOffset
+    const percent = totalBytes > 0 ? Math.min(100, Math.round((Math.min(safeOffset, totalBytes) / totalBytes) * 10000) / 100) : 0
+    const completed = Array.isArray(raw.completedSegments) ? raw.completedSegments.length : Number(raw.segmentsCompleted ?? 0)
+    const segmentsCompleted = Number.isFinite(completed) ? completed : 0
+    const total = segmentsTotal > 0 ? segmentsTotal : Number(raw.segmentsTotal ?? 0) || segmentsCompleted
+    return { offset: safeOffset, bytesRead: Number.isFinite(bytesRead) ? Math.trunc(bytesRead) : safeOffset, streamBytes: totalBytes, percent, segmentsCompleted, segmentsTotal: total }
+  }
+  app.get('/api/observability/retention/tasks-archive/trust-store', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const storePath = join(stores.config.home, TASK_ARCHIVE_TRUST_STORE_FILE)
+      const loaded = await loadTaskArchiveTrustStore(storePath)
+      if (!loaded.ok) { sendRedactedJson(res, 404, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND', error: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND' }); return }
+      sendRedactedJson(res, 200, { ok: true, path: storePath, store: loaded.store })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.post('/api/observability/retention/tasks-archive/trust-store/auto-rotate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const storePath = join(stores.config.home, TASK_ARCHIVE_TRUST_STORE_FILE)
+      let rawStore: unknown
+      try { rawStore = JSON.parse(await readFile(storePath, 'utf8')) } catch { sendRedactedJson(res, 404, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND', error: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND' }); return }
+      const nowMs = typeof body.nowMs === 'number' && Number.isFinite(body.nowMs) ? body.nowMs : Date.now()
+      const result = await autoRotateTaskArchiveTrustStoreKey(rawStore, { nowMs, force: body.force === true, newKeyId: typeof body.newKeyId === 'string' ? body.newKeyId : undefined, newKey: typeof body.newKey === 'string' ? body.newKey : undefined })
+      if (!result.ok) { sendRedactedJson(res, 400, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_AUTO_ROTATE_FAILED', error: 'TASK_ARCHIVE_TRUST_STORE_AUTO_ROTATE_FAILED', detail: result.error }); return }
+      if (result.rotated) await writeFileAtomic(storePath, `${JSON.stringify(result.store, null, 2)}\n`, { mode: 0o600 })
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      let eventId: string | null = null
+      if (result.rotated && result.audit) {
+        const event = await stores.events.record({ name: 'observability.task-archive.trust-store.auto_rotated', ownerId: null, ts: new Date(nowMs).toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: result.audit.trigger, previousKeyId: result.audit.previousKeyId ?? 'none', activeKeyId: result.audit.activeKeyId ?? 'unknown', rotatedAt: result.audit.rotatedAt ?? 'unknown', nextRotationAt: result.audit.nextRotationAt ?? 'none', schedule: 'trust-store-rotation', source: 'operator' } }).catch(() => null)
+        eventId = event?.id ?? null
+      }
+      sendRedactedJson(res, 200, { ok: true, rotated: result.rotated, activeKeyId: result.activeKeyId, previousKeyId: result.previousKeyId, rotatedAt: result.rotatedAt, nextRotationAt: result.nextRotationAt, check: result.check, store: result.store, audit: result.audit ? { ...result.audit, eventId } : null, eventId })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.get('/api/observability/retention/tasks-archive/import-progress', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const checkpointQuery = typeof req.query.checkpoint === 'string' ? req.query.checkpoint.trim() : ''
+      const roots = new Set<string>([stores.config.home, dirname(stores.config.home), join(stores.config.home, 'observability-tasks-archive')])
+      const checkpoints: Array<{ checkpointPath: string; dirName: string; progress: Record<string, unknown>; checkpoint: Record<string, unknown> }> = []
+      const readCheckpoint = async (checkpointPath: string): Promise<void> => {
+        try {
+          const raw = JSON.parse(await readFile(checkpointPath, 'utf8')) as Record<string, unknown>
+          let streamBytes = Number(raw.streamBytes ?? raw.totalBytes ?? 0)
+          if ((!Number.isFinite(streamBytes) || streamBytes <= 0) && typeof raw.streamPath === 'string') {
+            try { streamBytes = (await stat(raw.streamPath)).size } catch { /* keep zero */ }
+          }
+          checkpoints.push({ checkpointPath, dirName: basename(dirname(checkpointPath)), checkpoint: raw, progress: parseRetentionImportCheckpointProgress(raw, streamBytes) })
+        } catch { /* ignore unreadable checkpoint */ }
+      }
+      if (checkpointQuery) {
+        if (isAbsolute(checkpointQuery) && checkpointQuery.startsWith(stores.config.home)) await readCheckpoint(checkpointQuery)
+      } else {
+        for (const root of roots) {
+          let entries: Array<{ name: string; isDirectory: () => boolean }> = []
+          try { entries = await readdir(root, { withFileTypes: true }) } catch { continue }
+          for (const entry of entries) {
+            if (!entry.isDirectory() || !entry.name.startsWith('.stream-import-resume-')) continue
+            await readCheckpoint(join(root, entry.name, 'checkpoint.json'))
+          }
+        }
+      }
+      checkpoints.sort((a, b) => String(b.checkpoint.updatedAt ?? '').localeCompare(String(a.checkpoint.updatedAt ?? '')))
+      const latest = checkpoints[0] ?? null
+      sendRedactedJson(res, 200, { ok: true, count: checkpoints.length, latest: latest ? { ...latest.progress, checkpointPath: latest.checkpointPath, streamPath: latest.checkpoint.streamPath ?? null } : null, progresses: checkpoints.map((entry) => ({ ...entry.progress, checkpointPath: entry.checkpointPath, streamPath: entry.checkpoint.streamPath ?? null })) })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+
+  // R540/R541: rotate the archive signing key; old keys stay in the key ring and
+  // anchor history. The current manifest is re-signed immediately with the new
+  // key, keeping the old manifest as archive-manifest.previous.json.
+  app.post('/api/observability/retention/tasks-archive/rotate-key', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const rotated = await rotateTaskArchiveSigningKey(archiveDir)
+      const at = new Date().toISOString()
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.archive.key.rotated',
+          ownerId: null,
+          ts: at,
+          data: {
+            actor,
+            actorTokenId,
+            trigger: 'operator',
+            previousKeyId: rotated.previousKeyId ?? 'none',
+            activeKeyId: rotated.activeKeyId,
+            keyCount: rotated.keys.length,
+            anchorUpdated: rotated.anchorUpdated ? 'true' : 'false',
+          },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* rotation succeeds even if audit storage fails */ }
+      const resignResult = await performTaskArchiveResign({
+        actor, actorTokenId, trigger: 'rotation', manual: true, rotationEventId: eventId,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        at,
+        actor,
+        eventId,
+        event: 'observability.retention.archive.key.rotated',
+        ...rotated,
+        resign: resignResult,
+        resigned: resignResult.resigned === true,
+        resignEventId: resignResult.eventId ?? null,
+      })
+    } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
+        return
+      }
+      const code = error instanceof Error && error.message.startsWith('TASK_ARCHIVE_SIGNING_KEY_INVALID') ? error.message.split(':')[0] : null
+      sendRedactedJson(res, code ? 409 : 500, { ok: false, ...(code ? { code, error: code } : { error: describeError(error) }) })
+    }
+  })
+
+  // R541: explicit re-sign task and read-only re-sign status.
+  app.get('/api/observability/retention/tasks-archive/resign', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const state = await readTaskArchiveResignState()
+      const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+      let anchorPresent = false
+      let keyCount = 0
+      let activeKeyId: string | null = null
+      try {
+        const anchorRead = await readTaskArchiveAnchorFile(join(archiveDir, 'task-archive-manifest-anchor.json'))
+        const ring = await readTaskArchiveKeyRing(archiveDir)
+        anchorPresent = Boolean(anchorRead.anchor)
+        keyCount = ring.keys.length
+        activeKeyId = ring.keys.find((key) => key.validUntil === null)?.keyId ?? null
+      } catch { /* archive not initialised */ }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        archiveDir: 'observability-tasks-archive',
+        state,
+        status: state.status,
+        resigned: state.resigned === true,
+        skipped: state.skipped ?? null,
+        backupFile: state.backupFile ?? null,
+        manifestHashBefore: state.manifestHashBefore ?? null,
+        manifestHashAfter: state.manifestHashAfter ?? null,
+        activeKeyId: activeKeyId ?? state.activeKeyId ?? null,
+        signing: { anchorPresent, keyCount, activeKeyId },
+        lastEventId: state.lastEventId ?? null,
+        auditLink: typeof state.lastEventId === 'string' ? `/api/observability/retention/audit?eventId=${encodeURIComponent(state.lastEventId)}` : null,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/retention/tasks-archive/resign', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (body.force !== undefined && typeof body.force !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_RESIGN_FORCE', error: 'INVALID_TASK_ARCHIVE_RESIGN_FORCE' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const result = await performTaskArchiveResign({
+        actor, actorTokenId, trigger: 'operator', manual: true, force: body.force === true,
+      })
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
+        return
+      }
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R539: operator-triggered retention prune; dryRun is the default. Automatic
+  // schedule runs the same function with trigger='schedule' and an audit entry.
+  app.post('/api/observability/retention/prune', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (body.dryRun !== undefined && typeof body.dryRun !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_PRUNE_DRY_RUN', error: 'INVALID_RETENTION_PRUNE_DRY_RUN' })
+        return
+      }
+      const dryRun = body.dryRun !== false
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const result = await performRetentionPrune({ dryRun, actor, actorTokenId, nowMs: Date.now(), trigger: 'operator' })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  function parseRetentionTimeValue(raw: unknown): { ok: true; ms: number | null } | { ok: false } {
+    if (raw === undefined || raw === null) return { ok: true, ms: null }
+    if (typeof raw === 'number') return Number.isFinite(raw) && raw >= 0 ? { ok: true, ms: Math.trunc(raw) } : { ok: false }
+    if (typeof raw !== 'string') return { ok: false }
+    const trimmed = raw.trim()
+    if (!trimmed) return { ok: true, ms: null }
+    if (/^\d+$/.test(trimmed)) {
+      const numeric = Number(trimmed)
+      return Number.isSafeInteger(numeric) ? { ok: true, ms: numeric } : { ok: false }
+    }
+    const parsed = Date.parse(trimmed)
+    return Number.isFinite(parsed) ? { ok: true, ms: parsed } : { ok: false }
+  }
+
+  // R537: filtered read of archived tasks (operator only, newest first).
+  app.get('/api/observability/retention/tasks-archive', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const fromParsed = parseRetentionTimeValue(req.query.from)
+      const toParsed = parseRetentionTimeValue(req.query.to)
+      const rawOwner = typeof req.query.owner === 'string' ? req.query.owner.trim() : ''
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : ''
+      const rawOffset = typeof req.query.offset === 'string' ? req.query.offset.trim() : ''
+      if (!fromParsed.ok || !toParsed.ok || rawOwner.length > 120 || (fromParsed.ms !== null && toParsed.ms !== null && fromParsed.ms > toParsed.ms)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_RANGE', error: 'INVALID_TASK_ARCHIVE_RANGE' })
+        return
+      }
+      if ((rawLimit && !/^[1-9]\d*$/.test(rawLimit)) || (rawOffset && !/^\d+$/.test(rawOffset))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_PAGING', error: 'INVALID_TASK_ARCHIVE_PAGING' })
+        return
+      }
+      const limit = rawLimit ? Number(rawLimit) : 100
+      const offset = rawOffset ? Number(rawOffset) : 0
+      if (limit < 1 || limit > 500 || !Number.isSafeInteger(offset) || offset < 0) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_PAGING', error: 'INVALID_TASK_ARCHIVE_PAGING' })
+        return
+      }
+      const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+      const result = await readTaskArchiveEntries(archiveDir, {
+        fromMs: fromParsed.ms,
+        toMs: toParsed.ms,
+        ownerTokenId: rawOwner || null,
+        limit,
+        offset,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        dir: 'observability-tasks-archive',
+        filters: {
+          from: fromParsed.ms === null ? null : new Date(fromParsed.ms).toISOString(),
+          to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
+          owner: rawOwner || null,
+        },
+        matched: result.matched,
+        filesScanned: result.filesScanned,
+        skippedInvalid: result.skippedInvalid,
+        entries: result.entries,
+        paging: {
+          limit,
+          offset,
+          total: result.total,
+          returned: result.entries.length,
+          hasMore: offset + result.entries.length < result.total,
+          nextOffset: offset + result.entries.length < result.total ? offset + result.entries.length : null,
+        },
+      })
+    } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
+        return
+      }
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R537: restore archived tasks matching time/owner filters into the active store.
+  app.post('/api/observability/retention/tasks-archive/restore', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (body.dryRun !== undefined && typeof body.dryRun !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_DRY_RUN', error: 'INVALID_TASK_ARCHIVE_DRY_RUN' })
+        return
+      }
+      if (body.refreshUpdatedAt !== undefined && typeof body.refreshUpdatedAt !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_REFRESH', error: 'INVALID_TASK_ARCHIVE_REFRESH' })
+        return
+      }
+      const fromParsed = parseRetentionTimeValue(body.from)
+      const toParsed = parseRetentionTimeValue(body.to)
+      const rawOwner = body.owner === undefined || body.owner === null ? '' : typeof body.owner === 'string' ? body.owner.trim() : null
+      if (!fromParsed.ok || !toParsed.ok || rawOwner === null || rawOwner.length > 120 || (fromParsed.ms !== null && toParsed.ms !== null && fromParsed.ms > toParsed.ms)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_RANGE', error: 'INVALID_TASK_ARCHIVE_RANGE' })
+        return
+      }
+      const dryRun = body.dryRun !== false
+      const refreshUpdatedAt = body.refreshUpdatedAt === true
+      const nowMs = Date.now()
+      const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+      const result = await readTaskArchiveEntries(archiveDir, {
+        fromMs: fromParsed.ms,
+        toMs: toParsed.ms,
+        ownerTokenId: rawOwner || null,
+        limit: 500,
+        offset: 0,
+      })
+      const restored = await stores.observabilityTasks.restoreArchived(result.entries.map((entry) => entry.task), {
+        dryRun,
+        refreshUpdatedAt,
+        nowMs,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        refreshUpdatedAt,
+        generatedAt: new Date(nowMs).toISOString(),
+        filters: {
+          from: fromParsed.ms === null ? null : new Date(fromParsed.ms).toISOString(),
+          to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
+          owner: rawOwner || null,
+        },
+        matched: result.matched,
+        filesScanned: result.filesScanned,
+        skippedArchiveInvalid: result.skippedInvalid,
+        ...restored,
+      })
+    } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
+        return
+      }
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R537/R538: operator history of retention prune audit events. Newest first;
+  // cursor `before`/`after` is bound to the normalized filter context, and
+  // `format=csv|json` exports all matching events with readable columns.
+  // R542: audit compare grouping, XLSX/JSON exports with per-actor changes and saved filter views.
+  const RETENTION_AUDIT_VIEWS_FILE = 'retention-audit-views.json'
+  const RETENTION_AUDIT_VIEWS_MAX = 50
+  type RetentionAuditGroup = 'actor' | 'trigger' | 'token'
+  interface RetentionAuditView {
+    id: string
+    name: string
+    createdAt: string
+    createdBy: string
+    actorTokenId: string | null
+    actor: string | null
+    dryRun: boolean | null
+    from: string | null
+    to: string | null
+    eventId: string | null
+    minCount: number | null
+    maxCount: number | null
+    trigger: 'operator' | 'schedule' | null
+    summary: string | null
+    groupBy: RetentionAuditGroup | null
+    compareFrom: string | null
+    compareTo: string | null
+    format: string | null
+    shared?: boolean
+    sharedWith?: string[] | null
+    sharedAt?: string | null
+    sharedBy?: string | null
+    ownerTokenId?: string | null
+  }
+  function retentionAuditXlsxEscape(value: string): string {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\u0000-\u0008\u000b\u000c\u000e-\u001f/g, '')
+  }
+  function retentionAuditCrc32(input: Buffer): number {
+    let crc = 0xffffffff
+    for (let i = 0; i < input.length; i += 1) {
+      crc ^= input[i]!
+      for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
+    }
+    return (crc ^ 0xffffffff) >>> 0
+  }
+  function retentionAuditXlsxColumn(index: number): string {
+    let value = index + 1
+    let out = ''
+    while (value > 0) {
+      const rem = (value - 1) % 26
+      out = String.fromCharCode(65 + rem) + out
+      value = Math.floor((value - 1) / 26)
+    }
+    return out
+  }
+  type RetentionAuditChart = { title: string; categories: string[]; series: Array<{ name: string; values: number[] }> }
+  function retentionAuditXlsxSheetXml(rows: unknown[][], withDrawing = false): string {
+    const body = rows.map((row, rowIndex) => {
+      const cells = row.map((cell, colIndex) => {
+        const ref = `${retentionAuditXlsxColumn(colIndex)}${rowIndex + 1}`
+        if (typeof cell === 'number' && Number.isFinite(cell)) return `<c r="${ref}"><v>${cell}</v></c>`
+        if (typeof cell === 'boolean') return `<c r="${ref}" t="b"><v>${cell ? 1 : 0}</v></c>`
+        if (cell === null || cell === undefined) return ''
+        const text = retentionAuditXlsxEscape(typeof cell === 'object' ? JSON.stringify(cell) : String(cell))
+        return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`
+      }).join('')
+      return `<row r="${rowIndex + 1}">${cells}</row>`
+    }).join('')
+    const drawing = withDrawing ? '<drawing r:id="rId1"/>' : ''
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${body}</sheetData>${drawing}</worksheet>`
+  }
+  function retentionAuditXlsxChartXml(sheetName: string, chart: RetentionAuditChart): string {
+    const count = chart.categories.length
+    if (count === 0) return ''
+    const quoted = `'${sheetName.replace(/'/g, "''")}'`
+    const series = chart.series.map((serie, index) => {
+      const col = retentionAuditXlsxColumn(index + 1)
+      const range = `${quoted}!$${col}$2:$${col}$${count + 1}`
+      const catRange = `${quoted}!$A$2:$A$${count + 1}`
+      return `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx><c:v>${retentionAuditXlsxEscape(serie.name)}</c:v></c:tx><c:cat><c:strRef><c:f>${retentionAuditXlsxEscape(catRange)}</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>${retentionAuditXlsxEscape(range)}</c:f></c:numRef></c:val><c:smooth val="0"/></c:ser>`
+    }).join('')
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${retentionAuditXlsxEscape(chart.title)}</a:t></a:r></a:p></c:rich></c:tx></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${series}<c:marker val="1"/><c:axId val="1"/><c:axId val="2"/></c:lineChart><c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/></c:legend><c:plotVisOnly val="1"/></c:chart></c:chartSpace>`
+  }
+  function buildRetentionAuditXlsx(sheets: Array<{ name: string; rows: unknown[][]; chart?: RetentionAuditChart }>): Buffer {
+    const usedNames = new Set<string>()
+    const safeSheets = sheets.slice(0, 12).map((sheet, index) => {
+      let base = (sheet.name || `Sheet${index + 1}`).replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || `Sheet${index + 1}`
+      let name = base
+      let suffix = 2
+      while (usedNames.has(name)) { base = base.slice(0, 29); name = `${base}-${suffix}`; suffix += 1 }
+      usedNames.add(name)
+      const hasChart = Boolean(sheet.chart && sheet.chart.categories.length > 0 && sheet.chart.series.length > 0)
+      return { name, xml: retentionAuditXlsxSheetXml(sheet.rows, hasChart), chart: hasChart ? sheet.chart! : null }
+    })
+    const chartSheetIndex = safeSheets.findIndex((sheet) => sheet.chart !== null)
+    const files: Array<{ path: string; content: Buffer }> = []
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${safeSheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${chartSheetIndex >= 0 ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>' : ''}</Types>`
+    const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`
+    const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${safeSheets.map((sheet, index) => `<sheet name="${retentionAuditXlsxEscape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join('')}</sheets></workbook>`
+    const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${safeSheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join('')}<Relationship Id="rId${safeSheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>`
+    files.push({ path: '[Content_Types].xml', content: Buffer.from(contentTypes) })
+    files.push({ path: '_rels/.rels', content: Buffer.from(rels) })
+    files.push({ path: 'xl/workbook.xml', content: Buffer.from(workbook) })
+    files.push({ path: 'xl/_rels/workbook.xml.rels', content: Buffer.from(workbookRels) })
+    files.push({ path: 'xl/styles.xml', content: Buffer.from(styles) })
+    safeSheets.forEach((sheet, index) => files.push({ path: `xl/worksheets/sheet${index + 1}.xml`, content: Buffer.from(sheet.xml) }))
+    if (chartSheetIndex >= 0) {
+      const chartSheet = safeSheets[chartSheetIndex]!
+      const sheetRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`
+      const drawing = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>8</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>18</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Trend chart"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`
+      const drawingRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>`
+      files.push({ path: `xl/worksheets/_rels/sheet${chartSheetIndex + 1}.xml.rels`, content: Buffer.from(sheetRels) })
+      files.push({ path: 'xl/drawings/drawing1.xml', content: Buffer.from(drawing) })
+      files.push({ path: 'xl/drawings/_rels/drawing1.xml.rels', content: Buffer.from(drawingRels) })
+      files.push({ path: 'xl/charts/chart1.xml', content: Buffer.from(retentionAuditXlsxChartXml(chartSheet.name, chartSheet.chart!)) })
+    }
+    const localParts: Buffer[] = []
+    const centralParts: Buffer[] = []
+    let offset = 0
+    const dosTime = 0
+    const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1
+    files.forEach((file) => {
+      const name = Buffer.from(file.path)
+      const raw = file.content
+      const compressed = deflateRawSync(raw)
+      const crc = retentionAuditCrc32(raw)
+      const local = Buffer.alloc(30)
+      local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6); local.writeUInt16LE(8, 8)
+      local.writeUInt16LE(dosTime, 10); local.writeUInt16LE(dosDate, 12); local.writeUInt32LE(crc, 14)
+      local.writeUInt32LE(compressed.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(name.length, 26); local.writeUInt16LE(0, 28)
+      localParts.push(local, name, compressed)
+      const central = Buffer.alloc(46)
+      central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0x0800, 8); central.writeUInt16LE(8, 10)
+      central.writeUInt16LE(dosTime, 12); central.writeUInt16LE(dosDate, 14); central.writeUInt32LE(crc, 16)
+      central.writeUInt32LE(compressed.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(name.length, 28)
+      central.writeUInt16LE(0, 30); central.writeUInt16LE(0, 32); central.writeUInt16LE(0, 34); central.writeUInt16LE(0, 36); central.writeUInt32LE(0, 38); central.writeUInt32LE(offset, 42)
+      centralParts.push(central, name)
+      offset += local.length + name.length + compressed.length
+    })
+    const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0)
+    const eocd = Buffer.alloc(22)
+    eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(0, 4); eocd.writeUInt16LE(0, 6)
+    eocd.writeUInt16LE(files.length, 8); eocd.writeUInt16LE(files.length, 10); eocd.writeUInt32LE(centralSize, 12); eocd.writeUInt32LE(offset, 16); eocd.writeUInt16LE(0, 20)
+    return Buffer.concat([...localParts, ...centralParts, eocd])
+  }
+  function retentionAuditViewPayload(raw: Record<string, unknown>): { ok: true; view: Omit<RetentionAuditView, 'id' | 'name' | 'createdAt' | 'createdBy'> } | { ok: false; code: string } {
+    const fail = { ok: false as const, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' }
+    const textOrNull = (key: string, max: number, pattern?: RegExp): string | null | 'invalid' => {
+      const value = raw[key]
+      if (value === undefined || value === null || value === '') return null
+      if (typeof value !== 'string') return 'invalid'
+      const trimmed = value.trim()
+      if (!trimmed) return null
+      if (trimmed.length > max || /[\u0000-\u001f\u007f]/.test(trimmed)) return 'invalid'
+      if (pattern && !pattern.test(trimmed)) return 'invalid'
+      return trimmed
+    }
+    const actor = textOrNull('actor', 120)
+    const actorTokenId = textOrNull('actorTokenId', 200)
+    const eventId = textOrNull('eventId', 200, /^[A-Za-z0-9_.:-]{1,200}$/)
+    const from = textOrNull('from', 80)
+    const to = textOrNull('to', 80)
+    const compareFrom = textOrNull('compareFrom', 80)
+    const compareTo = textOrNull('compareTo', 80)
+    if ([actor, actorTokenId, eventId, from, to, compareFrom, compareTo].includes('invalid')) return fail
+    for (const timeValue of [from, to, compareFrom, compareTo]) {
+      if (typeof timeValue === 'string') {
+        const parsedTime = parseRetentionTimeValue(timeValue)
+        if (!parsedTime.ok) return fail
+      }
+    }
+    const dryRun = raw.dryRun === undefined || raw.dryRun === null || raw.dryRun === '' ? null : raw.dryRun
+    if (dryRun !== null && typeof dryRun !== 'boolean') return fail
+    const rawTrigger = textOrNull('trigger', 20)
+    if (rawTrigger === 'invalid' || (rawTrigger !== null && rawTrigger !== 'operator' && rawTrigger !== 'schedule' && rawTrigger !== 'all')) return fail
+    const rawSummary = textOrNull('summary', 20)
+    const rawGroup = textOrNull('groupBy', 20) ?? textOrNull('group', 20)
+    if (rawSummary === 'invalid' || rawGroup === 'invalid') return fail
+    if (rawSummary !== null && !['actor', 'trigger', 'token', 'none'].includes(rawSummary)) return fail
+    if (rawGroup !== null && !['actor', 'trigger', 'token'].includes(rawGroup)) return fail
+    const rawFormat = textOrNull('format', 20)
+    if (rawFormat === 'invalid' || (rawFormat !== null && !['csv', 'json', 'xlsx', 'ndjson'].includes(rawFormat))) return fail
+    const parseBound = (value: unknown): number | null | 'invalid' => {
+      if (value === undefined || value === null || value === '') return null
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value
+      if (typeof value === 'string' && /^(0|[1-9]\d{0,8})$/.test(value.trim())) return Number(value.trim())
+      return 'invalid'
+    }
+    const minCount = parseBound(raw.minCount)
+    const maxCount = parseBound(raw.maxCount)
+    if (minCount === 'invalid' || maxCount === 'invalid' || (minCount !== null && maxCount !== null && minCount > maxCount)) return fail
+    return {
+      ok: true,
+      view: {
+        actorTokenId, actor, dryRun, from, to, eventId, minCount, maxCount,
+        trigger: rawTrigger === 'operator' || rawTrigger === 'schedule' ? rawTrigger : null,
+        summary: rawSummary, groupBy: (rawGroup as RetentionAuditGroup | null) ?? null,
+        compareFrom, compareTo, format: rawFormat,
+      },
+    }
+  }
+  async function readRetentionAuditViews(): Promise<{ version: number; views: RetentionAuditView[] }> {
+    try {
+      const raw = JSON.parse(await readFile(join(stores.config.home, RETENTION_AUDIT_VIEWS_FILE), 'utf8')) as Record<string, unknown>
+      const views = Array.isArray(raw.views) ? raw.views.filter((view): view is RetentionAuditView => Boolean(view && typeof view === 'object' && typeof (view as Record<string, unknown>).id === 'string' && typeof (view as Record<string, unknown>).name === 'string')).slice(0, RETENTION_AUDIT_VIEWS_MAX) : []
+      return { version: 1, views }
+    } catch { return { version: 1, views: [] } }
+  }
+  async function writeRetentionAuditViews(data: { version: number; views: RetentionAuditView[] }): Promise<void> {
+    await writeFileAtomic(join(stores.config.home, RETENTION_AUDIT_VIEWS_FILE), `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 })
+  }
+  function retentionAuditChangesByActor(events: Array<Record<string, unknown>>, compare: boolean): Array<Record<string, unknown>> {
+    const map = new Map<string, { actor: string; runsA: number; changedA: number; errorsA: number; runsB: number; changedB: number; errorsB: number; runs: number; changed: number; errors: number; droppedEntries: number; actorTokenIds: Set<string> }>()
+    for (const event of events) {
+      const actor = String(event.actor ?? 'operator')
+      let row = map.get(actor)
+      if (!row) { row = { actor, runsA: 0, changedA: 0, errorsA: 0, runsB: 0, changedB: 0, errorsB: 0, runs: 0, changed: 0, errors: 0, droppedEntries: 0, actorTokenIds: new Set() }; map.set(actor, row) }
+      if (typeof event.actorTokenId === 'string' && event.actorTokenId) row.actorTokenIds.add(event.actorTokenId)
+      const changedStates = Array.isArray(event.changedStates) ? event.changedStates as string[] : []
+      const errorStates = Array.isArray(event.errorStates) ? event.errorStates as string[] : []
+      const counts = (event.counts ?? {}) as Record<string, number>
+      const changed = changedStates.length > 0 || Object.values(counts).some((value) => value > 0) ? 1 : 0
+      const errors = errorStates.length > 0 ? 1 : 0
+      const dropped = Number(counts.droppedEntries ?? 0)
+      if (compare) {
+        if (event.inPeriodA === true) { row.runsA += 1; row.changedA += changed; row.errorsA += errors }
+        if (event.inPeriodB === true) { row.runsB += 1; row.changedB += changed; row.errorsB += errors }
+      } else {
+        row.runs += 1; row.changed += changed; row.errors += errors; row.droppedEntries += dropped
+      }
+    }
+    return [...map.values()].map((row) => ({
+      actor: row.actor,
+      actorTokenIds: [...row.actorTokenIds].sort(),
+      runs: compare ? row.runsA + row.runsB : row.runs,
+      changed: compare ? row.changedA + row.changedB : row.changed,
+      errors: compare ? row.errorsA + row.errorsB : row.errors,
+      droppedEntries: row.droppedEntries,
+      ...(compare ? {
+        periodA: { runs: row.runsA, changed: row.changedA, errors: row.errorsA },
+        periodB: { runs: row.runsB, changed: row.changedB, errors: row.errorsB },
+        delta: { runs: row.runsB - row.runsA, changed: row.changedB - row.changedA, errors: row.errorsB - row.errorsA },
+      } : {}),
+    })).sort((a, b) => Number(b.runs) - Number(a.runs) || String(a.actor).localeCompare(String(b.actor)))
+  }
+
+  function retentionAuditTrendSheet(events: Array<Record<string, unknown>>): { name: string; rows: unknown[][]; chart: RetentionAuditChart } {
+    const buckets = new Map<string, { period: string; runs: number; changed: number; errors: number; changedStates: number; droppedEntries: number }>()
+    for (const event of events) {
+      const ts = String(event.ts ?? '')
+      const period = ts ? ts.slice(0, 10) : 'unknown'
+      let row = buckets.get(period)
+      if (!row) { row = { period, runs: 0, changed: 0, errors: 0, changedStates: 0, droppedEntries: 0 }; buckets.set(period, row) }
+      const counts = (event.counts ?? {}) as Record<string, number>
+      const changedStates = Array.isArray(event.changedStates) ? (event.changedStates as string[]) : []
+      const errorStates = Array.isArray(event.errorStates) ? (event.errorStates as string[]) : []
+      row.runs += 1
+      if (changedStates.length > 0 || Object.values(counts).some((value) => value > 0)) row.changed += 1
+      if (errorStates.length > 0) row.errors += 1
+      row.changedStates += changedStates.length
+      row.droppedEntries += Number(counts.droppedEntries ?? 0)
+    }
+    const list = [...buckets.values()].sort((a, b) => a.period.localeCompare(b.period))
+    const rows: unknown[][] = [['period', 'runs', 'changed', 'errors', 'changedStates', 'droppedEntries'], ...list.map((row) => [row.period, row.runs, row.changed, row.errors, row.changedStates, row.droppedEntries])]
+    return {
+      name: 'Trends', rows,
+      chart: { title: 'Retention audit trend', categories: list.map((row) => row.period), series: [
+        { name: 'Runs', values: list.map((row) => row.runs) },
+        { name: 'Changed', values: list.map((row) => row.changed) },
+        { name: 'Errors', values: list.map((row) => row.errors) },
+      ] },
+    }
+  }
+  function retentionAuditPeriodsTrendSheet(rows: Array<Record<string, unknown>>, periodLabels: string[]): { name: string; rows: unknown[][]; chart: RetentionAuditChart } {
+    const totals = periodLabels.map((label, index) => {
+      let runs = 0; let changed = 0; let errors = 0
+      for (const row of rows) {
+        const periods = Array.isArray(row.periods) ? row.periods as Array<Record<string, unknown>> : []
+        const p = periods[index]
+        if (!p) continue
+        runs += Number(p.runs ?? 0); changed += Number(p.changed ?? 0); errors += Number(p.errors ?? 0)
+      }
+      return { label, runs, changed, errors }
+    })
+    const sheetRows: unknown[][] = [['period', 'runs', 'changed', 'errors'], ...totals.map((row) => [row.label, row.runs, row.changed, row.errors])]
+    return {
+      name: 'Trends', rows: sheetRows,
+      chart: { title: 'Retention audit multi-period trend', categories: totals.map((row) => row.label), series: [
+        { name: 'Runs', values: totals.map((row) => row.runs) },
+        { name: 'Changed', values: totals.map((row) => row.changed) },
+        { name: 'Errors', values: totals.map((row) => row.errors) },
+      ] },
+    }
+  }
+
+  app.get('/api/observability/retention/audit', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const fromParsed = parseRetentionTimeValue(req.query.from)
+      const toParsed = parseRetentionTimeValue(req.query.to)
+      const rawActor = typeof req.query.actor === 'string' ? req.query.actor.trim() : ''
+      const rawDryRun = typeof req.query.dryRun === 'string' ? req.query.dryRun.trim().toLowerCase() : ''
+      const rawPage = typeof req.query.page === 'string' ? req.query.page.trim() : ''
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : ''
+      const rawBefore = typeof req.query.before === 'string' ? req.query.before.trim() : ''
+      const rawAfter = typeof req.query.after === 'string' ? req.query.after.trim() : ''
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : ''
+      const rawEventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : ''
+      const rawTrigger = typeof req.query.trigger === 'string' ? req.query.trigger.trim().toLowerCase() : ''
+      const rawSummaryRaw = typeof req.query.summary === 'string' ? req.query.summary.trim().toLowerCase()
+        : typeof req.query.groupBy === 'string' ? req.query.groupBy.trim().toLowerCase()
+          : typeof req.query.group === 'string' ? req.query.group.trim().toLowerCase()
+            : typeof req.query.compareGroup === 'string' ? req.query.compareGroup.trim().toLowerCase()
+              : typeof req.query.aggregate === 'string' ? req.query.aggregate.trim().toLowerCase() : ''
+      const rawActorTokenId = typeof req.query.actorTokenId === 'string' ? req.query.actorTokenId.trim()
+        : typeof req.query.actorToken === 'string' ? req.query.actorToken.trim() : ''
+      const rawCompare = typeof req.query.compare === 'string' ? req.query.compare.trim().toLowerCase() : ''
+      const firstQueryString = (...keys: string[]): string => {
+        for (const key of keys) {
+          if (typeof req.query[key] === 'string' && String(req.query[key]).trim()) return String(req.query[key]).trim()
+        }
+        return ''
+      }
+      const rawCompareFrom = firstQueryString('compareFrom', 'from2', 'period2From', 'secondFrom')
+      const rawCompareTo = firstQueryString('compareTo', 'to2', 'period2To', 'secondTo')
+      const rawPeriodsQuery = Array.isArray(req.query.periods) ? req.query.periods.map((entry) => String(entry)).join(';') : typeof req.query.periods === 'string' ? req.query.periods.trim() : ''
+      type ParsedAuditPeriod = { label: string; fromMs: number; toMs: number; fromIso: string; toIso: string }
+      let parsedPeriods: ParsedAuditPeriod[] | null = null
+      let periodsInvalid = false
+      if (rawPeriodsQuery) {
+        try {
+          const entries: Array<Record<string, unknown>> = []
+          if (rawPeriodsQuery.startsWith('[')) {
+            const json = JSON.parse(rawPeriodsQuery) as unknown
+            if (!Array.isArray(json)) throw new Error('INVALID_RETENTION_AUDIT_PERIODS')
+            for (const entry of json) entries.push(entry && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : { from: entry })
+          } else {
+            for (const part of rawPeriodsQuery.split(/[;,]/).map((item) => item.trim()).filter(Boolean)) {
+              const [rangePart, labelPart] = part.split('|')
+              const range = rangePart!.includes('..') ? rangePart!.split('..') : rangePart!.includes('~') ? rangePart!.split('~') : rangePart!.split(':')
+              entries.push({ from: range[0], to: range[1], ...(labelPart ? { label: labelPart.trim() } : {}) })
+            }
+          }
+          if (entries.length === 0 || entries.length > 24) throw new Error('count')
+          const parsed: ParsedAuditPeriod[] = []
+          for (let index = 0; index < entries.length; index += 1) {
+            const entry = entries[index]!
+            const from = parseRetentionTimeValue(typeof entry.from === 'string' || typeof entry.from === 'number' ? String(entry.from) : undefined)
+            const to = parseRetentionTimeValue(typeof entry.to === 'string' || typeof entry.to === 'number' ? String(entry.to) : undefined)
+            if (!from.ok || !to.ok || from.ms === null || to.ms === null || from.ms > to.ms) throw new Error('range')
+            const rawLabel = typeof entry.label === 'string' ? entry.label.trim() : ''
+            const label = rawLabel.slice(0, 80) || `Period ${index + 1}`
+            parsed.push({ label, fromMs: from.ms, toMs: to.ms, fromIso: new Date(from.ms).toISOString(), toIso: new Date(to.ms).toISOString() })
+          }
+          parsedPeriods = parsed
+        } catch { periodsInvalid = true }
+      }
+      const compareFlagInvalid = rawCompare !== '' && !['1', 'true', 'yes', 'on', 'periods', 'actor', 'actor-periods', 'compare', 'trigger', 'token'].includes(rawCompare)
+      const compareRequested = periodsInvalid || compareFlagInvalid || rawCompare !== '' || rawCompareFrom !== '' || rawCompareTo !== '' || parsedPeriods !== null
+      const compareFromParsed = parseRetentionTimeValue(rawCompareFrom || undefined)
+      const compareToParsed = parseRetentionTimeValue(rawCompareTo || undefined)
+      if (compareFlagInvalid) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE', error: 'INVALID_RETENTION_AUDIT_COMPARE' })
+        return
+      }
+      if (periodsInvalid) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PERIODS', error: 'INVALID_RETENTION_AUDIT_PERIODS' })
+        return
+      }
+      if (!compareFromParsed.ok || !compareToParsed.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE', error: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE' })
+        return
+      }
+      if (rawActorTokenId.length > 200 || /[\u0000-\u001f\u007f]/.test(rawActorTokenId)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ACTOR_TOKEN_ID', error: 'INVALID_RETENTION_AUDIT_ACTOR_TOKEN_ID' })
+        return
+      }
+      const actorTokenIdFilter = rawActorTokenId || null
+      if (rawTrigger && rawTrigger !== 'operator' && rawTrigger !== 'schedule' && rawTrigger !== 'all') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_TRIGGER', error: 'INVALID_RETENTION_AUDIT_TRIGGER' })
+        return
+      }
+      const compareGroupFlag = typeof req.query.compare === 'string' && ['trigger', 'token'].includes(req.query.compare.trim().toLowerCase())
+        ? req.query.compare.trim().toLowerCase() as RetentionAuditGroup : null
+      const rawGroupExplicit = firstQueryString('groupBy', 'group', 'compareGroup').toLowerCase()
+      if (rawGroupExplicit && !['actor', 'trigger', 'token'].includes(rawGroupExplicit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_GROUP', error: 'INVALID_RETENTION_AUDIT_GROUP' })
+        return
+      }
+      if (rawSummaryRaw && !['actor', 'trigger', 'token', 'none'].includes(rawSummaryRaw)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SUMMARY', error: 'INVALID_RETENTION_AUDIT_SUMMARY' })
+        return
+      }
+      const compareGroup: RetentionAuditGroup = (rawGroupExplicit || compareGroupFlag || 'actor') as RetentionAuditGroup
+      const summaryMode: 'actor' | 'trigger' | 'token' | null = rawSummaryRaw && rawSummaryRaw !== 'none' ? rawSummaryRaw as 'actor' | 'trigger' | 'token' : null
+      const triggerFilter: 'operator' | 'schedule' | null = rawTrigger === 'operator' || rawTrigger === 'schedule' ? rawTrigger : null
+      const summaryByActor = summaryMode === 'actor' || (compareRequested && compareGroup === 'actor')
+      const groupedRequested = Boolean(summaryMode) || compareRequested
+      if ((groupedRequested) && rawFormat && !['csv', 'json', 'xlsx'].includes(rawFormat)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
+        return
+      }
+      if (compareRequested && compareGroup === 'actor' && !summaryMode && rawFormat === 'json' && ['1', 'true', 'yes', 'on'].includes(rawCompare)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
+        return
+      }
+      if (rawFormat && rawFormat !== 'csv' && rawFormat !== 'json' && rawFormat !== 'ndjson' && rawFormat !== 'xlsx') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
+        return
+      }
+      if (compareRequested) {
+        const rangeInvalid = !fromParsed.ok || !toParsed.ok || fromParsed.ms === null || toParsed.ms === null ||
+          fromParsed.ms > toParsed.ms || (!parsedPeriods && (compareFromParsed.ms === null || compareToParsed.ms === null || compareFromParsed.ms > compareToParsed.ms))
+        if (rangeInvalid) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE', error: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE' })
+          return
+        }
+        if (rawBefore || rawAfter) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE', error: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE' })
+          return
+        }
+      }
+      if (rawEventId && !/^[A-Za-z0-9_.:-]{1,200}$/.test(rawEventId)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_EVENT_ID', error: 'INVALID_RETENTION_AUDIT_EVENT_ID' })
+        return
+      }
+      const eventIdFilter = rawEventId || null
+      const countQuerySpecs: Array<{ key: string; min: string; max: string }> = [
+        { key: 'total', min: 'minCount', max: 'maxCount' },
+        { key: 'droppedEntries', min: 'minDroppedEntries', max: 'maxDroppedEntries' },
+        { key: 'droppedFiles', min: 'minDroppedFiles', max: 'maxDroppedFiles' },
+        { key: 'droppedAlerts', min: 'minDroppedAlerts', max: 'maxDroppedAlerts' },
+        { key: 'droppedDeliveries', min: 'minDroppedDeliveries', max: 'maxDroppedDeliveries' },
+        { key: 'droppedRuns', min: 'minDroppedRuns', max: 'maxDroppedRuns' },
+        { key: 'droppedTasks', min: 'minDroppedTasks', max: 'maxDroppedTasks' },
+        { key: 'archivedTasks', min: 'minArchivedTasks', max: 'maxArchivedTasks' },
+        { key: 'archiveRotations', min: 'minArchiveRotations', max: 'maxArchiveRotations' },
+        { key: 'archiveRotatedFiles', min: 'minArchiveRotatedFiles', max: 'maxArchiveRotatedFiles' },
+        { key: 'orphanFiles', min: 'minOrphanFiles', max: 'maxOrphanFiles' },
+      ]
+      const countRanges: Record<string, { min: number | null; max: number | null }> = {}
+      for (const spec of countQuerySpecs) {
+        const rawMin = typeof req.query[spec.min] === 'string' ? String(req.query[spec.min]).trim() : ''
+        const rawMax = typeof req.query[spec.max] === 'string' ? String(req.query[spec.max]).trim() : ''
+        const parseCount = (raw: string): number | null | 'invalid' => {
+          if (!raw) return null
+          if (!/^(0|[1-9]\d{0,8})$/.test(raw)) return 'invalid'
+          const value = Number(raw)
+          return Number.isSafeInteger(value) && value >= 0 ? value : 'invalid'
+        }
+        const min = parseCount(rawMin)
+        const max = parseCount(rawMax)
+        if (min === 'invalid' || max === 'invalid' || (min !== null && max !== null && min > max)) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COUNT_RANGE', error: 'INVALID_RETENTION_AUDIT_COUNT_RANGE' })
+          return
+        }
+        if (min !== null || max !== null) countRanges[spec.key] = { min, max }
+      }
+      const totalCountRange = countRanges.total ?? { min: null, max: null }
+      const namedCountRanges: Record<string, { min: number | null; max: number | null }> = {}
+      for (const key of Object.keys(countRanges)) {
+        if (key === 'total') continue
+        namedCountRanges[key] = countRanges[key]!
+      }
+      if (!fromParsed.ok || !toParsed.ok || rawActor.length > 120 || (fromParsed.ms !== null && toParsed.ms !== null && fromParsed.ms > toParsed.ms)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_RANGE', error: 'INVALID_RETENTION_AUDIT_RANGE' })
+        return
+      }
+      if (rawDryRun && rawDryRun !== 'true' && rawDryRun !== 'false' && rawDryRun !== '1' && rawDryRun !== '0') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_DRY_RUN', error: 'INVALID_RETENTION_AUDIT_DRY_RUN' })
+        return
+      }
+      const dryRunFilter = rawDryRun === 'true' || rawDryRun === '1' ? true : rawDryRun === 'false' || rawDryRun === '0' ? false : null
+      if (rawBefore && rawAfter) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
+        return
+      }
+      if ((rawBefore || rawAfter) && rawPage) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
+        return
+      }
+      if ((rawPage && !/^[1-9]\d*$/.test(rawPage)) || (rawLimit && !/^[1-9]\d*$/.test(rawLimit))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
+        return
+      }
+      const page = rawPage ? Number(rawPage) : 1
+      const limit = rawLimit ? Number(rawLimit) : 20
+      if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
+        return
+      }
+      const filterContext = retentionAuditFilterContext({
+        fromMs: fromParsed.ms,
+        toMs: toParsed.ms,
+        actor: rawActor || null,
+        dryRun: dryRunFilter,
+        eventId: eventIdFilter,
+        trigger: triggerFilter,
+        actorTokenId: actorTokenIdFilter,
+        countFilters: countRanges,
+      })
+      let cursorDirection: 'before' | 'after' | null = null
+      let cursorAnchor: { ts: string; seq: number; id: string } | null = null
+      if (rawBefore || rawAfter) {
+        cursorDirection = rawBefore ? 'before' : 'after'
+        const parsedCursor = parseRetentionAuditCursor(rawBefore || rawAfter)
+        if (!parsedCursor.ok) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_CURSOR', error: 'INVALID_RETENTION_AUDIT_CURSOR', detail: parsedCursor.error })
+          return
+        }
+        if (parsedCursor.cursor.filtersHash !== filterContext.hash) {
+          sendRedactedJson(res, 400, {
+            ok: false,
+            code: 'INVALID_RETENTION_AUDIT_CURSOR_CONTEXT',
+            error: 'INVALID_RETENTION_AUDIT_CURSOR_CONTEXT',
+            message: 'Retention audit cursor filters do not match this request. Reuse the same filters or start again without before/after.',
+          })
+          return
+        }
+        cursorAnchor = parsedCursor.cursor.anchor
+      }
+      const fallbackPeriodBFrom = parsedPeriods && parsedPeriods.length > 1 ? parsedPeriods[1]!.fromMs : parsedPeriods && parsedPeriods.length === 1 ? parsedPeriods[0]!.fromMs : Number(compareFromParsed.ms)
+      const fallbackPeriodBTo = parsedPeriods && parsedPeriods.length > 1 ? parsedPeriods[1]!.toMs : parsedPeriods && parsedPeriods.length === 1 ? parsedPeriods[0]!.toMs : Number(compareToParsed.ms)
+      const compareFromMs = compareRequested ? fallbackPeriodBFrom : null
+      const compareToMs = compareRequested ? fallbackPeriodBTo : null
+      const multiPeriods: ParsedAuditPeriod[] = parsedPeriods ?? (compareRequested ? [
+        { label: 'Period A', fromMs: Number(fromParsed.ms), toMs: Number(toParsed.ms), fromIso: new Date(Number(fromParsed.ms)).toISOString(), toIso: new Date(Number(toParsed.ms)).toISOString() },
+        { label: 'Period B', fromMs: Number(compareFromMs), toMs: Number(compareToMs), fromIso: new Date(Number(compareFromMs)).toISOString(), toIso: new Date(Number(compareToMs)).toISOString() },
+      ] : [])
+      const sinceStartMs = compareRequested
+        ? Math.min(...multiPeriods.map((period) => period.fromMs), parsedPeriods ? Number.POSITIVE_INFINITY : Number(fromParsed.ms))
+        : fromParsed.ms
+      const sinceIso = sinceStartMs === null || sinceStartMs === undefined ? '1970-01-01T00:00:00.000Z' : new Date(Number(sinceStartMs)).toISOString()
+      const collected: Array<Record<string, unknown>> = []
+      let scanCursor: string | undefined
+      for (let pass = 0; pass < 20; pass += 1) {
+        const eventPage = await stores.events.list({
+          access: { operator: true },
+          name: 'observability.retention.pruned',
+          since: sinceIso,
+          cursor: pass === 0 ? undefined : scanCursor,
+          limit: 100,
+        })
+        for (const event of eventPage.events) {
+          const data = event.data
+          const actor = typeof data.actor === 'string' ? data.actor : 'operator'
+          const eventDryRun = data.dryRun === true
+          const tsMs = Date.parse(event.ts)
+          const eventTrigger = typeof data.trigger === 'string' ? data.trigger : 'operator'
+          if (rawActor && actor !== rawActor) continue
+          const eventActorTokenId = typeof data.actorTokenId === 'string' && data.actorTokenId.trim() ? data.actorTokenId.trim() : null
+          if (actorTokenIdFilter && eventActorTokenId !== actorTokenIdFilter) continue
+          if (dryRunFilter !== null && eventDryRun !== dryRunFilter) continue
+          if (eventIdFilter && event.id !== eventIdFilter) continue
+          if (triggerFilter && eventTrigger !== triggerFilter) continue
+          let inPeriodA = false
+          let inPeriodB = false
+          const periodIndexes: number[] = []
+          if (compareRequested) {
+            if (!Number.isFinite(tsMs)) continue
+            multiPeriods.forEach((period, index) => { if (tsMs >= period.fromMs && tsMs <= period.toMs) periodIndexes.push(index) })
+            inPeriodA = tsMs >= Number(fromParsed.ms) && tsMs <= Number(toParsed.ms)
+            inPeriodB = tsMs >= Number(compareFromMs) && tsMs <= Number(compareToMs)
+            if (periodIndexes.length === 0) continue
+          } else if (toParsed.ms !== null && (!Number.isFinite(tsMs) || tsMs > toParsed.ms)) continue
+          const counts: Record<string, number> = {
+            droppedEntries: Number(data.droppedEntries ?? 0),
+            droppedFiles: Number(data.droppedFiles ?? 0),
+            droppedAlerts: Number(data.droppedAlerts ?? 0),
+            droppedDeliveries: Number(data.droppedDeliveries ?? 0),
+            droppedRuns: Number(data.droppedRuns ?? 0),
+            droppedTasks: Number(data.droppedTasks ?? 0),
+            archivedTasks: Number(data.archivedTasks ?? 0),
+            archiveRotations: Number(data.archiveRotations ?? 0),
+            archiveRotatedFiles: Number(data.archiveRotatedFiles ?? 0),
+            orphanFiles: Number(data.orphanFiles ?? 0),
+          }
+          let countMismatch = false
+          for (const [key, range] of Object.entries(countRanges)) {
+            const value = key === 'total' ? Object.values(counts).reduce((sum, item) => sum + item, 0) : counts[key] ?? 0
+            if (range.min !== null && value < range.min) countMismatch = true
+            if (range.max !== null && value > range.max) countMismatch = true
+          }
+          if (countMismatch) continue
+          collected.push({
+            id: event.id,
+            seq: event.seq,
+            ts: event.ts,
+            name: event.name,
+            actor,
+            actorTokenId: typeof data.actorTokenId === 'string' ? data.actorTokenId : null,
+            dryRun: eventDryRun,
+            changedStates: typeof data.changedStates === 'string' && data.changedStates !== 'none' ? data.changedStates.split(',') : [],
+            counts,
+            errorStates: typeof data.errorStates === 'string' && data.errorStates !== 'none' ? data.errorStates.split(',') : [],
+            trigger: typeof data.trigger === 'string' ? data.trigger : 'operator',
+            archive: {
+              signed: data.archiveSigned === 'true',
+              manifestHash: typeof data.archiveManifestHash === 'string' && data.archiveManifestHash !== 'none' ? data.archiveManifestHash : null,
+              keyId: typeof data.archiveKeyId === 'string' && data.archiveKeyId !== 'none' ? data.archiveKeyId : null,
+              errorCodes: typeof data.archiveErrorCodes === 'string' && data.archiveErrorCodes !== 'none' ? data.archiveErrorCodes.split(',') : [],
+            },
+            description: event.description,
+            ...(compareRequested ? { inPeriodA, inPeriodB, inPeriods: periodIndexes.map((index) => multiPeriods[index]!.label), periodIndexes } : {}),
+          })
+        }
+        if (!eventPage.hasMore || !eventPage.cursor || eventPage.cursor === scanCursor) break
+        scanCursor = eventPage.cursor
+      }
+      const anchorOf = (row: Record<string, unknown>): { ts: string; seq: number; id: string } => ({
+        ts: String(row.ts ?? ''),
+        seq: Number(row.seq ?? 0),
+        id: String(row.id ?? ''),
+      })
+      collected.sort((a, b) => compareRetentionAuditNewer(anchorOf(b), anchorOf(a)))
+      const total = collected.length
+      const filtersPayload = {
+        from: fromParsed.ms === null ? null : new Date(fromParsed.ms).toISOString(),
+        to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
+        actor: rawActor || null,
+        dryRun: dryRunFilter,
+        eventId: eventIdFilter,
+        minCount: totalCountRange.min,
+        maxCount: totalCountRange.max,
+        countFilters: namedCountRanges,
+        trigger: triggerFilter,
+        actorTokenId: actorTokenIdFilter,
+        summary: summaryMode ?? (compareRequested ? compareGroup : null),
+        ...(compareRequested ? {
+          compare: `${compareGroup}-periods`,
+          compareGroup,
+          compareFrom: new Date(Number(compareFromMs)).toISOString(),
+          compareTo: new Date(Number(compareToMs)).toISOString(),
+          ...(parsedPeriods ? { periods: parsedPeriods } : {}),
+        } : {}),
+      }
+      const generatedAt = new Date().toISOString()
+      const stamp = generatedAt.slice(0, 10)
+      const csvCell = (value: unknown): string => {
+        const text = value === null || value === undefined ? '' : String(value)
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+      }
+      const countKeysAudit = ['droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles']
+      const compareJsonRows: Array<Record<string, unknown>> = []
+      const changesByActorAudit = retentionAuditChangesByActor(collected, compareRequested)
+      if (compareRequested) {
+        type PeriodRow = {
+          group: string
+          groupKey: string
+          actorTokenIds: Set<string>
+          runs: number
+          changed: number
+          errors: number
+          dryRuns: number
+          applyRuns: number
+          changedStates: number
+          errorStates: number
+          counts: Record<string, number>
+          lastRunAt: string
+          lastEventId: string
+        }
+        const countKeys = countKeysAudit
+        const emptyRow = (group: string): PeriodRow => ({
+          group, groupKey: group, actorTokenIds: new Set<string>(), runs: 0, changed: 0, errors: 0, dryRuns: 0, applyRuns: 0, changedStates: 0, errorStates: 0,
+          counts: Object.fromEntries(countKeys.map((key) => [key, 0])), lastRunAt: '', lastEventId: '',
+        })
+        const addEvent = (row: PeriodRow, event: Record<string, unknown>): void => {
+          const changedStates = Array.isArray(event.changedStates) ? event.changedStates as string[] : []
+          const errorStates = Array.isArray(event.errorStates) ? event.errorStates as string[] : []
+          const counts = (event.counts ?? {}) as Record<string, number>
+          row.runs += 1
+          if (changedStates.length > 0 || countKeys.some((key) => (counts[key] ?? 0) > 0)) row.changed += 1
+          if (errorStates.length > 0) row.errors += 1
+          if (event.dryRun === true) row.dryRuns += 1
+          else row.applyRuns += 1
+          row.changedStates += changedStates.length
+          row.errorStates += errorStates.length
+          for (const key of countKeys) row.counts[key] = (row.counts[key] ?? 0) + (counts[key] ?? 0)
+          if (typeof event.actorTokenId === 'string' && event.actorTokenId) row.actorTokenIds.add(event.actorTokenId)
+          const ts = String(event.ts ?? '')
+          if (!row.lastRunAt || ts > row.lastRunAt) {
+            row.lastRunAt = ts
+            row.lastEventId = String(event.id ?? '')
+          }
+        }
+        const groupOf = (event: Record<string, unknown>): string => {
+          if (compareGroup === 'trigger') return String(event.trigger ?? 'operator')
+          if (compareGroup === 'token') return typeof event.actorTokenId === 'string' && event.actorTokenId ? event.actorTokenId : 'anonymous'
+          return String(event.actor ?? 'operator')
+        }
+        const periodA = new Map<string, PeriodRow>()
+        const periodB = new Map<string, PeriodRow>()
+        const periodMaps: Array<Map<string, PeriodRow>> = multiPeriods.map(() => new Map())
+        for (const event of collected) {
+          const groupName = groupOf(event)
+          const indexes = Array.isArray(event.periodIndexes) ? event.periodIndexes as number[] : []
+          for (const index of indexes) {
+            let map = periodMaps[index]
+            if (!map) { map = new Map(); periodMaps[index] = map }
+            let row = map.get(groupName)
+            if (!row) { row = emptyRow(groupName); map.set(groupName, row) }
+            addEvent(row, event)
+          }
+          if (event.inPeriodA === true) {
+            let row = periodA.get(groupName)
+            if (!row) { row = emptyRow(groupName); periodA.set(groupName, row) }
+            addEvent(row, event)
+          }
+          if (event.inPeriodB === true) {
+            let row = periodB.get(groupName)
+            if (!row) { row = emptyRow(groupName); periodB.set(groupName, row) }
+            addEvent(row, event)
+          }
+        }
+        const groupNames = [...new Set([...periodA.keys(), ...periodB.keys(), ...periodMaps.flatMap((map) => [...map.keys()])])].sort((a, b) => {
+          const ra = periodA.get(a)?.runs ?? 0
+          const rb = periodA.get(b)?.runs ?? 0
+          return rb - ra || a.localeCompare(b)
+        })
+        const metricKeys = ['runs', 'changed', 'errors', 'dryRuns', 'applyRuns', 'changedStates', 'errorStates', ...countKeys] as const
+        const periodObject = (row: PeriodRow): Record<string, unknown> => ({
+          runs: row.runs, changed: row.changed, errors: row.errors, dryRuns: row.dryRuns, applyRuns: row.applyRuns,
+          changedStates: row.changedStates, errorStates: row.errorStates, ...row.counts,
+          lastRunAt: row.lastRunAt || null, lastEventId: row.lastEventId || null,
+        })
+        const fromIso = new Date(Number(fromParsed.ms)).toISOString()
+        const toIso = new Date(Number(toParsed.ms)).toISOString()
+        const compareFromIso = new Date(Number(compareFromMs)).toISOString()
+        const compareToIso = new Date(Number(compareToMs)).toISOString()
+        const groupedLabel = compareGroup === 'actor' ? 'actor' : compareGroup
+        const header = `${groupedLabel},actorTokenIds,periodA_from,periodA_to,periodB_from,periodB_to,periodA_runs,periodA_changed,periodA_errors,periodA_dryRuns,periodA_applyRuns,periodA_droppedEntries,periodB_runs,periodB_changed,periodB_errors,periodB_dryRuns,periodB_applyRuns,periodB_droppedEntries,delta_runs,delta_changed,delta_errors,delta_dryRuns,delta_applyRuns,delta_droppedEntries,periodA_lastRunAt,periodA_lastEventId,periodB_lastRunAt,periodB_lastEventId`
+        for (const groupName of groupNames) {
+          const a = periodA.get(groupName) ?? emptyRow(groupName)
+          const b = periodB.get(groupName) ?? emptyRow(groupName)
+          const tokens = [...new Set([...a.actorTokenIds, ...b.actorTokenIds])].sort().join(';')
+          const metricOf = (row: PeriodRow, key: string): number => (key in row ? Number((row as unknown as Record<string, unknown>)[key] ?? 0) : Number(row.counts[key] ?? 0))
+          const changes = metricKeys.filter((key) => metricOf(b, key) !== metricOf(a, key)).map((key) => ({ field: key, before: metricOf(a, key), after: metricOf(b, key), delta: metricOf(b, key) - metricOf(a, key) }))
+          const periods = multiPeriods.map((period, index) => {
+            const row = periodMaps[index]?.get(groupName) ?? emptyRow(groupName)
+            return { label: period.label, from: period.fromIso, to: period.toIso, ...periodObject(row) }
+          })
+          const firstPeriod = periods[0] ?? periodObject(a)
+          const lastPeriod = periods[periods.length - 1] ?? periodObject(b)
+          const multiDelta: Record<string, number> = {}
+          for (const key of metricKeys) multiDelta[key] = Math.round((Number((lastPeriod as Record<string, unknown>)[key] ?? 0) - Number((firstPeriod as Record<string, unknown>)[key] ?? 0)) * 100) / 100
+          compareJsonRows.push({
+            group: groupName,
+            [groupedLabel]: groupName,
+            actorTokenIds: tokens ? tokens.split(';') : [],
+            periodA: periodObject(a),
+            periodB: periodObject(b),
+            periods,
+            delta: multiDelta,
+            changes,
+          })
+        }
+        if (rawFormat === 'json') {
+          res.setHeader('Content-Disposition', `attachment; filename="retention-audit-compare-${stamp}.json"`)
+          sendRedactedJson(res, 200, {
+            ok: true,
+            format: 'json',
+            mode: 'compare',
+            groupBy: compareGroup,
+            generatedAt,
+            event: 'observability.retention.pruned',
+            filters: filtersPayload,
+            periods: { from: fromIso, to: toIso, compareFrom: compareFromIso, compareTo: compareToIso },
+            periodList: multiPeriods.map((period) => ({ label: period.label, from: period.fromIso, to: period.toIso })),
+            multiPeriod: parsedPeriods !== null,
+            total: collected.length,
+            rows: compareJsonRows,
+            changesByActor: changesByActorAudit,
+            events: collected,
+          })
+          return
+        }
+        if (rawFormat === 'xlsx') {
+          const comparisonSheet: unknown[][] = [[header]]
+          const groupChangesSheet: unknown[][] = [['group', 'groupBy', 'actorTokenIds', 'field', 'periodA', 'periodB', 'delta']]
+          for (const row of compareJsonRows) {
+            const a = row.periodA as Record<string, unknown>
+            const b = row.periodB as Record<string, unknown>
+            const d = row.delta as Record<string, number>
+            const tokens = (row.actorTokenIds as string[]).join(';')
+            comparisonSheet.push([
+              row.group, tokens, fromIso, toIso, compareFromIso, compareToIso,
+              a.runs, a.changed, a.errors, a.dryRuns, a.applyRuns, a.droppedEntries,
+              b.runs, b.changed, b.errors, b.dryRuns, b.applyRuns, b.droppedEntries,
+              d.runs, d.changed, d.errors, d.dryRuns, d.applyRuns, d.droppedEntries,
+              a.lastRunAt ?? '', a.lastEventId ?? '', b.lastRunAt ?? '', b.lastEventId ?? '',
+            ])
+            for (const change of row.changes as Array<Record<string, unknown>>) {
+              groupChangesSheet.push([row.group, compareGroup, tokens, change.field, change.before, change.after, change.delta])
+            }
+          }
+          const actorSheet: unknown[][] = [['actor', 'actorTokenIds', 'runs', 'changed', 'errors', 'droppedEntries', 'periodA_runs', 'periodA_changed', 'periodA_errors', 'periodB_runs', 'periodB_changed', 'periodB_errors', 'delta_runs', 'delta_changed', 'delta_errors']]
+          for (const row of changesByActorAudit) {
+            const pa = row.periodA as Record<string, unknown>
+            const pb = row.periodB as Record<string, unknown>
+            const dl = row.delta as Record<string, unknown>
+            actorSheet.push([row.actor, (row.actorTokenIds as string[]).join(';'), row.runs, row.changed, row.errors, row.droppedEntries, pa.runs, pa.changed, pa.errors, pb.runs, pb.changed, pb.errors, dl.runs, dl.changed, dl.errors])
+          }
+          const eventsSheet: unknown[][] = [['id', 'ts', 'actor', 'actorTokenId', 'trigger', 'dryRun', 'periodA', 'periodB', 'changedStates', 'droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles', 'errorStates']]
+          for (const event of collected) {
+            const counts = (event.counts ?? {}) as Record<string, number>
+            eventsSheet.push([event.id, event.ts, event.actor, event.actorTokenId ?? '', event.trigger, event.dryRun === true, event.inPeriodA === true, event.inPeriodB === true, Array.isArray(event.changedStates) ? (event.changedStates as string[]).join(';') : '', ...countKeys.map((key) => counts[key] ?? 0), Array.isArray(event.errorStates) ? (event.errorStates as string[]).join(';') : ''])
+          }
+          const periodsSheet: unknown[][] = [['period', 'from', 'to', 'group', 'runs', 'changed', 'errors', 'dryRuns', 'applyRuns', 'changedStates', 'errorStates', 'droppedEntries']]
+          for (const row of compareJsonRows) {
+            for (const period of row.periods as Array<Record<string, unknown>>) {
+              periodsSheet.push([period.label, period.from, period.to, row.group, period.runs, period.changed, period.errors, period.dryRuns, period.applyRuns, period.changedStates, period.errorStates, period.droppedEntries])
+            }
+          }
+          const compareTrendSheet = retentionAuditPeriodsTrendSheet(compareJsonRows, multiPeriods.map((period) => period.label))
+          const workbook = buildRetentionAuditXlsx([
+            { name: 'Comparison', rows: [[`Retention audit compare (${compareGroup})`, `Period A ${fromIso}..${toIso}`, ...(parsedPeriods ? [`${multiPeriods.length} periods`] : [`Period B ${compareFromIso}..${compareToIso}`])], [], ...comparisonSheet] },
+            { name: 'Periods', rows: periodsSheet },
+            compareTrendSheet,
+            { name: 'Changes by Group', rows: groupChangesSheet },
+            { name: 'Changes by Actor', rows: actorSheet },
+            { name: 'Events', rows: eventsSheet },
+          ])
+          res.status(200)
+            .setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-compare-${stamp}.xlsx"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(workbook)
+          return
+        }
+        const csvHeader = parsedPeriods ? `${header},periods_json` : header
+        const rows = compareJsonRows.map((row) => {
+          const a = row.periodA as Record<string, unknown>
+          const b = row.periodB as Record<string, unknown>
+          const d = row.delta as Record<string, number>
+          const tokens = (row.actorTokenIds as string[]).join(';')
+          const base = [
+            row.group, tokens, fromIso, toIso, compareFromIso, compareToIso,
+            a.runs, a.changed, a.errors, a.dryRuns, a.applyRuns, a.droppedEntries,
+            b.runs, b.changed, b.errors, b.dryRuns, b.applyRuns, b.droppedEntries,
+            d.runs, d.changed, d.errors, d.dryRuns, d.applyRuns, d.droppedEntries,
+            a.lastRunAt ?? '', a.lastEventId ?? '', b.lastRunAt ?? '', b.lastEventId ?? '',
+          ]
+          if (parsedPeriods) base.push(JSON.stringify(row.periods))
+          return base.map(csvCell).join(',')
+        })
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', `attachment; filename="retention-audit-compare-${stamp}.csv"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(`${[csvHeader, ...rows].join('\r\n')}\r\n`)
+        return
+      }
+      if (summaryMode) {
+        const byGroup = new Map<string, {
+          group: string
+          actor: string
+          runs: number
+          changed: number
+          errors: number
+          dryRuns: number
+          applyRuns: number
+          changedStates: number
+          errorStates: number
+          counts: Record<string, number>
+          lastRunAt: string
+          lastEventId: string
+        }>()
+        const countKeys = countKeysAudit
+        for (const event of collected) {
+          const groupName = summaryMode === 'trigger' ? String(event.trigger ?? 'operator')
+            : summaryMode === 'token' ? (typeof event.actorTokenId === 'string' && event.actorTokenId ? event.actorTokenId : 'anonymous')
+              : String(event.actor ?? 'operator')
+          let row = byGroup.get(groupName)
+          if (!row) {
+            row = {
+              group: groupName, actor: groupName, runs: 0, changed: 0, errors: 0, dryRuns: 0, applyRuns: 0, changedStates: 0, errorStates: 0,
+              counts: Object.fromEntries(countKeys.map((key) => [key, 0])), lastRunAt: '', lastEventId: '',
+            }
+            byGroup.set(groupName, row)
+          }
+          const changedStates = Array.isArray(event.changedStates) ? event.changedStates as string[] : []
+          const errorStates = Array.isArray(event.errorStates) ? event.errorStates as string[] : []
+          const counts = (event.counts ?? {}) as Record<string, number>
+          row.runs += 1
+          if (changedStates.length > 0 || countKeys.some((key) => (counts[key] ?? 0) > 0)) row.changed += 1
+          if (errorStates.length > 0) row.errors += 1
+          if (event.dryRun === true) row.dryRuns += 1
+          else row.applyRuns += 1
+          row.changedStates += changedStates.length
+          row.errorStates += errorStates.length
+          for (const key of countKeys) row.counts[key] = (row.counts[key] ?? 0) + (counts[key] ?? 0)
+          const ts = String(event.ts ?? '')
+          if (!row.lastRunAt || ts > row.lastRunAt) {
+            row.lastRunAt = ts
+            row.lastEventId = String(event.id ?? '')
+          }
+        }
+        const groupRows = [...byGroup.values()].sort((a, b) => b.runs - a.runs || a.group.localeCompare(b.group))
+        const label = summaryMode === 'actor' ? 'actor' : summaryMode
+        if (rawFormat === 'json') {
+          res.setHeader('Content-Disposition', `attachment; filename="retention-audit-${label}-${stamp}.json"`)
+          sendRedactedJson(res, 200, {
+            ok: true, format: 'json', mode: 'summary', groupBy: summaryMode, generatedAt, event: 'observability.retention.pruned', filters: filtersPayload,
+            total: collected.length,
+            rows: groupRows.map((row) => ({
+              group: row.group, actor: row.actor, runs: row.runs, changed: row.changed, errors: row.errors, dryRuns: row.dryRuns, applyRuns: row.applyRuns,
+              changedStates: row.changedStates, errorStates: row.errorStates, ...row.counts, lastRunAt: row.lastRunAt || null, lastEventId: row.lastEventId || null,
+              changes: Object.entries(row.counts).filter(([, value]) => value > 0).map(([field, value]) => ({ field, value })),
+            })),
+            changesByActor: changesByActorAudit,
+            events: collected,
+          })
+          return
+        }
+        if (rawFormat === 'xlsx') {
+          const header = `${label},runs,changed,errors,dryRuns,applyRuns,changedStates,errorStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,lastRunAt,lastEventId`
+          const sheetRows: unknown[][] = [[header]]
+          for (const row of groupRows) sheetRows.push([row.group, row.runs, row.changed, row.errors, row.dryRuns, row.applyRuns, row.changedStates, row.errorStates, ...countKeys.map((key) => row.counts[key] ?? 0), row.lastRunAt, row.lastEventId])
+          const actorSheet: unknown[][] = [['actor', 'actorTokenIds', 'runs', 'changed', 'errors', 'droppedEntries']]
+          for (const row of changesByActorAudit) actorSheet.push([row.actor, (row.actorTokenIds as string[]).join(';'), row.runs, row.changed, row.errors, row.droppedEntries])
+          const workbook = buildRetentionAuditXlsx([
+            { name: `Summary by ${label}`, rows: sheetRows },
+            retentionAuditTrendSheet([...collected].sort((a, b) => String(a.ts ?? '').localeCompare(String(b.ts ?? '')))),
+            { name: 'Changes by Actor', rows: actorSheet },
+          ])
+          res.status(200)
+            .setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-${label}-${stamp}.xlsx"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(workbook)
+          return
+        }
+        const header = `${label},runs,changed,errors,dryRuns,applyRuns,changedStates,errorStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,lastRunAt,lastEventId`
+        const rows = groupRows.map((row) => [
+          row.group, row.runs, row.changed, row.errors, row.dryRuns, row.applyRuns, row.changedStates, row.errorStates,
+          ...countKeys.map((key) => row.counts[key] ?? 0),
+          row.lastRunAt, row.lastEventId,
+        ].map(csvCell).join(','))
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', `attachment; filename="retention-audit-${label}s-${stamp}.csv"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(`${[header, ...rows].join('\r\n')}\r\n`)
+        return
+      }
+      if (rawFormat) {
+        if (rawFormat === 'ndjson') {
+          const lines = collected.map((event) => JSON.stringify(event))
+          res.status(200)
+            .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.ndjson"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(lines.length > 0 ? `${lines.join('\n')}\n` : '')
+          return
+        }
+        if (rawFormat === 'csv') {
+          const header = 'id,ts,actor,actorTokenId,dryRun,changedStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,errorStates,description'
+          const rows = collected.map((event) => {
+            const counts = (event.counts ?? {}) as Record<string, number>
+            return [
+              event.id,
+              event.ts,
+              event.actor,
+              event.actorTokenId ?? '',
+              event.dryRun === true ? 'true' : 'false',
+              Array.isArray(event.changedStates) ? event.changedStates.join(';') : '',
+              counts.droppedEntries ?? 0,
+              counts.droppedFiles ?? 0,
+              counts.droppedAlerts ?? 0,
+              counts.droppedDeliveries ?? 0,
+              counts.droppedRuns ?? 0,
+              counts.droppedTasks ?? 0,
+              counts.archivedTasks ?? 0,
+              counts.archiveRotations ?? 0,
+              counts.archiveRotatedFiles ?? 0,
+              counts.orphanFiles ?? 0,
+              Array.isArray(event.errorStates) ? event.errorStates.join(';') : '',
+              event.description ?? '',
+            ].map(csvCell).join(',')
+          })
+          res.status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.csv"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(`${[header, ...rows].join('\r\n')}\r\n`)
+          return
+        }
+        if (rawFormat === 'xlsx') {
+          const eventsSheet: unknown[][] = [['id', 'ts', 'actor', 'actorTokenId', 'trigger', 'dryRun', 'changedStates', 'droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles', 'errorStates', 'description']]
+          for (const event of collected) {
+            const counts = (event.counts ?? {}) as Record<string, number>
+            eventsSheet.push([event.id, event.ts, event.actor, event.actorTokenId ?? '', event.trigger, event.dryRun === true, Array.isArray(event.changedStates) ? (event.changedStates as string[]).join(';') : '', ...countKeysAudit.map((key) => counts[key] ?? 0), Array.isArray(event.errorStates) ? (event.errorStates as string[]).join(';') : '', event.description ?? ''])
+          }
+          const actorSheet: unknown[][] = [['actor', 'actorTokenIds', 'runs', 'changed', 'errors', 'droppedEntries']]
+          for (const row of changesByActorAudit) actorSheet.push([row.actor, (row.actorTokenIds as string[]).join(';'), row.runs, row.changed, row.errors, row.droppedEntries])
+          const workbook = buildRetentionAuditXlsx([
+            { name: 'Audit Events', rows: eventsSheet },
+            retentionAuditTrendSheet([...collected].sort((a, b) => String(a.ts ?? '').localeCompare(String(b.ts ?? '')))),
+            { name: 'Changes by Actor', rows: actorSheet },
+            { name: 'Changes', rows: [['field', 'value'], ...changesByActorAudit.map((row) => [row.actor, JSON.stringify(row)])] },
+          ])
+          res.status(200)
+            .setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.xlsx"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(workbook)
+          return
+        }
+        res.setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.json"`)
+        sendRedactedJson(res, 200, {
+          ok: true,
+          format: 'json',
+          generatedAt,
+          event: 'observability.retention.pruned',
+          filters: filtersPayload,
+          total,
+          count: total,
+          changesByActor: changesByActorAudit,
+          events: collected,
+          pagination: {
+            mode: 'export',
+            direction: null,
+            page: 1,
+            limit: total,
+            total,
+            pages: 1,
+            returned: total,
+            hasMore: false,
+            hasPrevious: false,
+            nextCursor: null,
+            prevCursor: null,
+          },
+        })
+        return
+      }
+      let slice: Array<Record<string, unknown>>
+      let sliceStart = 0
+      let hasMore = false
+      let hasPrevious = false
+      if (cursorAnchor && cursorDirection) {
+        const anchor = cursorAnchor
+        const eligible = cursorDirection === 'before'
+          ? collected.filter((event) => compareRetentionAuditNewer(anchorOf(event), anchor) < 0)
+          : collected.filter((event) => compareRetentionAuditNewer(anchorOf(event), anchor) > 0)
+        slice = cursorDirection === 'before' ? eligible.slice(0, limit) : eligible.slice(-limit)
+        if (slice.length > 0) {
+          sliceStart = Math.max(0, collected.indexOf(slice[0]!))
+          const firstAnchor = anchorOf(slice[0]!)
+          const lastAnchor = anchorOf(slice[slice.length - 1]!)
+          hasMore = collected.some((event) => compareRetentionAuditNewer(lastAnchor, anchorOf(event)) > 0)
+          hasPrevious = collected.some((event) => compareRetentionAuditNewer(anchorOf(event), firstAnchor) > 0)
+        }
+      } else {
+        sliceStart = (page - 1) * limit
+        slice = collected.slice(sliceStart, sliceStart + limit)
+        hasMore = sliceStart + slice.length < total
+        hasPrevious = page > 1
+      }
+      const pages = Math.max(1, Math.ceil(total / limit))
+      const currentPage = cursorAnchor ? Math.floor(sliceStart / limit) + 1 : page
+      const nextCursor = slice.length > 0 && hasMore
+        ? encodeRetentionAuditCursor(filterContext.hash, anchorOf(slice[slice.length - 1]!))
+        : null
+      const prevCursor = slice.length > 0 && hasPrevious
+        ? encodeRetentionAuditCursor(filterContext.hash, anchorOf(slice[0]!))
+        : null
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt,
+        event: 'observability.retention.pruned',
+        filters: filtersPayload,
+        events: slice,
+        pagination: {
+          mode: cursorAnchor ? 'cursor' : 'page',
+          direction: cursorDirection,
+          page: currentPage,
+          limit,
+          total,
+          pages,
+          returned: slice.length,
+          hasMore,
+          hasPrevious,
+          nextCursor,
+          prevCursor,
+        },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R542: saved retention audit filter views.
+  function retentionAuditViewAccess(view: RetentionAuditView, tokenId: string | null): { readOnly: boolean; canEdit: boolean; canShare: boolean; owner: boolean; shared: boolean; visible: boolean } {
+    const owner = view.ownerTokenId ? tokenId !== null && view.ownerTokenId === tokenId : true
+    const shared = view.shared === true
+    const allowed = sharedWithIncludes(view.sharedWith, tokenId)
+    const visible = owner || (shared && allowed)
+    const readOnly = !owner && shared
+    return { readOnly, canEdit: owner, canShare: owner, owner, shared, visible }
+  }
+  function sharedWithIncludes(sharedWith: string[] | null | undefined, tokenId: string | null): boolean {
+    if (!sharedWith || sharedWith.length === 0) return true
+    return tokenId !== null && sharedWith.includes(tokenId)
+  }
+  app.get('/api/observability/retention/audit/views', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const tokenId = caller?.tokenId ?? `actor:${caller?.label ?? 'operator'}`
+      const data = await readRetentionAuditViews()
+      const views = data.views.filter((view) => retentionAuditViewAccess(view, tokenId).visible).map((view) => { const access = retentionAuditViewAccess(view, tokenId); return { ...view, shared: view.shared === true, ownerTokenId: view.ownerTokenId ?? null, readOnly: access.readOnly, canEdit: access.canEdit, canShare: access.canShare } })
+      sendRedactedJson(res, 200, { ok: true, version: 1, count: views.length, maxViews: RETENTION_AUDIT_VIEWS_MAX, views, sharedOnly: false })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/audit/views', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      const rawName = typeof body.name === 'string' ? body.name.trim() : ''
+      if (!rawName || rawName.length > 80 || /[\u0000-\u001f\u007f]/.test(rawName)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_NAME', error: 'INVALID_RETENTION_AUDIT_VIEW_NAME' })
+        return
+      }
+      const payloadSource = body.filters && typeof body.filters === 'object' && !Array.isArray(body.filters) ? { ...body.filters as Record<string, unknown>, ...body } : body
+      const payload = retentionAuditViewPayload(payloadSource)
+      if (!payload.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: payload.code, error: payload.code })
+        return
+      }
+      const data = await readRetentionAuditViews()
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const requestedId = typeof body.id === 'string' ? body.id.trim() : ''
+      if (requestedId && !/^[A-Za-z0-9_.:-]{1,80}$/.test(requestedId)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      const rawSharedWith = Array.isArray(body.sharedWith) ? body.sharedWith.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0 && entry.length <= 200).map((entry) => entry.trim()) : body.sharedWith === null ? null : undefined
+      if (body.sharedWith !== undefined && rawSharedWith === undefined) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_SHARE', error: 'INVALID_RETENTION_AUDIT_VIEW_SHARE' })
+        return
+      }
+      const existingIndex = requestedId ? data.views.findIndex((view) => view.id === requestedId) : data.views.findIndex((view) => view.name.toLowerCase() === rawName.toLowerCase())
+      let saved: RetentionAuditView
+      let sharedChanged = false
+      if (existingIndex >= 0) {
+        const previous = data.views[existingIndex]!
+        if (previous.shared === true && previous.ownerTokenId && actorTokenId && previous.ownerTokenId !== actorTokenId) {
+          sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_AUDIT_VIEW_READ_ONLY', error: 'RETENTION_AUDIT_VIEW_READ_ONLY' })
+          return
+        }
+        const shared = body.shared === undefined ? previous.shared === true : body.shared === true
+        sharedChanged = shared !== (previous.shared === true) || JSON.stringify(rawSharedWith ?? previous.sharedWith ?? null) !== JSON.stringify(previous.sharedWith ?? null)
+        saved = { ...payload.view, id: previous.id, name: rawName, createdAt: previous.createdAt, createdBy: previous.createdBy, updatedAt: at, updatedBy: actor, actorTokenId, ownerTokenId: previous.ownerTokenId ?? previous.actorTokenId ?? actorTokenId ?? `actor:${actor}`, shared, sharedWith: rawSharedWith === undefined ? previous.sharedWith ?? null : rawSharedWith, sharedAt: shared ? (sharedChanged ? at : previous.sharedAt ?? at) : null, sharedBy: shared ? (sharedChanged ? actor : previous.sharedBy ?? actor) : null } as RetentionAuditView
+        data.views[existingIndex] = saved
+      } else {
+        if (data.views.length >= RETENTION_AUDIT_VIEWS_MAX) {
+          sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_AUDIT_VIEW_LIMIT', error: 'RETENTION_AUDIT_VIEW_LIMIT', maxViews: RETENTION_AUDIT_VIEWS_MAX })
+          return
+        }
+        const shared = body.shared === true
+        sharedChanged = shared
+        saved = { ...payload.view, id: `view-${randomUUID().replace(/-/g, '').slice(0, 12)}`, name: rawName, createdAt: at, createdBy: actor, actorTokenId, ownerTokenId: actorTokenId ?? `actor:${actor}`, shared, sharedWith: rawSharedWith ?? null, sharedAt: shared ? at : null, sharedBy: shared ? actor : null } as RetentionAuditView
+        data.views.push(saved)
+      }
+      await writeRetentionAuditViews(data)
+      await stores.events.record({
+        name: 'observability.retention.audit.view.saved', ownerId: null, ts: at,
+        data: { actor, actorTokenId: actorTokenId ?? 'none', viewId: saved.id, name: saved.name, shared: saved.shared === true ? 'true' : 'false', filters: JSON.stringify(payload.view) },
+      }).catch(() => null)
+      if (sharedChanged) {
+        await stores.events.record({
+          name: 'observability.retention.audit.view.shared', ownerId: null, ts: at,
+          data: { actor, actorTokenId: actorTokenId ?? 'none', viewId: saved.id, name: saved.name, ownerTokenId: saved.ownerTokenId ?? 'none', shared: saved.shared === true ? 'true' : 'false', sharedWith: (saved.sharedWith ?? []).join(',') || 'all', readonly: 'true' },
+        }).catch(() => null)
+      }
+      sendRedactedJson(res, existingIndex >= 0 ? 200 : 201, { ok: true, created: existingIndex < 0, updated: existingIndex >= 0, view: saved, views: data.views })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.put('/api/observability/retention/audit/views/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!id || !/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      const data = await readRetentionAuditViews()
+      const index = data.views.findIndex((view) => view.id === id)
+      if (index < 0) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' })
+        return
+      }
+      const previous = data.views[index]!
+      const putCaller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      if (previous.shared === true && previous.ownerTokenId && putCaller?.tokenId && previous.ownerTokenId !== putCaller.tokenId) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_AUDIT_VIEW_READ_ONLY', error: 'RETENTION_AUDIT_VIEW_READ_ONLY', message: 'Shared views are read-only for other operators.' })
+        return
+      }
+      const rawName = body.name === undefined ? previous.name : typeof body.name === 'string' ? body.name.trim() : ''
+      if (!rawName || rawName.length > 80 || /[\u0000-\u001f\u007f]/.test(rawName)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_NAME', error: 'INVALID_RETENTION_AUDIT_VIEW_NAME' })
+        return
+      }
+      if (data.views.some((view, idx) => idx !== index && view.name.toLowerCase() === rawName.toLowerCase())) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_AUDIT_VIEW_NAME_CONFLICT', error: 'RETENTION_AUDIT_VIEW_NAME_CONFLICT' })
+        return
+      }
+      const mergedSource = body.filters && typeof body.filters === 'object' && !Array.isArray(body.filters) ? { ...body.filters as Record<string, unknown>, ...body } : { ...previous, ...body }
+      const payload = retentionAuditViewPayload(mergedSource)
+      if (!payload.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: payload.code, error: payload.code })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const at = new Date().toISOString()
+      const saved = { ...payload.view, id, name: rawName, createdAt: previous.createdAt, createdBy: previous.createdBy, updatedAt: at, updatedBy: actor, actorTokenId: caller?.tokenId ?? previous.actorTokenId, ownerTokenId: previous.ownerTokenId ?? previous.actorTokenId ?? null, shared: previous.shared === true, sharedWith: previous.sharedWith ?? null, sharedAt: previous.sharedAt ?? null, sharedBy: previous.sharedBy ?? null } as RetentionAuditView
+      data.views[index] = saved
+      await writeRetentionAuditViews(data)
+      sendRedactedJson(res, 200, { ok: true, updated: true, view: saved, views: data.views })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R543: share a saved view with other operators as read-only, with audit.
+  app.post('/api/observability/retention/audit/views/:id/share', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (!id || !/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      const data = await readRetentionAuditViews()
+      const index = data.views.findIndex((view) => view.id === id)
+      if (index < 0) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const previous = data.views[index]!
+      const ownerTokenId = previous.ownerTokenId ?? previous.actorTokenId ?? actorTokenId ?? `actor:${actor}`
+      if (ownerTokenId && actorTokenId && ownerTokenId !== actorTokenId) {
+        sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_OWNER', error: 'RETENTION_AUDIT_VIEW_NOT_OWNER' })
+        return
+      }
+      const shared = body.shared === undefined ? true : body.shared === true
+      let sharedWith: string[] | null = previous.sharedWith ?? null
+      if (body.sharedWith !== undefined) {
+        if (body.sharedWith === null) sharedWith = null
+        else if (Array.isArray(body.sharedWith) && body.sharedWith.every((entry) => typeof entry === 'string' && entry.trim().length > 0 && entry.length <= 200)) sharedWith = body.sharedWith.map((entry) => (entry as string).trim())
+        else {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_SHARE', error: 'INVALID_RETENTION_AUDIT_VIEW_SHARE' })
+          return
+        }
+      }
+      const at = new Date().toISOString()
+      const saved: RetentionAuditView = { ...previous, shared, sharedWith, sharedAt: shared ? at : null, sharedBy: shared ? actor : null, ownerTokenId }
+      data.views[index] = saved
+      await writeRetentionAuditViews(data)
+      const event = await stores.events.record({
+        name: 'observability.retention.audit.view.shared', ownerId: null, ts: at,
+        data: { actor, actorTokenId: actorTokenId ?? 'none', viewId: id, name: saved.name, ownerTokenId: ownerTokenId ?? 'none', shared: shared ? 'true' : 'false', sharedWith: sharedWith && sharedWith.length > 0 ? sharedWith.join(',') : 'all', readonly: 'true' },
+      }).catch(() => null)
+      sendRedactedJson(res, 200, { ok: true, shared: true, readonly: true, view: { ...saved, readOnly: false, canEdit: true }, eventId: event?.id ?? null, audit: { event: 'observability.retention.audit.view.shared', eventId: event?.id ?? null }, views: data.views })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.delete('/api/observability/retention/audit/views/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const data = await readRetentionAuditViews()
+      const index = data.views.findIndex((view) => view.id === id)
+      if (index < 0) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' })
+        return
+      }
+      const delCaller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const targetView = data.views[index]!
+      if (targetView.shared === true && targetView.ownerTokenId && delCaller?.tokenId && targetView.ownerTokenId !== delCaller.tokenId) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_AUDIT_VIEW_READ_ONLY', error: 'RETENTION_AUDIT_VIEW_READ_ONLY', message: 'Shared views are read-only for other operators.' })
+        return
+      }
+      const [removed] = data.views.splice(index, 1)
+      await writeRetentionAuditViews(data)
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      await stores.events.record({
+        name: 'observability.retention.audit.view.deleted', ownerId: null, ts: new Date().toISOString(),
+        data: { actor: caller?.label ?? 'operator', actorTokenId: caller?.tokenId ?? 'none', viewId: id, name: removed?.name ?? '' },
+      }).catch(() => null)
+      sendRedactedJson(res, 200, { ok: true, deleted: true, id, views: data.views })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R544: operator annotations on audit events (CRUD, audited), per-actor trend anomalies and signed read-only share links.
+  const RETENTION_AUDIT_ANNOTATIONS_FILE = 'retention-audit-annotations.json'
+  const RETENTION_AUDIT_SHARE_LINKS_FILE = 'retention-audit-share-links.json'
+  interface RetentionAuditAnnotation { id: string; eventId: string; note: string; actor: string; actorTokenId: string | null; createdAt: string; updatedAt: string; updatedBy: string; updatedByTokenId: string | null }
+  async function readRetentionAuditAnnotations(): Promise<{ version: number; annotations: RetentionAuditAnnotation[] }> {
+    try {
+      const raw = JSON.parse(await readFile(join(stores.config.home, RETENTION_AUDIT_ANNOTATIONS_FILE), 'utf8')) as Record<string, unknown>
+      const annotations = Array.isArray(raw.annotations) ? raw.annotations.filter((entry): entry is RetentionAuditAnnotation => Boolean(entry) && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string' && typeof (entry as Record<string, unknown>).eventId === 'string' && typeof (entry as Record<string, unknown>).note === 'string') : []
+      return { version: 1, annotations }
+    } catch { return { version: 1, annotations: [] } }
+  }
+  async function writeRetentionAuditAnnotations(data: { version: number; annotations: RetentionAuditAnnotation[] }): Promise<void> {
+    await writeFileAtomic(join(stores.config.home, RETENTION_AUDIT_ANNOTATIONS_FILE), `${JSON.stringify({ version: 1, annotations: data.annotations.slice(-500) }, null, 2)}\n`, { mode: 0o600 })
+  }
+  interface RetentionAuditShareLink { token: string; viewId: string; user: string; userTokenId: string | null; createdAt: string; expiresAt: string; revoked: boolean }
+  async function readRetentionAuditShareLinks(): Promise<{ version: number; links: RetentionAuditShareLink[] }> {
+    try {
+      const raw = JSON.parse(await readFile(join(stores.config.home, RETENTION_AUDIT_SHARE_LINKS_FILE), 'utf8')) as Record<string, unknown>
+      const links = Array.isArray(raw.links) ? raw.links.filter((entry): entry is RetentionAuditShareLink => Boolean(entry) && typeof entry === 'object' && typeof (entry as Record<string, unknown>).token === 'string') : []
+      return { version: 1, links }
+    } catch { return { version: 1, links: [] } }
+  }
+  async function writeRetentionAuditShareLinks(data: { version: number; links: RetentionAuditShareLink[] }): Promise<void> {
+    await writeFileAtomic(join(stores.config.home, RETENTION_AUDIT_SHARE_LINKS_FILE), `${JSON.stringify({ version: 1, links: data.links.slice(-500) }, null, 2)}\n`, { mode: 0o600 })
+  }
+  function retentionAuditShareSecret(): Buffer {
+    return createHash('sha256').update(`mcp-aio-retention-audit-share:${stores.config.uiToken ?? 'local'}:${stores.config.home}`).digest()
+  }
+  function retentionAuditShareToken(payload: Record<string, unknown>): string {
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
+    const sig = createHmac('sha256', retentionAuditShareSecret()).update(body).digest('base64url')
+    return `${body}.${sig}`
+  }
+  function verifyRetentionAuditShareToken(token: string): { ok: true; payload: Record<string, unknown> } | { ok: false; code: string } {
+    const parts = token.split('.')
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TOKEN' }
+    const expected = createHmac('sha256', retentionAuditShareSecret()).update(parts[0]).digest('base64url')
+    const left = Buffer.from(parts[1], 'utf8'); const right = Buffer.from(expected, 'utf8')
+    if (left.length !== right.length || !timingSafeEqual(left, right)) return { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TOKEN' }
+    try {
+      const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as Record<string, unknown>
+      if (!payload || typeof payload !== 'object' || typeof payload.viewId !== 'string' || typeof payload.exp !== 'number') return { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TOKEN' }
+      return { ok: true, payload }
+    } catch { return { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TOKEN' } }
+  }
+  function retentionAuditAnomaliesFromEvents(events: Array<{ ts: string; data: Record<string, unknown> }>, options: { fromMs: number; toMs: number; actorFilter?: string | null; windowHours?: number; minCount?: number }): Record<string, unknown> {
+    const windowHours = Math.max(1, Math.min(168, Math.trunc(options.windowHours ?? 24)))
+    const bucketMs = 3_600_000
+    const endBucket = Math.floor(options.toMs / bucketMs) * bucketMs
+    const startBucket = endBucket - (windowHours - 1) * bucketMs
+    const buckets = new Map<string, Map<number, number>>()
+    for (const event of events) {
+      const ts = Date.parse(event.ts)
+      if (!Number.isFinite(ts) || ts < options.fromMs || ts > options.toMs) continue
+      const actor = typeof event.data.actor === 'string' && event.data.actor.trim() ? event.data.actor.trim() : 'operator'
+      if (options.actorFilter && actor !== options.actorFilter) continue
+      const bucket = Math.floor(ts / bucketMs) * bucketMs
+      if (bucket < startBucket || bucket > endBucket) continue
+      let series = buckets.get(actor)
+      if (!series) { series = new Map(); buckets.set(actor, series) }
+      series.set(bucket, (series.get(bucket) ?? 0) + 1)
+    }
+    const minCount = Math.max(1, Math.trunc(options.minCount ?? 3))
+    const actors: Array<Record<string, unknown>> = []
+    const anomalies: Array<Record<string, unknown>> = []
+    for (const [actor, series] of buckets) {
+      const counts: number[] = []
+      let total = 0
+      for (let bucket = startBucket; bucket <= endBucket; bucket += bucketMs) {
+        const count = series.get(bucket) ?? 0
+        counts.push(count); total += count
+      }
+      const mean = counts.length > 0 ? total / counts.length : 0
+      const variance = counts.length > 0 ? counts.reduce((sum, value) => sum + (value - mean) ** 2, 0) / counts.length : 0
+      const std = Math.sqrt(variance)
+      const latestCount = counts[counts.length - 1] ?? 0
+      const baselineCounts = counts.slice(0, -1)
+      const baselineMean = baselineCounts.length > 0 ? baselineCounts.reduce((sum, value) => sum + value, 0) / baselineCounts.length : 0
+      const baselineStd = baselineCounts.length > 0 ? Math.sqrt(baselineCounts.reduce((sum, value) => sum + (value - baselineMean) ** 2, 0) / baselineCounts.length) : 0
+      const zScore = baselineStd > 0 ? (latestCount - baselineMean) / baselineStd : latestCount > baselineMean ? latestCount : 0
+      const isAnomaly = latestCount >= minCount && latestCount > baselineMean * 2 + 1 && (zScore >= 2 || baselineStd === 0)
+      const row = { actor, total, mean: Math.round(mean * 100) / 100, std: Math.round(std * 100) / 100, baselineMean: Math.round(baselineMean * 100) / 100, baselineStd: Math.round(baselineStd * 100) / 100, latestCount, latestBucketAt: new Date(endBucket).toISOString(), bucketHours: 1, windowHours, zScore: Math.round(zScore * 100) / 100, anomaly: isAnomaly, direction: latestCount > baselineMean ? 'spike' : latestCount < baselineMean ? 'drop' : 'flat' }
+      actors.push(row)
+      if (isAnomaly) anomalies.push(row)
+    }
+    actors.sort((a, b) => Number(b.latestCount) - Number(a.latestCount) || String(a.actor).localeCompare(String(b.actor)))
+    anomalies.sort((a, b) => Number(b.zScore) - Number(a.zScore) || String(a.actor).localeCompare(String(b.actor)))
+    return { ok: true, bucket: 'hour', windowHours, from: new Date(startBucket).toISOString(), to: new Date(endBucket + bucketMs - 1).toISOString(), actorCount: actors.length, actors, anomalies, count: anomalies.length }
+  }
+  app.get('/api/observability/retention/audit/annotations', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : ''
+      const data = await readRetentionAuditAnnotations()
+      const annotations = eventId ? data.annotations.filter((entry) => entry.eventId === eventId) : data.annotations
+      sendRedactedJson(res, 200, { ok: true, count: annotations.length, annotations })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.post('/api/observability/retention/audit/annotations', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      const eventId = typeof body?.eventId === 'string' ? body.eventId.trim() : ''
+      const note = typeof body?.note === 'string' ? body.note.trim() : ''
+      if (!body || !/^[A-Za-z0-9_.:-]{1,200}$/.test(eventId) || !note || note.length > 1000 || /[\u0000-\u001f\u007f]/.test(note)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ANNOTATION', error: 'INVALID_RETENTION_AUDIT_ANNOTATION' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const data = await readRetentionAuditAnnotations()
+      if (data.annotations.length >= 500) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_AUDIT_ANNOTATION_LIMIT', error: 'RETENTION_AUDIT_ANNOTATION_LIMIT', max: 500 })
+        return
+      }
+      const annotation: RetentionAuditAnnotation = { id: `ann-${randomUUID().replace(/-/g, '').slice(0, 12)}`, eventId, note, actor, actorTokenId, createdAt: at, updatedAt: at, updatedBy: actor, updatedByTokenId: actorTokenId }
+      data.annotations.push(annotation)
+      await writeRetentionAuditAnnotations(data)
+      const event = await stores.events.record({ name: 'observability.retention.audit.annotation.created', ownerId: null, ts: at, data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: annotation.id, eventId, note: note.slice(0, 200) } }).catch(() => null)
+      sendRedactedJson(res, 201, { ok: true, created: true, annotation, eventId: event?.id ?? null })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.put('/api/observability/retention/audit/annotations/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      const note = typeof body?.note === 'string' ? body.note.trim() : ''
+      if (!id || !/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) { sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ANNOTATION_ID', error: 'INVALID_RETENTION_AUDIT_ANNOTATION_ID' }); return }
+      if (!note || note.length > 1000 || /[\u0000-\u001f\u007f]/.test(note)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ANNOTATION', error: 'INVALID_RETENTION_AUDIT_ANNOTATION' })
+        return
+      }
+      const data = await readRetentionAuditAnnotations()
+      const index = data.annotations.findIndex((entry) => entry.id === id)
+      if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND', error: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND' }); return }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const previous = data.annotations[index]!
+      const annotation: RetentionAuditAnnotation = { ...previous, note, updatedAt: at, updatedBy: actor, updatedByTokenId: actorTokenId }
+      data.annotations[index] = annotation
+      await writeRetentionAuditAnnotations(data)
+      const event = await stores.events.record({ name: 'observability.retention.audit.annotation.updated', ownerId: null, ts: at, data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: id, eventId: annotation.eventId, note: note.slice(0, 200) } }).catch(() => null)
+      sendRedactedJson(res, 200, { ok: true, updated: true, annotation, eventId: event?.id ?? null })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.delete('/api/observability/retention/audit/annotations/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const data = await readRetentionAuditAnnotations()
+      const index = data.annotations.findIndex((entry) => entry.id === id)
+      if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND', error: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND' }); return }
+      const [removed] = data.annotations.splice(index, 1)
+      await writeRetentionAuditAnnotations(data)
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const event = await stores.events.record({ name: 'observability.retention.audit.annotation.deleted', ownerId: null, ts: new Date().toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: id, eventId: removed?.eventId ?? 'unknown' } }).catch(() => null)
+      sendRedactedJson(res, 200, { ok: true, deleted: true, id, eventId: event?.id ?? null })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.get('/api/observability/retention/audit/anomalies', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const toParsed = parseRetentionTimeValue(req.query.to)
+      const fromParsed = parseRetentionTimeValue(req.query.from)
+      const nowMs = Date.now()
+      const toMs = toParsed.ok && toParsed.ms !== null ? toParsed.ms : nowMs
+      const windowHoursRaw = typeof req.query.windowHours === 'string' ? Number(req.query.windowHours) : 24
+      const windowHours = Number.isFinite(windowHoursRaw) && windowHoursRaw > 0 && windowHoursRaw <= 168 ? Math.trunc(windowHoursRaw) : 24
+      const fromMs = fromParsed.ok && fromParsed.ms !== null ? fromParsed.ms : toMs - windowHours * 3_600_000
+      const minRaw = typeof req.query.minCount === 'string' ? Number(req.query.minCount) : 3
+      const minCount = Number.isFinite(minRaw) && minRaw >= 1 && minRaw <= 1000 ? Math.trunc(minRaw) : 3
+      const actorFilter = typeof req.query.actor === 'string' && req.query.actor.trim() ? req.query.actor.trim() : null
+      const events: Array<{ ts: string; data: Record<string, unknown> }> = []
+      let cursor: string | undefined
+      for (let pass = 0; pass < 20; pass += 1) {
+        const page = await stores.events.list({ access: { operator: true }, name: 'observability.retention.pruned', since: new Date(Math.min(fromMs, toMs - windowHours * 3_600_000)).toISOString(), cursor: pass === 0 ? undefined : cursor, limit: 100 })
+        for (const event of page.events) events.push({ ts: event.ts, data: event.data })
+        cursor = page.hasMore ? page.cursor : undefined
+        if (!cursor) break
+      }
+      const result = retentionAuditAnomaliesFromEvents(events, { fromMs, toMs, actorFilter, windowHours, minCount })
+      sendRedactedJson(res, 200, { ...result, eventsScanned: events.length, minCount, actor: actorFilter })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.post('/api/observability/retention/audit/views/:id/share-link', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const data = await readRetentionAuditViews()
+      const index = data.views.findIndex((view) => view.id === id)
+      if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' }); return }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const view = data.views[index]!
+      const ownerTokenId = view.ownerTokenId ?? view.actorTokenId ?? actorTokenId ?? `actor:${actor}`
+      if (ownerTokenId && actorTokenId && ownerTokenId !== actorTokenId) {
+        sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_OWNER', error: 'RETENTION_AUDIT_VIEW_NOT_OWNER' })
+        return
+      }
+      if (view.shared !== true) {
+        const at = new Date().toISOString()
+        data.views[index] = { ...view, shared: true, sharedWith: view.sharedWith ?? null, sharedAt: at, sharedBy: actor, ownerTokenId }
+        await writeRetentionAuditViews(data)
+      }
+      const ttlRaw = body.ttlSeconds ?? body.expiresInSeconds ?? (typeof body.expiresInMinutes === 'number' ? body.expiresInMinutes * 60 : undefined)
+      let expiresMs: number
+      if (typeof body.expiresAt === 'string' && body.expiresAt.trim()) {
+        const parsed = Date.parse(body.expiresAt)
+        if (!Number.isFinite(parsed)) { sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TTL', error: 'INVALID_RETENTION_AUDIT_SHARE_TTL' }); return }
+        expiresMs = parsed
+      } else {
+        const ttlSeconds = ttlRaw === undefined ? 3600 : typeof ttlRaw === 'number' && Number.isFinite(ttlRaw) ? Math.trunc(ttlRaw) : -1
+        if (ttlSeconds < 60 || ttlSeconds > 7 * 86_400) { sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TTL', error: 'INVALID_RETENTION_AUDIT_SHARE_TTL' }); return }
+        expiresMs = Date.now() + ttlSeconds * 1000
+      }
+      if (expiresMs <= Date.now()) { sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TTL', error: 'INVALID_RETENTION_AUDIT_SHARE_TTL' }); return }
+      const expiresAt = new Date(expiresMs).toISOString()
+      const nonce = randomBytes(12).toString('hex')
+      const token = retentionAuditShareToken({ v: 1, viewId: id, exp: expiresMs, iat: Date.now(), nonce, by: actor })
+      const links = await readRetentionAuditShareLinks()
+      links.links.push({ token, viewId: id, user: actor, userTokenId: actorTokenId, createdAt: new Date().toISOString(), expiresAt, revoked: false })
+      await writeRetentionAuditShareLinks(links)
+      const event = await stores.events.record({ name: 'observability.retention.audit.view.link_created', ownerId: null, ts: new Date().toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', viewId: id, name: data.views[index]!.name, expiresAt, readonly: 'true' } }).catch(() => null)
+      const url = `/api/observability/retention/audit/shared/${token}`
+      sendRedactedJson(res, 201, { ok: true, readonly: true, viewId: id, token, shareToken: token, url, link: url, expiresAt, ttlSeconds: Math.round((expiresMs - Date.now()) / 1000), view: { ...data.views[index]!, readOnly: true, canEdit: false }, eventId: event?.id ?? null, event: 'observability.retention.audit.view.link_created' })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.get('/api/observability/retention/audit/shared/:token', async (req, res) => {
+    try {
+      const token = typeof req.params.token === 'string' ? req.params.token.trim() : ''
+      const verified = verifyRetentionAuditShareToken(token)
+      if (!verified.ok) { sendRedactedJson(res, 403, { ok: false, code: verified.code, error: verified.code }); return }
+      const expiresMs = Number(verified.payload.exp)
+      const links = await readRetentionAuditShareLinks()
+      const link = links.links.find((entry) => entry.token === token)
+      if (link?.revoked === true) { sendRedactedJson(res, 410, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_REVOKED', error: 'RETENTION_AUDIT_SHARE_LINK_REVOKED' }); return }
+      if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
+        sendRedactedJson(res, 410, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_EXPIRED', error: 'RETENTION_AUDIT_SHARE_LINK_EXPIRED', expiresAt: Number.isFinite(expiresMs) ? new Date(expiresMs).toISOString() : null })
+        return
+      }
+      const viewId = String(verified.payload.viewId)
+      const data = await readRetentionAuditViews()
+      const view = data.views.find((entry) => entry.id === viewId)
+      if (!view) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' }); return }
+      if (view.shared !== true) { sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_REVOKED', error: 'RETENTION_AUDIT_SHARE_LINK_REVOKED' }); return }
+      sendRedactedJson(res, 200, { ok: true, readonly: true, readOnly: true, viewId, expiresAt: new Date(expiresMs).toISOString(), view: { ...view, readOnly: true, canEdit: false }, filters: retentionAuditViewPayload(view as unknown as Record<string, unknown>) })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.delete('/api/observability/retention/audit/share-links/:token', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const token = typeof req.params.token === 'string' ? req.params.token.trim() : ''
+      const links = await readRetentionAuditShareLinks()
+      const link = links.links.find((entry) => entry.token === token)
+      if (!link) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_NOT_FOUND', error: 'RETENTION_AUDIT_SHARE_LINK_NOT_FOUND' }); return }
+      link.revoked = true
+      await writeRetentionAuditShareLinks(links)
+      sendRedactedJson(res, 200, { ok: true, revoked: true, token, viewId: link.viewId })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+
+  // R537: downloadable orphan-export report in CSV or JSON form (operator only).
+  app.get('/api/observability/retention/orphans', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'csv' && rawFormat !== 'json') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_ORPHAN_FORMAT', error: 'INVALID_RETENTION_ORPHAN_FORMAT' })
+        return
+      }
+      const status = await readRetentionStatus()
+      const exports = status.exports as { orphanFiles?: number; orphanBytes?: number; orphans?: Array<Record<string, unknown>> }
+      const orphans = Array.isArray(exports?.orphans) ? exports.orphans : []
+      const generatedAt = new Date().toISOString()
+      const stamp = generatedAt.slice(0, 10)
+      if (rawFormat === 'csv') {
+        const cell = (value: unknown): string => {
+          const text = value === null || value === undefined ? '' : String(value)
+          return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+        }
+        const rows = [
+          'file,sizeBytes,mtimeAt,ageHours,olderThanOrphanMaxAge',
+          ...orphans.map((row) => [
+            cell(row.id),
+            cell(row.sizeBytes ?? 0),
+            cell(row.mtimeAt ?? ''),
+            cell(typeof row.ageMs === 'number' ? (row.ageMs / 3_600_000).toFixed(2) : ''),
+            cell(row.olderThanOrphanMaxAge === true ? 'true' : 'false'),
+          ].join(',')),
+        ]
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', `attachment; filename="retention-orphans-${stamp}.csv"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(`${rows.join('\r\n')}\r\n`)
+        return
+      }
+      res.setHeader('Content-Disposition', `attachment; filename="retention-orphans-${stamp}.json"`)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        format: 'json',
+        generatedAt,
+        dir: 'sla-metrics-exports',
+        count: orphans.length,
+        orphanBytes: Number(exports?.orphanBytes ?? 0),
+        orphans,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R533: SLA export history with audit-chain preview (operator only).
+  app.get('/api/observability/sla/queue/metrics/exports', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : ''
+      if (rawLimit && !/^[1-9]\d*$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_EXPORT_LIMIT', error: 'INVALID_SLA_EXPORT_LIMIT' })
+        return
+      }
+      const parsedLimit = rawLimit ? Number(rawLimit) : 20
+      if (parsedLimit < 1 || parsedLimit > 100) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_EXPORT_LIMIT', error: 'INVALID_SLA_EXPORT_LIMIT' })
+        return
+      }
+      const limit = parsedLimit
+      const chainState = await readSlaMetricsChainState()
+      const entries = chainState.entries
+      const verifiedChain = verifySlaMetricsChain(entries)
+      const chain = chainState.error
+        ? {
+            ...verifiedChain,
+            ok: false,
+            checked: entries.length,
+            brokenAt: typeof entries[0]?.index === 'number' ? entries[0].index as number : null,
+            reason: chainState.error,
+            trimmedStart: chainState.trimmedStart,
+            firstIndex: chainState.firstIndex,
+            lastEntryHash: typeof entries[entries.length - 1]?.entryHash === 'string' ? entries[entries.length - 1].entryHash as string : null,
+          }
+        : { ...verifiedChain, trimmedStart: verifiedChain.trimmedStart || chainState.trimmedStart, firstIndex: chainState.firstIndex ?? verifiedChain.firstIndex }
+      const latest = entries.slice(-limit).reverse()
+      const rows = []
+      for (const entry of latest) {
+        const id = typeof entry.id === 'string' ? entry.id : ''
+        const safeId = /^slaexp_[a-f0-9]{16}$/.test(id)
+        const file = typeof entry.file === 'string' && entry.file === `sla-metrics-exports/${id}.json` ? entry.file : null
+        let verification: ReturnType<typeof verifySlaMetricsExport> = {
+          ok: false, contentValid: false, signatureValid: false, chainEntryValid: false, reason: 'file_missing',
+        }
+        if (safeId && file) {
+          try {
+            const raw = await readTextFile(join(slaMetricsExportsDir, `${id}.json`))
+            if (!raw) throw new Error('missing')
+            verification = verifySlaMetricsExport(JSON.parse(raw))
+          } catch {
+            verification = { ok: false, contentValid: false, signatureValid: false, chainEntryValid: false, reason: 'file_unreadable' }
+          }
+        } else if (!safeId) {
+          verification = { ok: false, contentValid: false, signatureValid: false, chainEntryValid: false, reason: 'invalid_id' }
+        }
+        rows.push({
+          ...entry,
+          downloadUrl: safeId ? `/api/observability/sla/queue/metrics/exports/${id}/download` : null,
+          verification,
+        })
+      }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        chainFile: 'sla-metrics-audit-chain.json',
+        generatedAt: new Date().toISOString(),
+        totalEntries: entries.length,
+        limit,
+        chain,
+        chainState: {
+          trimmedStart: chainState.trimmedStart || chain.trimmedStart,
+          firstIndex: chainState.firstIndex ?? chain.firstIndex,
+          trimmedAt: chainState.trimmedAt,
+        },
+        retention: await readRetentionStatus(),
+        exports: rows,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R534: full audit chain export for offline verification (operator only).
+  app.get('/api/observability/sla/queue/metrics/exports/chain', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (format !== 'json' && format !== 'ndjson') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_CHAIN_FORMAT', error: 'INVALID_SLA_CHAIN_FORMAT' })
+        return
+      }
+      const chainState = await readSlaMetricsChainState()
+      const entries = chainState.entries
+      const verifiedChain = verifySlaMetricsChain(entries)
+      const chain = chainState.error
+        ? {
+            ...verifiedChain,
+            ok: false,
+            checked: entries.length,
+            brokenAt: typeof entries[0]?.index === 'number' ? entries[0].index as number : null,
+            reason: chainState.error,
+            trimmedStart: chainState.trimmedStart,
+            firstIndex: chainState.firstIndex,
+            lastEntryHash: typeof entries[entries.length - 1]?.entryHash === 'string' ? entries[entries.length - 1].entryHash as string : null,
+          }
+        : { ...verifiedChain, trimmedStart: verifiedChain.trimmedStart || chainState.trimmedStart, firstIndex: chainState.firstIndex ?? verifiedChain.firstIndex }
+      const chainMeta = {
+        chainFile: 'sla-metrics-audit-chain.json',
+        generatedAt: new Date().toISOString(),
+        totalEntries: entries.length,
+        chain,
+        chainState: {
+          trimmedStart: chainState.trimmedStart || chain.trimmedStart,
+          firstIndex: chainState.firstIndex ?? chain.firstIndex,
+          trimmedAt: chainState.trimmedAt,
+        },
+      }
+      res.setHeader('X-Total-Count', String(entries.length))
+      res.setHeader('X-Chain-Trimmed', String(chainMeta.chainState.trimmedStart))
+      res.setHeader('Cache-Control', 'no-store')
+      if (format === 'ndjson') {
+        res.status(200)
+          .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+          .setHeader('Content-Disposition', 'attachment; filename="sla-metrics-audit-chain.ndjson"')
+        const writeLine = async (value: unknown): Promise<boolean> => {
+          if (res.destroyed) return false
+          if (res.write(`${JSON.stringify(value)}\n`)) return true
+          await new Promise<void>((resolve) => res.once('drain', resolve))
+          return !res.destroyed
+        }
+        if (!(await writeLine({ kind: 'meta', format: 'ndjson', ...chainMeta }))) return
+        for (const entry of entries) {
+          if (!(await writeLine(entry))) return
+        }
+        res.end()
+        return
+      }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        format: 'json',
+        ...chainMeta,
+        entries,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R533: download one signed SLA export file for offline verification (operator only).
+  app.get('/api/observability/sla/queue/metrics/exports/:id/download', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id : ''
+      if (!/^slaexp_[a-f0-9]{16}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_EXPORT_ID', error: 'INVALID_SLA_EXPORT_ID' })
+        return
+      }
+      let raw: string
+      try {
+        const loaded = await readTextFile(join(slaMetricsExportsDir, `${id}.json`))
+        if (!loaded) throw new Error('missing')
+        raw = loaded
+      } catch {
+        sendRedactedJson(res, 404, { ok: false, code: 'SLA_EXPORT_NOT_FOUND', error: 'SLA_EXPORT_NOT_FOUND' })
+        return
+      }
+      res.status(200)
+        .setHeader('Content-Type', 'application/json; charset=utf-8')
+        .setHeader('Content-Disposition', `attachment; filename="${id}.json"`)
+        .setHeader('Cache-Control', 'no-store')
+        .send(raw.endsWith('\n') ? raw : `${raw}\n`)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R531: bulk requeue of dead letters needs one explicit confirmation flag.
+  app.post('/api/observability/sla/queue/requeue', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {}
+      if (body.confirm !== true) {
+        sendRedactedJson(res, 400, { ok: false, code: 'CONFIRMATION_REQUIRED', error: 'CONFIRMATION_REQUIRED' })
+        return
+      }
+      let ids: string[] | undefined
+      if (body.ids !== undefined) {
+        if (!Array.isArray(body.ids) || body.ids.length === 0 || body.ids.length > 50 ||
+          body.ids.some((id) => typeof id !== 'string' || !/^[A-Za-z0-9_-]{6,120}$/.test(id.trim()))) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_REQUEUE_IDS', error: 'INVALID_REQUEUE_IDS' })
+          return
+        }
+        ids = body.ids.map((id) => (id as string).trim())
+      }
+      let limit: number | undefined
+      if (body.limit !== undefined) {
+        if (typeof body.limit !== 'number' || !Number.isInteger(body.limit) || body.limit < 1 || body.limit > 200) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_REQUEUE_LIMIT', error: 'INVALID_REQUEUE_LIMIT' })
+          return
+        }
+        limit = body.limit
+      }
+      const result = await slaDelivery.bulkRequeue({ confirm: true, ids, limit })
+      if (!result.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/sla/queue/:id/retry', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = String(req.params.id ?? '').trim()
+      if (!/^[A-Za-z0-9_-]{6,120}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_JOB_ID', error: 'INVALID_DELIVERY_JOB_ID' })
+        return
+      }
+      const result = await slaDelivery.retry(id)
+      if (!result.ok) {
+        const status = result.code === 'DELIVERY_JOB_NOT_FOUND' ? 404 : 409
+        sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R529: SLA channel delivery history with strict paging and outcome filter.
+  app.get('/api/observability/sla/deliveries', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '50'
+      if (!/^\d+$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_LIMIT', error: 'INVALID_DELIVERY_LIMIT' })
+        return
+      }
+      const limit = Math.max(1, Math.min(200, Number.parseInt(rawLimit, 10)))
+      const rawOutcome = typeof req.query.outcome === 'string' ? req.query.outcome.trim().toLowerCase() : ''
+      const outcomes = ['delivered', 'http_error', 'suppressed_quiet_hours', 'duplicate', 'blocked', 'network_error', 'too_large', 'queue_full'] as const
+      if (rawOutcome && !(outcomes as readonly string[]).includes(rawOutcome)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_OUTCOME', error: 'INVALID_DELIVERY_OUTCOME' })
+        return
+      }
+      const all = await slaDelivery.history()
+      const filtered = rawOutcome ? all.filter((row) => row.outcome === rawOutcome) : all
+      const deliveries = filtered.slice(-limit).reverse()
+      sendRedactedJson(res, 200, { ok: true, filters: { outcome: rawOutcome || null, limit }, total: filtered.length, deliveries })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R529: sent SLA digest history with Markdown export of any stored or current digest.
+  app.get('/api/observability/sla/digests', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '30'
+      if (!/^\d+$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_LIMIT', error: 'INVALID_DIGEST_LIMIT' })
+        return
+      }
+      const limit = Math.max(1, Math.min(60, Number.parseInt(rawLimit, 10)))
+      const history = (await readSlaDigestHistory()).slice(-limit).reverse()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        paging: { limit, total: history.length },
+        digests: history.map((entry) => ({
+          date: entry.digest.date,
+          generatedAt: entry.digest.generatedAt,
+          sentAt: entry.sentAt,
+          deliveries: entry.deliveries,
+          openRegressions: entry.digest.openRegressions,
+          breached: entry.digest.breached,
+          secondLevel: entry.digest.secondLevel,
+          markdownUrl: `/api/observability/sla/digests/${entry.digest.date}?format=md`,
+        })),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/observability/sla/digests/latest', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'json' && rawFormat !== 'md') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_FORMAT', error: 'INVALID_DIGEST_FORMAT' })
+        return
+      }
+      const history = await readSlaDigestHistory()
+      let digest = history.length > 0 ? history[history.length - 1]!.digest : null
+      if (!digest) {
+        const tasks = await stores.observabilityTasks.list()
+        digest = buildSlaDigest(tasks, { nowMs: Date.now(), targetMinutes: 60, routes: stores.config.slaRoutes })
+      }
+      if (rawFormat === 'md') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/markdown; charset=utf-8')
+          .setHeader('Content-Disposition', `inline; filename="sla-digest-${digest.date}.md"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(renderSlaDigestMarkdown(digest))
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, digest })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/observability/sla/digests/:date', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const date = String(req.params.date ?? '')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T00:00:00Z`))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_DATE', error: 'INVALID_DIGEST_DATE' })
+        return
+      }
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'json' && rawFormat !== 'md') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_FORMAT', error: 'INVALID_DIGEST_FORMAT' })
+        return
+      }
+      const entry = (await readSlaDigestHistory()).find((row) => row.digest.date === date) ?? null
+      if (!entry) {
+        sendRedactedJson(res, 404, { ok: false, code: 'DIGEST_NOT_FOUND', error: 'DIGEST_NOT_FOUND' })
+        return
+      }
+      if (rawFormat === 'md') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/markdown; charset=utf-8')
+          .setHeader('Content-Disposition', `inline; filename="sla-digest-${date}.md"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(renderSlaDigestMarkdown(entry.digest))
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, sentAt: entry.sentAt, deliveries: entry.deliveries, digest: entry.digest })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R529: history of observability.effectiveness.decline alerts (operator only).
+  app.get('/api/observability/effectiveness/alerts', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '20'
+      if (!/^\d+$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_ALERT_LIMIT', error: 'INVALID_ALERT_LIMIT' })
+        return
+      }
+      const limit = Math.max(1, Math.min(50, Number.parseInt(rawLimit, 10)))
+      const all = await readEffectivenessAlertHistory()
+      const alerts = all.slice(-limit).reverse()
+      sendRedactedJson(res, 200, { ok: true, paging: { limit, total: all.length }, alerts })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R529: osiris-lite feedback loop: usage, errors, tokens, cost and MCP
+  // development recommendations from calls to osiris_* tools.
+  app.get('/api/observability/osiris', requireScope('traces:read'), async (req, res) => {
+    try {
+      const rawWindow = typeof req.query.windowMinutes === 'string' ? req.query.windowMinutes.trim() : '1440'
+      if (!/^\d+$/.test(rawWindow)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_OSIRIS_WINDOW', error: 'INVALID_OSIRIS_WINDOW' })
+        return
+      }
+      const windowMinutes = Math.max(1, Math.min(43_200, Number.parseInt(rawWindow, 10)))
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const events = await stores.traces.read({ limit: 5000, access })
+      const reports = await stores.observabilityFeedback.list(access)
+      const model = buildOsirisFeedbackReadModel(events, reports, {
+        nowMs,
+        windowMinutes,
+        costPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
+      })
+      const loop = buildOsirisTaskLoop(await stores.observabilityTasks.list(access), { nowMs, stallMs: stores.config.osirisStallMs })
+      const stallHistory = await readOsirisStallHistory(20)
+      const stallHistoryMeta = await readOsirisStallHistoryMeta()
+      sendRedactedJson(res, 200, { ok: true, ...model, loop, stallHistory, stallHistoryTrimmed: stallHistoryMeta.trimmedStart, stallHistoryTrimmedAt: stallHistoryMeta.trimmedAt, retentionPolicy: retentionPolicyPreview() })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R527/R528: aggregate recommendation effectiveness by day, kind and cohort,
+  // with JSON, CSV and Markdown export plus the sustained-decline alert.
+  app.get('/api/observability/recommendations/effectiveness', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const rawDays = typeof req.query.days === 'string' ? req.query.days.trim() : '30'
+      if (!/^\d+$/.test(rawDays)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_EFFECTIVENESS_DAYS', error: 'INVALID_EFFECTIVENESS_DAYS' })
+        return
+      }
+      const parsedDays = Number.parseInt(rawDays, 10)
+      const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(365, parsedDays)) : 30
+      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (format !== 'json' && format !== 'csv' && format !== 'md') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_EFFECTIVENESS_FORMAT', error: 'INVALID_EFFECTIVENESS_FORMAT' })
+        return
+      }
+      const { tasks } = await listTasksWithTrends(access, nowMs)
+      const timeline = buildRecommendationEffectivenessTimeline(tasks, { nowMs, days })
+      if (format === 'csv') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', 'inline; filename="recommendation-effectiveness.csv"')
+          .setHeader('Cache-Control', 'no-store')
+          .send(renderRecommendationEffectivenessCsv(timeline))
+        return
+      }
+      if (format === 'md') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/markdown; charset=utf-8')
+          .setHeader('Content-Disposition', 'inline; filename="recommendation-effectiveness.md"')
+          .setHeader('Cache-Control', 'no-store')
+          .send(renderRecommendationEffectivenessMarkdown(timeline))
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, ...timeline })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -7985,6 +15004,7 @@ export async function createMcpAioApp(
         return
       }
       const ownerTokenId = access.operator ? null : (access.ownerId ?? null)
+      const surfacePin = await currentTaskSurfacePin(nowMs)
       const task = await stores.observabilityTasks.accept(
         {
           recommendationId: recommendation.id,
@@ -7998,10 +15018,20 @@ export async function createMcpAioApp(
           action: recommendation.action,
           windowMinutes: recommendation.effect.windowMinutes,
           afterMinutes: recommendation.effect.afterMinutes,
+          surfacePin,
         },
         ownerTokenId,
+        nowMs,
       )
-      sendRedactedJson(res, 201, { ok: true, task: withTaskAge(task), recommendation })
+      emitTaskOtel({
+        name: 'mcp.observability.task',
+        action: 'accepted',
+        status: task.status,
+        effectStatus: recommendation.effect.status,
+        surfaceDigest: surfacePin?.toolDescriptionsDigest,
+        atMs: nowMs,
+      }, task)
+      sendRedactedJson(res, 201, { ok: true, task: withTaskAge(task, nowMs), recommendation })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -8022,7 +15052,15 @@ export async function createMcpAioApp(
         sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
         return
       }
-      sendRedactedJson(res, 200, { ok: true, task: withTaskAge(result.task) })
+      const nowMs = Date.now()
+      emitTaskOtel({
+        name: 'mcp.observability.task',
+        action: 'resolved',
+        status: result.task.status,
+        surfaceDigest: result.task.acceptedSurfacePin?.toolDescriptionsDigest,
+        atMs: nowMs,
+      }, result.task)
+      sendRedactedJson(res, 200, { ok: true, task: { ...withTaskAge(result.task, nowMs), sla: taskQueueSla(result.task, nowMs, 60) } })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -8135,6 +15173,7 @@ export async function createMcpAioApp(
             afterMinutes,
             name: typeof req.query.name === 'string' ? req.query.name : null,
             group: typeof req.query.group === 'string' ? req.query.group : null,
+            expand: typeof req.query.expand === 'string' ? req.query.expand : null,
             tasks: allTasks,
           })
         : []
@@ -8178,6 +15217,10 @@ export async function createMcpAioApp(
             at: String(row.at ?? ''),
             actor: String(row.actor ?? ''),
             measurementId: String(row.measurementId ?? ''),
+            trigger: String(row.trigger ?? 'error_rate'),
+            triggers: Array.isArray(row.triggers) ? row.triggers.join(',') : String(row.trigger ?? 'error_rate'),
+            surfaceDigest: String((row.surfacePin as Record<string, unknown> | null)?.toolDescriptionsDigest ?? ''),
+            surfaceChanged: typeof row.surfaceChangedSinceAccept === 'boolean' ? row.surfaceChangedSinceAccept : '',
             windowLabel: String(row.windowLabel ?? ''),
             windowStatus: String(row.windowStatus ?? ''),
             calls: typeof row.calls === 'number' ? row.calls : 0,
@@ -8203,6 +15246,8 @@ export async function createMcpAioApp(
             worstErrorRate: typeof worst?.errorRate === 'number' ? worst.errorRate : 0,
             worstErrors: typeof worst?.errors === 'number' ? worst.errors : 0,
             worstCalls: typeof worst?.calls === 'number' ? worst.calls : 0,
+            triggerCounts: summary.triggerCounts as Record<string, number>,
+            queue: queueSummaryRows(allTasks, exportNowMs),
           }
           csvExtras.verified = verifiedRows.map((row) => ({
             taskId: String(row.taskId ?? ''),
@@ -8227,16 +15272,22 @@ export async function createMcpAioApp(
           .send(buildToolObservabilityCsv(exported, Object.keys(csvExtras).length > 0 ? csvExtras : undefined))
         return
       }
+      const exportStallHistoryMeta = await readOsirisStallHistoryMeta()
       const payload: Record<string, unknown> = {
         ok: true,
         exportFormat: 'json',
         ...exported,
         feedback: feedback ?? buildFeedbackSummary(reports, exportNowMs),
+        stallThresholdMinutes: Math.max(1, Math.round(stores.config.osirisStallMs / 60000)),
+        stallHistory: await readOsirisStallHistory(100),
+        stallHistoryTrimmed: exportStallHistoryMeta.trimmedStart,
+        stallHistoryTrimmedAt: exportStallHistoryMeta.trimmedAt,
       }
       if (effects) payload.effects = { window: effects.window, summary: effects.summary, recommendations: effects.recommendations, patterns: effects.patterns, tools: effects.tools }
       if (tasksRequested) {
         payload.tasks = allTasks.map((task) => ({
           ...withTaskAge(task, exportNowMs),
+          sla: taskQueueSla(task, exportNowMs, 60),
           trend: tasksWithTrends.trendByTask.get(task.id) ?? null,
         }))
         payload.taskSummary = taskSummary
@@ -8245,6 +15296,8 @@ export async function createMcpAioApp(
         payload.verified = verifiedRows
         payload.verifiedCount = verifiedRows.length
         payload.regressionSummary = regressionSummary
+        payload.queue = queueSummaryRows(allTasks, exportNowMs)
+        payload.recommendationEffectiveness = buildRecommendationEffectivenessTimeline(allTasks, { nowMs: exportNowMs, days: 30 })
       }
       sendRedactedJson(res, 200, payload)
     } catch (error) {
@@ -8472,13 +15525,13 @@ export async function createMcpAioApp(
     }
   }
 
-  app.put('/api/token-budgets/:tokenId', requireScope('admin'), async (req, res) => {
+  app.put('/api/token-budgets/:tokenId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     await applyTokenBudget(req, res, req.params.tokenId!)
   })
-  app.put('/api/tokens/:id/budget', requireScope('admin'), async (req, res) => {
+  app.put('/api/tokens/:id/budget', requireScope('admin'), requireOperatorRole, async (req, res) => {
     await applyTokenBudget(req, res, req.params.id!)
   })
-  app.delete('/api/tokens/:id/budget', requireScope('admin'), async (req, res) => {
+  app.delete('/api/tokens/:id/budget', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const updated = await stores.tokens.setBudget(req.params.id!, null)
     if (updated === null) {
       sendRedactedJson(res, 404, { ok: false, error: 'Nie znaleziono tokenu.' })
@@ -8565,7 +15618,7 @@ export async function createMcpAioApp(
   })
 
   // R110: operator review/quarantine transition for one feedback entry.
-  app.post('/api/feedback/:id/review', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/feedback/:id/review', requireScope('traces:write'), (req, res, next) => requireOperatorRole(req, res, next), async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>
       const requested = body.status ?? body.reviewStatus
@@ -8735,7 +15788,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/events/replay', requireScope('admin'), async (req, res) => {
+  app.post('/api/events/replay', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const parsed = parseReplayBody(req.body)
       if (!parsed.ok) {
@@ -8886,7 +15939,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.put('/api/snapshots/config', requireScope('admin'), async (req, res) => {
+  app.put('/api/snapshots/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       triggers: z
@@ -8914,7 +15967,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/snapshots', requireScope('admin'), async (req, res) => {
+  app.post('/api/snapshots', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       label: z.string().trim().min(2, 'Podaj nazwę punktu kontrolnego (min. 2 znaki).').max(200),
     })
@@ -8984,7 +16037,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/snapshots/:id/restore', requireScope('admin'), async (req, res) => {
+  app.post('/api/snapshots/:id/restore', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.snapshots.restoreSnapshot(
@@ -9003,7 +16056,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/snapshots/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/snapshots/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.snapshots.delete(req.params.id!)
       sendRedactedJson(res, deleted ? 200 : 404, { deleted })
@@ -9019,7 +16072,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, localizeSeed({ reports }, lang))
   })
 
-  app.post('/api/reflections/generate', requireScope('admin'), async (req, res) => {
+  app.post('/api/reflections/generate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sessionId: z.string().min(1).max(120),
       providerId: z.string().max(80).nullable().optional(),
@@ -9045,7 +16098,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/reflections/:id/proposals/:proposalId/decide', requireScope('admin'), async (req, res) => {
+  app.post('/api/reflections/:id/proposals/:proposalId/decide', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ decision: z.enum(['apply', 'reject']) })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -9173,7 +16226,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, snapshot)
   })
 
-  app.post('/api/graph/edges', requireScope('admin'), async (req, res) => {
+  app.post('/api/graph/edges', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       fromKind: z.enum(['memory', 'skill', 'task', 'trace', 'session', 'handover', 'reflection', 'eval', 'run']),
       fromId: z.string().min(1).max(200),
@@ -9209,7 +16262,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { edge })
   })
 
-  app.delete('/api/graph/edges/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/graph/edges/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const removed = await stores.graph.removeEdge(req.params.id!)
     sendRedactedJson(res, removed ? 200 : 404, { removed })
   })
@@ -9323,7 +16376,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
-  app.post('/api/instincts/toggle', requireScope('admin'), async (req, res) => {
+  app.post('/api/instincts/toggle', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({ projectId: instinctProjectSchema, enabled: z.boolean() })
     const parsed = schema.safeParse(req.body)
@@ -9388,7 +16441,7 @@ export async function createMcpAioApp(
   })
 
   // --- Team Memory Governance (E3) ---
-  const teamMemoryGovernanceStore = new TeamMemoryGovernanceStore(stores.config.home)
+  const teamMemoryGovernanceStore = stores.teamMemoryGovernanceStore
 
   app.get('/api/memory/governance', requireScope('memory:read'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -9405,7 +16458,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, role: effectiveRole, ...snap })
   })
 
-  app.put('/api/memory/governance/rules', requireScope('admin'), async (req, res) => {
+  app.put('/api/memory/governance/rules', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const roleEnum = z.enum(['viewer', 'contributor', 'maintainer', 'admin'])
     const schema = z.object({
@@ -9490,7 +16543,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, result.statusCode, result)
   })
 
-  app.post('/api/memory/governance/proposals/:id/review', requireScope('admin'), async (req, res) => {
+  app.post('/api/memory/governance/proposals/:id/review', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       decision: z.enum(['approve', 'reject']),
@@ -9533,7 +16586,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, localizeSeed({ items }, lang))
   })
 
-  app.post('/api/memory', requireScope('admin'), async (req, res) => {
+  app.post('/api/memory', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       key: z.string().min(1).max(200),
       value: z.string().min(1).max(100_000),
@@ -9591,7 +16644,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { record, stateSyncEvent: syncOutcome?.event ?? null })
   })
 
-  app.delete('/api/memory', requireScope('admin'), async (req, res) => {
+  app.delete('/api/memory', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const key = typeof req.query.key === 'string' ? req.query.key : ''
     if (!key) {
       sendRedactedJson(res, 400, { error: 'Brak klucza notatki.' })
@@ -9673,7 +16726,7 @@ export async function createMcpAioApp(
     )
   })
 
-  app.post('/api/tasks', requireScope('admin'), async (req, res) => {
+  app.post('/api/tasks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().trim().min(1).max(240),
       note: z.string().max(2000).optional(),
@@ -9694,7 +16747,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { task })
   })
 
-  app.patch('/api/tasks/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/tasks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       status: z.enum(TASK_STATUSES).optional(),
       expectedUpdatedAt: z.string().datetime().optional(),
@@ -9722,7 +16775,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { task: updated.task, before: updated.before })
   })
 
-  app.delete('/api/tasks/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/tasks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const revision = z.string().datetime().optional().safeParse(req.query.expectedUpdatedAt)
     if (!revision.success) {
       sendRedactedJson(res, 400, { error: 'Nieprawidłowa aktualizacja zadania.' })
@@ -9761,7 +16814,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/goals', requireScope('admin'), async (req, res) => {
+  app.post('/api/goals', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(160),
       objective: z.string().min(4).max(4000),
@@ -9829,7 +16882,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { goal })
   })
 
-  app.patch('/api/goals/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/goals/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(160).optional(),
       objective: z.string().min(4).max(4000).optional(),
@@ -9878,7 +16931,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/goals/:id/verify', requireScope('admin'), async (req, res) => {
+  app.post('/api/goals/:id/verify', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.goals.verify(req.params.id!, goalVerifyDeps, caller.label)
@@ -9893,7 +16946,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/goals/:id/checkpoints', requireScope('admin'), async (req, res) => {
+  app.post('/api/goals/:id/checkpoints', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       kind: z.enum(['progress', 'decision', 'blocker']).default('progress'),
       summary: z.string().min(2).max(2000),
@@ -9938,7 +16991,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/goals/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/goals/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const removed = await stores.goals.remove(req.params.id!)
     if (removed) hub.publish('goals_updated', { action: 'deleted', goalId: req.params.id })
     sendRedactedJson(res, removed ? 200 : 404, { removed })
@@ -10090,6 +17143,7 @@ export async function createMcpAioApp(
   })
 
   app.get('/api/sources', requireScope('memory:read'), async (_req, res) => {
+    await skillSync.hydrate()
     const [sources, catalogInfo] = await Promise.all([
       stores.sources.list(),
       stores.sources.catalogInfo(),
@@ -10099,8 +17153,9 @@ export async function createMcpAioApp(
         ...s,
         cachedCount: catalogInfo.get(s.id)?.count ?? null,
         cachedAt: catalogInfo.get(s.id)?.fetchedAt ?? null,
-        schedule: catalogSchedule(s),
+        schedule: catalogSchedule(s, stores.config.skillSyncEnabled),
       })),
+      skillSync: skillSync.status(),
     })
   })
 
@@ -10138,7 +17193,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sources/:id/import', requireScope('admin'), async (req, res) => {
+  app.post('/api/sources/:id/import', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(120),
       path: z.string().max(512).optional(),
@@ -10197,7 +17252,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/tokens', requireScope('admin'), async (req, res) => {
+  app.post('/api/tokens', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       label: z.string().min(1).max(80),
       role: z.enum(['admin', 'agent']).default('agent'),
@@ -10229,7 +17284,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/tokens/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/tokens/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const revoked = await stores.tokens.revoke(req.params.id!)
     if (!revoked) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono tokenu.' })
@@ -10239,7 +17294,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { token: revoked })
   })
 
-  app.post('/api/secrets', requireScope('admin'), async (req, res) => {
+  app.post('/api/secrets', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(80),
       value: z.string().min(1).max(16_000),
@@ -10269,7 +17324,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/secrets/:name', requireScope('admin'), async (req, res) => {
+  app.delete('/api/secrets/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const removed = await stores.secrets.remove(req.params.name!)
     sendRedactedJson(res, removed ? 200 : 404, { removed })
   })
@@ -10523,7 +17578,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(80),
       role: z.string().min(2).max(120),
@@ -10609,7 +17664,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/agents/:id', requireScope('agents:write'), async (req, res) => {
+  app.patch('/api/agents/:id', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(80).optional(),
       role: z.string().min(2).max(120).optional(),
@@ -10636,7 +17691,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/disable', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents/:id/disable', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     const args = { agentId: req.params.id!, reason: typeof req.body?.reason === 'string' ? req.body.reason : '' }
     if (!(await requireAgentConsent(req, res, 'agent_disable', args))) return
     try {
@@ -10649,7 +17704,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/enable', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents/:id/enable', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const agent = await stores.agentControl.setEnabled(req.params.id!, true, caller.label)
@@ -10660,7 +17715,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/token/rotate', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents/:id/token/rotate', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     if (!(await requireAgentConsent(req, res, 'agent_token_rotate', { agentId: req.params.id! }))) return
     try {
       const agent = await stores.agentControl.getAgent(req.params.id!)
@@ -10687,7 +17742,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/token/revoke', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents/:id/token/revoke', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     if (!(await requireAgentConsent(req, res, 'agent_revoke_token', { agentId: req.params.id! }))) return
     try {
       const agent = await stores.agentControl.getAgent(req.params.id!)
@@ -10721,7 +17776,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/commands', requireScope('agents:command'), async (req, res) => {
+  app.post('/api/agents/:id/commands', requireScope('agents:command'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       text: z.string().min(3).max(4000),
       priority: z.enum(['low', 'normal', 'high']).optional().default('normal'),
@@ -10798,7 +17853,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/swarms', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/swarms', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(80),
       task: z.string().min(3).max(4000),
@@ -10834,7 +17889,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/swarms/:id/run', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/swarms/:id/run', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     try {
       const existing = await stores.agentControl.getSwarm(req.params.id!)
       if (!existing) {
@@ -10910,7 +17965,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/cloudflare/projects', requireScope('admin'), async (req, res) => {
+  app.post('/api/cloudflare/projects', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectName: z.string().min(1).max(58),
       productionBranch: z.string().min(1).max(100).default('main'),
@@ -10938,7 +17993,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/cloudflare/deploy', requireScope('admin'), async (req, res) => {
+  app.post('/api/cloudflare/deploy', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectName: z.string().min(1).max(58),
       sourcePath: z.string().max(400).default('.'),
@@ -11006,7 +18061,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/cloudflare/projects/:name/deployments/:deploymentId', requireScope('admin'), async (req, res) => {
+  app.delete('/api/cloudflare/projects/:name/deployments/:deploymentId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.pages.deleteDeployment(req.params.name!, req.params.deploymentId!)
       hub.publish('cloudflare_updated', {
@@ -11020,7 +18075,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/cloudflare/projects/:name', requireScope('admin'), async (req, res) => {
+  app.delete('/api/cloudflare/projects/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.pages.deleteProject(req.params.name!)
       hub.publish('cloudflare_updated', {
@@ -11059,7 +18114,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/git/init', requireScope('admin'), async (req, res) => {
+  app.post('/api/git/init', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ defaultBranch: z.string().min(1).max(80).default('main') })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -11075,7 +18130,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/git/branch', requireScope('admin'), async (req, res) => {
+  app.post('/api/git/branch', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z.enum(['create', 'checkout', 'delete']),
       name: z.string().min(1).max(80),
@@ -11096,7 +18151,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/git/commit', requireScope('admin'), async (req, res) => {
+  app.post('/api/git/commit', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       message: z.string().min(1).max(500),
       files: z.array(z.string().min(1).max(400)).max(100).optional(),
@@ -11130,7 +18185,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sqlite/databases', requireScope('admin'), async (req, res) => {
+  app.post('/api/sqlite/databases', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ name: z.string().min(1).max(60) })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -11146,7 +18201,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/sqlite/databases/:name', requireScope('admin'), async (req, res) => {
+  app.delete('/api/sqlite/databases/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.sqlite.deleteDatabase(req.params.name!)
       hub.publish('database_updated', { action: 'deleted', database: outcome.name })
@@ -11184,7 +18239,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sqlite/databases/:name/execute', requireScope('admin'), async (req, res) => {
+  app.post('/api/sqlite/databases/:name/execute', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sql: z.string().min(1).max(20_000),
       params: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).max(100).optional(),
@@ -11374,7 +18429,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ops: DEV_TOOLKIT_OPS })
   })
 
-  app.post('/api/utils/run', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/utils/run', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
       ? (req.body as Record<string, unknown>)
       : {}
@@ -11394,16 +18449,24 @@ export async function createMcpAioApp(
   })
 
   app.get('/api/git/insights', requireScope('traces:read'), async (req, res) => {
-    const rawCommits = Number.parseInt(String(req.query.commits ?? '100'), 10)
-    const maxCommits = Number.isFinite(rawCommits) ? rawCommits : 100
+    const rawCommits = typeof req.query.commits === 'string' ? req.query.commits.trim() : '100'
+    if (!/^\d+$/.test(rawCommits) || Number.parseInt(rawCommits, 10) < 1 || Number.parseInt(rawCommits, 10) > 1000) {
+      sendRedactedJson(res, 400, { ok: false, code: 'INVALID_COMMITS', error: 'INVALID_COMMITS' })
+      return
+    }
+    const maxCommits = Number.parseInt(rawCommits, 10)
     const result = await stores.git.insights({ maxCommits })
     sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'git/insights'))
   })
 
   app.get('/api/git/release-notes', requireScope('traces:read'), async (req, res) => {
     const since = typeof req.query.since === 'string' ? req.query.since.trim() : undefined
-    const rawCommits = Number.parseInt(String(req.query.commits ?? '100'), 10)
-    const maxCommits = Number.isFinite(rawCommits) ? rawCommits : 100
+    const rawCommits = typeof req.query.commits === 'string' ? req.query.commits.trim() : '100'
+    if (!/^\d+$/.test(rawCommits) || Number.parseInt(rawCommits, 10) < 1 || Number.parseInt(rawCommits, 10) > 1000) {
+      sendRedactedJson(res, 400, { ok: false, code: 'INVALID_COMMITS', error: 'INVALID_COMMITS' })
+      return
+    }
+    const maxCommits = Number.parseInt(rawCommits, 10)
     try {
       const result = await stores.git.releaseNotes({ since, maxCommits })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'git/release-notes'))
@@ -11450,7 +18513,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/mcp-bridge/servers', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(80),
       transport: z.enum(['streamable-http', 'sse', 'stdio']).default('streamable-http'),
@@ -11492,7 +18555,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/mcp-bridge/servers/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/mcp-bridge/servers/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z
       .object({
         enabled: z.boolean().optional(),
@@ -11518,7 +18581,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-bridge/servers/:id/sync', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/sync', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const serverRecord = await stores.bridge.sync(req.params.id!)
       hub.publish('mcp_bridge_updated', {
@@ -11537,7 +18600,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-bridge/servers/:id/repin', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/repin', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const serverRecord = await stores.bridge.repin(req.params.id!)
       hub.publish('mcp_bridge_updated', {
@@ -11579,7 +18642,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy, circuit })
   })
 
-  app.put('/api/mcp-bridge/servers/:id/policy', requireScope('admin'), async (req, res) => {
+  app.put('/api/mcp-bridge/servers/:id/policy', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const srv = await stores.bridge.get(req.params.id!)
     if (!srv) {
@@ -11610,7 +18673,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
-  app.post('/api/mcp-bridge/servers/:id/policy/evaluate', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/policy/evaluate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const srv = await stores.bridge.get(req.params.id!)
     if (!srv) {
@@ -11635,7 +18698,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, evaluation })
   })
 
-  app.post('/api/mcp-bridge/servers/:id/circuit/reset', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/circuit/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const srv = await stores.bridge.get(req.params.id!)
     if (!srv) {
@@ -11646,7 +18709,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, circuit })
   })
 
-  app.post('/api/mcp-bridge/servers/:id/call', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/call', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolName: z.string().min(1).max(160),
       arguments: z.record(z.string(), z.unknown()).default({}),
@@ -11811,7 +18874,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/mcp-bridge/servers/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/mcp-bridge/servers/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.bridge.remove(req.params.id!)
       hub.publish('mcp_bridge_updated', { action: 'removed', serverId: outcome.id })
@@ -11866,7 +18929,7 @@ export async function createMcpAioApp(
     return auditDegraded
   }
 
-  app.post('/upstream', requireScope('admin'), async (req, res) => {
+  app.post('/upstream', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const result = await stores.upstreams.upsert(req.body)
       const upstream = publicUpstreamRecord(result.record)
@@ -11882,7 +18945,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/probe', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/probe', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const body = req.body ?? {}
       if (typeof body !== 'object' || Array.isArray(body) ||
@@ -11899,7 +18962,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/suspect', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/suspect', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const upstream = await stores.upstreams.markSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'suspect', upstream)
@@ -11909,7 +18972,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/quarantine', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/quarantine', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const upstream = await stores.upstreams.markSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'quarantine', upstream)
@@ -11919,7 +18982,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/approve', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/approve', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const upstream = await stores.upstreams.approveSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'approve', upstream)
@@ -11929,7 +18992,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/pin', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/pin', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const upstream = await stores.upstreams.pin(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'pin', upstream, upstream.pin ?? null)
@@ -11961,7 +19024,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/upstream/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/upstream/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const previous = await stores.upstreams.get(req.params.id!)
       const outcome = await stores.upstreams.remove(req.params.id!)
@@ -12215,7 +19278,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/automations/cron', requireScope('admin'), async (req, res) => {
+  app.post('/api/automations/cron', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(100),
       intervalMinutes: z.number().int().min(1).max(10_080).default(60),
@@ -12242,7 +19305,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/automations/cron/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/automations/cron/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ enabled: z.boolean() })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -12258,7 +19321,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/automations/cron/:id/run', requireScope('admin'), async (req, res) => {
+  app.post('/api/automations/cron/:id/run', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const job = await stores.automations.getCronJob(req.params.id!)
     if (!job) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono zadania cron.' })
@@ -12268,7 +19331,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, result)
   })
 
-  app.delete('/api/automations/cron/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/automations/cron/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.automations.deleteCronJob(req.params.id!)
       hub.publish('automation_triggered', { action: 'cron_deleted', sourceId: outcome.id })
@@ -12278,7 +19341,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/automations/webhooks', requireScope('admin'), async (req, res) => {
+  app.post('/api/automations/webhooks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(100),
       slug: z.string().min(2).max(49),
@@ -12308,7 +19371,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/automations/webhooks/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/automations/webhooks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.automations.deleteWebhook(req.params.id!)
       hub.publish('automation_triggered', { action: 'webhook_deleted', sourceId: outcome.id })
@@ -12398,7 +19461,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/browser/sessions', requireScope('admin'), async (req, res) => {
+  app.post('/api/browser/sessions', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       url: z.string().min(1).max(2000),
       width: z.number().int().min(320).max(1920).default(1280),
@@ -12418,7 +19481,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/browser/sessions/:id/action', requireScope('admin'), async (req, res) => {
+  app.post('/api/browser/sessions/:id/action', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z.enum(['navigate', 'click', 'type', 'inspect']),
       url: z.string().max(2000).optional(),
@@ -12458,7 +19521,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/browser/sessions/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/browser/sessions/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const outcome = await stores.browserSessions.closeSession(req.params.id!)
     sendRedactedJson(res, 200, outcome)
   })
@@ -12469,7 +19532,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, await stores.inference.listForAdmin())
   })
 
-  app.post('/api/inference/providers', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/providers', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       presetId: z.string().max(40).nullable().optional(),
       name: z.string().min(1).max(80),
@@ -12525,7 +19588,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/inference/providers/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/inference/providers/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(80).optional(),
       baseUrl: z.string().min(8).max(400).optional(),
@@ -12582,7 +19645,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/inference/providers/:id/default', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/providers/:id/default', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const provider = await stores.inference.setDefault(req.params.id!)
       hub.publish('inference_updated', { action: 'default_changed', providerId: provider.id })
@@ -12605,7 +19668,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/inference/providers/:id/test', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/providers/:id/test', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const prov = await stores.inference.get(req.params.id!)
       const result = await testInferenceProvider(
@@ -12635,7 +19698,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/inference/complete', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/complete', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       providerId: z.string().max(80).nullable().optional(),
       model: z.string().max(160).nullable().optional(),
@@ -12700,7 +19763,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/inference/latency-monitor/probe', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/latency-monitor/probe', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       providerId: z.string().max(80).nullable().optional(),
       model: z.string().max(160).nullable().optional(),
@@ -12720,7 +19783,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/inference/providers/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/inference/providers/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.inference.remove(req.params.id!)
       hub.publish('inference_updated', { action: 'removed', providerId: outcome.id })
@@ -12740,7 +19803,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/rag/ingest', requireScope('admin'), async (req, res) => {
+  app.post('/api/rag/ingest', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(1).max(180),
       content: z.string().min(1).max(500_000),
@@ -12762,7 +19825,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/rag/index-workspace', requireScope('admin'), async (req, res) => {
+  app.post('/api/rag/index-workspace', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       path: z.string().max(300).default('.'),
       collection: z.string().max(48).default('workspace'),
@@ -12802,13 +19865,13 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/rag/documents/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/rag/documents/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const deleted = await stores.rag.deleteDocument(req.params.id!)
     if (deleted) hub.publish('rag_updated', { action: 'doc_deleted', docId: req.params.id! })
     sendRedactedJson(res, deleted ? 200 : 404, { deleted })
   })
 
-  app.delete('/api/rag/collections/:name', requireScope('admin'), async (req, res) => {
+  app.delete('/api/rag/collections/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const removedCount = await stores.rag.deleteCollection(req.params.name!)
       if (removedCount > 0) hub.publish('rag_updated', { action: 'collection_deleted', collection: req.params.name! })
@@ -12828,7 +19891,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { workflows, runs })
   })
 
-  app.post('/api/workflows', requireScope('admin'), async (req, res) => {
+  app.post('/api/workflows', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const stepSchema = z.object({
       id: z.string().min(1).max(48),
       title: z.string().min(1).max(120),
@@ -12867,7 +19930,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workflows/:id/run', requireScope('admin'), async (req, res) => {
+  app.post('/api/workflows/:id/run', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const wf = await stores.workflows.get(req.params.id!)
     if (!wf) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono workflow.' })
@@ -12938,7 +20001,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/workflows/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/workflows/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const deleted = await stores.workflows.delete(req.params.id!)
     if (deleted) hub.publish('workflows_updated', { action: 'deleted', workflowId: req.params.id! })
     sendRedactedJson(res, deleted ? 200 : 404, { deleted })
@@ -12982,7 +20045,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/prompts', requireScope('admin'), async (req, res) => {
+  app.post('/api/prompts', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(64),
       title: z.string().min(1).max(120),
@@ -13033,7 +20096,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { slug: item.slug, title: item.title, ...result })
   })
 
-  app.delete('/api/prompts/:slug', requireScope('admin'), async (req, res) => {
+  app.delete('/api/prompts/:slug', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.prompts.delete(req.params.slug!)
       if (deleted) hub.publish('prompts_updated', { action: 'deleted', slug: req.params.slug! })
@@ -13048,7 +20111,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { processes: stores.processes.list() })
   })
 
-  app.post('/api/processes/start', requireScope('admin'), async (req, res) => {
+  app.post('/api/processes/start', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().max(80).optional(),
       command: z.string().min(1).max(4000),
@@ -13081,7 +20144,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/processes/:id/stop', requireScope('admin'), async (req, res) => {
+  app.post('/api/processes/:id/stop', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const proc = await stores.processes.stop(req.params.id!)
       hub.publish('processes_updated', { action: 'stopped', processId: proc.id })
@@ -13108,7 +20171,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sandboxes', requireScope('admin'), async (req, res) => {
+  app.post('/api/sandboxes', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(80),
       description: z.string().max(300).optional(),
@@ -13158,7 +20221,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sandboxes/:id/run', requireScope('admin'), async (req, res) => {
+  app.post('/api/sandboxes/:id/run', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       mode: z.enum(['program-args', 'js-vm', 'guarded-shell']).default('program-args'),
       program: z.string().max(80).optional(),
@@ -13194,7 +20257,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sandboxes/:id/files', requireScope('admin'), async (req, res) => {
+  app.post('/api/sandboxes/:id/files', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       path: z.string().min(1).max(240),
       content: z.string().max(500_000),
@@ -13228,7 +20291,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sandboxes/:id/reset', requireScope('admin'), async (req, res) => {
+  app.post('/api/sandboxes/:id/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const sandbox = await stores.sandboxes.resetSandbox(req.params.id!)
       const files = await stores.sandboxes.listFiles(sandbox.id)
@@ -13239,7 +20302,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/sandboxes/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/sandboxes/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       if (req.params.id === 'sbx-default-strict') {
         const sandbox = await stores.sandboxes.resetSandbox(req.params.id)
@@ -13281,7 +20344,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/training/checkpoints', requireScope('admin'), async (req, res) => {
+  app.post('/api/training/checkpoints', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const paramConfigSchema = z.object({
       skillSlug: z.string().min(1).max(100),
       skillVersion: z.string().min(1).max(32).default('v1'),
@@ -13373,7 +20436,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skill-matrix/requirements', requireScope('admin'), async (req, res) => {
+  app.post('/api/skill-matrix/requirements', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectTitle: z.string().trim().min(2).max(160),
       requirementTitle: z.string().trim().min(2).max(240),
@@ -13404,7 +20467,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skill-matrix/auto-assign-training', requireScope('admin'), async (req, res) => {
+  app.post('/api/skill-matrix/auto-assign-training', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       agentId: z.string().trim().min(2).max(80),
       skillSlug: z.string().trim().min(2).max(120),
@@ -13460,7 +20523,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/heal-docstring', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/heal-docstring', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolName: z.string().trim().min(1).max(80),
       group: z.string().trim().max(40).optional(),
@@ -13512,7 +20575,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/transactions/begin', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/transactions/begin', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       label: z.string().trim().min(2).max(160),
       paths: z.array(z.string().trim().min(1).max(240)).min(1).max(25),
@@ -13541,7 +20604,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/transactions/:id/commit', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/transactions/:id/commit', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const transaction = await stores.mcpValueBooster.commitWorkspaceTransaction(
         req.params.id!,
@@ -13554,7 +20617,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/transactions/:id/rollback', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/transactions/:id/rollback', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.mcpValueBooster.rollbackWorkspaceTransaction(
         req.params.id!,
@@ -13591,7 +20654,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/batch-pipeline', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/batch-pipeline', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().trim().min(2).max(160),
       sessionId: z.string().trim().max(80).optional(),
@@ -13749,7 +20812,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/watchdog-scan', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/watchdog-scan', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoHeal: z.boolean().optional().default(true),
     })
@@ -13804,7 +20867,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/timeline/sessions/:id/replay', requireScope('admin'), async (req, res) => {
+  app.post('/api/timeline/sessions/:id/replay', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       forkFrameIndex: z.number().int().min(0).max(500),
       branchTitle: z.string().max(180).optional(),
@@ -13857,7 +20920,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/memory-fusion/cross-pollinate', requireScope('admin'), async (req, res) => {
+  app.post('/api/memory-fusion/cross-pollinate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sourceKey: z.string().trim().min(2).max(200),
       targetNamespace: z.string().trim().min(2).max(80),
@@ -13890,7 +20953,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/memory-fusion/auto-fuse', requireScope('admin'), async (req, res) => {
+  app.post('/api/memory-fusion/auto-fuse', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await memoryFusionStore.autoFuseHighValueMemories(stores, caller.label)
@@ -13958,7 +21021,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const workstreamInputSchema = z.object({
       agentId: z.string().trim().min(1).max(80),
       agentName: z.string().trim().min(1).max(120),
@@ -14010,7 +21073,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/orchestrator/projects/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/orchestrator/projects/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().trim().min(2).max(160).optional(),
       goal: z.string().trim().min(4).max(3000).optional(),
@@ -14036,7 +21099,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/orchestrator/projects/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/orchestrator/projects/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const removed = await stores.orchestrator.deleteProject(req.params.id!)
       if (!removed) {
@@ -14050,7 +21113,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/workstreams', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/workstreams', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       workstreamId: z.string().max(80).optional(),
       agentId: z.string().trim().min(1).max(80),
@@ -14087,7 +21150,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/orchestrator/projects/:id/workstreams/:wsId', requireScope('admin'), async (req, res) => {
+  app.delete('/api/orchestrator/projects/:id/workstreams/:wsId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const project = await stores.orchestrator.removeWorkstream(req.params.id!, req.params.wsId!)
       if (!project) {
@@ -14101,7 +21164,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/auto-partition', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/auto-partition', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const out = await stores.orchestrator.autoPartitionPaths(req.params.id!)
       if (!out) {
@@ -14115,7 +21178,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/contracts', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/contracts', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().trim().min(2).max(160),
       kind: z.enum(['api_schema', 'types_interface', 'file_ready', 'test_gate', 'constraint']).optional(),
@@ -14153,7 +21216,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/messages', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/messages', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       fromAgent: z.string().trim().min(1).max(80).optional(),
       toAgent: z.string().trim().max(80).optional(),
@@ -14182,7 +21245,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/messages/:msgId/resolve', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/messages/:msgId/resolve', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       grantAccess: z.boolean().optional(),
       note: z.string().max(400).optional(),
@@ -14306,7 +21369,7 @@ export async function createMcpAioApp(
     },
   )
 
-  app.post('/api/orchestrator/projects/:id/workstreams/:wsId/launch-dojo', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/workstreams/:wsId/launch-dojo', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       maxSteps: z.number().int().min(1).max(20).optional().default(8),
       maxTokenBudget: z.number().int().min(1000).max(150_000).optional().default(32_000),
@@ -14440,7 +21503,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/orchestrator/projects/:id/governor', requireScope('admin'), async (req, res) => {
+  app.patch('/api/orchestrator/projects/:id/governor', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       maxTokenBudget: z.number().int().min(1000).max(2_000_000).optional(),
       maxMemoryBytes: z.number().int().min(1024).max(50 * 1024 * 1024).optional(),
@@ -14481,7 +21544,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/governor/enforce', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/governor/enforce', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       force: z.boolean().optional().default(true),
     })
@@ -14501,7 +21564,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/governor/restore', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/governor/restore', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const preReport = await resourceGovernor.computeReport(req.params.id!)
       const preSnap = preReport.projects[0]
@@ -14526,7 +21589,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/trigger-scheduled', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/trigger-scheduled', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       onlyDue: z.boolean().optional().default(false),
     })
@@ -14614,7 +21677,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/cost-attribution/budgets', requireScope('admin'), async (req, res) => {
+  app.patch('/api/cost-attribution/budgets', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       targetType: z.enum(['agent', 'project']),
       targetId: z.string().min(2).max(80),
@@ -14649,7 +21712,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/cost-attribution/predictor/tasks', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/cost-attribution/predictor/tasks', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectId: z.string().min(2).max(80),
       projectName: z.string().min(2).max(160).optional(),
@@ -14706,7 +21769,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/cost-attribution/predictor/thresholds', requireScope('admin'), async (req, res) => {
+  app.patch('/api/cost-attribution/predictor/thresholds', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectId: z.string().min(2).max(80),
       definedLimitUsd: z.number().min(0.05).max(10_000),
@@ -14750,7 +21813,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/cost-attribution/predictor/alerts/:id/acknowledge', requireScope('admin'), async (req, res) => {
+  app.post('/api/cost-attribution/predictor/alerts/:id/acknowledge', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const alertId = req.params.id!
       const ackResult = await stores.costAttribution.acknowledgeBudgetAlert(alertId)
@@ -14870,7 +21933,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/knowledge-vault/commit', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/knowledge-vault/commit', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100).optional(),
       title: z.string().min(2).max(200),
@@ -14922,7 +21985,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/knowledge-vault/promote-memory', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/knowledge-vault/promote-memory', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       memoryKey: z.string().min(1).max(200),
       slug: z.string().min(2).max(100).optional(),
@@ -14970,7 +22033,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/knowledge-vault/verify', requireScope('memory:read'), async (_req, res) => {
+  app.post('/api/knowledge-vault/verify', requireScope('memory:read'), requireOperatorRole, async (_req, res) => {
     try {
       const integrity = await stores.knowledgeVault.verifyIntegrity()
       sendRedactedJson(res, 200, integrity)
@@ -14996,7 +22059,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/resource-notifications/config', requireScope('admin'), async (req, res) => {
+  app.patch('/api/resource-notifications/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       thresholdPct: z.number().min(50).max(99).optional(),
       pollingIntervalMs: z.number().int().min(2000).max(60_000).optional(),
@@ -15032,7 +22095,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/resource-notifications/simulate', requireScope('admin'), async (req, res) => {
+  app.post('/api/resource-notifications/simulate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       agentId: z.string().min(2).max(80),
       agentName: z.string().min(2).max(120).optional(),
@@ -15082,7 +22145,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/resource-notifications/:id/pause-task', requireScope('admin'), async (req, res) => {
+  app.post('/api/resource-notifications/:id/pause-task', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.resourceNotifications.pauseTaskFromNotification(
@@ -15176,7 +22239,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agent-setup/apply', requireScope('admin'), async (req, res) => {
+  app.post('/api/agent-setup/apply', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       profileId: z.string().max(80).optional(),
       agentId: z.string().min(2).max(64),
@@ -15289,7 +22352,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/templates', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/templates', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       id: z.string().max(80).optional(),
       slug: z.string().max(80).optional(),
@@ -15365,7 +22428,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/templates/import', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/templates/import', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const payload = req.body?.templateJson ?? req.body?.template ?? req.body
       const template = await stores.dojoTemplates.importTemplateJson(payload)
@@ -15380,7 +22443,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/templates/:id/deploy', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/templates/:id/deploy', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const deployed = await stores.dojoTemplates.deployTemplate(req.params.id!)
       const autoStart = Boolean(req.body?.autoStart)
@@ -15414,7 +22477,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/dojo/templates/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/dojo/templates/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.dojoTemplates.deleteTemplate(req.params.id!)
       if (!deleted) {
@@ -15934,7 +22997,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/multimodal-intake', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/multimodal-intake', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(200),
       modality: z.enum(['image', 'pdf', 'code_snippet']),
@@ -15971,7 +23034,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/multimodal-intake/:id/toggle-pin', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/multimodal-intake/:id/toggle-pin', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       pinned: z.boolean().optional(),
     })
@@ -15992,7 +23055,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/dojo/multimodal-intake/:id', requireScope('traces:write'), async (req, res) => {
+  app.delete('/api/dojo/multimodal-intake/:id', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.dojoMultimodalDrift.deleteGrounder(req.params.id!)
       hub.publish('dojo_multimodal_drift_updated', {
@@ -16005,7 +23068,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/multimodal-intake/inject-prompt', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/dojo/multimodal-intake/inject-prompt', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       basePrompt: z.string().min(1).max(16_000),
       grounderIds: z.array(z.string().max(120)).optional(),
@@ -16032,7 +23095,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/drift-detector/analyze', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/drift-detector/analyze', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       runId: z.string().max(120).optional().nullable(),
       initialSystemInstructions: z.string().max(12_000).optional(),
@@ -16072,7 +23135,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/drift-detector/:id/reanchor', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/drift-detector/:id/reanchor', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       reanchoredRunId: z.string().max(120).optional().nullable(),
     })
@@ -16111,7 +23174,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workspace/memory-sweeper/sweep', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/workspace/memory-sweeper/sweep', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       mode: z.enum(['idle_auto_sweep', 'manual_sweep', 'dry_run_scan']).optional(),
       targetMemoryKeys: z.array(z.string().min(1).max(200)).max(50).optional(),
@@ -16155,7 +23218,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workspace/memory-sweeper/restore/:archiveId', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/workspace/memory-sweeper/restore/:archiveId', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     try {
       const restored = await stores.sweeperPrioritizer.restoreArchivedNode(
         {
@@ -16182,7 +23245,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workspace/memory-sweeper/toggle-pin', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/workspace/memory-sweeper/toggle-pin', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       memoryKey: z.string().min(1).max(200),
     })
@@ -16211,7 +23274,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/workspace/memory-sweeper/config', requireScope('memory:write'), async (req, res) => {
+  app.patch('/api/workspace/memory-sweeper/config', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoSweepOnIdleEnabled: z.boolean().optional(),
       utilityThreshold: z.number().int().min(10).max(85).optional(),
@@ -16261,7 +23324,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/task-prioritizer/apply', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/orchestrator/task-prioritizer/apply', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectId: z.string().max(120).optional(),
     })
@@ -16290,7 +23353,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/task-prioritizer/rl-feedback', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/orchestrator/task-prioritizer/rl-feedback', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       runId: z.string().max(120).optional(),
       projectId: z.string().max(120).optional().nullable(),
@@ -16341,7 +23404,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/compliance-auditor/scan', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/compliance-auditor/scan', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       trigger: z.enum(['manual_scan', 'background_daemon', 'policy_change']).optional(),
     })
@@ -16370,7 +23433,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/compliance-auditor/findings/:id/remediate', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/compliance-auditor/findings/:id/remediate', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       note: z.string().max(500).optional(),
     })
@@ -16399,7 +23462,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/dojo/compliance-auditor/config', requireScope('traces:write'), async (req, res) => {
+  app.patch('/api/dojo/compliance-auditor/config', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       intervalSeconds: z.number().int().min(10).max(3600).optional(),
@@ -16437,7 +23500,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(180),
       description: z.string().max(600).optional(),
@@ -16457,7 +23520,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.put('/api/brainstorming/boards/:id', requireScope('traces:write'), async (req, res) => {
+  app.put('/api/brainstorming/boards/:id', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(180),
       description: z.string().max(600).optional(),
@@ -16480,7 +23543,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/brainstorming/boards/:id', requireScope('traces:write'), async (req, res) => {
+  app.delete('/api/brainstorming/boards/:id', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.complianceBrainstorming.deleteBoard(req.params.id!)
       if (!deleted) {
@@ -16494,7 +23557,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards/:id/notes', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards/:id/notes', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(180),
       objective: z.string().max(1000).optional(),
@@ -16526,7 +23589,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/brainstorming/boards/:id/notes/:noteId', requireScope('traces:write'), async (req, res) => {
+  app.patch('/api/brainstorming/boards/:id/notes/:noteId', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(180).optional(),
       objective: z.string().max(1000).optional(),
@@ -16558,7 +23621,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/brainstorming/boards/:id/notes/:noteId', requireScope('traces:write'), async (req, res) => {
+  app.delete('/api/brainstorming/boards/:id/notes/:noteId', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const board = await stores.complianceBrainstorming.deleteStickyNote(req.params.id!, req.params.noteId!)
       hub.publish('brainstorming_updated', { action: 'note_deleted', boardId: req.params.id!, noteId: req.params.noteId! })
@@ -16568,7 +23631,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards/:id/arrows', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards/:id/arrows', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       fromNoteId: z.string().min(2).max(120),
       toNoteId: z.string().min(2).max(120),
@@ -16590,7 +23653,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/brainstorming/boards/:id/arrows/:arrowId', requireScope('traces:write'), async (req, res) => {
+  app.delete('/api/brainstorming/boards/:id/arrows/:arrowId', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const board = await stores.complianceBrainstorming.deleteArrow(req.params.id!, req.params.arrowId!)
       hub.publish('brainstorming_updated', { action: 'arrow_deleted', boardId: req.params.id!, arrowId: req.params.arrowId! })
@@ -16600,7 +23663,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards/:id/serialize', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards/:id/serialize', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       targetProjectId: z.string().max(120).nullable().optional(),
       projectName: z.string().max(180).optional(),
@@ -16651,7 +23714,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/blackboard', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/blackboard', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       key: z.string().min(2).max(160),
       namespace: z.string().min(2).max(80).optional(),
@@ -16683,7 +23746,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/locks/acquire', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/locks/acquire', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       resourceKey: z.string().min(2).max(240),
       resourceKind: z.enum(['api_contract', 'db_schema', 'code_symbol', 'shared_skill', 'deployment_slot']).optional(),
@@ -16711,7 +23774,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/locks/release', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/locks/release', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       lockIdOrKey: z.string().min(2).max(240),
       agentId: z.string().min(2).max(80).optional(),
@@ -16734,7 +23797,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/consensus/propose', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/consensus/propose', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(3).max(220),
       category: z
@@ -16774,7 +23837,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/consensus/vote', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/consensus/vote', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       proposalId: z.string().min(2).max(120),
       agentId: z.string().min(2).max(80),
@@ -16803,7 +23866,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/bundles/assemble', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/bundles/assemble', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().max(100).optional(),
       name: z.string().min(2).max(160),
@@ -16855,7 +23918,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/presence', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/presence', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       agentId: z.string().min(2).max(80),
       agentName: z.string().max(120).optional(),
@@ -16885,7 +23948,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/auction', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/auction', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       taskTitle: z.string().min(3).max(200),
       taskObjective: z.string().min(4).max(1200),
@@ -16922,7 +23985,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/playbooks', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/playbooks', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().max(100).optional(),
       name: z.string().min(2).max(180),
@@ -16963,7 +24026,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/handoff-capsules', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/handoff-capsules', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       fromAgentId: z.string().min(2).max(80),
       fromAgentRole: z.string().max(120).optional(),
@@ -17001,7 +24064,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/env-doctor', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/env-doctor', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoProvisionMissing: z.boolean().optional(),
     })
@@ -17050,7 +24113,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/register', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/register', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().max(100).optional(),
       name: z.string().min(2).max(160),
@@ -17098,7 +24161,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/resolve-deps', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/resolve-deps', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
       autoInstallToSkillStore: z.boolean().optional(),
@@ -17127,7 +24190,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/record-usage', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/record-usage', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
       succeeded: z.boolean(),
@@ -17155,7 +24218,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/pull', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/pull', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
       targetAgentId: z.string().min(2).max(80),
@@ -17186,7 +24249,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/verify', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/verify', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
       verifierAgentId: z.string().trim().min(2).max(80).optional(),
@@ -17225,7 +24288,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/env-packs/assemble', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/env-packs/assemble', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().max(100).optional(),
       title: z.string().min(3).max(180),
@@ -17265,7 +24328,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/federate-toolbelt', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/federate-toolbelt', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       initiatorAgentId: z.string().max(80).optional(),
       targetAgentIds: z.array(z.string().max(80)).max(25).optional(),
@@ -17300,7 +24363,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/skill-suggestions', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/dojo/skill-suggestions', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       taskDescription: z.string().min(2).max(8000),
       agentId: z.string().max(80).optional(),
@@ -17332,7 +24395,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/skill-suggestions/apply', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/skill-suggestions/apply', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       taskDescription: z.string().min(2).max(8000),
       targetAgentId: z.string().max(80).optional(),
@@ -17369,7 +24432,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/swarm-help', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/swarm-help', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       requesterAgentId: z.string().min(2).max(80),
       requesterRole: z.string().max(120).optional(),
@@ -17403,7 +24466,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/swarm-help/:id/resolve', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/swarm-help/:id/resolve', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       resolvedByAgentId: z.string().min(2).max(80),
       resolutionSummary: z.string().min(4).max(2000),
@@ -17435,7 +24498,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/sync-checkpoints', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/sync-checkpoints', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       label: z.string().min(2).max(180),
       authorAgentId: z.string().min(2).max(80).optional(),
@@ -17494,7 +24557,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/state-sync/broadcast', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/state-sync/broadcast', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       domain: z.enum([
         'policy',
@@ -17544,7 +24607,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/state-sync/sessions/sync', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/state-sync/sessions/sync', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sessionId: z.string().min(2).max(120),
       agentId: z.string().max(80).optional(),
@@ -17608,7 +24671,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/personas', requireScope('admin'), async (req, res) => {
+  app.post('/api/dojo/personas', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       yamlTemplate: z.string().min(20).max(20_000),
       slug: z.string().max(120).optional(),
@@ -17636,7 +24699,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/dojo/personas/:slug/auto-inject', requireScope('admin'), async (req, res) => {
+  app.patch('/api/dojo/personas/:slug/auto-inject', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoInjectInDojo: z.boolean(),
       exclusiveDefault: z.boolean().optional().default(true),
@@ -17664,7 +24727,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/dojo/personas/:slug', requireScope('admin'), async (req, res) => {
+  app.delete('/api/dojo/personas/:slug', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.coordinationHub.deletePersonaArchetype(req.params.slug!)
       if (!deleted) {
@@ -17723,7 +24786,7 @@ export async function createMcpAioApp(
     tools: z.array(pluginToolSpecSchema).max(20).optional(),
   })
 
-  app.post('/api/mcp/plugin-scaffolder/generate', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/plugin-scaffolder/generate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const parsed = pluginScaffoldRequestSchema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, {
@@ -17739,7 +24802,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/plugin-scaffolder/materialize', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp/plugin-scaffolder/materialize', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const parsed = pluginScaffoldRequestSchema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, {
@@ -17909,7 +24972,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/probe', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/probe', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       targetServerId: z.string().max(120).nullable().optional(),
     })
@@ -17944,7 +25007,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/heartbeat-poll', requireScope('traces:read'), async (_req, res) => {
+  app.post('/api/mcp/fleet-overview/heartbeat-poll', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const result = await stores.coordinationHub.pollMcpFleetHeartbeats(
         {
@@ -17971,7 +25034,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/mcp/fleet-overview/heartbeat-config', requireScope('traces:read'), async (req, res) => {
+  app.patch('/api/mcp/fleet-overview/heartbeat-config', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       pollingEnabled: z.boolean().optional(),
       pollIntervalMs: z.number().min(1000).max(120000).optional(),
@@ -18013,7 +25076,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/simulate-fault', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/simulate-fault', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       serverId: z.string().min(2).max(120),
       mode: z.enum(['disconnect', 'latency_spike', 'reconnect']),
@@ -18055,7 +25118,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/alerts/:alertId/action', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/alerts/:alertId/action', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z.enum(['acknowledge', 'reconnect_and_resolve']),
     })
@@ -18119,7 +25182,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workflows/routing-flowchart/step-trace', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/workflows/routing-flowchart/step-trace', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z.enum(['start_live_dojo_trace', 'advance_step', 'jump_to_step', 'reset_trace']),
       workflowId: z.string().max(120).nullable().optional(),
@@ -18179,7 +25242,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/autonomous-swarm/execute', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/autonomous-swarm/execute', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z
         .enum(['run_autonomous_cycle', 'toggle_autonomous_mode', 'renegotiate_distribution'])
@@ -18248,7 +25311,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards/:id/routing-telemetry/pulse', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards/:id/routing-telemetry/pulse', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z
         .enum(['step_next_hop', 'broadcast_full_wave', 'connect_and_route', 'reset_routing'])
@@ -18344,7 +25407,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/evals/benchmarks/run', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/evals/benchmarks/run', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       datasetId: z.string().max(120).optional(),
       agentIds: z.array(z.string().max(80)).max(25).optional(),
@@ -18415,7 +25478,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/jsonrpc-telemetry/capture', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/jsonrpc-telemetry/capture', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolName: z.string().min(1).max(120),
       serverId: z.string().max(120).optional(),
@@ -18482,7 +25545,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/export-report', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/export-report', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       serverId: z.string().max(120).nullable().optional(),
       format: z.enum(['pdf', 'markdown', 'both']).optional().default('both'),
@@ -18582,7 +25645,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/behavior-audit/scan', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/behavior-audit/scan', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       trigger: z
         .enum(['periodic_daemon', 'manual_scan', 'policy_or_prompt_hook'])
@@ -18615,7 +25678,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/behavior-audit/findings/:id/remediate', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/behavior-audit/findings/:id/remediate', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.coordinationHub.remediateAgentBehaviorAuditFinding(
         {
@@ -18637,7 +25700,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/behavior-audit/config', requireScope('traces:write'), async (req, res) => {
+  app.patch('/api/behavior-audit/config', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       intervalSeconds: z.number().int().min(5).max(3600).optional(),
@@ -18816,7 +25879,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, count: operations.length, operations })
   })
 
-  app.post('/api/host/cli-ops/plan', requireScope('admin'), async (req, res) => {
+  app.post('/api/host/cli-ops/plan', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       tool: z.string().min(1).max(32),
@@ -19083,7 +26146,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/operator/schema-contract/diff', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+  app.post('/api/operator/schema-contract/diff', requireScope('traces:read'), requireAdminScope, requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       baseline: z.object({
@@ -19195,7 +26258,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, status })
   })
 
-  app.put('/api/operator/loop-guard/:tokenId', requireScope('admin'), async (req, res) => {
+  app.put('/api/operator/loop-guard/:tokenId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       enabled: z.boolean().optional(),
@@ -19213,7 +26276,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
-  app.post('/api/operator/loop-guard/:tokenId/evaluate', requireScope('admin'), async (req, res) => {
+  app.post('/api/operator/loop-guard/:tokenId/evaluate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       tool: z.string().min(1).max(160),
@@ -19247,7 +26310,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...(await outputGuardrailStore.snapshot()) })
   })
 
-  app.put('/api/operator/output-guardrail', requireScope('admin'), async (req, res) => {
+  app.put('/api/operator/output-guardrail', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       enabled: z.boolean().optional(),
@@ -19269,7 +26332,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
-  app.post('/api/operator/output-guardrail/inspect', requireScope('admin'), async (req, res) => {
+  app.post('/api/operator/output-guardrail/inspect', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       text: z.string().max(250_000),
@@ -19330,7 +26393,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...(await stores.gatewayCache.snapshot()) })
   })
 
-  app.put('/api/operator/gateway-cache', requireScope('admin'), async (req, res) => {
+  app.put('/api/operator/gateway-cache', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       enabled: z.boolean().optional(),
@@ -19348,7 +26411,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
-  app.post('/api/operator/gateway-cache/purge', requireScope('admin'), async (req, res) => {
+  app.post('/api/operator/gateway-cache/purge', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       domain: z.string().max(80).nullable().optional(),
@@ -19429,7 +26492,90 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, report })
   })
 
-  app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), async (req, res) => {
+  app.post('/api/operator/policy-simulate', requireScope('traces:read'), requireAdminScope, requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      allowedTools: z.array(z.string().min(1).max(160)).max(500).nullable().optional(),
+      deniedTools: z.array(z.string().min(1).max(160)).max(500).optional(),
+      readOnlyOnly: z.boolean().optional(),
+      maxCallsPerTokenWindow: z
+        .object({
+          maxCalls: z.number().int().min(1).max(10_000),
+          windowMs: z.number().int().min(1000).max(86_400_000),
+        })
+        .nullable()
+        .optional(),
+      loopGuard: z
+        .object({
+          windowMs: z.number().int().min(1000).max(3_600_000),
+          maxIdenticalCallsInWindow: z.number().int().min(1).max(500),
+          maxConsecutiveErrors: z.number().int().min(1).max(200),
+        })
+        .nullable()
+        .optional(),
+      maxOutputChars: z.number().int().min(100).max(2_000_000).nullable().optional(),
+      tokenId: z.string().min(1).max(160).nullable().optional(),
+      limit: z.number().int().min(50).max(5000).optional().default(2000),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-policy-simulate-request' })
+      return
+    }
+    const { limit, ...candidate } = parsed.data
+    const events = await stores.traces.read({ limit })
+    const report = simulatePolicyImpact(events, candidate)
+    sendRedactedJson(res, 200, { ok: true, report })
+  })
+
+  app.get('/api/operator/cost-forecast', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const numParam = (raw: unknown, fallback: number, min: number, max: number): number => {
+      if (typeof raw !== 'string' || !raw.trim()) return fallback
+      const n = Number(raw)
+      if (!Number.isFinite(n)) return fallback
+      return Math.max(min, Math.min(max, n))
+    }
+    const lookbackMinutes = Math.round(numParam(req.query.lookbackMinutes, 60, 5, 1440))
+    const limit = Math.round(numParam(req.query.limit, 2000, 50, 5000))
+    const defaultUsdPerMillionTokens = numParam(req.query.usdPerMillionTokens, 3.0, 0.01, 500)
+    const [events, rows] = await Promise.all([
+      stores.traces.read({ limit }),
+      stores.tokens.listWithBudgets(),
+    ])
+    const budgets: CostForecastBudgetInput[] = []
+    for (const row of rows) {
+      if (!row.budget) continue
+      try {
+        const snapshot = (await stores.tokenBudgets.inspect(row.record.id, row.budget)).snapshot
+        budgets.push({
+          tokenId: row.record.id,
+          label: row.record.label,
+          profile: row.record.mcpProfile ?? null,
+          period: snapshot.period,
+          mode: snapshot.mode,
+          limitTokens: snapshot.limitTokens,
+          limitUsd: snapshot.limitUsd,
+          usedTokens: snapshot.usedTokens,
+          usedUsd: snapshot.usedUsd,
+          warningPct: snapshot.warningPct,
+          windowStartMs: Date.parse(snapshot.windowStart),
+          windowEndMs: Date.parse(snapshot.windowEnd),
+        })
+      } catch {
+        // Skip unreadable counter records without failing the whole forecast.
+      }
+    }
+    const report = buildCostForecastReport({
+      events,
+      budgets,
+      lookbackMinutes,
+      defaultUsdPerMillionTokens,
+    })
+    sendRedactedJson(res, 200, { ok: true, report })
+  })
+
+  app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const status = await tokenLoopGuard.resetToken(req.params.tokenId!)
     sendRedactedJson(res, 200, { ok: true, status })
@@ -19441,7 +26587,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, count: rules.length, rules })
   })
 
-  app.put('/api/hooks', requireScope('admin'), async (req, res) => {
+  app.put('/api/hooks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       id: z.string().min(1).max(80).optional(),
@@ -19469,7 +26615,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/hooks/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/hooks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const removed = await toolHookStore.remove(req.params.id!)
     sendRedactedJson(res, removed ? 200 : 404, { ok: removed, removed })
@@ -19483,7 +26629,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...(await fleetCoordinatorStore.snapshot()) })
   })
 
-  app.post('/api/fleet/coordinator/machines', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/machines', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       machineId: z.string().min(1).max(80),
@@ -19501,7 +26647,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { ok: true, machine })
   })
 
-  app.post('/api/fleet/coordinator/machines/:machineId/heartbeat', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/machines/:machineId/heartbeat', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       load: z.number().finite().min(0).max(1000).nullable().optional(),
@@ -19522,7 +26668,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, machine })
   })
 
-  app.post('/api/fleet/coordinator/tasks', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/tasks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       id: z.string().min(1).max(80).optional(),
@@ -19545,7 +26691,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/fleet/coordinator/tasks/claim', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/tasks/claim', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       machineId: z.string().min(1).max(80),
@@ -19560,7 +26706,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, result.statusCode, result)
   })
 
-  app.post('/api/fleet/coordinator/tasks/:taskId/complete', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/tasks/:taskId/complete', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       machineId: z.string().min(1).max(80),
@@ -19597,7 +26743,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, report })
   })
 
-  app.post('/api/benchmarks/models/runs', requireScope('admin'), async (req, res) => {
+  app.post('/api/benchmarks/models/runs', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
@@ -19708,7 +26854,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/evaluations/:runId/receipt', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/evaluations/:runId/receipt', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const runId = req.params.runId!
     const existing = await evalReceiptStore.get(runId)
@@ -19839,7 +26985,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, preset, secretStatus })
   })
 
-  app.post('/api/mcp-catalog/:presetId/install', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-catalog/:presetId/install', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       name: z.string().min(1).max(80).optional(),
@@ -19947,7 +27093,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...plan })
   })
 
-  registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })
+  registerConsolidatedRoutes(app, { stores, requireScope, requireOperatorRole, sendRedactedJson })
 
   app.all('/mcp/*', (_req, res) => {
     res.setHeader('Link', AGENT_FEEDBACK_LINK)
@@ -19962,6 +27108,12 @@ export async function createMcpAioApp(
 
   const stopBackground = async () => {
     autoUpdate.stop()
+    skillSync.stop()
+    if (slaWatchTimer) clearInterval(slaWatchTimer)
+    slaWatchTimer = null
+    if (retentionPruneTimer) clearInterval(retentionPruneTimer)
+    retentionPruneTimer = null
+    retentionPruneNextRunAt = null
     // A closing app must not write a task another instance now owns.
     stores.taskJobs.dispose()
     await stores.webhooks.stop()
@@ -20033,10 +27185,371 @@ export async function createMcpAioApp(
     sendRedactedJson(res, status, { error: message, code })
   })
 
+  // R539/R540: scheduled retention prune. Dry-run by default; every run writes
+  // an audit event. R540 shares the run path with the manual "run now" action
+  // and persists editable schedule configuration with an audit entry per change.
+  const executeRetentionPruneRun = async (input: {
+    actor: string
+    actorTokenId: string | null
+    trigger: 'operator' | 'schedule'
+    manual?: boolean
+    dryRunOverride?: boolean
+    simulateError?: boolean
+  }): Promise<Record<string, unknown>> => {
+    const config = getRetentionScheduleConfig()
+    const startedMs = Date.now()
+    const startedAt = new Date(startedMs).toISOString()
+    const intervalMs = Math.max(RETENTION_SCHEDULE_MIN_INTERVAL_MS, config.intervalMs)
+    if (input.trigger === 'schedule') {
+      retentionPruneNextRunAt = new Date(startedMs + intervalMs).toISOString()
+    }
+    const previous = await readRetentionPruneScheduleState()
+    const previousRuns = typeof previous.runs === 'number' && Number.isFinite(previous.runs) ? previous.runs : 0
+    const dryRun = input.dryRunOverride !== undefined ? input.dryRunOverride : config.dryRun
+    const orphanMaxAgeMs = config.orphanMaxAgeMs
+    let state: Record<string, unknown>
+    let eventId: string | null = null
+    let outcome: 'ok' | 'warning' | 'error' = 'ok'
+    try {
+      const forcedError = input.simulateError === true || retentionForcedErrorEnv()
+      if (forcedError) throw new Error('RETENTION_SCHEDULE_FORCED_ERROR')
+      const payload = await performRetentionPrune({
+        dryRun,
+        actor: input.actor,
+        actorTokenId: input.actorTokenId,
+        nowMs: startedMs,
+        trigger: input.trigger,
+        orphanMaxAgeMs,
+      })
+      const actions = (payload.actions ?? {}) as Record<string, Record<string, unknown>>
+      const errorStates = Object.entries(actions).filter(([, action]) => typeof action.error === 'string').map(([name]) => name)
+      const changedStates = Object.entries(actions).filter(([, action]) => action.changed === true).map(([name]) => name)
+      const audit = (payload.audit ?? {}) as { eventId?: string | null }
+      const finishedAt = new Date().toISOString()
+      eventId = typeof audit.eventId === 'string' ? audit.eventId : null
+      outcome = errorStates.length > 0 ? 'warning' : 'ok'
+      state = {
+        version: 1,
+        enabled: config.enabled,
+        intervalMs,
+        dryRun,
+        orphanMaxAgeMs,
+        runs: previousRuns + 1,
+        lastRunAt: startedAt,
+        lastFinishedAt: finishedAt,
+        lastStatus: outcome,
+        lastTrigger: input.trigger,
+        lastManual: input.manual === true,
+        lastEventId: eventId,
+        lastError: errorStates.length > 0 ? `errors: ${errorStates.join(',')}` : null,
+        lastSummary: {
+          changedStates,
+          errorStates,
+          archiveIntegrityFailure: payload.archiveIntegrityFailure ?? null,
+          actions: Object.fromEntries(Object.entries(actions).map(([name, action]) => [name, {
+            changed: action.changed === true,
+            error: typeof action.error === 'string' ? action.error : null,
+            ...(Array.isArray(action.errorCodes) ? { errorCodes: action.errorCodes } : {}),
+          }])),
+        },
+        nextRunAt: retentionPruneNextRunAt,
+        startedAt: retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : startedAt,
+      }
+    } catch (error) {
+      const message = describeError(error)
+      outcome = 'error'
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.pruned',
+          ownerId: null,
+          ts: startedAt,
+          data: {
+            actor: input.actor,
+            actorTokenId: input.actorTokenId,
+            dryRun,
+            trigger: input.trigger,
+            changedStates: 'none',
+            errorStates: 'schedule',
+            errorMessage: message,
+          },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* audit failure must not stop the scheduler */ }
+      state = {
+        version: 1,
+        enabled: config.enabled,
+        intervalMs,
+        dryRun,
+        orphanMaxAgeMs,
+        runs: previousRuns + 1,
+        lastRunAt: startedAt,
+        lastFinishedAt: new Date().toISOString(),
+        lastStatus: 'error',
+        lastTrigger: input.trigger,
+        lastManual: input.manual === true,
+        lastEventId: eventId,
+        lastError: message,
+        lastSummary: null,
+        nextRunAt: retentionPruneNextRunAt,
+        startedAt: retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : startedAt,
+      }
+    }
+    try {
+      await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_FILE), `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 })
+    } catch (error) {
+      logSafeError('[retention-schedule] failed to persist schedule state', error)
+    }
+    let alarmSync: Record<string, unknown> | null = null
+    try {
+      alarmSync = await syncRetentionScheduleAlarm(Date.now())
+    } catch (error) {
+      logSafeError('[retention-schedule] failed to notify schedule alarm', error)
+    }
+    return {
+      ok: outcome !== 'error',
+      forcedError: input.simulateError === true || retentionForcedErrorEnv(),
+      alarm: alarmSync,
+      at: startedAt,
+      actor: input.actor,
+      dryRun,
+      trigger: input.trigger,
+      manual: input.manual === true,
+      status: outcome,
+      eventId,
+      event: 'observability.retention.pruned',
+      changedStates: state.lastSummary ? ((state.lastSummary as Record<string, unknown>).changedStates ?? []) : [],
+      errorStates: state.lastSummary ? ((state.lastSummary as Record<string, unknown>).errorStates ?? []) : outcome === 'error' ? ['schedule'] : [],
+      state,
+    }
+  }
+
+  const runScheduledRetentionPrune = async (): Promise<void> => {
+    const config = getRetentionScheduleConfig()
+    if (!retentionScheduleWindowAllows(config, Date.now())) return
+    await executeRetentionPruneRun({ actor: 'scheduler', actorTokenId: null, trigger: 'schedule' })
+  }
+
+  function parseRetentionScheduleSnapshot(raw: unknown): Record<string, unknown> | null {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>
+    if (typeof raw !== 'string' || !raw.trim()) return null
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null
+    } catch {
+      return null
+    }
+  }
+
+  const RETENTION_SCHEDULE_SNAPSHOTS_FILE = 'retention-prune-schedule-snapshots.json'
+  async function readRetentionScheduleSnapshots(): Promise<Record<string, { before: Record<string, unknown>; after: Record<string, unknown>; at?: string; comment?: string }>> {
+    try {
+      const parsed = JSON.parse(await readFile(join(stores.config.home, RETENTION_SCHEDULE_SNAPSHOTS_FILE), 'utf8')) as Record<string, unknown>
+      const snapshots = parsed.snapshots && typeof parsed.snapshots === 'object' && !Array.isArray(parsed.snapshots) ? parsed.snapshots as Record<string, unknown> : {}
+      const out: Record<string, { before: Record<string, unknown>; after: Record<string, unknown>; at?: string; comment?: string }> = {}
+      for (const [id, value] of Object.entries(snapshots).slice(-100)) {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+        const record = value as Record<string, unknown>
+        const before = parseRetentionScheduleSnapshot(record.before)
+        const after = parseRetentionScheduleSnapshot(record.after)
+        if (before && after) out[id] = { before, after, at: typeof record.at === 'string' ? record.at : undefined, ...(typeof record.comment === 'string' ? { comment: record.comment } : {}) }
+      }
+      return out
+    } catch { return {} }
+  }
+  async function saveRetentionScheduleSnapshot(id: string | null, before: Record<string, unknown>, after: Record<string, unknown>, at: string, comment?: string): Promise<void> {
+    if (!id) return
+    try {
+      const existing = await readRetentionScheduleSnapshots()
+      existing[id] = { before, after, at, ...(comment !== undefined && comment.trim() ? { comment: comment.trim() } : {}) }
+      const entries = Object.entries(existing).slice(-100)
+      await writeFileAtomic(join(stores.config.home, RETENTION_SCHEDULE_SNAPSHOTS_FILE), `${JSON.stringify({ version: 1, snapshots: Object.fromEntries(entries) }, null, 2)}\n`, { mode: 0o600 })
+    } catch { /* history snapshots are best-effort */ }
+  }
+
+  async function readRetentionScheduleHistory(limit = 20): Promise<Array<Record<string, unknown>>> {
+    try {
+      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored', 'observability.retention.schedule.bulk_approved'] as const
+      const pages = await Promise.all(names.map((name) => stores.events.list({
+        access: { operator: true },
+        name,
+        since: '1970-01-01T00:00:00.000Z',
+        limit: Math.min(100, Math.max(limit, 20)),
+      }).catch(() => ({ events: [] as Array<{ id: string; seq?: number; ts: string; name: string; data: Record<string, unknown>; description?: string }> }))))
+      const merged = pages.flatMap((page) => page.events)
+        .sort((a, b) => (Date.parse(b.ts) - Date.parse(a.ts)) || ((Number(b.seq ?? 0)) - (Number(a.seq ?? 0))))
+        .slice(0, limit)
+      const sidecar = await readRetentionScheduleSnapshots()
+      return merged.map((event) => {
+        const data = event.data
+        const saved = sidecar[event.id]
+        const before = saved?.before ?? parseRetentionScheduleSnapshot(data.before)
+        const after = saved?.after ?? parseRetentionScheduleSnapshot(data.after)
+        return {
+          eventId: event.id,
+          name: event.name,
+          ts: event.ts,
+          actor: typeof data.actor === 'string' ? data.actor : 'operator',
+          actorTokenId: typeof data.actorTokenId === 'string' ? data.actorTokenId : null,
+          changed: typeof data.changed === 'string' && data.changed !== 'none' ? data.changed.split(',') : [],
+          trigger: typeof data.trigger === 'string' ? data.trigger : 'operator',
+          before,
+          after,
+          beforeJson: typeof data.before === 'string' ? data.before : before ? JSON.stringify(before) : null,
+          afterJson: typeof data.after === 'string' ? data.after : after ? JSON.stringify(after) : null,
+          comment: saved?.comment ?? (typeof data.comment === 'string' ? data.comment : null),
+          restorable: before !== null,
+          restoredFromEventId: typeof data.sourceEventId === 'string' ? data.sourceEventId : null,
+          description: event.description,
+        }
+      })
+    } catch {
+      return []
+    }
+  }
+
+  async function readTaskArchiveResignState(): Promise<Record<string, unknown>> {
+    try {
+      const raw = await readTextFile(join(stores.config.home, TASK_ARCHIVE_RESIGN_STATE_FILE))
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const record = parsed as Record<string, unknown>
+          return {
+            ...record,
+            status: typeof record.status === 'string' ? record.status : record.resigned === true ? 'resigned' : 'idle',
+            resigned: record.resigned === true,
+            skipped: typeof record.skipped === 'string' ? record.skipped : null,
+          }
+        }
+      }
+    } catch { /* state file missing or corrupt */ }
+    return {
+      version: 1,
+      status: 'idle',
+      resigned: false,
+      skipped: null,
+      lastAttemptAt: null,
+      lastResignAt: null,
+      previousKeyId: null,
+      activeKeyId: null,
+      manifestHashBefore: null,
+      manifestHashAfter: null,
+      backupFile: null,
+      signedAt: null,
+      lastEventId: null,
+      lastError: null,
+    }
+  }
+
+  async function performTaskArchiveResign(input: {
+    actor: string
+    actorTokenId: string | null
+    trigger: 'operator' | 'schedule' | 'rotation'
+    manual?: boolean
+    force?: boolean
+    rotationEventId?: string | null
+  }): Promise<Record<string, unknown>> {
+    const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+    const at = new Date().toISOString()
+    const previousState = await readTaskArchiveResignState()
+    const resign = await resignTaskArchiveManifest(archiveDir, input.force === true ? { force: true } : {})
+    let eventId: string | null = null
+    if (resign.resigned) {
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.archive.resigned',
+          ownerId: null,
+          ts: new Date().toISOString(),
+          data: {
+            actor: input.actor,
+            actorTokenId: input.actorTokenId,
+            trigger: input.trigger,
+            manual: input.manual === true ? 'true' : 'false',
+            previousKeyId: resign.previousKeyId ?? 'none',
+            activeKeyId: resign.activeKeyId,
+            manifestHashBefore: resign.manifestHashBefore ?? 'none',
+            manifestHashAfter: resign.manifestHashAfter ?? 'none',
+            backupFile: resign.backupFile ?? 'none',
+            backupPath: resign.backupFile ?? 'none',
+            keyId: resign.keyId ?? 'none',
+            signedAt: resign.signedAt ?? 'none',
+            rotationEventId: input.rotationEventId ?? 'none',
+            integrity: 'ok',
+          },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* re-sign succeeds even if audit storage fails */ }
+    }
+    const state = {
+      version: 1,
+      status: resign.resigned ? 'resigned' : resign.skipped === 'no_manifest' ? 'idle' : 'skipped',
+      resigned: resign.resigned,
+      skipped: resign.skipped,
+      lastAttemptAt: at,
+      lastResignAt: resign.resigned ? at : (typeof previousState.lastResignAt === 'string' ? previousState.lastResignAt : null),
+      previousKeyId: resign.previousKeyId,
+      activeKeyId: resign.activeKeyId,
+      manifestHashBefore: resign.manifestHashBefore,
+      manifestHashAfter: resign.manifestHashAfter,
+      backupFile: resign.backupFile,
+      signedAt: resign.signedAt,
+      keyId: resign.keyId,
+      lastEventId: eventId ?? (typeof previousState.lastEventId === 'string' ? previousState.lastEventId : null),
+      lastError: null,
+    }
+    try {
+      await writeFileAtomic(join(stores.config.home, TASK_ARCHIVE_RESIGN_STATE_FILE), `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 })
+    } catch (error) {
+      logSafeError('[task-archive] failed to persist resign state', error)
+    }
+    return {
+      ok: true,
+      at,
+      actor: input.actor,
+      eventId,
+      event: 'observability.retention.archive.resigned',
+      rotated: false,
+      ...resign,
+      state,
+    }
+  }
+
+  const startRetentionPruneSchedule = (): void => {
+    if (retentionPruneTimer) {
+      clearInterval(retentionPruneTimer)
+      retentionPruneTimer = null
+    }
+    const config = getRetentionScheduleConfig()
+    if (!config.enabled) {
+      retentionPruneNextRunAt = null
+      return
+    }
+    const intervalMs = Math.max(RETENTION_SCHEDULE_MIN_INTERVAL_MS, config.intervalMs)
+    if (retentionScheduleStartedAt === null) retentionScheduleStartedAt = Date.now()
+    retentionPruneNextRunAt = new Date(Date.now() + intervalMs).toISOString()
+    retentionPruneTimer = setInterval(() => {
+      void runScheduledRetentionPrune().catch((error: unknown) => logSafeError('[retention-schedule] failed', error))
+    }, intervalMs)
+    retentionPruneTimer.unref?.()
+  }
+
+  // R527: start automatic skill sync and the SLA watch once the server listens.
+  const startBackgroundTasks = (): void => {
+    skillSync.start()
+    const runSlaWatch = (): void => {
+      void evaluateTaskSlaWatch().catch((error: unknown) => logSafeError('[sla-watch] failed', error))
+    }
+    runSlaWatch()
+    slaWatchTimer = setInterval(runSlaWatch, Math.max(10, stores.config.slaWatchIntervalMs))
+    slaWatchTimer.unref?.()
+    startRetentionPruneSchedule()
+  }
+
   return {
     app,
     requestLimits,
     stores,
+    startBackgroundTasks,
     runner,
     batchRunner,
     trainingSessions,
@@ -20161,7 +27674,7 @@ async function startServer() {
   process.on('unhandledRejection', (reason) => {
     logSafeError('[unhandled-rejection]', reason, { includeMessage: true })
   })
-  const { app, requestLimits, stores, autoUpdate, stopBackground } = await createMcpAioApp(undefined, { startupPhase })
+  const { app, requestLimits, stores, autoUpdate, stopBackground, startBackgroundTasks } = await createMcpAioApp(undefined, { startupPhase })
   startupPhase('routes')
   startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
@@ -20248,7 +27761,7 @@ async function startServer() {
         startupDiag('compile-cache-flush')
       }
     }
-    if (process.env.AGENT_ENV_SKILL_SYNC === '1') startCatalogSync(stores.sources, stores.config)
+    startBackgroundTasks()
     process.stdout.write(`MCP-AIO server listening on http://${bindHost.includes(':') ? '[' + bindHost + ']' : bindHost}:${port} (MCP HTTP: /mcp)\n`)
     void autoUpdate.markBooted().catch((error) => {
       logSafeError('[auto-update] boot mark failed', error)

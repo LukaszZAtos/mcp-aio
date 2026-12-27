@@ -1,0 +1,11 @@
+{
+  "slaQueue.title": "File de livraison SLA",
+  "slaQueue.summary": "{queued} en file, {due} échus, {dead} en lettre morte",
+  "slaQueue.queuedRow": "{id} : {event} → {route} ({type}), tentatives {attempts}/{max}, prochaine {next}",
+  "slaQueue.deadRow": "{id} : {event} → {route} ({type}), tentatives {attempts}/{max}, erreur : {error}",
+  "slaQueue.retry": "Réessayer",
+  "slaQueue.retried": "Réessayé : {outcome}",
+  "slaQueue.retryError": "Impossible de réessayer la livraison.",
+  "slaQueue.loadError": "Impossible de charger la file de livraison SLA.",
+  "osiris.loopSummary": "{total} tâches, {resolved} résolues, {verified} vérifiées, {effective} efficaces ({rate}%)"
+}

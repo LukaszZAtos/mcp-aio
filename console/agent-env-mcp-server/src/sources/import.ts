@@ -49,6 +49,7 @@ export async function importSkillEntry(options: {
   config: Config
   agent?: string
   overwrite?: boolean
+  reason?: string
 }): Promise<SkillRecord> {
   let instructions = options.entry.instructions ?? ''
   let sourceUrl = options.entry.url
@@ -98,7 +99,7 @@ export async function importSkillEntry(options: {
     author: options.agent ?? options.config.agentLabel,
     source: options.source.id,
     sourceUrl: sourceUrl ?? options.source.target,
-    reason: `Imported from source ${options.source.label}`,
+    reason: options.reason ?? `Imported from source ${options.source.label}`,
   })
   return saved.record
 }

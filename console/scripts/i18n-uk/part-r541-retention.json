@@ -1,0 +1,22 @@
+{
+  "retention.scheduleAlarmIntervalsLabel": "Інтервалів до тривоги",
+  "retention.scheduleAlarmNotifyStatus": "Тривогу надіслано: {notified} (надіслано {count}, канали: {routes})",
+  "retention.scheduleHistoryTitle": "Історія налаштувань розкладу",
+  "retention.scheduleHistoryEmpty": "Історії налаштувань ще немає.",
+  "retention.scheduleHistoryRow": "{at} · {actor} · змінено: {changed} · до: {before} · після: {after} · запис {eventId}",
+  "retention.scheduleRestore": "Відновити цю конфігурацію",
+  "retention.scheduleRestoreConfirm": "Відновити налаштування з цього запису? Буде створено новий запис аудиту.",
+  "retention.scheduleRestoreConfirmAction": "Підтвердити відновлення",
+  "retention.scheduleRestoreCancel": "Скасувати",
+  "retention.scheduleRestoreDone": "Налаштування розкладу відновлено (аудит {eventId}).",
+  "retention.scheduleRestoreError": "Не вдалося відновити налаштування розкладу.",
+  "retention.auditFilterActorTokenId": "Ідентифікатор токена актора",
+  "retention.auditFilterCompareFrom": "Порівняння: від",
+  "retention.auditFilterCompareTo": "Порівняння: до",
+  "retention.auditExportCompare": "CSV порівняння періодів за актором",
+  "retention.archiveResignTitle": "Повторний підпис архіву",
+  "retention.archiveResignStatus": "Статус: {status} · ключ: {key} · хеш {before} → {after} · копія старого маніфесту: {backup}",
+  "retention.archiveResignAction": "Підписати маніфест повторно",
+  "retention.archiveResignDone": "Маніфест архіву підписано повторно (аудит {eventId}).",
+  "retention.archiveResignError": "Не вдалося повторно підписати маніфест архіву."
+}

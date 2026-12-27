@@ -325,8 +325,8 @@ export class SkillStore {
     const skills: SkillMeta[] = []
     for await (const { slug, data } of this.headers()) {
       const entries = await walk(join(this.dir, slug), {
-        limit: 200,
-        depth: 4,
+        limit: 2048,
+        depth: 8,
       })
       const author = data.author ? oneLine(data.author) : null
       const versions = await this.loadVersionFiles(slug)
@@ -370,8 +370,8 @@ export class SkillStore {
       assertSkillSchemaNotNewer(raw, join('skills', candidate.dirSlug, 'SKILL.md'))
       const { data, body } = parseFrontmatter(raw)
       const entries = await walk(join(this.dir, candidate.dirSlug), {
-        limit: 200,
-        depth: 4,
+        limit: 2048,
+        depth: 8,
       })
       const author = data.author ? oneLine(data.author) : null
       const versions = await this.loadVersionFiles(candidate.dirSlug)

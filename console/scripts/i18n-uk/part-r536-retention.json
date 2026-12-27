@@ -1,0 +1,19 @@
+{
+  "retention.health": "Стан зберігання: {status}",
+  "retention.health.ok": "OK",
+  "retention.health.warn": "Попередження",
+  "retention.health.critical": "Критично",
+  "retention.healthWarnings": "Попередження: {warnings}",
+  "retention.orphansTitle": "Осиротілі файли експорту: {count} ({size})",
+  "retention.orphanLine": "Файл: {id} · {size} · {mtime}",
+  "retention.byOwner": "Завдання за власником: {owners}",
+  "retention.archive": "Архів завдань: {files} файлів, {entries} записів, {size}, найстаріше {oldest}, найновіше {newest}",
+  "retention.pruneDryRun": "Попередній перегляд очищення (dry-run)",
+  "retention.pruneConfirm": "Підтвердити очищення",
+  "retention.pruneCancel": "Скасувати",
+  "retention.pruneBusy": "Очищення…",
+  "retention.prunePreview": "Перегляд: змінені стани {states}; ланцюг -{entries}, файли -{files}, завдання -{tasks} (архівовано {archived})",
+  "retention.pruneDone": "Очищення виконано: змінені стани {states}; ланцюг -{entries}, файли -{files}, завдання -{tasks} (архівовано {archived})",
+  "retention.pruneError": "Не вдалося виконати очищення зберігання.",
+  "retention.pruneAudit": "Аудит: {actor} о {at} (записано: {recorded})"
+}

@@ -20,7 +20,7 @@
   "runQuota.none": "Sin agente seleccionado",
   "runQuota.help": "La ejecución cuenta para la cuota del agente seleccionado. Los permisos y la sesión se mantienen.",
   "runQuota.unavailable": "No se pudieron cargar los agentes.",
-  "catalog.schedule.auto": "Cada 6 horas",
+  "catalog.schedule.auto": "Programación automática",
   "catalog.schedule.registry": "Manual · registro MCP",
   "catalog.schedule.custom": "Manual · fuente personalizada",
   "catalog.schedule.disabled": "Actualización automática desactivada",

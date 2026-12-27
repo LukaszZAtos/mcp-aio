@@ -31,6 +31,7 @@ import {
 interface ConsolidatedRouteDeps {
   stores: UnifiedStores
   requireScope: (scope: Scope) => RequestHandler
+  requireOperatorRole: RequestHandler
   sendRedactedJson: (res: Response, status: number, payload: unknown) => void
 }
 
@@ -66,7 +67,7 @@ async function insideWorkspace(workspaceDir: string, value: string | undefined):
  * API surface and the MCP tool list stay exactly as they were on main.
  */
 export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRouteDeps): void {
-  const { stores, requireScope, sendRedactedJson } = deps
+  const { stores, requireScope, requireOperatorRole, sendRedactedJson } = deps
 
   if (extendedBrowserEnabled()) {
     app.get('/api/browser/baselines', requireScope('traces:read'), async (_req, res) => {
@@ -78,7 +79,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/browser/sessions/:id/visual-baseline', requireScope('admin'), async (req, res) => {
+    app.post('/api/browser/sessions/:id/visual-baseline', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({ name: z.string().trim().min(1).max(80) })
       const parsed = schema.safeParse(req.body ?? {})
       if (!parsed.success) {
@@ -93,7 +94,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/browser/sessions/:id/visual-diff', requireScope('admin'), async (req, res) => {
+    app.post('/api/browser/sessions/:id/visual-diff', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({
         name: z.string().trim().min(1).max(80),
         maxDiffPercent: z.number().min(0).max(100).default(1.0),
@@ -113,7 +114,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.delete('/api/browser/baselines/:name', requireScope('admin'), async (req, res) => {
+    app.delete('/api/browser/baselines/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
       try {
         const outcome = await stores.browserSessions.deleteVisualBaseline(req.params.name!)
         sendRedactedJson(res, outcome.deleted ? 200 : 404, outcome)
@@ -143,7 +144,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
   }
 
   if (extendedVerifyEnabled()) {
-    app.post('/api/verification/gate', requireScope('admin'), async (req, res) => {
+    app.post('/api/verification/gate', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({
         runTypecheck: z.boolean().default(true),
         runBuild: z.boolean().default(false),
@@ -175,7 +176,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/verification/http', requireScope('admin'), async (req, res) => {
+    app.post('/api/verification/http', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({
         url: z.string().url().max(2000),
         method: z.enum(['GET', 'HEAD', 'POST']).default('GET'),
@@ -197,7 +198,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/verification/browser-e2e', requireScope('admin'), async (req, res) => {
+    app.post('/api/verification/browser-e2e', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({
         url: z.string().url().max(2000),
         expectedText: z.string().max(400).optional(),
@@ -218,7 +219,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/verification/accessibility', requireScope('admin'), async (req, res) => {
+    app.post('/api/verification/accessibility', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({ url: z.string().url().max(2000) })
       const parsed = schema.safeParse(req.body ?? {})
       if (!parsed.success) {
@@ -233,7 +234,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/verification/security', requireScope('admin'), async (req, res) => {
+    app.post('/api/verification/security', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({ targetDir: z.string().max(240).optional() })
       const parsed = schema.safeParse(req.body ?? {})
       if (!parsed.success) {
@@ -253,7 +254,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/verification/repo-hygiene', requireScope('admin'), async (_req, res) => {
+    app.post('/api/verification/repo-hygiene', requireScope('admin'), requireOperatorRole, async (_req, res) => {
       try {
         const report = await runRepoSecretsAndHygieneAudit(stores.config.workspaceDir)
         sendRedactedJson(res, 200, { report })
@@ -262,7 +263,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/verification/tests', requireScope('admin'), async (req, res) => {
+    app.post('/api/verification/tests', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({
         runner: z.enum(['npm_test', 'vitest', 'node_test', 'tsx_file']).default('npm_test'),
         testFile: z.string().max(300).optional(),
@@ -283,7 +284,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/verification/build', requireScope('admin'), async (req, res) => {
+    app.post('/api/verification/build', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({ timeoutMs: z.number().int().min(5000).max(120_000).optional() })
       const parsed = schema.safeParse(req.body ?? {})
       if (!parsed.success) {
@@ -298,7 +299,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/verification/typecheck', requireScope('admin'), async (req, res) => {
+    app.post('/api/verification/typecheck', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({ timeoutMs: z.number().int().min(5000).max(120_000).optional() })
       const parsed = schema.safeParse(req.body ?? {})
       if (!parsed.success) {
@@ -324,7 +325,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       })
     })
 
-    app.post('/api/workflows/match', requireScope('traces:read'), async (req, res) => {
+    app.post('/api/workflows/match', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
       const schema = z.object({
         task: z.string().trim().min(2).max(2000),
         domain: z.enum(WORKFLOW_DOMAINS).default('all'),
@@ -346,7 +347,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       })
     })
 
-    app.post('/api/workflows/catalog/install', requireScope('admin'), async (req, res) => {
+    app.post('/api/workflows/catalog/install', requireScope('admin'), requireOperatorRole, async (req, res) => {
       const schema = z.object({
         templateId: z.string().trim().min(1).max(80),
         customName: z.string().max(120).optional(),
@@ -379,7 +380,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
   }
 
   if (extendedReportsEnabled()) {
-    app.post('/api/cloudflare/export-report', requireScope('memory:read'), async (req, res) => {
+    app.post('/api/cloudflare/export-report', requireScope('memory:read'), requireOperatorRole, async (req, res) => {
       const schema = z.object({
         format: z.enum(['pdf', 'csv', 'both']).default('pdf'),
         projectName: z.string().max(100).nullable().optional(),
@@ -435,7 +436,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/optimization-journal/export-csv', requireScope('memory:read'), async (req, res) => {
+    app.post('/api/optimization-journal/export-csv', requireScope('memory:read'), requireOperatorRole, async (req, res) => {
       const schema = z.object({ skillSlug: z.string().max(120).optional(), limit: z.number().int().min(1).max(500).default(200) })
       const parsed = schema.safeParse(req.body ?? {})
       if (!parsed.success) {
@@ -458,7 +459,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
     })
 
-    app.post('/api/agents/efficiency/export-csv', requireScope('memory:read'), async (_req, res) => {
+    app.post('/api/agents/efficiency/export-csv', requireScope('memory:read'), requireOperatorRole, async (_req, res) => {
       try {
         const report = stores.efficiencyHub.getOverviewReport()
         const esc = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`

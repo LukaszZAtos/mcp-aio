@@ -1,4 +1,4 @@
-# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R524)
+# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R525)
 
 R520 turns the R519 tool behaviour read model into a feedback loop. Every
 recommendation is computed from stored data, names its reason, shows the
@@ -218,6 +218,67 @@ needs new evidence and can be verified again after a new resolve cycle.
   `[regression_summary]` and `[verified]` sections. `regressions` CSV rows gain
   `from_status`.
 
+## R525 composite filters, P95 reopen and review fixes
+
+### Composite task filter and stable order
+
+`GET /api/observability/tasks` combines all filters with AND: `status`,
+`regressed=1`/`0` and `verified=1`/`0` work together. For example
+`regressed=1&verified=1` returns only tasks that are both regressed and
+currently verified, while `status=open&regressed=1&verified=0` returns open
+regressions that are not verified. Invalid values still return 400
+`TASK_FILTER_INVALID`.
+
+When `regressed=1` or `status=open` is present, the filtered list is sorted
+before paging with a stable total order (`sort: "worst_regression"` in the
+response; otherwise `sort: "newest"`):
+
+1. open regressed tasks whose regression window is `WORSE`, highest error
+   count first, then higher error rate, then oldest `regressedAt`, then task id;
+2. other open tasks, oldest `createdAt` first, then task id;
+3. non-open tasks, newest `updatedAt` first, then task id.
+
+`paging.limit` (1–100), `paging.offset`, `total`, `returned`, `hasMore` and
+`nextOffset` are computed on that sorted list, so each page is stable across
+reads even with equal counts.
+
+### P95 latency and pattern recurrence reopen
+
+A `resolved` or `verified` task now reopens to `open` with `REGRESSED` when:
+
+- any post-evidence window is `WORSE` on error rate (R523);
+- the original error pattern returns with at least its original count (R523);
+- or the window has a P95 latency regression against the baseline. R525 reuses
+  the existing R519 thresholds exported from `trace-anomaly`:
+  `recentP95 >= 2.5x baselineP95`, at least 5 latency samples in the baseline
+  and in the window, `recentP95 >= 500 ms`, and `baselineP95 > 0`.
+
+The trend adds per-window `p95Regression`, plus `p95RegressionDetected` and
+`p95RegressionWindow`. The regression entry adds `p95Ms`, `baselineP95Ms` and
+`p95Regression`; history `numbers` carries the same fields. One latency sample
+is not enough for P95 regression. `regressionSummary` rows and the
+`open_regressions` recommendation include the P95 fields; when P95 is the
+trigger and error status is not `WORSE`, the recommendation reason names P95
+latency and its severity stays `medium`. Pattern recurrence already worked for
+`verified` tasks; R525 adds explicit coverage.
+
+### R519–R525 review fixes
+
+- Error-rate status in `observability-effect.ts` compares exact counts by
+  cross-multiplication instead of the rounded 3-decimal `errorRate`; a doubled
+  error rate on large samples (1/10000 to 2/10000) is now `WORSE`.
+- Post-evidence trend ignores samples dated after `nowMs`; future-dated clock
+  skew no longer feeds a window before the evaluation time, and pattern counts
+  are clipped to `nowMs`.
+- Stored task timestamps are normalised to UTC ISO and sorted by epoch, not by
+  text, so offsets such as `+02:00` are ordered correctly. R519 `lastCallAt`
+  sorting and R521 feedback report sorting also use epoch time.
+- R521 feedback pattern windows exclude the exact start boundary, matching
+  trace windows; CSV fallback `[task_summary]` includes `verified`.
+- Parallel writes stay serialized by the task store lock; tests cover parallel
+  verify, reopen and accept. Shared trend computation in `listTasksWithTrends`
+  avoids building each task trend twice on large lists.
+
 ## Feedback reports
 
 `POST /api/observability/feedback`
@@ -428,3 +489,275 @@ Existing suites only:
   summary, verified-to-open reopen on `WORSE`, `regressionSummary` in read
   model/tasks/export, `open_regressions` recommendation accept, and
   `verified`/`[verified]`/`[regression_summary]` export checks.
+
+## R526 verification gate, queue, report and routing
+
+- A resolved task becomes `verified` only after the complete 4x window end
+  (`verifiedWindowComplete`); tests advance time past the end.
+- Regressions carry triggers (`error_rate`, `pattern_recurrence`,
+  `p95_latency`), per-trigger counts and tool surface pin correlation.
+- `POST /api/observability/tasks/:id/queue` sets `assignee`, `acknowledged`
+  and `snoozedUntil`; open regressions expose SLA aging (60 minutes) in the
+  task list and Call health.
+- `GET /api/observability/tasks/:id/report?format=json|md` exports one
+  investigation bundle (task, measurements/windows, history, proof links,
+  export hashes).
+- `observability.regression.opened` routes to events and webhooks; existing
+  signing, retry, delivery log and replay apply.
+- Coverage stays in `console/tests/trace-anomaly.test.ts`,
+  `console/tests/console-views.test.ts` and `console/tests/events-extension.test.ts`.
+
+
+## R527 ownership escalation and effectiveness view
+
+- Open regressed tasks accept `team` and `onCall` labels through the queue API
+  and store; assignment is preserved across a new regression cycle.
+- SLA breach transitions are written once per cycle as task history and an
+  `observability.sla.breached` event. Expired snoozes write one automatic
+  `reminded` history entry per snooze.
+- `GET /api/observability/recommendations/effectiveness?days=30` aggregates real
+  stored tasks into daily buckets and totals (effective = verified without a
+  later regression) with mean resolution and verification times. The Call
+  health task area shows the last 14 days in a lazy component.
+
+
+## R528 effectiveness by kind, cohorts, exports and alert
+
+- `console/agent-env-mcp-server/src/lib/task-trend.ts` adds `byKind` groups,
+  Monday-start UTC weekly `cohorts` (up to 60 newest cohorts), and `alert` to
+  `GET /api/observability/recommendations/effectiveness`.
+- **Alert rule** (deterministic, documented): the window must be at least 14
+  days; the last 7 days and the previous 7 days must each have at least 5
+  recommendations; the effective rate (verified without a later regression)
+  must drop by at least 15 percentage points; and at least 3 consecutive days in
+  the recent window must have at least one recommendation and an effective
+  rate below the previous window's rate. Fields: `active`, `reason`
+  (`sustained_decline`), rates, `dropPct`, `consecutiveDecliningDays`,
+  thresholds and `detail`.
+- Export formats: `?format=json` (default), `?format=csv` (stable header, rows
+  for totals, alert, day, kind and cohort) and `?format=md` (tables for totals,
+  alert, kind, cohorts and daily). Invalid `days` or `format` return 400.
+- `console/src/components/RecommendationEffectiveness.tsx` renders the alert,
+  per-kind chips and CSV/MD links once from `console/src/views/CallHealthView.tsx`
+  as a lazy chunk instead of once per queue row.
+- Tests: `console/tests/trace-anomaly.test.ts` checks `byKind`, weekly cohort,
+  the sustained-decline alert, the 14-day and sample-count guards, and CSV/MD
+  rendering; `console/tests/console-views.test.ts` checks the HTTP formats,
+  validation and UI markers.
+
+
+## R529 osiris-lite feedback loop
+
+- `console/agent-env-mcp-server/src/lib/osiris-feedback.ts` builds
+  `mcp-aio-osiris-feedback-v1` from `osiris_*` trace events and feedback
+  reports in the requested window (default 1440 minutes, 1–43200): summary
+  (`calls`, `errors`, `errorRate`, `tokens`, `costUsd`, `tools`), per-tool rows
+  (`calls`, `errors`, `errorRate`, `tokens`, `costUsd`, `p95DurationMs`,
+  `lastCallAt`) and MCP development recommendations.
+- Cost uses explicit `costUsd` on feedback calls when present, otherwise
+  tokens × `AGENT_ENV_OSIRIS_COST_PER_MILLION_TOKENS_USD` (default 0.6,
+  bounded 0–100). Feedback reports accept optional `costUsd` 0–1000; larger
+  or negative values fail validation.
+- Two recommendation kinds feed MCP development:
+  `osiris_error_pattern` (at least 3 errors, or at least 3 calls with a 30%
+  error rate) and `osiris_cost_hotspot` (at least $0.01, 50k tokens, or 20k
+  average tokens with at least 2 calls). Both carry an action aimed at
+  MCP-AIO and are included in `GET /api/observability/recommendations`.
+- `GET /api/observability/osiris?windowMinutes=1440` requires `traces:read` and
+  is owner-scoped: an operator sees all rows, an agent token only its own.
+  `console/src/components/RecommendationEffectiveness.tsx` renders the panel
+  (`data-osiris`, `data-osiris-tool`, `data-osiris-rec`) in six languages.
+- Tests: `console/tests/trace-anomaly.test.ts` checks usage/errors/tokens/cost,
+  both kinds, `costUsd` validation and MCP wording;
+  `console/tests/console-views.test.ts` checks HTTP auth, owner scoping,
+  validation and that real seeded `osiris_*` rows produce the recommendations.
+
+## R530 automatic osiris task loop
+
+- `POST /api/observability/sla/evaluate` and the background SLA watch call
+  `syncOsirisTasks`: current `osiris_error_pattern` and `osiris_cost_hotspot`
+  recommendations automatically call `observabilityTasks.accept` as operator
+  tasks (`ownerTokenId=null`, `group=osiris`, `subjectType=tool`). A task
+  already existing for the same `recommendationId` is never recreated, even
+  after resolve, verify or dismiss; the normal evidence resolve and verification
+  loop then applies.
+- `buildOsirisTaskLoop(tasks, {nowMs})` returns `mcp-aio-osiris-task-loop-v1`
+  with `totals` (`total`, `open`, `accepted`, `resolved`, `verified`,
+  `dismissed`, `effective`, `regressed`, `evidenceBacked`, `effectiveRatePct`,
+  `resolutionRatePct`), `byKind` and up to 50 redacted task rows with evidence,
+  verification measurement and report link. `GET /api/observability/osiris`
+  includes it as `loop` (owner-scoped); Call health shows the summary as
+  `[data-osiris-loop]`.
+- Tests: `trace-anomaly.test.ts` checks loop totals/rates/regression exclusion;
+  `console-views.test.ts` checks automatic creation, idempotence, resolve with
+  evidence and loop visibility for operator vs agent tokens.
+
+## R531 osiris stalled task alert
+
+- An accepted or resolved `osiris_*` task without verification older than
+  `AGENT_ENV_OSIRIS_STALL_MS` (default 24 h, clamp 1 s–30 d) is marked
+  `stalled`. `buildOsirisTaskLoop` adds `totals.stalled`, `ageMinutes` and
+  `stalled` to each row; `GET /api/observability/osiris` exposes it in `loop`.
+- The SLA watch emits `observability.osiris.task.stalled` once per task,
+  status and UTC day, keeps bounded history in `osiris-stall-alerts.json`
+  and returns `osirisStalled` (`detected`, `emitted`, `thresholdMinutes`,
+  `taskIds`) from `POST /api/observability/sla/evaluate`. Call health shows
+  the count and stalled rows in the osiris loop panel.
+- Tests: `trace-anomaly.test.ts` R531 (stalled totals/row/age, event filter and
+  description); `console-views.test.ts` R531 (stalled event emitted with
+  `AGENT_ENV_OSIRIS_STALL_MS=1000`, dedupe on a second watch, loop metric).
+
+## R532 osiris stall escalation and SLA metrics export
+
+- Stalled `osiris_*` tasks now resolve their SLA route by team, on-call,
+  assignee or default and enqueue `osiris_stalled` through webhook/paging
+  channels. Webhook quiet hours still suppress webhook jobs; paging bypasses
+  them. A new UTC day sends one `osiris_stalled_reminder`; after
+  `AGENT_ENV_OSIRIS_STALL_LEVEL2_MS` (default 60 min, clamp 1 s–30 d) one
+  `osiris_stalled_level2` goes to the second-level target. History in
+  `osiris-stall-alerts.json` is returned as `stallHistory` by
+  `GET /api/observability/osiris` and rendered in Call health.
+- `GET /api/observability/sla/queue/metrics?format=prometheus|json` returns
+  Prometheus 0.0.4 or JSON queue metrics; `POST
+  /api/observability/sla/queue/metrics/export` writes a signed Ed25519 file
+  under `sla-metrics-exports/` and appends a hash-linked entry to
+  `sla-metrics-audit-chain.json`.
+- Tests: `trace-anomaly.test.ts` R532 and `console-views.test.ts` R532 cover
+  quiet hours, daily reminder dedupe, level-2 timing, routings, signed export
+  verification and chain linking; browser E2E checks stall history in six
+  languages.
+
+## R533 recommendation ranking, folding, filters and export
+
+- Every recommendation now has `impact` (0–100, by kind and severity) and a
+  contiguous 1-based `rank` after filters, sorted by impact desc, severity
+  (high > medium > low), call count desc, then kind/subject/id. `summary.groups`
+  aggregates visible recommendations by group with rank, total, severity
+  counts, max impact, calls and per-kind counts.
+- `never_used` is folded out of the default list into
+  `summary.neverUsed = { count, groups }`; pass `expand=never_used` (or
+  `kind=never_used`) to list the folded rows and receive sorted `tools`.
+  `summary.byKind` still counts folded rows; paging and ranks apply to the
+  visible list.
+- Filters: `dataOnly=1` excludes `never_used` and zero-call
+  `large_schema_low_usage` rows, keeping recommendations backed by real calls;
+  `severity=high|medium|low` filters severity. Invalid values return 400
+  (`INVALID_RECOMMENDATION_*`).
+- `GET /api/observability/recommendations/export?format=csv|json` exports the
+  full filtered list with the same ranking (CSV columns: rank, id, kind,
+  severity, impact, subject_type, subject, group, calls, effect_status, reason,
+  action). Call health uses the lazy `RecommendationPanel`, shows rank/impact,
+  group summaries, the never_used counter/toggle, severity/dataOnly controls
+  and CSV/JSON links; the `call-health` chunk stays within budget.
+- Bug review R530–R532: SLA queue `processQueue` now persists prune-only
+  changes (dead-letter expiry) even with no due jobs, and stale osiris stall
+  state for tasks that are no longer stalled is pruned so a later regression
+  starts a fresh alert/level-2 episode. Tests: `trace-anomaly.test.ts` and
+  `console-views.test.ts` R533 blocks, plus `call-health-browser.mjs`.
+
+## R534 streaming recommendation export and Call health group filter
+
+- `GET /api/observability/recommendations/export` now supports
+  `format=json|csv|ndjson` (default JSON). CSV and NDJSON stream page by page
+  and have no fixed row cap; JSON returns the full list or a bounded slice.
+- Paging: `page` (1-based strict digits) and `pageSize` (1–100, strict digits;
+  `pageSize` alone implies `page=1`; R535 raises the limit to 1000 and adds
+  cursor paging below). Invalid values return 400
+  `INVALID_RECOMMENDATION_PAGE` or `INVALID_RECOMMENDATION_PAGE_SIZE`. The
+  export keeps the same ranking (impact, severity, calls), filters and
+  `dataOnly`/`severity`/`group` behavior. `never_used` stays folded unless
+  `expand=never_used` (or `kind=never_used`) is requested.
+- Counts: `X-Total-Count` and `X-Returned-Count` headers are set for every
+  format, `X-Recommendation-Ranking` is `impact,severity,calls`, and `X-Page` /
+  `X-Page-Size` are set for slices. NDJSON starts with a `{ kind: "meta" }` line
+  containing `total`, `returned`, `page`, `pageSize`, `filters`, `ranking` and
+  `generatedAt`, followed by one recommendation per line. JSON includes
+  `export: { format, page, pageSize, total, returned, ranking }`.
+- Validation: unknown `kind` values return 400 `INVALID_RECOMMENDATION_KIND`
+  for both list and export. JSON `/api/observability/export` passes
+  `expand=never_used` through only when requested.
+- Call health group filter: each `summary.groups` row in the lazy
+  `RecommendationPanel` is a button (`[data-rec-group]`); clicking it filters
+  the list by `group` (clicking the active group or
+  `[data-rec-group-clear]` clears it). The filter is carried to list and export
+  links. A request sequence guard ignores stale responses after fast filter
+  changes or unmount. The panel adds an NDJSON export link
+  (`[data-rec-export="ndjson"]`).
+
+## R535 cursor streaming, large pages and task retention
+
+- Cursor: recommendation list and export responses return
+  `paging.nextCursor` (also `X-Next-Cursor` on export responses). Pass
+  `after=<cursor>` to continue strictly after the last returned row. The
+  cursor is an opaque base64url JSON token (R536: `{ v: 2, asOf, filtersHash, key }`); `key` is the
+  stable rank key `[impact, severityOrder, calls, kindOrder, subject, id]`.
+  `asOf` freezes the snapshot time, so events recorded after the first page
+  cannot shift ranks, duplicate rows or skip rows. `filters.after` and
+  `paging.after` echo the cursor. Malformed tokens return 400
+  `INVALID_RECOMMENDATION_CURSOR`; combining `after` with `page` returns 400
+  `INVALID_RECOMMENDATION_PAGING`.
+- Large pages: export `pageSize` accepts 1–1000. Pages above 100 are assembled
+  from several 100-row builder chunks inside one response, and `after` +
+  `pageSize` is accepted by JSON, CSV and NDJSON export. `pageSize=1001` still
+  returns 400 `INVALID_RECOMMENDATION_PAGE_SIZE`.
+- Cursor in CSV/NDJSON: both formats accept `after` and `pageSize`; CSV keeps
+  the header on each page and sets `X-Next-Cursor`, NDJSON `meta` carries
+  `after`, `nextCursor` and `returned`. Following `nextCursor` yields every
+  remaining row exactly once.
+- Ordering fix: severity ties rank high → medium → low and kind ties follow
+  `KIND_ORDER` (was inverted in the first R535 cursor key comparator); covered
+  by a direct `compareRecommendations` test.
+- Group export: the Call health `group=` link already carries the selected
+  group to CSV/JSON/NDJSON export from R534; R535 tests the cursor/group
+  combination and NDJSON group links.
+- Task retention: `observability-tasks.json` keeps at most 500 tasks and drops
+  tasks older than 180 days (by `updatedAt`, falling back to `createdAt`).
+  `pruneObservabilityTasks` keeps whole task objects, the store prunes on load
+  and persist, and the new public `prune(nowMs)` persists
+  `trimmedStart`/`trimmedAt` without bumping `version: 1`.
+
+
+## R536 cursor context binding
+
+- Cursor version 2: `{ v: 2, asOf, filtersHash, key }`. `filtersHash` is the
+  SHA-256 of the normalized `windowMinutes`, `afterMinutes`, `name`, `group`,
+  `kind`, `severity`, `dataOnly` and `expand` values. `recommendationFilterContext`
+  in `tool-learning.ts` owns this normalization so the server and builder hash
+  the same context.
+- Mismatched context: passing `after` with any changed filter/window value
+  (list, JSON/CSV/NDJSON export) returns 400
+  `INVALID_RECOMMENDATION_CURSOR_CONTEXT`. The response carries a localized
+  `message` in pl/en/de/es/fr/uk, and `RecommendationPanel` maps the error code
+  to the same `learn.cursorContextError` key.
+- Version errors: v1 and unknown `v` tokens return 400
+  `INVALID_RECOMMENDATION_CURSOR`; a v2 token without a valid 64-hex
+  `filtersHash` is also `INVALID_RECOMMENDATION_CURSOR`.
+- Snapshot stability: every follow-up page keeps the first cursor's `asOf` in
+  its `nextCursor`, including pages assembled above the 100-row builder limit.
+  Changing filters or `windowMinutes` mid-stream is rejected instead of silently
+  mixing snapshots.
+- Limits: `pageSize` remains 1-1000 (400 `INVALID_RECOMMENDATION_PAGE_SIZE`);
+  cursor context does not include `limit`/`offset`/`page`, so callers may change
+  page size while following the same filtered cursor.
+
+
+## R537 cursor v3 and page-size compatibility
+
+- Cursor token: v3 `{ v: 3, asOf, filtersHash, limit, offset, key }`.
+  `filtersHash` hashes normalized filters and effect window plus `limit` and
+  `offset`. A follow-up request must keep the same filter, window and paging
+  context.
+- Page-size changes: changing `pageSize`/`limit`/`offset` on a v3 cursor returns
+  400 `INVALID_RECOMMENDATION_CURSOR_CONTEXT` unless the caller passes
+  `allowPageSizeChange=1` or `allowPageSizeChange=true`. The accepted request
+  returns a new v3 cursor with the new `limit`/`offset` in its hash. Invalid
+  values return 400 `INVALID_RECOMMENDATION_ALLOW_PAGE_SIZE_CHANGE`.
+- v2 client compatibility: `{ v: 2, asOf, filtersHash, key }` tokens created
+  before R537 (hash without `limit`/`offset`) are still accepted for matching
+  filters/window; the next cursor is v3. A v2 token carrying a v3 hash is
+  rejected as `INVALID_RECOMMENDATION_CURSOR_CONTEXT`. v1, unknown versions and
+  v3 tokens with invalid paging are rejected.
+- Ordering: `page` together with `after` returns 400
+  `INVALID_RECOMMENDATION_PAGING` before cursor-context validation. `pageSize`
+  remains 1-1000; the v3 cursor stores the effective limit (default 100 for
+  exports, 25 for the list).

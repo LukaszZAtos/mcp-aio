@@ -1,0 +1,11 @@
+{
+  "retention.title": "Стан ретенції",
+  "retention.chain": "Ланцюг SLA: {entries} записів, {size}, обрізано {trimmed}, найстаріший {oldest}, найновіший {newest}",
+  "retention.exports": "Файли експорту SLA: {files} файлів, {size}, найстаріший {oldest}, найновіший {newest}",
+  "retention.osiris": "Попередження про застій: {alerts} попереджень, {size}, обрізано {trimmed}, найстаріше {oldest}, найновіше {newest}",
+  "retention.deliveries": "Доставки SLA: {records} записів, {history} історії, {size}, найстаріша {oldest}, найновіша {newest}",
+  "retention.skills": "Синхронізація навичок: {runs} запусків, {backoffs} очікувань, {size}, найстаріший {oldest}, найновіший {newest}",
+  "retention.tasks": "Задачі: {tasks} задач ({retained} збережено), {size}, обрізано {trimmed}, найстаріша {oldest}, найновіша {newest}",
+  "retention.yes": "так",
+  "retention.no": "ні"
+}

@@ -20,7 +20,7 @@
   "runQuota.none": "Aucun agent sélectionné",
   "runQuota.help": "Cette exécution compte dans le quota de l’agent choisi. Les autorisations et la session restent inchangées.",
   "runQuota.unavailable": "Impossible de charger les agents.",
-  "catalog.schedule.auto": "Toutes les 6 heures",
+  "catalog.schedule.auto": "Planification automatique",
   "catalog.schedule.registry": "Manuel · registre MCP",
   "catalog.schedule.custom": "Manuel · source personnalisée",
   "catalog.schedule.disabled": "Actualisation automatique désactivée",

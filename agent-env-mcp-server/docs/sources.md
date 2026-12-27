@@ -2,7 +2,7 @@
 
 Skill libraries and tool servers already exist in public repositories and registries. This server can reach them: a source is a place skills or MCP servers can be fetched from, the server caches what each source holds, and an agent pulls one skill or one registration snippet whenever the task needs it.
 
-Nothing is downloaded at boot. A source is a bookmark plus a cached listing; the download happens on `skill_import` / `skill_sync` / `tool_search`.
+A source is a bookmark plus a cached listing. Skill sources (every source except the `mcp` registry) refresh automatically: one run starts with the server and the next runs on the configured interval (default 6 hours). Each run logs one line with fetched, skipped and error counts, stores its summary in `$AGENT_ENV_HOME/skill-sync-state.json`, and appears in the **Sources** panel. Runs never overlap; one run handles at most `AGENT_ENV_SKILL_SYNC_MAX_SOURCES` sources, and a failing source enters exponential backoff capped at one interval. Set `AGENT_ENV_SKILL_SYNC=0` to disable automatic sync; manual `skill_sync`, `skill_browse` and `skill_import` still work. MCP registry entries stay manual.
 
 ```
 source_list ──▶ skill_browse ──▶ skill_import ──▶ SKILL.md + files in $AGENT_ENV_HOME/skills
@@ -24,6 +24,17 @@ They are ordinary records in `$AGENT_ENV_HOME/sources.json`; `source_remove` for
 # what is configured, and how fresh each listing is
 curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4319/api/sources
 ```
+
+## Automatic skill sync
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `AGENT_ENV_SKILL_SYNC` | enabled (`1`) | `0`, `false`, `no` or `off` disables the startup run and the interval timer. |
+| `AGENT_ENV_SKILL_SYNC_INTERVAL_MS` | `21600000` (6 h) | Delay between automatic runs. |
+| `AGENT_ENV_SKILL_SYNC_MAX_SOURCES` | `12` | Sources attempted in one run; the rest are counted as skipped (`limit`). |
+| `AGENT_ENV_SKILL_SYNC_BACKOFF_MS` | `900000` (15 min) | First backoff after a failed source; doubles per consecutive failure, capped at the interval. |
+
+Every run records `fetched`, `skipped`, `errors`, `entries`, `durationMs` and per-source statuses. `GET /api/sources` includes the `skillSync` status (enabled, interval, running, nextRunAt, lastRun, recent runs, backoffCount). A source in backoff is counted as skipped (`backoff`) without a network call; a successful run clears its backoff.
 
 ## Kinds
 
@@ -231,3 +242,23 @@ Imported instructions are written by someone else. Read them before following th
 - The GitHub token is sent to the GitHub API only, never to a raw file host, a registry or a skill's own URL.
 - Skills are written through the same path guard as `skill_create`, so an import cannot escape the skills directory.
 - Fetched content is not executed, not imported into the host config and not traced beyond the call's measured size.
+
+
+## Automatic sync diff and hardened state (R528)
+
+- After each automatic or manual catalog refresh, `diffCatalogEntries` compares
+  skills by path (or lowercase name) and fingerprints name, description, URL,
+  path and instructions. First sync is a baseline; later runs return added,
+  removed and changed counts and names (up to 50 per list in the run, 10 in
+  the `skills.sync.diff` event). Manual `skill_sync` returns `diff`; automatic
+  runs emit the event through the server callback and `GET /api/sources`
+  exposes `lastRun.diff` and per-source diff for the Sources panel.
+- Sync errors are redacted, stripped of control characters and capped at 240
+  chars; labels are capped at 120 chars. The state file
+  (`$AGENT_ENV_HOME/skill-sync-state.json`) is written atomically with mode 0600
+  and read only when its size is at most 2 MB. Parsing caps runs at 20, source
+  results per run at 100, diff labels at 50 and backoff entries at 200. An
+  oversized or corrupt state file is ignored; these limits are intentional and
+  documented rather than a silent migration.
+- Skill source search errors in `skill_browse` are redacted and capped at 240
+  chars so upstream URLs or credentials are not reflected in tool results.

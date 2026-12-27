@@ -1,0 +1,13 @@
+{
+  "slaQueue.metrics": "{delivered} zugestellt, {retries} Wiederholungen, {dead} im Dead-Letter, {expired} abgelaufen",
+  "slaQueue.aging": "Ältester Dead-Letter ist {minutes} min alt (Limit {days} Tage)",
+  "slaQueue.requeueAll": "Alle erneut einreihen ({count})",
+  "slaQueue.requeueConfirm": "Erneutes Einreihen bestätigen ({count})",
+  "slaQueue.requeueCancel": "Abbrechen",
+  "slaQueue.requeued": "{requeued} von {requested} erneut eingereiht (übersprungen: {skipped})",
+  "slaQueue.requeueError": "Dead-Letter konnten nicht erneut eingereiht werden.",
+  "slaQueue.historyTitle": "Warteschlangenverlauf",
+  "slaQueue.historyRow": "{at} · {action} · Aufgabe {job}",
+  "osiris.stalledTitle": "Ohne Verifikation: {stalled} (Schwelle {threshold} min)",
+  "osiris.stalledRow": "{id}: {subject} ({status}), {age} Minuten"
+}

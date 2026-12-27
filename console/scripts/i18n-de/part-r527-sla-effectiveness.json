@@ -1,0 +1,16 @@
+{
+  "learn.tasks.assignTeam": "Zuständiges Team",
+  "learn.tasks.assignOnCall": "Bereitschaft (On-Call)",
+  "learn.tasks.owner": "Verantwortlich: {assignee} · Team: {team} · On-Call: {onCall}",
+  "learn.effectiveness.title": "Wirksamkeit der Empfehlungen im Zeitverlauf",
+  "learn.effectiveness.subtitle": "Tägliche Ergebnisse aus echten Empfehlungsaufgaben.",
+  "learn.effectiveness.loadError": "Wirksamkeit der Empfehlungen konnte nicht geladen werden.",
+  "learn.effectiveness.empty": "Keine Empfehlungsaufgaben in diesem Zeitraum.",
+  "learn.effectiveness.totals": "{recommendations} Empfehlungen · {verified} verifiziert · {effective} wirksam ({effectiveRate}%) · {regressed} Regressionen",
+  "learn.effectiveness.mean": "Mittlere Lösung {resolve} Min. · Verifikation {verify} Min.",
+  "learn.effectiveness.col.day": "Tag",
+  "learn.effectiveness.col.recs": "Empf.",
+  "learn.effectiveness.col.verified": "Verifiziert",
+  "learn.effectiveness.col.effective": "Wirksam",
+  "learn.effectiveness.col.regressed": "Regressionen"
+}

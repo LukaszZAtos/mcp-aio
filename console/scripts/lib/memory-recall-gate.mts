@@ -148,3 +148,9 @@ export function renderMemoryRecallGateResult(result: MemoryRecallGateResult): st
   }
   return lines
 }
+
+export function assertCompleteRecallCorpus(expectedChunks: number, retainedChunks: number): void {
+  if (expectedChunks === 0 || retainedChunks !== expectedChunks) {
+    throw new Error(`Incomplete recall corpus: retained ${retainedChunks} of ${expectedChunks} chunks. Check evaluation index limits.`)
+  }
+}

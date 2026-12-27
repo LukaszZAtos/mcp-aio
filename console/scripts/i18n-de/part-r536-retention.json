@@ -1,0 +1,19 @@
+{
+  "retention.health": "Retention-Status: {status}",
+  "retention.health.ok": "OK",
+  "retention.health.warn": "Warnung",
+  "retention.health.critical": "Kritisch",
+  "retention.healthWarnings": "Warnungen: {warnings}",
+  "retention.orphansTitle": "Verwaiste Exportdateien: {count} ({size})",
+  "retention.orphanLine": "Datei: {id} · {size} · {mtime}",
+  "retention.byOwner": "Aufgaben nach Besitzer: {owners}",
+  "retention.archive": "Aufgabenarchiv: {files} Dateien, {entries} Einträge, {size}, ältestes {oldest}, neuestes {newest}",
+  "retention.pruneDryRun": "Bereinigung prüfen (Dry-Run)",
+  "retention.pruneConfirm": "Bereinigung bestätigen",
+  "retention.pruneCancel": "Abbrechen",
+  "retention.pruneBusy": "Bereinigung läuft…",
+  "retention.prunePreview": "Vorschau: geänderte Zustände {states}; Kette -{entries}, Dateien -{files}, Aufgaben -{tasks} (archiviert {archived})",
+  "retention.pruneDone": "Bereinigung abgeschlossen: geänderte Zustände {states}; Kette -{entries}, Dateien -{files}, Aufgaben -{tasks} (archiviert {archived})",
+  "retention.pruneError": "Bereinigung der Retention konnte nicht ausgeführt werden.",
+  "retention.pruneAudit": "Audit: {actor} um {at} (gespeichert: {recorded})"
+}

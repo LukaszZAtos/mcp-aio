@@ -38,6 +38,45 @@ export const EVENT_NAMES = [
   'approval.expired',
   // Round 43: memory note changes, scoped by key namespace profile.
   'memory.changed',
+  // R526: an automatic regression reopened a resolved or verified task.
+  'observability.regression.opened',
+  // R527: an open regressed task passed its SLA target or reached escalation.
+  'observability.sla.breached',
+  // R528: catalog diff, second-level SLA escalation and daily SLA digest.
+  'skills.sync.diff',
+  'observability.sla.escalated',
+  'observability.sla.digest',
+  // R529: sustained decline of recommendation effectiveness and osiris loop.
+  'observability.effectiveness.decline',
+  // R531: an accepted osiris_* task waits for verification past the stall threshold.
+  'observability.osiris.task.stalled',
+  // R536: operator-triggered retention prune (dry-run or applied) audit.
+  'observability.retention.pruned',
+  // R537: task archive segment split or oldest-file rotation.
+  'observability.retention.archive.rotated',
+  // R539: archive manifest signature/anchor integrity failure during prune/restore.
+  'observability.retention.archive.integrity',
+  // R540: signing key rotation and schedule configuration changes.
+  'observability.retention.archive.key.rotated',
+  'observability.retention.archive.resigned',
+  'observability.retention.schedule.updated',
+  'observability.retention.schedule.restored',
+  'observability.retention.schedule.alarm',
+  // R542: bulk schedule approval and saved retention audit filter views.
+  'observability.retention.schedule.bulk_approved',
+  'observability.retention.audit.view.saved',
+  'observability.retention.audit.view.deleted',
+  'observability.retention.audit.view.shared',
+  // R544: alarm acknowledgement, dual approval, annotations and signed share links.
+  'observability.retention.schedule.alarm.acked',
+  'observability.retention.schedule.dual_approval_requested',
+  'observability.retention.schedule.dual_approved',
+  'observability.retention.schedule.dual_rejected',
+  'observability.retention.audit.annotation.created',
+  'observability.retention.audit.annotation.updated',
+  'observability.retention.audit.annotation.deleted',
+  'observability.retention.audit.view.link_created',
+  'observability.task-archive.trust-store.auto_rotated',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -276,6 +315,46 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
   if (name === 'artifact.created' || name === 'artifact.deleted') {
     return (event) => !tool || event.data.tool === tool
   }
+  if (name === 'observability.regression.opened' || name === 'observability.sla.breached' || name === 'observability.sla.escalated') {
+    const trigger = str('trigger')
+    const taskId = str('taskId')
+    return (event) => (!trigger || event.data.trigger === trigger) && (!taskId || event.data.taskId === taskId)
+  }
+  if (name === 'skills.sync.diff') {
+    const sourceId = str('sourceId')
+    const change = str('change')
+    return (event) => {
+      if (sourceId && event.data.sourceId !== sourceId) return false
+      if (!change) return true
+      if (change !== 'added' && change !== 'removed' && change !== 'changed') return false
+      const count = event.data[change]
+      return typeof count === 'number' && count > 0
+    }
+  }
+  if (name === 'observability.sla.digest') {
+    const date = str('date')
+    const team = str('team')
+    return (event) => {
+      if (date && event.data.date !== date) return false
+      if (!team) return true
+      const groups = Array.isArray(event.data.groups) ? event.data.groups : []
+      return groups.some((group) => group && typeof group === 'object' && (group as Record<string, unknown>).team === team)
+    }
+  }
+  if (name === 'observability.effectiveness.decline') {
+    const reason = str('reason')
+    const date = str('date')
+    return (event) => (!reason || event.data.reason === reason) && (!date || event.data.date === date)
+  }
+  if (name === 'observability.osiris.task.stalled') {
+    const taskId = str('taskId')
+    const status = str('status')
+    const date = str('date')
+    return (event) =>
+      (!taskId || event.data.taskId === taskId) &&
+      (!status || event.data.status === status) &&
+      (!date || event.data.date === date)
+  }
   if (name === 'memory.changed') {
     const profile = str('profile')
     const key = str('key')
@@ -332,6 +411,62 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} expired.`
     case 'memory.changed':
       return `Memory note${text('key') ? ` ${text('key')}` : ''} in profile ${text('profile') || 'root'} was ${text('action') || 'changed'}.`
+    case 'observability.regression.opened':
+      return `Regression${text('taskId') ? ` ${text('taskId')}` : ''} reopened${text('subject') ? ` ${text('subject')}` : ''} (${text('trigger') || 'error_rate'}) in window ${text('windowLabel') || 'n/a'}: ${typeof data.errors === 'number' ? data.errors : 0}/${typeof data.calls === 'number' ? data.calls : 0} errors.`
+    case 'observability.sla.breached':
+      return `SLA breached for${text('taskId') ? ` task ${text('taskId')}` : ' regression'}${text('subject') ? ` (${text('subject')})` : ''} after ${typeof data.ageMinutes === 'number' ? data.ageMinutes : 0} min (target ${typeof data.targetMinutes === 'number' ? data.targetMinutes : 60} min)${text('onCall') ? `; on-call ${text('onCall')}` : text('team') ? `; team ${text('team')}` : ''}.`
+    case 'skills.sync.diff':
+      return `Skill sync diff for ${text('sourceId') || 'source'}: +${typeof data.added === 'number' ? data.added : 0} added, -${typeof data.removed === 'number' ? data.removed : 0} removed, ~${typeof data.changed === 'number' ? data.changed : 0} changed.`
+    case 'observability.sla.escalated':
+      return `Second-level SLA escalation for${text('taskId') ? ` task ${text('taskId')}` : ' regression'}${text('subject') ? ` (${text('subject')})` : ''} to ${text('target') || 'sla-lead'} after ${typeof data.secondLevelMinutes === 'number' ? data.secondLevelMinutes : 30} min.`
+    case 'observability.sla.digest':
+      return `Daily SLA digest for ${text('date') || 'today'}: ${typeof data.openRegressions === 'number' ? data.openRegressions : 0} open regression(s), ${typeof data.breached === 'number' ? data.breached : 0} breached, ${typeof data.secondLevel === 'number' ? data.secondLevel : 0} at second level.`
+    case 'observability.effectiveness.decline':
+      return `Recommendation effectiveness declined: ${typeof data.dropPct === 'number' ? data.dropPct : 0} pts (recent ${typeof data.recentEffectiveRatePct === 'number' ? data.recentEffectiveRatePct : 0}% vs previous ${typeof data.previousEffectiveRatePct === 'number' ? data.previousEffectiveRatePct : 0}%) for ${typeof data.consecutiveDecliningDays === 'number' ? data.consecutiveDecliningDays : 0} day(s) on ${text('date') || 'today'}.`
+    case 'observability.retention.pruned':
+      return `Retention prune (${data.dryRun === true ? 'dry-run' : 'applied'}) by ${text('actor') || 'operator'}: changed ${text('changedStates') || 'none'}, dropped ${typeof data.droppedEntries === 'number' ? data.droppedEntries : 0} chain entries, ${typeof data.droppedFiles === 'number' ? data.droppedFiles : 0} files, ${typeof data.droppedTasks === 'number' ? data.droppedTasks : 0} tasks.`
+    case 'observability.retention.archive.integrity':
+      return `Task archive integrity check failed (${text('codes') || 'TASK_ARCHIVE_MANIFEST_REPLACED'}): ${text('message') || 'manifest verification failed'}${text('trigger') ? ` [${text('trigger')}]` : ''}.`
+    case 'observability.retention.archive.key.rotated':
+      return `Task archive signing key rotated: ${text('previousKeyId') || 'none'} -> ${text('activeKeyId') || 'unknown'} (${typeof data.keyCount === 'number' ? data.keyCount : 0} key(s) in ring) by ${text('actor') || 'operator'}.`
+    case 'observability.retention.archive.resigned':
+      return `Task archive manifest re-signed by ${text('actor') || 'system'}: ${text('previousKeyId') || 'none'} -> ${text('activeKeyId') || 'unknown'}, hash ${text('manifestHashBefore') || 'none'} -> ${text('manifestHashAfter') || 'none'}, previous manifest kept as ${text('backupFile') || 'none'}.`
+    case 'observability.retention.schedule.restored':
+      return `Retention prune schedule restored by ${text('actor') || 'operator'} from audit event ${text('sourceEventId') || 'unknown'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
+    case 'observability.retention.schedule.alarm':
+      return `Retention prune schedule alarm level ${typeof data.level === 'number' ? data.level : 1} (${text('severity') || 'warn'}): ${text('codes') || 'RETENTION_SCHEDULE_ALARM'} (${text('reasons') || 'unknown'}), last status ${text('lastStatus') || 'never'}; delivered ${typeof data.deliveries === 'number' ? data.deliveries : 0} notification(s)${text('routes') ? ` via ${text('routes')}` : ''}${text('routeFailures') && text('routeFailures') !== 'none' ? `, failures ${text('routeFailures')}` : ''}.`
+    case 'observability.retention.schedule.bulk_approved':
+      return `Retention prune schedule bulk changes approved by ${text('actor') || 'operator'}: ${typeof data.changeCount === 'number' ? data.changeCount : 0} field(s) changed (${text('changed') || 'none'}), preview ${text('previewHash') || 'none'}.`
+    case 'observability.retention.audit.view.saved':
+      return `Retention audit filter view ${text('viewId') || 'unknown'} (${text('name') || 'unnamed'}) saved by ${text('actor') || 'operator'}.`
+    case 'observability.retention.audit.view.deleted':
+      return `Retention audit filter view ${text('viewId') || 'unknown'} deleted by ${text('actor') || 'operator'}.`
+    case 'observability.retention.audit.view.shared':
+      return `Retention audit filter view ${text('viewId') || 'unknown'} (${text('name') || 'unnamed'}) ${data.shared === 'true' ? 'shared read-only' : 'unshared'} by ${text('actor') || 'operator'} (with ${text('sharedWith') || 'all'}).`
+    case 'observability.retention.schedule.alarm.acked':
+      return `Retention prune schedule alarm acknowledged by ${text('actor') || 'operator'} at escalation level ${typeof data.escalationLevel === 'number' ? data.escalationLevel : 0} (fingerprint ${text('fingerprint') || 'none'}).`
+    case 'observability.retention.schedule.dual_approval_requested':
+      return `Retention prune schedule change requested by ${text('actor') || 'operator'} for dual approval (request ${text('requestId') || 'unknown'}, changed ${text('changed') || 'none'}).`
+    case 'observability.retention.schedule.dual_approved':
+      return `Retention prune schedule change approved by ${text('actor') || 'operator'} as second approver (request ${text('requestId') || 'unknown'}, author ${text('requestedBy') || 'unknown'}, changed ${text('changed') || 'none'}).`
+    case 'observability.retention.schedule.dual_rejected':
+      return `Retention prune schedule change rejected by ${text('actor') || 'operator'} (request ${text('requestId') || 'unknown'}).`
+    case 'observability.retention.audit.annotation.created':
+      return `Retention audit annotation ${text('annotationId') || 'unknown'} added by ${text('actor') || 'operator'} to event ${text('eventId') || 'unknown'}.`
+    case 'observability.retention.audit.annotation.updated':
+      return `Retention audit annotation ${text('annotationId') || 'unknown'} updated by ${text('actor') || 'operator'} on event ${text('eventId') || 'unknown'}.`
+    case 'observability.retention.audit.annotation.deleted':
+      return `Retention audit annotation ${text('annotationId') || 'unknown'} deleted by ${text('actor') || 'operator'} from event ${text('eventId') || 'unknown'}.`
+    case 'observability.retention.audit.view.link_created':
+      return `Retention audit view ${text('viewId') || 'unknown'} signed read-only link created by ${text('actor') || 'operator'} (expires ${text('expiresAt') || 'unknown'}).`
+    case 'observability.task-archive.trust-store.auto_rotated':
+      return `Task archive trust store encryption key auto-rotated by ${text('trigger') || 'schedule'}: ${text('previousKeyId') || 'none'} -> ${text('activeKeyId') || 'unknown'} (next rotation ${text('nextRotationAt') || 'none'}).`
+    case 'observability.retention.schedule.updated':
+      return `Retention prune schedule updated by ${text('actor') || 'operator'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
+    case 'observability.retention.archive.rotated':
+      return `Task archive rotation (${text('reason') || 'limits'}): ${typeof data.filesBefore === 'number' ? data.filesBefore : 0} -> ${typeof data.filesAfter === 'number' ? data.filesAfter : 0} files, ${typeof data.bytesBefore === 'number' ? data.bytesBefore : 0} -> ${typeof data.bytesAfter === 'number' ? data.bytesAfter : 0} bytes, removed ${typeof data.removedCount === 'number' ? data.removedCount : 0}${text('removedFileList') ? ` (${text('removedFileList')})` : ''}.`
+    case 'observability.osiris.task.stalled':
+      return `osiris task${text('taskId') ? ` ${text('taskId')}` : ''}${text('subject') ? ` (${text('subject')})` : ''} is ${text('status') || 'accepted'} for ${typeof data.ageMinutes === 'number' ? data.ageMinutes : 0} min without verification (threshold ${typeof data.thresholdMinutes === 'number' ? data.thresholdMinutes : 0} min).`
     default:
       return 'Event.'
   }

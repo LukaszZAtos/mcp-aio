@@ -182,6 +182,7 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
                   key={entry.id}
                   type="button"
                   role="radio"
+                  data-lang-option={entry.id}
                   aria-checked={active}
                   lang={entry.id}
                   onClick={() => onSelectLang(entry.id)}

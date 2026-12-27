@@ -1,0 +1,22 @@
+{
+  "retention.scheduleAlarmIntervalsLabel": "Intervalles avant alarme",
+  "retention.scheduleAlarmNotifyStatus": "Alarme notifiée : {notified} (envoyés {count}, canaux : {routes})",
+  "retention.scheduleHistoryTitle": "Historique de configuration de la planification",
+  "retention.scheduleHistoryEmpty": "Aucun historique de configuration pour le moment.",
+  "retention.scheduleHistoryRow": "{at} · {actor} · modifié : {changed} · avant : {before} · après : {after} · entrée {eventId}",
+  "retention.scheduleRestore": "Restaurer cette configuration",
+  "retention.scheduleRestoreConfirm": "Restaurer la configuration de cette entrée ? Une nouvelle entrée d’audit sera écrite.",
+  "retention.scheduleRestoreConfirmAction": "Confirmer la restauration",
+  "retention.scheduleRestoreCancel": "Annuler",
+  "retention.scheduleRestoreDone": "Configuration de la planification restaurée (audit {eventId}).",
+  "retention.scheduleRestoreError": "Impossible de restaurer la configuration de la planification.",
+  "retention.auditFilterActorTokenId": "ID du jeton d’acteur",
+  "retention.auditFilterCompareFrom": "Comparaison : depuis",
+  "retention.auditFilterCompareTo": "Comparaison : jusqu’à",
+  "retention.auditExportCompare": "CSV comparaison de périodes par acteur",
+  "retention.archiveResignTitle": "Re-signature de l’archive",
+  "retention.archiveResignStatus": "Statut : {status} · clé : {key} · empreinte {before} → {after} · copie de l’ancien manifeste : {backup}",
+  "retention.archiveResignAction": "Re-signer le manifeste",
+  "retention.archiveResignDone": "Manifeste d’archive re-signé (audit {eventId}).",
+  "retention.archiveResignError": "Impossible de re-signer le manifeste de l’archive."
+}

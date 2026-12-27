@@ -1,8 +1,7 @@
 import { __t, formatNumber, formatPercent, localeId, type CatalogKey } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { AlertTriangle, CheckCircle2, Clock, HeartPulse, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest, formatTimestamp } from '../lib/api'
 
 interface CallHealthViewProps {
@@ -238,72 +237,25 @@ interface ToolObsData {
   feedback: { sources: FeedbackSourceRow[] }
 }
 
-type EffectStatus = 'IMPROVED' | 'UNCHANGED' | 'WORSE' | 'INSUFFICIENT_DATA'
+export type EffectStatus = 'IMPROVED' | 'UNCHANGED' | 'WORSE' | 'INSUFFICIENT_DATA'
 
-interface EffectWindowStats {
-  calls: number
-  errors: number
-  errorRate: number
-  p95Ms: number
-  latencySamples: number
-}
-
-interface EffectMeasurement {
-  status: EffectStatus
-  baselineAt: string | null
-  windowMinutes: number
-  afterMinutes: number
-  before: EffectWindowStats
-  after: EffectWindowStats
-}
-
-interface RecommendationRow {
-  id: string
-  kind: string
-  severity: ToolAlertSeverity
-  subjectType: string
-  subject: string
-  group: string
-  reason: string
-  numbers: Record<string, number | string | null>
-  action: string
-  effect: EffectMeasurement
-}
-
-interface RecommendationData {
-  windowMinutes: number
-  paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
-  summary: { total: number; high: number; medium: number; low: number }
-  recommendations: RecommendationRow[]
-}
-
-type TaskStatus = 'open' | 'accepted' | 'resolved' | 'verified' | 'dismissed'
+export type TaskStatus = 'open' | 'accepted' | 'resolved' | 'verified' | 'dismissed'
 
 interface TaskEvidence {
   commit: string | null
   sha: string | null
   description: string | null
-  recordedAt: string | null
 }
 
 interface TaskTrendWindowRow {
   label: string
   status: EffectStatus
-  calls: number
-  errors: number
-  patternErrors: number | null
-  recurrence: boolean
 }
 
 interface TaskTrendRow {
   verdict: EffectStatus
   verdictSentence: string
   windows: TaskTrendWindowRow[]
-  regressionDetected: boolean
-  patternRecurrence: boolean
-  errorReductionPct: number | null
-  verificationEligible: boolean
-  verificationLink: string | null
 }
 
 interface RegressionSummary {
@@ -321,46 +273,25 @@ interface RecommendationTaskRow {
   action: string
   reason: string
   status: TaskStatus
-  createdAt: string
-  updatedAt: string
   ageMinutes: number
   evidence: TaskEvidence | null
   trend: TaskTrendRow | null
   regressed: boolean
-  regressionCount: number
-  lastRegression: { measurementId: string; link: string; windowLabel: string | null; detail: string } | null
+  lastRegression: { measurementId: string; link: string; windowLabel: string | null; trigger: string | null } | null
+  sla: { state: string; ageMinutes: number } | null
+  raw: Record<string, unknown>
 }
 
-interface RecommendationTasksData {
+const QueueActions = lazy(() => import('../components/CallHealthQueueActions'))
+const RecommendationEffectiveness = lazy(() => import('../components/RecommendationEffectiveness'))
+const RecommendationPanel = lazy(() => import('../components/RecommendationPanel'))
+const TasksTable = lazy(() => import('../components/CallHealthTasksTable'))
+
+export interface RecommendationTasksData {
   tasks: RecommendationTaskRow[]
   summary: { total: number; open: number; accepted: number; resolved: number; verified: number; dismissed: number }
   regressionSummary: RegressionSummary
   paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
-}
-
-function parseEffect(value: unknown): EffectMeasurement {
-  const root = isRecord(value) ? value : {}
-  const before = isRecord(root.before) ? root.before : {}
-  const after = isRecord(root.after) ? root.after : {}
-  const status: EffectStatus =
-    root.status === 'IMPROVED' || root.status === 'UNCHANGED' || root.status === 'WORSE' || root.status === 'INSUFFICIENT_DATA'
-      ? root.status
-      : 'INSUFFICIENT_DATA'
-  const stats = (source: Record<string, unknown>): EffectWindowStats => ({
-    calls: numOrZero(source.calls),
-    errors: numOrZero(source.errors),
-    errorRate: numOrZero(source.errorRate),
-    p95Ms: numOrZero(source.p95Ms),
-    latencySamples: numOrZero(source.latencySamples),
-  })
-  return {
-    status,
-    baselineAt: strOrNull(root.baselineAt),
-    windowMinutes: numOrZero(root.windowMinutes) || 60,
-    afterMinutes: numOrZero(root.afterMinutes) || 60,
-    before: stats(before),
-    after: stats(after),
-  }
 }
 
 function parseTaskTrend(value: unknown): TaskTrendRow | null {
@@ -377,26 +308,10 @@ function parseTaskTrend(value: unknown): TaskTrendRow | null {
         item.status === 'IMPROVED' || item.status === 'UNCHANGED' || item.status === 'WORSE' || item.status === 'INSUFFICIENT_DATA'
           ? item.status
           : 'INSUFFICIENT_DATA'
-      windows.push({
-        label: strOrNull(item.label) ?? '',
-        status,
-        calls: numOrZero(item.calls),
-        errors: numOrZero(item.errors),
-        patternErrors: numOrNullOr(item.patternErrors),
-        recurrence: item.recurrence === true,
-      })
+      windows.push({ label: strOrNull(item.label) ?? '', status })
     }
   }
-  return {
-    verdict,
-    verdictSentence: strOrNull(value.verdictSentence) ?? '',
-    windows,
-    regressionDetected: value.regressionDetected === true,
-    patternRecurrence: value.patternRecurrence === true,
-    errorReductionPct: numOrNullOr(value.errorReductionPct),
-    verificationEligible: value.verificationEligible === true,
-    verificationLink: strOrNull(value.verificationLink),
-  }
+  return { verdict, verdictSentence: strOrNull(value.verdictSentence) ?? '', windows }
 }
 
 function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
@@ -426,28 +341,28 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
         action: strOrNull(item.action) ?? '',
         reason: strOrNull(item.reason) ?? '',
         status,
-        createdAt: strOrNull(item.createdAt) ?? '',
-        updatedAt: strOrNull(item.updatedAt) ?? '',
         ageMinutes: numOrZero(item.ageMinutes),
         evidence: evidenceRec
           ? {
               commit: strOrNull(evidenceRec.commit),
               sha: strOrNull(evidenceRec.sha),
               description: strOrNull(evidenceRec.description),
-              recordedAt: strOrNull(evidenceRec.recordedAt),
             }
           : null,
         trend: parseTaskTrend(item.trend),
         regressed: item.regressed === true,
-        regressionCount: numOrZero(item.regressionCount),
         lastRegression: lastRegressionRec
           ? {
               measurementId: strOrNull(lastRegressionRec.measurementId) ?? '',
               link: strOrNull(lastRegressionRec.link) ?? '',
               windowLabel: strOrNull(lastRegressionRec.windowLabel),
-              detail: strOrNull(lastRegressionRec.detail) ?? '',
+              trigger: strOrNull(lastRegressionRec.trigger),
             }
           : null,
+        sla: isRecord(item.sla)
+          ? { state: strOrNull(item.sla.state) ?? 'ok', ageMinutes: numOrZero(item.sla.ageMinutes) }
+          : null,
+        raw: item,
       })
     }
   }
@@ -605,58 +520,6 @@ function parseToolObservability(raw: unknown): ToolObsData {
   }
 }
 
-function parseRecommendations(raw: unknown): RecommendationData {
-  const root = isRecord(raw) ? raw : {}
-  const windowRec = isRecord(root.window) ? root.window : {}
-  const pagingRec = isRecord(root.paging) ? root.paging : {}
-  const summaryRec = isRecord(root.summary) ? root.summary : {}
-  const recommendations: RecommendationRow[] = []
-  if (Array.isArray(root.recommendations)) {
-    for (const item of root.recommendations) {
-      if (!isRecord(item)) continue
-      const kind = strOrNull(item.kind)
-      const subject = strOrNull(item.subject)
-      if (!kind || !subject) continue
-      const severity = item.severity === 'high' || item.severity === 'medium' || item.severity === 'low' ? item.severity : 'low'
-      const numbersRec = isRecord(item.numbers) ? item.numbers : {}
-      const numbers: Record<string, number | string | null> = {}
-      for (const [key, value] of Object.entries(numbersRec)) {
-        if (typeof value === 'number' || typeof value === 'string' || value === null) numbers[key] = value
-      }
-      recommendations.push({
-        id: strOrNull(item.id) ?? `${kind}:${subject}`,
-        kind,
-        severity,
-        subjectType: strOrNull(item.subjectType) ?? 'tool',
-        subject,
-        group: strOrNull(item.group) ?? 'other',
-        reason: strOrNull(item.reason) ?? '',
-        numbers,
-        action: strOrNull(item.action) ?? '',
-        effect: parseEffect(item.effect),
-      })
-    }
-  }
-  return {
-    windowMinutes: numOrZero(windowRec.minutes) || 60,
-    paging: {
-      limit: numOrZero(pagingRec.limit) || 5,
-      offset: numOrZero(pagingRec.offset),
-      total: numOrZero(pagingRec.total),
-      returned: numOrZero(pagingRec.returned),
-      hasMore: pagingRec.hasMore === true,
-      nextOffset: numOrNullOr(pagingRec.nextOffset),
-    },
-    summary: {
-      total: numOrZero(summaryRec.total),
-      high: numOrZero(summaryRec.high),
-      medium: numOrZero(summaryRec.medium),
-      low: numOrZero(summaryRec.low),
-    },
-    recommendations,
-  }
-}
-
 function signedPct(value: number | null): string {
   if (value === null) return '—'
   const digits = value > 0 ? `+${formatNumber(value, { maximumFractionDigits: 1 })}%` : `${formatNumber(value, { maximumFractionDigits: 1 })}%`
@@ -684,68 +547,11 @@ const OBS_SORTS: Array<{ value: string; labelKey: CatalogKey }> = [
   { value: 'lastCallAt', labelKey: 'toolObs.sort.lastCallAt' },
 ]
 const OBS_LIMIT = 10
-const REC_LIMIT = 5
-
-const REC_KINDS: Array<{ value: string; labelKey: CatalogKey }> = [
-  { value: '', labelKey: 'learn.filter.all' },
-  { value: 'high_error_rate', labelKey: 'learn.kind.high_error_rate' },
-  { value: 'p95_regression', labelKey: 'learn.kind.p95_regression' },
-  { value: 'large_schema_low_usage', labelKey: 'learn.kind.large_schema_low_usage' },
-  { value: 'validation_error_group', labelKey: 'learn.kind.validation_error_group' },
-  { value: 'feedback_error_pattern', labelKey: 'learn.kind.feedback_error_pattern' },
-  { value: 'open_regressions', labelKey: 'learn.kind.open_regressions' },
-  { value: 'never_used', labelKey: 'learn.kind.never_used' },
-]
-
-const REC_KIND_LABEL: Record<string, CatalogKey> = {
-  high_error_rate: 'learn.kind.high_error_rate',
-  p95_regression: 'learn.kind.p95_regression',
-  large_schema_low_usage: 'learn.kind.large_schema_low_usage',
-  never_used: 'learn.kind.never_used',
-  validation_error_group: 'learn.kind.validation_error_group',
-  feedback_error_pattern: 'learn.kind.feedback_error_pattern',
-  open_regressions: 'learn.kind.open_regressions',
-}
-
-const REC_REASON_KEYS: Record<string, CatalogKey> = {
-  high_error_rate: 'learn.reason.high_error_rate',
-  p95_regression: 'learn.reason.p95_regression',
-  large_schema_low_usage: 'learn.reason.large_schema_low_usage',
-  never_used: 'learn.reason.never_used',
-  validation_error_group: 'learn.reason.validation_error_group',
-  feedback_error_pattern: 'learn.reason.feedback_error_pattern',
-  open_regressions: 'learn.reason.open_regressions',
-}
-
-const REC_ACTION_KEYS: Record<string, CatalogKey> = {
-  high_error_rate: 'learn.action.high_error_rate',
-  p95_regression: 'learn.action.p95_regression',
-  large_schema_low_usage: 'learn.action.large_schema_low_usage',
-  never_used: 'learn.action.never_used',
-  validation_error_group: 'learn.action.validation_error_group',
-  feedback_error_pattern: 'learn.action.feedback_error_pattern',
-  open_regressions: 'learn.action.open_regressions',
-}
-
 const QUALITY_LABEL: Record<FeedbackSourceRow['quality'], CatalogKey> = {
   good: 'learn.feedback.quality.good',
   fair: 'learn.feedback.quality.fair',
   poor: 'learn.feedback.quality.poor',
   limited: 'learn.feedback.quality.limited',
-}
-
-const EFFECT_LABEL: Record<EffectStatus, CatalogKey> = {
-  IMPROVED: 'learn.effect.improved',
-  UNCHANGED: 'learn.effect.unchanged',
-  WORSE: 'learn.effect.worse',
-  INSUFFICIENT_DATA: 'learn.effect.insufficient',
-}
-
-const EFFECT_BOX: Record<EffectStatus, string> = {
-  IMPROVED: 'border-ok/60 bg-ok/20 text-ok',
-  UNCHANGED: 'border-ph-faint bg-ph/10 text-ph',
-  WORSE: 'border-danger/70 bg-danger/20 text-danger',
-  INSUFFICIENT_DATA: 'border-line bg-raised text-muted-ink',
 }
 
 const TASK_STATUS_LABEL: Record<TaskStatus, CatalogKey> = {
@@ -836,13 +642,11 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const [obsError, setObsError] = useState<string | null>(null)
   const [obsNameInput, setObsNameInput] = useState('')
   const [obsFilters, setObsFilters] = useState({ name: '', group: '', sort: 'p95Ms', order: 'desc', offset: 0 })
-  const [recs, setRecs] = useState<RecommendationData | null>(null)
-  const [recsLoading, setRecsLoading] = useState(true)
-  const [recsError, setRecsError] = useState<string | null>(null)
-  const [recFilters, setRecFilters] = useState({ kind: '', offset: 0 })
+  const [recRefresh, setRecRefresh] = useState(0)
   const [tasks, setTasks] = useState<RecommendationTasksData | null>(null)
   const [tasksLoading, setTasksLoading] = useState(true)
   const [tasksError, setTasksError] = useState<string | null>(null)
+  const [tasksOffset, setTasksOffset] = useState(0)
 
   const previousRef = useRef<CallHealthTotals | null>(null)
   const inFlightRef = useRef(false)
@@ -869,29 +673,10 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     }
   }, [obsFilters])
 
-  const loadRecs = useCallback(async () => {
-    setRecsLoading(true)
-    try {
-      const params = new URLSearchParams({
-        windowMinutes: '60',
-        limit: String(REC_LIMIT),
-        offset: String(recFilters.offset),
-      })
-      if (recFilters.kind) params.set('kind', recFilters.kind)
-      const raw = await apiRequest<unknown>(`/api/observability/recommendations?${params.toString()}`)
-      setRecs(parseRecommendations(raw))
-      setRecsError(null)
-    } catch (err) {
-      setRecsError(err instanceof Error ? err.message : __t('learn.loadError'))
-    } finally {
-      setRecsLoading(false)
-    }
-  }, [recFilters])
-
   const loadTasks = useCallback(async () => {
     setTasksLoading(true)
     try {
-      const raw = await apiRequest<unknown>('/api/observability/tasks?limit=10')
+      const raw = await apiRequest<unknown>(`/api/observability/tasks?limit=10&offset=${tasksOffset}`)
       setTasks(parseRecommendationTasks(raw))
       setTasksError(null)
     } catch (err) {
@@ -899,15 +684,11 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     } finally {
       setTasksLoading(false)
     }
-  }, [])
+  }, [tasksOffset])
 
   useEffect(() => {
     void loadObs()
   }, [loadObs, refreshSignal])
-
-  useEffect(() => {
-    void loadRecs()
-  }, [loadRecs, refreshSignal])
 
   useEffect(() => {
     void loadTasks()
@@ -955,11 +736,11 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     const timer = window.setInterval(() => {
       void load()
       void loadObs()
-      void loadRecs()
       void loadTasks()
+      setRecRefresh((value) => value + 1)
     }, AUTO_REFRESH_MS)
     return () => window.clearInterval(timer)
-  }, [load, loadObs, loadRecs, loadTasks])
+  }, [load, loadObs, loadTasks])
 
   const circuitRows = useMemo<CircuitTableRow[]>(() => {
     if (!data) return []
@@ -1035,40 +816,6 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     [data, previousTotals],
   )
 
-  const recParams = (rec: RecommendationRow): Record<string, string> => {
-    const n = rec.numbers
-    return {
-      subject: rec.subject,
-      group: rec.group,
-      rate: formatNumber(numOrZero(n.errorRate) * 100, { maximumFractionDigits: 1 }),
-      errors: formatNumber(numOrZero(n.errors)),
-      validationErrors: formatNumber(numOrZero(n.validationErrors)),
-      calls: formatNumber(numOrZero(n.calls)),
-      minutes: formatNumber(numOrZero(n.windowMinutes)),
-      recent: formatNumber(numOrZero(n.recentP95Ms), { maximumFractionDigits: 1 }),
-      baseline: formatNumber(numOrZero(n.baselineP95Ms), { maximumFractionDigits: 1 }),
-      ratio: formatNumber(numOrZero(n.ratio), { maximumFractionDigits: 2 }),
-      samples: formatNumber(numOrZero(n.recentSamples)),
-      schema: formatNumber(numOrZero(n.schemaBytes)),
-      events: formatNumber(numOrZero(n.toolEvents)),
-      tools: formatNumber(numOrZero(n.toolsAffected)),
-      count: formatNumber(numOrZero(n.count)),
-      message: typeof n.message === 'string' ? n.message : '',
-      sources: typeof n.sourceNames === 'string' ? n.sourceNames : formatNumber(numOrZero(n.sources)),
-      open: formatNumber(numOrZero(n.open)),
-      windowLabel: typeof n.windowLabel === 'string' ? n.windowLabel : '',
-      windowStatus: typeof n.windowStatus === 'string' ? n.windowStatus : '',
-      taskId: typeof n.taskId === 'string' ? n.taskId : '',
-    }
-  }
-  const recReason = (rec: RecommendationRow): string => {
-    const key = REC_REASON_KEYS[rec.kind]
-    return key ? __t(key, recParams(rec)) : rec.reason
-  }
-  const recAction = (rec: RecommendationRow): string => {
-    const key = REC_ACTION_KEYS[rec.kind]
-    return key ? __t(key, recParams(rec)) : rec.action
-  }
   const feedbackSources = obs?.feedback.sources ?? []
 
   const banner = (
@@ -1096,12 +843,12 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
             onClick={() => {
               void load()
               void loadObs()
-              void loadRecs()
               void loadTasks()
+              setRecRefresh((value) => value + 1)
             }}
             className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-3 py-1.5 text-body text-ph hover:bg-ph/15"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading || obsLoading || recsLoading || tasksLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || obsLoading || tasksLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{__t('callHealth.refresh')}</span>
           </button>
         </div>
@@ -1269,7 +1016,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                     : '—'
                 return (
                   <tr key={row.tool} className="border-b border-line align-top">
-                    <td className="break-words px-2 py-1.5 font-mono text-ink">
+                    <td className="px-2 py-1.5 font-mono text-ink">
                       <span>{row.tool}</span>
                       {row.alerts.length > 0 && (
                         <span className="ml-1 inline-flex items-center gap-1 border border-danger/70 bg-danger/20 px-1 text-micro text-danger">
@@ -1315,7 +1062,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 onClick={() =>
                   setObsFilters((current) => ({ ...current, offset: Math.max(0, current.offset - OBS_LIMIT) }))
                 }
-                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+                className="border border-ph-faint px-2 py-1 text-micro text-ph disabled:opacity-40"
               >
                 {__t('toolObs.prev')}
               </button>
@@ -1325,7 +1072,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 onClick={() =>
                   setObsFilters((current) => ({ ...current, offset: obs.paging.nextOffset ?? current.offset }))
                 }
-                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+                className="border border-ph-faint px-2 py-1 text-micro text-ph disabled:opacity-40"
               >
                 {__t('toolObs.next')}
               </button>
@@ -1340,139 +1087,16 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
             {__t('learn.title')}
           </h3>
           <span className="font-mono text-micro text-muted-ink">
-            {recs ? __t('toolObs.window', { minutes: formatNumber(recs.windowMinutes) }) : __t('callHealth.loading')}
+            {__t('toolObs.window', { minutes: formatNumber(60) })}
           </span>
         </div>
-        <p className="text-body text-ink">{__t('learn.subtitle')}</p>
 
-        {recsError && (
-          <ListState kind="error" message={safeErrorMessage(recsError, __t('learn.loadError'))} onAction={() => void loadRecs()} />
-        )}
-
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-col gap-1 font-mono text-micro text-muted-ink">
-            <span>{__t('learn.filter.kind')}</span>
-            <select
-              value={recFilters.kind}
-              onChange={(event) => setRecFilters({ kind: event.target.value, offset: 0 })}
-              className="min-h-8 border border-ph-faint bg-bg px-2 py-1 font-mono text-micro text-ink"
-            >
-              {REC_KINDS.map((item) => (
-                <option key={item.value || 'all'} value={item.value}>
-                  {__t(item.labelKey)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {recs && (
-            <span className="pb-1 font-mono text-micro text-muted-ink">
-              {__t('learn.summary', {
-                total: formatNumber(recs.summary.total),
-                high: formatNumber(recs.summary.high),
-                medium: formatNumber(recs.summary.medium),
-                low: formatNumber(recs.summary.low),
-              })}
-            </span>
-          )}
-        </div>
-
-        <div className="overflow-x-auto border border-line">
-          <table className="w-full border-collapse text-left text-micro">
-            <thead>
-              <tr className="border-b border-line text-muted-ink">
-                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.severity')}</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.kind')}</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.subject')}</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.reason')}</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.effect')}</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.col.action')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recsLoading && !recs && (
-                <tr>
-                  <td colSpan={6} className="px-2 py-2 text-ink">{__t('learn.loading')}</td>
-                </tr>
-              )}
-              {recs && recs.recommendations.length === 0 && !recsLoading && (
-                <tr>
-                  <td colSpan={6} className="px-2 py-2 text-ink">{__t('learn.none')}</td>
-                </tr>
-              )}
-              {(recs?.recommendations ?? []).map((rec) => (
-                <tr key={rec.id} className="border-b border-line align-top">
-                  <td className="px-2 py-1.5">
-                    <span className={`inline-flex border border-current/40 px-1 font-mono text-micro uppercase ${ALERT_BOX[rec.severity]}`}>
-                      {__t(ALERT_LABEL[rec.severity])}
-                    </span>
-                  </td>
-                  <td className="px-2 py-1.5 text-ink">
-                    {REC_KIND_LABEL[rec.kind] ? __t(REC_KIND_LABEL[rec.kind]!) : rec.kind}
-                  </td>
-                  <td className="break-words px-2 py-1.5 font-mono text-ink">{rec.subject}</td>
-                  <td className="px-2 py-1.5 text-ink">{recReason(rec)}</td>
-                  <td className="px-2 py-1.5 align-top">
-                    <span
-                      className={`inline-flex border px-1 font-mono text-micro uppercase ${EFFECT_BOX[rec.effect.status]}`}
-                    >
-                      {__t(EFFECT_LABEL[rec.effect.status])}
-                    </span>
-                    <div className="mt-1 font-mono text-micro text-muted-ink">
-                      {__t('learn.effect.summary', {
-                        beforeErrors: formatNumber(rec.effect.before.errors),
-                        afterErrors: formatNumber(rec.effect.after.errors),
-                        beforeCalls: formatNumber(rec.effect.before.calls),
-                        afterCalls: formatNumber(rec.effect.after.calls),
-                        beforeP95: formatNumber(rec.effect.before.p95Ms, { maximumFractionDigits: 1 }),
-                        afterP95: formatNumber(rec.effect.after.p95Ms, { maximumFractionDigits: 1 }),
-                      })}
-                    </div>
-                    {rec.effect.baselineAt && (
-                      <div className="mt-0.5 font-mono text-micro text-muted-ink">
-                        {__t('learn.effect.baseline', { at: formatTimestamp(rec.effect.baselineAt) })}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-2 py-1.5 text-ink">{recAction(rec)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {recs && (
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-micro text-muted-ink">
-            <span>
-              {__t('toolObs.paging', {
-                from: formatNumber(recs.paging.total === 0 ? 0 : recs.paging.offset + 1),
-                to: formatNumber(recs.paging.offset + recs.paging.returned),
-                total: formatNumber(recs.paging.total),
-              })}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={recs.paging.offset <= 0}
-                onClick={() => setRecFilters((current) => ({ ...current, offset: Math.max(0, current.offset - REC_LIMIT) }))}
-                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
-              >
-                {__t('toolObs.prev')}
-              </button>
-              <button
-                type="button"
-                disabled={!recs.paging.hasMore}
-                onClick={() => setRecFilters((current) => ({ ...current, offset: recs.paging.nextOffset ?? current.offset }))}
-                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
-              >
-                {__t('toolObs.next')}
-              </button>
-            </div>
-          </div>
-        )}
+        <Suspense fallback={null}>
+          <RecommendationPanel refreshSignal={refreshSignal + recRefresh} />
+        </Suspense>
 
         <div className="space-y-2 border-t border-line pt-3">
           <h4 className="font-mono text-micro uppercase tracking-wide text-ph">{__t('learn.feedback.title')}</h4>
-          <p className="text-micro text-muted-ink">{__t('learn.feedback.subtitle')}</p>
           <div className="overflow-x-auto border border-line">
             <table className="w-full border-collapse text-left text-micro">
               <thead>
@@ -1500,7 +1124,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 )}
                 {feedbackSources.map((row) => (
                   <tr key={row.source} className="border-b border-line align-top">
-                    <td className="break-words px-2 py-1.5 font-mono text-ink">{row.source}</td>
+                    <td className="px-2 py-1.5 font-mono text-ink">{row.source}</td>
                     <td className="px-2 py-1.5 text-ink">{__t(QUALITY_LABEL[row.quality])}</td>
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.reports)}</td>
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.calls)}</td>
@@ -1524,21 +1148,31 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
 
         <div className="space-y-2 border-t border-line pt-3">
           <h4 className="font-mono text-micro uppercase tracking-wide text-ph">{__t('learn.tasks.title')}</h4>
-          <p className="text-micro text-muted-ink">{__t('learn.tasks.subtitle')}</p>
           <div className="flex flex-wrap items-center justify-between gap-2 border border-line bg-raised px-2 py-1.5 text-micro">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono uppercase text-ph">{__t('learn.regressions.title')}</span>
               <span className="font-mono text-ink">
                 {__t('learn.regressions.open', { count: formatNumber(tasks?.regressionSummary.open ?? 0) })}
               </span>
-              <span className="font-mono text-ink">
-                {__t('learn.regressions.fromVerified', { count: formatNumber(tasks?.regressionSummary.verified ?? 0) })}
-              </span>
             </div>
             <a href="/api/observability/tasks?status=open&regressed=1" className="font-mono text-ph underline">
               {__t('learn.regressions.link')}
             </a>
           </div>
+          <Suspense fallback={null}>
+            <RecommendationEffectiveness
+              taskPaging={tasks ? {
+                offset: tasks.paging.offset,
+                returned: tasks.paging.returned,
+                total: tasks.paging.total,
+                hasMore: tasks.paging.hasMore,
+                nextOffset: tasks.paging.nextOffset,
+                loading: tasksLoading,
+              } : null}
+              onTasksPrev={() => setTasksOffset((current) => Math.max(0, current - 10))}
+              onTasksNext={(next) => setTasksOffset((current) => next ?? current + 10)}
+            />
+          </Suspense>
           {tasksError && (
             <ListState
               kind="error"
@@ -1546,103 +1180,9 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
               onAction={() => void loadTasks()}
             />
           )}
-          <div className="overflow-x-auto border border-line">
-            <table className="w-full border-collapse text-left text-micro">
-              <thead>
-                <tr className="border-b border-line text-muted-ink">
-                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.status')}</th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.recommendation')}</th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.evidence')}</th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.trend')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.tasks.col.age')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tasksLoading && !tasks && (
-                  <tr>
-                    <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.tasks.loading')}</td>
-                  </tr>
-                )}
-                {tasks && tasks.tasks.length === 0 && !tasksLoading && (
-                  <tr>
-                    <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.tasks.empty')}</td>
-                  </tr>
-                )}
-                {(tasks?.tasks ?? []).map((task) => {
-                  const evidenceParts = task.evidence
-                    ? [
-                        task.evidence.commit ? `commit ${task.evidence.commit}` : null,
-                        task.evidence.sha ? `sha ${task.evidence.sha}` : null,
-                        task.evidence.description ? task.evidence.description : null,
-                      ].filter((part): part is string => Boolean(part))
-                    : []
-                  return (
-                    <tr key={task.id} className="border-b border-line align-top">
-                      <td className="px-2 py-1.5">
-                        <span className="inline-flex border border-line bg-raised px-1 font-mono text-micro uppercase text-ink">
-                          {__t(TASK_STATUS_LABEL[task.status])}
-                        </span>
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <div className="break-words font-mono text-ink">{task.subject}</div>
-                        <div className="text-micro text-muted-ink">
-                          {REC_KIND_LABEL[task.kind] ? __t(REC_KIND_LABEL[task.kind]!) : task.kind}
-                        </div>
-                        <div className="break-words text-micro text-muted-ink">{task.action}</div>
-                      </td>
-                      <td className="break-words px-2 py-1.5 text-ink">
-                        {evidenceParts.length > 0 ? evidenceParts.join(' · ') : __t('learn.tasks.noEvidence')}
-                      </td>
-                      <td className="px-2 py-1.5 align-top">
-                        {task.trend ? (
-                          <div className="space-y-1" title={__t('learn.trend.verdict')}>
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className={`inline-flex border px-1 font-mono text-micro uppercase ${EFFECT_BOX[task.trend.verdict]}`}>
-                                {__t(EFFECT_LABEL[task.trend.verdict])}
-                              </span>
-                              {task.regressed && (
-                                <span className="inline-flex border border-danger/70 bg-danger/20 px-1 font-mono text-micro uppercase text-danger">
-                                  {__t('learn.trend.regressed')}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                              {task.trend.windows.map((window) => (
-                                <span
-                                  key={window.label}
-                                  className={`inline-flex border px-1 font-mono text-micro ${EFFECT_BOX[window.status]}`}
-                                  title={`${window.label}: ${window.status} (${window.calls} calls, ${window.errors} errors)`}
-                                >
-                                  {window.label} {window.status === 'IMPROVED' ? '\u2191' : window.status === 'WORSE' ? '\u2193' : window.status === 'UNCHANGED' ? '=' : '\u00b7'}
-                                </span>
-                              ))}
-                            </div>
-                            {task.trend.verdictSentence && (
-                              <div className="break-words text-micro text-muted-ink">{task.trend.verdictSentence}</div>
-                            )}
-                            {task.lastRegression && (
-                              <a
-                                className="inline-block break-all font-mono text-micro text-ph underline"
-                                href={task.lastRegression.link}
-                              >
-                                {task.lastRegression.windowLabel ?? task.lastRegression.measurementId}
-                              </a>
-                            )}
-
-                          </div>
-                        ) : (
-                          <span className="text-micro text-muted-ink">{__t('learn.trend.noData')}</span>
-                        )}
-                      </td>
-                      <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
-                        {__t('learn.tasks.ageMinutes', { minutes: formatNumber(task.ageMinutes) })}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <Suspense fallback={null}>
+            <TasksTable tasks={tasks} loading={tasksLoading} onChanged={loadTasks} />
+          </Suspense>
         </div>
       </section>
 
@@ -1687,7 +1227,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 const meta = row.state ? STATE_META[row.state] : null
                 return (
                   <tr key={row.dependency} className="border-b border-line align-top">
-                    <td className="break-words px-2 py-1.5 font-mono text-ink">{row.dependency}</td>
+                    <td className="px-2 py-1.5 font-mono text-ink">{row.dependency}</td>
                     <td className="px-2 py-1.5">
                       {meta && row.state ? (
                         <span

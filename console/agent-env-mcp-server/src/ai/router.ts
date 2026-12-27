@@ -408,6 +408,7 @@ async function runOpenAiCompatibleTurn(input: {
       headers: buildOpenAiHeaders(input.provider, input.apiKey),
       body: JSON.stringify(payload),
       signal: combinedSignal,
+      redirect: 'error',
     })
 
   let res = await doRequest(body)
@@ -532,6 +533,7 @@ async function runAnthropicTurn(input: {
       ...(anthropicTools.length > 0 ? { tools: anthropicTools } : {}),
     }),
     signal: combinedSignal,
+    redirect: 'error',
   })
 
   const rawText = await res.text()
@@ -682,6 +684,7 @@ async function discoverModels(
     method: 'GET',
     headers: buildOpenAiHeaders(provider, apiKey),
     signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error',
   })
   if (!res.ok) {
     const raw = await res.text().catch(() => '')

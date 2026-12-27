@@ -1,0 +1,13 @@
+{
+  "slaQueue.metrics": "{delivered} entregados, {retries} reintentos, {dead} en dead-letter, {expired} caducados",
+  "slaQueue.aging": "El dead-letter más antiguo tiene {minutes} min (límite {days} días)",
+  "slaQueue.requeueAll": "Reencolar todos ({count})",
+  "slaQueue.requeueConfirm": "Confirmar reencolado ({count})",
+  "slaQueue.requeueCancel": "Cancelar",
+  "slaQueue.requeued": "Reencolados {requeued} de {requested} (omitidos: {skipped})",
+  "slaQueue.requeueError": "No se pudieron reencolar los dead-letter.",
+  "slaQueue.historyTitle": "Historial de la cola",
+  "slaQueue.historyRow": "{at} · {action} · tarea {job}",
+  "osiris.stalledTitle": "Sin verificación: {stalled} (umbral {threshold} min)",
+  "osiris.stalledRow": "{id}: {subject} ({status}), {age} minutos"
+}

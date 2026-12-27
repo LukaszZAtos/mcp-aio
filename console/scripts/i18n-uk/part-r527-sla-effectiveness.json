@@ -1,0 +1,16 @@
+{
+  "learn.tasks.assignTeam": "Команда",
+  "learn.tasks.assignOnCall": "Чергування (on-call)",
+  "learn.tasks.owner": "Відповідальний: {assignee} · команда: {team} · on-call: {onCall}",
+  "learn.effectiveness.title": "Ефективність рекомендацій у часі",
+  "learn.effectiveness.subtitle": "Щоденні результати реальних завдань рекомендацій.",
+  "learn.effectiveness.loadError": "Не вдалося завантажити ефективність рекомендацій.",
+  "learn.effectiveness.empty": "Немає завдань рекомендацій у цьому вікні.",
+  "learn.effectiveness.totals": "{recommendations} рекомендацій · {verified} перевірено · {effective} ефективних ({effectiveRate}%) · {regressed} регресій",
+  "learn.effectiveness.mean": "Середнє вирішення {resolve} хв · перевірка {verify} хв",
+  "learn.effectiveness.col.day": "День",
+  "learn.effectiveness.col.recs": "Рек.",
+  "learn.effectiveness.col.verified": "Перевірено",
+  "learn.effectiveness.col.effective": "Ефективність",
+  "learn.effectiveness.col.regressed": "Регресії"
+}

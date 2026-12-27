@@ -2838,18 +2838,18 @@ async function main(): Promise<void> {
   const tokenCostData = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
   assert.equal(tokenCostData.script, 'console/scripts/profile-token-cost.mts')
   assert.equal(tokenCostData.tokenEstimate, 'ceil(jsonChars / 4)')
-  assert.equal(tokenCostData.generatedAt, '2026-12-23T21:13:50.427Z')
+  assert.equal(tokenCostData.generatedAt, '2026-12-27T13:50:24.068Z')
   assert.equal(tokenCostData.profiles.length, 7)
   assert.deepEqual(
     tokenCostData.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
     [
       ['gateway', 5, 2270],
-      ['minimal', 22, 11241],
-      ['coding', 40, 18598],
-      ['orchestrator', 62, 34179],
-      ['research', 181, 78535],
-      ['ops', 229, 99029],
-      ['full', 397, 174922],
+      ['minimal', 22, 11459],
+      ['coding', 40, 19299],
+      ['orchestrator', 62, 35187],
+      ['research', 181, 82548],
+      ['ops', 229, 104403],
+      ['full', 397, 183487],
     ],
     'profile token cost artifact has all seven profiles in order',
   )
@@ -2913,19 +2913,19 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, contextCopies.en.title, `${code} contextCost title is translated`)
     const contextText = [
       JSON.stringify(copy),
-      copy.sub('5 tools', '2,270', '397 tools', '174,922'),
+      copy.sub('5 tools', '2,270', '397 tools', '183,487'),
       copy.chartNote('ceil(jsonChars / 4)'),
       copy.rowTools('5'),
       copy.compareNote('Corsair · 2026-12-18'),
-      copy.gatewayBody('98.7%', '174,922'),
+      copy.gatewayBody('98.8%', '183,487'),
       copy.githubBody('8.6'),
       copy.methodLine1(7),
       copy.methodLine2('ceil(jsonChars / 4)'),
-      copy.generated('2026-12-23'),
+      copy.generated('2026-12-27'),
     ].join(' ')
     for (const term of [
-      '2,270', '174,922', 'ceil(jsonChars / 4)', 'GitHub MCP', '46', 'tool_search', 'Corsair',
-      '2026-12-18', '2026-12-23', '98.7%', '8.6',
+      '2,270', '183,487', 'ceil(jsonChars / 4)', 'GitHub MCP', '46', 'tool_search', 'Corsair',
+      '2026-12-18', '2026-12-27', '98.8%', '8.6',
     ]) {
       assert.ok(contextText.includes(term), `${code} contextCost copy keeps ${term}`)
     }
@@ -2988,17 +2988,17 @@ async function main(): Promise<void> {
     assert.ok(chart, `${lang}: context-cost chart has an accessible label`)
     const chartLabel = chart?.getAttribute('aria-label') ?? ''
     const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
-    const savingPct = `${fmt((1 - 2270 / 174922) * 100, 1)}%`
+    const savingPct = `${fmt((1 - 2270 / 183487) * 100, 1)}%`
     const timesSmaller = fmt(19426 / 2270, 1)
-    for (const term of [fmt(2270), fmt(174922), fmt(19426), fmt(397), fmt(46)]) {
+    for (const term of [fmt(2270), fmt(183487), fmt(19426), fmt(397), fmt(46)]) {
       assert.ok(chartLabel.includes(term), `${lang}: context-cost chart label includes ${term}`)
     }
     const contextRendered = container.textContent ?? ''
     for (const term of [
-      fmt(5), fmt(2270), fmt(397), fmt(174922), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
+      fmt(5), fmt(2270), fmt(397), fmt(183487), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
       'console/docs/profile-token-cost.md', 'console/docs/proof/r447-profile-token-cost.md',
       'console/scripts/profile-token-cost.mts', 'console/docs/research/round20-2026-12.md',
-      'Corsair · 2026-12-18', '2026-12-23',
+      'Corsair · 2026-12-18', '2026-12-27',
     ]) {
       assert.ok(contextRendered.includes(term), `${lang}: rendered context-cost section mentions ${term}`)
     }
@@ -3011,11 +3011,11 @@ async function main(): Promise<void> {
     assert.ok(contextRendered.includes(copy.docsLink), `${lang}: rendered context-cost docs link is localized`)
     assert.ok(contextRendered.includes(copy.compareNote('Corsair · 2026-12-18')), `${lang}: rendered GitHub MCP note matches copy`)
     assert.ok(contextRendered.includes(copy.compareCaveat), `${lang}: rendered comparison caveat matches copy`)
-    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(174922))), `${lang}: rendered gateway body matches copy`)
+    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(183487))), `${lang}: rendered gateway body matches copy`)
     assert.ok(contextRendered.includes(copy.githubBody(timesSmaller)), `${lang}: rendered GitHub MCP body matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine1(7)), `${lang}: rendered context-cost method line 1 matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine2('ceil(jsonChars / 4)')), `${lang}: rendered context-cost method line 2 matches copy`)
-    assert.ok(contextRendered.includes(copy.generated('2026-12-23')), `${lang}: rendered measurement date matches copy`)
+    assert.ok(contextRendered.includes(copy.generated('2026-12-27')), `${lang}: rendered measurement date matches copy`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(contextRendered), false, `${lang}: rendered context-cost section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
     container.remove()
@@ -3952,16 +3952,16 @@ async function main(): Promise<void> {
   const profileCost = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
   const expectedProfileCosts = [
     ['gateway', 5, 2270],
-    ['minimal', 22, 11241],
-    ['coding', 40, 18598],
-    ['orchestrator', 62, 34179],
-    ['research', 181, 78535],
-    ['ops', 229, 99029],
-    ['full', 397, 174922],
+    ['minimal', 22, 11459],
+    ['coding', 40, 19299],
+    ['orchestrator', 62, 35187],
+    ['research', 181, 82548],
+    ['ops', 229, 104403],
+    ['full', 397, 183487],
   ]
   assert.equal(profileCost.profiles.length, 7, 'R465 generated profile report has seven profiles')
   assert.equal(profileCost.tokenEstimate, 'ceil(jsonChars / 4)', 'R465 generated report states the token estimate rule')
-  assert.equal(profileCost.generatedAt, '2026-12-23T21:13:50.427Z', 'R465 generated report has the recorded generation time')
+  assert.equal(profileCost.generatedAt, '2026-12-27T13:50:24.068Z', 'R465 generated report has the recorded generation time')
   assert.deepEqual(
     profileCost.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
     expectedProfileCosts,
@@ -4035,8 +4035,8 @@ async function main(): Promise<void> {
     const copy = profileGuideCopies[code]
     assert.ok(copy, `${code} lazy copy has profileGuide`)
     assert.deepEqual(featureShape(copy), profileGuideShape, `${code} profileGuide copy has the same shape as EN`)
-    assert.ok(copy.head.sub('2026-12-23', '2,270', '174,922').includes('2,270'), `${code} profileGuide sub includes gateway cost`)
-    assert.ok(copy.head.sub('2026-12-23', '2,270', '174,922').includes('174,922'), `${code} profileGuide sub includes full cost`)
+    assert.ok(copy.head.sub('2026-12-23', '2,270', '183,487').includes('2,270'), `${code} profileGuide sub includes gateway cost`)
+    assert.ok(copy.head.sub('2026-12-23', '2,270', '183,487').includes('183,487'), `${code} profileGuide sub includes full cost`)
     assert.ok(copy.worthLine.includes('research') && copy.worthLine.includes('ops') && copy.worthLine.includes('full'), `${code} profileGuide worth line names research, ops and full`)
     assert.ok(copy.tradeoffLine.includes('tool_search') && copy.tradeoffLine.includes('tool_describe') && copy.tradeoffLine.includes('tool_dispatch'), `${code} profileGuide trade-off names the gateway tools`)
     assert.ok(copy.tradeoffLine.includes('gateway'), `${code} profileGuide trade-off names gateway`)
@@ -4050,13 +4050,13 @@ async function main(): Promise<void> {
   }
   const pgEn = profileGuideCopies.en
   assert.ok(pgEn.head.title.includes('Which profile should I use'), 'R465 EN title answers which profile to use')
-  assert.ok(pgEn.head.sub('2026-12-23', '2,270', '174,922').includes('gateway') && pgEn.head.sub('2026-12-23', '2,270', '174,922').includes('coding or orchestrator'), 'R465 EN sub names gateway and coding/orchestrator starting points')
+  assert.ok(pgEn.head.sub('2026-12-23', '2,270', '183,487').includes('gateway') && pgEn.head.sub('2026-12-23', '2,270', '183,487').includes('coding or orchestrator'), 'R465 EN sub names gateway and coding/orchestrator starting points')
   assert.ok(pgEn.startGateway.includes('always-on') && pgEn.startCode.includes('Code work'), 'R465 EN start badges name always-on and code work')
   assert.ok(pgEn.worthLine.includes('worth the cost'), 'R465 EN worth line states when to go bigger')
   assert.ok(pgEn.tradeoffLine.includes('every turn'), 'R465 EN trade-off states the per-turn context cost')
   assert.ok(pgEn.tradeoffLine.includes('same permitted tools'), 'R465 EN trade-off states the same permitted tools remain reachable')
   assert.ok(pgEn.tradeoffLine.includes('extra round trips'), 'R465 EN trade-off states the extra round-trip cost')
-  assert.ok(pgEn.savingLine('172,652', '77', '2,270', '174,922').includes('172,652'), 'R465 EN saving line includes the real token difference')
+  assert.ok(pgEn.savingLine('181,217', '81', '2,270', '183,487').includes('181,217'), 'R465 EN saving line includes the real token difference')
   assert.ok(pgEn.chartNote('ceil(jsonChars / 4)').includes('ceil(jsonChars / 4)'), 'R465 EN chart note states the token rule')
   const lazyPlSource465 = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
   const plProfileGuideBlock = lazyPlSource465.slice(lazyPlSource465.indexOf('  profileGuide: {'), lazyPlSource465.indexOf('  pricing: {', lazyPlSource465.indexOf('  profileGuide: {')))
@@ -4116,11 +4116,11 @@ async function main(): Promise<void> {
     const worth = container.querySelector('[data-profile-guide-worth]')?.textContent ?? ''
     assert.ok(worth.includes('research') && worth.includes('ops') && worth.includes('full'), `${lang}: worth line names research, ops and full`)
     const savingText = digits(container.querySelector('[data-profile-guide-saving]')?.textContent)
-    assert.ok(savingText.includes('172652') && savingText.includes('77'), `${lang}: saving line shows the real difference and ratio`)
+    assert.ok(savingText.includes('181217') && savingText.includes('81'), `${lang}: saving line shows the real difference and ratio`)
     const chartSvg = container.querySelector('[data-profile-guide-chart] svg')
     assert.ok(chartSvg, `${lang}: saving chart uses the shared Bars SVG`)
     const chartDesc = digits(chartSvg?.querySelector('desc')?.textContent)
-    assert.ok(chartDesc.includes('2270') && chartDesc.includes('174922'), `${lang}: chart desc carries gateway and full token values`)
+    assert.ok(chartDesc.includes('2270') && chartDesc.includes('183487'), `${lang}: chart desc carries gateway and full token values`)
     const tradeoff = container.querySelector('[data-profile-guide-tradeoff]')?.textContent ?? ''
     assert.ok(tradeoff.includes('tool_search') && tradeoff.includes('tool_describe') && tradeoff.includes('tool_dispatch'), `${lang}: trade-off names the gateway reach tools`)
     const sourceLinks = Array.from(container.querySelectorAll('[data-profile-guide-source] a')).map((el) => el.getAttribute('href') ?? '')
@@ -4421,6 +4421,119 @@ async function main(): Promise<void> {
       rootEl.unmount()
     })
     container.remove()
+  }
+
+
+  // R526: Hermes install guide in six languages with own text and own screenshot,
+  // three real-data charts and the R526 feature point in every locale.
+  const r526Data = await readFile(join(root, 'src', 'round526-data.ts'), 'utf8')
+  assert.ok(r526Data.includes('166.1') && r526Data.includes('200.5') && r526Data.includes('66.7'), 'R526 charts read the real latency and recommendation effect numbers')
+  const r364 = await readFile(join(root, 'console', 'docs', 'proof', 'r364-round34-kpi.md'), 'utf8')
+  assert.ok(r364.includes('166.1') && r364.includes('200.5'), 'R526 latency rows match the R364 proof')
+  const r526ChartSource = await readFile(join(root, 'src', 'components', 'charts', 'Round526Charts.tsx'), 'utf8')
+  for (const token of ['GROUP_COUNTS', 'ROUND526_LATENCY', 'ROUND526_EFFECT', 'useDraw', '--color-brand', '--color-amber', '--color-proof', '--color-warn', 'data-r526-chart="groups"', 'data-r526-chart="latency"', 'data-r526-chart="effect"']) {
+    assert.ok(r526ChartSource.includes(token), `R526 chart source includes ${token}`)
+  }
+  assert.ok(r526ChartSource.includes("transform: drawn ? 'scaleX(1)' : 'scaleX(0)'"), 'R526 chart animation uses the draw gate (reduced motion stays still)')
+  const r526SpeedSource = await readFile(join(root, 'src', 'sections', 'Speed.tsx'), 'utf8')
+  assert.ok(r526SpeedSource.includes('Round526Charts'), 'Speed section renders the R526 charts in its lazy chunk')
+  const r526InstallSource = await readFile(join(root, 'src', 'sections', 'Install.tsx'), 'utf8')
+  for (const token of ['hermes', 'data-hermes-install', 'data-hermes-lang={lang}', 'data-hermes-shot={overview?.file}', 'data-hermes-step', 'key={`hermes-${lang}`}', 'CONSOLE_SHOTS', 'SHOT_LANGS.indexOf(lang)']) {
+    assert.ok(r526InstallSource.includes(token), `Hermes install section includes ${token}`)
+  }
+  const seenSteps = new Set<string>()
+  const seenShots = new Set<string>()
+  for (const code of LANGS) {
+    const copy = featureCopies[code] as Record<string, any>
+    const point = (copy.security.hardening as string[]).find((item) => item.startsWith('R526 '))
+    assert.ok(point, `${code}: R526 point exists in the hardening list`)
+    assert.equal((copy.security.hardening as string[]).filter((item) => item.startsWith('R526 ')).length, 1, `${code}: one R526 point`)
+    const hermes = copy.install.chooser.hosts.hermes
+    assert.ok(hermes.steps.length === 3 && hermes.steps.every((step: string) => step.length > 20), `${code}: Hermes has three localized steps`)
+    seenSteps.add(hermes.steps.join('|'))
+    const speedCopy = copy.speed
+    for (const key of ['round526Title', 'round526Groups', 'round526Latency', 'round526Effect', 'round526Note']) {
+      assert.ok(typeof speedCopy[key] === 'string' && speedCopy[key].length > 5, `${code}: speed copy has ${key}`)
+    }
+    const langIndex = ['en', 'pl', 'de', 'es', 'fr', 'uk'].indexOf(code)
+    const shot = `console-overview-${code}.png`
+    assert.ok(shot.endsWith(`-${['en', 'pl', 'de', 'es', 'fr', 'uk'][langIndex]}.png`), `${code}: Hermes screenshot is language specific`)
+    seenShots.add(shot)
+    await access(join(root, 'public', 'images', 'hero', shot))
+  }
+  assert.equal(seenSteps.size, 6, 'each language has its own Hermes step text')
+  assert.equal(seenShots.size, 6, 'each language has its own Hermes screenshot')
+  assert.ok((await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')).includes('R526 domyka'), 'Polish R526 text is present')
+
+  const { Install: Round526Install } = await import('../../src/sections/Install.tsx')
+  const { Speed: Round526Speed } = await import('../../src/sections/Speed.tsx')
+  for (const lang of LANGS) {
+    const installContainer = win.document.createElement('div')
+    win.document.body.appendChild(installContainer)
+    const installRoot = createRoot(installContainer)
+    await act(async () => {
+      installRoot.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Round526Install),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 60 && installContainer.querySelectorAll('[data-hermes-step]').length !== 3; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const hermesBox = installContainer.querySelector('[data-hermes-install]')
+    assert.ok(hermesBox, `${lang}: Hermes install block renders`)
+    assert.equal(hermesBox!.getAttribute('data-hermes-lang'), lang, `${lang}: Hermes block is marked with the active language`)
+    assert.equal(hermesBox!.getAttribute('data-hermes-shot'), `console-overview-${lang}.png`, `${lang}: Hermes block uses its own language screenshot`)
+    const hermesSteps = Array.from(hermesBox!.querySelectorAll('[data-hermes-step]')).map((el) => el.textContent ?? '')
+    assert.equal(hermesSteps.length, 3, `${lang}: Hermes block renders three steps`)
+    assert.ok(hermesSteps[0]!.includes((featureCopies[lang] as any).install.chooser.hosts.hermes.steps[0]), `${lang}: Hermes step text is localized`)
+    assert.ok(hermesSteps[0]!.includes('hermes mcp add') || hermesSteps[0]!.toLowerCase().includes('hermes mcp add'), `${lang}: Hermes step names the command`)
+    const hermesImages = Array.from(hermesBox!.querySelectorAll('[data-hermes-screenshot] img'))
+    assert.equal(hermesImages.length, 1, `${lang}: Hermes block renders one screenshot`)
+    const img = hermesImages[0]!
+    assert.ok((img.getAttribute('src') ?? '').includes(`console-overview-${lang}-`), `${lang}: Hermes image file belongs to the active language`)
+    assert.ok((img.getAttribute('srcset') ?? '').split(',').every((part) => part.includes(`console-overview-${lang}-`)), `${lang}: every Hermes image srcset entry belongs to the active language`)
+    for (const other of LANGS) {
+      if (other !== lang) assert.equal((img.getAttribute('src') ?? '').includes(`console-overview-${other}-`), false, `${lang}: Hermes image does not use ${other}`)
+    }
+    await act(async () => {
+      installRoot.unmount()
+    })
+    installContainer.remove()
+
+    const speedContainer = win.document.createElement('div')
+    win.document.body.appendChild(speedContainer)
+    const speedRoot = createRoot(speedContainer)
+    await act(async () => {
+      speedRoot.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Round526Speed),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 60 && speedContainer.querySelectorAll('[data-r526-chart]').length !== 3; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const charts = speedContainer.querySelectorAll('[data-r526-chart]')
+    assert.equal(charts.length, 3, `${lang}: three R526 charts render`)
+    assert.ok(speedContainer.querySelector('[data-r526-chart="groups"]')?.querySelectorAll('[data-r526-group]').length === 10, `${lang}: tool group chart has ten groups`)
+    assert.equal(speedContainer.querySelector('[data-r526-chart="latency"]')?.querySelectorAll('[data-r526-latency]').length, 3, `${lang}: latency chart has three concurrency rows`)
+    assert.equal(speedContainer.querySelector('[data-r526-chart="effect"]')?.querySelectorAll('[data-r526-effect]').length, 2, `${lang}: effect chart has baseline and 4x bars`)
+    const sourceNote = speedContainer.querySelector('[data-r526-source]')?.textContent ?? ''
+    assert.ok(sourceNote.includes((featureCopies[lang] as any).speed.round526Note), `${lang}: chart source note is localized`)
+    await act(async () => {
+      speedRoot.unmount()
+    })
+    speedContainer.remove()
   }
 
   console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks, R464 code-intelligence examples from the real symbol_trace and code_impact run with six-language copy, limits, read-only profiles and shortened output checks, R465 profile picker from the generated profile-token-cost report with seven rows, start badges, trade-off, gateway vs full chart and six-language copy checks, R477 memory and search section from generated memory/RAG data with six memory tools, profile isolation, CSS demo, reduced motion, drift and six-language render checks')

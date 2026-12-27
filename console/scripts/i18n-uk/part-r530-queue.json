@@ -1,0 +1,11 @@
+{
+  "slaQueue.title": "Черга доставки SLA",
+  "slaQueue.summary": "{queued} у черзі, {due} готових, {dead} у dead-letter",
+  "slaQueue.queuedRow": "{id}: {event} → {route} ({type}), спроби {attempts}/{max}, наступна {next}",
+  "slaQueue.deadRow": "{id}: {event} → {route} ({type}), спроби {attempts}/{max}, помилка: {error}",
+  "slaQueue.retry": "Повторити",
+  "slaQueue.retried": "Повторено: {outcome}",
+  "slaQueue.retryError": "Не вдалося повторити доставку.",
+  "slaQueue.loadError": "Не вдалося завантажити чергу доставки SLA.",
+  "osiris.loopSummary": "{total} завдань, {resolved} вирішено, {verified} перевірено, {effective} ефективно ({rate}%)"
+}

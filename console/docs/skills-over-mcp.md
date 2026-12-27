@@ -15,6 +15,7 @@ all instructions in `tools/list`.
 | Repository skill supporting file `.agents/skills/mcp-aio/references/protocol-quick-reference.md` | always, from the repository source | `skill://mcp-aio/mcp-aio/references/protocol-quick-reference.md` |
 | Repository playbooks in `agent-env-mcp-server/src/lib/playbooks.ts` (6: `first-run`, `fix-test`, `research-rag`, `deploy`, `triage-pr-issue`, `security-owasp`) | always, from the repository source | `skill://mcp-aio/playbook-<id>/SKILL.md` |
 | Local skill store skills with R10 gate status `promoted` | only `promoted` | `skill://mcp-aio/<slug>/SKILL.md` |
+| Skills downloaded automatically by R527 skill sync (latest version reason `Auto-downloaded by skill sync from …`) | new or changed catalog entries, unless locally edited | `skill://mcp-aio/<slug>/SKILL.md` |
 
 Never published: `candidate`, `demoted` and `rejected` skills, pending
 candidates, raw files from `AGENT_ENV_HOME` outside the skill store folder,
@@ -65,8 +66,17 @@ frontmatter (`name` = URI slug, 1–64 lowercase letters/digits/hyphens, and
 `description` from the store record) plus the stored instructions verbatim.
 Extra files from `record.files` are served verbatim with their relative paths
 under the skill root. Paths are validated (`..`, absolute paths, backslashes
-and symlinks are rejected) and only regular files up to 512 KiB, 200 files and
-2 MiB per skill are allowed; a skill that breaks a rule is skipped as a whole.
+and symlinks are rejected). SEP-2640 limits are enforced (`SKILL_LIMITS`): at
+most 512 resources per skill including `SKILL.md` and at most 16 MiB total
+(`16,777,216` bytes), with no 512 KiB per-file cap; a skill that breaks a rule
+is skipped as a whole. The skill store walks up to 2048 entries so a 512-file
+manifest is never truncated. R527 automatic skill sync downloads new or
+changed catalog entries into the skill store and marks the version with
+`Auto-downloaded by skill sync from <source>`; those skills are published
+while their latest version carries that marker. A local edit changes the
+version reason, stops automatic publication and is never overwritten by the
+next sync. Skills imported manually from a source still need gate promotion;
+any skill whose content matches a secret pattern stays excluded.
 
 ## Secret scan
 
@@ -101,7 +111,11 @@ before connection and live `server/discover` agree.
 `skills/list` returns `resultType: "complete"`, `skills`, and on the modern
 2026-07-28 era `ttlMs: 60000` and `cacheScope: "private"` (the list includes
 local promoted skills, so it is not shared between callers). Pagination uses
-opaque `nextCursor` / `params.cursor`, 50 entries per page.
+opaque `nextCursor` / `params.cursor`, 50 skills per page. Each skill entry is
+atomic: its `resources` manifest (every file with `sha256:` digest and byte
+size computed from the served bytes) is complete and is never split across
+pages; a large manifest still fits one entry and `skills/get` returns the same
+entry shape directly.
 
 Each entry has the SEP-2640 shape:
 
@@ -195,7 +209,13 @@ candidate/demoted/rejected/secret skills, manifest digests and sizes against
 `SKILL_DIGEST_MISMATCH` path after a file change, and `resources/directory/read`
 for the namespace root, skill roots, subdirectories, repository supporting
 file, 50-child pagination and invalid file/unknown/trailing-slash/cursor
-URIs. The official conformance 0.2.0 scenario
+URIs. R545 adds checks for a skill over 512 files, a skill over 16 MiB, a
+complete 52-file manifest in one atomic entry, a changed file answering
+`SKILL_DIGEST_MISMATCH`, and R527 auto-download publication with local-edit
+protection. R527 auto-download skips baseline entries of built-in sources so a
+fresh home does not download the whole built-in catalog at boot; newly added or
+changed entries of built-in sources and baseline entries of user sources still
+download into the skill store. The official conformance 0.2.0 scenario
 `sep-2640-skills-directory` passes 7/7 checks against the real server
 (`console/docs/proof/r476-skills-directory.md`).
 

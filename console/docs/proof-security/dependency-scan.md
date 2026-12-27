@@ -100,7 +100,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | plain-http-url | `agent-env-mcp-server/src/config.ts (matches: 1, ef41b68bbff3e3ea)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/container-doctor.ts (matches: 1, e94b36ba711c9235)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts (matches: 1, df9276067b4cdcf2)` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts (matches: 3, 26e0957c79a04245)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts (matches: 4, df4c50b031a57d17)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts (matches: 1, 408660447cc807cb)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts (matches: 4, e9e4de13f9d0a988)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts (matches: 4, b5f8bb113c40f69a)` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -153,7 +153,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | plain-http-url | `scripts/ui-density.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts (matches: 1, f2f779c200651ea1)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `server.ts (matches: 1, 0e99e68132f436ac)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `server.ts (matches: 24, d0ae1bb63444c722)` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts (matches: 4, ebb3adce049f8f12)` | node:vm context is used for the JavaScript sandbox. |
 | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts (matches: 2, 18b60b9bd5a1ac05)` | node:vm context is used for the JavaScript sandbox. |
 
@@ -182,7 +182,7 @@ written reason, and any unexempted finding fails `security:scan`.
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `c167b114095b233a208b7ce8f33ca6931da9b454e2370d3fcde42bb5f2ef3b4d`
+- Tool descriptions digest: `626557922df730aa7fdeb31c5a1bbdaf6edecfa9e14b01c8b18da3171f5e9a84`
 - Skill texts digest: `295c4cfec308f936be4eaa5840d16e24f550117008e8bdc1d3ea9f1130ebdaa2`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface

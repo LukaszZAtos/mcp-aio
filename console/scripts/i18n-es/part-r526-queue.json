@@ -1,0 +1,8 @@
+{
+  "learn.tasks.report": "Informe de investigación",
+  "learn.tasks.assign": "Asignar",
+  "learn.tasks.ack": "Confirmar",
+  "learn.tasks.snooze": "Posponer 30 min",
+  "learn.tasks.queueError": "No se pudo actualizar la cola.",
+  "learn.tasks.sla": "SLA {state} · {age} minutos"
+}

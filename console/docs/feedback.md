@@ -293,3 +293,12 @@ quarantine (dialog with Escape and focus return) / restore-as-new actions with
 POST body checks, entry refresh, success notice and `aria-live` announcement,
 readable 403/400/404/500 action errors, filtered-empty state with status
 counts and absence of secrets/envelope fields in the DOM.
+
+
+## R529 osiris cost on feedback calls
+
+Each call in a feedback report may carry an optional `costUsd` number from 0 to
+1000 (finite); the value is stored with the report and used by the osiris
+feedback read model instead of the token-rate estimate. `GET
+/api/observability/osiris` uses this data for cost hotspots and MCP
+development recommendations; see `tool-recommendations.md`.

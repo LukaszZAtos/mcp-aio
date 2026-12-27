@@ -230,22 +230,29 @@ Signing follows Standard Webhooks:
 Delivery, retry and SSRF:
 
 - One queue per subscription, sequential delivery. The cursor advances after a
-  successful 2xx or after the final failed attempt; retries use exponential
-  backoff from `AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS` (default 500 ms, capped at
-  10 s) up to `AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS` (default 5). Timeouts use
-  `AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS` (default 5 s).
+  successful 2xx or after the final failed attempt. R545 uses the SEP-3415
+  retry queue: 5 s, 30 s, 2 min and 5 min after the first try
+  (`WEBHOOK_RETRY_DELAYS_MS`, 5 attempts total, `AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS`),
+  and every retry regenerates `webhook-timestamp` and `webhook-signature`.
+  Tests may shorten the queue with `AGENT_ENV_EVENTS_WEBHOOK_RETRY_DELAYS_MS`
+  (comma-separated ms) or the legacy `AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS`
+  test override. Timeouts use `AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS` (default 5 s).
 - Body size is capped at `AGENT_ENV_EVENTS_WEBHOOK_MAX_BODY_BYTES` (16 KiB) and
   the response body at `AGENT_ENV_EVENTS_WEBHOOK_MAX_RESPONSE_BYTES` (64 KiB).
 - Only `https://` URLs are accepted; plain `http://` is refused unless the
-  test-only switch `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1` is set. Credentials
-  in URLs are refused.
+  development-only switch `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1` is set.
+  Credentials in URLs are refused.
 - Before **every** attempt the host is checked and resolved; private, loopback,
   link-local, multicast, reserved and cloud-metadata addresses (`127.0.0.0/8`,
   `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `100.64/10`, `::1`,
   `fc00::/7`, `fe80::/10`, `::ffff:127.0.0.1`, `metadata.google.internal`,
   `169.254.169.254`, …) are refused and the connection is pinned to the
-  validated address. The test-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1`
-  switch allows loopback for local tests; never set it in production.
+  validated address. The development-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1`
+  switch allows loopback for local tests. R545 adds `trustedOrigins` as
+  `AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS` (comma-separated exact origins
+  such as `http://127.0.0.1:9000`): a matching origin skips the https and
+  private-address rules only when `NODE_ENV` is not `production`. In
+  production `trustedOrigins` and both local test switches are ignored.
 - Redirects are never followed: a 3xx answer fails the attempt. The test
   receiver in the suite runs on loopback with both test switches; all other
   tests run with the webhook disabled or the URL gates active.
@@ -254,6 +261,99 @@ Delivery, retry and SSRF:
   `$AGENT_ENV_HOME/events/webhooks.json`, atomic under the events lock and
   capped at 256 KiB. The background worker is stopped with the app; no timer
   remains after shutdown.
+
+### Regression webhook recipe (R526)
+
+`observability.regression.opened` is a normal Events type (`delivery: ["poll", "stream"]`,
+webhook-capable with `AGENT_ENV_EVENTS_ENABLED=1` and `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`).
+The payload carries `taskId`, `recommendationId`, `trigger` (`error_rate`,
+`pattern_recurrence` or `p95_latency`), `triggers`, `surfaceDigest`,
+`surfaceChangedSinceAccept`, `errorRate`, `baselineErrorRate` and `link` to
+`/api/observability/tasks/:id/report?format=json`. Filters: `taskId` and `trigger`
+(comma-separated triggers accepted). Example subscription:
+
+```json
+{
+  "method": "events/subscribe",
+  "params": {
+    "name": "observability.regression.opened",
+    "url": "https://ops.example.test/hooks/regressions",
+    "arguments": { "trigger": "error_rate,p95_latency" },
+    "ttlMs": 86400000
+  }
+}
+```
+
+The existing Standard Webhooks signing (`webhook-id`, `webhook-timestamp`,
+`webhook-signature`), retries, delivery log (`events/deliveries`) and replay
+(`events/replay`) apply unchanged; no new secret or delivery path is needed.
+
+### SLA breach webhook recipe (R527)
+
+`observability.sla.breached` fires once per regression cycle when an open
+regressed task passes its 60-minute queue SLA target without resolution. The
+payload carries `taskId`, `subject`, `subjectType`, `group`, `trigger`,
+`regressedAt`, `dueAt`, `ageMinutes`, `targetMinutes`, `assignee`, `team`,
+`onCall` and `link` (`/api/observability/tasks/:id/report`). Filters: `taskId`
+and `trigger`. It uses the same poll, stream, webhook signing/retry, delivery
+log and replay path as every other event:
+
+```json
+{
+  "method": "events/subscribe",
+  "params": {
+    "name": "observability.sla.breached",
+    "url": "https://ops.example.test/hooks/sla",
+    "arguments": { "trigger": "error_rate,p95_latency" },
+    "ttlMs": 86400000
+  }
+}
+```
+
+The SLA watch also records a `reminded` history entry once after a snooze
+expires (no duplicate while the task stays open) and emits the same task
+transition to OTel logs. `POST /api/observability/sla/evaluate` runs the same
+check on demand (admin operator only).
+
+### R528 catalog diff, second-level SLA and daily digest webhooks
+
+Three more typed events use the same poll, stream, webhook signing/retry,
+delivery log and replay path (event type count is 19):
+
+- `skills.sync.diff`: fires after an automatic or manual skill refresh when
+  skills were added, removed or changed against the previous cached catalog.
+  The first sync is a baseline and does not emit. Payload: `runId`, `trigger`,
+  `sourceId`, `sourceKind`, `sourceLabel`, `baseline`, `added`, `removed`,
+  `changed`, plus `addedSkills`, `removedSkills`, `changedSkills` (at most 10
+  names in the event; at most 50 in the sync run). Filters: `sourceId` and
+  `change` (`added` | `removed` | `changed`; matches when that count is > 0).
+- `observability.sla.escalated`: fires once per regression cycle after
+  `AGENT_ENV_SLA_SECOND_LEVEL_MINUTES` past an SLA breach while the task is
+  still open. Payload: `taskId`, `subject`, `subjectType`, `group`, `trigger`,
+  `level` (2), `target`, `escalationTarget`, `secondLevelTarget`, `routedBy`
+  (`team` | `on-call` | `default` | `fallback`), `ageMinutes`,
+  `secondLevelMinutes`, `assignee`, `team`, `onCall`, `link`. Filters:
+  `taskId` and `trigger`.
+- `observability.sla.digest`: fires at most once per UTC day at
+  `AGENT_ENV_SLA_DIGEST_HOUR_UTC` when at least one open regression exists.
+  Payload: `date`, `generatedAt`, `targetMinutes`, `openRegressions`,
+  `breached`, `secondLevel`, and `groups` (at most 10 in the event), each with
+  route targets, `team`, `onCall`, `routedBy`, counts and oldest age. Filters:
+  `date` and `team`.
+
+Example subscription for catalog changes:
+
+```json
+{
+  "method": "events/subscribe",
+  "params": {
+    "name": "skills.sync.diff",
+    "url": "https://ops.example.test/hooks/skills",
+    "arguments": { "change": "added" },
+    "ttlMs": 86400000
+  }
+}
+```
 
 ### Draft ChatGPT contract (R184, L2 round 20)
 
@@ -276,8 +376,12 @@ draft ChatGPT/OpenAI MCP Events shape:
 
 It returns the flat result `{ resultType: "complete", id, refreshBefore,
  cursor, truncated }` and never returns a generated secret. `delivery.secret`
-must be `whsec_` plus standard base64 of a 24–64 byte key; a bad secret answers
-`-32602`, and errors never echo the secret. Only the decoded HMAC key digest is
+is the client-supplied HMAC key (`whsec_` plus standard base64 of a 24–64 byte
+key, per SEP-3415); a bad secret answers `-32602`, and errors never echo the
+secret. Repeating `events/subscribe` with the same token, name, canonical
+arguments and callback URL refreshes the TTL (`expiresAt`/`refreshBefore`) and
+keeps one subscription record; `events/unsubscribe` with `{ name, arguments?,
+ delivery: { mode: "webhook", url } }` removes it idempotently. Only the decoded HMAC key digest is
 stored in `webhooks.json`. The subscription ID is deterministic: SHA-256 of
 `(ownerId, name, canonical(arguments), url)` with a `wsub_` prefix and 32 hex
 digits. The same token, name, canonical arguments and URL get the same ID;
@@ -580,3 +684,35 @@ No browser or long-running server is left behind by the test.
 - `notifications/events/list_changed` for the event type catalogue if it
   changes (R97 covers webhook subscription changes).
 - More sources only when their store exists and can emit a safe triage record.
+
+
+### R529 effectiveness decline event
+
+The event type count is 20 in R529. `observability.effectiveness.decline` fires at
+most once per UTC day when the 30-day recommendation effectiveness alert is
+active (`sustained_decline`: last 7 days vs previous 7 days, at least 5
+recommendations each, at least a 15 point drop and at least 3 consecutive
+declining days). It uses the same poll, stream, webhook signing/retry,
+delivery log and replay path as the other 19 types.
+
+Payload: `date`, `reason` (`sustained_decline`), `recentEffectiveRatePct`,
+`previousEffectiveRatePct`, `dropPct`, `consecutiveDecliningDays`,
+`recentRecommendations`, `previousRecommendations`, `detail`. Filters: `date`
+and `reason`. `GET /api/observability/effectiveness/alerts` returns the bounded
+history (up to 50 entries, operator only).
+
+### R531 osiris task stalled event
+
+The event type count is 21. `observability.osiris.task.stalled` fires when an
+accepted or resolved `osiris_*` task has no verification for longer than
+`AGENT_ENV_OSIRIS_STALL_MS` (default 24 h, clamp 1 s–30 days). At most one event
+per task, status and UTC day is recorded; bounded history is stored in
+`$AGENT_ENV_HOME/osiris-stall-alerts.json`. Payload: `date`, `taskId`,
+`recommendationId`, `kind`, `subject`, `status`, `ageMinutes`,
+`stalledForMinutes`, `thresholdMinutes`, `link`. Filters: `taskId`, `status`,
+`date`. The SLA watch returns `osirisStalled` (`detected`, `emitted`,
+`thresholdMinutes`, `taskIds`).
+
+### R532 osiris stall escalation payload
+
+`observability.osiris.task.stalled` data also carries `alertKind` (`initial`, `reminder` or `level2`), `level` (1 or 2) and, for level 2, `level2Minutes` and `secondLevelTarget`. The event name and filters (`taskId`, `status`, `date`) stay unchanged; delivery reminders go through the SLA channel events `osiris_stalled`, `osiris_stalled_reminder` and `osiris_stalled_level2`.

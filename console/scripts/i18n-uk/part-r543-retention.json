@@ -1,0 +1,7 @@
+{
+  "retention.scheduleMergeLimits": "Об’єднати ліміти станів",
+  "retention.scheduleApprovalComment": "Коментар затвердження",
+  "retention.auditPeriodsLabel": "Періоди (JSON або від..до)",
+  "retention.auditViewShare": "Поділитися",
+  "retention.auditViewReadonly": "лише читання"
+}

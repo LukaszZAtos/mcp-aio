@@ -106,6 +106,19 @@ function emptyStats(): EffectWindowStats {
   return { calls: 0, errors: 0, errorRate: 0, p95Ms: 0, latencySamples: 0 }
 }
 
+/**
+ * Compare error rates with integer cross-multiplication. Rounded errorRate
+ * values hide small differences on large samples (1/10000 vs 2/10000 both
+ * round to 0), so the status must use the exact counts.
+ */
+function compareErrorRates(before: EffectWindowStats, after: EffectWindowStats): EffectStatus {
+  const left = after.errors * before.calls
+  const right = before.errors * after.calls
+  if (left < right) return 'IMPROVED'
+  if (left > right) return 'WORSE'
+  return 'UNCHANGED'
+}
+
 function statsFor(samples: readonly EffectSample[], startMs: number, endMs: number, includeStart: boolean): EffectWindowStats {
   let calls = 0
   let errors = 0
@@ -167,16 +180,8 @@ export function measureEffect(samples: readonly EffectSample[], options: EffectO
   const afterEndMs = baselineMs + afterMinutes * 60_000
   const before = statsFor(samples, beforeStartMs, beforeEndMs, true)
   const after = statsFor(samples, afterStartMs, afterEndMs, false)
-  let status: EffectStatus
-  if (before.calls === 0 || after.calls === 0) {
-    status = 'INSUFFICIENT_DATA'
-  } else if (after.errorRate < before.errorRate) {
-    status = 'IMPROVED'
-  } else if (after.errorRate > before.errorRate) {
-    status = 'WORSE'
-  } else {
-    status = 'UNCHANGED'
-  }
+  const status: EffectStatus =
+    before.calls === 0 || after.calls === 0 ? 'INSUFFICIENT_DATA' : compareErrorRates(before, after)
   const baselineIso = new Date(baselineMs).toISOString()
   return {
     status,
@@ -243,7 +248,10 @@ export function measurePostEvidenceTrend(
   const nowMs = options.nowMs ?? Date.now()
   const evidenceMs = options.evidenceAt
   const afterMs = afterMinutes * 60_000
-  const baseline = statsFor(samples, evidenceMs - windowMinutes * 60_000, evidenceMs, true)
+  // Ignore samples dated after the evaluation time; future-dated clock skew
+  // must not feed a trend window that has not happened yet.
+  const horizonSamples = samples.filter((sample) => Number.isFinite(sample.tsMs) && sample.tsMs <= nowMs)
+  const baseline = statsFor(horizonSamples, evidenceMs - windowMinutes * 60_000, evidenceMs, true)
   const segments: Array<{ label: TrendWindowLabel; multiplier: number; startMs: number; endMs: number }> = [
     { label: '1x', multiplier: 1, startMs: evidenceMs, endMs: evidenceMs + afterMs },
     { label: '2x', multiplier: 2, startMs: evidenceMs + afterMs, endMs: evidenceMs + 3 * afterMs },
@@ -251,17 +259,9 @@ export function measurePostEvidenceTrend(
   ]
   const taskKey = options.taskId ?? 'task'
   const windows: PostEvidenceTrendWindow[] = segments.map((segment) => {
-    const stats = statsFor(samples, segment.startMs, segment.endMs, false)
-    let status: EffectStatus
-    if (baseline.calls === 0 || stats.calls === 0) {
-      status = 'INSUFFICIENT_DATA'
-    } else if (stats.errorRate < baseline.errorRate) {
-      status = 'IMPROVED'
-    } else if (stats.errorRate > baseline.errorRate) {
-      status = 'WORSE'
-    } else {
-      status = 'UNCHANGED'
-    }
+    const stats = statsFor(horizonSamples, segment.startMs, segment.endMs, false)
+    const status: EffectStatus =
+      baseline.calls === 0 || stats.calls === 0 ? 'INSUFFICIENT_DATA' : compareErrorRates(baseline, stats)
     const measurementId = `trend:${taskKey}:${segment.label}:${Math.floor(segment.endMs / 1000)}`
     return {
       label: segment.label,

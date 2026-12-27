@@ -7,13 +7,13 @@ import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { neutralizeDiscoveryValue } from '../lib/discovery-neutralize.js'
 import { cursorField, offsetField, readPageWindow } from '../lib/tool-results.js'
-import { catalogSchedule, isRepoSource, loadCatalog, searchAllSources } from '../sources/catalog.js'
+import { catalogSchedule, diffCatalogEntries, isRepoSource, loadCatalog, searchAllSources } from '../sources/catalog.js'
 import { importFromSource } from '../sources/import.js'
 import { installRepoSkills, listRepoSkills } from '../sources/repo.js'
 import { bridgedNativeToolName, type McpBridgeService } from '../store/bridge.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
-import type { SourceStore } from '../store/sources.js'
+import type { CachedCatalog, SourceStore } from '../store/sources.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 import { TOOL_GROUPS } from './env.js'
 import { upstreamSearchEntry, searchToolCatalog, usageQueryClass, type SearchableTool } from './tool-search.js'
@@ -258,12 +258,19 @@ export function registerSourceTools(
       try {
         const list = args.sourceId ? [await sources.get(args.sourceId)].filter(Boolean) : await sources.list()
         if (args.sourceId && !list[0]) return fail('Source not found.')
-        const results: Array<{ id: string; ok: boolean; count?: number; error?: string }> = []
+        const results: Array<{ id: string; ok: boolean; count?: number; error?: string; diff?: ReturnType<typeof diffCatalogEntries> }> = []
         for (const source of list) {
           if (!source) continue
           try {
+            let previous: CachedCatalog | null = null
+            try {
+              previous = await sources.readCatalog(source.id)
+            } catch {
+              previous = null
+            }
             const loaded = await loadCatalog({ source, store: sources, config, refresh: true })
-            results.push({ id: source.id, ok: !loaded.refreshFailed, count: loaded.catalog.entries.length,
+            const diff = diffCatalogEntries(previous?.entries ?? null, loaded.catalog.entries)
+            results.push({ id: source.id, ok: !loaded.refreshFailed, count: loaded.catalog.entries.length, diff,
               ...(loaded.refreshFailed ? { error: 'Refresh failed. Showing cached catalog.' } : {}),
             })
           } catch (error) {

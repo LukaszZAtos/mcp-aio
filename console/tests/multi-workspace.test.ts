@@ -238,6 +238,33 @@ async function main() {
     assert.equal(ragSearch.isError, false, ragSearch.text)
     assert.match(ragSearch.text, /multi-workspace-sentinel-987/)
 
+    // Team-memory role scoping applies to live MCP memory reads too.
+    await stores.memory.set('public/role-read', 'public role sentinel', [])
+    await stores.memory.set('security/role-read', 'security role sentinel', [])
+    const viewer = buildMcpServerInstance(stores, {
+      sessionId: 'role-viewer', agent: 'test', teamMemoryRole: 'viewer', enforcePolicyGates: false,
+    }).server
+    const viewerGet = await callTool(viewer, 'memory_get', { key: 'security/role-read' })
+    assert.equal(viewerGet.isError, true)
+    assert.match(viewerGet.text, /not readable for role/)
+    const viewerPublic = await callTool(viewer, 'memory_get', { key: 'public/role-read' })
+    assert.equal(viewerPublic.isError, false, viewerPublic.text)
+    const viewerList = await callTool(viewer, 'memory_list', { limit: 100, detail: 'full' })
+    assert.equal(viewerList.isError, false, viewerList.text)
+    const viewerKeys = JSON.parse(viewerList.text).items.map((item: { key: string }) => item.key) as string[]
+    assert.equal(viewerKeys.includes('public/role-read'), true)
+    assert.equal(viewerKeys.includes('security/role-read'), false)
+    const viewerSearch = await callTool(viewer, 'memory_search', { query: 'role sentinel', limit: 100 })
+    assert.equal(viewerSearch.isError, false, viewerSearch.text)
+    const viewerHits = JSON.parse(viewerSearch.text).hits.map((hit: { key: string }) => hit.key) as string[]
+    assert.equal(viewerHits.includes('public/role-read'), true)
+    assert.equal(viewerHits.includes('security/role-read'), false)
+    const admin = buildMcpServerInstance(stores, {
+      sessionId: 'role-admin', agent: 'test', teamMemoryRole: 'admin', enforcePolicyGates: false,
+    }).server
+    const adminSecret = await callTool(admin, 'memory_get', { key: 'security/role-read' })
+    assert.equal(adminSecret.isError, false, adminSecret.text)
+
     console.log('PASS multi-workspace tests')
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })

@@ -1,0 +1,13 @@
+{
+  "slaQueue.metrics": "{delivered} livrés, {retries} nouvelles tentatives, {dead} en dead-letter, {expired} expirés",
+  "slaQueue.aging": "Le plus ancien dead-letter a {minutes} min (limite {days} jours)",
+  "slaQueue.requeueAll": "Reinscrire tous ({count})",
+  "slaQueue.requeueConfirm": "Confirmer la réinscription ({count})",
+  "slaQueue.requeueCancel": "Annuler",
+  "slaQueue.requeued": "{requeued} réinscrits sur {requested} (ignorés : {skipped})",
+  "slaQueue.requeueError": "Impossible de réinscrire les dead-letter.",
+  "slaQueue.historyTitle": "Historique de la file",
+  "slaQueue.historyRow": "{at} · {action} · tâche {job}",
+  "osiris.stalledTitle": "Sans vérification : {stalled} (seuil {threshold} min)",
+  "osiris.stalledRow": "{id}: {subject} ({status}), {age} minutes"
+}
