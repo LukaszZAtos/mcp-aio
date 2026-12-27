@@ -41,9 +41,37 @@ interface EffectivenessTimeline {
   alert: EffectivenessAlert
 }
 
+interface OsirisToolRow {
+  tool: string
+  calls: number
+  errors: number
+  errorRate: number
+  tokens: number
+  costUsd: number
+  p95DurationMs: number
+  lastCallAt: string | null
+}
+
+interface OsirisRecommendation {
+  id: string
+  kind: string
+  severity: string
+  subject: string
+  reason: string
+  action: string
+}
+
+interface OsirisTimeline {
+  summary: { calls: number; errors: number; errorRate: number; tokens: number; costUsd: number; tools: number }
+  tools: OsirisToolRow[]
+  recommendations: OsirisRecommendation[]
+}
+
 export default function RecommendationEffectiveness() {
   const [data, setData] = useState<EffectivenessTimeline | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [osiris, setOsiris] = useState<OsirisTimeline | null>(null)
+  const [osirisError, setOsirisError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -53,6 +81,13 @@ export default function RecommendationEffectiveness() {
       })
       .catch(() => {
         if (!cancelled) setError(__t('learn.effectiveness.loadError'))
+      })
+    void apiRequest<OsirisTimeline>('/api/observability/osiris?windowMinutes=1440')
+      .then((result) => {
+        if (!cancelled) setOsiris(result)
+      })
+      .catch(() => {
+        if (!cancelled) setOsirisError(__t('osiris.loadError'))
       })
     return () => {
       cancelled = true
@@ -153,6 +188,52 @@ export default function RecommendationEffectiveness() {
           )}
         </>
       )}
+
+      <div data-osiris className="mt-2 border-t border-line pt-2 text-micro">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="font-mono uppercase text-ph">{__t('osiris.title')}</span>
+          <span className="text-muted-ink">{__t('osiris.subtitle')}</span>
+        </div>
+        {osirisError && <p role="alert" className="mt-1 text-danger">{osirisError}</p>}
+        {osiris && (
+          <>
+            <p className="mt-1 font-mono text-ink">
+              {__t('osiris.summary', {
+                calls: osiris.summary.calls,
+                errors: osiris.summary.errors,
+                tokens: osiris.summary.tokens,
+                cost: osiris.summary.costUsd.toFixed(4),
+                tools: osiris.summary.tools,
+              })}
+            </p>
+            {osiris.tools.length === 0 ? (
+              <p className="mt-1 text-muted-ink">{__t('osiris.empty')}</p>
+            ) : (
+              <div className="mt-1 flex flex-wrap gap-1 font-mono">
+                {osiris.tools.slice(0, 8).map((row) => (
+                  <span key={row.tool} data-osiris-tool={row.tool} className="border border-line bg-raised px-1 text-ink">
+                    {__t('osiris.toolRow', {
+                      tool: row.tool,
+                      calls: row.calls,
+                      errors: row.errors,
+                      cost: row.costUsd.toFixed(4),
+                    })}
+                  </span>
+                ))}
+              </div>
+            )}
+            {osiris.recommendations.length > 0 && (
+              <ul className="mt-1 space-y-0.5">
+                {osiris.recommendations.slice(0, 5).map((rec) => (
+                  <li key={rec.id} data-osiris-rec={rec.kind} className="text-ink">
+                    <span className="font-mono uppercase text-ph">{rec.kind}</span> {rec.reason} {rec.action}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }

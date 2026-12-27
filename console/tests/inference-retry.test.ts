@@ -252,6 +252,67 @@ try {
   provider.close()
 }
 
+// R529 A3: every provider fetch refuses HTTP redirects, so a validated public
+// host cannot bounce the request to a loopback or metadata target.
+{
+  let redirectHits = 0
+  const redirectTarget = createServer((_req, res) => {
+    redirectHits++
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end('{}')
+  })
+  await new Promise<void>(resolve => redirectTarget.listen(0, '127.0.0.1', resolve))
+  const targetAddress = redirectTarget.address()
+  assert.ok(targetAddress && typeof targetAddress === 'object')
+  const redirector = createServer((_req, res) => {
+    res.writeHead(302, { Location: `http://127.0.0.1:${targetAddress.port}/v1/models` })
+    res.end()
+  })
+  await new Promise<void>(resolve => redirector.listen(0, '127.0.0.1', resolve))
+  const redirectAddress = redirector.address()
+  assert.ok(redirectAddress && typeof redirectAddress === 'object')
+  const baseUrl = `http://127.0.0.1:${redirectAddress.port}/v1`
+  const redirectHome = await mkdtemp(join(tmpdir(), 'inference-redirect-'))
+  try {
+    for (const apiFormat of ['openai-compatible', 'anthropic'] as const) {
+      await assert.rejects(
+        runInferenceChatTurn({
+          provider: {
+            id: 'redirect', name: 'redirect', presetId: null, apiFormat,
+            baseUrl, defaultModel: 'local', models: [], secretName: null, envVarName: null,
+            extraHeaders: {}, enabled: true, builtin: false,
+            lastTestedAt: null, lastTestOk: null, lastTestError: null, createdAt: '', updatedAt: '',
+          },
+          allowLoopback: true, apiKey: 'fixture', systemInstruction: 'test',
+          messages: [{ role: 'user', text: 'test' }], timeoutMs: 5000,
+        }),
+        (error: unknown) => /redirect/i.test(String((error as { cause?: { message?: string } })?.cause?.message ?? error)),
+      )
+    }
+    const secrets = new SecretStore(join(redirectHome, 'secrets.json'))
+    await secrets.init()
+    await secrets.set({ name: 'redirect-key', value: 'fixture' })
+    const store = new InferenceProviderStore(
+      { ...config, home: redirectHome, inferenceProvidersFile: join(redirectHome, 'providers.json') },
+      secrets,
+      { allowLoopback: true },
+    )
+    await store.init()
+    const { id } = await store.add({
+      name: 'Redirect', baseUrl, apiFormat: 'openai-compatible', defaultModel: 'local', secretName: 'redirect-key',
+    })
+    await assert.rejects(fetchProviderModels(store, id, 5000), (error: unknown) => /redirect/i.test(String((error as { cause?: { message?: string } })?.cause?.message ?? error)))
+    assert.equal(redirectHits, 0, 'the redirect target must never receive a request')
+    console.log('PASS provider chat, structured and model-discovery fetches refuse redirects')
+  } finally {
+    await rm(redirectHome, { recursive: true, force: true })
+    redirector.closeAllConnections()
+    redirector.close()
+    redirectTarget.closeAllConnections()
+    redirectTarget.close()
+  }
+}
+
 // Exercise the installed Gemini SDK without sending credentials or traffic off host.
 const gemini = {
   provider: {

@@ -544,3 +544,30 @@ Existing suites only:
   the sustained-decline alert, the 14-day and sample-count guards, and CSV/MD
   rendering; `console/tests/console-views.test.ts` checks the HTTP formats,
   validation and UI markers.
+
+
+## R529 osiris-lite feedback loop
+
+- `console/agent-env-mcp-server/src/lib/osiris-feedback.ts` builds
+  `mcp-aio-osiris-feedback-v1` from `osiris_*` trace events and feedback
+  reports in the requested window (default 1440 minutes, 1–43200): summary
+  (`calls`, `errors`, `errorRate`, `tokens`, `costUsd`, `tools`), per-tool rows
+  (`calls`, `errors`, `errorRate`, `tokens`, `costUsd`, `p95DurationMs`,
+  `lastCallAt`) and MCP development recommendations.
+- Cost uses explicit `costUsd` on feedback calls when present, otherwise
+  tokens × `AGENT_ENV_OSIRIS_COST_PER_MILLION_TOKENS_USD` (default 0.6,
+  bounded 0–100). Feedback reports accept optional `costUsd` 0–1000; larger
+  or negative values fail validation.
+- Two recommendation kinds feed MCP development:
+  `osiris_error_pattern` (at least 3 errors, or at least 3 calls with a 30%
+  error rate) and `osiris_cost_hotspot` (at least $0.01, 50k tokens, or 20k
+  average tokens with at least 2 calls). Both carry an action aimed at
+  MCP-AIO and are included in `GET /api/observability/recommendations`.
+- `GET /api/observability/osiris?windowMinutes=1440` requires `traces:read` and
+  is owner-scoped: an operator sees all rows, an agent token only its own.
+  `console/src/components/RecommendationEffectiveness.tsx` renders the panel
+  (`data-osiris`, `data-osiris-tool`, `data-osiris-rec`) in six languages.
+- Tests: `console/tests/trace-anomaly.test.ts` checks usage/errors/tokens/cost,
+  both kinds, `costUsd` validation and MCP wording;
+  `console/tests/console-views.test.ts` checks HTTP auth, owner scoping,
+  validation and that real seeded `osiris_*` rows produce the recommendations.

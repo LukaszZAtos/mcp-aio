@@ -36,7 +36,10 @@ import {
 } from '../agent-env-mcp-server/src/lib/tool-learning.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src/store/events.js'
-import { parseSlaRoutes, resolveSlaRoute } from '../agent-env-mcp-server/src/lib/sla-routing.js'
+import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
+import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
+import { buildOsirisFeedbackReadModel } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
+import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
 
 const nowMs = Date.parse('2026-12-26T12:00:00.000Z')
 const makeEvent = (overrides: Partial<TraceEvent> & { offsetMs: number }): TraceEvent => {
@@ -1504,8 +1507,8 @@ try {
       default: { level1: 'default-oncall', level2: 'default-lead' },
       'string-route': 'string-oncall',
     }))
-    assert.deepEqual(parsedRoutes.platform, { level1: 'plat-oncall', level2: 'plat-lead' })
-    assert.deepEqual(parsedRoutes['string-route'], { level1: 'string-oncall', level2: 'sla-lead' })
+    assert.deepEqual(parsedRoutes.platform, { level1: 'plat-oncall', level2: 'plat-lead', channels: [], quietHours: null })
+    assert.deepEqual(parsedRoutes['string-route'], { level1: 'string-oncall', level2: 'sla-lead', channels: [], quietHours: null })
     assert.deepEqual(parseSlaRoutes('not-json'), {}, 'invalid route JSON falls back to empty routes')
     const manyRoutes: Record<string, string> = {}
     for (let i = 0; i < 80; i += 1) manyRoutes[`team-${i}`] = `target-${i}`
@@ -1730,4 +1733,136 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports)')
+// R529: SLA delivery channels, templates, quiet hours, dedupe, digest MD export,
+// osiris feedback loop, effectiveness decline event and feedback cost validation.
+{
+  const r529Dir = await mkdtemp(join(tmpdir(), 'r529-delivery-'))
+  try {
+    const parsed = parseSlaRoutes(JSON.stringify({
+      platform: {
+        level1: 'plat-oncall', level2: 'plat-lead',
+        channels: [
+          { type: 'webhook', url: 'https://hooks.example.test/sla', template: 'SLA {{taskId}} {{team}} {{unknown}}' },
+          { type: 'paging', url: 'https://page.example.test/p', template: 'PAGE {{taskId}} {{target}} {{ageMinutes}}' },
+          { type: 'webhook', url: 'https://user:pass@bad.example.test/x' },
+          { type: 'webhook', url: 'ftp://bad.example.test/x' },
+        ],
+        quietHours: { startUtc: 22, endUtc: 6 },
+      },
+    }))
+    assert.equal(parsed.platform!.channels.length, 2, 'credential and non-http channels are dropped')
+    assert.equal(parsed.platform!.quietHours!.startUtc, 22)
+    assert.equal(parsed.platform!.channels[0]!.template, 'SLA {{taskId}} {{team}} {{unknown}}')
+    assert.equal(resolveSlaRoute({ team: 'platform' }, parsed).routeKey, 'platform')
+    const quietAt = Date.UTC(2026, 2, 20, 23, 0, 0)
+    const quietDay = Date.UTC(2026, 2, 20, 12, 0, 0)
+    assert.equal(isSlaQuietHour(parsed.platform!.quietHours, quietAt), true)
+    assert.equal(isSlaQuietHour(parsed.platform!.quietHours, quietDay), false)
+    const rendered = renderSlaTemplate(parsed.platform!.channels[0]!.template!, {
+      event: 'sla_breached', taskId: 'otk_1', team: 'platform', target: 'plat-oncall',
+    })
+    assert.equal(rendered, 'SLA otk_1 platform ')
+    assert.equal(renderSlaTemplate('x {{secret}}', { event: 'sla_breached' }), 'x ')
+    const payload = buildSlaDeliveryPayload(parsed.platform!.channels[1]!, 'sla_breached', 'platform', {
+      event: 'sla_breached', taskId: 'otk_1', target: 'plat-oncall', ageMinutes: 75,
+    }, quietDay)
+    assert.ok(payload.text.includes('PAGE otk_1 plat-oncall 75'))
+    assert.equal(JSON.parse(payload.body).channel, 'paging')
+
+    const calls: Array<{ url: string; body?: string }> = []
+    const delivery = new SlaDeliveryService(join(r529Dir, 'sla-deliveries.json'), {
+      ssrf: {
+        resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+        transport: async (url, _pinned, init) => {
+          calls.push({ url: url.toString(), body: init.body })
+          return { status: 204, statusText: 'No Content', headers: {}, body: Buffer.alloc(0) }
+        },
+      },
+    })
+    const route = parsed.platform!
+    const first = await delivery.deliver('platform', route, 'sla_breached', {
+      event: 'sla_breached', taskId: 'otk_1', target: 'plat-oncall', ageMinutes: 75,
+    }, quietDay)
+    assert.equal(first.filter((r) => r.outcome === 'delivered').length, 2, 'webhook and paging both deliver outside quiet hours')
+    assert.equal(calls.length, 2)
+    const second = await delivery.deliver('platform', route, 'sla_breached', {
+      event: 'sla_breached', taskId: 'otk_1', target: 'plat-oncall', ageMinutes: 75,
+    }, quietDay)
+    assert.equal(second.filter((r) => r.outcome === 'duplicate').length, 2, 'the same escalation is deduplicated')
+    assert.equal(calls.length, 2, 'duplicates send no HTTP request')
+    const quiet = await delivery.deliver('platform', route, 'escalated_level2', {
+      event: 'escalated_level2', taskId: 'otk_2', target: 'plat-lead', ageMinutes: 105,
+    }, quietAt)
+    assert.equal(quiet.find((r) => r.type === 'webhook')!.outcome, 'suppressed_quiet_hours', 'webhook is suppressed in quiet hours')
+    assert.equal(quiet.find((r) => r.type === 'paging')!.outcome, 'delivered', 'paging bypasses quiet hours')
+    assert.equal(calls.length, 3)
+    const history = await delivery.history()
+    assert.ok(history.length >= 5)
+    assert.ok(history.every((row) => !row.error || !row.error.includes('hooks.example.test')))
+    const blocked = new SlaDeliveryService(join(r529Dir, 'blocked.json'), {
+      ssrf: { resolveHost: async () => [{ address: '10.0.0.8', family: 4 }] },
+    })
+    const blockedRecords = await blocked.deliver('platform', { ...route, quietHours: null, channels: [route.channels[0]!] }, 'sla_digest', { event: 'sla_digest', date: '2026-03-20' }, quietDay)
+    assert.equal(blockedRecords[0]!.outcome, 'blocked', 'private target is blocked by SSRF guard')
+
+    const mdDigest = {
+      date: '2026-03-20', generatedAt: new Date(quietDay).toISOString(), targetMinutes: 60,
+      openRegressions: 1, breached: 1, secondLevel: 1,
+      groups: [{ key: 'platform', team: 'platform', onCall: 'pager-primary', level1Target: 'plat-oncall', level2Target: 'plat-lead', routedBy: 'team' as const, open: 1, breached: 1, atRisk: 0, secondLevel: 1, oldestAgeMinutes: 75, taskIds: ['otk_1'] }],
+    }
+    const md = renderSlaDigestMarkdown(mdDigest)
+    assert.ok(md.startsWith('# SLA digest 2026-03-20'))
+    assert.ok(md.includes('| Team | On-call |'))
+    assert.ok(md.includes('| platform | pager-primary | plat-oncall | plat-lead | team |'))
+
+    // R529 osiris loop: usage, errors, cost and MCP development recommendations.
+    const osirisNow = Date.UTC(2026, 2, 20, 12, 0, 0)
+    const osirisEvents: TraceEvent[] = []
+    for (let i = 0; i < 3; i += 1) {
+      osirisEvents.push({
+        id: `os-e${i}`, ts: new Date(osirisNow - (i + 1) * 60_000).toISOString(), sessionId: 'os-s', agent: 'osiris-lite',
+        kind: 'tool', tool: 'osiris_query', status: 'error', durationMs: 120, tokens: 20_000,
+        error: 'Invalid arguments: field query is required', meta: { failure: true },
+      })
+    }
+    osirisEvents.push({
+      id: 'os-e9', ts: new Date(osirisNow - 5 * 60_000).toISOString(), sessionId: 'os-s', agent: 'osiris-lite',
+      kind: 'tool', tool: 'osiris_query', status: 'ok', durationMs: 80, tokens: 15_000,
+    })
+    const osirisReports = [{
+      id: 'ofb_os', source: 'osiris-lite', receivedAt: new Date(osirisNow).toISOString(), ownerTokenId: null,
+      calls: [{ tool: 'osiris_ingest', time: new Date(osirisNow - 2 * 60_000).toISOString(), result: 'error' as const, error: 'Invalid arguments: input is required', durationMs: 30, tokens: 40_000, costUsd: 0.05 }],
+    }]
+    const osirisModel = buildOsirisFeedbackReadModel(osirisEvents, osirisReports, { nowMs: osirisNow, windowMinutes: 60, costPerMillionTokensUsd: 1 })
+    assert.equal(osirisModel.summary.calls, 5)
+    assert.equal(osirisModel.summary.errors, 4)
+    assert.equal(osirisModel.summary.tokens, 115_000)
+    assert.ok(osirisModel.summary.costUsd > 0.1, 'cost combines explicit and estimated token cost')
+    assert.equal(osirisModel.tools.find((row) => row.tool === 'osiris_query')!.calls, 4)
+    assert.ok(osirisModel.recommendations.some((rec) => rec.kind === 'osiris_error_pattern' && rec.subject === 'osiris_query'))
+    assert.ok(osirisModel.recommendations.some((rec) => rec.kind === 'osiris_cost_hotspot'))
+    assert.ok(osirisModel.recommendations.every((rec) => rec.action.includes('MCP-AIO')))
+    const osirisRecs = buildToolRecommendations(osirisEvents, [], { nowMs: osirisNow, windowMinutes: 60, reports: osirisReports, osirisCostPerMillionTokensUsd: 1 })
+    assert.ok(osirisRecs.recommendations.some((rec) => rec.kind === 'osiris_error_pattern'))
+    assert.ok(osirisRecs.summary.byKind.osiris_cost_hotspot >= 1)
+
+    const badCost = validateFeedbackReport({ source: 'osiris-lite', calls: [{ tool: 'osiris_query', time: new Date(osirisNow).toISOString(), result: 'ok', costUsd: 1001 }] })
+    assert.equal(badCost.ok, false)
+    if (!badCost.ok) assert.equal(badCost.code, 'FEEDBACK_INVALID')
+    const goodCost = validateFeedbackReport({ source: 'osiris-lite', calls: [{ tool: 'osiris_query', time: new Date(osirisNow).toISOString(), result: 'ok', costUsd: 0.0123 }] })
+    assert.equal(goodCost.ok, true)
+    if (goodCost.ok) assert.equal(goodCost.report.calls[0]!.costUsd, 0.0123)
+
+    // R529 effectiveness decline event filter and description.
+    const declineData = { date: '2026-03-20', reason: 'sustained_decline', recentEffectiveRatePct: 20, previousEffectiveRatePct: 80, dropPct: 60, consecutiveDecliningDays: 5, recentRecommendations: 10, previousRecommendations: 10, detail: 'Sustained decline in recommendation effectiveness.' }
+    const declineDesc = describeEvent('observability.effectiveness.decline', declineData)
+    assert.ok(declineDesc.includes('Recommendation effectiveness declined'))
+    const declineFilter = eventArgumentsFilter('observability.effectiveness.decline', { reason: 'sustained_decline', date: '2026-03-20' })
+    assert.equal(declineFilter({ id: 'e529-1', seq: 1, name: 'observability.effectiveness.decline', ts: new Date(osirisNow).toISOString(), ownerId: null, data: declineData, description: declineDesc }), true)
+    assert.equal(declineFilter({ id: 'e529-2', seq: 2, name: 'observability.effectiveness.decline', ts: new Date(osirisNow).toISOString(), ownerId: null, data: { ...declineData, date: '1999-01-01' }, description: declineDesc }), false)
+  } finally {
+    await rm(r529Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event)')

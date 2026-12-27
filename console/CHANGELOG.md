@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R529 deep audit, SLA delivery, effectiveness alert and osiris loop (26 December 2026)
+
+- Audit fixes with regression tests: every mutating fleet-overview route and `POST /api/feedback/:id/review` now requires the operator role; `GET /api/git/insights` and `/api/git/release-notes` accept `commits` as digits only 1–1000 (400 `INVALID_COMMITS`); all AI provider fetches use `redirect: "error"`; global body limit checked with no gap; new `console/docs/mcp-surface.md` and `mcp-surface-docs.test.ts` tie `TOOL_GROUPS` and audited console routes to the code.
+- SLA delivery: `AGENT_ENV_SLA_ROUTES` entries accept `channels` (webhook/paging, up to 5, http/https without credentials, redacted templates) and `quietHours`; `SlaDeliveryService` sends via `fetchGuarded`, dedupes for 24 h, suppresses webhook in quiet hours while paging bypasses, keeps bounded history (`sla-deliveries.json`, mode 0600); sent digest history (`sla-digest-history.json`, 60 entries) and `GET /api/observability/sla/deliveries|digests|digests/latest|digests/:date?format=md` are operator-only with strict validation.
+- Effectiveness alert: `observability.effectiveness.decline` event (20th event type, webhook-capable) emitted at most once per UTC day with bounded alert history (`effectiveness-alerts.json`, 50 entries) and `GET /api/observability/effectiveness/alerts`.
+- osiris-lite loop: `osiris_*` trace/feedback calls feed a read model with usage, errors, tokens, cost (`costUsd` optional 0–1000 in feedback reports, `AGENT_ENV_OSIRIS_COST_PER_MILLION_TOKENS_USD` default 0.6), new `osiris_error_pattern` and `osiris_cost_hotspot` recommendations, `GET /api/observability/osiris` and a Call health panel in six languages.
+- Browser E2E: new `console/tests/sources-diff-browser.mjs` checks the Sources sync diff in six languages in CI; `call-health-browser.mjs` keeps effectiveness export checks in six languages and asserts the osiris panel. Docs, proof `console/docs/proof/r529-audit.md`, changelog and site point updated.
+
 ### R528 audit fixes, catalog diff, SLA routing and Call health E2E (26 December 2026)
 
 - Audit fixes with regression tests: sync errors and state no longer keep raw secret/URL text and are bounded (`MAX_STATE_BYTES=2MB`, capped runs/sources/diffs/backoffs, mode 0600); `POST /api/observability/sla/evaluate` is admin-only so an agent token cannot mutate all owners' tasks; `CallHealthView.tsx` keeps `assignee`/`team`/`onCall` and escalation fields (owner labels were `—`); effectiveness `days`/`format` are validated strictly (400 on junk); source search errors are redacted and capped. Conscious limits are listed in the proof.

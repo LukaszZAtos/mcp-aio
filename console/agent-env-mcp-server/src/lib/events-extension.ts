@@ -633,6 +633,36 @@ function eventTypes(): Array<Record<string, unknown>> {
         additionalProperties: false,
       },
     },
+    {
+      name: 'observability.effectiveness.decline',
+      title: 'Recommendation effectiveness declined',
+      description: 'Fires once per UTC day when the recommendation effectiveness alert is active: recent 7 days are at least 15 points below the previous 7 days with at least 5 recommendations in each window and 3 consecutive declining days. The event carries aggregate percentages, counts and the reason only.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          reason: { type: 'string', description: 'Only decline alerts with this reason.' },
+          date: { type: 'string', description: 'Only the alert for this UTC date (YYYY-MM-DD).' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          date: { type: 'string' },
+          reason: { type: 'string', enum: ['sustained_decline'] },
+          recentEffectiveRatePct: { type: 'number' },
+          previousEffectiveRatePct: { type: 'number' },
+          dropPct: { type: 'number' },
+          consecutiveDecliningDays: { type: 'number' },
+          recentRecommendations: { type: 'number' },
+          previousRecommendations: { type: 'number' },
+          detail: { type: 'string' },
+        },
+        required: ['date', 'reason', 'dropPct'],
+        additionalProperties: false,
+      },
+    }
   ]
 }
 

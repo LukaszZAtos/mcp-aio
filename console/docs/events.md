@@ -673,3 +673,19 @@ No browser or long-running server is left behind by the test.
 - `notifications/events/list_changed` for the event type catalogue if it
   changes (R97 covers webhook subscription changes).
 - More sources only when their store exists and can emit a safe triage record.
+
+
+### R529 effectiveness decline event
+
+The event type count is 20. `observability.effectiveness.decline` fires at
+most once per UTC day when the 30-day recommendation effectiveness alert is
+active (`sustained_decline`: last 7 days vs previous 7 days, at least 5
+recommendations each, at least a 15 point drop and at least 3 consecutive
+declining days). It uses the same poll, stream, webhook signing/retry,
+delivery log and replay path as the other 19 types.
+
+Payload: `date`, `reason` (`sustained_decline`), `recentEffectiveRatePct`,
+`previousEffectiveRatePct`, `dropPct`, `consecutiveDecliningDays`,
+`recentRecommendations`, `previousRecommendations`, `detail`. Filters: `date`
+and `reason`. `GET /api/observability/effectiveness/alerts` returns the bounded
+history (up to 50 entries, operator only).

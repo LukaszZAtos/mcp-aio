@@ -10138,5 +10138,35 @@
     "key": "learn.effectiveness.kindRow",
     "pl": "{kind}: {recommendations} rek. \u00b7 {effectiveRate}% skutecznych \u00b7 {regressed} regresji",
     "en": "{kind}: {recommendations} recs \u00b7 {effectiveRate}% effective \u00b7 {regressed} regressed"
+  },
+  {
+    "key": "osiris.title",
+    "pl": "P\u0119tla zwrotna osiris-lite",
+    "en": "osiris-lite feedback loop"
+  },
+  {
+    "key": "osiris.subtitle",
+    "pl": "Wywo\u0142ania osiris_*: u\u017cycie, b\u0142\u0119dy, koszt i rekomendacje dla MCP",
+    "en": "osiris_* calls: usage, errors, cost and MCP recommendations"
+  },
+  {
+    "key": "osiris.summary",
+    "pl": "{calls} wywo\u0142a\u0144, {errors} b\u0142\u0119d\u00f3w, {tokens} token\u00f3w, ~${cost} kosztu, {tools} narz\u0119dzi",
+    "en": "{calls} calls, {errors} errors, {tokens} tokens, ~${cost} cost, {tools} tools"
+  },
+  {
+    "key": "osiris.empty",
+    "pl": "Brak wywo\u0142a\u0144 osiris_* w oknie.",
+    "en": "No osiris_* calls in the window."
+  },
+  {
+    "key": "osiris.toolRow",
+    "pl": "{tool}: {calls} wyw., {errors} b\u0142., ${cost}",
+    "en": "{tool}: {calls} calls, {errors} err, ${cost}"
+  },
+  {
+    "key": "osiris.loadError",
+    "pl": "Nie uda\u0142o si\u0119 wczyta\u0107 danych osiris-lite.",
+    "en": "Could not load the osiris-lite data."
   }
 ]

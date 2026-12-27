@@ -228,3 +228,54 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   are strings, not delivery channels; webhook/poll delivery is still the job of
   the Events subscriber. The sync state file is trusted local data; an
   oversized or invalid file is ignored rather than migrated.
+
+
+## R529 SLA delivery, audit fixes and effectiveness decline alert
+
+- **Audit fix — authorization**: `POST /api/feedback/:id/review` now runs
+  `requireOperatorRole` after `requireScope('traces:write')`; the mutating
+  fleet-overview routes (`probe`, `heartbeat-poll`, `heartbeat-config`,
+  `simulate-fault`, `alerts/:alertId/action`, `jsonrpc-telemetry/capture`,
+  `export-report`) require `traces:read` plus the operator role. An agent
+  token receives 403.
+- **Audit fix — numeric validation**: `GET /api/git/insights` and
+  `GET /api/git/release-notes` require `commits` to match digits only and be
+  1–1000, else 400 `INVALID_COMMITS`.
+- **Audit fix — SSRF redirects**: provider chat, structured and model-discovery
+  fetches use `redirect: 'error'` after host validation. `SlaDeliveryService`
+  posts through `fetchGuarded` (`maxRedirects: 0`, DNS pin, bounded bytes,
+  http/https without credentials, template redaction/cap at 500 chars).
+- **Audit check — body limits**: every console route uses the global JSON body
+  limit; no route installs a larger parser.
+- **Audit fix — MCP surface**: `console/docs/mcp-surface.md` maps
+  `TOOL_GROUPS` and the audited console routes; its test fails on drift.
+- **SLA channels**: `AGENT_ENV_SLA_ROUTES` entries accept
+  `{level1, level2, channels:[{type:'webhook'|'paging',url,template}],
+  quietHours:{startUtc,endUtc}}`; at most 5 channels, valid UTC hours 0–23.
+  Deliveries dedupe the same route/event/task/target for 24 h, keep up to 200
+  records in `$AGENT_ENV_HOME/sla-deliveries.json` (mode 0600), suppress
+  `webhook` in quiet hours while `paging` bypasses, and record `delivered`,
+  `http_error`, `suppressed_quiet_hours`, `duplicate`, `blocked`,
+  `network_error` or `too_large`. Templates render only `event`, `route`,
+  `taskId`, `subject`, `trigger`, `team`, `onCall`, `target`,
+  `ageMinutes`, `date` and `link`; unknown placeholders become empty.
+- **Digest history and MD export**: sent digests are stored in
+  `$AGENT_ENV_HOME/sla-digest-history.json` (up to 60 entries, only when open
+  regressions exist). Operator-only endpoints:
+  `GET /api/observability/sla/deliveries?limit&outcome`,
+  `GET /api/observability/sla/digests?limit`,
+  `GET /api/observability/sla/digests/latest?format=json|md` and
+  `GET /api/observability/sla/digests/:date?format=json|md`; invalid values
+  return 400 `INVALID_*`, unknown date 404 `DIGEST_NOT_FOUND`.
+- **Effectiveness decline alert**: the SLA watch also evaluates the 30-day
+  effectiveness timeline and, when the sustained-decline alert is active,
+  emits `observability.effectiveness.decline` at most once per UTC day and
+  saves up to 50 alerts in `$AGENT_ENV_HOME/effectiveness-alerts.json`
+  (mode 0600). `GET /api/observability/effectiveness/alerts?limit` is
+  operator-only; the event uses existing webhook signing, retries, delivery
+  log and replay. Event type count is 20.
+- **Conscious limits**: delivery is attempted during the watch (or on
+  `POST /api/observability/sla/evaluate`), not by a separate queue; a failed
+  delivery is recorded but not retried beyond the Events webhook path;
+  accepted dedupe keys survive 24 h only. History and alert files are local to
+  one `$AGENT_ENV_HOME`. Quiet hours apply to webhook channels, never paging.

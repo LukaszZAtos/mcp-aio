@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { appendFile } from 'node:fs/promises'
+import { appendFile, stat } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { isIP } from 'node:net'
 import { basename, dirname, extname, join, resolve } from 'node:path'
@@ -111,6 +111,9 @@ import { evaluateSecurityPosture } from './agent-env-mcp-server/src/lib/security
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
+import { SlaDeliveryService } from './agent-env-mcp-server/src/lib/sla-delivery.js'
+import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
+import { buildOsirisFeedbackReadModel } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
   REGRESSION_TRIGGERS,
   buildTaskRegression,
@@ -118,6 +121,7 @@ import {
   buildTaskVerification,
   buildRecommendationEffectivenessTimeline,
   buildSlaDigest,
+  renderSlaDigestMarkdown,
   renderRecommendationEffectivenessCsv,
   renderRecommendationEffectivenessMarkdown,
   renderTaskInvestigationMarkdown,
@@ -1280,6 +1284,7 @@ export async function createMcpAioApp(
     startupPhase: options?.startupPhase,
   })
   stores.webhooks.start()
+  const slaDelivery = new SlaDeliveryService(join(stores.config.home, 'sla-deliveries.json'))
   const skillSync = new SkillSyncService(stores.sources, stores.config, {
     onDiff: async (diff) => {
       await stores.events.record({
@@ -7416,12 +7421,107 @@ export async function createMcpAioApp(
     }, task)
   }
 
-  // R527/R528: automatic SLA escalation, snooze reminders, second-level
-  // escalation, daily digest and skill catalog diff events.
-  async function maybeEmitSlaDigest(nowMs: number): Promise<{ emitted: boolean; digest: ReturnType<typeof buildSlaDigest> | null }> {
+  // R529: bounded daily digest history and effectiveness alert history.
+  const digestHistoryFile = join(stores.config.home, 'sla-digest-history.json')
+  const effectivenessAlertFile = join(stores.config.home, 'effectiveness-alerts.json')
+  const MAX_HISTORY_FILE_BYTES = 1_000_000
+
+  async function readSlaDigestHistory(): Promise<Array<{ digest: ReturnType<typeof buildSlaDigest>; sentAt: string; deliveries: number }>> {
+    try {
+      const info = await stat(digestHistoryFile)
+      if (!info.isFile() || info.size > MAX_HISTORY_FILE_BYTES) return []
+      const raw = await readTextFile(digestHistoryFile)
+      if (!raw) return []
+      const parsed = JSON.parse(raw) as { digests?: unknown }
+      if (!Array.isArray(parsed.digests)) return []
+      return parsed.digests.filter((entry): entry is { digest: ReturnType<typeof buildSlaDigest>; sentAt: string; deliveries: number } => {
+        if (!entry || typeof entry !== 'object') return false
+        const row = entry as Record<string, unknown>
+        return Boolean(row.digest) && typeof row.digest === 'object' && typeof (row.digest as Record<string, unknown>).date === 'string'
+      }).slice(-60)
+    } catch {
+      return []
+    }
+  }
+
+  async function saveSlaDigestHistory(digest: ReturnType<typeof buildSlaDigest>, nowMs: number, deliveries: number): Promise<void> {
+    await withLock(join(stores.config.home, '.locks'), 'sla-digest-history', async () => {
+      const history = await readSlaDigestHistory()
+      const entry = { digest, sentAt: new Date(nowMs).toISOString(), deliveries }
+      const next = history.filter((row) => row.digest.date !== digest.date).concat(entry).slice(-60)
+      await writeFileAtomic(digestHistoryFile, `${JSON.stringify({ version: 1, digests: next })}\n`, { mode: 0o600 })
+    })
+  }
+
+  async function readEffectivenessAlertHistory(): Promise<Array<{ at: string; date: string; eventId: string | null; alert: Record<string, unknown> }>> {
+    try {
+      const info = await stat(effectivenessAlertFile)
+      if (!info.isFile() || info.size > MAX_HISTORY_FILE_BYTES) return []
+      const raw = await readTextFile(effectivenessAlertFile)
+      if (!raw) return []
+      const parsed = JSON.parse(raw) as { alerts?: unknown }
+      if (!Array.isArray(parsed.alerts)) return []
+      return parsed.alerts.filter((entry): entry is { at: string; date: string; eventId: string | null; alert: Record<string, unknown> } => {
+        if (!entry || typeof entry !== 'object') return false
+        const row = entry as Record<string, unknown>
+        return typeof row.at === 'string' && typeof row.date === 'string' && Boolean(row.alert) && typeof row.alert === 'object'
+      }).slice(-50)
+    } catch {
+      return []
+    }
+  }
+
+  // R529: emit observability.effectiveness.decline once per UTC day while the
+  // sustained-decline alert is active; every emission is kept in bounded history.
+  async function maybeEmitEffectivenessAlert(nowMs: number): Promise<{ emitted: boolean; alert: ReturnType<typeof buildRecommendationEffectivenessTimeline>['alert'] | null }> {
+    return withLock(join(stores.config.home, '.locks'), 'effectiveness-alerts', async () => {
+      const date = new Date(nowMs).toISOString().slice(0, 10)
+      let lastAlertDate: string | null = null
+      try {
+        const raw = await readTextFile(effectivenessAlertFile)
+        if (raw && raw.length <= MAX_HISTORY_FILE_BYTES) {
+          const parsed = JSON.parse(raw) as { lastAlertDate?: unknown }
+          if (typeof parsed.lastAlertDate === 'string') lastAlertDate = parsed.lastAlertDate
+        }
+      } catch {
+        lastAlertDate = null
+      }
+      const { tasks } = await listTasksWithTrends({ ownerId: null, operator: true }, nowMs)
+      const timeline = buildRecommendationEffectivenessTimeline(tasks, { nowMs, days: 30 })
+      if (!timeline.alert.active || lastAlertDate === date) return { emitted: false, alert: timeline.alert }
+      const recorded = await stores.events.record({
+        name: 'observability.effectiveness.decline',
+        ownerId: null,
+        ts: new Date(nowMs).toISOString(),
+        data: {
+          date,
+          reason: timeline.alert.reason ?? 'sustained_decline',
+          recentEffectiveRatePct: timeline.alert.recentEffectiveRatePct,
+          previousEffectiveRatePct: timeline.alert.previousEffectiveRatePct,
+          dropPct: timeline.alert.dropPct,
+          consecutiveDecliningDays: timeline.alert.consecutiveDecliningDays,
+          recentRecommendations: timeline.alert.recentRecommendations,
+          previousRecommendations: timeline.alert.previousRecommendations,
+          detail: timeline.alert.detail,
+          link: '/api/observability/effectiveness/alerts',
+        },
+      }).catch(() => null)
+      const eventId = recorded && typeof recorded === 'object' && typeof (recorded as { id?: unknown }).id === 'string'
+        ? (recorded as { id: string }).id
+        : null
+      const history = await readEffectivenessAlertHistory()
+      history.push({ at: new Date(nowMs).toISOString(), date, eventId, alert: { ...timeline.alert } })
+      await writeFileAtomic(effectivenessAlertFile, `${JSON.stringify({ version: 1, lastAlertDate: date, alerts: history.slice(-50) })}\n`, { mode: 0o600 })
+      return { emitted: true, alert: timeline.alert }
+    })
+  }
+
+  // R527/R528/R529: automatic SLA escalation, snooze reminders, second-level
+  // escalation, daily digest, channel delivery and skill catalog diff events.
+  async function maybeEmitSlaDigest(nowMs: number): Promise<{ emitted: boolean; digest: ReturnType<typeof buildSlaDigest> | null; deliveries: number }> {
     const now = new Date(nowMs)
     const hour = Math.max(0, Math.min(23, stores.config.slaDigestHourUtc))
-    if (now.getUTCHours() < hour) return { emitted: false, digest: null }
+    if (now.getUTCHours() < hour) return { emitted: false, digest: null, deliveries: 0 }
     const date = now.toISOString().slice(0, 10)
     const stateFile = join(stores.config.home, 'sla-digest-state.json')
     return withLock(join(stores.config.home, '.locks'), 'sla-digest', async () => {
@@ -7435,7 +7535,7 @@ export async function createMcpAioApp(
       } catch {
         lastDate = null
       }
-      if (lastDate === date) return { emitted: false, digest: null }
+      if (lastDate === date) return { emitted: false, digest: null, deliveries: 0 }
       const tasks = await stores.observabilityTasks.list()
       const digest = buildSlaDigest(tasks, {
         nowMs,
@@ -7470,8 +7570,30 @@ export async function createMcpAioApp(
           },
         }).catch(() => undefined)
       }
+      let deliveredCount = 0
+      if (digest.openRegressions > 0) {
+        for (const group of digest.groups.slice(0, 20)) {
+          const resolution = resolveSlaRoute({ team: group.team, onCall: group.onCall }, stores.config.slaRoutes)
+          const route = resolution.routeKey ? stores.config.slaRoutes[resolution.routeKey] : null
+          if (!resolution.routeKey || !route || route.channels.length === 0) continue
+          const records = await slaDelivery.deliver(resolution.routeKey, route, 'sla_digest', {
+            event: 'sla_digest',
+            date: digest.date,
+            team: group.team ?? undefined,
+            onCall: group.onCall ?? undefined,
+            openRegressions: group.open,
+            breached: group.breached,
+            secondLevel: group.secondLevel,
+            target: group.level1Target,
+            secondLevelTarget: group.level2Target,
+            link: `/api/observability/sla/digests/${digest.date}?format=md`,
+          }, nowMs)
+          deliveredCount += records.filter((record) => record.outcome === 'delivered').length
+        }
+        await saveSlaDigestHistory(digest, nowMs, deliveredCount)
+      }
       await writeFileAtomic(stateFile, `${JSON.stringify({ version: 1, lastDigestDate: date })}\n`, { mode: 0o600 })
-      return { emitted: digest.openRegressions > 0, digest }
+      return { emitted: digest.openRegressions > 0, digest, deliveries: deliveredCount }
     })
   }
 
@@ -7483,6 +7605,7 @@ export async function createMcpAioApp(
     let breached = 0
     let reminded = 0
     let escalatedLevel2 = 0
+    let delivered = 0
     for (const change of changes) {
       const task = change.task
       if (change.action === 'sla_breached') {
@@ -7511,6 +7634,27 @@ export async function createMcpAioApp(
             link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
           },
         }).catch(() => undefined)
+        const routeResolution = resolveSlaRoute(task, stores.config.slaRoutes)
+        const route = routeResolution.routeKey ? stores.config.slaRoutes[routeResolution.routeKey] : null
+        if (routeResolution.routeKey && route && route.channels.length > 0) {
+          const records = await slaDelivery.deliver(routeResolution.routeKey, route, 'sla_breached', {
+            event: 'sla_breached',
+            taskId: task.id,
+            subject: task.subject,
+            group: task.group,
+            team: task.team ?? undefined,
+            onCall: task.onCall ?? undefined,
+            assignee: task.assignee ?? undefined,
+            level: 1,
+            target: change.escalation?.target ?? task.escalationTarget ?? route.level1,
+            secondLevelTarget: change.escalation?.level2 ?? task.secondLevelTarget ?? route.level2,
+            ageMinutes: change.sla?.ageMinutes ?? 0,
+            targetMinutes: change.sla?.targetMinutes ?? 60,
+            dueAt: change.sla?.dueAt ?? undefined,
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          }, nowMs)
+          delivered += records.filter((record) => record.outcome === 'delivered').length
+        }
         emitTaskOtel({
           name: 'mcp.observability.task',
           action: 'sla_breached',
@@ -7543,6 +7687,27 @@ export async function createMcpAioApp(
             link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
           },
         }).catch(() => undefined)
+        const routeResolution = resolveSlaRoute(task, stores.config.slaRoutes)
+        const route = routeResolution.routeKey ? stores.config.slaRoutes[routeResolution.routeKey] : null
+        if (routeResolution.routeKey && route && route.channels.length > 0) {
+          const records = await slaDelivery.deliver(routeResolution.routeKey, route, 'escalated_level2', {
+            event: 'escalated_level2',
+            taskId: task.id,
+            subject: task.subject,
+            group: task.group,
+            team: task.team ?? undefined,
+            onCall: task.onCall ?? undefined,
+            assignee: task.assignee ?? undefined,
+            level: 2,
+            target: change.escalation?.target ?? change.escalation?.level2 ?? task.secondLevelTarget ?? route.level2,
+            secondLevelTarget: change.escalation?.level2 ?? task.secondLevelTarget ?? route.level2,
+            ageMinutes: change.sla?.ageMinutes ?? 0,
+            targetMinutes: change.sla?.targetMinutes ?? 60,
+            dueAt: change.sla?.dueAt ?? undefined,
+            link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+          }, nowMs)
+          delivered += records.filter((record) => record.outcome === 'delivered').length
+        }
         emitTaskOtel({
           name: 'mcp.observability.task',
           action: 'escalated_level2',
@@ -7562,14 +7727,22 @@ export async function createMcpAioApp(
       }
     }
     const digest = await maybeEmitSlaDigest(nowMs)
+    const effectiveness = await maybeEmitEffectivenessAlert(nowMs)
     return {
       ok: true,
       generatedAt: new Date(nowMs).toISOString(),
       breached,
       reminded,
       escalatedLevel2,
+      deliveries: delivered + digest.deliveries,
       digestEmitted: digest.emitted,
       digest: digest.digest,
+      effectivenessAlert: {
+        emitted: effectiveness.emitted,
+        active: effectiveness.alert?.active ?? false,
+        reason: effectiveness.alert?.reason ?? null,
+        dropPct: effectiveness.alert?.dropPct ?? 0,
+      },
       changes: changes.map((change) => ({
         action: change.action,
         taskId: change.task.id,
@@ -7885,6 +8058,7 @@ export async function createMcpAioApp(
         limit: 100,
         offset,
         reports,
+        osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
       all.push(...current.recommendations)
       if (!current.paging.hasMore || current.paging.nextOffset === null) break
@@ -7912,6 +8086,7 @@ export async function createMcpAioApp(
         limit: 100,
         offset,
         reports,
+        osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
       const found = current.recommendations.find((recommendation) => recommendation.id === id)
       if (found) return found
@@ -8105,6 +8280,7 @@ export async function createMcpAioApp(
         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
         reports,
         tasks: accessibleTasks,
+        osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
       const feedback = buildFeedbackReadModel(reports, events, {
         nowMs,
@@ -8446,6 +8622,158 @@ export async function createMcpAioApp(
   app.post('/api/observability/sla/evaluate', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       sendRedactedJson(res, 200, await evaluateTaskSlaWatch(Date.now()))
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R529: SLA channel delivery history with strict paging and outcome filter.
+  app.get('/api/observability/sla/deliveries', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '50'
+      if (!/^\d+$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_LIMIT', error: 'INVALID_DELIVERY_LIMIT' })
+        return
+      }
+      const limit = Math.max(1, Math.min(200, Number.parseInt(rawLimit, 10)))
+      const rawOutcome = typeof req.query.outcome === 'string' ? req.query.outcome.trim().toLowerCase() : ''
+      const outcomes = ['delivered', 'http_error', 'suppressed_quiet_hours', 'duplicate', 'blocked', 'network_error', 'too_large'] as const
+      if (rawOutcome && !(outcomes as readonly string[]).includes(rawOutcome)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_OUTCOME', error: 'INVALID_DELIVERY_OUTCOME' })
+        return
+      }
+      const all = await slaDelivery.history()
+      const filtered = rawOutcome ? all.filter((row) => row.outcome === rawOutcome) : all
+      const deliveries = filtered.slice(-limit).reverse()
+      sendRedactedJson(res, 200, { ok: true, filters: { outcome: rawOutcome || null, limit }, total: filtered.length, deliveries })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R529: sent SLA digest history with Markdown export of any stored or current digest.
+  app.get('/api/observability/sla/digests', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '30'
+      if (!/^\d+$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_LIMIT', error: 'INVALID_DIGEST_LIMIT' })
+        return
+      }
+      const limit = Math.max(1, Math.min(60, Number.parseInt(rawLimit, 10)))
+      const history = (await readSlaDigestHistory()).slice(-limit).reverse()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        paging: { limit, total: history.length },
+        digests: history.map((entry) => ({
+          date: entry.digest.date,
+          generatedAt: entry.digest.generatedAt,
+          sentAt: entry.sentAt,
+          deliveries: entry.deliveries,
+          openRegressions: entry.digest.openRegressions,
+          breached: entry.digest.breached,
+          secondLevel: entry.digest.secondLevel,
+          markdownUrl: `/api/observability/sla/digests/${entry.digest.date}?format=md`,
+        })),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/observability/sla/digests/latest', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'json' && rawFormat !== 'md') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_FORMAT', error: 'INVALID_DIGEST_FORMAT' })
+        return
+      }
+      const history = await readSlaDigestHistory()
+      let digest = history.length > 0 ? history[history.length - 1]!.digest : null
+      if (!digest) {
+        const tasks = await stores.observabilityTasks.list()
+        digest = buildSlaDigest(tasks, { nowMs: Date.now(), targetMinutes: 60, routes: stores.config.slaRoutes })
+      }
+      if (rawFormat === 'md') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/markdown; charset=utf-8')
+          .setHeader('Content-Disposition', `inline; filename="sla-digest-${digest.date}.md"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(renderSlaDigestMarkdown(digest))
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, digest })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/observability/sla/digests/:date', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const date = String(req.params.date ?? '')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T00:00:00Z`))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_DATE', error: 'INVALID_DIGEST_DATE' })
+        return
+      }
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'json' && rawFormat !== 'md') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_FORMAT', error: 'INVALID_DIGEST_FORMAT' })
+        return
+      }
+      const entry = (await readSlaDigestHistory()).find((row) => row.digest.date === date) ?? null
+      if (!entry) {
+        sendRedactedJson(res, 404, { ok: false, code: 'DIGEST_NOT_FOUND', error: 'DIGEST_NOT_FOUND' })
+        return
+      }
+      if (rawFormat === 'md') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/markdown; charset=utf-8')
+          .setHeader('Content-Disposition', `inline; filename="sla-digest-${date}.md"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(renderSlaDigestMarkdown(entry.digest))
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, sentAt: entry.sentAt, deliveries: entry.deliveries, digest: entry.digest })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R529: history of observability.effectiveness.decline alerts (operator only).
+  app.get('/api/observability/effectiveness/alerts', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '20'
+      if (!/^\d+$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_ALERT_LIMIT', error: 'INVALID_ALERT_LIMIT' })
+        return
+      }
+      const limit = Math.max(1, Math.min(50, Number.parseInt(rawLimit, 10)))
+      const all = await readEffectivenessAlertHistory()
+      const alerts = all.slice(-limit).reverse()
+      sendRedactedJson(res, 200, { ok: true, paging: { limit, total: all.length }, alerts })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R529: osiris-lite feedback loop: usage, errors, tokens, cost and MCP
+  // development recommendations from calls to osiris_* tools.
+  app.get('/api/observability/osiris', requireScope('traces:read'), async (req, res) => {
+    try {
+      const rawWindow = typeof req.query.windowMinutes === 'string' ? req.query.windowMinutes.trim() : '1440'
+      if (!/^\d+$/.test(rawWindow)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_OSIRIS_WINDOW', error: 'INVALID_OSIRIS_WINDOW' })
+        return
+      }
+      const windowMinutes = Math.max(1, Math.min(43_200, Number.parseInt(rawWindow, 10)))
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const reports = await stores.observabilityFeedback.list(access)
+      const model = buildOsirisFeedbackReadModel(events, reports, {
+        nowMs: Date.now(),
+        windowMinutes,
+        costPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
+      })
+      sendRedactedJson(res, 200, { ok: true, ...model })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -9120,7 +9448,7 @@ export async function createMcpAioApp(
   })
 
   // R110: operator review/quarantine transition for one feedback entry.
-  app.post('/api/feedback/:id/review', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/feedback/:id/review', requireScope('traces:write'), (req, res, next) => requireOperatorRole(req, res, next), async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>
       const requested = body.status ?? body.reviewStatus
@@ -11950,16 +12278,24 @@ export async function createMcpAioApp(
   })
 
   app.get('/api/git/insights', requireScope('traces:read'), async (req, res) => {
-    const rawCommits = Number.parseInt(String(req.query.commits ?? '100'), 10)
-    const maxCommits = Number.isFinite(rawCommits) ? rawCommits : 100
+    const rawCommits = typeof req.query.commits === 'string' ? req.query.commits.trim() : '100'
+    if (!/^\d+$/.test(rawCommits) || Number.parseInt(rawCommits, 10) < 1 || Number.parseInt(rawCommits, 10) > 1000) {
+      sendRedactedJson(res, 400, { ok: false, code: 'INVALID_COMMITS', error: 'INVALID_COMMITS' })
+      return
+    }
+    const maxCommits = Number.parseInt(rawCommits, 10)
     const result = await stores.git.insights({ maxCommits })
     sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'git/insights'))
   })
 
   app.get('/api/git/release-notes', requireScope('traces:read'), async (req, res) => {
     const since = typeof req.query.since === 'string' ? req.query.since.trim() : undefined
-    const rawCommits = Number.parseInt(String(req.query.commits ?? '100'), 10)
-    const maxCommits = Number.isFinite(rawCommits) ? rawCommits : 100
+    const rawCommits = typeof req.query.commits === 'string' ? req.query.commits.trim() : '100'
+    if (!/^\d+$/.test(rawCommits) || Number.parseInt(rawCommits, 10) < 1 || Number.parseInt(rawCommits, 10) > 1000) {
+      sendRedactedJson(res, 400, { ok: false, code: 'INVALID_COMMITS', error: 'INVALID_COMMITS' })
+      return
+    }
+    const maxCommits = Number.parseInt(rawCommits, 10)
     try {
       const result = await stores.git.releaseNotes({ since, maxCommits })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'git/release-notes'))
@@ -18465,7 +18801,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/probe', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/probe', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       targetServerId: z.string().max(120).nullable().optional(),
     })
@@ -18500,7 +18836,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/heartbeat-poll', requireScope('traces:read'), async (_req, res) => {
+  app.post('/api/mcp/fleet-overview/heartbeat-poll', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const result = await stores.coordinationHub.pollMcpFleetHeartbeats(
         {
@@ -18527,7 +18863,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/mcp/fleet-overview/heartbeat-config', requireScope('traces:read'), async (req, res) => {
+  app.patch('/api/mcp/fleet-overview/heartbeat-config', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       pollingEnabled: z.boolean().optional(),
       pollIntervalMs: z.number().min(1000).max(120000).optional(),
@@ -18569,7 +18905,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/simulate-fault', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/simulate-fault', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       serverId: z.string().min(2).max(120),
       mode: z.enum(['disconnect', 'latency_spike', 'reconnect']),
@@ -18611,7 +18947,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/alerts/:alertId/action', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/alerts/:alertId/action', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z.enum(['acknowledge', 'reconnect_and_resolve']),
     })
@@ -18971,7 +19307,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/jsonrpc-telemetry/capture', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/jsonrpc-telemetry/capture', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolName: z.string().min(1).max(120),
       serverId: z.string().max(120).optional(),
@@ -19038,7 +19374,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/fleet-overview/export-report', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/fleet-overview/export-report', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       serverId: z.string().max(120).nullable().optional(),
       format: z.enum(['pdf', 'markdown', 'both']).optional().default('both'),

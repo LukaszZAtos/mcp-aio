@@ -26,6 +26,8 @@ export interface ObservabilityFeedbackCall {
   error?: string
   durationMs?: number
   tokens?: number
+  /** R529: reported cost in USD for this call (0-1000). */
+  costUsd?: number
 }
 
 export interface ObservabilityFeedbackReport {
@@ -52,6 +54,9 @@ function normalizeCall(raw: unknown): ObservabilityFeedbackCall | null {
   if (typeof row.error === 'string' && row.error.trim()) call.error = row.error.slice(0, 500)
   if (typeof row.durationMs === 'number' && Number.isFinite(row.durationMs) && row.durationMs >= 0) call.durationMs = row.durationMs
   if (typeof row.tokens === 'number' && Number.isFinite(row.tokens) && row.tokens >= 0) call.tokens = Math.round(row.tokens)
+  if (typeof row.costUsd === 'number' && Number.isFinite(row.costUsd) && row.costUsd >= 0 && row.costUsd <= 1000) {
+    call.costUsd = Math.round(row.costUsd * 1_000_000) / 1_000_000
+  }
   return call
 }
 

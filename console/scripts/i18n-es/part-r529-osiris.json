@@ -1,0 +1,8 @@
+{
+  "osiris.title": "Bucle de retorno osiris-lite",
+  "osiris.subtitle": "Llamadas osiris_*: uso, errores, coste y recomendaciones para MCP",
+  "osiris.summary": "{calls} llamadas, {errors} errores, {tokens} tokens, ~${cost} coste, {tools} herramientas",
+  "osiris.empty": "No hay llamadas osiris_* en la ventana.",
+  "osiris.toolRow": "{tool}: {calls} llamadas, {errors} err., ${cost}",
+  "osiris.loadError": "No se pudieron cargar los datos de osiris-lite."
+}

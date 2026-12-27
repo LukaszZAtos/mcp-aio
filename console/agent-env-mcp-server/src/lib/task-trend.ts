@@ -478,6 +478,28 @@ export interface RecommendationEffectivenessTotals extends Omit<RecommendationEf
   meanVerificationMinutes: number
 }
 
+/** R529: Markdown export of one daily SLA digest (history or current). */
+export function renderSlaDigestMarkdown(digest: SlaDigest): string {
+  const lines = [
+    `# SLA digest ${digest.date}`,
+    '',
+    `- Generated: ${digest.generatedAt}`,
+    `- SLA target: ${digest.targetMinutes} min`,
+    `- Open regressions: ${digest.openRegressions}`,
+    `- Breached: ${digest.breached}`,
+    `- Second level: ${digest.secondLevel}`,
+    '',
+    '| Team | On-call | Level 1 | Level 2 | Routed by | Open | Breached | At risk | Second level | Oldest age (min) |',
+    '| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |',
+  ]
+  for (const group of digest.groups) {
+    const cell = (value: string | null) => (value ?? '-').replace(/\|/g, '\\|').slice(0, 80)
+    lines.push(`| ${cell(group.team)} | ${cell(group.onCall)} | ${cell(group.level1Target)} | ${cell(group.level2Target)} | ${group.routedBy} | ${group.open} | ${group.breached} | ${group.atRisk} | ${group.secondLevel} | ${group.oldestAgeMinutes} |`)
+  }
+  lines.push('')
+  return lines.join('\n')
+}
+
 export interface RecommendationEffectivenessGroup {
   kind: string
   recommendations: number

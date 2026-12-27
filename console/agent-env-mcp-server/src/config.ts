@@ -18,6 +18,12 @@ function boundedIntEnv(name: string, fallback: number, min: number, max: number)
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
 }
 
+function boundedFloatEnv(name: string, fallback: number, min: number, max: number): number {
+  const parsed = Number.parseFloat(process.env[name] ?? '')
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.max(min, Math.min(max, parsed))
+}
+
 function boolEnv(name: string, fallback: boolean): boolean {
   const raw = process.env[name]?.trim().toLowerCase()
   if (!raw) return fallback
@@ -268,6 +274,8 @@ export interface Config {
   slaRoutes: SlaRouteMap
   slaSecondLevelMinutes: number
   slaDigestHourUtc: number
+  /** R529: estimated USD per 1M tokens for osiris_* feedback cost. */
+  osirisCostPerMillionTokensUsd: number
   githubApi: string
   githubRaw: string
   githubToken: string
@@ -545,6 +553,7 @@ export const config: Config = {
   slaRoutes: parseSlaRoutes(process.env.AGENT_ENV_SLA_ROUTES),
   slaSecondLevelMinutes: intEnv('AGENT_ENV_SLA_SECOND_LEVEL_MINUTES', 30),
   slaDigestHourUtc: boundedIntEnv('AGENT_ENV_SLA_DIGEST_HOUR_UTC', 8, 0, 23),
+  osirisCostPerMillionTokensUsd: boundedFloatEnv('AGENT_ENV_OSIRIS_COST_PER_MILLION_TOKENS_USD', 0.6, 0, 1000),
   githubApi: process.env.AGENT_ENV_GITHUB_API?.trim() || 'https://api.github.com',
   githubRaw: process.env.AGENT_ENV_GITHUB_RAW?.trim() || 'https://raw.githubusercontent.com',
   githubToken: process.env.GITHUB_TOKEN?.trim() || process.env.AGENT_ENV_GITHUB_TOKEN?.trim() || '',

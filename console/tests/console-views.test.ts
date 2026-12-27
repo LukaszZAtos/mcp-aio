@@ -287,6 +287,11 @@ async function main(): Promise<void> {
       role: 'agent',
       scopes: ['mcp:call'],
     })
+    const obsWriteAgentToken = await stores.tokens.create({
+      label: 'obs-write-agent',
+      role: 'agent',
+      scopes: ['traces:read', 'traces:write'],
+    })
     const obsAt = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * 60_000).toISOString()
     const addObsEvent = (
       tokenId: string | null,
@@ -307,6 +312,23 @@ async function main(): Promise<void> {
       })
     }
     addObsEvent(obsReaderAToken.record.id, 'fs_read', 90, { durationMs: 100, outputBytes: 1000 })
+    // R529: osiris-lite loop rows. Operator sees null-owner errors; token A only sees its own osiris_ingest row.
+    for (let i = 0; i < 3; i += 1) {
+      addObsEvent(null, 'osiris_query', 91 + i, {
+        status: 'error',
+        error: 'Invalid arguments: query is required',
+        durationMs: 110,
+        tokens: 20_000,
+        meta: { failure: true },
+      })
+    }
+    addObsEvent(obsReaderAToken.record.id, 'osiris_ingest', 90, {
+      status: 'error',
+      error: 'Invalid arguments: input is required',
+      durationMs: 40,
+      tokens: 50_000,
+      meta: { failure: true },
+    })
     for (let i = 0; i < 6; i += 1) {
       addObsEvent(obsReaderAToken.record.id, 'fs_read', 5 + i * 0.2, {
         status: i < 5 ? 'error' : 'ok',
@@ -1794,6 +1816,102 @@ async function main(): Promise<void> {
         }
       }
     }
+
+    // --- R529: audit authz/numeric validation, SLA delivery/digest history,
+    // effectiveness alert history and the owner-scoped osiris feedback loop ---
+    const apiCall = async (
+      path: string,
+      options: { method?: string; token?: string | null; body?: unknown } = {},
+    ): Promise<{ status: number; text: string; json: AnyRecord | null }> => {
+      const headers: Record<string, string> = {}
+      if (options.token !== null) headers.Authorization = `Bearer ${options.token ?? token}`
+      if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+      const response = await fetch(`${base}${path}`, {
+        method: options.method ?? 'GET',
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      })
+      const text = await response.text()
+      let json: AnyRecord | null = null
+      try { json = JSON.parse(text) as AnyRecord } catch { json = null }
+      return { status: response.status, text, json }
+    }
+
+    const osirisAdmin = await apiCall('/api/observability/osiris?windowMinutes=1440')
+    assert.equal(osirisAdmin.status, 200, osirisAdmin.text)
+    assert.equal(osirisAdmin.json!.format, 'mcp-aio-osiris-feedback-v1')
+    assert.ok(osirisAdmin.json!.summary.calls >= 4, 'operator sees osiris_* usage')
+    assert.ok(osirisAdmin.json!.summary.errors >= 4, 'operator sees osiris_* errors')
+    assert.ok(osirisAdmin.json!.summary.tokens >= 110_000, 'operator sees osiris_* tokens')
+    assert.ok(osirisAdmin.json!.summary.costUsd > 0, 'operator sees osiris_* estimated cost')
+    assert.ok((osirisAdmin.json!.tools as AnyRecord[]).some((row) => row.tool === 'osiris_query'))
+    assert.ok((osirisAdmin.json!.recommendations as AnyRecord[]).some((rec) => rec.kind === 'osiris_error_pattern'), 'osiris errors feed MCP development recommendations')
+    assert.ok((osirisAdmin.json!.recommendations as AnyRecord[]).some((rec) => rec.kind === 'osiris_cost_hotspot'), 'osiris cost feeds MCP development recommendations')
+    const osirisOwner = await apiCall('/api/observability/osiris?windowMinutes=1440', { token: obsReaderAToken.token })
+    assert.equal(osirisOwner.status, 200, osirisOwner.text)
+    assert.equal(osirisOwner.json!.summary.calls, 1, 'agent token sees only its own osiris_* calls')
+    assert.equal(osirisOwner.json!.summary.errors, 1, 'agent token does not see operator osiris errors')
+    assert.equal((await apiCall('/api/observability/osiris?windowMinutes=10abc')).status, 400, 'osiris window rejects non-digits')
+    assert.equal((await apiCall('/api/observability/osiris', { token: obsNoScopeToken.token })).status, 403, 'osiris endpoint requires traces:read')
+
+    // A1: every mutating fleet route and feedback review rejects a non-operator agent token.
+    for (const path of [
+      '/api/mcp/fleet-overview/probe',
+      '/api/mcp/fleet-overview/heartbeat-poll',
+      '/api/mcp/fleet-overview/simulate-fault',
+      '/api/mcp/fleet-overview/jsonrpc-telemetry/capture',
+      '/api/mcp/fleet-overview/export-report',
+    ]) {
+      const denied = await apiCall(path, { method: 'POST', token: obsWriteAgentToken.token, body: {} })
+      assert.equal(denied.status, 403, `${path} must require an operator role for agent tokens`)
+    }
+    const deniedConfig = await apiCall('/api/mcp/fleet-overview/heartbeat-config', { method: 'PATCH', token: obsWriteAgentToken.token, body: {} })
+    assert.equal(deniedConfig.status, 403, 'fleet heartbeat config requires an operator role')
+    const deniedReview = await apiCall('/api/feedback/fb-r529/review', { method: 'POST', token: obsWriteAgentToken.token, body: { action: 'dismiss' } })
+    assert.equal(deniedReview.status, 403, 'feedback review requires an operator role even with traces:write')
+
+    // A2: numeric commit params are strict digits-only.
+    for (const path of ['/api/git/insights?commits=10abc', '/api/git/release-notes?commits=10abc', '/api/git/insights?commits=0', '/api/git/release-notes?commits=1001']) {
+      const bad = await apiCall(path)
+      assert.equal(bad.status, 400, `${path} must answer 400`)
+      assert.equal(bad.json!.code, 'INVALID_COMMITS')
+    }
+
+    // R529 SLA and effectiveness alert endpoints are operator-only and validate inputs.
+    for (const path of ['/api/observability/sla/deliveries', '/api/observability/sla/digests', '/api/observability/sla/digests/latest', '/api/observability/effectiveness/alerts']) {
+      assert.equal((await apiCall(path, { token: obsReaderAToken.token })).status, 403, `${path} must be operator-only`)
+    }
+    for (const path of [
+      '/api/observability/sla/deliveries?limit=abc',
+      '/api/observability/sla/deliveries?outcome=exploded',
+      '/api/observability/sla/digests?limit=1x',
+      '/api/observability/sla/digests/latest?format=xml',
+      '/api/observability/sla/digests/not-a-date',
+      '/api/observability/sla/digests/2026-99-99',
+      '/api/observability/sla/digests/2026-03-20?format=xml',
+      '/api/observability/effectiveness/alerts?limit=abc',
+    ]) {
+      const bad = await apiCall(path)
+      assert.equal(bad.status, 400, `${path} must answer 400`)
+      assert.equal(typeof bad.json!.code, 'string')
+      assert.equal(bad.json!.code.startsWith('INVALID_'), true)
+    }
+    const digests = await apiCall('/api/observability/sla/digests?limit=5')
+    assert.equal(digests.status, 200, digests.text)
+    assert.equal(Array.isArray(digests.json!.digests), true)
+    const deliveries = await apiCall('/api/observability/sla/deliveries?limit=5&outcome=blocked')
+    assert.equal(deliveries.status, 200, deliveries.text)
+    assert.equal(deliveries.json!.filters.outcome, 'blocked')
+    const alertHistory = await apiCall('/api/observability/effectiveness/alerts?limit=5')
+    assert.equal(alertHistory.status, 200, alertHistory.text)
+    assert.equal(Array.isArray(alertHistory.json!.alerts), true)
+    const latestMdRes = await fetch(`${base}/api/observability/sla/digests/latest?format=md`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(latestMdRes.status, 200)
+    assert.equal(latestMdRes.headers.get('content-type')?.includes('text/markdown'), true)
+    assert.ok((await latestMdRes.text()).startsWith('# SLA digest'))
+    const missingDigest = await apiCall('/api/observability/sla/digests/1999-01-01')
+    assert.equal(missingDigest.status, 404)
+    assert.equal(missingDigest.json!.code, 'DIGEST_NOT_FOUND')
 
     console.log('console views tests passed: costs and skills numbers match the MCP tools')
   } finally {

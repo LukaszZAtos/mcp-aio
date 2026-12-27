@@ -1,0 +1,8 @@
+{
+  "osiris.title": "Зворотний зв’язок osiris-lite",
+  "osiris.subtitle": "Виклики osiris_*: використання, помилки, вартість і рекомендації для MCP",
+  "osiris.summary": "{calls} викликів, {errors} помилок, {tokens} токенів, ~${cost} вартості, {tools} інструментів",
+  "osiris.empty": "Немає викликів osiris_* у вікні.",
+  "osiris.toolRow": "{tool}: {calls} викл., {errors} пом., ${cost}",
+  "osiris.loadError": "Не вдалося завантажити дані osiris-lite."
+}

@@ -37,6 +37,7 @@ import {
   type EffectStatus,
 } from './observability-effect.js'
 import { FEEDBACK_MAX_CALLS_PER_REPORT, FEEDBACK_MAX_REPORT_BYTES } from '../store/observability-feedback.js'
+import { buildOsirisFeedbackReadModel } from './osiris-feedback.js'
 
 export const TOOL_RECOMMENDATIONS_FORMAT = 'mcp-aio-tool-recommendations-v1' as const
 export const TOOL_LEARNING_FEEDBACK_FORMAT = 'mcp-aio-observability-feedback-v1' as const
@@ -56,6 +57,8 @@ export const RECOMMENDATION_KINDS = [
   'validation_error_group',
   'feedback_error_pattern',
   'open_regressions',
+  'osiris_error_pattern',
+  'osiris_cost_hotspot',
 ] as const
 export type RecommendationKind = (typeof RECOMMENDATION_KINDS)[number]
 
@@ -95,6 +98,8 @@ export interface ToolRecommendationsOptions {
   afterMinutes?: number
   reports?: readonly ObservabilityFeedbackReport[]
   tasks?: readonly ObservabilityTask[]
+  /** R529: estimated USD per 1M tokens for osiris_* cost recommendations. */
+  osirisCostPerMillionTokensUsd?: number
 }
 
 export interface ToolRecommendationsReport {
@@ -278,6 +283,8 @@ const KIND_ORDER: Readonly<Record<RecommendationKind, number>> = {
   feedback_error_pattern: 4,
   never_used: 5,
   open_regressions: 6,
+  osiris_error_pattern: 7,
+  osiris_cost_hotspot: 8,
 }
 const SEVERITY_ORDER: Readonly<Record<RecommendationSeverity, number>> = { high: 0, medium: 1, low: 2 }
 
@@ -588,6 +595,28 @@ export function buildToolRecommendations(
     })
   }
 
+  // R529: osiris-lite calls (tools named osiris_*) feed development
+  // recommendations for MCP-AIO itself. Derived from traces and feedback
+  // reports in the same window, with a configurable per-token cost estimate.
+  const osiris = buildOsirisFeedbackReadModel(events, options.reports ?? [], {
+    nowMs,
+    windowMinutes,
+    costPerMillionTokensUsd: options.osirisCostPerMillionTokensUsd,
+  })
+  for (const item of osiris.recommendations) {
+    recommendations.push({
+      id: item.id,
+      kind: item.kind,
+      severity: item.severity,
+      subjectType: 'tool',
+      subject: item.subject,
+      group: toolGroupFor(item.subject),
+      reason: item.reason,
+      numbers: item.numbers,
+      action: item.action,
+    })
+  }
+
   // R524: open regressions are an alert with one concrete step. A task that
   // was verified before it regressed stays in the read model as an open task.
   const openRegressed = (options.tasks ?? []).filter(
@@ -789,6 +818,12 @@ export function validateFeedbackReport(raw: unknown): FeedbackValidationResult {
         return { ok: false, status: 400, code: 'FEEDBACK_INVALID', message: `calls[${index}].tokens must be 0-10000000.` }
       }
       call.tokens = Math.round(row.tokens)
+    }
+    if (row.costUsd !== undefined) {
+      if (typeof row.costUsd !== 'number' || !Number.isFinite(row.costUsd) || row.costUsd < 0 || row.costUsd > 1000) {
+        return { ok: false, status: 400, code: 'FEEDBACK_INVALID', message: `calls[${index}].costUsd must be 0-1000.` }
+      }
+      call.costUsd = Math.round(row.costUsd * 1_000_000) / 1_000_000
     }
     calls.push(call)
   }

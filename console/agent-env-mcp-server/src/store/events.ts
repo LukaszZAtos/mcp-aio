@@ -46,6 +46,8 @@ export const EVENT_NAMES = [
   'skills.sync.diff',
   'observability.sla.escalated',
   'observability.sla.digest',
+  // R529: sustained decline of recommendation effectiveness and osiris loop.
+  'observability.effectiveness.decline',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -310,6 +312,11 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
       return groups.some((group) => group && typeof group === 'object' && (group as Record<string, unknown>).team === team)
     }
   }
+  if (name === 'observability.effectiveness.decline') {
+    const reason = str('reason')
+    const date = str('date')
+    return (event) => (!reason || event.data.reason === reason) && (!date || event.data.date === date)
+  }
   if (name === 'memory.changed') {
     const profile = str('profile')
     const key = str('key')
@@ -376,6 +383,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Second-level SLA escalation for${text('taskId') ? ` task ${text('taskId')}` : ' regression'}${text('subject') ? ` (${text('subject')})` : ''} to ${text('target') || 'sla-lead'} after ${typeof data.secondLevelMinutes === 'number' ? data.secondLevelMinutes : 30} min.`
     case 'observability.sla.digest':
       return `Daily SLA digest for ${text('date') || 'today'}: ${typeof data.openRegressions === 'number' ? data.openRegressions : 0} open regression(s), ${typeof data.breached === 'number' ? data.breached : 0} breached, ${typeof data.secondLevel === 'number' ? data.secondLevel : 0} at second level.`
+    case 'observability.effectiveness.decline':
+      return `Recommendation effectiveness declined: ${typeof data.dropPct === 'number' ? data.dropPct : 0} pts (recent ${typeof data.recentEffectiveRatePct === 'number' ? data.recentEffectiveRatePct : 0}% vs previous ${typeof data.previousEffectiveRatePct === 'number' ? data.previousEffectiveRatePct : 0}%) for ${typeof data.consecutiveDecliningDays === 'number' ? data.consecutiveDecliningDays : 0} day(s) on ${text('date') || 'today'}.`
     default:
       return 'Event.'
   }
