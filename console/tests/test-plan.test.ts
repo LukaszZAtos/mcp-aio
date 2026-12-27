@@ -1,5 +1,5 @@
 /**
- * The console suites are one ordered plan of 87 commands
+ * The console suites are one ordered plan of 89 commands
  * (`scripts/test-plan.mjs`), run whole by `npm test` and in four parts by CI.
  * That split is only safe while the plan is one list: a command that is listed
  * twice runs twice, a command that falls out of every part is never run again,
@@ -50,27 +50,26 @@ test('every file a planned command names exists', () => {
   assert.deepEqual(missing, [], 'a planned command names a file that is not there')
 })
 
-test('the parts cover the plan exactly once, in range', () => {
+test('the parts cover the plan exactly once', () => {
   assert.ok(SHARDS.length > 1, 'a single part would not be a split')
-  const seen = new Map<number, number>()
-  SHARDS.forEach((indexes, position) => {
-    assert.ok(indexes.length > 0, `part ${position + 1} runs nothing`)
-    for (const index of indexes) {
-      assert.ok(Number.isInteger(index), `part ${position + 1} holds a non-integer index: ${index}`)
-      assert.ok(index >= 0 && index < PLAN.length, `part ${position + 1} points at ${index}, outside the plan`)
-      const previous = seen.get(index)
-      assert.equal(previous, undefined, `PLAN[${index}] is in part ${previous} and part ${position + 1}`)
-      seen.set(index, position + 1)
+  const position = new Map<string, number>()
+  SHARDS.forEach((commands, index) => {
+    assert.ok(commands.length > 0, `part ${index + 1} runs nothing`)
+    for (const command of commands) {
+      assert.ok(PLAN.includes(command), `part ${index + 1} runs a command the plan does not hold: ${command}`)
+      const previous = position.get(command)
+      assert.equal(previous, undefined, `${command} is in part ${previous} and part ${index + 1}`)
+      position.set(command, index + 1)
     }
   })
-  const unassigned = PLAN.map((_, index) => index).filter((index) => !seen.has(index))
+  const unassigned = PLAN.filter((command) => !position.has(command))
   assert.deepEqual(unassigned, [], 'a planned command is in no part, so no job would run it')
 })
 
 test('each part keeps the plan order, so a failure reads the same as in one chain', () => {
-  for (const [position, indexes] of SHARDS.entries()) {
-    const sorted = [...indexes].sort((a, b) => a - b)
-    assert.deepEqual(indexes, sorted, `part ${position + 1} lists its commands out of plan order`)
+  for (const [index, commands] of SHARDS.entries()) {
+    const positions = commands.map((command) => PLAN.indexOf(command))
+    assert.deepEqual(positions, [...positions].sort((a, b) => a - b), `part ${index + 1} lists its commands out of plan order`)
   }
 })
 

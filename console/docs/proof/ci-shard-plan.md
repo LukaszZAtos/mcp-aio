@@ -176,16 +176,22 @@ reported green: every part still ran commands, just not the ones it said.
 
 `SHARDS` now names each command instead of counting to it. A name cannot shift.
 The three suites arrived in the plan where the chain had them and took the lighter
-parts (1, 2 and 3), and the guard test now checks membership by name:
+parts (1, 2 and 1), and the guard test now checks membership by name:
 a command in two parts, in none, or not in `PLAN` fails. Their durations are not
 part of the measured table above.
 
 | | before the merge | after |
 | --- | --- | --- |
-| commands in the plan | 84 | 87 |
-| `main` chain coverage | 85 of 85 | 86 of 86 + the guard |
-| parts | 20 / 22 / 21 / 21 | 21 / 23 / 22 / 21 |
+| commands in the plan | 84 | 89 |
+| `main` chain coverage | 85 of 85 | 86 of 86 + the guard + two unwired suites |
+| parts | 20 / 22 / 21 / 21 | 22 / 23 / 22 / 22 |
 
+- **Two suites on `main` were never wired into anything.** The next merge brought
+  `tests/cost-forecast.test.ts` and `tests/policy-simulator.test.ts` together with
+  their modules, and neither was appended to the chain `npm test` ran: they existed
+  and would never have run on a pull request or on `main`. Both pass locally, so the
+  plan runs them now (parts 3 and 4). A test file nobody runs is a failure the plan
+  cannot see from the inside: the chain and the plan only know what they list.
 - **The runner still read the parts as positions.** The first run of the renamed parts failed all four of them in four seconds: `shard 1 refers to PLAN[tsx scripts/i18n-build.mts --check], which does not exist`. The guard test checked that the parts name commands, but the runner that turns a part into a list of commands had kept `PLAN[index]`. `shardCommands(shard)` is exported now and `tests/test-plan.test.ts` asserts that every part resolves to exactly the commands it names, so the two shapes cannot disagree again.
 
 ## What it did to a run

@@ -143,13 +143,20 @@ export const PLAN = [
   'tsx tests/observability-dashboard.test.ts',
   'tsx tests/context-ci-hook.test.ts',
   'tsx tests/instincts.test.ts',
-  // Last, because this one checks the plan itself: a command listed twice, a
-  // command in no part and a part CI does not run all fail here.
+  'tsx tests/cost-forecast.test.ts',
+  'tsx tests/policy-simulator.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
 /**
- * Which commands of `PLAN` belong to which CI shard, as indexes into `PLAN`.
+ * Which commands of `PLAN` belong to which CI shard, named by the command
+ * itself rather than by its position. Indexes were the first shape here, and a
+ * merge from `main` that added two suites to the chain shifted every index after
+ * them: the parts would have run the wrong suites, or past the end of the plan,
+ * and CI would have said green. A name cannot shift. The guard in
+ * `tests/test-plan.test.ts` still fails when a command is in two parts, in none,
+ * or is not in `PLAN` at all.
+ *
  * Measured per-command durations are in console/docs/proof/ci-shard-plan.md;
  * the parts are laid out so the measured totals stay within a few seconds.
  */
@@ -163,6 +170,7 @@ export const SHARDS = [
     'npm run eval:outcomes',
     'tsx tests/gateway-observability.test.ts',
     'tsx tests/resilience.test.ts',
+    'tsx --test tests/bench-regression-gate.test.ts',
     'tsx tests/task-conflict.test.ts',
     'tsx tests/previous-assets.test.ts',
     'tsx tests/overview-recovery.test.ts',
@@ -209,7 +217,6 @@ export const SHARDS = [
     'tsx tests/tool-descriptions-scan.test.ts',
     'tsx tests/execution-security.test.ts',
     'tsx tests/oauth-discovery.test.ts',
-    'tsx --test tests/bench-regression-gate.test.ts',
     'tsx tests/resource-notification-targets.test.ts',
     'tsx tests/capabilities.test.ts',
     'tsx scripts/task-handoff.mts',
@@ -225,6 +232,7 @@ export const SHARDS = [
     'tsx tests/skills-extension.test.ts',
     'tsx tests/poisoning-scanner.test.ts',
     'tsx tests/context-ci-hook.test.ts',
+    'tsx tests/cost-forecast.test.ts',
   ],
   [
     'tsx tests/self-improvement.test.ts',
@@ -248,8 +256,10 @@ export const SHARDS = [
     'tsx tests/catalog-snapshot.test.ts',
     'tsx tests/external-catalog.test.ts',
     'tsx tests/observability-dashboard.test.ts',
+    'tsx tests/policy-simulator.test.ts',
   ],
 ]
+
 export function shardCommands(shard) {
   return SHARDS[shard - 1].map((command) => {
     // The parts name commands, so a part can only go wrong by naming one the
