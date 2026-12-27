@@ -831,7 +831,7 @@ async function main(): Promise<void> {
         name: 'feedback.created',
         url: `${receiverBase}/main`,
         arguments: { type: 'bug' },
-        ttlMs: 30_000,
+        ttlMs: 300_000,
       })
       assert.equal(mainSub.result.resultType, 'complete')
       const mainSecret = mainSub.result.secret as string
@@ -1212,14 +1212,15 @@ async function main(): Promise<void> {
       assert.equal(fileAfterExpiry.includes(expiryId), false)
       const bTokenRecord = (await stores.tokens.list()).find((token) => token.label === 'r89-agent-b')
       assert.ok(bTokenRecord)
+      // Check ownership while B is authenticated. Revocation would also reject the request.
+      const otherUnsubscribe = await rpc(agentB, 'profile=full', 'events/unsubscribe', { id: mainId })
+      assert.ok(otherUnsubscribe.error, 'another token cannot remove a foreign subscription')
+      assert.equal(otherUnsubscribe.error.code, -32602, 'foreign subscriptions must be indistinguishable from missing ones')
       await stores.tokens.revoke(bTokenRecord!.id)
       await waitUntil(async () => {
         const file = await readFile(stores.webhooks.filePath, 'utf8').catch(() => '')
         return !file.includes(bSub.result.subscription.id as string)
       }, 3_000)
-      // Unsubscribe is owner-scoped; operator can remove any subscription.
-      const otherUnsubscribe = await rpc(agentB, 'profile=full', 'events/unsubscribe', { id: mainId })
-      assert.ok(otherUnsubscribe.error, 'another token cannot remove a foreign subscription')
       const removedMain = await rpc(agentA, 'profile=full', 'events/unsubscribe', { id: mainId })
       assert.equal(removedMain.result.removed, true)
     } finally {
