@@ -19,6 +19,7 @@ import { byteLimitFromEnv } from '../lib/bounded-read.js'
 import { resolveInsideReal, slugify } from '../lib/fsx.js'
 import { sanitizeGitSecrets, validateGitArgv, validateGitRemoteUrl } from '../lib/git-remote.js'
 import { scanPoisoningText, type PoisoningFinding } from '../lib/poisoning-scanner.js'
+import { SKILLS_MAX_FILES, SKILLS_MAX_TOTAL_BYTES } from '../lib/skills-extension.js'
 import {
   buildGitVaultAuthEnv,
   resolveVaultRepoAuthHeaders,
@@ -39,7 +40,17 @@ import type { SkillRecord, SkillStore } from '../store/skills.js'
 const execFileAsync = promisify(execFile)
 
 const GIT_TIMEOUT_MS = 60_000
-const MAX_FILES = 200
+/** Total files including SKILL.md (SEP-2640). */
+const MAX_FILES = 512
+/** Extra files besides SKILL.md; SKILL.md counts within MAX_FILES. */
+const MAX_EXTRA_FILES = Math.min(MAX_FILES, SKILLS_MAX_FILES) - 1
+/** The env override can lower the import total, never raise it over 16 MiB. */
+function repoMaxTotalBytes(): number {
+  return Math.min(
+    byteLimitFromEnv('AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES', 16 * 1024 * 1024),
+    SKILLS_MAX_TOTAL_BYTES,
+  )
+}
 /** Git is missing on the host; callers may fall back to a plain download. */
 export class GitMissingError extends Error {}
 
@@ -410,17 +421,25 @@ export class RepoCheckout {
 
   /** Download the files of several skills in one request instead of one per skill. */
   async prefetch(skills: RepoSkill[]): Promise<void> {
-    await this.download(skills.flatMap((skill) =>
-      this.select(skill).wanted.map((rel) => (skill.path ? `${skill.path}/${rel}` : rel))))
+    await this.download(skills.flatMap((skill) => {
+      const selection = this.select(skill)
+      if (selection.overLimit) return []
+      return selection.wanted.map((rel) => (skill.path ? `${skill.path}/${rel}` : rel))
+    }))
   }
 
-  private select(skill: RepoSkill): { wanted: string[]; skipped: Array<{ path: string; reason: string }> } {
+  private select(skill: RepoSkill): {
+    wanted: string[]
+    skipped: Array<{ path: string; reason: string }>
+    overLimit?: string
+  } {
     const prefix = skill.path ? `${skill.path}/` : ''
     const nested = this.files
       .filter((file) => file.path.startsWith(prefix) && basename(file.path) === 'SKILL.md' && file.path !== `${prefix}SKILL.md`)
       .map((file) => file.path.slice(0, -'SKILL.md'.length))
     const skipped: Array<{ path: string; reason: string }> = []
     const wanted: string[] = []
+    let overLimit: string | undefined
     for (const file of this.files) {
       if (!file.path.startsWith(prefix) || file.path === `${prefix}SKILL.md`) continue
       if (nested.some((dir) => file.path.startsWith(dir))) continue
@@ -429,10 +448,11 @@ export class RepoCheckout {
       if (!file.mode.startsWith('100')) skipped.push({ path: rel, reason: 'symlink or submodule' })
       else if (rel.split('/').some((part) => part.startsWith('.')) || rel.includes('SKILL.md')) {
         skipped.push({ path: rel, reason: 'hidden or reserved name' })
-      } else if (wanted.length >= MAX_FILES) skipped.push({ path: rel, reason: `more than ${MAX_FILES} files` })
-      else wanted.push(rel)
+      } else if (wanted.length >= MAX_EXTRA_FILES) {
+        overLimit = `Skill "${skill.name}" has more than ${MAX_FILES} files (limit ${MAX_FILES}, including SKILL.md). Nothing was saved.`
+      } else wanted.push(rel)
     }
-    return { wanted, skipped }
+    return { wanted, skipped, ...(overLimit ? { overLimit } : {}) }
   }
 
   /** The files that belong to one skill folder, plus what could not be stored. */
@@ -441,22 +461,20 @@ export class RepoCheckout {
     skipped: Array<{ path: string; reason: string }>
   }> {
     const prefix = skill.path ? `${skill.path}/` : ''
-    const { wanted, skipped } = this.select(skill)
+    const { wanted, skipped, overLimit } = this.select(skill)
+    if (overLimit) throw new Error(overLimit)
     await this.materialize(wanted.map((rel) => prefix + rel))
     const files: Record<string, Buffer> = {}
-    let budget = byteLimitFromEnv('AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES', 16 * 1024 * 1024)
-    for (let at = 0; at < wanted.length; at += 16) {
-      const batch = wanted.slice(at, at + 16)
-      const contents = await Promise.all(batch.map((rel) => this.read(prefix + rel, budget)))
-      for (const [index, rel] of batch.entries()) {
-        const data = contents[index]
-        if (!data || data.length > budget) {
-          skipped.push({ path: rel, reason: 'over the total size limit' })
-          continue
-        }
-        budget -= data.length
-        files[rel] = data
+    const maxTotalBytes = repoMaxTotalBytes()
+    let totalBytes = 0
+    for (const rel of wanted) {
+      const remaining = maxTotalBytes - totalBytes
+      const data = await this.read(prefix + rel, remaining)
+      if (!data || data.length > remaining) {
+        throw new Error(`Skill "${skill.name}" is too large (over the 16 MiB limit). Nothing was saved.`)
       }
+      totalBytes += data.length
+      files[rel] = data
     }
     return { files, skipped }
   }

@@ -4,5 +4,7 @@
   "catalog.sync.running": "Sincronización automática de skills en curso…",
   "catalog.sync.waiting": "Esperando la primera ejecución",
   "catalog.sync.summary": "Última sincronización automática: {fetched} obtenidas, {skipped} omitidas, {errors} errores, {entries} entradas",
-  "catalog.sync.nextRun": "Próxima sincronización automática: {at}"
+  "catalog.sync.nextRun": "Próxima sincronización automática: {at}",
+  "catalog.sync.downloads": "Habilidades descargadas: {downloaded}, rechazadas: {rejected}",
+  "catalog.sync.rejectedReason": "{source}: {name} – motivo: {reason}"
 }

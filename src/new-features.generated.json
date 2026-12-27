@@ -642,7 +642,7 @@
       "skill_import",
       "skill_read"
     ],
-    "repoMaxFiles": 200,
+    "repoMaxFiles": 512,
     "maxTotalMiB": 16,
     "maxSkillKiB": 256,
     "env": {

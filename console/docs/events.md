@@ -237,6 +237,23 @@ Delivery, retry and SSRF:
   Tests may shorten the queue with `AGENT_ENV_EVENTS_WEBHOOK_RETRY_DELAYS_MS`
   (comma-separated ms) or the legacy `AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS`
   test override. Timeouts use `AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS` (default 5 s).
+- R546 persists the retry queue and dead letters in
+  `$AGENT_ENV_HOME/events/webhook-queue.json` (atomic under its own lock, at
+  most 500 pending entries and 500 dead letters). A pending entry carries the
+  event ids, attempt count, `nextAttemptAt` and the last attempt outcome, HTTP
+  status, duration and time. After a restart the worker resumes the next
+  attempt from that file instead of starting at attempt 1. An event that
+  exhausts the attempts (or is no longer retained) moves to dead letters with
+  `reason: "max_attempts"` or `"event_gone"` and the last outcome/status; the
+  dead letter is never retried automatically. Unsubscribing or expiry drops
+  the subscription's pending entries. `events/deliveries` and
+  `GET /api/events/deliveries` keep the light attempt history
+  (`timestamp`, `durationMs`, `attempt`, `outcome`, `httpStatus`) and add a
+  sanitized `queue` object with `pending`, `deadLetters` and
+  `counts: { pending, due, deadLetters }`, filtered by caller like deliveries
+  and carrying no owner id, URL or error text. Tests cover a queue resume
+  after restart, dead-lettering, the HTTP queue view and `events/unsubscribe`
+  after a draft subscription's TTL refresh.
 - Body size is capped at `AGENT_ENV_EVENTS_WEBHOOK_MAX_BODY_BYTES` (16 KiB) and
   the response body at `AGENT_ENV_EVENTS_WEBHOOK_MAX_RESPONSE_BYTES` (64 KiB).
 - Only `https://` URLs are accepted; plain `http://` is refused unless the

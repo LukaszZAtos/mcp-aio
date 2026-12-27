@@ -11228,5 +11228,15 @@
     "key": "retention.auditViewShareLink",
     "pl": "Link tylko do odczytu",
     "en": "Read-only link"
+  },
+  {
+    "key": "catalog.sync.downloads",
+    "pl": "Pobrane skille: {downloaded}, odrzucone: {rejected}",
+    "en": "Downloaded skills: {downloaded}, rejected: {rejected}"
+  },
+  {
+    "key": "catalog.sync.rejectedReason",
+    "pl": "{source}: {name} — {reason}",
+    "en": "{source}: {name} — {reason}"
   }
 ]

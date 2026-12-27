@@ -8,7 +8,7 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import { defaultSources, SourceStore } from '../agent-env-mcp-server/src/store/sources.js'
 import { catalogSchedule, diffCatalogEntries, loadCatalog, skillSyncEnabled } from '../agent-env-mcp-server/src/sources/catalog.js'
 import { SkillSyncService } from '../agent-env-mcp-server/src/sources/sync.js'
-import { AUTO_DOWNLOAD_REASON_PREFIX, buildPublishedSkills } from '../agent-env-mcp-server/src/lib/skills-extension.js'
+import { AUTO_DOWNLOAD_REASON_PREFIX, buildPublishedSkills, createSkillsSource } from '../agent-env-mcp-server/src/lib/skills-extension.js'
 import { readFile } from 'node:fs/promises'
 import { registerSourceTools } from '../agent-env-mcp-server/src/tools/sources.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
@@ -608,7 +608,10 @@ try {
     await skills.save({ name: 'auto-skill', description: 'Local edit', instructions: 'My local instructions.', overwrite: true, reason: 'Local edit' })
     description = 'Auto description v3'
     instructions = 'Do the automated task, version three.'
-    await service.runOnce('manual')
+    const thirdRun = await service.runOnce('manual')
+    assert.equal(thirdRun.downloaded, 0, 'a protected local edit is not downloaded')
+    assert.equal(thirdRun.rejected, 1, 'a protected local edit is counted as rejected')
+    assert.match(String(thirdRun.sources[0]?.rejectedSkills?.[0]?.reason ?? ''), /local edit is protected/)
     const edited = await skills.read('auto-skill')
     assert.equal(edited!.instructions.trim(), 'My local instructions.', 'local edit is preserved')
     const builtAfterEdit = await buildPublishedSkills(
@@ -648,6 +651,92 @@ try {
     await service.runOnce('manual')
     assert.equal(await skills.read('builtin-one'), null, 'existing built-in baseline entry stays untouched')
     assert.ok(await skills.read('builtin-two'), 'new entry of a built-in source downloads on a later run')
+  } finally {
+    globalThis.fetch = originalFetch
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+// R546: sync reports downloaded and rejected counts with reasons, and built-in
+// baseline auto-download needs an explicit opt-in; skills/list publishes it.
+{
+  const dir = await mkdtemp(join(tmpdir(), 'skill-sync-r546-'))
+  try {
+    const sourceStore = new SourceStore(join(dir, 'sources.json'), join(dir, 'cache'), [{
+      id: 'builtin-r546', kind: 'url', label: 'Built-in R546',
+      target: 'https://example.org/r546-builtin.json', path: '', ref: 'main',
+      builtin: true, lastSyncAt: null, lastError: null,
+    }])
+    await sourceStore.init()
+    let entries = [
+      { name: 'builtin-alpha', description: 'Alpha', url: 'https://example.org/builtin-alpha/SKILL.md' },
+      { name: 'builtin-beta', description: 'Beta', url: 'https://example.org/builtin-beta/SKILL.md' },
+    ]
+    let htmlFor: string | null = null
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url.includes('r546-builtin.json')) return Response.json(entries)
+      if (htmlFor && url.includes(htmlFor)) return new Response('<!doctype html><html></html>')
+      return new Response('Built-in R546 skill instructions.')
+    }
+    // Default config: built-in baseline is skipped, nothing downloaded or rejected.
+    const defaultSkills = new SkillStore(join(dir, 'skills-default'))
+    const defaultCfg = { ...config, home: join(dir, 'home-default'), skillSyncMaxSources: 1, skillSyncIntervalMs: 60_000, skillSyncBackoffMs: 5000 }
+    assert.equal(defaultCfg.skillSyncAutoDownloadBuiltins, false, 'built-in baseline auto-download is off by default')
+    const defaultService = new SkillSyncService(sourceStore, defaultCfg, { skills: defaultSkills })
+    const defaultRun = await defaultService.runOnce('manual')
+    assert.equal(defaultRun.downloaded, 0)
+    assert.equal(defaultRun.rejected, 0)
+    assert.equal(await defaultSkills.read('builtin-alpha'), null, 'default leaves the built-in baseline untouched')
+
+    // Explicit opt-in: baseline downloads every entry; one bad entry is rejected with a reason.
+    const optInStore = new SourceStore(join(dir, 'sources-optin.json'), join(dir, 'cache-optin'), [{
+      id: 'builtin-r546-opt', kind: 'url', label: 'Built-in R546 opt-in',
+      target: 'https://example.org/r546-optin.json', path: '', ref: 'main',
+      builtin: true, lastSyncAt: null, lastError: null,
+    }])
+    await optInStore.init()
+    let optEntries = [
+      { name: 'optin-one', description: 'One', url: 'https://example.org/optin-one/SKILL.md' },
+      { name: 'optin-two', description: 'Two', url: 'https://example.org/optin-two/SKILL.md' },
+    ]
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url.includes('r546-optin.json')) return Response.json(optEntries)
+      return new Response('Opt-in built-in instructions.')
+    }
+    const optSkills = new SkillStore(join(dir, 'skills-optin'))
+    const optCfg = { ...config, home: join(dir, 'home-optin'), skillSyncAutoDownloadBuiltins: true, skillSyncMaxSources: 1, skillSyncIntervalMs: 60_000, skillSyncBackoffMs: 5000 }
+    const optService = new SkillSyncService(optInStore, optCfg, { skills: optSkills })
+    const optRun = await optService.runOnce('manual')
+    assert.equal(optRun.downloaded, 2, 'opt-in downloads the whole built-in baseline')
+    assert.equal(optRun.rejected, 0)
+    assert.equal(optRun.sources[0]?.downloaded, 2)
+    assert.equal((await optSkills.read('optin-one'))?.instructions.trim(), 'Opt-in built-in instructions.')
+    const optSource = createSkillsSource(
+      { skills: optSkills, skillGate: { report: async () => ({ promoted: [] }) } as never },
+      { includePlaybooks: false },
+    ) as unknown as { list: (params: Record<string, never>) => Promise<{ skills: Array<{ uri: string }> }> }
+    const listed = await optSource.list({})
+    assert.ok(listed.skills.some((entry) => entry.uri === 'skill://mcp-aio/optin-one/SKILL.md'), 'skills/list publishes the opt-in auto-downloaded skill')
+    assert.ok(listed.skills.some((entry) => entry.uri === 'skill://mcp-aio/optin-two/SKILL.md'))
+
+    // A bad catalog entry is rejected and its reason is recorded for the Sources panel.
+    optEntries = [
+      ...optEntries,
+      { name: 'optin-bad', description: 'Bad', url: 'https://example.org/optin-bad/SKILL.md' },
+    ]
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url.includes('r546-optin.json')) return Response.json(optEntries)
+      if (url.includes('optin-bad')) return new Response('<!doctype html><html></html>')
+      return new Response('Opt-in built-in instructions.')
+    }
+    const rejectedRun = await optService.runOnce('manual')
+    assert.equal(rejectedRun.downloaded, 0)
+    assert.equal(rejectedRun.rejected, 1)
+    assert.equal(rejectedRun.sources[0]?.rejectedSkills?.[0]?.name, 'optin-bad')
+    assert.match(String(rejectedRun.sources[0]?.rejectedSkills?.[0]?.reason ?? ''), /Missing SKILL\.md instructions/)
   } finally {
     globalThis.fetch = originalFetch
     await rm(dir, { recursive: true, force: true })

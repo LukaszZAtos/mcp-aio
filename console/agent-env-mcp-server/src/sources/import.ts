@@ -1,5 +1,6 @@
 import type { Config } from '../config.js'
 import { byteLimitFromEnv } from '../lib/bounded-read.js'
+import { SKILLS_MAX_TOTAL_BYTES } from '../lib/skills-extension.js'
 import { downloadBoundedText, MAX_RESPONSE_BYTES, type BoundedTextResponse } from '../lib/guarded-response.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
 import type { CatalogEntry, SourceRecord, SourceStore } from '../store/sources.js'
@@ -88,6 +89,10 @@ export async function importSkillEntry(options: {
   }
   if (!instructions.trim() || /^\s*<(?:!doctype|html|head|body)\b/i.test(instructions)) {
     throw new Error('Missing SKILL.md instructions')
+  }
+  const instructionBytes = Buffer.byteLength(instructions, 'utf8')
+  if (instructionBytes > SKILLS_MAX_TOTAL_BYTES) {
+    throw new Error(`Skill "${options.entry.name}" is too large (${instructionBytes} bytes, over the 16 MiB limit). Nothing was saved.`)
   }
 
   const saved = await options.skills.save({

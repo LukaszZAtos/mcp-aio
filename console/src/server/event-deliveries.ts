@@ -52,6 +52,32 @@ export interface SafeSummary {
   byResult: Record<string, number>
 }
 
+export interface SafeQueueEntry {
+  id: string
+  subscriptionId: string
+  eventId: string
+  eventSeq: number | null
+  webhookId: string
+  attempts: number | null
+  createdAt: string
+  nextAttemptAt: string | null
+  lastAttemptAt: string | null
+  lastOutcome: string | null
+  lastHttpStatus: number | null
+  lastDurationMs: number | null
+}
+
+export interface SafeDeadLetter extends SafeQueueEntry {
+  deadLetteredAt: string
+  reason: string
+}
+
+export interface SafeQueue {
+  pending: SafeQueueEntry[]
+  deadLetters: SafeDeadLetter[]
+  counts: { pending: number; due: number; deadLetters: number }
+}
+
 export interface SafeSubscription {
   id: string
   name: string
@@ -204,6 +230,72 @@ export function sanitizeSummary(raw: unknown): SafeSummary {
     failed: nonNegativeInt(source.failed) ?? 0,
     byResult,
   }
+}
+
+function safeTimestamp(value: unknown): string | null {
+  const text = cleanString(value, 80)
+  return text && Number.isFinite(Date.parse(text)) ? text : null
+}
+
+function sanitizeQueueEntry(raw: unknown): SafeQueueEntry | null {
+  const source = recordOf(raw)
+  if (!source) return null
+  const id = cleanString(source.id, 160)
+  const subscriptionId = cleanString(source.subscriptionId, 120)
+  const createdAt = safeTimestamp(source.createdAt)
+  if (!id || !subscriptionId || !createdAt) return null
+  return {
+    id,
+    subscriptionId,
+    eventId: cleanString(source.eventId, 160),
+    eventSeq: nonNegativeInt(source.eventSeq),
+    webhookId: cleanString(source.webhookId, 300),
+    attempts: nonNegativeInt(source.attempts),
+    createdAt,
+    nextAttemptAt: safeTimestamp(source.nextAttemptAt),
+    lastAttemptAt: safeTimestamp(source.lastAttemptAt),
+    lastOutcome: cleanString(source.lastOutcome, 80) || null,
+    lastHttpStatus: nonNegativeInt(source.lastHttpStatus),
+    lastDurationMs: nonNegativeInt(source.lastDurationMs),
+  }
+}
+
+/** R546: whitelist the durable retry queue and dead letters for the HTTP view. */
+export function sanitizeQueue(raw: unknown): SafeQueue {
+  const source = recordOf(raw) ?? {}
+  const pendingRaw = Array.isArray(source.pending) ? source.pending : []
+  const deadRaw = Array.isArray(source.deadLetters) ? source.deadLetters : []
+  const pending = pendingRaw.slice(0, 100)
+    .map(sanitizeQueueEntry)
+    .filter((entry): entry is SafeQueueEntry => entry !== null)
+  const deadLetters = deadRaw.slice(0, 100)
+    .map((item): SafeDeadLetter | null => {
+      const entry = sanitizeQueueEntry(item)
+      const row = recordOf(item)
+      if (!entry || !row) return null
+      const deadLetteredAt = safeTimestamp(row.deadLetteredAt)
+      if (!deadLetteredAt) return null
+      return {
+        ...entry,
+        deadLetteredAt,
+        reason: cleanString(row.reason, 80),
+      }
+    })
+    .filter((entry): entry is SafeDeadLetter => entry !== null)
+  const countsRaw = recordOf(source.counts) ?? {}
+  return {
+    pending,
+    deadLetters,
+    counts: {
+      pending: nonNegativeInt(countsRaw.pending) ?? pending.length,
+      due: nonNegativeInt(countsRaw.due) ?? 0,
+      deadLetters: nonNegativeInt(countsRaw.deadLetters) ?? deadLetters.length,
+    },
+  }
+}
+
+export function emptyQueue(): SafeQueue {
+  return { pending: [], deadLetters: [], counts: { pending: 0, due: 0, deadLetters: 0 } }
 }
 
 export function sanitizeSubscription(raw: unknown): SafeSubscription | null {

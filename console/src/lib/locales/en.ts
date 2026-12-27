@@ -2249,6 +2249,8 @@ export const en: Record<keyof typeof pl, string> = {
   'retention.auditExtrasRefresh': 'Refresh annotations and anomalies',
   'retention.auditAnnotate': 'Add annotation',
   'retention.auditViewShareLink': 'Read-only link',
+  'catalog.sync.downloads': 'Downloaded skills: {downloaded}, rejected: {rejected}',
+  'catalog.sync.rejectedReason': '{source}: {name} — {reason}',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> goal: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lines, {3} chars)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} calls, p95 {3} ms, errors {4}%',

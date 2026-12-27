@@ -15,7 +15,7 @@ all instructions in `tools/list`.
 | Repository skill supporting file `.agents/skills/mcp-aio/references/protocol-quick-reference.md` | always, from the repository source | `skill://mcp-aio/mcp-aio/references/protocol-quick-reference.md` |
 | Repository playbooks in `agent-env-mcp-server/src/lib/playbooks.ts` (6: `first-run`, `fix-test`, `research-rag`, `deploy`, `triage-pr-issue`, `security-owasp`) | always, from the repository source | `skill://mcp-aio/playbook-<id>/SKILL.md` |
 | Local skill store skills with R10 gate status `promoted` | only `promoted` | `skill://mcp-aio/<slug>/SKILL.md` |
-| Skills downloaded automatically by R527 skill sync (latest version reason `Auto-downloaded by skill sync from …`) | new or changed catalog entries, unless locally edited | `skill://mcp-aio/<slug>/SKILL.md` |
+| Skills downloaded automatically by R527 skill sync (latest version reason `Auto-downloaded by skill sync from …`) | new or changed catalog entries, unless locally edited; a built-in baseline needs the explicit `AGENT_ENV_SKILL_SYNC_AUTO_DOWNLOAD_BUILTINS=1` opt-in (off by default) | `skill://mcp-aio/<slug>/SKILL.md` |
 
 Never published: `candidate`, `demoted` and `rejected` skills, pending
 candidates, raw files from `AGENT_ENV_HOME` outside the skill store folder,
@@ -77,6 +77,22 @@ while their latest version carries that marker. A local edit changes the
 version reason, stops automatic publication and is never overwritten by the
 next sync. Skills imported manually from a source still need gate promotion;
 any skill whose content matches a secret pattern stays excluded.
+
+R546 enforces the same SEP-2640 limits at import time: `sources/import.ts`,
+`sources/repo.ts` and `SkillStore.save` reject a skill over 512 files
+(including `SKILL.md`) or 16 MiB total with a message that states the limit and
+"Nothing was saved", before any live file or version snapshot is written. A
+repository import aimed at one skill raises that error; `all: true` reports it
+for that skill and continues with the others. Sync runs record `downloaded`
+and `rejected` counts plus bounded `rejectedSkills` reasons; the Sources panel
+shows both counters and each omission reason.
+
+R546 also makes the built-in baseline auto-download a conscious opt-in:
+`AGENT_ENV_SKILL_SYNC_AUTO_DOWNLOAD_BUILTINS=1` (default off) downloads the
+existing entries of built-in sources on the first run. Without it, a built-in
+baseline is skipped and only new or changed entries download later, so the
+memory baseline stays within its 20% gate. The E2E test verifies that an
+opt-in baseline download is published by `skills/list`.
 
 ## Secret scan
 

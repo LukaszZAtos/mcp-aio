@@ -1525,7 +1525,7 @@ async function main(): Promise<void> {
       // Idempotent refresh: canonical arguments, same ID, replaced signing key, no duplicate record.
       const verifyCountBeforeRefresh = received.filter((entry) => entry.path === '/draft-ok' && entry.body.includes('"type":"verification"')).length
       const draftRefresh = await subscribeWebhook(agentA, {
-        name: 'feedback.created', arguments: { tool: 'fs_read', type: 'bug' }, cursor: draftA.result.cursor, ttlMs: 30_000,
+        name: 'feedback.created', arguments: { tool: 'fs_read', type: 'bug' }, cursor: draftA.result.cursor, ttlMs: 120_000,
         delivery: draftDelivery('/draft-ok', draftSecret2),
       })
       assert.equal(draftRefresh.error, undefined, JSON.stringify(draftRefresh.error))
@@ -1535,6 +1535,9 @@ async function main(): Promise<void> {
       assert.equal(verifySignature(draftSecret2, refreshVerifications[refreshVerifications.length - 1]!.headers, refreshVerifications[refreshVerifications.length - 1]!.body), true, 'replacement secret signs the new verification')
       const draftListAfterRefresh = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
       assert.equal((draftListAfterRefresh.result.subscriptions as Array<Record<string, any>>).filter((sub) => sub.id === draftId).length, 1)
+      const draftRecordAfterRefresh = (draftListAfterRefresh.result.subscriptions as Array<Record<string, any>>).find((sub) => sub.id === draftId)
+      assert.ok(Date.parse(String(draftRecordAfterRefresh?.expiresAt)) > Date.parse(String(draftRecordA!.expiresAt)), 'repeat subscribe refreshes the TTL')
+      assert.ok(Date.parse(String(draftRecordAfterRefresh?.refreshBefore)) > Date.parse(String(draftRecordA!.refreshBefore)), 'refreshBefore moves with the refreshed TTL')
 
       // Another owner gets another deterministic ID for the same name/arguments/URL.
       const draftB = await subscribeWebhook(adminToken, {
@@ -1587,6 +1590,8 @@ async function main(): Promise<void> {
       assert.equal(removeAAgain.result.removed, false, 'draft selector unsubscribe is idempotent')
       const afterRemoveA = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
       assert.equal((afterRemoveA.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === draftBId), true, 'token A must not remove token B subscription')
+      assert.equal((afterRemoveA.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === draftId), false, 'selector unsubscribe removes the TTL-refreshed draft record')
+      assert.equal((await readFile(stores.webhooks.filePath, 'utf8')).includes(draftId), false, 'the refreshed draft record is gone from disk after unsubscribe')
       const removeB = await rpc(adminToken, 'profile=full', 'events/unsubscribe', selector(draftArgs))
       assert.equal(removeB.result.removed, true)
       const removeBAgain = await rpc(adminToken, 'profile=full', 'events/unsubscribe', selector(draftArgs))
@@ -2231,6 +2236,110 @@ async function main(): Promise<void> {
       } finally {
         await chmod(join(r474Root, 'read-only'), 0o755).catch(() => undefined)
         await rm(r474Root, { recursive: true, force: true })
+      }
+    }
+
+    // 12. R546: the retry queue and dead letters survive a restart; the next
+    // attempt resumes from disk and the delivery history exposes both views.
+    {
+      const queueRoot = join('/tmp', `events-queue-r546-${stamp}`)
+      await mkdir(queueRoot, { recursive: true })
+      const queueEnvKeys = [
+        'AGENT_ENV_EVENTS_WEBHOOK_ENABLED', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE',
+        'AGENT_ENV_EVENTS_WEBHOOK_POLL_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS', 'AGENT_ENV_EVENTS_WEBHOOK_RETRY_DELAYS_MS',
+        'AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', 'AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS',
+      ]
+      const previousQueueEnv = new Map(queueEnvKeys.map((key) => [key, process.env[key]]))
+      const attemptsSeen: string[] = []
+      const queueReceiver = createServer((req, res) => {
+        let body = ''
+        req.on('data', (chunk) => { body += chunk })
+        req.on('end', () => {
+          void body
+          attemptsSeen.push(String(req.headers['webhook-attempt'] ?? ''))
+          res.writeHead(500, { 'Content-Type': 'text/plain' })
+          res.end('fail')
+        })
+      })
+      let service1: WebhookService | null = null
+      let service2: WebhookService | null = null
+      try {
+        await new Promise<void>((done) => queueReceiver.listen(0, '127.0.0.1', () => done()))
+        const queueAddress = queueReceiver.address()
+        if (!queueAddress || typeof queueAddress !== 'object') throw new Error('queue receiver did not bind a port')
+        const queueBase = `http://127.0.0.1:${queueAddress.port}`
+        process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = '1'
+        process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP = '1'
+        process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE = '1'
+        process.env.AGENT_ENV_EVENTS_WEBHOOK_POLL_MS = '15'
+        process.env.AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS = '2'
+        process.env.AGENT_ENV_EVENTS_WEBHOOK_RETRY_DELAYS_MS = '50'
+        process.env.AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS = '400'
+        delete process.env.AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS
+        const queueEvents = new EventStore(queueRoot)
+        await queueEvents.init()
+        const queueTokens = { list: async () => { throw new Error('token list unavailable in queue test') } } as unknown as ConstructorParameters<typeof WebhookService>[1]
+        service1 = new WebhookService(queueEvents, queueTokens)
+        await service1.subscribe({
+          access: { ownerId: 'tok_r546', operator: false }, name: 'feedback.created',
+          url: `${queueBase}/fail`, ttlMs: 300_000,
+        })
+        await queueEvents.record({ name: 'feedback.created', ownerId: 'tok_r546', data: { feedbackId: 'fb_r546', feedbackType: 'bug' } })
+        service1.start()
+        await waitUntil(() => attemptsSeen.length >= 1, 2_500)
+        await service1.stop()
+        const queuedFile1 = JSON.parse(await readFile(service1.queuePath, 'utf8')) as {
+          pending: Array<Record<string, any>>; deadLetters: Array<Record<string, any>>
+        }
+        assert.equal(queuedFile1.pending.length, 1, 'the failed first attempt is persisted in the queue')
+        assert.equal(queuedFile1.pending[0]!.attempts, 1)
+        assert.equal(queuedFile1.pending[0]!.subscriptionId, (await service1.list({ operator: true }))[0]!.id)
+        assert.ok(Number.isFinite(Date.parse(String(queuedFile1.pending[0]!.nextAttemptAt))), 'next attempt time is persisted')
+        const deliveriesFile1 = JSON.parse(await readFile(service1.deliveriesPath, 'utf8')) as { entries: unknown[] }
+        assert.equal(deliveriesFile1.entries.length, 1, 'the first attempt is in the delivery history')
+
+        // Restart a fresh service on the same folder: it resumes attempt 2 and dead-letters the event.
+        service2 = new WebhookService(queueEvents, queueTokens)
+        service2.start()
+        await waitUntil(() => attemptsSeen.length >= 2, 3_000)
+        await waitUntil(async () => {
+          const queued = JSON.parse(await readFile(service2!.queuePath, 'utf8')) as { pending: unknown[]; deadLetters: unknown[] }
+          return queued.pending.length === 0 && queued.deadLetters.length === 1
+        }, 3_000)
+        await service2.stop()
+        assert.deepEqual(attemptsSeen, ['1', '2'], 'the restarted queue resumes at the next attempt, not attempt 1')
+        const queuedFile2 = JSON.parse(await readFile(service2.queuePath, 'utf8')) as {
+          pending: unknown[]; deadLetters: Array<Record<string, any>>
+        }
+        assert.equal(queuedFile2.pending.length, 0)
+        assert.equal(queuedFile2.deadLetters.length, 1, 'the exhausted event is kept as a dead letter')
+        assert.equal(queuedFile2.deadLetters[0]!.attempts, 2)
+        assert.equal(queuedFile2.deadLetters[0]!.reason, 'max_attempts')
+        assert.equal(queuedFile2.deadLetters[0]!.lastOutcome, 'http_error')
+        assert.equal(queuedFile2.deadLetters[0]!.lastHttpStatus, 500)
+        assert.ok(Number.isFinite(Date.parse(String(queuedFile2.deadLetters[0]!.deadLetteredAt))))
+        const deliveriesFile2 = JSON.parse(await readFile(service2.deliveriesPath, 'utf8')) as { entries: unknown[] }
+        assert.equal(deliveriesFile2.entries.length, 2, 'both attempts are in the durable history')
+        const view = await service2.listDeliveries({ access: { ownerId: 'tok_r546', operator: false } })
+        assert.equal(view.queue.counts.pending, 0)
+        assert.equal(view.queue.counts.deadLetters, 1)
+        assert.equal(view.queue.deadLetters[0]?.reason, 'max_attempts')
+        assert.equal(view.queue.deadLetters[0]?.lastHttpStatus, 500)
+        assert.equal(view.queue.deadLetters[0]?.lastOutcome, 'http_error')
+        assert.equal(typeof view.queue.deadLetters[0]?.deadLetteredAt, 'string')
+        assert.equal('ownerId' in (view.queue.deadLetters[0] as Record<string, unknown>), false, 'queue view hides owner ids')
+        assert.equal('lastError' in (view.queue.deadLetters[0] as Record<string, unknown>), false, 'queue view hides error text')
+        assert.equal(view.deliveries.length, 2)
+        assert.equal(view.deliveries.some((entry) => entry.httpStatus === 500), true)
+      } finally {
+        if (service1) await service1.stop().catch(() => undefined)
+        if (service2) await service2.stop().catch(() => undefined)
+        await new Promise<void>((done) => queueReceiver.close(() => done()))
+        for (const [key, value] of previousQueueEnv) {
+          if (value === undefined) delete process.env[key]
+          else process.env[key] = value
+        }
+        await rm(queueRoot, { recursive: true, force: true })
       }
     }
 

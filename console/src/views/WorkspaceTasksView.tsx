@@ -1491,6 +1491,28 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                       : __t('catalog.sync.waiting')}
               </p>
               {skillSync.lastRun && (() => {
+                const run = skillSync.lastRun
+                const downloadedCount = run.downloaded ?? 0
+                const rejectedCount = run.rejected ?? 0
+                const rejectedItems = (run.sources ?? []).flatMap((source) =>
+                  (source.rejectedSkills ?? []).map((item) => ({ source: source.label, ...item })),
+                ).slice(0, 8)
+                return (
+                  <div data-skill-sync-downloads data-downloaded={downloadedCount} data-rejected={rejectedCount}>
+                    <p>{__t('catalog.sync.downloads', { downloaded: downloadedCount, rejected: rejectedCount })}</p>
+                    {rejectedItems.length > 0 && (
+                      <ul className="space-y-0.5">
+                        {rejectedItems.map((item, index) => (
+                          <li key={`${item.source}-${item.name}-${index}`} className="break-words">
+                            {__t('catalog.sync.rejectedReason', { source: item.source, name: item.name, reason: item.reason })}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )
+              })()}
+              {skillSync.lastRun && (() => {
                 const diff = skillSync.lastRun.diff ?? { added: 0, removed: 0, changed: 0 }
                 const total = diff.added + diff.removed + diff.changed
                 const sources = skillSync.lastRun.sources ?? []

@@ -272,6 +272,8 @@ export interface Config {
   skillSyncIntervalMs: number
   skillSyncMaxSources: number
   skillSyncBackoffMs: number
+  /** R546: conscious opt-in to baseline auto-download for built-in sources. Off by default. */
+  skillSyncAutoDownloadBuiltins: boolean
   /** R527: SLA watch interval for breach events and snooze reminders. */
   slaWatchIntervalMs: number
   /** R538: configurable orphan export retention threshold (default 24 hours). */
@@ -566,6 +568,7 @@ export const config: Config = {
   skillSyncIntervalMs: intEnv('AGENT_ENV_SKILL_SYNC_INTERVAL_MS', 6 * 60 * 60_000),
   skillSyncMaxSources: intEnv('AGENT_ENV_SKILL_SYNC_MAX_SOURCES', 12),
   skillSyncBackoffMs: intEnv('AGENT_ENV_SKILL_SYNC_BACKOFF_MS', 15 * 60_000),
+  skillSyncAutoDownloadBuiltins: boolEnv('AGENT_ENV_SKILL_SYNC_AUTO_DOWNLOAD_BUILTINS', false),
   slaWatchIntervalMs: intEnv('AGENT_ENV_SLA_WATCH_INTERVAL_MS', 60_000),
   slaExportOrphanMaxAgeMs: (() => {
     const msRaw = process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_MS?.trim()

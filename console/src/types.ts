@@ -895,6 +895,9 @@ export interface SkillSyncSourceRunView {
   kind: string
   status: 'ok' | 'skipped' | 'error'
   entries: number
+  downloaded?: number
+  rejected?: number
+  rejectedSkills?: Array<{ name: string; reason: string }>
   error?: string
   diff?: SkillSyncDiffView
 }
@@ -909,6 +912,8 @@ export interface SkillSyncRunView {
   skipped: number
   errors: number
   entries: number
+  downloaded?: number
+  rejected?: number
   diff?: { added: number; removed: number; changed: number }
   sources?: SkillSyncSourceRunView[]
 }

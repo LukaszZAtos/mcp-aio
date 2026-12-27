@@ -2250,6 +2250,8 @@ export const fr: Record<keyof typeof pl, string> = {
   'retention.auditExtrasRefresh': 'Actualiser annotations et anomalies',
   'retention.auditAnnotate': 'Ajouter une annotation',
   'retention.auditViewShareLink': 'Lien en lecture seule',
+  'catalog.sync.downloads': 'Compétences téléchargées : {downloaded}, rejetées : {rejected}',
+  'catalog.sync.rejectedReason': '{source} : {name} – motif : {reason}',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objectif : {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lignes, {3} car.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} appels, p95 {3} ms, erreurs {4} %',

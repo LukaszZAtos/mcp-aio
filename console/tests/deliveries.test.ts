@@ -492,6 +492,39 @@ async function main(): Promise<void> {
       }),
     )
 
+    await writeFile(
+      join(eventsDir, 'webhook-queue.json'),
+      JSON.stringify({
+        version: 1,
+        nextSeq: 3,
+        pending: [{
+          id: 'wq_1_pending', seq: 1, subscriptionId: 'wsub_test', ownerId: reader.id,
+          eventId: 'evt_pending', eventSeq: 3, webhookId: 'msg_wsub_test_3', attempts: 1,
+          createdAt: new Date(now - 300).toISOString(), nextAttemptAt: new Date(now + 86_400_000).toISOString(),
+          lastAttemptAt: new Date(now - 300).toISOString(), lastOutcome: 'http_error',
+          lastHttpStatus: 500, lastDurationMs: 10, lastError: 'SECRET_QUEUE_ERROR_URL',
+        }],
+        deadLetters: [
+          {
+            id: 'wq_2_dead', seq: 2, subscriptionId: 'wsub_test', ownerId: reader.id,
+            eventId: 'evt_dead', eventSeq: 4, webhookId: 'msg_wsub_test_4', attempts: 5,
+            createdAt: new Date(now - 3000).toISOString(), nextAttemptAt: new Date(now - 2500).toISOString(),
+            lastAttemptAt: new Date(now - 1000).toISOString(), lastOutcome: 'timeout',
+            lastHttpStatus: null, lastDurationMs: 4000, lastError: 'SECRET_QUEUE_DEAD_ERROR',
+            deadLetteredAt: new Date(now - 1000).toISOString(), reason: 'max_attempts',
+          },
+          {
+            id: 'wq_3_other', seq: 3, subscriptionId: 'wsub_other', ownerId: other.id,
+            eventId: 'evt_other_dead', eventSeq: 5, webhookId: 'msg_wsub_other_5', attempts: 2,
+            createdAt: new Date(now - 2500).toISOString(), nextAttemptAt: new Date(now - 2000).toISOString(),
+            lastAttemptAt: new Date(now - 800).toISOString(), lastOutcome: 'http_error',
+            lastHttpStatus: 502, lastDurationMs: 50, lastError: 'OTHER_QUEUE_ERROR',
+            deadLetteredAt: new Date(now - 800).toISOString(), reason: 'max_attempts',
+          },
+        ],
+      }),
+    )
+
     const noAuth = await fetch(`${base}/api/events/deliveries`)
     assert.equal(noAuth.status, 401)
     const forbidden = await fetch(`${base}/api/events/deliveries`, { headers: { Authorization: `Bearer ${noScope.token}` } })
@@ -509,6 +542,7 @@ async function main(): Promise<void> {
     assert.deepEqual(disabledBody.summary, { attempts: 0, delivered: 0, failed: 0, byResult: {} })
     assert.equal(disabledBody.hasMore, false)
     assert.equal(disabledBody.limit, 10)
+    assert.deepEqual(disabledBody.queue, { pending: [], deadLetters: [], counts: { pending: 0, due: 0, deadLetters: 0 } })
     const disabledSubs = (await (
       await fetch(`${base}/api/events/subscriptions`, { headers: { Authorization: `Bearer ${reader.token}` } })
     ).json()) as any
@@ -562,6 +596,19 @@ async function main(): Promise<void> {
     assert.deepEqual(body.summary.byResult, { delivered: 1 })
     assert.equal(body.hasMore, false)
     assert.equal(typeof body.cursor, 'string')
+    assert.equal(body.queue.counts.pending, 1, 'queue count is filtered to the caller')
+    assert.equal(body.queue.counts.due, 0, 'a retry scheduled in the future is not due')
+    assert.equal(body.queue.counts.deadLetters, 1, 'dead letters are filtered to the caller')
+    assert.equal(body.queue.pending.length, 1)
+    assert.equal(body.queue.pending[0].webhookId, 'msg_wsub_test_3')
+    assert.equal(body.queue.pending[0].attempts, 1)
+    assert.equal(body.queue.pending[0].lastHttpStatus, 500)
+    assert.equal(body.queue.deadLetters.length, 1)
+    assert.equal(body.queue.deadLetters[0].reason, 'max_attempts')
+    assert.equal(body.queue.deadLetters[0].lastOutcome, 'timeout')
+    assert.equal(body.queue.deadLetters[0].lastHttpStatus, null)
+    assert.equal(body.queue.deadLetters[0].lastDurationMs, 4000)
+    assert.equal(typeof body.queue.deadLetters[0].deadLetteredAt, 'string')
 
     const text = JSON.stringify(body)
     for (const forbiddenText of [
@@ -569,6 +616,9 @@ async function main(): Promise<void> {
       'WEBHOOK_SECRET',
       'HEADER_SECRET',
       'EVENT_BODY_SECRET',
+      'SECRET_QUEUE_ERROR_URL',
+      'SECRET_QUEUE_DEAD_ERROR',
+      'OTHER_QUEUE_ERROR',
       'owner-secret',
       'Authorization',
       'tool_search',
@@ -579,6 +629,8 @@ async function main(): Promise<void> {
     assert.equal(text.includes('"headers"'), false, 'deliveries response has no headers field')
     assert.equal(text.includes('"content"'), false, 'deliveries response has no content field')
     assert.equal(text.includes('"error"'), false, 'deliveries response has no error text')
+    assert.equal(text.includes('"lastError"'), false, 'queue view has no error field')
+    assert.equal(text.includes('"ownerId"'), false, 'queue view hides owner ids')
 
     const filtered = (await (
       await fetch(`${base}/api/events/deliveries?outcome=failed`, {
@@ -658,6 +710,10 @@ async function main(): Promise<void> {
     assert.equal(adminDeliveries.summary.attempts, 2, 'admin sees all deliveries')
     assert.equal(adminDeliveries.summary.delivered, 1)
     assert.equal(adminDeliveries.summary.failed, 1)
+    assert.equal(adminDeliveries.queue.counts.pending, 1)
+    assert.equal(adminDeliveries.queue.counts.deadLetters, 2, 'admin sees every dead letter')
+    assert.deepEqual(otherDeliveries.queue.counts, { pending: 0, due: 0, deadLetters: 1 }, 'another token sees only its own queue')
+    assert.equal(otherDeliveries.queue.deadLetters[0].webhookId, 'msg_wsub_other_5')
 
     // Replay error mapping for a missing subscription (no receiver needed).
     const replayUnknown = await fetch(`${base}/api/events/replay`, {

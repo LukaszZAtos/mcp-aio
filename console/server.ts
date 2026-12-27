@@ -240,10 +240,12 @@ import { localDiscoveryBaseUrl, probeDiscovery } from './src/server/discovery.js
 import {
   classifyDeliveryListError,
   classifyReplayError,
+  emptyQueue,
   emptySummary,
   parseDeliveriesQuery,
   parseReplayBody,
   sanitizeDeliveries,
+  sanitizeQueue,
   sanitizeSubscription,
   sanitizeSummary,
   type SafeDelivery,
@@ -15752,6 +15754,7 @@ export async function createMcpAioApp(
           cursor: null,
           hasMore: false,
           truncated: false,
+          queue: emptyQueue(),
           limit: parsed.query.limit,
           filters: {
             outcome: parsed.query.outcome ?? null,
@@ -15776,6 +15779,7 @@ export async function createMcpAioApp(
         cursor: page.cursor,
         hasMore: page.hasMore,
         truncated: page.truncated,
+        queue: sanitizeQueue(page.queue),
         limit: parsed.query.limit,
         filters: {
           outcome: parsed.query.outcome ?? null,

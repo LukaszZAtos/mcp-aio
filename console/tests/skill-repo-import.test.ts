@@ -111,6 +111,55 @@ try {
 } finally {
   await rm(root, { recursive: true, force: true })
 }
+// R546: the SEP-2640 512-file / 16 MiB limits reject the whole skill at import
+// with a clear reason and leave nothing saved.
+{
+  const limitRoot = await mkdtemp(join(tmpdir(), 'skill-repo-limits-'))
+  try {
+    const repoDir = join(limitRoot, 'repo')
+    const put = async (path: string, data: string | Buffer) => {
+      await mkdir(dirname(join(repoDir, path)), { recursive: true })
+      await writeFile(join(repoDir, path), data)
+    }
+    const md = (name: string) => `---\nname: ${name}\ndescription: Limit ${name}\n---\n\nDo ${name}.\n`
+    await put('skills/at-limit/SKILL.md', md('at-limit'))
+    for (let index = 0; index < 511; index += 1) await put(`skills/at-limit/data/${String(index).padStart(3, '0')}.txt`, 'x')
+    await put('skills/over-many/SKILL.md', md('over-many'))
+    for (let index = 0; index < 512; index += 1) await put(`skills/over-many/data/${String(index).padStart(3, '0')}.txt`, 'x')
+    await put('skills/over-big/SKILL.md', md('over-big'))
+    await put('skills/over-big/big.bin', Buffer.alloc(16 * 1024 * 1024 + 1, 1))
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.org', ...args], { cwd: repoDir, stdio: 'pipe' })
+    git('init', '-q'); git('add', '-A', '-f'); git('commit', '-q', '-m', 'limits')
+    const checkout = await RepoCheckout.fromDir(repoDir)
+    const skills = new SkillStore(join(limitRoot, 'store'))
+    const install = (options: object, target: object = {}) =>
+      installFromCheckout(checkout, { url: gh, ...target }, gh, { skills, ...options })
+    const atLimit = await install({ name: 'at-limit' })
+    assert.equal(atLimit.installed[0]?.files, 511, '512 files including SKILL.md are accepted')
+    await assert.rejects(install({ name: 'over-many' }), /more than 512 files.*Nothing was saved/s, 'over 512 files is rejected')
+    await assert.rejects(install({ name: 'over-big' }), /16 MiB.*Nothing was saved/s, 'over 16 MiB is rejected')
+    assert.equal(await skills.read('over-many'), null, 'a rejected file-count skill writes nothing')
+    assert.equal(await skills.read('over-big'), null, 'a rejected size skill writes nothing')
+    await assert.rejects(
+      skills.save({
+        name: 'store-over-many', description: 'Too many', instructions: 'Do it.', overwrite: false,
+        files: Object.fromEntries(Array.from({ length: 512 }, (_, index) => [`f/${index}.txt`, 'x'])),
+      }),
+      /over the 512-file limit.*Nothing was saved/s,
+    )
+    await assert.rejects(
+      skills.save({
+        name: 'store-over-big', description: 'Too large', instructions: 'Do it.', overwrite: false,
+        files: { 'big.bin': Buffer.alloc(16 * 1024 * 1024 + 1, 1) },
+      }),
+      /over the 16 MiB limit.*Nothing was saved/s,
+    )
+    assert.equal(await skills.read('store-over-many'), null)
+    assert.equal(await skills.read('store-over-big'), null)
+  } finally {
+    await rm(limitRoot, { recursive: true, force: true })
+  }
+}
 const policy = new ResilienceService(resilienceSettingsFromConfig({ ...config, toolTimeoutMs: 15_000, toolTimeoutOverrides: {} }), join(root, 'unused.json'))
 assert.equal(policy.dispatchTimeout({ tool: 'skill_import' }), 180_000, 'dispatch does not cut a long import')
 assert.equal(policy.dispatchTimeout({ tool: 'memory_get' }), 15_000)

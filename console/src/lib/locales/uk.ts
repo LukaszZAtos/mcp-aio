@@ -2250,6 +2250,8 @@ export const uk: Record<keyof typeof pl, string> = {
   'retention.auditExtrasRefresh': 'Оновити примітки й аномалії',
   'retention.auditAnnotate': 'Додати примітку',
   'retention.auditViewShareLink': 'Посилання лише для читання',
+  'catalog.sync.downloads': 'Завантажено скілів: {downloaded}, відхилено: {rejected}',
+  'catalog.sync.rejectedReason': '{source}: {name} – причина: {reason}',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> мета: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} рядків, {3} символів)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} викликів, p95 {3} мс, помилки {4}%',

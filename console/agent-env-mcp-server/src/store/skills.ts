@@ -17,6 +17,10 @@ import { createReflectionTarget } from './reflection-write.js'
 import { withLock } from '../lib/lock.js'
 import { assertSkillSchemaNotNewer, STORE_SCHEMA_VERSION } from './schema.js'
 
+/** SEP-2640 interoperability limits, mirrored from lib/skills-extension.ts. */
+const SKILL_LIMIT_MAX_FILES = 512
+const SKILL_LIMIT_MAX_TOTAL_BYTES = 16 * 1024 * 1024
+
 export interface SkillMeta {
   name: string
   slug: string
@@ -430,6 +434,18 @@ export class SkillStore {
       throw new PathError('invalid_skill_slug')
     }
     const slug = snapshotSlug ?? explicitSlug ?? slugify(input.name, 'skill')
+    const attachmentEntries = Object.entries(input.files ?? {})
+    const fileCount = 1 + attachmentEntries.length
+    if (fileCount > SKILL_LIMIT_MAX_FILES) {
+      throw new Error(`Skill "${input.name}" has ${fileCount} files, over the ${SKILL_LIMIT_MAX_FILES}-file limit. Nothing was saved.`)
+    }
+    let totalBytes = Buffer.byteLength(input.instructions, 'utf8')
+    for (const [, content] of attachmentEntries) {
+      totalBytes += typeof content === 'string' ? Buffer.byteLength(content, 'utf8') : content.byteLength
+    }
+    if (totalBytes > SKILL_LIMIT_MAX_TOTAL_BYTES) {
+      throw new Error(`Skill "${input.name}" is too large (${totalBytes} bytes, over the 16 MiB limit). Nothing was saved.`)
+    }
     const author = input.author?.trim() || null
     return withLock(join(this.dir, '.locks'), `skill-${slug}`, async () => {
       const existing = await this.read(slug, true)

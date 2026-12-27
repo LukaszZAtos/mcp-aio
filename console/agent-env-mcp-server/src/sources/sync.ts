@@ -16,6 +16,12 @@ export interface SkillSyncSourceResult {
   kind: SourceRecord['kind']
   status: 'ok' | 'skipped' | 'error'
   entries: number
+  /** R546: catalog entries downloaded into the skill store by this source. */
+  downloaded?: number
+  /** R546: entries omitted or rejected during auto-download. */
+  rejected?: number
+  /** R546: bounded names and reasons of rejected/skipped auto-download entries. */
+  rejectedSkills?: Array<{ name: string; reason: string }>
   reason?: 'backoff' | 'limit' | 'refresh_failed' | 'exception'
   error?: string
   backoffUntil?: string
@@ -32,6 +38,8 @@ export interface SkillSyncRun {
   skipped: number
   errors: number
   entries: number
+  downloaded?: number
+  rejected?: number
   sources: SkillSyncSourceResult[]
   diff: SkillSyncRunDiff
   skippedReason?: 'already_running'
@@ -57,6 +65,8 @@ export interface SkillSyncServiceOptions {
   skills?: SkillStore
   /** Set false to keep catalog-only sync while a skill store is supplied. */
   autoDownload?: boolean
+  /** R546: allow baseline auto-download for built-in sources; defaults to config.skillSyncAutoDownloadBuiltins (false). */
+  autoDownloadBuiltins?: boolean
 }
 
 interface BackoffState {
@@ -152,12 +162,25 @@ function parseRun(raw: unknown): SkillSyncRun | null {
       const rawError = cleanText(src.error, MAX_ERROR_CHARS)
       const rawBackoff = cleanText(src.backoffUntil, 80)
       const diff = parseDiff(src.diff)
+      const rejectedSkills: Array<{ name: string; reason: string }> = []
+      if (Array.isArray(src.rejectedSkills)) {
+        for (const rawRejected of src.rejectedSkills.slice(0, MAX_DIFF_LIST)) {
+          if (!rawRejected || typeof rawRejected !== 'object' || Array.isArray(rawRejected)) continue
+          const row = rawRejected as Record<string, unknown>
+          const name = cleanText(row.name, 120)
+          const reason = cleanText(row.reason, MAX_ERROR_CHARS)
+          if (name && reason) rejectedSkills.push({ name, reason })
+        }
+      }
       sources.push({
         id,
         label: cleanText(src.label, 120) || id,
         kind,
         status,
         entries: num(src.entries),
+        downloaded: num(src.downloaded),
+        rejected: num(src.rejected),
+        ...(rejectedSkills.length > 0 ? { rejectedSkills } : {}),
         ...(reason ? { reason } : {}),
         ...(rawError ? { error: rawError } : {}),
         ...(rawBackoff && Number.isFinite(Date.parse(rawBackoff)) ? { backoffUntil: new Date(Date.parse(rawBackoff)).toISOString() } : {}),
@@ -177,6 +200,8 @@ function parseRun(raw: unknown): SkillSyncRun | null {
     skipped: num(row.skipped),
     errors: num(row.errors),
     entries: num(row.entries),
+    downloaded: num(row.downloaded),
+    rejected: num(row.rejected),
     sources,
     diff,
     ...(row.skippedReason === 'already_running' ? { skippedReason: 'already_running' as const } : {}),
@@ -368,6 +393,8 @@ export class SkillSyncService {
         skipped: 0,
         errors: 0,
         entries: 0,
+        downloaded: 0,
+        rejected: 0,
         sources: [],
         diff: emptyDiff(),
         skippedReason: 'already_running',
@@ -393,6 +420,7 @@ export class SkillSyncService {
     let errors = 0
     let entries = 0
     let downloaded = 0
+    let rejected = 0
     let sources: SourceRecord[]
     try {
       sources = await this.store.list()
@@ -405,6 +433,8 @@ export class SkillSyncService {
         kind: 'url',
         status: 'error',
         entries: 0,
+        downloaded: 0,
+        rejected: 0,
         reason: 'exception',
         error: safeError(error),
       })
@@ -420,6 +450,8 @@ export class SkillSyncService {
           kind: source.kind,
           status: 'skipped',
           entries: 0,
+          downloaded: 0,
+          rejected: 0,
           reason: 'limit',
         })
         continue
@@ -434,6 +466,8 @@ export class SkillSyncService {
           kind: source.kind,
           status: 'skipped',
           entries: 0,
+          downloaded: 0,
+          rejected: 0,
           reason: 'backoff',
           backoffUntil: backoff.until,
         })
@@ -460,6 +494,8 @@ export class SkillSyncService {
             kind: source.kind,
             status: 'error',
             entries: result.catalog.entries.length,
+            downloaded: 0,
+            rejected: 0,
             reason: 'refresh_failed',
             error: message,
             backoffUntil: until,
@@ -478,7 +514,18 @@ export class SkillSyncService {
           // skill store. Existing local edits are never overwritten: only a
           // record already owned by this source is refreshed. A baseline run
           // seeds the store once; later runs only touch added or changed entries.
+          let sourceDownloaded = 0
+          let sourceRejected = 0
+          const sourceRejectedSkills: Array<{ name: string; reason: string }> = []
+          const rejectDownload = (name: string, reason: unknown): void => {
+            sourceRejected += 1
+            rejected += 1
+            if (sourceRejectedSkills.length < MAX_DIFF_LIST) {
+              sourceRejectedSkills.push({ name: cleanText(name, 120), reason: safeError(reason) })
+            }
+          }
           if (this.options.skills && this.options.autoDownload !== false) {
+            const autoDownloadBuiltins = this.options.autoDownloadBuiltins ?? this.config.skillSyncAutoDownloadBuiltins === true
             const prior = new Map((previous?.entries ?? []).map((entry) => [
               `${entry.name.trim().toLowerCase()}\u0000${(entry.path ?? '').trim()}`,
               entry,
@@ -486,9 +533,10 @@ export class SkillSyncService {
             const candidates = result.catalog.entries.filter((entry) => {
               if (!entry.url && !entry.instructions) return false
               // Built-in directories have large shared catalogs; seeding a
-              // fresh home must not download every entry at boot. Their new or
-              // changed entries still download on later non-baseline runs.
-              if (diff.baseline && source.builtin) return false
+              // fresh home must not download every entry at boot unless the
+              // operator explicitly opts in (R546, off by default). Their new
+              // or changed entries still download on later non-baseline runs.
+              if (diff.baseline && source.builtin && !autoDownloadBuiltins) return false
               if (diff.baseline) return true
               const key = `${entry.name.trim().toLowerCase()}\u0000${(entry.path ?? '').trim()}`
               const old = prior.get(key)
@@ -499,10 +547,16 @@ export class SkillSyncService {
               try {
                 const existing = await this.options.skills.read(entry.name)
                 if (existing) {
-                  if (existing.source !== source.id) continue
+                  if (existing.source !== source.id) {
+                    rejectDownload(entry.name, 'a local skill with this name exists; not overwritten')
+                    continue
+                  }
                   const versions = await this.options.skills.listVersions(existing.slug)
                   // listVersions returns newest first.
-                  if (!versions[0]?.reason?.startsWith(AUTO_DOWNLOAD_REASON_PREFIX)) continue
+                  if (!versions[0]?.reason?.startsWith(AUTO_DOWNLOAD_REASON_PREFIX)) {
+                    rejectDownload(entry.name, 'local edit is protected (not auto-managed)')
+                    continue
+                  }
                 }
                 await importSkillEntry({
                   source,
@@ -513,7 +567,9 @@ export class SkillSyncService {
                   reason: `${AUTO_DOWNLOAD_REASON_PREFIX}${source.label}`,
                 })
                 downloaded += 1
+                sourceDownloaded += 1
               } catch (error) {
+                rejectDownload(entry.name, error)
                 console.warn('[skill-sync] download skipped', source.id, entry.name, safeError(error))
               }
             }
@@ -524,6 +580,9 @@ export class SkillSyncService {
             kind: source.kind,
             status: 'ok',
             entries: result.catalog.entries.length,
+            downloaded: sourceDownloaded,
+            rejected: sourceRejected,
+            ...(sourceRejectedSkills.length > 0 ? { rejectedSkills: sourceRejectedSkills } : {}),
             diff,
           })
           if (!diff.baseline && diff.added + diff.removed + diff.changed > 0) {
@@ -553,6 +612,8 @@ export class SkillSyncService {
           kind: source.kind,
           status: 'error',
           entries: 0,
+          downloaded: 0,
+          rejected: 0,
           reason: 'exception',
           error: message,
           backoffUntil: until,
@@ -570,12 +631,14 @@ export class SkillSyncService {
       skipped,
       errors,
       entries,
+      downloaded,
+      rejected,
       sources: results,
       diff: runDiff,
     }
     const outcome = results.map((item) => `${item.id}:${item.status}${item.reason ? `:${item.reason}` : ''}${item.status === 'ok' ? `:${item.entries}` : ''}`).join(',')
     console.log(
-      `[skill-sync] run=${run.id} trigger=${run.trigger}       fetched=${run.fetched} skipped=${run.skipped} errors=${run.errors} entries=${run.entries} downloaded=${downloaded} diff=+${run.diff.added}/-${run.diff.removed}/~${run.diff.changed} durationMs=${run.durationMs} sources=${outcome || 'none'}`,
+      `[skill-sync] run=${run.id} trigger=${run.trigger}       fetched=${run.fetched} skipped=${run.skipped} errors=${run.errors} entries=${run.entries} downloaded=${downloaded} rejected=${rejected} diff=+${run.diff.added}/-${run.diff.removed}/~${run.diff.changed} durationMs=${run.durationMs} sources=${outcome || 'none'}`,
     )
     // Publish the finished run and schedule the next tick only after the state
     // write completes, so status() never exposes a run that is not persisted.

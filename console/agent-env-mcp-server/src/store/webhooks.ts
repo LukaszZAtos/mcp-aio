@@ -48,6 +48,9 @@ export const WEBHOOK_DEFAULT_POLL_MS = 200
 export const WEBHOOK_DEFAULT_REPLAY_PER_MINUTE = 10
 export const WEBHOOK_DEFAULT_DELIVERIES_MAX_ENTRIES = 500
 export const WEBHOOK_REFRESH_BEFORE_RATIO = 0.8
+/** R546: bounded durable retry queue and dead-letter store. */
+export const WEBHOOK_QUEUE_MAX_PENDING = 500
+export const WEBHOOK_QUEUE_MAX_DEAD_LETTERS = 500
 
 function isWebhookFile(value: unknown): boolean {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
@@ -57,6 +60,12 @@ function isWebhookFile(value: unknown): boolean {
 function isDeliveryFile(value: unknown): boolean {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
     Array.isArray((value as Partial<DeliveryFile>).entries)
+}
+
+function isWebhookQueueFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<WebhookQueueFile>).pending) &&
+    Array.isArray((value as Partial<WebhookQueueFile>).deadLetters)
 }
 
 export class WebhookError extends Error {
@@ -338,6 +347,57 @@ interface DeliveryAttemptResult {
   record: PublicWebhookDeliveryRecord
 }
 
+export interface WebhookQueueEntry {
+  id: string
+  seq: number
+  subscriptionId: string
+  ownerId: string
+  eventId: string
+  eventSeq: number
+  webhookId: string
+  attempts: number
+  createdAt: string
+  nextAttemptAt: string
+  lastAttemptAt: string | null
+  lastOutcome: string | null
+  lastHttpStatus: number | null
+  lastDurationMs: number | null
+  lastError: string | null
+}
+
+/** Light queue view: no owner id and no error text that could carry a URL. */
+export type PublicWebhookQueueEntry = Omit<WebhookQueueEntry, 'ownerId' | 'lastError'>
+
+export interface WebhookDeadLetterEntry extends WebhookQueueEntry {
+  deadLetteredAt: string
+  reason: string
+}
+
+export type PublicWebhookDeadLetterEntry = Omit<WebhookDeadLetterEntry, 'ownerId' | 'lastError'>
+
+interface WebhookQueueFile {
+  version: 1
+  nextSeq: number
+  pending: WebhookQueueEntry[]
+  deadLetters: WebhookDeadLetterEntry[]
+}
+
+export interface WebhookQueueView {
+  pending: PublicWebhookQueueEntry[]
+  deadLetters: PublicWebhookDeadLetterEntry[]
+  counts: { pending: number; due: number; deadLetters: number }
+}
+
+function publicQueueEntry(entry: WebhookQueueEntry): PublicWebhookQueueEntry {
+  const { ownerId: _ownerId, lastError: _lastError, ...rest } = entry
+  return rest
+}
+
+function publicDeadLetter(entry: WebhookDeadLetterEntry): PublicWebhookDeadLetterEntry {
+  const { ownerId: _ownerId, lastError: _lastError, ...rest } = entry
+  return rest
+}
+
 function publicView(sub: StoredWebhookSubscription, now: number): PublicWebhookSubscription {
   return {
     id: sub.id,
@@ -431,6 +491,7 @@ export function formatWebhookBodyForUrl(
 export class WebhookService {
   readonly filePath: string
   readonly deliveriesPath: string
+  readonly queuePath: string
   private timer: NodeJS.Timeout | null = null
   private stopped = false
   private poll: Promise<void> | null = null
@@ -442,6 +503,7 @@ export class WebhookService {
   constructor(private readonly events: EventStore, private readonly tokens: TokenStore) {
     this.filePath = join(events.dir, 'webhooks.json')
     this.deliveriesPath = join(events.dir, 'webhook-deliveries.json')
+    this.queuePath = join(events.dir, 'webhook-queue.json')
   }
 
   private get lockDir(): string {
@@ -529,7 +591,19 @@ export class WebhookService {
       const next = await this.prune(file, removed)
       if (next.subscriptions.length !== file.subscriptions.length) await this.writeFile(next)
     })
+    if (removed.length > 0) await this.dropPendingFor(removed.map((item) => item.sub.id))
     this.announce(removed)
+  }
+
+  /** R546: queued retries of a removed, expired or revoked subscription are dropped. */
+  private async dropPendingFor(subscriptionIds: string[]): Promise<void> {
+    if (subscriptionIds.length === 0) return
+    const ids = new Set(subscriptionIds)
+    const file = await this.readQueue().catch(() => null)
+    if (!file || !file.pending.some((entry) => ids.has(entry.subscriptionId))) return
+    await this.updateQueue((queue) => {
+      queue.pending = queue.pending.filter((entry) => !ids.has(entry.subscriptionId))
+    })
   }
 
   private async readDeliveries(): Promise<DeliveryFile> {
@@ -566,6 +640,89 @@ export class WebhookService {
     return { ...file, entries }
   }
 
+  private async readQueue(): Promise<WebhookQueueFile> {
+    const read = await readJsonStateFile(this.queuePath, {
+      store: 'webhook-queue',
+      validate: isWebhookQueueFile,
+      maxBytes: byteLimitFromEnv('AGENT_ENV_WEBHOOK_STATE_MAX_BYTES', WEBHOOK_STATE_MAX_BYTES_DEFAULT),
+    })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, nextSeq: 1, pending: [], deadLetters: [] }
+    const parsed = read.value as WebhookQueueFile
+    const validBase = (entry: unknown): entry is WebhookQueueEntry => {
+      if (!entry || typeof entry !== 'object') return false
+      const item = entry as Partial<WebhookQueueEntry>
+      return typeof item.id === 'string' && typeof item.seq === 'number' &&
+        typeof item.subscriptionId === 'string' && typeof item.ownerId === 'string' &&
+        typeof item.eventId === 'string' && typeof item.eventSeq === 'number' &&
+        typeof item.webhookId === 'string' && typeof item.attempts === 'number' &&
+        typeof item.createdAt === 'string' && typeof item.nextAttemptAt === 'string'
+    }
+    const pending = parsed.pending.filter(validBase).map((entry) => ({
+      ...entry,
+      lastAttemptAt: typeof entry.lastAttemptAt === 'string' ? entry.lastAttemptAt : null,
+      lastOutcome: typeof entry.lastOutcome === 'string' ? entry.lastOutcome : null,
+      lastHttpStatus: typeof entry.lastHttpStatus === 'number' ? entry.lastHttpStatus : null,
+      lastDurationMs: typeof entry.lastDurationMs === 'number' ? entry.lastDurationMs : null,
+      lastError: typeof entry.lastError === 'string' ? entry.lastError.slice(0, 200) : null,
+    }))
+    const deadLetters = parsed.deadLetters.filter((entry): entry is WebhookDeadLetterEntry =>
+      validBase(entry) && typeof (entry as Partial<WebhookDeadLetterEntry>).deadLetteredAt === 'string' &&
+      typeof (entry as Partial<WebhookDeadLetterEntry>).reason === 'string',
+    ).map((entry) => ({
+      ...entry,
+      lastAttemptAt: typeof entry.lastAttemptAt === 'string' ? entry.lastAttemptAt : null,
+      lastOutcome: typeof entry.lastOutcome === 'string' ? entry.lastOutcome : null,
+      lastHttpStatus: typeof entry.lastHttpStatus === 'number' ? entry.lastHttpStatus : null,
+      lastDurationMs: typeof entry.lastDurationMs === 'number' ? entry.lastDurationMs : null,
+      lastError: typeof entry.lastError === 'string' ? entry.lastError.slice(0, 200) : null,
+    }))
+    const nextFromEntries = [...pending, ...deadLetters].reduce((max, entry) => Math.max(max, entry.seq + 1), 1)
+    const nextSeq = typeof parsed.nextSeq === 'number' && Number.isFinite(parsed.nextSeq)
+      ? Math.max(parsed.nextSeq, nextFromEntries)
+      : nextFromEntries
+    return { version: 1, nextSeq, pending: pending.sort((a, b) => a.seq - b.seq), deadLetters }
+  }
+
+  private pruneQueue(file: WebhookQueueFile): WebhookQueueFile {
+    const pending = file.pending.length > WEBHOOK_QUEUE_MAX_PENDING
+      ? file.pending.slice(file.pending.length - WEBHOOK_QUEUE_MAX_PENDING)
+      : file.pending
+    const deadLetters = file.deadLetters.length > WEBHOOK_QUEUE_MAX_DEAD_LETTERS
+      ? file.deadLetters.slice(file.deadLetters.length - WEBHOOK_QUEUE_MAX_DEAD_LETTERS)
+      : file.deadLetters
+    return { ...file, pending, deadLetters }
+  }
+
+  private async updateQueue<T>(mutate: (file: WebhookQueueFile) => T | Promise<T>): Promise<T> {
+    await ensureDir(this.events.dir)
+    return withLock(this.lockDir, 'webhook-queue', async () => {
+      const file = this.pruneQueue(await this.readQueue())
+      const result = await mutate(file)
+      const next = this.pruneQueue(file)
+      await writeFileAtomic(this.queuePath, `${JSON.stringify(next)}\n`)
+      return result
+    })
+  }
+
+  private async queueView(access: EventAccess, subscriptionId: string | undefined, now: number): Promise<WebhookQueueView> {
+    const file = this.pruneQueue(await this.readQueue())
+    const visible = (entry: WebhookQueueEntry): boolean =>
+      (access.operator || (Boolean(access.ownerId) && entry.ownerId === access.ownerId)) &&
+      (!subscriptionId || entry.subscriptionId === subscriptionId)
+    const pending = file.pending.filter(visible)
+    const deadLetters = file.deadLetters.filter(visible)
+    return {
+      pending: pending.slice(0, 100).map(publicQueueEntry),
+      deadLetters: deadLetters.slice(0, 100).map(publicDeadLetter),
+      counts: {
+        pending: pending.length,
+        due: pending.filter((entry) => Date.parse(entry.nextAttemptAt) <= now).length,
+        deadLetters: deadLetters.length,
+      },
+    }
+  }
+
   private async recordDelivery(input: Omit<WebhookDeliveryRecord, 'id' | 'seq'>): Promise<PublicWebhookDeliveryRecord> {
     await ensureDir(this.events.dir)
     const record = await withLock(this.lockDir, 'webhook-deliveries', async () => {
@@ -598,6 +755,8 @@ export class WebhookService {
     cursor: string
     hasMore: boolean
     truncated: boolean
+    /** R546: durable retry queue and dead letters, filtered like deliveries. */
+    queue: WebhookQueueView
   }> {
     if (!webhooksEnabled()) {
       throw new WebhookError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/deliveries.', {
@@ -663,12 +822,14 @@ export class WebhookService {
     const page = matching.slice(0, limit)
     const hasMore = matching.length > limit
     const lastSeq = page.length > 0 ? page[page.length - 1]!.seq : latestSeq
+    const queue = await this.queueView(query.access, subscriptionFilter, this.now)
     return {
       deliveries: page.map(publicDelivery),
       summary,
       cursor: encodeEventCursor(hasMore ? lastSeq : Math.max(lastSeq, fromSeq)),
       hasMore,
       truncated: file.entries.length > 0 && fromSeq > 0 && fromSeq < oldestSeq - 1,
+      queue,
     }
   }
 
@@ -884,6 +1045,7 @@ export class WebhookService {
     this.announce(removedPruned)
     if (removed && removedSub) {
       const sub = removedSub as StoredWebhookSubscription
+      await this.dropPendingFor([sub.id])
       this.events.emitListChanged(sub.ownerId, { reason: 'deleted', subscriptionId: sub.id, name: sub.name })
     }
     return removed
@@ -925,6 +1087,7 @@ export class WebhookService {
     this.announce(removedPruned)
     if (removed && removedSub) {
       const sub = removedSub as StoredWebhookSubscription
+      await this.dropPendingFor([sub.id])
       this.events.emitListChanged(sub.ownerId, { reason: 'deleted', subscriptionId: sub.id, name: sub.name })
       return { removed: true, id: sub.id }
     }
@@ -1165,49 +1328,148 @@ export class WebhookService {
     return this.filterForArgs(sub.name, sub.arguments)
   }
 
+  private async enqueuePending(sub: StoredWebhookSubscription, event: EventRecord): Promise<WebhookQueueEntry | null> {
+    return this.updateQueue((file) => {
+      const existing = file.pending.find((entry) => entry.subscriptionId === sub.id && entry.eventSeq === event.seq)
+      if (existing) return existing
+      // A dead-lettered event is never retried automatically; advance past it
+      // if a crash happened between dead-lettering and cursor persistence.
+      if (file.deadLetters.some((entry) => entry.subscriptionId === sub.id && entry.eventSeq === event.seq)) return null
+      const at = new Date(this.now).toISOString()
+      const entry: WebhookQueueEntry = {
+        id: `wq_${file.nextSeq.toString(36)}_${randomBytes(4).toString('hex')}`,
+        seq: file.nextSeq,
+        subscriptionId: sub.id,
+        ownerId: sub.ownerId,
+        eventId: event.id,
+        eventSeq: event.seq,
+        webhookId: `msg_${sub.id}_${event.seq}`,
+        attempts: 0,
+        createdAt: at,
+        nextAttemptAt: at,
+        lastAttemptAt: null,
+        lastOutcome: null,
+        lastHttpStatus: null,
+        lastDurationMs: null,
+        lastError: null,
+      }
+      file.nextSeq += 1
+      file.pending.push(entry)
+      return entry
+    })
+  }
+
+  /** One durable attempt for a queued event; returns retry while another attempt is scheduled. */
+  private async processPending(sub: StoredWebhookSubscription, pending: WebhookQueueEntry): Promise<'retry' | 'done'> {
+    const access: EventAccess = sub.operator ? { operator: true } : { ownerId: sub.ownerId }
+    const page = await this.events.list({ access, cursor: encodeEventCursor(pending.eventSeq - 1), limit: 1 })
+    const event = page.events.find((item) => item.seq === pending.eventSeq)
+    const at = new Date(this.now).toISOString()
+    if (!event) {
+      const reason = 'event is no longer retained'
+      await this.updateQueue((file) => {
+        file.pending = file.pending.filter((entry) => entry.id !== pending.id)
+        file.deadLetters.push({
+          ...pending, attempts: pending.attempts, lastAttemptAt: at, lastOutcome: 'event_gone',
+          lastHttpStatus: null, lastDurationMs: null, lastError: reason, deadLetteredAt: at, reason: 'event_gone',
+        })
+      })
+      await this.updateSubscription(sub.id, {
+        cursor: encodeEventCursor(pending.eventSeq), lastAttemptAt: at, lastStatus: 'failed', lastError: reason,
+      })
+      return 'done'
+    }
+    const maxAttempts = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS', WEBHOOK_DEFAULT_MAX_ATTEMPTS)
+    const attempt = pending.attempts + 1
+    const result = await this.deliverOnce(sub, event, attempt)
+    const atAfter = new Date(this.now).toISOString()
+    const lastError = result.ok ? null : (result.error ?? `HTTP ${result.status}`)
+    if (result.ok) {
+      await this.updateQueue((file) => {
+        file.pending = file.pending.filter((entry) => entry.id !== pending.id)
+      })
+      await this.updateSubscription(sub.id, {
+        cursor: encodeEventCursor(event.seq),
+        lastAttemptAt: atAfter,
+        lastDeliveredAt: atAfter,
+        lastStatus: 'delivered',
+        lastError: null,
+      })
+      return 'done'
+    }
+    if (attempt >= maxAttempts) {
+      await this.updateQueue((file) => {
+        file.pending = file.pending.filter((entry) => entry.id !== pending.id)
+        file.deadLetters.push({
+          ...pending,
+          attempts: attempt,
+          lastAttemptAt: atAfter,
+          lastOutcome: result.record.outcome,
+          lastHttpStatus: result.record.httpStatus,
+          lastDurationMs: result.record.durationMs,
+          lastError,
+          deadLetteredAt: atAfter,
+          reason: 'max_attempts',
+        })
+      })
+      await this.updateSubscription(sub.id, {
+        cursor: encodeEventCursor(event.seq),
+        lastAttemptAt: atAfter,
+        lastStatus: 'failed',
+        lastError,
+      })
+      return 'done'
+    }
+    const nextAttemptAt = new Date(this.now + retryDelayMs(attempt)).toISOString()
+    await this.updateQueue((file) => {
+      const target = file.pending.find((entry) => entry.id === pending.id)
+      if (!target) return
+      target.attempts = attempt
+      target.lastAttemptAt = atAfter
+      target.lastOutcome = result.record.outcome
+      target.lastHttpStatus = result.record.httpStatus
+      target.lastDurationMs = result.record.durationMs
+      target.lastError = lastError ? lastError.slice(0, 200) : null
+      target.nextAttemptAt = nextAttemptAt
+    })
+    return 'retry'
+  }
+
   private async processSubscription(sub: StoredWebhookSubscription): Promise<void> {
     if (!sub.secretDigest) return
-    const maxAttempts = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS', WEBHOOK_DEFAULT_MAX_ATTEMPTS)
-    const page = await this.events.list({
-      access: sub.operator ? { operator: true } : { ownerId: sub.ownerId },
-      name: sub.name,
-      cursor: sub.cursor,
-      limit: 10,
-      filter: this.filterFor(sub),
-    })
-    for (const event of page.events) {
+    const access: EventAccess = sub.operator ? { operator: true } : { ownerId: sub.ownerId }
+    let cursor = sub.cursor
+    for (;;) {
       if (this.stopped) return
-      let result: DeliveryAttemptResult = { ok: false, status: null, error: 'not attempted', kind: 'network_error', record: { id: '', seq: 0, subscriptionId: sub.id, eventId: event.id, eventSeq: event.seq, webhookId: '', attempt: 0, replay: false, timestamp: '', durationMs: 0, outcome: 'network_error', httpStatus: null, error: null } }
-      let attempts = 0
-      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-        attempts = attempt
-        result = await this.deliverOnce(sub, event, attempt)
-        const at = new Date(this.now).toISOString()
-        if (result.ok) {
-          await this.updateSubscription(sub.id, {
-            cursor: Buffer.from(JSON.stringify({ v: 1, seq: event.seq }), 'utf8').toString('base64url'),
-            lastAttemptAt: at,
-            lastDeliveredAt: at,
-            lastStatus: 'delivered',
-            lastError: null,
-          })
-          break
-        }
-        if (attempt < maxAttempts) {
-          const delay = retryDelayMs(attempt)
-          if (this.stopped) return
-          await sleep(delay)
-        } else {
-          await this.updateSubscription(sub.id, {
-            cursor: Buffer.from(JSON.stringify({ v: 1, seq: event.seq }), 'utf8').toString('base64url'),
-            lastAttemptAt: at,
-            lastStatus: 'failed',
-            lastError: result.error ?? `HTTP ${result.status}`,
-          })
-        }
+      const queue = await this.readQueue()
+      const pending = queue.pending
+        .filter((entry) => entry.subscriptionId === sub.id)
+        .sort((a, b) => a.seq - b.seq)[0]
+      if (pending) {
+        if (Date.parse(pending.nextAttemptAt) > this.now) return
+        const outcome = await this.processPending(sub, pending)
+        if (outcome === 'retry') return
+        cursor = encodeEventCursor(pending.eventSeq)
+        continue
       }
-      if (!result.ok && attempts >= maxAttempts) continue
-      if (this.stopped) return
+      const page = await this.events.list({
+        access,
+        name: sub.name,
+        cursor,
+        limit: 1,
+        filter: this.filterFor(sub),
+      })
+      const event = page.events[0]
+      if (!event) return
+      const queued = await this.enqueuePending(sub, event)
+      if (!queued) {
+        cursor = encodeEventCursor(event.seq)
+        await this.updateSubscription(sub.id, {
+          cursor, lastAttemptAt: new Date(this.now).toISOString(),
+        })
+        continue
+      }
+      // The next loop iteration owns the first durable attempt.
     }
   }
 
