@@ -128,3 +128,4 @@ scope checks and are listed as out of the operator-role table in
   `scripts/build-id.mjs --write/--check`.
 - `console/src` changed (`RecommendationEffectiveness.tsx`), so the hero
   screenshot is refreshed by the temporary workflow before the final CI run.
+- Server benchmark recheck after the CI runner p95 outlier: local `npm run bench:server -- --json` measured callP95Ms=184.64 (median of 45 trials, baseline p95 247.21, limit 5% regression -> PASS), coldStartMs=522.3, rssAfterStartMb=116.3, rssAfter100CallsMb=152.75; no threshold changed.
