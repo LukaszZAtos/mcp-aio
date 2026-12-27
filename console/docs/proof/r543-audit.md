@@ -39,6 +39,7 @@ Base: `bc598a3d` (R542 on `main`, CI 25/25). Date: 27 December 2026.
 - `npm run verify:docs` (agent-env-mcp-server) — PASS (29 files, 171 links, 88 documented tools).
 - `npm run check:facts` — PASS (0.1.75, 397 tools, 53 groups, 20 hosts, 88 suites, 7 profiles).
 - Console build — PASS; chunk budget `call-health` 138093 B ≤ 139799 B.
-- Site build — PASS; within budget, `build-id` `f43340d084e982ef`, `check-screenshots` PASS.
+- Site build — PASS; within budget, `build-id` `fe761f0b910d43b4`, `check-screenshots` PASS.
 - `node --check tests/retention-prune-browser.mjs` — PASS (full Chromium run in CI).
-- Hero captures refreshed in six languages by the R543 hero workflow; CI 25/25 recorded in the final round report.
+- Hero captures refreshed in six languages by the R543 hero workflow (commit `6810ccc1`, shots from `71424c2b`; `check-screenshots` PASS after refresh).
+- CI first push on `08261ae2` failed `Site images`/`Site version` only because the old R542 hero shots predated the R543 console UI change; after the hero capture commit and workflow removal, CI runs on the final `main` commit (recorded in the final round report).
