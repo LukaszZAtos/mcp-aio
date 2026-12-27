@@ -23,14 +23,16 @@ Base: `fde29889` (R544 on `main`, CI 25/25). Date: 27 December 2026.
 
 - The skills extension had 200-file / 2 MiB / 512 KiB limits instead of SEP-2640's 512 resources / 16 MiB per skill, and `SkillStore` walked only 200 entries, truncating larger manifests. Limits now match `SKILL_LIMITS` and the walk cap is 2048.
 - `SkillStore.listVersions()` returns newest first; the auto-download guard initially read the oldest version and overwrote a local edit on the next sync. The guard now checks `versions[0]`, so local edits are preserved and stop automatic publication.
+- Baseline auto-download initially downloaded every entry of the built-in default sources at every fresh-home boot. That background work raised post-GC RSS in the `Server memory load` CI gate over its 20% limit (20.53%). Baseline auto-download is now limited to non-built-in user sources; built-in sources still auto-download newly added or changed entries. Local `memory-load.mts --calls=300 --sessions=50 --step=50 --samples=5` is back to 137.98 MB post-GC / 17.02% (limit 20%), final growth 3.93% (limit 15%); a second run after the sync status fix measured 137.49 MB / 16.65% and growth 4.52%.
 - `scripts/new-features-data.mjs` extracts literal skill limits from `skills-extension.ts`; the constants are kept in the expected literal form so the site generated data stays fresh (512 files, 16 MiB, 16384 KiB file cap).
 - `verify:docs` requires the proof link `console/docs/proof/r545-audit.md`; this file is tracked with `git add -f`.
+- `SkillSyncService` updated `lastRun` before `saveState()` and scheduled the interval only after it, so a status poll could observe a startup run without the persisted state file or `nextRunAt` (the R527 interval test raced after the faster built-in baseline). `saveState(run)` now writes the run as a pending snapshot and publishes it to `this.runs` only after the write, then `start()` schedules the next run.
 
 ## Verification evidence
 
 - `npx tsc --noEmit` (console) — PASS.
 - `npx tsx tests/skills-extension.test.ts` — PASS (R545 over 512 files, over 16 MiB, atomic 52-file manifest, changed-file `SKILL_DIGEST_MISMATCH`, directory reads included).
-- `npx tsx tests/external-catalog.test.ts` — PASS (R545 R527 auto-download into the store, publication through Skills over MCP, changed-entry refresh, local-edit protection included).
+- `npx tsx tests/external-catalog.test.ts` — PASS (R545 R527 auto-download into the store, publication through Skills over MCP, changed-entry refresh, local-edit protection included, plus built-in baseline skip and new built-in entry download).
 - `npx tsx tests/events-extension.test.ts` — PASS (R545 exact retry schedule, dev-only trustedOrigins and production gate checks, bad webhook signature, malformed client secret; existing expired TTL, retry after error and rejected private address checks stay green).
 - `npx tsx scripts/i18n-build.mts --check` — PASS (8475 keys, 0 gaps).
 - `npm run i18n:gate` — PASS (126 UI files + server files, 109 allowlisted texts, 4 allowlisted paths).
@@ -38,4 +40,6 @@ Base: `fde29889` (R544 on `main`, CI 25/25). Date: 27 December 2026.
 - `npm run check:facts` — PASS (0.1.75, 397 tools, 53 groups, 20 hosts, 88 suites, 7 profiles).
 - Console build — PASS; chunk budget `call-health` 138099 B ≤ 139799 B.
 - Site build — PASS; `node scripts/build-id.mjs --write` / `--check` PASS (`2d3d527c0048a70e` matches `src/build-id.ts`); `check-screenshots --check` PASS (shots from `baa68bb88781`, last console UI change `f4c2282d`; no UI change in R545, so existing R544 hero captures remain newer than the last UI change). `src/new-features.generated.json` refreshed with the 512-file/16 MiB/16384 KiB skill limits.
+- `memory-load.mts --calls=300 --sessions=50 --step=50 --samples=5` — PASS after the built-in baseline fix: median start 117.83 MB, rssAfter100 155.14 MB, final 161.44 MB (growth 3.93%), sessions 161.63 MB, post-GC 137.98 MB, `rssAfterGcVsStartPct` 17.02% (limit 20%).
+- CI on commit `62d34d74`: 24/25; `Server memory load` failed with `rssAfterGcVsStartPct=20.53` (limit 20). Fixed in the follow-up commit with the built-in baseline auto-download guard and covered by `external-catalog.test.ts`.
 - `npm run verify:docs` (root `agent-env-mcp-server`) — PASS (29 files, 397 tools in 53 groups).
