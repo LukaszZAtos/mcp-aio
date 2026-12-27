@@ -72,8 +72,16 @@ async function signIn(page, base, lang) {
     await passcode.press('Enter')
   }
   await navigation.first().waitFor({ state: 'visible', timeout: 20_000 })
-  await page.goto(`${base}/?lang=${lang}&view=workspace&tab=sources`, { waitUntil: 'domcontentloaded' })
-  await navigation.first().waitFor({ state: 'visible', timeout: 20_000 })
+  const workspaceNav = page.locator('[data-nav-id="workspace"]').first()
+  await workspaceNav.waitFor({ state: 'attached', timeout: 20_000 })
+  await workspaceNav.evaluate((element) => element.click())
+  const sourcesTabLabels = {
+    en: 'Skill catalogues', pl: 'Katalogi Skilli', de: 'Skill-Kataloge',
+    es: 'Catálogos de habilidades', fr: 'Catalogues de compétences', uk: 'Каталоги навичок',
+  }
+  const sourcesTab = page.locator('button').filter({ hasText: sourcesTabLabels[lang] }).first()
+  await sourcesTab.waitFor({ state: 'visible', timeout: 20_000 })
+  await sourcesTab.click()
 }
 
 
