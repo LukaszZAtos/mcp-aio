@@ -128,13 +128,24 @@ diff only (no Docker/arm64 runner in this sandbox).
 | Root `npm run typecheck` | exit 0 |
 | Root `npm run check:facts` | match: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `agent-env-mcp-server/scripts/verify-docs.mjs` | exit 0 |
-| `node scripts/build-id.mjs --write/--check` | written `f81600e43a7a9b7c`, check matches |
+| `node scripts/build-id.mjs --write/--check` | written `f81600e43a7a9b7c` for the code commit, refreshed to `ec5efcc4769e4bea` with the hero captures, check matches |
 | `node scripts/chunk-report.mjs --check-budget` | 53/53 pass; `call-health` 138,640 B ≤ 139,799 B |
 | `git diff --check` | clean |
 | Full console `npm test` | exit 0, 91 commands in 490 s |
-| Hero captures / `check-screenshots` | refreshed in the follow-up capture commit (see below) |
+| Hero captures / `check-screenshots` | 6 localized hero shots captured from `9cab0e0df06c`; `check-screenshots` PASS (languages, SHA-256, console UI history) |
+| Root `npm run build` | exit 0, `check-budget: within budget` |
 
-## 5. Blockers and follow-ups
+## 5. Hero captures
+
+After the code commit `9cab0e0df06c`, `scripts/capture-hero.mjs` rebuilt the
+six localized overview captures from the real console
+(`public/images/hero/console-overview-{en,pl,de,es,fr,uk}.png`,
+`src/hero.generated.json`), and `check-screenshots` passed. The captures were
+made in the sandbox with a downloaded Chromium headless shell and local
+fontconfig; those tools are not part of the repository. The hero commit also
+carries the refreshed `src/build-id.ts` (`ec5efcc4769e4bea`).
+
+## 6. Blockers and follow-ups
 
 - No blockers for R547.
 - The arm64 QEMU smoke is verified only by the CI job after push; local
