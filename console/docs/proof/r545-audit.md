@@ -41,5 +41,6 @@ Base: `fde29889` (R544 on `main`, CI 25/25). Date: 27 December 2026.
 - Console build — PASS; chunk budget `call-health` 138099 B ≤ 139799 B.
 - Site build — PASS; `node scripts/build-id.mjs --write` / `--check` PASS (`2d3d527c0048a70e` matches `src/build-id.ts`); `check-screenshots --check` PASS (shots from `baa68bb88781`, last console UI change `f4c2282d`; no UI change in R545, so existing R544 hero captures remain newer than the last UI change). `src/new-features.generated.json` refreshed with the 512-file/16 MiB/16384 KiB skill limits.
 - `memory-load.mts --calls=300 --sessions=50 --step=50 --samples=5` — PASS after the built-in baseline fix: median start 117.83 MB, rssAfter100 155.14 MB, final 161.44 MB (growth 3.93%), sessions 161.63 MB, post-GC 137.98 MB, `rssAfterGcVsStartPct` 17.02% (limit 20%).
-- CI on commit `62d34d74`: 24/25; `Server memory load` failed with `rssAfterGcVsStartPct=20.53` (limit 20). Fixed in the follow-up commit with the built-in baseline auto-download guard and covered by `external-catalog.test.ts`.
+- CI on commit `62d34d74`: 24/25; `Server memory load` failed with `rssAfterGcVsStartPct=20.53` (limit 20). Fixed in follow-up commit `8cb8c144` with the built-in baseline auto-download guard and covered by `external-catalog.test.ts`.
+- CI on commit `8cb8c144` (run `52121253750`): 25/25 jobs passed, including `Server memory load`, all Node versions, root site browser E2E, Operator console, Console widths and Console container image.
 - `npm run verify:docs` (root `agent-env-mcp-server`) — PASS (29 files, 397 tools in 53 groups).
