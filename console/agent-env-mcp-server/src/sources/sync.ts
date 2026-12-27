@@ -451,6 +451,11 @@ export class SkillSyncService {
     return run
   }
 
+  /** Load persisted runs once so status() shows the last run even while auto sync is disabled. */
+  async hydrate(): Promise<void> {
+    await this.loadState()
+  }
+
   /** Start the startup run and schedule the interval timer. */
   start(): void {
     if (!this.config.skillSyncEnabled || this.started) return

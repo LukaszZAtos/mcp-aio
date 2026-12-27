@@ -10973,6 +10973,7 @@ export async function createMcpAioApp(
   })
 
   app.get('/api/sources', requireScope('memory:read'), async (_req, res) => {
+    await skillSync.hydrate()
     const [sources, catalogInfo] = await Promise.all([
       stores.sources.list(),
       stores.sources.catalogInfo(),
