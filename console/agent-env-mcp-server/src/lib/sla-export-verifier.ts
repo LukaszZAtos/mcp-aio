@@ -2,8 +2,10 @@
  * R534: offline verification of a signed SLA metrics export against the audit
  * chain file (JSON or NDJSON from the operator chain endpoint).
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify } from 'node:crypto'
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
+import { canonicalJson, sha256Hex } from './canonical.js'
 import { verifySlaMetricsChain, verifySlaMetricsExport } from './sla-metrics-export.js'
 
 export interface ParsedSlaChainFile {
@@ -119,6 +121,8 @@ export function verifySlaExportArtifact(
 
 export interface SlaExportBatchRow {
   exportFile: string
+  /** R537: SHA-256 of the export file bytes as read from disk. */
+  exportFileSha256: string | null
   ok: boolean
   id: string | null
   index: number | null
@@ -173,12 +177,14 @@ export function verifySlaExportBatchFiles(
   let usageErrors = 0
   for (const exportFile of exportPaths) {
     let raw: unknown
+    let rawText = ''
     try {
-      raw = JSON.parse(readFileSync(exportFile, 'utf8'))
+      rawText = readFileSync(exportFile, 'utf8')
+      raw = JSON.parse(rawText)
     } catch (error) {
       usageErrors += 1
       results.push({
-        exportFile, ok: false, id: null, index: null, format: null, file: null, chain: base.chain, matchedEntry: false,
+        exportFile, exportFileSha256: null, ok: false, id: null, index: null, format: null, file: null, chain: base.chain, matchedEntry: false,
         errors: [`read_error:${error instanceof Error ? error.message : String(error)}`], error: 'read_error',
       })
       continue
@@ -187,6 +193,7 @@ export function verifySlaExportBatchFiles(
     const record = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
     const row: SlaExportBatchRow = {
       exportFile,
+      exportFileSha256: createHash('sha256').update(rawText, 'utf8').digest('hex'),
       ok: verified.ok,
       id: typeof record.id === 'string' ? record.id : null,
       index: typeof record.index === 'number' ? record.index : null,
@@ -211,41 +218,224 @@ export function verifySlaExportBatchFiles(
   }
 }
 
+export interface SlaExportDirectoryOptions {
+  /** R537: walk subdirectories (symlinks pointing outside the root are skipped). */
+  recursive?: boolean
+  /** R537: include JSON files whose names do not match slaexp_<16hex>.json. */
+  includeNonstandard?: boolean
+  /** R537: absolute paths to ignore (for example the report file being written). */
+  excludePaths?: readonly string[]
+}
+
+export interface SlaExportSkippedFile {
+  file: string
+  reason: string
+}
+
 export interface SlaExportDirectoryResult extends SlaExportBatchResult {
   mode: 'dir'
   directory: string
   scannedFiles: number
+  recursive: boolean
+  includeNonstandard: boolean
+  skipped: SlaExportSkippedFile[]
   error?: string
 }
 
-/** R536: verify every SLA export in one directory against the chain in one pass. */
+const STANDARD_EXPORT_FILE = /^slaexp_[a-f0-9]{16}\.json$/
+const VERIFICATION_ARTIFACT_FILE = /^sla-export-verification-report(?:\.sig)?\.json$/
+
+/** R537: verify every SLA export in one directory (optionally recursive) against the chain. */
 export function verifySlaExportDirectory(
   directory: string,
   chainPath: string | null = null,
+  options: SlaExportDirectoryOptions = {},
 ): SlaExportDirectoryResult {
+  const recursive = options.recursive === true
+  const includeNonstandard = options.includeNonstandard === true
   const base = {
     mode: 'dir' as const,
     directory,
     scannedFiles: 0,
+    recursive,
+    includeNonstandard,
+    skipped: [] as SlaExportSkippedFile[],
     chainFile: chainPath || null,
     chainFormat: null as string | null,
     chain: null as ReturnType<typeof verifySlaMetricsChain> | null,
     chainError: null as string | null,
     results: [] as SlaExportBatchRow[],
   }
-  let names: string[]
+  let rootReal: string
   try {
-    if (!statSync(directory).isDirectory()) {
+    rootReal = realpathSync(directory)
+    if (!statSync(rootReal).isDirectory()) {
       return { ok: false, total: 0, passed: 0, failed: 0, usageErrors: 1, ...base, error: 'directory_not_directory' }
     }
-    names = readdirSync(directory).filter((name) => /^slaexp_[a-f0-9]{16}\.json$/.test(name)).sort()
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     return { ok: false, total: 0, passed: 0, failed: 0, usageErrors: 1, ...base, error: `directory_unreadable:${reason}` }
   }
+  const excluded = new Set((options.excludePaths ?? []).map((path) => resolve(path)))
+  const names: string[] = []
+  const skipped: SlaExportSkippedFile[] = []
+  const insideRoot = (real: string): boolean => real === rootReal || real.startsWith(`${rootReal}${sep}`)
+  const consider = (relativeName: string, fullPath: string): void => {
+    if (excluded.has(resolve(fullPath))) return
+    const baseName = relativeName.slice(relativeName.lastIndexOf('/') + 1)
+    if (VERIFICATION_ARTIFACT_FILE.test(baseName)) return
+    const standard = STANDARD_EXPORT_FILE.test(baseName)
+    if (!standard && !includeNonstandard) return
+    if (!baseName.endsWith('.json')) return
+    names.push(relativeName)
+  }
+  const walk = (dir: string, relPrefix: string): void => {
+    let entries: Array<{ name: string; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }>
+    try {
+      entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    } catch (error) {
+      skipped.push({ file: relPrefix || '.', reason: `directory_unreadable:${error instanceof Error ? error.message : String(error)}` })
+      return
+    }
+    for (const entry of entries) {
+      const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name
+      const full = join(dir, entry.name)
+      if (entry.isSymbolicLink()) {
+        let real: string
+        let info: ReturnType<typeof statSync>
+        try {
+          real = realpathSync(full)
+          if (!insideRoot(real)) {
+            skipped.push({ file: rel, reason: 'symlink_outside_directory' })
+            continue
+          }
+          info = statSync(real)
+        } catch {
+          skipped.push({ file: rel, reason: 'symlink_unresolvable' })
+          continue
+        }
+        if (info.isDirectory()) {
+          // Do not follow directory symlinks; they can create cycles or duplicate files.
+          skipped.push({ file: rel, reason: 'symlink_directory_not_followed' })
+          continue
+        }
+        if (info.isFile()) consider(rel, full)
+        continue
+      }
+      if (entry.isDirectory()) {
+        if (recursive) walk(full, rel)
+        continue
+      }
+      if (entry.isFile()) consider(rel, full)
+    }
+  }
+  walk(directory, '')
   if (names.length === 0) {
-    return { ok: false, total: 0, passed: 0, failed: 0, usageErrors: 1, ...base, error: 'directory_empty' }
+    return { ok: false, total: 0, passed: 0, failed: 0, usageErrors: 1, ...base, skipped, error: 'directory_empty' }
   }
   const batch = verifySlaExportBatchFiles(names.map((name) => join(directory, name)), chainPath)
-  return { ...batch, mode: 'dir', directory, scannedFiles: names.length }
+  return { ...batch, mode: 'dir', directory, scannedFiles: names.length, recursive, includeNonstandard, skipped }
+}
+
+export const SLA_VERIFICATION_REPORT_SIGNING_DOMAIN = 'mcp-aio.sla-verification-report.v1'
+
+export interface SlaVerificationReportSignature {
+  algorithm: 'Ed25519'
+  keyId: string
+  publicKeyFingerprint: string
+  publicKeyPem: string
+  signature: string
+  signedAt: string
+}
+
+export interface SlaVerificationReportIntegrity {
+  algorithm: 'sha256'
+  reportHash: string
+  signature: SlaVerificationReportSignature
+}
+
+function reportSigningPayload(reportHash: string): string {
+  return `${SLA_VERIFICATION_REPORT_SIGNING_DOMAIN}\n${reportHash}`
+}
+
+function reportKeyIdentity(publicKeyPem: string): { publicKeyFingerprint: string; keyId: string } {
+  const spkiDer = createPublicKey(publicKeyPem).export({ type: 'spki', format: 'der' })
+  const fingerprintHex = createHash('sha256').update(spkiDer).digest('hex')
+  return { publicKeyFingerprint: `ed25519:${fingerprintHex.slice(0, 24)}`, keyId: `key_${fingerprintHex.slice(0, 12)}` }
+}
+
+/** R537: attach a SHA-256 hash of the report and an Ed25519 signature over that hash. */
+export function signSlaVerificationReport<T extends Record<string, unknown>>(
+  report: T,
+  options: { privateKeyPem?: string; signedAt?: string } = {},
+): T & { integrity: SlaVerificationReportIntegrity } {
+  const { integrity: _ignored, ...baseReport } = report as Record<string, unknown>
+  const reportHash = sha256Hex(canonicalJson(baseReport))
+  let privateKeyPem = options.privateKeyPem
+  if (!privateKeyPem) {
+    const pair = generateKeyPairSync('ed25519')
+    privateKeyPem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  }
+  const privateKey = createPrivateKey(privateKeyPem)
+  const publicKeyPem = createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }).toString()
+  const identity = reportKeyIdentity(publicKeyPem)
+  const signature = cryptoSign(null, Buffer.from(reportSigningPayload(reportHash), 'utf8'), privateKey).toString('base64')
+  return {
+    ...(baseReport as T),
+    integrity: {
+      algorithm: 'sha256',
+      reportHash,
+      signature: {
+        algorithm: 'Ed25519',
+        ...identity,
+        publicKeyPem,
+        signature,
+        signedAt: options.signedAt ?? new Date().toISOString(),
+      },
+    },
+  }
+}
+
+/** R537: verify the report hash and the Ed25519 signature embedded in a verification report. */
+export function verifySignedSlaVerificationReport(report: unknown): {
+  ok: boolean
+  reportHash: string | null
+  hashValid: boolean
+  signatureValid: boolean
+  reason: string
+} {
+  if (!report || typeof report !== 'object' || Array.isArray(report)) {
+    return { ok: false, reportHash: null, hashValid: false, signatureValid: false, reason: 'invalid_report' }
+  }
+  const record = report as Record<string, unknown>
+  const integrity = record.integrity && typeof record.integrity === 'object' && !Array.isArray(record.integrity)
+    ? record.integrity as Partial<SlaVerificationReportIntegrity>
+    : null
+  if (!integrity || typeof integrity.reportHash !== 'string' || !/^[a-f0-9]{64}$/.test(integrity.reportHash)) {
+    return { ok: false, reportHash: null, hashValid: false, signatureValid: false, reason: 'missing_integrity' }
+  }
+  const { integrity: _ignored, ...baseReport } = record
+  const computed = sha256Hex(canonicalJson(baseReport))
+  const hashValid = computed === integrity.reportHash
+  let signatureValid = false
+  try {
+    const sig = integrity.signature
+    if (sig && typeof sig.signature === 'string' && typeof sig.publicKeyPem === 'string') {
+      signatureValid = cryptoVerify(
+        null,
+        Buffer.from(reportSigningPayload(integrity.reportHash), 'utf8'),
+        createPublicKey(sig.publicKeyPem),
+        Buffer.from(sig.signature, 'base64'),
+      )
+    }
+  } catch {
+    signatureValid = false
+  }
+  return {
+    ok: hashValid && signatureValid,
+    reportHash: integrity.reportHash,
+    hashValid,
+    signatureValid,
+    reason: hashValid && signatureValid ? 'ok' : !hashValid ? 'report_hash_mismatch' : 'signature_invalid',
+  }
 }

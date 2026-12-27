@@ -148,6 +148,7 @@ import {
   TOOL_LEARNING_FEEDBACK_FORMAT,
   encodeRecommendationCursor,
   parseRecommendationCursor,
+  recommendationCursorMatchesContext,
   recommendationFilterContext,
   recommendationSortKey,
   type ToolObservabilityCsvEffectRow,
@@ -155,6 +156,7 @@ import {
   type ToolSchemaInfo,
 } from './agent-env-mcp-server/src/lib/tool-learning.js'
 import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
+import { listTaskArchiveFiles, readTaskArchiveEntries } from './agent-env-mcp-server/src/lib/task-archive.js'
 import {
   pruneObservabilityTasks,
   TASK_MAX_STORED,
@@ -8231,6 +8233,8 @@ export async function createMcpAioApp(
       tasks: {
         maxEntries: TASK_MAX_STORED,
         maxAgeDays: TASK_MAX_AGE_DAYS,
+        archiveMaxBytes: stores.config.observabilityTaskArchiveMaxBytes,
+        archiveMaxFiles: stores.config.observabilityTaskArchiveMaxFiles,
       },
     }
   }
@@ -8250,7 +8254,7 @@ export async function createMcpAioApp(
     }
   }
 
-  async function readTasksArchiveStatus(archiveDir: string): Promise<{
+  async function readTasksArchiveStatus(archiveDir: string, limits: { maxBytes: number; maxFiles: number }): Promise<{
     dir: string
     exists: boolean
     files: number
@@ -8258,32 +8262,21 @@ export async function createMcpAioApp(
     entries: number
     oldestAt: string | null
     newestAt: string | null
+    limits: { maxBytes: number; maxFiles: number }
+    overLimit: boolean
   }> {
-    let names: string[] = []
-    try {
-      names = (await readdir(archiveDir)).filter((name) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(name)).sort()
-    } catch { /* archive missing */ }
-    let sizeBytes = 0
-    let entries = 0
-    const times: number[] = []
-    for (const name of names) {
-      try {
-        const info = await stat(join(archiveDir, name))
-        if (!info.isFile()) continue
-        sizeBytes += info.size
-        times.push(info.mtimeMs)
-        if (info.size <= MAX_HISTORY_FILE_BYTES) {
-          const raw = await readTextFile(join(archiveDir, name))
-          if (raw) entries += raw.split('\n').filter((line) => line.trim().length > 0).length
-        }
-      } catch { /* vanished */ }
-    }
+    const files = await listTaskArchiveFiles(archiveDir)
+    const sizeBytes = files.reduce((sum, file) => sum + file.sizeBytes, 0)
+    const entries = files.reduce((sum, file) => sum + file.entries, 0)
+    const times = files.map((file) => file.mtimeMs)
     return {
       dir: 'observability-tasks-archive',
-      exists: names.length > 0 || existsSync(archiveDir),
-      files: names.length,
+      exists: files.length > 0 || existsSync(archiveDir),
+      files: files.length,
       sizeBytes,
       entries,
+      limits,
+      overLimit: files.length > limits.maxFiles || (files.length > 1 && sizeBytes > limits.maxBytes),
       ...timeBounds(times),
     }
   }
@@ -8471,7 +8464,10 @@ export async function createMcpAioApp(
       byOwner[owner] = (byOwner[owner] ?? 0) + 1
     }
     const archiveDir = join(stores.config.home, 'observability-tasks-archive')
-    const archive = await readTasksArchiveStatus(archiveDir)
+    const archive = await readTasksArchiveStatus(archiveDir, {
+      maxBytes: stores.config.observabilityTaskArchiveMaxBytes,
+      maxFiles: stores.config.observabilityTaskArchiveMaxFiles,
+    })
     const tasks = {
       file: 'observability-tasks.json',
       exists: tasksStat.exists,
@@ -8490,7 +8486,7 @@ export async function createMcpAioApp(
       osirisStallAlerts: { maxAlerts: number; maxKeys: number; maxTasks: number }
       slaDeliveries: { maxRecords: number; maxHistory: number; maxJobs: number; maxDeadLetters: number }
       skillSyncState: { maxRuns: number; maxBackoffs: number }
-      tasks: { maxEntries: number }
+      tasks: { maxEntries: number; archiveMaxBytes: number; archiveMaxFiles: number }
     }
     const healthStates = {
       chain: {
@@ -8519,6 +8515,8 @@ export async function createMcpAioApp(
       },
       tasks: {
         entries: retentionHealthMetric(prunedTasks.kept.length, policy.tasks.maxEntries),
+        archiveFiles: retentionHealthMetric(archive.files, policy.tasks.archiveMaxFiles),
+        archiveBytes: retentionHealthMetric(archive.sizeBytes, policy.tasks.archiveMaxBytes),
       },
     }
     const metricList: Array<{ label: string; metric: { status: 'ok' | 'warn' | 'critical'; used: number; limit: number; percent: number } }> = [
@@ -8535,6 +8533,8 @@ export async function createMcpAioApp(
       { label: 'skillSyncState:runs', metric: healthStates.skillSyncState.runs },
       { label: 'skillSyncState:backoffs', metric: healthStates.skillSyncState.backoffs },
       { label: 'tasks:entries', metric: healthStates.tasks.entries },
+      { label: 'tasks:archiveFiles', metric: healthStates.tasks.archiveFiles },
+      { label: 'tasks:archiveBytes', metric: healthStates.tasks.archiveBytes },
     ]
     const warnings = metricList
       .filter((entry) => entry.metric.status !== 'ok')
@@ -9043,7 +9043,10 @@ export async function createMcpAioApp(
   // R533/R535/R536: shared validation for recommendation filters, cursor and export.
   const RECOMMENDATION_EXPORT_MAX_PAGE_SIZE = 1000
   const RECOMMENDATION_CURSOR_CONTEXT_MESSAGE = 'Kursor rekomendacji nie pasuje do bieżących filtrów ani okna. Odśwież listę.'
-  function parseRecommendationFilterQuery(query: Record<string, unknown>): {
+  function parseRecommendationFilterQuery(
+    query: Record<string, unknown>,
+    paging: { limit?: number; offset?: number } = {},
+  ): {
     ok: boolean
     code?: string
     name: string | null
@@ -9053,12 +9056,13 @@ export async function createMcpAioApp(
     dataOnly: boolean
     expand: string | null
     after: string | null
+    allowPageSizeChange: boolean
   } {
     const name = typeof query.name === 'string' ? query.name : null
     const group = typeof query.group === 'string' ? query.group : null
     const kind = typeof query.kind === 'string' ? query.kind : null
     const afterRaw = typeof query.after === 'string' ? query.after.trim() : ''
-    const base = { name, group, kind, severity: null as string | null, dataOnly: false, expand: null as string | null, after: null as string | null }
+    const base = { name, group, kind, severity: null as string | null, dataOnly: false, expand: null as string | null, after: null as string | null, allowPageSizeChange: false }
     if (kind && !(RECOMMENDATION_KINDS as readonly string[]).includes(kind)) {
       return { ok: false, code: 'INVALID_RECOMMENDATION_KIND', ...base, kind }
     }
@@ -9075,12 +9079,18 @@ export async function createMcpAioApp(
     if (rawExpand && rawExpand !== 'never_used') {
       return { ok: false, code: 'INVALID_RECOMMENDATION_EXPAND', ...base, severity: rawSeverity || null, dataOnly }
     }
+    const rawAllowPageSizeChange = typeof query.allowPageSizeChange === 'string' ? query.allowPageSizeChange.trim().toLowerCase() : ''
+    if (rawAllowPageSizeChange && rawAllowPageSizeChange !== '1' && rawAllowPageSizeChange !== 'true' && rawAllowPageSizeChange !== '0' && rawAllowPageSizeChange !== 'false') {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_ALLOW_PAGE_SIZE_CHANGE', ...base, severity: rawSeverity || null, dataOnly }
+    }
+    const allowPageSizeChange = rawAllowPageSizeChange === '1' || rawAllowPageSizeChange === 'true'
     let after: string | null = null
     if (afterRaw) {
       const parsed = parseRecommendationCursor(afterRaw)
       if (!parsed.ok) return { ok: false, code: 'INVALID_RECOMMENDATION_CURSOR', ...base, severity: rawSeverity || null, dataOnly }
-      // R536: the cursor is bound to the exact filters and window that produced it.
-      const context = recommendationFilterContext({
+      // R536/R537: filters and window are always bound; v3 also binds limit/offset
+      // unless the caller explicitly opts into allowPageSizeChange.
+      const contextOptions = {
         windowMinutes: typeof query.windowMinutes === 'string' ? Number(query.windowMinutes) : undefined,
         afterMinutes: parseAfterMinutes(query.afterMinutes),
         name,
@@ -9089,13 +9099,15 @@ export async function createMcpAioApp(
         severity: rawSeverity || null,
         dataOnly,
         expand: rawExpand || null,
-      })
-      if (parsed.cursor.filtersHash !== context.hash) {
+        cursorLimit: paging.limit,
+        cursorOffset: paging.offset,
+      }
+      if (!recommendationCursorMatchesContext(parsed.cursor, contextOptions, allowPageSizeChange)) {
         return { ok: false, code: 'INVALID_RECOMMENDATION_CURSOR_CONTEXT', ...base, severity: rawSeverity || null, dataOnly }
       }
       after = afterRaw
     }
-    return { ok: true, name, group, kind, severity: rawSeverity || null, dataOnly, expand: rawExpand || null, after }
+    return { ok: true, name, group, kind, severity: rawSeverity || null, dataOnly, expand: rawExpand || null, after, allowPageSizeChange }
   }
 
   function collectRecommendationsForExport(
@@ -9341,7 +9353,17 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_EXPORT_FORMAT', error: 'INVALID_RECOMMENDATION_EXPORT_FORMAT' })
         return
       }
-      const filterParams = parseRecommendationFilterQuery(req.query as Record<string, unknown>)
+      const rawPageBeforeCursor = typeof req.query.page === 'string' ? req.query.page.trim() : ''
+      const rawAfterBeforeCursor = typeof req.query.after === 'string' ? req.query.after.trim() : ''
+      if (/^[1-9]\d*$/.test(rawPageBeforeCursor) && rawAfterBeforeCursor) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGING', error: 'INVALID_RECOMMENDATION_PAGING' })
+        return
+      }
+      const rawContextPageSize = typeof req.query.pageSize === 'string' ? req.query.pageSize.trim() : ''
+      const contextPageSize = /^[1-9]\d*$/.test(rawContextPageSize) && Number(rawContextPageSize) <= RECOMMENDATION_EXPORT_MAX_PAGE_SIZE
+        ? Number(rawContextPageSize)
+        : 100
+      const filterParams = parseRecommendationFilterQuery(req.query as Record<string, unknown>, { limit: contextPageSize, offset: 0 })
       if (!filterParams.ok) {
         sendRedactedJson(res, 400, {
           ok: false,
@@ -9395,6 +9417,9 @@ export async function createMcpAioApp(
         dataOnly: filterParams.dataOnly,
         severity: filterParams.severity,
         expand: filterParams.expand,
+        cursorLimit: pageSize,
+        cursorOffset: 0,
+        allowPageSizeChange: filterParams.allowPageSizeChange,
         reports,
         tasks: accessibleTasks,
         osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
@@ -9481,7 +9506,7 @@ export async function createMcpAioApp(
                 consumed: result.consumed,
                 first: result.first,
                 hasMore,
-                nextCursor: hasMore && last ? encodeRecommendationCursor(snapshotMs, recommendationSortKey(last), recommendationFilterContext(baseOptions).hash) : null,
+                nextCursor: hasMore && last ? (() => { const context = recommendationFilterContext(baseOptions); return encodeRecommendationCursor(snapshotMs, recommendationSortKey(last), context.hash, context.limit, context.offset) })() : null,
               }
             })()
           : (() => {
@@ -9494,7 +9519,7 @@ export async function createMcpAioApp(
                 consumed: start,
                 first: result.first,
                 hasMore,
-                nextCursor: hasMore && last ? encodeRecommendationCursor(snapshotMs, recommendationSortKey(last), recommendationFilterContext(baseOptions).hash) : null,
+                nextCursor: hasMore && last ? (() => { const context = recommendationFilterContext(baseOptions); return encodeRecommendationCursor(snapshotMs, recommendationSortKey(last), context.hash, context.limit, context.offset) })() : null,
               }
             })()
         const { first, rows, total, consumed, hasMore, nextCursor } = slice
@@ -9622,7 +9647,10 @@ export async function createMcpAioApp(
     try {
       const access = ownerAccessFor(req)
       const events = await stores.traces.read({ limit: 5000, access })
-      const filterParams = parseRecommendationFilterQuery(req.query as Record<string, unknown>)
+      const filterParams = parseRecommendationFilterQuery(req.query as Record<string, unknown>, {
+        limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+        offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+      })
       if (!filterParams.ok) {
         sendRedactedJson(res, 400, {
           ok: false,
@@ -9647,6 +9675,7 @@ export async function createMcpAioApp(
         severity: filterParams.severity,
         expand: filterParams.expand,
         after: filterParams.after,
+        allowPageSizeChange: filterParams.allowPageSizeChange,
         limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
         reports,
@@ -10182,13 +10211,16 @@ export async function createMcpAioApp(
       }
       try {
         const result = await stores.observabilityTasks.prune(nowMs, { dryRun })
+        const rotatedFiles = result.archiveRotations.reduce((sum, rotation) => sum + rotation.removedFiles.length, 0)
         actions.tasks = {
           applied: !dryRun,
-          changed: result.trimmed || result.archived > 0,
+          changed: result.trimmed || result.archived > 0 || result.archiveRotations.length > 0,
           dropped: result.dropped,
           trimmed: result.trimmed,
           archived: result.archived,
           archiveFile: result.archiveFile,
+          archiveRotations: result.archiveRotations.length,
+          archiveRotatedFiles: rotatedFiles,
         }
       } catch (error) {
         actions.tasks = { applied: !dryRun, changed: false, error: describeError(error) }
@@ -10217,6 +10249,8 @@ export async function createMcpAioApp(
             droppedRuns: Number(actions.skillSyncState?.droppedRuns ?? 0),
             droppedTasks: Number(actions.tasks?.dropped ?? 0),
             archivedTasks: Number(actions.tasks?.archived ?? 0),
+            archiveRotations: Number(actions.tasks?.archiveRotations ?? 0),
+            archiveRotatedFiles: Number(actions.tasks?.archiveRotatedFiles ?? 0),
             orphanFiles: status.exports ? (status.exports as { orphanFiles?: number }).orphanFiles ?? 0 : 0,
             errorStates: errors.join(',') || 'none',
           },
@@ -10240,6 +10274,291 @@ export async function createMcpAioApp(
           changedStates,
         },
         retention: status,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  function parseRetentionTimeValue(raw: unknown): { ok: true; ms: number | null } | { ok: false } {
+    if (raw === undefined || raw === null) return { ok: true, ms: null }
+    if (typeof raw === 'number') return Number.isFinite(raw) && raw >= 0 ? { ok: true, ms: Math.trunc(raw) } : { ok: false }
+    if (typeof raw !== 'string') return { ok: false }
+    const trimmed = raw.trim()
+    if (!trimmed) return { ok: true, ms: null }
+    if (/^\d+$/.test(trimmed)) {
+      const numeric = Number(trimmed)
+      return Number.isSafeInteger(numeric) ? { ok: true, ms: numeric } : { ok: false }
+    }
+    const parsed = Date.parse(trimmed)
+    return Number.isFinite(parsed) ? { ok: true, ms: parsed } : { ok: false }
+  }
+
+  // R537: filtered read of archived tasks (operator only, newest first).
+  app.get('/api/observability/retention/tasks-archive', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const fromParsed = parseRetentionTimeValue(req.query.from)
+      const toParsed = parseRetentionTimeValue(req.query.to)
+      const rawOwner = typeof req.query.owner === 'string' ? req.query.owner.trim() : ''
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : ''
+      const rawOffset = typeof req.query.offset === 'string' ? req.query.offset.trim() : ''
+      if (!fromParsed.ok || !toParsed.ok || rawOwner.length > 120 || (fromParsed.ms !== null && toParsed.ms !== null && fromParsed.ms > toParsed.ms)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_RANGE', error: 'INVALID_TASK_ARCHIVE_RANGE' })
+        return
+      }
+      if ((rawLimit && !/^[1-9]\d*$/.test(rawLimit)) || (rawOffset && !/^\d+$/.test(rawOffset))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_PAGING', error: 'INVALID_TASK_ARCHIVE_PAGING' })
+        return
+      }
+      const limit = rawLimit ? Number(rawLimit) : 100
+      const offset = rawOffset ? Number(rawOffset) : 0
+      if (limit < 1 || limit > 500 || !Number.isSafeInteger(offset) || offset < 0) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_PAGING', error: 'INVALID_TASK_ARCHIVE_PAGING' })
+        return
+      }
+      const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+      const result = await readTaskArchiveEntries(archiveDir, {
+        fromMs: fromParsed.ms,
+        toMs: toParsed.ms,
+        ownerTokenId: rawOwner || null,
+        limit,
+        offset,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        dir: 'observability-tasks-archive',
+        filters: {
+          from: fromParsed.ms === null ? null : new Date(fromParsed.ms).toISOString(),
+          to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
+          owner: rawOwner || null,
+        },
+        matched: result.matched,
+        filesScanned: result.filesScanned,
+        skippedInvalid: result.skippedInvalid,
+        entries: result.entries,
+        paging: {
+          limit,
+          offset,
+          total: result.total,
+          returned: result.entries.length,
+          hasMore: offset + result.entries.length < result.total,
+          nextOffset: offset + result.entries.length < result.total ? offset + result.entries.length : null,
+        },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R537: restore archived tasks matching time/owner filters into the active store.
+  app.post('/api/observability/retention/tasks-archive/restore', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (body.dryRun !== undefined && typeof body.dryRun !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_DRY_RUN', error: 'INVALID_TASK_ARCHIVE_DRY_RUN' })
+        return
+      }
+      if (body.refreshUpdatedAt !== undefined && typeof body.refreshUpdatedAt !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_REFRESH', error: 'INVALID_TASK_ARCHIVE_REFRESH' })
+        return
+      }
+      const fromParsed = parseRetentionTimeValue(body.from)
+      const toParsed = parseRetentionTimeValue(body.to)
+      const rawOwner = body.owner === undefined || body.owner === null ? '' : typeof body.owner === 'string' ? body.owner.trim() : null
+      if (!fromParsed.ok || !toParsed.ok || rawOwner === null || rawOwner.length > 120 || (fromParsed.ms !== null && toParsed.ms !== null && fromParsed.ms > toParsed.ms)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_RANGE', error: 'INVALID_TASK_ARCHIVE_RANGE' })
+        return
+      }
+      const dryRun = body.dryRun !== false
+      const refreshUpdatedAt = body.refreshUpdatedAt === true
+      const nowMs = Date.now()
+      const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+      const result = await readTaskArchiveEntries(archiveDir, {
+        fromMs: fromParsed.ms,
+        toMs: toParsed.ms,
+        ownerTokenId: rawOwner || null,
+        limit: 500,
+        offset: 0,
+      })
+      const restored = await stores.observabilityTasks.restoreArchived(result.entries.map((entry) => entry.task), {
+        dryRun,
+        refreshUpdatedAt,
+        nowMs,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        refreshUpdatedAt,
+        generatedAt: new Date(nowMs).toISOString(),
+        filters: {
+          from: fromParsed.ms === null ? null : new Date(fromParsed.ms).toISOString(),
+          to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
+          owner: rawOwner || null,
+        },
+        matched: result.matched,
+        filesScanned: result.filesScanned,
+        skippedArchiveInvalid: result.skippedInvalid,
+        ...restored,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R537: operator history of retention prune audit events, newest first, with filters and pages.
+  app.get('/api/observability/retention/audit', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const fromParsed = parseRetentionTimeValue(req.query.from)
+      const toParsed = parseRetentionTimeValue(req.query.to)
+      const rawActor = typeof req.query.actor === 'string' ? req.query.actor.trim() : ''
+      const rawDryRun = typeof req.query.dryRun === 'string' ? req.query.dryRun.trim().toLowerCase() : ''
+      const rawPage = typeof req.query.page === 'string' ? req.query.page.trim() : ''
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : ''
+      if (!fromParsed.ok || !toParsed.ok || rawActor.length > 120 || (fromParsed.ms !== null && toParsed.ms !== null && fromParsed.ms > toParsed.ms)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_RANGE', error: 'INVALID_RETENTION_AUDIT_RANGE' })
+        return
+      }
+      if (rawDryRun && rawDryRun !== 'true' && rawDryRun !== 'false' && rawDryRun !== '1' && rawDryRun !== '0') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_DRY_RUN', error: 'INVALID_RETENTION_AUDIT_DRY_RUN' })
+        return
+      }
+      if ((rawPage && !/^[1-9]\d*$/.test(rawPage)) || (rawLimit && !/^[1-9]\d*$/.test(rawLimit))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
+        return
+      }
+      const page = rawPage ? Number(rawPage) : 1
+      const limit = rawLimit ? Number(rawLimit) : 20
+      if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
+        return
+      }
+      const dryRunFilter = rawDryRun === 'true' || rawDryRun === '1' ? true : rawDryRun === 'false' || rawDryRun === '0' ? false : null
+      const sinceIso = fromParsed.ms === null ? '1970-01-01T00:00:00.000Z' : new Date(fromParsed.ms).toISOString()
+      const collected: Array<Record<string, unknown>> = []
+      let cursor: string | undefined
+      for (let pass = 0; pass < 20; pass += 1) {
+        const eventPage = await stores.events.list({
+          access: { operator: true },
+          name: 'observability.retention.pruned',
+          since: sinceIso,
+          cursor: pass === 0 ? undefined : cursor,
+          limit: 100,
+        })
+        for (const event of eventPage.events) {
+          const data = event.data
+          const actor = typeof data.actor === 'string' ? data.actor : 'operator'
+          const eventDryRun = data.dryRun === true
+          const tsMs = Date.parse(event.ts)
+          if (rawActor && actor !== rawActor) continue
+          if (dryRunFilter !== null && eventDryRun !== dryRunFilter) continue
+          if (toParsed.ms !== null && (!Number.isFinite(tsMs) || tsMs > toParsed.ms)) continue
+          collected.push({
+            id: event.id,
+            seq: event.seq,
+            ts: event.ts,
+            name: event.name,
+            actor,
+            actorTokenId: typeof data.actorTokenId === 'string' ? data.actorTokenId : null,
+            dryRun: eventDryRun,
+            changedStates: typeof data.changedStates === 'string' && data.changedStates !== 'none' ? data.changedStates.split(',') : [],
+            counts: {
+              droppedEntries: Number(data.droppedEntries ?? 0),
+              droppedFiles: Number(data.droppedFiles ?? 0),
+              droppedAlerts: Number(data.droppedAlerts ?? 0),
+              droppedDeliveries: Number(data.droppedDeliveries ?? 0),
+              droppedRuns: Number(data.droppedRuns ?? 0),
+              droppedTasks: Number(data.droppedTasks ?? 0),
+              archivedTasks: Number(data.archivedTasks ?? 0),
+              archiveRotations: Number(data.archiveRotations ?? 0),
+              archiveRotatedFiles: Number(data.archiveRotatedFiles ?? 0),
+              orphanFiles: Number(data.orphanFiles ?? 0),
+            },
+            errorStates: typeof data.errorStates === 'string' && data.errorStates !== 'none' ? data.errorStates.split(',') : [],
+            description: event.description,
+          })
+        }
+        if (!eventPage.hasMore || !eventPage.cursor || eventPage.cursor === cursor) break
+        cursor = eventPage.cursor
+      }
+      collected.sort((a, b) => {
+        const ta = Date.parse(String(a.ts))
+        const tb = Date.parse(String(b.ts))
+        if (ta !== tb) return tb - ta
+        return Number(b.seq ?? 0) - Number(a.seq ?? 0)
+      })
+      const total = collected.length
+      const pages = Math.max(1, Math.ceil(total / limit))
+      const slice = collected.slice((page - 1) * limit, page * limit)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        event: 'observability.retention.pruned',
+        filters: {
+          from: fromParsed.ms === null ? null : new Date(fromParsed.ms).toISOString(),
+          to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
+          actor: rawActor || null,
+          dryRun: dryRunFilter,
+        },
+        events: slice,
+        pagination: {
+          page,
+          limit,
+          total,
+          pages,
+          returned: slice.length,
+          hasMore: page < pages,
+          hasPrevious: page > 1,
+        },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R537: downloadable orphan-export report in CSV or JSON form (operator only).
+  app.get('/api/observability/retention/orphans', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'csv' && rawFormat !== 'json') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_ORPHAN_FORMAT', error: 'INVALID_RETENTION_ORPHAN_FORMAT' })
+        return
+      }
+      const status = await readRetentionStatus()
+      const exports = status.exports as { orphanFiles?: number; orphanBytes?: number; orphans?: Array<Record<string, unknown>> }
+      const orphans = Array.isArray(exports?.orphans) ? exports.orphans : []
+      const generatedAt = new Date().toISOString()
+      const stamp = generatedAt.slice(0, 10)
+      if (rawFormat === 'csv') {
+        const cell = (value: unknown): string => {
+          const text = value === null || value === undefined ? '' : String(value)
+          return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+        }
+        const rows = [
+          'file,sizeBytes,mtimeAt,ageHours,olderThanOrphanMaxAge',
+          ...orphans.map((row) => [
+            cell(row.id),
+            cell(row.sizeBytes ?? 0),
+            cell(row.mtimeAt ?? ''),
+            cell(typeof row.ageMs === 'number' ? (row.ageMs / 3_600_000).toFixed(2) : ''),
+            cell(row.olderThanOrphanMaxAge === true ? 'true' : 'false'),
+          ].join(',')),
+        ]
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', `attachment; filename="retention-orphans-${stamp}.csv"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(`${rows.join('\r\n')}\r\n`)
+        return
+      }
+      res.setHeader('Content-Disposition', `attachment; filename="retention-orphans-${stamp}.json"`)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        format: 'json',
+        generatedAt,
+        dir: 'sla-metrics-exports',
+        count: orphans.length,
+        orphanBytes: Number(exports?.orphanBytes ?? 0),
+        orphans,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })

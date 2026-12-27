@@ -132,6 +132,11 @@ export interface ToolRecommendationsOptions {
   expand?: string | null
   /** R535: opaque cursor from paging.nextCursor; freezes the snapshot at cursor.asOf. */
   after?: string | null
+  /** R537: requested page size/offset bound into a v3 cursor context. */
+  cursorLimit?: number
+  cursorOffset?: number
+  /** R537: explicit opt-in for changing page size/offset with a cursor. */
+  allowPageSizeChange?: boolean
 }
 
 export interface ToolRecommendationsReport {
@@ -466,18 +471,24 @@ export function recommendationCalls(recommendation: Pick<ToolRecommendation, 'nu
 /** R535: sort key in the exact recommendation order (impact, severity, calls, kind, subject, id). */
 export type RecommendationSortKey = readonly [number, number, number, number, string, string]
 
-export const RECOMMENDATION_CURSOR_VERSION = 2
+export const RECOMMENDATION_CURSOR_VERSION = 3
+export const RECOMMENDATION_LEGACY_CURSOR_VERSIONS = [2] as const
 
 export interface RecommendationCursor {
-  v: 2
+  v: 2 | 3
   asOf: number
   filtersHash: string
+  /** R537: present on v3 cursors and covered by filtersHash. */
+  limit?: number
+  offset?: number
   key: RecommendationSortKey
 }
 
 export interface RecommendationFilterContext {
   windowMinutes: number
   afterMinutes: number
+  limit: number
+  offset: number
   name: string | null
   group: string | null
   kind: RecommendationKind | null
@@ -487,8 +498,13 @@ export interface RecommendationFilterContext {
   hash: string
 }
 
-/** R536: normalize recommendation filters and hash the exact context bound to a cursor. */
-export function recommendationFilterContext(options: ToolRecommendationsOptions = {}): RecommendationFilterContext {
+/** R536/R537: normalize recommendation filters and hash the exact context bound to a cursor.
+ * v3 includes the requested page size and offset; the legacy v2 hash is kept only
+ * to accept cursors issued by older clients and upgrade them on the next page. */
+export function recommendationFilterContext(
+  options: ToolRecommendationsOptions = {},
+  contextMode: { legacy?: boolean } = {},
+): RecommendationFilterContext {
   const windowMinutes = clampInt(options.windowMinutes, 60, 1, 1440)
   const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
   const rawName = typeof options.name === 'string' ? options.name.trim().slice(0, 120) : ''
@@ -501,8 +517,11 @@ export function recommendationFilterContext(options: ToolRecommendationsOptions 
   const dataOnly = options.dataOnly === true
   const rawExpand = typeof options.expand === 'string' ? options.expand.trim().toLowerCase() : ''
   const expand: 'never_used' | null = rawExpand === 'never_used' || kind === 'never_used' ? 'never_used' : null
+  const legacy = contextMode.legacy === true
+  const limit = clampInt(options.cursorLimit ?? options.limit, 25, 1, 1000)
+  const offset = clampInt(options.cursorOffset ?? options.offset, 0, 0, 1_000_000)
   const hash = createHash('sha256').update(JSON.stringify({
-    v: RECOMMENDATION_CURSOR_VERSION,
+    v: legacy ? 2 : RECOMMENDATION_CURSOR_VERSION,
     windowMinutes,
     afterMinutes,
     name,
@@ -511,8 +530,22 @@ export function recommendationFilterContext(options: ToolRecommendationsOptions 
     severity,
     dataOnly,
     expand,
+    ...(legacy ? {} : { limit, offset }),
   }), 'utf8').digest('hex')
-  return { windowMinutes, afterMinutes, name, group, kind, severity, dataOnly, expand, hash }
+  return { windowMinutes, afterMinutes, limit, offset, name, group, kind, severity, dataOnly, expand, hash }
+}
+
+/** R537: validate a cursor against the current request, with optional explicit page-size changes. */
+export function recommendationCursorMatchesContext(
+  cursor: RecommendationCursor,
+  options: ToolRecommendationsOptions = {},
+  allowPageSizeChange = false,
+): boolean {
+  if (cursor.v === 2) return cursor.filtersHash === recommendationFilterContext(options, { legacy: true }).hash
+  const contextOptions = allowPageSizeChange && cursor.limit !== undefined && cursor.offset !== undefined
+    ? { ...options, cursorLimit: cursor.limit, cursorOffset: cursor.offset }
+    : options
+  return cursor.filtersHash === recommendationFilterContext(contextOptions).hash
 }
 
 export function recommendationSortKey(
@@ -546,17 +579,34 @@ export function compareRecommendations(
   return compareRecommendationSortKeys(recommendationSortKey(a), recommendationSortKey(b))
 }
 
-export function encodeRecommendationCursor(asOf: number, key: RecommendationSortKey, filtersHash: string): string {
-  return Buffer.from(JSON.stringify({ v: RECOMMENDATION_CURSOR_VERSION, asOf: Math.trunc(asOf), filtersHash, key: [...key] }), 'utf8').toString('base64url')
+export function encodeRecommendationCursor(
+  asOf: number,
+  key: RecommendationSortKey,
+  filtersHash: string,
+  limit = 25,
+  offset = 0,
+): string {
+  return Buffer.from(JSON.stringify({
+    v: RECOMMENDATION_CURSOR_VERSION,
+    asOf: Math.trunc(asOf),
+    filtersHash,
+    limit: clampInt(limit, 25, 1, 1000),
+    offset: clampInt(offset, 0, 0, 1_000_000),
+    key: [...key],
+  }), 'utf8').toString('base64url')
 }
 
 export function parseRecommendationCursor(raw: string): { ok: true; cursor: RecommendationCursor } | { ok: false; error: string } {
   if (!/^[A-Za-z0-9_-]{8,2048}$/.test(raw)) return { ok: false, error: 'malformed_cursor' }
   try {
     const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Partial<RecommendationCursor>
-    if (!parsed || typeof parsed !== 'object' || parsed.v !== RECOMMENDATION_CURSOR_VERSION) return { ok: false, error: 'invalid_cursor_version' }
+    if (!parsed || typeof parsed !== 'object' || (parsed.v !== RECOMMENDATION_CURSOR_VERSION && parsed.v !== 2)) return { ok: false, error: 'invalid_cursor_version' }
     if (typeof parsed.asOf !== 'number' || !Number.isSafeInteger(parsed.asOf) || parsed.asOf <= 0) return { ok: false, error: 'invalid_cursor_time' }
     if (typeof parsed.filtersHash !== 'string' || !/^[a-f0-9]{64}$/.test(parsed.filtersHash)) return { ok: false, error: 'invalid_cursor_filters' }
+    if (parsed.v === RECOMMENDATION_CURSOR_VERSION) {
+      if (typeof parsed.limit !== 'number' || !Number.isSafeInteger(parsed.limit) || parsed.limit < 1 || parsed.limit > 1000) return { ok: false, error: 'invalid_cursor_paging' }
+      if (typeof parsed.offset !== 'number' || !Number.isSafeInteger(parsed.offset) || parsed.offset < 0 || parsed.offset > 1_000_000) return { ok: false, error: 'invalid_cursor_paging' }
+    }
     if (!Array.isArray(parsed.key) || parsed.key.length !== 6) return { ok: false, error: 'invalid_cursor_key' }
     const [impact, severity, calls, kind, subject, id] = parsed.key as unknown[]
     if (
@@ -569,7 +619,13 @@ export function parseRecommendationCursor(raw: string): { ok: true; cursor: Reco
     ) {
       return { ok: false, error: 'invalid_cursor_key' }
     }
-    return { ok: true, cursor: { v: 2, asOf: parsed.asOf, filtersHash: parsed.filtersHash, key: [impact, severity, calls, kind, subject, id] } }
+    const base = { asOf: parsed.asOf, filtersHash: parsed.filtersHash, key: [impact, severity, calls, kind, subject, id] as RecommendationSortKey }
+    return {
+      ok: true,
+      cursor: parsed.v === 2
+        ? { v: 2, ...base }
+        : { v: 3, ...base, limit: parsed.limit as number, offset: parsed.offset as number },
+    }
   } catch {
     return { ok: false, error: 'malformed_cursor' }
   }
@@ -618,8 +674,9 @@ export function buildToolRecommendations(
   const parsedCursor = rawAfter ? parseRecommendationCursor(rawAfter) : null
   const cursor = parsedCursor && parsedCursor.ok ? parsedCursor.cursor : null
   const filterContext = recommendationFilterContext(options)
-  // R536: a cursor is bound to the exact filter/window context and freezes snapshot time.
-  if (cursor && cursor.filtersHash !== filterContext.hash) {
+  // R536/R537: a cursor is bound to filters, window and (v3) page size/offset; an
+  // explicit allowPageSizeChange lets a client keep its filter context and change paging.
+  if (cursor && !recommendationCursorMatchesContext(cursor, options, options.allowPageSizeChange === true)) {
     throw Object.assign(new Error('INVALID_RECOMMENDATION_CURSOR_CONTEXT'), { code: 'INVALID_RECOMMENDATION_CURSOR_CONTEXT' })
   }
   const nowMs = cursor ? cursor.asOf : (options.nowMs ?? Date.now())
@@ -963,7 +1020,7 @@ export function buildToolRecommendations(
   const nextOffset = consumed + paged.length < total ? consumed + paged.length : null
   const lastPaged = paged[paged.length - 1]
   const nextCursor = nextOffset !== null && lastPaged
-    ? encodeRecommendationCursor(nowMs, recommendationSortKey(lastPaged), filterContext.hash)
+    ? encodeRecommendationCursor(nowMs, recommendationSortKey(lastPaged), filterContext.hash, filterContext.limit, filterContext.offset)
     : null
 
   return {

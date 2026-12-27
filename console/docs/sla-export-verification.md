@@ -177,3 +177,29 @@ Retention prune and archive (R536):
   the current state file through the sync service; osiris standalone prune uses
   conservative caps and cannot see active watched tasks (the watcher keeps
   active-aware pruning).
+
+
+## R537 recursive signed directory verification
+
+- CLI options: `--recursive` walks subdirectories; `--include-nonstandard`
+  also verifies files whose names are not `slaexp_<16hex>.json` (only `.json`
+  files in directory mode). Default directory mode still scans only root
+  standard exports.
+- Symlinks: targets are resolved with `realpath`; a file symlink resolving
+  outside the scanned root is skipped and listed under `skipped` with reason
+  `symlink_outside_directory`. Symlinked directories are not traversed.
+  In-root symlinks are verified by content.
+- Signed report: every result row adds `exportFileSha256` (SHA-256 of the
+  export file). Directory/file report artifacts include
+  `integrity: { algorithm: 'sha256', reportHash, signature: { algorithm:
+  'Ed25519', keyId, publicKeyFingerprint, publicKeyPem, signature, signedAt } }`.
+  `verifySignedSlaVerificationReport(report)` checks the canonical JSON hash and
+  signature offline. Use `--key <private-key.pem>` or
+  `SLA_EXPORT_REPORT_SIGNING_KEY` (escaped `\n` newlines); without a key an
+  ephemeral Ed25519 key is generated and its public key embedded in the report.
+- Report artifact: default `<dir>/sla-export-verification-report.json`; the
+  report file and signature sidecars are excluded from directory verification.
+  `reportFile` is included in the signed report and in JSON stdout, so the JSON
+  output verifies with the same routine as the artifact. CLI text output adds
+  `scannedFiles`, `passed`, `failed`, `skipped`, `recursive`,
+  `includeNonstandard` and report integrity status.

@@ -167,6 +167,21 @@ interface RetentionHealth {
   warnings: string[]
   states?: Record<string, Record<string, unknown>>
 }
+interface RetentionAuditEvent {
+  id: string
+  seq: number
+  ts: string
+  actor: string
+  actorTokenId?: string | null
+  dryRun: boolean
+  changedStates?: string[]
+  counts?: Record<string, number>
+  description?: string
+}
+interface RetentionAuditData {
+  events?: RetentionAuditEvent[]
+  pagination?: { page?: number; limit?: number; total?: number; pages?: number; returned?: number; hasMore?: boolean; hasPrevious?: boolean }
+}
 interface RetentionPruneResult {
   ok: boolean
   dryRun: boolean
@@ -200,7 +215,17 @@ interface RetentionStatus {
     tasks?: number
     retainedTasks?: number
     byOwner?: Record<string, number>
-    archive?: { dir?: string; exists?: boolean; files?: number; sizeBytes?: number; entries?: number; oldestAt?: string | null; newestAt?: string | null }
+    archive?: {
+      dir?: string
+      exists?: boolean
+      files?: number
+      sizeBytes?: number
+      entries?: number
+      oldestAt?: string | null
+      newestAt?: string | null
+      limits?: { maxBytes?: number; maxFiles?: number }
+      overLimit?: boolean
+    }
   }
 }
 interface SlaExportsData {
@@ -258,6 +283,15 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [retentionPruneBusy, setRetentionPruneBusy] = useState(false)
   const [retentionPruneMessage, setRetentionPruneMessage] = useState<string | null>(null)
   const [retentionPruneError, setRetentionPruneError] = useState<string | null>(null)
+  const [retentionAudit, setRetentionAudit] = useState<RetentionAuditData | null>(null)
+  const [retentionAuditLoading, setRetentionAuditLoading] = useState(false)
+  const [retentionAuditError, setRetentionAuditError] = useState<string | null>(null)
+  const [auditActor, setAuditActor] = useState('')
+  const [auditDryRun, setAuditDryRun] = useState('all')
+  const [auditFrom, setAuditFrom] = useState('')
+  const [auditTo, setAuditTo] = useState('')
+  const [auditPage, setAuditPage] = useState(1)
+  const RETENTION_AUDIT_PAGE_SIZE = 5
 
   const loadSlaExports = async (): Promise<void> => {
     try {
@@ -267,6 +301,46 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     } catch {
       setSlaExportsError(__t('slaQueue.exportsError'))
     }
+  }
+
+  const loadRetentionAudit = async (
+    page = auditPage,
+    filters?: { actor?: string; dryRun?: string; from?: string; to?: string },
+  ): Promise<void> => {
+    setRetentionAuditLoading(true)
+    try {
+      const params = new URLSearchParams({ page: String(Math.max(1, page)), limit: String(RETENTION_AUDIT_PAGE_SIZE) })
+      const actor = (filters?.actor ?? auditActor).trim()
+      const dryRun = filters?.dryRun ?? auditDryRun
+      const from = (filters?.from ?? auditFrom).trim()
+      const to = (filters?.to ?? auditTo).trim()
+      if (actor) params.set('actor', actor)
+      if (dryRun === 'true') params.set('dryRun', 'true')
+      else if (dryRun === 'false') params.set('dryRun', 'false')
+      if (from) params.set('from', from)
+      if (to) params.set('to', to)
+      const result = await apiRequest<RetentionAuditData>(`/api/observability/retention/audit?${params.toString()}`)
+      setRetentionAudit(result)
+      setRetentionAuditError(null)
+    } catch {
+      setRetentionAuditError(__t('retention.auditError'))
+    } finally {
+      setRetentionAuditLoading(false)
+    }
+  }
+
+  const applyRetentionAuditFilters = (): void => {
+    setAuditPage(1)
+    void loadRetentionAudit(1)
+  }
+
+  const resetRetentionAuditFilters = (): void => {
+    setAuditActor('')
+    setAuditDryRun('all')
+    setAuditFrom('')
+    setAuditTo('')
+    setAuditPage(1)
+    void loadRetentionAudit(1, { actor: '', dryRun: 'all', from: '', to: '' })
   }
 
   const runRetentionPrune = async (dryRun: boolean): Promise<void> => {
@@ -286,7 +360,9 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
         archived: formatNumber(num(actions.tasks?.archived)),
       }
       setRetentionPruneMessage(dryRun ? __t('retention.prunePreview', params) : __t('retention.pruneDone', params))
+      setAuditPage(1)
       await loadSlaExports()
+      await loadRetentionAudit(1)
     } catch {
       setRetentionPruneError(__t('retention.pruneError'))
     } finally {
@@ -374,6 +450,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       })
     void loadSlaQueue()
     void loadSlaExports()
+    void loadRetentionAudit(1)
     return () => {
       cancelled = true
     }
@@ -821,13 +898,26 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                   )}
                   {slaExports.retention.tasks?.archive && (
                     <div data-retention-row="archive">
-                      {__t('retention.archive', {
-                        files: formatNumber(slaExports.retention.tasks.archive.files ?? 0),
-                        entries: formatNumber(slaExports.retention.tasks.archive.entries ?? 0),
-                        size: formatBytes(slaExports.retention.tasks.archive.sizeBytes),
-                        oldest: retentionTime(slaExports.retention.tasks.archive.oldestAt),
-                        newest: retentionTime(slaExports.retention.tasks.archive.newestAt),
-                      })}
+                      <div>
+                        {__t('retention.archive', {
+                          files: formatNumber(slaExports.retention.tasks.archive.files ?? 0),
+                          entries: formatNumber(slaExports.retention.tasks.archive.entries ?? 0),
+                          size: formatBytes(slaExports.retention.tasks.archive.sizeBytes),
+                          oldest: retentionTime(slaExports.retention.tasks.archive.oldestAt),
+                          newest: retentionTime(slaExports.retention.tasks.archive.newestAt),
+                        })}
+                      </div>
+                      {slaExports.retention.tasks.archive.limits && (
+                        <div data-retention-archive-limits={slaExports.retention.tasks.archive.overLimit ? 'over' : 'ok'}>
+                          {__t('retention.archivePolicy', {
+                            files: formatNumber(slaExports.retention.tasks.archive.files ?? 0),
+                            maxFiles: formatNumber(slaExports.retention.tasks.archive.limits.maxFiles ?? 0),
+                            size: formatBytes(slaExports.retention.tasks.archive.sizeBytes),
+                            maxSize: formatBytes(slaExports.retention.tasks.archive.limits.maxBytes),
+                            over: slaExports.retention.tasks.archive.overLimit ? __t('retention.archiveOver') : '',
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                   {slaExports.retention.health && (
@@ -862,6 +952,14 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                         })}
                       </div>
                     ))}
+                    <div data-retention-orphans-downloads className="flex flex-wrap items-center gap-2 pt-1">
+                      <a data-retention-orphans-download="csv" className="text-ph underline" href="/api/observability/retention/orphans?format=csv" download>
+                        {__t('retention.orphansDownloadCsv')}
+                      </a>
+                      <a data-retention-orphans-download="json" className="text-ph underline" href="/api/observability/retention/orphans?format=json" download>
+                        {__t('retention.orphansDownloadJson')}
+                      </a>
+                    </div>
                   </div>
                   <div data-retention-prune-controls className="flex flex-wrap items-center gap-2 pt-1">
                     <button
@@ -911,6 +1009,123 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                     </div>
                   )}
                   {retentionPruneError && <p role="alert" className="text-danger">{retentionPruneError}</p>}
+                  <div data-retention-audit className="space-y-1 border-t border-line pt-2 font-mono text-micro text-muted-ink">
+                    <div className="uppercase text-ph">{__t('retention.auditTitle')}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        data-retention-audit-filter="actor"
+                        type="text"
+                        value={auditActor}
+                        onChange={(event) => setAuditActor(event.target.value)}
+                        placeholder={__t('retention.auditFilterActor')}
+                        aria-label={__t('retention.auditFilterActor')}
+                        className="min-w-24 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      />
+                      <select
+                        data-retention-audit-filter="dryRun"
+                        value={auditDryRun}
+                        onChange={(event) => setAuditDryRun(event.target.value)}
+                        aria-label={__t('retention.auditFilterDryRun')}
+                        className="border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      >
+                        <option value="all">{__t('retention.auditFilterAll')}</option>
+                        <option value="true">{__t('retention.auditFilterDryRunOnly')}</option>
+                        <option value="false">{__t('retention.auditFilterAppliedOnly')}</option>
+                      </select>
+                      <input
+                        data-retention-audit-filter="from"
+                        type="text"
+                        value={auditFrom}
+                        onChange={(event) => setAuditFrom(event.target.value)}
+                        placeholder={__t('retention.auditFilterFrom')}
+                        aria-label={__t('retention.auditFilterFrom')}
+                        className="min-w-24 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      />
+                      <input
+                        data-retention-audit-filter="to"
+                        type="text"
+                        value={auditTo}
+                        onChange={(event) => setAuditTo(event.target.value)}
+                        placeholder={__t('retention.auditFilterTo')}
+                        aria-label={__t('retention.auditFilterTo')}
+                        className="min-w-24 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      />
+                      <button
+                        type="button"
+                        data-retention-audit-action="apply"
+                        disabled={retentionAuditLoading}
+                        onClick={applyRetentionAuditFilters}
+                        className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                      >
+                        {__t('retention.auditFilterApply')}
+                      </button>
+                      <button
+                        type="button"
+                        data-retention-audit-action="reset"
+                        disabled={retentionAuditLoading}
+                        onClick={resetRetentionAuditFilters}
+                        className="border border-line px-2 py-0.5 text-micro text-muted-ink hover:bg-bg disabled:opacity-50"
+                      >
+                        {__t('retention.auditFilterReset')}
+                      </button>
+                    </div>
+                    {retentionAuditLoading && <div data-retention-audit-loading>{__t('retention.auditLoading')}</div>}
+                    {retentionAuditError && <p role="alert" className="text-danger">{retentionAuditError}</p>}
+                    {!retentionAuditLoading && retentionAudit && (retentionAudit.events ?? []).length === 0 && (
+                      <div data-retention-audit-empty>{__t('retention.auditEmpty')}</div>
+                    )}
+                    {(retentionAudit?.events ?? []).map((event) => (
+                      <div key={event.id} data-retention-audit-row={event.id} data-retention-audit-dry-run={event.dryRun ? 'true' : 'false'}>
+                        {__t('retention.auditRow', {
+                          mode: event.dryRun ? __t('retention.auditFilterDryRunOnly') : __t('retention.auditFilterAppliedOnly'),
+                          actor: event.actor || '-',
+                          at: retentionTime(event.ts),
+                          states: formatNumber((event.changedStates ?? []).length),
+                          entries: formatNumber(event.counts?.droppedEntries ?? 0),
+                          files: formatNumber(event.counts?.droppedFiles ?? 0),
+                          tasks: formatNumber(event.counts?.droppedTasks ?? 0),
+                          rotations: formatNumber(event.counts?.archiveRotations ?? 0),
+                        })}
+                      </div>
+                    ))}
+                    {retentionAudit?.pagination && (
+                      <div data-retention-audit-paging className="flex flex-wrap items-center gap-2">
+                        <span>
+                          {__t('retention.auditPaging', {
+                            page: formatNumber(retentionAudit.pagination.page ?? 1),
+                            pages: formatNumber(retentionAudit.pagination.pages ?? 1),
+                            total: formatNumber(retentionAudit.pagination.total ?? 1),
+                          })}
+                        </span>
+                        <button
+                          type="button"
+                          data-retention-audit-nav="prev"
+                          disabled={!retentionAudit.pagination.hasPrevious || retentionAuditLoading}
+                          onClick={() => {
+                            const next = Math.max(1, auditPage - 1)
+                            setAuditPage(next)
+                            void loadRetentionAudit(next)
+                          }}
+                          className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-40"
+                        >
+                          {__t('retention.auditPrev')}
+                        </button>
+                        <button
+                          type="button"
+                          data-retention-audit-nav="next"
+                          disabled={!retentionAudit.pagination.hasMore || retentionAuditLoading}
+                          onClick={() => {
+                            const next = auditPage + 1
+                            setAuditPage(next)
+                            void loadRetentionAudit(next)
+                          }}
+                          className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-40"
+                        >
+                          {__t('retention.auditNext')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

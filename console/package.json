@@ -41,7 +41,8 @@
     "check:contributing-guide": "tsx scripts/check-contributing-guide.mts",
     "verify:generated": "tsx scripts/verify-generated.mts",
     "memory:vector-status": "tsx scripts/rag-vector-status.mts",
-    "memory:vector-check": "tsx scripts/rag-vector-status.mts --check --embedder=local"
+    "memory:vector-check": "tsx scripts/rag-vector-status.mts --check --embedder=local",
+    "restore:tasks-archive": "tsx scripts/restore-tasks-archive.mts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

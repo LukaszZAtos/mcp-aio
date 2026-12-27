@@ -1,0 +1,23 @@
+{
+  "retention.archivePolicy": "Ліміти архіву завдань: {files}/{maxFiles} файлів, {size}/{maxSize}{over}",
+  "retention.archiveOver": " — перевищено ліміт",
+  "retention.orphansDownloadCsv": "Завантажити звіт про осиротілі файли (CSV)",
+  "retention.orphansDownloadJson": "Завантажити звіт про осиротілі файли (JSON)",
+  "retention.auditTitle": "Історія аудиту очищення",
+  "retention.auditFilterActor": "Актор",
+  "retention.auditFilterDryRun": "Режим",
+  "retention.auditFilterAll": "Усі",
+  "retention.auditFilterDryRunOnly": "Пробний запуск (dry-run)",
+  "retention.auditFilterAppliedOnly": "Застосовано",
+  "retention.auditFilterFrom": "Від",
+  "retention.auditFilterTo": "До",
+  "retention.auditFilterApply": "Фільтрувати",
+  "retention.auditFilterReset": "Скинути",
+  "retention.auditLoading": "Завантаження історії…",
+  "retention.auditEmpty": "Немає подій аудиту очищення.",
+  "retention.auditError": "Не вдалося завантажити історію аудиту очищення.",
+  "retention.auditRow": "Очищення ({mode}) від {actor} о {at}: змінено станів {states}; ланцюг -{entries}, файли -{files}, завдання -{tasks}, ротацій архіву {rotations}",
+  "retention.auditPaging": "Сторінка {page} з {pages} ({total} подій)",
+  "retention.auditPrev": "Попередня",
+  "retention.auditNext": "Наступна"
+}

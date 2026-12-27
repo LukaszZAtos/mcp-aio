@@ -10558,5 +10558,110 @@
     "key": "retention.pruneAudit",
     "pl": "Audyt: {actor} o {at} (zapisany: {recorded})",
     "en": "Audit: {actor} at {at} (recorded: {recorded})"
+  },
+  {
+    "key": "retention.archivePolicy",
+    "pl": "Limity archiwum zadań: {files}/{maxFiles} plików, {size}/{maxSize}{over}",
+    "en": "Task archive limits: {files}/{maxFiles} files, {size}/{maxSize}{over}"
+  },
+  {
+    "key": "retention.archiveOver",
+    "pl": " — przekroczony limit",
+    "en": " — over limit"
+  },
+  {
+    "key": "retention.orphansDownloadCsv",
+    "pl": "Pobierz raport osieroconych plików (CSV)",
+    "en": "Download orphan report (CSV)"
+  },
+  {
+    "key": "retention.orphansDownloadJson",
+    "pl": "Pobierz raport osieroconych plików (JSON)",
+    "en": "Download orphan report (JSON)"
+  },
+  {
+    "key": "retention.auditTitle",
+    "pl": "Historia audytu czyszczenia",
+    "en": "Cleanup audit history"
+  },
+  {
+    "key": "retention.auditFilterActor",
+    "pl": "Aktor",
+    "en": "Actor"
+  },
+  {
+    "key": "retention.auditFilterDryRun",
+    "pl": "Tryb",
+    "en": "Mode"
+  },
+  {
+    "key": "retention.auditFilterAll",
+    "pl": "Wszystkie",
+    "en": "All"
+  },
+  {
+    "key": "retention.auditFilterDryRunOnly",
+    "pl": "Podgląd (dry-run)",
+    "en": "Dry-run"
+  },
+  {
+    "key": "retention.auditFilterAppliedOnly",
+    "pl": "Wykonane",
+    "en": "Applied"
+  },
+  {
+    "key": "retention.auditFilterFrom",
+    "pl": "Od",
+    "en": "From"
+  },
+  {
+    "key": "retention.auditFilterTo",
+    "pl": "Do",
+    "en": "To"
+  },
+  {
+    "key": "retention.auditFilterApply",
+    "pl": "Filtruj",
+    "en": "Filter"
+  },
+  {
+    "key": "retention.auditFilterReset",
+    "pl": "Wyczyść",
+    "en": "Reset"
+  },
+  {
+    "key": "retention.auditLoading",
+    "pl": "Ładowanie historii…",
+    "en": "Loading history…"
+  },
+  {
+    "key": "retention.auditEmpty",
+    "pl": "Brak zdarzeń audytu czyszczenia.",
+    "en": "No cleanup audit events."
+  },
+  {
+    "key": "retention.auditError",
+    "pl": "Nie udało się wczytać historii audytu czyszczenia.",
+    "en": "Could not load cleanup audit history."
+  },
+  {
+    "key": "retention.auditRow",
+    "pl": "Czyszczenie ({mode}) przez {actor} o {at}: zmienione stany {states}; łańcuch -{entries}, pliki -{files}, zadania -{tasks}, rotacje archiwum {rotations}",
+    "en": "Cleanup ({mode}) by {actor} at {at}: changed states {states}; chain -{entries}, files -{files}, tasks -{tasks}, archive rotations {rotations}"
+  },
+  {
+    "key": "retention.auditPaging",
+    "pl": "Strona {page} z {pages} ({total} zdarzeń)",
+    "en": "Page {page} of {pages} ({total} events)"
+  },
+  {
+    "key": "retention.auditPrev",
+    "pl": "Poprzednia",
+    "en": "Previous"
+  },
+  {
+    "key": "retention.auditNext",
+    "pl": "Następna",
+    "en": "Next"
   }
 ]

@@ -52,6 +52,8 @@ export const EVENT_NAMES = [
   'observability.osiris.task.stalled',
   // R536: operator-triggered retention prune (dry-run or applied) audit.
   'observability.retention.pruned',
+  // R537: task archive segment split or oldest-file rotation.
+  'observability.retention.archive.rotated',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -400,6 +402,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Recommendation effectiveness declined: ${typeof data.dropPct === 'number' ? data.dropPct : 0} pts (recent ${typeof data.recentEffectiveRatePct === 'number' ? data.recentEffectiveRatePct : 0}% vs previous ${typeof data.previousEffectiveRatePct === 'number' ? data.previousEffectiveRatePct : 0}%) for ${typeof data.consecutiveDecliningDays === 'number' ? data.consecutiveDecliningDays : 0} day(s) on ${text('date') || 'today'}.`
     case 'observability.retention.pruned':
       return `Retention prune (${data.dryRun === true ? 'dry-run' : 'applied'}) by ${text('actor') || 'operator'}: changed ${text('changedStates') || 'none'}, dropped ${typeof data.droppedEntries === 'number' ? data.droppedEntries : 0} chain entries, ${typeof data.droppedFiles === 'number' ? data.droppedFiles : 0} files, ${typeof data.droppedTasks === 'number' ? data.droppedTasks : 0} tasks.`
+    case 'observability.retention.archive.rotated':
+      return `Task archive rotation (${text('reason') || 'limits'}): ${typeof data.filesBefore === 'number' ? data.filesBefore : 0} -> ${typeof data.filesAfter === 'number' ? data.filesAfter : 0} files, ${typeof data.bytesBefore === 'number' ? data.bytesBefore : 0} -> ${typeof data.bytesAfter === 'number' ? data.bytesAfter : 0} bytes, removed ${typeof data.removedCount === 'number' ? data.removedCount : 0}${text('removedFileList') ? ` (${text('removedFileList')})` : ''}.`
     case 'observability.osiris.task.stalled':
       return `osiris task${text('taskId') ? ` ${text('taskId')}` : ''}${text('subject') ? ` (${text('subject')})` : ''} is ${text('status') || 'accepted'} for ${typeof data.ageMinutes === 'number' ? data.ageMinutes : 0} min without verification (threshold ${typeof data.thresholdMinutes === 'number' ? data.thresholdMinutes : 0} min).`
     default:

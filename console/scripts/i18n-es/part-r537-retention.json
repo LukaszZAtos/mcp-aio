@@ -1,0 +1,23 @@
+{
+  "retention.archivePolicy": "Límites del archivo de tareas: {files}/{maxFiles} archivos, {size}/{maxSize}{over}",
+  "retention.archiveOver": " — sobre el límite",
+  "retention.orphansDownloadCsv": "Descargar informe de archivos huérfanos (CSV)",
+  "retention.orphansDownloadJson": "Descargar informe de archivos huérfanos (JSON)",
+  "retention.auditTitle": "Historial de auditoría de limpieza",
+  "retention.auditFilterActor": "Responsable",
+  "retention.auditFilterDryRun": "Modo",
+  "retention.auditFilterAll": "Todos",
+  "retention.auditFilterDryRunOnly": "Simulación (dry-run)",
+  "retention.auditFilterAppliedOnly": "Aplicado",
+  "retention.auditFilterFrom": "Desde",
+  "retention.auditFilterTo": "Hasta",
+  "retention.auditFilterApply": "Filtrar",
+  "retention.auditFilterReset": "Restablecer",
+  "retention.auditLoading": "Cargando historial…",
+  "retention.auditEmpty": "No hay eventos de auditoría de limpieza.",
+  "retention.auditError": "No se pudo cargar el historial de auditoría de limpieza.",
+  "retention.auditRow": "Limpieza ({mode}) por {actor} a las {at}: estados modificados {states}; cadena -{entries}, archivos -{files}, tareas -{tasks}, rotaciones de archivo {rotations}",
+  "retention.auditPaging": "Página {page} de {pages} ({total} eventos)",
+  "retention.auditPrev": "Anterior",
+  "retention.auditNext": "Siguiente"
+}

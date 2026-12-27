@@ -111,6 +111,9 @@ export interface Config {
   promptHistoryFile: string
   promptHistoryEnabled: boolean
   promptHistoryMaxBytes: number
+  /** R537: task archive rotation limits (oldest JSONL files are removed first). */
+  observabilityTaskArchiveMaxBytes: number
+  observabilityTaskArchiveMaxFiles: number
   /** ECC point 4: opt-in project instincts. Off by default; hooks/automation stay off. */
   instinctsEnabled: boolean
   instinctHooksEnabled: boolean
@@ -382,6 +385,8 @@ export const config: Config = {
   promptHistoryFile: resolve(process.env.AGENT_ENV_PROMPT_HISTORY_FILE?.trim() || join(home, 'prompt-history.jsonl')),
   promptHistoryEnabled: boolEnv('AGENT_ENV_PROMPT_HISTORY', true),
   promptHistoryMaxBytes: intEnv('AGENT_ENV_PROMPT_HISTORY_MAX_BYTES', 4 * 1024 * 1024),
+  observabilityTaskArchiveMaxBytes: intEnv('AGENT_ENV_TASK_ARCHIVE_MAX_BYTES', 20 * 1024 * 1024),
+  observabilityTaskArchiveMaxFiles: intEnv('AGENT_ENV_TASK_ARCHIVE_MAX_FILES', 90),
   instinctsEnabled: boolEnv('AGENT_ENV_INSTINCTS_ENABLED', false),
   instinctHooksEnabled: boolEnv('AGENT_ENV_INSTINCT_HOOKS_ENABLED', false),
   instinctsShared: boolEnv('AGENT_ENV_INSTINCTS_SHARED', true),

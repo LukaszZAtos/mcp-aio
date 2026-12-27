@@ -1,0 +1,23 @@
+{
+  "retention.archivePolicy": "Aufgabenarchiv-Limits: {files}/{maxFiles} Dateien, {size}/{maxSize}{over}",
+  "retention.archiveOver": " — Limit überschritten",
+  "retention.orphansDownloadCsv": "Bericht verwaister Dateien herunterladen (CSV)",
+  "retention.orphansDownloadJson": "Bericht verwaister Dateien herunterladen (JSON)",
+  "retention.auditTitle": "Bereinigungs-Auditverlauf",
+  "retention.auditFilterActor": "Akteur",
+  "retention.auditFilterDryRun": "Modus",
+  "retention.auditFilterAll": "Alle",
+  "retention.auditFilterDryRunOnly": "Dry-Run",
+  "retention.auditFilterAppliedOnly": "Angewendet",
+  "retention.auditFilterFrom": "Von",
+  "retention.auditFilterTo": "Bis",
+  "retention.auditFilterApply": "Filtern",
+  "retention.auditFilterReset": "Zurücksetzen",
+  "retention.auditLoading": "Verlauf wird geladen…",
+  "retention.auditEmpty": "Keine Bereinigungs-Auditereignisse.",
+  "retention.auditError": "Der Bereinigungs-Auditverlauf konnte nicht geladen werden.",
+  "retention.auditRow": "Bereinigung ({mode}) durch {actor} um {at}: geänderte Zustände {states}; Kette -{entries}, Dateien -{files}, Aufgaben -{tasks}, Archivrotationen {rotations}",
+  "retention.auditPaging": "Seite {page} von {pages} ({total} Ereignisse)",
+  "retention.auditPrev": "Zurück",
+  "retention.auditNext": "Weiter"
+}

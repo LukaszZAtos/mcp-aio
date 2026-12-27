@@ -432,3 +432,47 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   osiris standalone prune caps keys/tasks and cannot know currently watched
   active tasks (the watcher keeps active-aware pruning). Task archive files
   grow by day and are not capped by this round.
+
+
+## R537 archive rotation, prune audit and orphan downloads
+
+- Archive limits: `AGENT_ENV_TASK_ARCHIVE_MAX_BYTES` (default 20 MiB) and
+  `AGENT_ENV_TASK_ARCHIVE_MAX_FILES` (default 90). Dropped tasks append to
+  `observability-tasks-archive/<YYYY-MM-DD>.jsonl`, splitting into
+  `<YYYY-MM-DD>.partN.jsonl` when a write would cross the byte limit. Rotation
+  deletes the oldest files until both limits are met but always keeps the
+  newest file. Each rotation emits `observability.retention.archive.rotated`
+  with `reason` (`max_files`, `max_bytes` or combined), limits and removed
+  files. Retention response/policy/health include archive `limits` and
+  `overLimit`; prune actions include `archiveRotations`/`archiveRotatedFiles`.
+- Archive read: `GET /api/observability/retention/tasks-archive` (operator,
+  `traces:read`) accepts `from`, `to`, `owner`, `limit` 1-500 and `offset`;
+  invalid values return 400 `INVALID_TASK_ARCHIVE_RANGE` or
+  `INVALID_TASK_ARCHIVE_PAGING`. Entries are newest first with `task`,
+  `archiveFile` and `archivedAt`.
+- Archive restore: `POST /api/observability/retention/tasks-archive/restore`
+  accepts `from`, `to`, `owner`, `dryRun` (default true), `refreshUpdatedAt`
+  (default false); it processes up to 500 matching entries, skips existing ids,
+  reports invalid entries and writes the active task store only for a real
+  run. 400 codes: `INVALID_TASK_ARCHIVE_RANGE`, `INVALID_TASK_ARCHIVE_DRY_RUN`,
+  `INVALID_TASK_ARCHIVE_REFRESH`. CLI:
+  `npm run restore:tasks-archive -- --dir <archive-dir> --from <iso> --to <iso>
+  --owner <token-id> [--restore <tasks.json>] [--dry-run]
+  [--refresh-updated-at] [--json]`; bad ranges exit 2.
+- Prune audit: `GET /api/observability/retention/audit` lists
+  `observability.retention.pruned` newest first with `from`, `to`, `actor`,
+  `dryRun` (`true|false|1|0`), `page` >= 1 and `limit` 1-100. Each row includes
+  `ts`, `actor`, `dryRun`, `changedStates`, `counts` (dropped entries/files/
+  alerts/deliveries/runs/tasks, archived tasks, archive rotations/files, orphan
+  files) and `errorStates`. 400 codes: `INVALID_RETENTION_AUDIT_RANGE`,
+  `INVALID_RETENTION_AUDIT_DRY_RUN`, `INVALID_RETENTION_AUDIT_PAGING`.
+- Orphan downloads: `GET /api/observability/retention/orphans?format=csv|json`
+  (default JSON) returns a download (`Content-Disposition`) with CSV header
+  `file,sizeBytes,mtimeAt,ageHours,olderThanOrphanMaxAge` or JSON
+  `{ ok, format, generatedAt, dir, count, orphanBytes, orphans }`; invalid
+  format returns 400 `INVALID_RETENTION_ORPHAN_FORMAT`.
+- Operator panel: `RecommendationEffectiveness` renders
+  `[data-retention-archive-limits]`, `[data-retention-orphans-download="csv|json"]`,
+  `[data-retention-audit]` with filter inputs `actor|dryRun|from|to`, actions
+  `apply|reset`, rows `[data-retention-audit-row]` (with
+  `data-retention-audit-dry-run`) and paging buttons `prev|next`.

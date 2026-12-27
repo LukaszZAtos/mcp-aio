@@ -494,6 +494,8 @@ jobs:
         run: node tests/view-recovery-browser.mjs
       - name: Verify Call health queue, SLA and effectiveness in six languages
         run: node tests/call-health-browser.mjs
+      - name: Verify retention dry-run, confirmation and real prune in the browser
+        run: node tests/retention-prune-browser.mjs
       - name: Verify Sources sync diff in six languages
         run: node tests/sources-diff-browser.mjs
       - name: Keep the screenshots

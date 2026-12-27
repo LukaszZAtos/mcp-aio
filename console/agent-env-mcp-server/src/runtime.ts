@@ -1070,7 +1070,30 @@ export async function createUnifiedStores(
   const tokens = new TokenStore(cfg.tokensFile)
   const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
   const observabilityFeedback = new ObservabilityFeedbackStore(join(cfg.home, 'observability-feedback.json'))
-  const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'))
+  const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'), {
+    maxBytes: cfg.observabilityTaskArchiveMaxBytes,
+    maxFiles: cfg.observabilityTaskArchiveMaxFiles,
+    onRotate: async (rotation) => {
+      await events.record({
+        name: 'observability.retention.archive.rotated',
+        ownerId: null,
+        data: {
+          reason: rotation.reason,
+          archiveDir: rotation.archiveDir,
+          maxBytes: rotation.limits.maxBytes,
+          maxFiles: rotation.limits.maxFiles,
+          filesBefore: rotation.filesBefore,
+          filesAfter: rotation.filesAfter,
+          bytesBefore: rotation.bytesBefore,
+          bytesAfter: rotation.bytesAfter,
+          createdFile: rotation.createdFile ?? 'none',
+          removedCount: rotation.removedFiles.length,
+          removedFiles: rotation.removedFiles.map((file) => ({ file: file.file, bytes: file.bytes, entries: file.entries, reason: file.reason })),
+          removedFileList: rotation.removedFiles.map((file) => file.file).join(','),
+        },
+      }).catch(() => undefined)
+    },
+  })
   const tokenLoopGuard = new TokenLoopGuard(cfg.home)
   const bridgePolicyStore = new BridgePolicyStore(cfg.home)
   const outputGuardrailStore = new OutputGuardrailStore(cfg.home)

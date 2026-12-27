@@ -739,3 +739,25 @@ Existing suites only:
 - Limits: `pageSize` remains 1-1000 (400 `INVALID_RECOMMENDATION_PAGE_SIZE`);
   cursor context does not include `limit`/`offset`/`page`, so callers may change
   page size while following the same filtered cursor.
+
+
+## R537 cursor v3 and page-size compatibility
+
+- Cursor token: v3 `{ v: 3, asOf, filtersHash, limit, offset, key }`.
+  `filtersHash` hashes normalized filters and effect window plus `limit` and
+  `offset`. A follow-up request must keep the same filter, window and paging
+  context.
+- Page-size changes: changing `pageSize`/`limit`/`offset` on a v3 cursor returns
+  400 `INVALID_RECOMMENDATION_CURSOR_CONTEXT` unless the caller passes
+  `allowPageSizeChange=1` or `allowPageSizeChange=true`. The accepted request
+  returns a new v3 cursor with the new `limit`/`offset` in its hash. Invalid
+  values return 400 `INVALID_RECOMMENDATION_ALLOW_PAGE_SIZE_CHANGE`.
+- v2 client compatibility: `{ v: 2, asOf, filtersHash, key }` tokens created
+  before R537 (hash without `limit`/`offset`) are still accepted for matching
+  filters/window; the next cursor is v3. A v2 token carrying a v3 hash is
+  rejected as `INVALID_RECOMMENDATION_CURSOR_CONTEXT`. v1, unknown versions and
+  v3 tokens with invalid paging are rejected.
+- Ordering: `page` together with `after` returns 400
+  `INVALID_RECOMMENDATION_PAGING` before cursor-context validation. `pageSize`
+  remains 1-1000; the v3 cursor stores the effective limit (default 100 for
+  exports, 25 for the list).

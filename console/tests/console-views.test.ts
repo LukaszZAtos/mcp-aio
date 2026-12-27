@@ -25,6 +25,7 @@ import { concreteAuditPath, scanMutatingRoutes } from '../agent-env-mcp-server/s
 import { ROUTE_AUTHZ_EXEMPTIONS } from '../agent-env-mcp-server/src/lib/route-authz-policy.js'
 import { ROUTE_AUTHZ_EXEMPTION_TESTS } from './route-authz-exemption-contract.js'
 import { verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
+import { recommendationFilterContext } from '../agent-env-mcp-server/src/lib/tool-learning.js'
 
 function relativeLuminance(hex: string): number {
   const value = hex.replace('#', '')
@@ -2690,25 +2691,55 @@ async function main(): Promise<void> {
     const r536Cursor1 = (r536Page1.paging as AnyRecord).nextCursor as string
     assert.equal(typeof r536Cursor1, 'string')
     const r536Cursor1Data = r536DecodeCursor(r536Cursor1)
-    assert.equal(r536Cursor1Data.v, 2)
+    assert.equal(r536Cursor1Data.v, 3, 'R537 cursor is v3 and binds paging')
+    assert.equal(r536Cursor1Data.limit, 101)
+    assert.equal(r536Cursor1Data.offset, 0)
     assert.equal(typeof r536Cursor1Data.filtersHash, 'string')
     assert.equal(String(r536Cursor1Data.filtersHash).length, 64)
-    const r536Page2 = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=20&after=${encodeURIComponent(r536Cursor1)}`)
+    const r536StrictSizeChange = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=20&after=${encodeURIComponent(r536Cursor1)}`)
+    assert.equal(r536StrictSizeChange.status, 400, 'changing page size without opt-in is rejected')
+    assert.equal(r536StrictSizeChange.json!.code, 'INVALID_RECOMMENDATION_CURSOR_CONTEXT')
+    const r536BadAllow = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=20&allowPageSizeChange=maybe&after=${encodeURIComponent(r536Cursor1)}`)
+    assert.equal(r536BadAllow.status, 400)
+    assert.equal(r536BadAllow.json!.code, 'INVALID_RECOMMENDATION_ALLOW_PAGE_SIZE_CHANGE')
+    const r536Page2 = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=20&allowPageSizeChange=true&after=${encodeURIComponent(r536Cursor1)}`)
     assert.equal(r536Page2.status, 200, r536Page2.text)
     assert.equal((r536Page2.json!.recommendations as AnyRecord[]).length, 20)
     const r536Cursor2 = (r536Page2.json!.paging as AnyRecord).nextCursor as string
     assert.equal(typeof r536Cursor2, 'string')
     const r536Cursor2Data = r536DecodeCursor(r536Cursor2)
-    assert.equal(r536Cursor2Data.v, 2)
+    assert.equal(r536Cursor2Data.v, 3)
+    assert.equal(r536Cursor2Data.limit, 20, 'cursor records the new page size')
+    assert.equal(r536Cursor2Data.offset, 0)
     assert.equal(r536Cursor2Data.asOf, r536Cursor1Data.asOf, 'follow-up page keeps original snapshot asOf')
-    assert.equal(r536Cursor2Data.filtersHash, r536Cursor1Data.filtersHash, 'follow-up page keeps filtersHash')
+    assert.notEqual(r536Cursor2Data.filtersHash, r536Cursor1Data.filtersHash, 'filtersHash binds limit after an allowed page-size change')
+    const r536StrictSizeChange2 = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=50&after=${encodeURIComponent(r536Cursor2)}`)
+    assert.equal(r536StrictSizeChange2.status, 400)
+    assert.equal(r536StrictSizeChange2.json!.code, 'INVALID_RECOMMENDATION_CURSOR_CONTEXT')
     await appendFile(join(consoleHome, 'traces', 'events.jsonl'), `${JSON.stringify({
       id: 'ev_r536_inflow_mid_stream', ts: new Date(Date.now() + 60_000).toISOString(), sessionId: 'obs-session', agent: 'obs-test', kind: 'tool',
       tool: 'r536_paging_tool_000', status: 'error', error: 'Invalid arguments: required field path is missing', durationMs: 50, args: '{}',
     })}\n`, 'utf8')
-    const r536Page3 = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=50&after=${encodeURIComponent(r536Cursor2)}`)
+    const r536Page3 = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=50&allowPageSizeChange=1&after=${encodeURIComponent(r536Cursor2)}`)
     assert.equal(r536Page3.status, 200, r536Page3.text)
-    assert.equal(r536DecodeCursor((r536Page3.json!.paging as AnyRecord).nextCursor ?? r536Cursor2).asOf, r536Cursor1Data.asOf)
+    const r536Cursor3Data = r536DecodeCursor((r536Page3.json!.paging as AnyRecord).nextCursor ?? r536Cursor2)
+    assert.equal(r536Cursor3Data.asOf, r536Cursor1Data.asOf)
+    assert.equal(r536Cursor3Data.limit, 50)
+    // R537: legacy v2 client compatibility: a v2 cursor with the legacy hash is accepted and upgraded.
+    const r537LegacyHash = recommendationFilterContext({ windowMinutes: 60 }, { legacy: true }).hash
+    const r537LegacyToken = Buffer.from(JSON.stringify({ v: 2, asOf: r536Cursor1Data.asOf, filtersHash: r537LegacyHash, key: r536Cursor1Data.key }), 'utf8').toString('base64url')
+    const r537LegacyPage = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=101&after=${encodeURIComponent(r537LegacyToken)}`)
+    assert.equal(r537LegacyPage.status, 200, `legacy v2 cursor must stay compatible: ${r537LegacyPage.text}`)
+    const r537LegacyNext = r536DecodeCursor((r537LegacyPage.json!.paging as AnyRecord).nextCursor as string)
+    assert.equal(r537LegacyNext.v, 3, 'legacy v2 cursor upgrades to v3 on the next page')
+    assert.equal(r537LegacyNext.limit, 101)
+    const r537LegacyMismatch = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=120&pageSize=101&after=${encodeURIComponent(r537LegacyToken)}`)
+    assert.equal(r537LegacyMismatch.status, 400)
+    assert.equal(r537LegacyMismatch.json!.code, 'INVALID_RECOMMENDATION_CURSOR_CONTEXT')
+    const r537LegacyWrongHash = Buffer.from(JSON.stringify({ v: 2, asOf: r536Cursor1Data.asOf, filtersHash: r536Cursor1Data.filtersHash, key: r536Cursor1Data.key }), 'utf8').toString('base64url')
+    const r537LegacyWrongHashRes = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=101&after=${encodeURIComponent(r537LegacyWrongHash)}`)
+    assert.equal(r537LegacyWrongHashRes.status, 400, 'v2 token with a v3 filtersHash is rejected')
+    assert.equal(r537LegacyWrongHashRes.json!.code, 'INVALID_RECOMMENDATION_CURSOR_CONTEXT')
 
     // R536: retention status exposes health, orphan report, byOwner and archive;
     // prune defaults to dry-run, writes an audit event, and real prune archives tasks.
@@ -2834,6 +2865,8 @@ async function main(): Promise<void> {
     assert.equal(r536Idempotent.status, 200, r536Idempotent.text)
     assert.equal(((r536Idempotent.json!.actions as AnyRecord).tasks as AnyRecord).dropped, 0)
     assert.equal(((r536Idempotent.json!.actions as AnyRecord).tasks as AnyRecord).archived, 0)
+    assert.equal(((r536RealPrune.json!.actions as AnyRecord).tasks as AnyRecord).archiveRotations, 0)
+    assert.equal(((r536RealPrune.json!.actions as AnyRecord).tasks as AnyRecord).archiveRotatedFiles, 0)
     assert.notEqual((r536Idempotent.json!.audit as AnyRecord).eventId, (r536Dry.json!.audit as AnyRecord).eventId)
     const r536EventsAfterAll = await readFile(join(consoleHome, 'events', 'events.jsonl'), 'utf8')
     const r536AuditLines = r536EventsAfterAll.split('\n').filter((line) => line.includes('observability.retention.pruned'))
@@ -2856,6 +2889,148 @@ async function main(): Promise<void> {
     else await rm(r536BackupStallPath, { force: true })
     if (r536BackupSkill !== null) await writeFile(r536BackupSkillPath, r536BackupSkill)
     else await rm(r536BackupSkillPath, { force: true })
+
+    // R537: task archive read/restore API, prune audit history API, orphan download API.
+    const r537IsoNow = new Date().toISOString()
+    const r537OrphanId = `slaexp_${'d'.repeat(16)}`
+    const r537OrphanDir = join(consoleHome, 'sla-metrics-exports')
+    await mkdir(r537OrphanDir, { recursive: true })
+    const r537OrphanPath = join(r537OrphanDir, `${r537OrphanId}.json`)
+    await writeFile(r537OrphanPath, JSON.stringify({ id: r537OrphanId, orphan: true }))
+    try {
+      assert.equal((await apiCall('/api/observability/retention/tasks-archive', { token: obsReaderAToken.token })).status, 403, 'archive read is operator-only')
+      assert.equal((await apiCall('/api/observability/retention/tasks-archive', { token: null })).status, 401)
+      const r537ArchiveList = await apiCall('/api/observability/retention/tasks-archive?owner=tok_r536_owner_a&limit=10&offset=0')
+      assert.equal(r537ArchiveList.status, 200, r537ArchiveList.text)
+      assert.ok(Number(r537ArchiveList.json!.matched) >= 1, 'archived R536 task is readable by owner')
+      const r537ArchiveEntries = r537ArchiveList.json!.entries as AnyRecord[]
+      assert.ok(r537ArchiveEntries.some((entry) => ((entry.task as AnyRecord).id) === 'otk_r536_old'))
+      assert.equal(typeof r537ArchiveEntries[0]!.archiveFile, 'string')
+      assert.equal((r537ArchiveList.json!.paging as AnyRecord).limit, 10)
+      assert.equal((r537ArchiveList.json!.paging as AnyRecord).offset, 0)
+      const r537ArchiveFuture = await apiCall('/api/observability/retention/tasks-archive?from=2999-01-01T00:00:00.000Z')
+      assert.equal(r537ArchiveFuture.status, 200)
+      assert.equal(r537ArchiveFuture.json!.matched, 0, 'future range matches no archived task')
+      const r537ArchiveBadOwner = await apiCall(`/api/observability/retention/tasks-archive?owner=${'x'.repeat(121)}`)
+      assert.equal(r537ArchiveBadOwner.status, 400)
+      assert.equal(r537ArchiveBadOwner.json!.code, 'INVALID_TASK_ARCHIVE_RANGE')
+      for (const path of [
+        '/api/observability/retention/tasks-archive?limit=0',
+        '/api/observability/retention/tasks-archive?limit=501',
+        '/api/observability/retention/tasks-archive?offset=-1',
+        '/api/observability/retention/tasks-archive?limit=1x',
+        '/api/observability/retention/tasks-archive?offset=1x',
+      ]) {
+        const bad = await apiCall(path)
+        assert.equal(bad.status, 400, `${path} must answer 400`)
+        assert.equal(bad.json!.code, 'INVALID_TASK_ARCHIVE_PAGING')
+      }
+      const r537ArchiveBadRange = await apiCall('/api/observability/retention/tasks-archive?from=2026-12-27T00:00:00.000Z&to=2026-12-26T00:00:00.000Z')
+      assert.equal(r537ArchiveBadRange.status, 400)
+      assert.equal(r537ArchiveBadRange.json!.code, 'INVALID_TASK_ARCHIVE_RANGE')
+      assert.equal((await apiCall('/api/observability/retention/tasks-archive/restore', { method: 'POST', body: {}, token: obsReaderAToken.token })).status, 403)
+      const r537RestoreBadDry = await apiCall('/api/observability/retention/tasks-archive/restore', { method: 'POST', body: { dryRun: 'no' } })
+      assert.equal(r537RestoreBadDry.status, 400)
+      assert.equal(r537RestoreBadDry.json!.code, 'INVALID_TASK_ARCHIVE_DRY_RUN')
+      const r537RestoreBadRefresh = await apiCall('/api/observability/retention/tasks-archive/restore', { method: 'POST', body: { refreshUpdatedAt: 'yes' } })
+      assert.equal(r537RestoreBadRefresh.status, 400)
+      assert.equal(r537RestoreBadRefresh.json!.code, 'INVALID_TASK_ARCHIVE_REFRESH')
+      const r537RestoreDry = await apiCall('/api/observability/retention/tasks-archive/restore', { method: 'POST', body: { owner: 'tok_r536_owner_a' } })
+      assert.equal(r537RestoreDry.status, 200, r537RestoreDry.text)
+      assert.equal(r537RestoreDry.json!.dryRun, true, 'restore defaults to dry-run')
+      assert.ok(Number(r537RestoreDry.json!.restored) >= 1)
+      assert.equal((r537RestoreDry.json!.filters as AnyRecord).owner, 'tok_r536_owner_a')
+      const r537RestoreNone = await apiCall('/api/observability/retention/tasks-archive/restore', { method: 'POST', body: { owner: 'tok_r537_missing', dryRun: false } })
+      assert.equal(r537RestoreNone.status, 200, r537RestoreNone.text)
+      assert.equal(r537RestoreNone.json!.dryRun, false)
+      assert.equal(r537RestoreNone.json!.restored, 0)
+      assert.equal((await apiCall('/api/observability/retention/audit', { token: obsReaderAToken.token })).status, 403, 'audit history is operator-only')
+      const r537AuditAll = await apiCall('/api/observability/retention/audit?limit=100')
+      assert.equal(r537AuditAll.status, 200, r537AuditAll.text)
+      const r537AuditTotal = Number((r537AuditAll.json!.pagination as AnyRecord).total)
+      assert.ok(r537AuditTotal >= 3, 'R536 prune events are visible in audit history')
+      const r537AuditEvents = r537AuditAll.json!.events as AnyRecord[]
+      assert.equal(r537AuditEvents[0]!.name, 'observability.retention.pruned')
+      assert.equal(typeof r537AuditEvents[0]!.actor, 'string')
+      assert.equal(typeof r537AuditEvents[0]!.dryRun, 'boolean')
+      assert.equal(typeof (r537AuditEvents[0]!.counts as AnyRecord).droppedTasks, 'number')
+      assert.equal(typeof (r537AuditEvents[0]!.counts as AnyRecord).archiveRotations, 'number')
+      const r537AuditDryFalse = await apiCall('/api/observability/retention/audit?dryRun=false&limit=100')
+      assert.equal(r537AuditDryFalse.status, 200)
+      const r537DryEvents = r537AuditDryFalse.json!.events as AnyRecord[]
+      assert.ok(r537DryEvents.length >= 2, 'real prunes are filtered')
+      assert.ok(r537DryEvents.every((event) => event.dryRun === false))
+      const r537AuditDryTrue = await apiCall('/api/observability/retention/audit?dryRun=true&limit=100')
+      assert.equal(r537AuditDryTrue.status, 200)
+      assert.ok((r537AuditDryTrue.json!.events as AnyRecord[]).length >= 1)
+      assert.ok((r537AuditDryTrue.json!.events as AnyRecord[]).every((event) => event.dryRun === true))
+      const r537AuditActor = String((r536Dry.json!.actor as AnyRecord).label)
+      const r537AuditByActor = await apiCall(`/api/observability/retention/audit?actor=${encodeURIComponent(r537AuditActor)}&limit=100`)
+      assert.equal(r537AuditByActor.status, 200)
+      assert.ok(Number((r537AuditByActor.json!.pagination as AnyRecord).total) >= 1)
+      assert.ok((r537AuditByActor.json!.events as AnyRecord[]).every((event) => event.actor === r537AuditActor))
+      const r537AuditPaged1 = await apiCall('/api/observability/retention/audit?limit=1&page=1')
+      assert.equal(r537AuditPaged1.status, 200)
+      assert.equal((r537AuditPaged1.json!.events as AnyRecord[]).length, 1)
+      assert.equal((r537AuditPaged1.json!.pagination as AnyRecord).page, 1)
+      assert.equal((r537AuditPaged1.json!.pagination as AnyRecord).hasMore, true)
+      assert.equal((r537AuditPaged1.json!.pagination as AnyRecord).hasPrevious, false)
+      const r537AuditPaged2 = await apiCall('/api/observability/retention/audit?limit=1&page=2')
+      assert.equal(r537AuditPaged2.status, 200)
+      assert.equal((r537AuditPaged2.json!.pagination as AnyRecord).page, 2)
+      assert.notEqual((r537AuditPaged2.json!.events as AnyRecord[])[0]!.id, (r537AuditPaged1.json!.events as AnyRecord[])[0]!.id)
+      const r537AuditPast = await apiCall('/api/observability/retention/audit?to=2000-01-01T00:00:00.000Z')
+      assert.equal(r537AuditPast.status, 200)
+      assert.equal(r537AuditPast.json!.events.length, 0)
+      for (const [path, code] of [
+        ['/api/observability/retention/audit?dryRun=yes', 'INVALID_RETENTION_AUDIT_DRY_RUN'],
+        ['/api/observability/retention/audit?page=0', 'INVALID_RETENTION_AUDIT_PAGING'],
+        ['/api/observability/retention/audit?limit=101', 'INVALID_RETENTION_AUDIT_PAGING'],
+        ['/api/observability/retention/audit?from=2026-12-27T00:00:00.000Z&to=2026-12-26T00:00:00.000Z', 'INVALID_RETENTION_AUDIT_RANGE'],
+        ['/api/observability/retention/audit?from=not-a-date', 'INVALID_RETENTION_AUDIT_RANGE'],
+      ] as Array<[string, string]>) {
+        const bad = await apiCall(path)
+        assert.equal(bad.status, 400, `${path} must answer 400`)
+        assert.equal(bad.json!.code, code)
+      }
+      assert.equal((await apiCall('/api/observability/retention/orphans?format=csv', { token: obsReaderAToken.token })).status, 403, 'orphan report is operator-only')
+      const r537OrphanCsvRes = await fetch(`${base}/api/observability/retention/orphans?format=csv`, { headers: { Authorization: `Bearer ${token}` } })
+      assert.equal(r537OrphanCsvRes.status, 200)
+      assert.equal(r537OrphanCsvRes.headers.get('content-type')?.includes('text/csv'), true)
+      assert.ok(r537OrphanCsvRes.headers.get('content-disposition')?.includes(`retention-orphans-${r537IsoNow.slice(0, 10)}`) || r537OrphanCsvRes.headers.get('content-disposition')?.includes('.csv'))
+      const r537OrphanCsv = await r537OrphanCsvRes.text()
+      assert.ok(r537OrphanCsv.startsWith('file,sizeBytes,mtimeAt,ageHours,olderThanOrphanMaxAge'))
+      assert.ok(r537OrphanCsv.includes(r537OrphanId))
+      const r537OrphanJson = await apiCall('/api/observability/retention/orphans?format=json')
+      assert.equal(r537OrphanJson.status, 200, r537OrphanJson.text)
+      assert.equal(r537OrphanJson.json!.format, 'json')
+      assert.ok(Number(r537OrphanJson.json!.count) >= 1)
+      assert.ok((r537OrphanJson.json!.orphans as AnyRecord[]).some((orphan) => orphan.id === r537OrphanId))
+      const r537OrphanBad = await apiCall('/api/observability/retention/orphans?format=xml')
+      assert.equal(r537OrphanBad.status, 400)
+      assert.equal(r537OrphanBad.json!.code, 'INVALID_RETENTION_ORPHAN_FORMAT')
+      const r537UiSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+      for (const attr of [
+        'data-retention-audit',
+        'data-retention-audit-filter="actor"',
+        'data-retention-audit-filter="dryRun"',
+        'data-retention-audit-filter="from"',
+        'data-retention-audit-filter="to"',
+        'data-retention-audit-action="apply"',
+        'data-retention-audit-action="reset"',
+        'data-retention-audit-row',
+        'data-retention-audit-nav="prev"',
+        'data-retention-audit-nav="next"',
+        'data-retention-orphans-download="csv"',
+        'data-retention-orphans-download="json"',
+        'data-retention-archive-limits',
+      ]) {
+        assert.ok(r537UiSource.includes(attr), `operator panel must render ${attr}`)
+      }
+    } finally {
+      await rm(r537OrphanPath, { force: true })
+      await rm(r537OrphanDir, { recursive: false, force: true }).catch(() => undefined)
+    }
 
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {

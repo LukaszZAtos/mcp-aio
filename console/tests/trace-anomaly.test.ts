@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -49,7 +50,8 @@ import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src
 import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
 import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
-import { parseSlaChainFile, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
+import { parseSlaChainFile, verifySignedSlaVerificationReport, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
+import { appendTaskArchive, readTaskArchiveEntries } from '../agent-env-mcp-server/src/lib/task-archive.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -2545,7 +2547,7 @@ try {
   assert.equal(r535Parsed.ok, true)
   if (r535Parsed.ok) {
     assert.equal(r535Parsed.cursor.asOf, nowMs, 'cursor stores the snapshot timestamp')
-    assert.equal(r535Parsed.cursor.v, 2)
+    assert.equal(r535Parsed.cursor.v, 3)
     assert.equal(r535Parsed.cursor.filtersHash, recommendationFilterContext(r535Base).hash)
   }
   const r535Snapshot = buildToolRecommendations(recEvents, recCatalog, { ...r535Base, limit: 100 })
@@ -2667,7 +2669,9 @@ try {
   const r536Parsed = parseRecommendationCursor(r536Token!)
   assert.equal(r536Parsed.ok, true)
   if (r536Parsed.ok) {
-    assert.equal(r536Parsed.cursor.v, 2)
+    assert.equal(r536Parsed.cursor.v, 3)
+    assert.equal(r536Parsed.cursor.limit, 2)
+    assert.equal(r536Parsed.cursor.offset, 0)
     assert.equal(r536Parsed.cursor.asOf, nowMs)
     assert.equal(r536Parsed.cursor.filtersHash, recommendationFilterContext(r536Base).hash)
   }
@@ -2698,6 +2702,48 @@ try {
   if (!r536FutureParsed.ok) assert.equal(r536FutureParsed.error, 'invalid_cursor_version')
   const r536MissingHash = Buffer.from(JSON.stringify({ v: 2, asOf: nowMs, key: r536Key }), 'utf8').toString('base64url')
   assert.equal(parseRecommendationCursor(r536MissingHash).ok, false, 'v2 token without filtersHash is rejected')
+  // R537: v3 binds limit/offset unless allowPageSizeChange is explicit; legacy v2 upgrades on the next page.
+  assert.equal(r536ContextError({ limit: 3 }), true, 'v3 page-size change without opt-in is rejected')
+  assert.equal(r536ContextError({ allowPageSizeChange: true, limit: 3 }), false, 'explicit allowPageSizeChange accepts a new page size')
+  const r537AllowPage = buildToolRecommendations(recEvents, recCatalog, { ...r536Base, limit: 3, allowPageSizeChange: true, after: r536Token } as never)
+  assert.ok(r537AllowPage.recommendations.length <= 3)
+  const r537AllowCursor = parseRecommendationCursor(r537AllowPage.paging.nextCursor!)
+  assert.equal(r537AllowCursor.ok, true)
+  if (r537AllowCursor.ok) {
+    assert.equal(r537AllowCursor.cursor.v, 3)
+    assert.equal(r537AllowCursor.cursor.limit, 3, 'upgraded cursor records the new page size')
+    assert.equal(r537AllowCursor.cursor.asOf, nowMs)
+  }
+  const r537LegacyKey = r536Parsed.ok ? r536Parsed.cursor.key : r536Key
+  const r537LegacyV2 = Buffer.from(JSON.stringify({
+    v: 2,
+    asOf: nowMs,
+    filtersHash: recommendationFilterContext(r536Base, { legacy: true }).hash,
+    key: r537LegacyKey,
+  }), 'utf8').toString('base64url')
+  const r537LegacyParsed = parseRecommendationCursor(r537LegacyV2)
+  assert.equal(r537LegacyParsed.ok, true, 'legacy v2 cursor still parses')
+  if (r537LegacyParsed.ok) assert.equal(r537LegacyParsed.cursor.v, 2)
+  const r537LegacyPage = buildToolRecommendations(recEvents, recCatalog, { ...r536Base, after: r537LegacyV2 } as never)
+  assert.equal(r537LegacyPage.filters.after, r537LegacyV2)
+  const r537LegacyNext = parseRecommendationCursor(r537LegacyPage.paging.nextCursor!)
+  assert.equal(r537LegacyNext.ok, true)
+  if (r537LegacyNext.ok) assert.equal(r537LegacyNext.cursor.v, 3, 'legacy v2 cursor is upgraded to v3 on the next page')
+  const r537LegacyMismatch = (() => {
+    try {
+      buildToolRecommendations(recEvents, recCatalog, { ...r536Base, name: 'fs_read', after: r537LegacyV2 } as never)
+      return false
+    } catch (error) {
+      return (error as { code?: string }).code === 'INVALID_RECOMMENDATION_CURSOR_CONTEXT'
+    }
+  })()
+  assert.equal(r537LegacyMismatch, true, 'legacy v2 cursor still checks filters')
+  const r537BadPaging = Buffer.from(JSON.stringify({
+    v: 3, asOf: nowMs, filtersHash: recommendationFilterContext(r536Base).hash, limit: 0, offset: 0, key: r536Key,
+  }), 'utf8').toString('base64url')
+  const r537BadPagingParsed = parseRecommendationCursor(r537BadPaging)
+  assert.equal(r537BadPagingParsed.ok, false)
+  if (!r537BadPagingParsed.ok) assert.equal(r537BadPagingParsed.error, 'invalid_cursor_paging')
 
   // R536: directory batch verifier and CLI artifact.
   const r536Dir = await mkdtemp(join(tmpdir(), 'mcp-aio-r536-verify-'))
@@ -2795,6 +2841,77 @@ try {
     const r536CliChainBad = r536Cli('--dir', r536ExpDir, '--chain', r536ChainBad)
     assert.equal(r536CliChainBad.status, 1, 'broken chain fails directory verification')
     assert.ok(await readdir(r536ExpDir))
+
+    // R537: signed report, recursive/nonstandard scanning and symlink containment.
+    const r537CliGood = r536Cli('--dir', r536ExpDir, '--chain', r536ChainFile, '--json')
+    assert.equal(r537CliGood.status, 0, r537CliGood.stderr)
+    const r537CliReport = JSON.parse(r537CliGood.stdout) as Record<string, unknown>
+    const r537VerifiedReport = verifySignedSlaVerificationReport(r537CliReport)
+    assert.equal(r537VerifiedReport.ok, true, r537VerifiedReport.reason)
+    assert.equal(r537VerifiedReport.hashValid, true)
+    assert.equal(r537VerifiedReport.signatureValid, true)
+    assert.equal(typeof r537CliReport.reportFile, 'string')
+    const r537WrittenReport = JSON.parse(await readFile(r536ReportPath, 'utf8')) as Record<string, unknown>
+    assert.equal(verifySignedSlaVerificationReport(r537WrittenReport).ok, true, 'default report artifact is signed')
+    const r537TamperedReport = { ...r537WrittenReport, passed: 999 }
+    const r537TamperedCheck = verifySignedSlaVerificationReport(r537TamperedReport)
+    assert.equal(r537TamperedCheck.ok, false)
+    assert.equal(r537TamperedCheck.hashValid, false)
+    assert.equal(r537TamperedCheck.reason, 'report_hash_mismatch')
+    const r537Rows = r537WrittenReport.results as Array<{ exportFileSha256?: string | null; exportFile?: string }>
+    assert.equal(r537Rows.length, 2)
+    for (const row of r537Rows) {
+      assert.match(String(row.exportFileSha256), /^[a-f0-9]{64}$/)
+      const bytes = await readFile(String(row.exportFile))
+      assert.equal(row.exportFileSha256, createHashHex(bytes.toString('utf8')))
+    }
+    const r537Sub = join(r536ExpDir, 'nested')
+    await mkdir(r537Sub)
+    await copyFile(r536Export2, join(r537Sub, 'nonstandard-sub.json'))
+    await copyFile(r536Export2, join(r536ExpDir, 'renamed-export.json'))
+    const r537Default = verifySlaExportDirectory(r536ExpDir, r536ChainFile)
+    assert.equal(r537Default.scannedFiles, 2, 'default directory scan ignores non-standard names')
+    const r537NonStandard = verifySlaExportDirectory(r536ExpDir, r536ChainFile, { includeNonstandard: true })
+    assert.equal(r537NonStandard.scannedFiles, 3, 'include-nonstandard adds root renames')
+    assert.equal(r537NonStandard.passed, 3)
+    const r537Recursive = verifySlaExportDirectory(r536ExpDir, r536ChainFile, { recursive: true })
+    assert.equal(r537Recursive.scannedFiles, 2, 'recursive default still ignores non-standard nested names')
+    const r537RecursiveAll = verifySlaExportDirectory(r536ExpDir, r536ChainFile, { recursive: true, includeNonstandard: true })
+    assert.equal(r537RecursiveAll.scannedFiles, 4, 'recursive + include-nonstandard scans nested renames')
+    assert.equal(r537RecursiveAll.passed, 4)
+    const r537Outside = await mkdtemp(join(tmpdir(), 'mcp-aio-r537-outside-'))
+    try {
+      const r537OutsideExport = join(r537Outside, 'slaexp_cccccccccccccccc.json')
+      await copyFile(r536Export2, r537OutsideExport)
+      const r537LinkPath = join(r536ExpDir, 'slaexp_cccccccccccccccc.json')
+      await symlink(r537OutsideExport, r537LinkPath)
+      const r537WithLink = verifySlaExportDirectory(r536ExpDir, r536ChainFile, { recursive: true, includeNonstandard: true })
+      assert.equal(r537WithLink.scannedFiles, 4, 'symlink outside the root is not read as an export')
+      assert.ok(r537WithLink.skipped.some((entry) => entry.file === 'slaexp_cccccccccccccccc.json' && entry.reason === 'symlink_outside_directory'))
+      const r537CliAllReport = join(r536Dir, 'r537-all-report.json')
+      const r537CliAll = r536Cli('--dir', r536ExpDir, '--chain', r536ChainFile, '--recursive', '--include-nonstandard', '--json', '--report', r537CliAllReport)
+      assert.equal(r537CliAll.status, 0, r537CliAll.stderr)
+      const r537CliAllJson = JSON.parse(r537CliAll.stdout) as { ok: boolean; scannedFiles: number; recursive: boolean; includeNonstandard: boolean; skipped: Array<{ file: string; reason: string }> }
+      assert.equal(r537CliAllJson.ok, true)
+      assert.equal(r537CliAllJson.recursive, true)
+      assert.equal(r537CliAllJson.includeNonstandard, true)
+      assert.equal(r537CliAllJson.scannedFiles, 4)
+      assert.ok(r537CliAllJson.skipped.some((entry) => entry.reason === 'symlink_outside_directory'))
+      assert.equal(verifySignedSlaVerificationReport(JSON.parse(await readFile(r537CliAllReport, 'utf8'))).ok, true)
+      await rm(r537LinkPath, { force: true })
+    } finally {
+      await rm(r537Outside, { recursive: true, force: true })
+    }
+    // A caller-supplied signing key keeps the public identity stable across runs.
+    const r537ReportKey = generateKeyPairSync('ed25519')
+    const r537ReportKeyPath = join(r536Dir, 'report-key.pem')
+    await writeFile(r537ReportKeyPath, r537ReportKey.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString())
+    const r537KeyReportPath = join(r536Dir, 'r537-key-report.json')
+    const r537CliKey = r536Cli('--dir', r536ExpDir, '--chain', r536ChainFile, '--key', r537ReportKeyPath, '--report', r537KeyReportPath)
+    assert.equal(r537CliKey.status, 0, r537CliKey.stderr)
+    const r537KeyReport = JSON.parse(await readFile(r537KeyReportPath, 'utf8')) as { integrity?: { signature?: { publicKeyPem?: string } } }
+    assert.equal(verifySignedSlaVerificationReport(r537KeyReport).ok, true)
+    assert.equal(r537KeyReport.integrity?.signature?.publicKeyPem, r537ReportKey.publicKey.export({ type: 'spki', format: 'pem' }).toString())
   } finally {
     await rm(r536Dir, { recursive: true, force: true })
   }
@@ -2874,4 +2991,181 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive)')
+// R537: task archive rotation, filtered restore/read, and restore CLI.
+{
+  const r537Now = Date.parse('2026-12-27T12:00:00.000Z')
+  const r537Day = 24 * 60 * 60_000
+  const r537Dir = await mkdtemp(join(tmpdir(), 'mcp-aio-r537-archive-'))
+  try {
+    const r537ArchiveDir = join(r537Dir, 'observability-tasks-archive')
+    await mkdir(r537ArchiveDir, { recursive: true })
+    const r537Task = (id: string, owner: string, timeMs: number): ObservabilityTask => ({
+      id,
+      ownerTokenId: owner,
+      owner,
+      recommendationId: `high_error_rate:${id}`,
+      kind: 'high_error_rate',
+      severity: 'high',
+      subjectType: 'tool',
+      subject: id,
+      group: 'other',
+      reason: 'R537 archive rotation fixture',
+      numbers: { errors: 2, calls: 4 },
+      action: `Fix ${id}`,
+      status: 'resolved',
+      createdAt: new Date(timeMs).toISOString(),
+      updatedAt: new Date(timeMs).toISOString(),
+      acceptedAt: new Date(timeMs).toISOString(),
+      resolvedAt: new Date(timeMs).toISOString(),
+      dismissedAt: null,
+      evidence: { commit: 'r537', recordedAt: new Date(timeMs).toISOString() },
+      windowMinutes: 60,
+      afterMinutes: 60,
+      history: [],
+      regressions: [],
+      regressed: false,
+      regressionCount: 0,
+      regressedAt: null,
+      regressedReason: null,
+      reopenedAt: null,
+      reopenReason: null,
+      reopenMeasurementId: null,
+      regressedFrom: null,
+      lastRegression: null,
+      verified: false,
+      verifiedAt: null,
+      verifyMeasurementId: null,
+      lastVerification: null,
+      assignee: null,
+      team: null,
+      onCall: null,
+      acknowledged: false,
+      acknowledgedAt: null,
+      snoozedUntil: null,
+      slaBreachedAt: null,
+      escalationLevel: 0,
+      escalationTarget: null,
+      secondLevelTarget: null,
+      secondEscalatedAt: null,
+      lastReminderAt: null,
+      acceptedSurfacePin: null,
+    } as unknown as ObservabilityTask)
+    for (const date of ['2026-12-20', '2026-12-21', '2026-12-22']) {
+      const old = r537Task(`otk_r537_${date}`, 'tok-owner-a', Date.parse(`${date}T12:00:00.000Z`))
+      await writeFile(join(r537ArchiveDir, `${date}.jsonl`), `${JSON.stringify(old)}\n`)
+    }
+    const r537RotationEvents: Array<{ reason: string; removedFiles: Array<{ file: string }> }> = []
+    const r537TasksFile = join(r537Dir, 'observability-tasks.json')
+    const r537Store = new ObservabilityTaskStore(r537TasksFile, {
+      maxFiles: 2,
+      maxBytes: 100_000,
+      onRotate: (event) => { r537RotationEvents.push({ reason: event.reason, removedFiles: event.removedFiles.map((file) => ({ file: file.file })) }) },
+    })
+    await r537Store.init()
+    const r537OldTask = r537Task('otk_r537_old', 'tok-owner-a', r537Now - 200 * r537Day)
+    const r537FreshTask = r537Task('otk_r537_fresh', 'tok-owner-b', r537Now - 60_000)
+    await writeFile(r537TasksFile, JSON.stringify({ version: 1, tasks: [r537OldTask, r537FreshTask] }))
+    const r537Dry = await r537Store.prune(r537Now, { dryRun: true })
+    assert.equal(r537Dry.archived, 1)
+    assert.equal(r537Dry.archiveRotations.length, 0, 'dry-run reports no rotation')
+    assert.equal((await readdir(r537ArchiveDir)).length, 3, 'dry-run leaves the archive untouched')
+    const r537Real = await r537Store.prune(r537Now)
+    assert.equal(r537Real.dropped, 1)
+    assert.equal(r537Real.archived, 1)
+    assert.ok(r537Real.archiveRotations.length >= 1, 'real prune returns archive rotation events')
+    assert.equal(r537RotationEvents.length, r537Real.archiveRotations.length, 'rotation callback receives every rotation')
+    const r537Remaining = (await readdir(r537ArchiveDir)).filter((name) => name.endsWith('.jsonl')).sort()
+    assert.equal(r537Remaining.length, 2, 'maxFiles keeps the newest two files')
+    assert.equal(r537Remaining.includes('2026-12-20.jsonl'), false, 'oldest archive file is removed')
+    assert.ok(r537Remaining.includes('2026-12-22.jsonl'), 'newest previous archive file is kept')
+    assert.ok(r537Remaining.some((name) => name.startsWith('2026-12-27')), 'today archive file is kept')
+    const r537Removed = r537RotationEvents.flatMap((event) => event.removedFiles.map((file) => file.file))
+    assert.deepEqual(r537Removed.sort(), ['2026-12-20.jsonl', '2026-12-21.jsonl'])
+    assert.ok(r537RotationEvents.some((event) => event.reason === 'max_files'))
+    const r537TodayRaw = await readFile(join(r537ArchiveDir, r537Remaining.find((name) => name.startsWith('2026-12-27'))!), 'utf8')
+    assert.ok(r537TodayRaw.includes('otk_r537_old'), 'dropped task is archived in the newest file')
+    const r537Read = await readTaskArchiveEntries(r537ArchiveDir, {
+      ownerTokenId: 'tok-owner-a',
+      fromMs: r537Now - 205 * r537Day,
+      toMs: r537Now - 195 * r537Day,
+    })
+    assert.equal(r537Read.entries.length, 1, 'owner and time filters select the archived task')
+    assert.equal(r537Read.entries[0]!.task.id, 'otk_r537_old')
+    assert.equal(r537Read.filesScanned, 2)
+    const r537Recent = await readTaskArchiveEntries(r537ArchiveDir, { ownerTokenId: 'tok-owner-a', fromMs: r537Now - 10 * r537Day, toMs: r537Now + r537Day })
+    assert.equal(r537Recent.entries.length, 1, 'recent range includes the newer kept archive task')
+    assert.equal(r537Recent.entries[0]!.task.id, 'otk_r537_2026-12-22')
+    const r537WrongOwner = await readTaskArchiveEntries(r537ArchiveDir, { ownerTokenId: 'tok-owner-b' })
+    assert.equal(r537WrongOwner.entries.length, 0)
+    const r537OutOfRange = await readTaskArchiveEntries(r537ArchiveDir, { fromMs: r537Now - 2 * r537Day, toMs: r537Now })
+    assert.equal(r537OutOfRange.entries.length, 0, 'time range excludes older archived tasks')
+    // Byte limit: one batch splits into segments and drops the oldest file when the total is over.
+    const r537ByteDir = join(r537Dir, 'byte-archive')
+    const r537BigA = r537Task('otk_r537_big_a', 'tok-owner-a', r537Now - 3 * r537Day)
+    const r537BigB = r537Task('otk_r537_big_b', 'tok-owner-a', r537Now - 3 * r537Day)
+    const r537BigLineBytes = Buffer.byteLength(`${JSON.stringify(r537BigA)}\n`, 'utf8')
+    const r537Append1 = await appendTaskArchive(r537ByteDir, 'observability-tasks-archive', [r537BigA, r537BigB], r537Now - 2 * r537Day, {
+      maxBytes: Math.max(1, r537BigLineBytes),
+      maxFiles: 5,
+    })
+    assert.ok(r537Append1.events.some((event) => event.reason === 'segment'), 'small byte limit creates a new segment')
+    assert.ok(r537Append1.filesWritten.length >= 2, 'one batch splits across multiple segments')
+    assert.equal((await readdir(r537ByteDir)).filter((name) => name.endsWith('.jsonl')).length, 1, 'total byte limit keeps only the newest split segment')
+    const r537Append2 = await appendTaskArchive(r537ByteDir, 'observability-tasks-archive', [r537Task('otk_r537_big_c', 'tok-owner-a', r537Now - r537Day)], r537Now - r537Day, {
+      maxBytes: Math.max(1, r537BigLineBytes),
+      maxFiles: 5,
+    })
+    const r537ByteFiles = (await readdir(r537ByteDir)).filter((name) => name.endsWith('.jsonl')).sort()
+    assert.equal(r537ByteFiles.length, 1, 'total byte limit keeps only the newest segment')
+    assert.ok(r537Append2.events.some((event) => event.removedFiles.length > 0), 'byte rotation reports removed files')
+    const r537ByteTaskRaw = await readFile(join(r537ByteDir, r537ByteFiles[0]!), 'utf8')
+    assert.ok(r537ByteTaskRaw.includes('otk_r537_big_c'), 'newest byte-limited file is preserved')
+    // Restore into an active store, including duplicate and invalid handling.
+    const r537RestoreDry = await r537Store.restoreArchived([r537OldTask, { bad: true }], { dryRun: true })
+    assert.equal(r537RestoreDry.restored, 1)
+    assert.equal(r537RestoreDry.skippedInvalid, 1)
+    const r537RestoreReal = await r537Store.restoreArchived([r537OldTask, { bad: true }], { dryRun: false })
+    assert.equal(r537RestoreReal.restored, 1)
+    const r537RestoredList = await r537Store.list()
+    assert.ok(r537RestoredList.some((task) => task.id === 'otk_r537_old'), 'restored task is active')
+    const r537RestoreAgain = await r537Store.restoreArchived([r537OldTask], { dryRun: false })
+    assert.equal(r537RestoreAgain.restored, 0)
+    assert.equal(r537RestoreAgain.skippedExisting, 1)
+    // CLI restore with owner and time filters.
+    const r537Tsx = join(process.cwd(), 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx')
+    const r537CliTarget = join(r537Dir, 'cli-restored-tasks.json')
+    const r537CliRestore = spawnSync(r537Tsx, [
+      'scripts/restore-tasks-archive.mts',
+      '--dir', r537ArchiveDir,
+      '--owner', 'tok-owner-a',
+      '--from', new Date(r537Now - 205 * r537Day).toISOString(),
+      '--to', new Date(r537Now - 195 * r537Day).toISOString(),
+      '--restore', r537CliTarget,
+      '--json',
+    ], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(r537CliRestore.status, 0, r537CliRestore.stderr)
+    const r537CliJson = JSON.parse(r537CliRestore.stdout) as { ok: boolean; matched: number; entries: Array<{ task: { id: string } }>; restore?: { restored: number; dryRun: boolean } }
+    assert.equal(r537CliJson.ok, true)
+    assert.equal(r537CliJson.matched, 1)
+    assert.equal(r537CliJson.entries[0]!.task.id, 'otk_r537_old')
+    assert.equal(r537CliJson.restore?.restored, 1)
+    assert.equal(r537CliJson.restore?.dryRun, false)
+    const r537CliStore = new ObservabilityTaskStore(r537CliTarget)
+    assert.ok((await r537CliStore.list()).some((task) => task.id === 'otk_r537_old'))
+    const r537CliBadRange = spawnSync(r537Tsx, ['scripts/restore-tasks-archive.mts', '--dir', r537ArchiveDir, '--from', 'not-a-date'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(r537CliBadRange.status, 2, 'invalid time range exits 2')
+    const r537CliNone = spawnSync(r537Tsx, ['scripts/restore-tasks-archive.mts', '--dir', r537ArchiveDir, '--owner', 'tok-none', '--json'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(r537CliNone.status, 0, r537CliNone.stderr)
+    assert.equal((JSON.parse(r537CliNone.stdout) as { matched: number }).matched, 0)
+    // A dry-run restore target must not be written.
+    const r537DryTarget = join(r537Dir, 'dry-only-tasks.json')
+    const r537DryStore = new ObservabilityTaskStore(r537DryTarget)
+    const r537DryRestore = await r537DryStore.restoreArchived([r537OldTask], { dryRun: true })
+    assert.equal(r537DryRestore.restored, 1)
+    assert.equal(existsSync(r537DryTarget), false, 'dry-run restore does not write the target file')
+  } finally {
+    await rm(r537Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility)')

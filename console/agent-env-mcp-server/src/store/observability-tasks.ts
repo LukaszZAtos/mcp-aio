@@ -5,10 +5,17 @@
  * its own tasks. Nothing is mixed with TraceStore or the feedback store.
  */
 import { randomBytes } from 'node:crypto'
-import { appendFile, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import {
+  appendTaskArchive,
+  normalizeTaskArchiveLimits,
+  TASK_ARCHIVE_DIR_NAME,
+  type TaskArchiveLimits,
+  type TaskArchiveRotationEvent,
+} from '../lib/task-archive.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 import { canAccessOwner, type OwnerAccess } from './access.js'
@@ -529,8 +536,24 @@ export interface SlaWatchChange {
   escalation?: SlaEscalationInfo
 }
 
+export interface TaskArchiveOptions extends Partial<TaskArchiveLimits> {
+  /** R537: called for every archive segment split or oldest-file rotation. */
+  onRotate?: (event: TaskArchiveRotationEvent) => void | Promise<void>
+}
+
 export class ObservabilityTaskStore {
-  constructor(readonly filePath: string) {}
+  private readonly archiveLimits: TaskArchiveLimits
+  private readonly onArchiveRotate?: (event: TaskArchiveRotationEvent) => void | Promise<void>
+
+  constructor(readonly filePath: string, options: TaskArchiveOptions = {}) {
+    this.archiveLimits = normalizeTaskArchiveLimits(options)
+    this.onArchiveRotate = options.onRotate
+  }
+
+  /** R537: configured archive size/file limits after normalization. */
+  get archivePolicy(): TaskArchiveLimits {
+    return { ...this.archiveLimits }
+  }
 
   private get lockDir(): string {
     return `${dirname(this.filePath)}/.locks`
@@ -567,19 +590,37 @@ export class ObservabilityTaskStore {
     }
   }
 
-  private archivePathFor(nowMs: number): string {
-    const date = new Date(nowMs).toISOString().slice(0, 10)
-    return join(dirname(this.filePath), 'observability-tasks-archive', `${date}.jsonl`)
+  private archiveDir(): string {
+    return join(dirname(this.filePath), TASK_ARCHIVE_DIR_NAME)
   }
 
-  /** R536: append dropped task objects to a dated JSONL archive before deleting them. */
-  private async archiveDroppedTasks(dropped: readonly ObservabilityTask[], nowMs: number): Promise<string | null> {
-    if (dropped.length === 0) return null
-    const archiveFile = this.archivePathFor(nowMs)
-    await ensureDir(dirname(archiveFile))
-    const payload = `${dropped.map((task) => JSON.stringify(task)).join('\n')}\n`
-    await appendFile(archiveFile, payload, { encoding: 'utf8', mode: 0o600 })
-    return archiveFile
+  private archivePathFor(nowMs: number): string {
+    const date = new Date(nowMs).toISOString().slice(0, 10)
+    return join(this.archiveDir(), `${date}.jsonl`)
+  }
+
+  /** R536/R537: append dropped task objects to a dated JSONL archive and rotate it. */
+  private async archiveDroppedTasks(
+    dropped: readonly ObservabilityTask[],
+    nowMs: number,
+  ): Promise<{ archiveFile: string | null; events: TaskArchiveRotationEvent[] }> {
+    if (dropped.length === 0) return { archiveFile: null, events: [] }
+    const result = await appendTaskArchive(
+      this.archiveDir(),
+      TASK_ARCHIVE_DIR_NAME,
+      dropped,
+      nowMs,
+      this.archiveLimits,
+      new Date(nowMs).toISOString(),
+    )
+    for (const event of result.events) {
+      try {
+        await this.onArchiveRotate?.(event)
+      } catch {
+        // The archive rotation already happened; an audit sink failure must not undo it.
+      }
+    }
+    return { archiveFile: result.newestFile, events: result.events }
   }
 
   private async persist(state: TaskState, nowMs: number = Date.now()): Promise<void> {
@@ -602,14 +643,20 @@ export class ObservabilityTaskStore {
   async prune(
     nowMs: number = Date.now(),
     options: { dryRun?: boolean } = {},
-  ): Promise<{ dropped: number; trimmed: boolean; archived: number; archiveFile: string | null }> {
+  ): Promise<{
+    dropped: number
+    trimmed: boolean
+    archived: number
+    archiveFile: string | null
+    archiveRotations: TaskArchiveRotationEvent[]
+  }> {
     await this.init()
     return withLock(this.lockDir, 'observability-tasks', async () => {
       const state = await this.load()
       const pruned = pruneObservabilityTasks(state.tasks, nowMs)
       const persistedTrim = state.trimmedStart === true
       if (!pruned.trimmed && !persistedTrim) {
-        return { dropped: 0, trimmed: false, archived: 0, archiveFile: null }
+        return { dropped: 0, trimmed: false, archived: 0, archiveFile: null, archiveRotations: [] }
       }
       if (options.dryRun) {
         return {
@@ -617,9 +664,12 @@ export class ObservabilityTaskStore {
           trimmed: pruned.trimmed,
           archived: pruned.droppedTasks.length,
           archiveFile: pruned.droppedTasks.length > 0 ? this.archivePathFor(nowMs) : null,
+          archiveRotations: [],
         }
       }
-      if (pruned.droppedTasks.length > 0) await this.archiveDroppedTasks(pruned.droppedTasks, nowMs)
+      const archived = pruned.droppedTasks.length > 0
+        ? await this.archiveDroppedTasks(pruned.droppedTasks, nowMs)
+        : { archiveFile: null, events: [] }
       state.tasks = pruned.kept
       state.trimmedStart = true
       state.trimmedAt = state.trimmedAt ?? new Date(nowMs).toISOString()
@@ -628,7 +678,65 @@ export class ObservabilityTaskStore {
         dropped: pruned.dropped,
         trimmed: pruned.trimmed,
         archived: pruned.droppedTasks.length,
-        archiveFile: pruned.droppedTasks.length > 0 ? this.archivePathFor(nowMs) : null,
+        archiveFile: archived.archiveFile,
+        archiveRotations: archived.events,
+      }
+    })
+  }
+
+  /** R537: merge archived task objects back into the active store under the write lock. */
+  async restoreArchived(
+    candidates: readonly unknown[],
+    options: { dryRun?: boolean; refreshUpdatedAt?: boolean; nowMs?: number } = {},
+  ): Promise<{
+    dryRun: boolean
+    restored: number
+    skippedExisting: number
+    skippedInvalid: number
+    restoredIds: string[]
+    trimmedStart: boolean
+  }> {
+    await this.init()
+    return withLock(this.lockDir, 'observability-tasks', async () => {
+      const state = await this.load()
+      const existingIds = new Set(state.tasks.map((task) => task.id))
+      const nowIso = new Date(options.nowMs ?? Date.now()).toISOString()
+      const restoredIds: string[] = []
+      let skippedExisting = 0
+      let skippedInvalid = 0
+      for (const candidate of candidates) {
+        const task = sanitizeTask(candidate)
+        if (!task) {
+          skippedInvalid += 1
+          continue
+        }
+        if (existingIds.has(task.id)) {
+          skippedExisting += 1
+          continue
+        }
+        existingIds.add(task.id)
+        const nextTask = options.refreshUpdatedAt ? { ...task, updatedAt: nowIso } : task
+        state.tasks = [...state.tasks, nextTask]
+        restoredIds.push(task.id)
+      }
+      const dryRun = options.dryRun === true
+      if (!dryRun && restoredIds.length > 0) {
+        const nextState: TaskState = {
+          version: 1,
+          tasks: state.tasks,
+          ...(state.trimmedStart === true ? { trimmedStart: true } : {}),
+          ...(state.trimmedAt ? { trimmedAt: state.trimmedAt } : {}),
+        }
+        await ensureDir(dirname(this.filePath))
+        await writeFileAtomic(this.filePath, `${JSON.stringify(nextState)}\n`, { mode: 0o600 })
+      }
+      return {
+        dryRun,
+        restored: restoredIds.length,
+        skippedExisting,
+        skippedInvalid,
+        restoredIds,
+        trimmedStart: state.trimmedStart === true,
       }
     })
   }
