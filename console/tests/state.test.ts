@@ -2061,7 +2061,8 @@ let sourceHome = ''
   )
   assert.equal((await memory.list()).length, 1, 'same fact twice must leave one entry')
 
-  // Near-identical fact: punctuation, casing and sentence order are duplicate.
+  // The same words with other punctuation and casing are a duplicate; another
+  // word order is not, because the order can carry the meaning.
   const nearPunctuation = await call('memory_set', {
     key: 'r344/near-punct',
     value: 'the release train departs at 09:30 utc',
@@ -2077,9 +2078,33 @@ let sourceHome = ''
     key: 'r344/order-b',
     value: 'The team is small, and the office is in Paris!',
   })
-  assert.equal(nearOrder.action, 'duplicate')
-  assert.equal(nearOrder.record.key, 'r344/order-a')
-  assert.equal((await memory.list()).length, 2)
+  assert.equal(nearOrder.action, 'created')
+  assert.equal(nearOrder.record.key, 'r344/order-b')
+  assert.match(String(nearOrder.message), /similar to "r344\/order-a"/)
+  assert.equal((await memory.list()).length, 3)
+
+  // A small correction to a long note must never be reported as a duplicate and dropped.
+  const longNote =
+    'Operators restart the unit after editing the environment file. Logs stay in the journal for thirty days and ' +
+    'backups are written nightly to the storage volume. The release job waits for green checks before it switches ' +
+    'the tree, and the proxy listens on port 8080 while the previous tree stays on disk for a quick rollback.'
+  const corrections: Array<[string, string]> = [
+    ['number', longNote.replace('8080', '9090')],
+    ['negation', longNote.replace('Operators restart', 'Operators never restart')],
+    ['added', `${longNote} Never expose the internal port.`],
+    ['removed', longNote.replace(' for a quick rollback', '')],
+  ]
+  for (const [id, corrected] of corrections) {
+    await call('memory_set', { key: `r525-${id}/note`, value: longNote })
+    const sameKey = await call('memory_set', { key: `r525-${id}/note`, value: corrected })
+    assert.equal(sameKey.action, 'updated', `${id}: a correction is an update`)
+    assert.equal((await memory.get(`r525-${id}/note`))?.value, corrected, `${id}: the corrected text is stored`)
+    const otherKey = await call('memory_set', { key: `r525-${id}/copy`, value: longNote })
+    assert.equal(otherKey.action, 'created', `${id}: a close note under another key is kept`)
+    assert.equal((await memory.get(`r525-${id}/copy`))?.value, longNote)
+  }
+  assert.equal((await call('memory_set', { key: 'r525-op/a', value: 'Skip the row when a != b.' })).action, 'created')
+  assert.equal((await call('memory_set', { key: 'r525-op/b', value: 'Skip the row when a == b.' })).action, 'created')
 
   // Contradiction: new entry, old marked supersededBy, default search hides old.
   await call('memory_set', { key: 'r344/city-old', value: 'The office city is Paris.' })
@@ -2385,6 +2410,12 @@ let sourceHome = ''
   assert.equal(sameRefreshed.stale, false)
   assert.match(String(sameRefreshed.record.value), /src\/new\/same\.ts/)
 
+  // Two notes that differ only in the path are two facts; neither replaces the other.
+  await call('memory_set', { key: 'r525-path/a', value: 'The owner of `src/new/app.ts` is the platform team.' })
+  await call('memory_set', { key: 'r525-path/b', value: 'The owner of `src/new/same.ts` is the platform team.' })
+  assert.match(String((await memory.get('r525-path/a'))?.value), /app\.ts/)
+  assert.match(String((await memory.get('r525-path/b'))?.value), /same\.ts/)
+
   // Deleted file: one plain sentence says it is gone and the snippet stays.
   await call('memory_set', {
     key: 'r428/gone',
@@ -2442,7 +2473,7 @@ let sourceHome = ''
   assert.match(String(gitGet.staleHint), /stored path "docs\/old-name\.md" moved to "docs\/new-name\.md"/)
 
   assert.equal((await memory.get('r428/moved'))?.pathRefs?.[0]?.path, 'src/new/app.ts')
-  assert.equal((await memory.list()).length, 5, 'no extra note was created by path refresh')
+  assert.equal((await memory.list()).length, 7, 'no extra note was created by path refresh')
   assert.equal((await gitMemory.list()).length, 1, 'git rename test uses one note')
   console.log('PASS R428 stale memory path hints: moved, gone, fresh, re-save refresh, different-content same-name and git rename')
 

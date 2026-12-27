@@ -211,6 +211,13 @@ Notable changes to the operator console in `console/`. The format follows
 - Fix three logic bugs in `output-guardrail.ts`: neutralize multilingual/poisoning-scanner `high` prompt-injection lines in `sanitize` mode (not only English regex matches); decouple `redactPii` from `redactText` so `redactSecrets: false` never masks secrets and tighten `PHONE_CANDIDATE_RE` boundaries so digit runs inside tokens/keys are never corrupted; tighten `CARD_CANDIDATE_RE` boundaries to prevent partial matches inside 20+ digit tracking IDs.
 - Add opt-in `wrapUntrustedOutput` structural demarcation (`<untrusted_tool_output source="...">...</untrusted_tool_output>`) with closing-tag breakout escaping (applied once on multi-chunk outputs) and regression tests in `console/tests/output-guardrail.test.ts`.
 
+### Memory saves no longer drop corrections (26 December 2026)
+
+- `memory_set` compared notes by word overlap (Jaccard 0.85) and answered `duplicate` for anything close, keeping the old text. In a long note a changed port, an added sentence or an inserted "never" was lost without an error. An overwrite of the same key now always stores the new text.
+- Under another key only the same words in the same order count as a duplicate; casing, spacing and sentence punctuation may differ. Close notes are both kept and the reply names the similar one, so `memory_consolidate` can merge them.
+- Two notes that differ only in a workspace path no longer overwrite each other.
+- Regression tests in `console/tests/state.test.ts`.
+
 ### Scope team-memory governance snapshots and memory reads to the caller role (26 December 2026)
 
 - `GET /api/memory/governance` returned every proposal (including `value` for `security/` and `restricted/` keys) to any `memory:read` caller, and `GET /api/memory` (list and search) bypassed the namespace rules entirely, so a viewer token could read restricted notes. Both routes now derive the effective role from token scopes (`admin` → admin, `memory:write` → contributor, otherwise viewer) and filter through `filterVisibleMemoryRecords` / the new `snapshot(status, role)` parameter; snapshot counts and proposal lists are recomputed over visible items. Regression in `console/tests/team-memory-policy.test.ts` checks viewer/contributor/admin proposal visibility and asserts the route wiring. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/team-memory-role-filtered-reads.md`.

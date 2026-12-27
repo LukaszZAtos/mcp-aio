@@ -15,9 +15,9 @@ import {
 } from './quarantine.js'
 import {
   DUPLICATE_JACCARD_THRESHOLD,
-  areDuplicateFacts,
   factJaccard,
   isContradictingFact,
+  isSameStatement,
 } from './memory-facts.js'
 
 interface MemoryWriteMeta {
@@ -277,9 +277,9 @@ export class MemoryStore {
   /**
    * Save with offline dedupe and contradiction handling.
    *
-   * - A near-identical value in the same key namespace (same parent path)
-   *   returns the existing note, updates its updatedAt and writes no second
-   *   entry (action "duplicate"). Keys outside that parent path stay isolated.
+   * - The same statement in the same key namespace (same parent path) returns
+   *   the existing note, updates its updatedAt and writes no second entry
+   *   (action "duplicate"). Any other wording is kept, even when it is close. Keys outside that parent path stay isolated.
    * - A contradicting value in the same key namespace creates the new note and
    *   marks each older contradicting note with supersededBy; the old notes stay
    *   on disk. For the
@@ -389,16 +389,10 @@ export class MemoryStore {
         }
       }
 
-      if (mode === 'overwrite' && existing && !existing.supersededBy && areDuplicateFacts(existing.value, value)) {
-        const pathRefresh =
-          incomingPathRefs.length > 0 &&
-          existing.value !== value &&
-          pathTemplate(existing.value, workspaceDir) === pathTemplate(value, workspaceDir)
-        const nextValue = pathRefresh ? value : existing.value
-        const nextPathRefs = await mergePathRefs(existing.pathRefs, nextValue, workspaceDir)
+      if (mode === 'overwrite' && existing && !existing.supersededBy && existing.value === value) {
+        const nextPathRefs = await mergePathRefs(existing.pathRefs, value, workspaceDir)
         const record: MemoryRecord = {
           ...withoutPathRefs(existing),
-          ...(pathRefresh ? { value: nextValue } : {}),
           ...(nextPathRefs.length > 0 ? { pathRefs: nextPathRefs } : {}),
           tags: unionStrings(existing.tags, incomingTags),
           author,
@@ -414,28 +408,18 @@ export class MemoryStore {
           duplicate: true,
           duplicateOf: existing.key,
           superseded: [],
-          message: pathRefresh
-            ? `Duplicate fact: kept existing memory note "${existing.key}" and refreshed its stored path; no new entry was created.`
-            : `Duplicate fact: kept existing memory note "${existing.key}" and updated its updatedAt; no new entry was created.`,
+          message: `Duplicate fact: kept existing memory note "${existing.key}" and updated its updatedAt; no new entry was created.`,
         }
       }
 
       if (mode === 'overwrite') {
-        const duplicate = active
-          .map((record) => ({ record, similarity: factJaccard(record.value, value) }))
-          .filter((item) => item.similarity >= DUPLICATE_JACCARD_THRESHOLD)
-          .sort((a, b) => b.similarity - a.similarity || b.record.updatedAt.localeCompare(a.record.updatedAt))[0]
-        if (duplicate) {
-          const target = duplicate.record
-          const pathRefresh =
-            incomingPathRefs.length > 0 &&
-            target.value !== value &&
-            pathTemplate(target.value, workspaceDir) === pathTemplate(value, workspaceDir)
-          const nextValue = pathRefresh ? value : target.value
-          const nextPathRefs = await mergePathRefs(target.pathRefs, nextValue, workspaceDir)
+        const target = active
+          .filter((record) => isSameStatement(record.value, value))
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+        if (target) {
+          const nextPathRefs = await mergePathRefs(target.pathRefs, target.value, workspaceDir)
           const updated: MemoryRecord = {
             ...withoutPathRefs(target),
-            ...(pathRefresh ? { value: nextValue } : {}),
             ...(nextPathRefs.length > 0 ? { pathRefs: nextPathRefs } : {}),
             tags: unionStrings(target.tags, incomingTags),
             author: target.author ?? author,
@@ -451,9 +435,7 @@ export class MemoryStore {
             duplicate: true,
             duplicateOf: target.key,
             superseded: [],
-            message: pathRefresh
-              ? `Duplicate fact: kept existing memory note "${target.key}" and refreshed its stored path; no new entry for "${normalized}" was created.`
-              : `Duplicate fact: kept existing memory note "${target.key}" and updated its updatedAt; no new entry for "${normalized}" was created.`,
+            message: `Duplicate fact: kept existing memory note "${target.key}" and updated its updatedAt; no new entry for "${normalized}" was created.`,
           }
         }
       }
@@ -491,6 +473,11 @@ export class MemoryStore {
         supersededBy: mode === 'append' ? replacedExisting?.supersededBy ?? null : null,
         ...(nextPathRefs.length > 0 ? { pathRefs: nextPathRefs } : {}),
       }
+
+      // Both notes stay: a small difference in words can be the whole point.
+      const similar = mode === 'overwrite' && !replacedExisting
+        ? active.find((item) => factJaccard(item.value, value) >= DUPLICATE_JACCARD_THRESHOLD)?.key
+        : undefined
 
       const superseded: string[] = []
       if (sameKeyContradiction && existing) superseded.push(existing.key)
@@ -546,7 +533,9 @@ export class MemoryStore {
         duplicate: false,
         duplicateOf: null,
         superseded: [],
-        message: replacedExisting ? `Updated memory note "${targetKey}".` : `Saved new memory note "${targetKey}".`,
+        message:
+          (replacedExisting ? `Updated memory note "${targetKey}".` : `Saved new memory note "${targetKey}".`) +
+          (similar ? ` It is similar to "${similar}"; memory_consolidate can merge them if both say the same.` : ''),
       }
     })
   }
