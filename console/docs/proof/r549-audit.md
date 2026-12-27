@@ -109,7 +109,7 @@ side effect has a dry-run path, enforced by a test whose uncovered list is 0.
 | `npm run check:facts` (root) | match: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
 | `node agent-env-mcp-server/scripts/verify-docs.mjs` (root) | PASS: every link/anchor/number matches; no unpublished version exposed |
 | `node scripts/chunk-report.mjs --check-budget` (console) | PASS: 53/53 routes; `call-health` 138 787 B <= 139 799 B; `reflections` 144 762 B <= 150 363 B |
-| `node scripts/build-id.mjs --write/--check` (root) | written `8a64ee323becfc55`, then `--check` PASS after final edits |
+| `node scripts/build-id.mjs --write/--check` (root) | written `5cf7e60460eac30c`, then `--check` PASS after final edits |
 | `npm run check:screenshots` (root) | PASS after capture-hero for the new UI (`R549` commit) |
 | root `npm run build` | PASS (vite build + postbuild + inline-css + check-images + check-budget) |
 
