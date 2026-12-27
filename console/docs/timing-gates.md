@@ -19,7 +19,9 @@ stability evidence in [measurement-stability.md](measurement-stability.md).
 
 `callP95RegressionPct` compares the median p95 at 50 clients with
 `console/docs/proof-agent-ux/startup-baseline.json` (baseline p95 at 50 clients
-247.21 ms, so the 5% limit allows a median p95 up to 259.57 ms).
+247.21 ms, so the 5% limit allows a median p95 up to 259.57 ms) — but only when
+that baseline describes the same measurement: see
+[When the regression check may block](#when-the-regression-check-may-block).
 
 Both gates use the same script and the production bundle:
 `node --enable-source-maps --max-old-space-size=192 --max-semi-space-size=4 dist-server/server.mjs`.
@@ -44,6 +46,33 @@ Both gates use the same script and the production bundle:
   p95 at 50 clients, never to one trial.
 - **Regression (`callP95RegressionPct`)**: percent change of that median p95 at
   50 clients from the baseline in `startup-baseline.json`.
+
+## When the regression check may block
+
+The percentage is only a statement about this change when both numbers come from
+the same load methodology on the same kind of machine. `console/scripts/lib/bench-regression.mts`
+enforces exactly that: the check blocks when platform, kernel, architecture, CPU
+count, memory, Node major, calls per level, trial count, process count and
+warm-up count all match the baseline, and otherwise it is computed, printed with
+`PASS`/`FAIL` plus a `::warning` and written into `startup.json` with the reason
+it cannot block. Absolute thresholds (`callP95Ms`, the RSS limits and cold start)
+keep blocking every run.
+
+The committed baseline was measured on 2026-12-16 in a gVisor sandbox (Node 24,
+8 GB) with 100 calls per level and one excluded warm-up call, while the CI job
+measures on an Azure runner (Node 22, 16 GB) with 300 calls per level, 600
+warm-up calls and the median of 45 trials. Eight runs of unchanged server code
+reported −35.65%, −34.44%, −22.85%, −6.35%, −3.34%, +2.43% and +7.65% against
+it: the 5% limit sits inside that spread, so a red run there says nothing about
+the change (run `51783661099` failed with +7.65% on a diff that touched three
+lines of an error message).
+
+To enforce the limit again, regenerate the baseline on the CI image with the
+manual `Bench baseline` workflow (`.github/workflows/bench-baseline.yml`,
+`npx tsx scripts/bench-server.mts --write-baseline`), download the artifact,
+commit `console/docs/proof-agent-ux/startup-baseline.json` and the check blocks
+from the next run on — same limit, same code, no rule edit. Evidence:
+[proof/bench-regression-comparable.md](proof/bench-regression-comparable.md).
 
 ## Sample policy
 

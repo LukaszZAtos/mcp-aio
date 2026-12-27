@@ -44,6 +44,8 @@ import { fileURLToPath } from 'node:url'
 
 import { renderMemorySection, type MemoryLoadReport } from './memory-report.mts'
 
+import { compareRegression } from './lib/bench-regression.mts'
+
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const proofDir = join(consoleRoot, 'docs/proof-agent-ux')
 const configPath = join(consoleRoot, 'scripts/bench-server-config.json')
@@ -263,6 +265,8 @@ interface ThresholdCheck {
   actual: number
   limit: number
   ok: boolean
+  /** Why a check could not block, when it reports instead of enforcing. */
+  note?: string
 }
 
 const defaultConfig: BenchConfig = {
@@ -890,7 +894,9 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   const regressionCheck = checks.find((check) => check.metric === 'callP95RegressionPct')
   const regressionText = regressionCheck
     ? regressionCheck.ok
-      ? `The p95 regression limit of ${regressionCheck.limit}% at 50 clients passed (${regressionCheck.actual}%).`
+      ? regressionCheck.note && regressionCheck.note.startsWith('reported only')
+        ? `The p95 regression limit of ${regressionCheck.limit}% at 50 clients was measured at ${regressionCheck.actual}% and not enforced: ${regressionCheck.note}`
+        : `The p95 regression limit of ${regressionCheck.limit}% at 50 clients passed (${regressionCheck.actual}%).`
       : `The p95 regression limit of ${regressionCheck.limit}% at 50 clients FAILED (${regressionCheck.actual}%).`
     : 'The p95 regression limit was not checked.'
   lines.push(
@@ -1252,14 +1258,44 @@ async function main(): Promise<void> {
     baseline = JSON.parse(await readFile(baselinePath, 'utf8')) as BenchRun
   }
   const baselineP95At50 = baseline?.latency.find((entry) => entry.concurrency === 50)?.p95Ms
-  if (!startupGate && baselineP95At50 && baselineP95At50 > 0) {
-    const regressionPct = round(((p95At50 - baselineP95At50) / baselineP95At50) * 100)
-    const limit = config.thresholds.maxP95RegressionPct
+  // The regression check only blocks when the baseline was measured the same way
+  // on the same kind of machine; otherwise the percentage is printed and recorded
+  // with the reason it cannot block (see scripts/lib/bench-regression.mts).
+  const regression = !startupGate && baselineP95At50 && baselineP95At50 > 0
+    ? compareRegression({
+        currentP95Ms: p95At50,
+        baselineP95Ms: baselineP95At50,
+        limitPct: config.thresholds.maxP95RegressionPct,
+        currentEnvironment: {
+          node: process.version,
+          platform: run.environment.platform,
+          release: run.environment.release,
+          arch: run.environment.arch,
+          cpus: run.environment.cpus,
+          totalMemMb: run.environment.totalMemMb,
+        },
+        baselineEnvironment: baseline?.environment,
+        currentMethodology: {
+          callsPerLevel: config.callsPerLevel,
+          trialsPerLevel: config.trialsPerLevel,
+          latencyProcesses: config.latencyProcesses ?? 1,
+          warmupCalls: config.warmupCalls,
+        },
+        baselineMethodology: {
+          callsPerLevel: baseline?.methodology.callsPerLevel,
+          trialsPerLevel: baseline?.methodology.trialsPerLevel,
+          latencyProcesses: baseline?.methodology.latencyProcesses,
+          warmupCalls: baseline?.methodology.warmupCalls,
+        },
+      })
+    : null
+  if (regression) {
     checks.push({
       metric: 'callP95RegressionPct',
-      actual: regressionPct,
-      limit,
-      ok: p95At50 <= baselineP95At50 * (1 + limit / 100),
+      actual: regression.actualPct,
+      limit: config.thresholds.maxP95RegressionPct,
+      ok: regression.ok,
+      note: regression.note,
     })
   }
 
@@ -1385,7 +1421,7 @@ async function main(): Promise<void> {
           aggregate: 'percent change of the median p95 at 50 clients from startup-baseline.json; samples are trial p95 values in ms',
           samples: p95TrialsAt50,
           baselineP95Ms: baselineP95At50,
-          note: `limit ${regressionCheck.limit}% above baseline p95 ${baselineP95At50} ms (allowed median p95 <= ${round(baselineP95At50 * (1 + regressionCheck.limit / 100))} ms)`,
+          note: regressionCheck.note ?? `limit ${regressionCheck.limit}% above baseline p95 ${baselineP95At50} ms`,
         }),
       )
     }
@@ -1459,7 +1495,11 @@ async function main(): Promise<void> {
   )
   for (const check of checks) {
     const scope = check.metric === 'callP95Ms' || check.metric === 'callP95RegressionPct' ? ` [median of ${config.trialsPerLevel} trials]` : ''
-    console.log(`${check.ok ? 'PASS' : 'FAIL'} threshold ${check.metric}=${check.actual} (limit ${check.limit})${scope}`)
+    const note = check.note ? ` — ${check.note}` : ''
+    console.log(`${check.ok ? 'PASS' : 'FAIL'} threshold ${check.metric}=${check.actual} (limit ${check.limit})${scope}${note}`)
+    if (check.metric === 'callP95RegressionPct' && check.note && process.env.GITHUB_ACTIONS === 'true') {
+      console.log(`::warning title=Regression limit not enforced::${check.note}`)
+    }
   }
 
   if (gateConfig) {
