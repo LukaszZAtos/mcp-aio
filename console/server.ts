@@ -26490,7 +26490,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, report })
   })
 
-  app.post('/api/operator/policy-simulate', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+  app.post('/api/operator/policy-simulate', requireScope('traces:read'), requireAdminScope, requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       allowedTools: z.array(z.string().min(1).max(160)).max(500).nullable().optional(),
