@@ -109,7 +109,7 @@ links.
 | Root `npm run typecheck` | exit 0 |
 | Root `npm run check:facts` | match: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `agent-env-mcp-server/scripts/verify-docs.mjs` | exit 0 |
-| `node scripts/build-id.mjs --write/--check` | written `3d6837a7c73bce8b` before captures, refreshed to `d8f637f347f084bd` with the hero captures; check matches |
+| `node scripts/build-id.mjs --write/--check` | written `3d6837a7c73bce8b` before captures, then refreshed after the rebase and hero captures to `fc5e66f69f797643`; check matches |
 | `node scripts/chunk-report.mjs --check-budget` | 53/53 pass; `call-health` 138,661 B ≤ 139,799 B; `reflections` 144,630 B ≤ 150,363 B |
 | `git diff --check` | clean |
 | Hero captures / `check-screenshots` | refreshed after the code commit; see section 4 |
@@ -117,13 +117,13 @@ links.
 
 ## 4. Hero captures
 
-After the code commit `5af32677`, `scripts/capture-hero.mjs` rebuilt the six
+After the rebased code commit `851fa8a4`, `scripts/capture-hero.mjs` rebuilt the six
 localized overview captures from the real console
 (`public/images/hero/console-overview-{en,pl,de,es,fr,uk}.png`,
-`src/hero.generated.json`, shots from `5af32677960e`), and `check-screenshots`
+`src/hero.generated.json`, shots from `0703bc301d77`), and `check-screenshots`
 and the root build passed. The capture helpers (Chromium headless shell and
-local fontconfig) are sandbox tools, not repository files. The hero commit
-also carries the refreshed `src/build-id.ts` (`d8f637f347f084bd`).
+local fontconfig) are sandbox tools, not repository files. The follow-up hero commit
+also carries the refreshed `src/build-id.ts` (`fc5e66f69f797643`).
 
 ## 5. Blockers and follow-ups
 
