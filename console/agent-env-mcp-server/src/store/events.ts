@@ -48,6 +48,8 @@ export const EVENT_NAMES = [
   'observability.sla.digest',
   // R529: sustained decline of recommendation effectiveness and osiris loop.
   'observability.effectiveness.decline',
+  // R531: an accepted osiris_* task waits for verification past the stall threshold.
+  'observability.osiris.task.stalled',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -317,6 +319,15 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
     const date = str('date')
     return (event) => (!reason || event.data.reason === reason) && (!date || event.data.date === date)
   }
+  if (name === 'observability.osiris.task.stalled') {
+    const taskId = str('taskId')
+    const status = str('status')
+    const date = str('date')
+    return (event) =>
+      (!taskId || event.data.taskId === taskId) &&
+      (!status || event.data.status === status) &&
+      (!date || event.data.date === date)
+  }
   if (name === 'memory.changed') {
     const profile = str('profile')
     const key = str('key')
@@ -385,6 +396,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Daily SLA digest for ${text('date') || 'today'}: ${typeof data.openRegressions === 'number' ? data.openRegressions : 0} open regression(s), ${typeof data.breached === 'number' ? data.breached : 0} breached, ${typeof data.secondLevel === 'number' ? data.secondLevel : 0} at second level.`
     case 'observability.effectiveness.decline':
       return `Recommendation effectiveness declined: ${typeof data.dropPct === 'number' ? data.dropPct : 0} pts (recent ${typeof data.recentEffectiveRatePct === 'number' ? data.recentEffectiveRatePct : 0}% vs previous ${typeof data.previousEffectiveRatePct === 'number' ? data.previousEffectiveRatePct : 0}%) for ${typeof data.consecutiveDecliningDays === 'number' ? data.consecutiveDecliningDays : 0} day(s) on ${text('date') || 'today'}.`
+    case 'observability.osiris.task.stalled':
+      return `osiris task${text('taskId') ? ` ${text('taskId')}` : ''}${text('subject') ? ` (${text('subject')})` : ''} is ${text('status') || 'accepted'} for ${typeof data.ageMinutes === 'number' ? data.ageMinutes : 0} min without verification (threshold ${typeof data.thresholdMinutes === 'number' ? data.thresholdMinutes : 0} min).`
     default:
       return 'Event.'
   }

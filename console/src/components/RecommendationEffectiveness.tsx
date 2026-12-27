@@ -73,9 +73,17 @@ interface OsirisTaskLoop {
     effective: number
     regressed: number
     evidenceBacked: number
+    stalled: number
     effectiveRatePct: number
     resolutionRatePct: number
   }
+  tasks: Array<{
+    id: string
+    subject: string
+    status: string
+    ageMinutes: number
+    stalled: boolean
+  }>
 }
 
 interface OsirisTimeline {
@@ -100,7 +108,10 @@ interface SlaQueueJob {
 
 interface SlaQueueData {
   counts: { queued: number; deadLetters: number; due: number }
-  limits: { maxJobs: number; maxDeadLetters: number; maxAttempts: number; batchLimit: number }
+  limits: { maxJobs: number; maxDeadLetters: number; maxAttempts: number; batchLimit: number; deadLetterMaxAgeMs: number }
+  metrics: { enqueued: number; attempts: number; retries: number; delivered: number; deadLettered: number; manualRetries: number; bulkRequeues: number; requeuedJobs: number; expired: number; queueFull: number }
+  deadLetterAging: { oldestAgeMs: number | null; maxAgeMs: number; entries: Array<{ id: string; ageMs: number; expiresAt: string }> }
+  history: Array<{ at: string; jobId: string | null; action: string; event: string | null; routeKey: string | null; attempts: number | null; detail: string | null }>
   queued: SlaQueueJob[]
   deadLetters: SlaQueueJob[]
 }
@@ -127,6 +138,10 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [slaQueueError, setSlaQueueError] = useState<string | null>(null)
   const [retryBusy, setRetryBusy] = useState<string | null>(null)
   const [retryMessage, setRetryMessage] = useState<string | null>(null)
+  const [requeueConfirm, setRequeueConfirm] = useState(false)
+  const [requeueBusy, setRequeueBusy] = useState(false)
+  const [requeueMessage, setRequeueMessage] = useState<string | null>(null)
+  const [requeueError, setRequeueError] = useState<string | null>(null)
 
   const loadSlaQueue = async (): Promise<void> => {
     try {
@@ -152,6 +167,28 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       setSlaQueueError(__t('slaQueue.retryError'))
     } finally {
       setRetryBusy(null)
+    }
+  }
+
+  const requeueDeadLetters = async (): Promise<void> => {
+    setRequeueBusy(true)
+    try {
+      const result = await apiRequest<{ requested: number; requeued: number; skippedFull: number }>('/api/observability/sla/queue/requeue', {
+        method: 'POST',
+        body: { confirm: true },
+      })
+      setRequeueMessage(__t('slaQueue.requeued', {
+        requeued: result.requeued,
+        requested: result.requested,
+        skipped: result.skippedFull,
+      }))
+      setRequeueError(null)
+      setRequeueConfirm(false)
+      await loadSlaQueue()
+    } catch {
+      setRequeueError(__t('slaQueue.requeueError'))
+    } finally {
+      setRequeueBusy(false)
     }
   }
 
@@ -300,6 +337,25 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                     rate: osiris.loop.totals.effectiveRatePct,
                   })}
                 </p>
+                <p
+                  data-osiris-stalled={osiris.loop.totals.stalled}
+                  className={osiris.loop.totals.stalled > 0 ? 'font-mono text-danger' : 'font-mono text-muted-ink'}
+                >
+                  {__t('osiris.stalledTitle', {
+                    stalled: osiris.loop.totals.stalled,
+                    threshold: 1440,
+                  })}
+                </p>
+                {(osiris.loop.tasks ?? []).filter((task) => task.stalled).slice(0, 5).map((task) => (
+                  <div key={task.id} data-osiris-stalled-task={task.id} className="font-mono text-danger">
+                    {__t('osiris.stalledRow', {
+                      id: task.id,
+                      subject: task.subject,
+                      status: task.status,
+                      age: task.ageMinutes,
+                    })}
+                  </div>
+                ))}
               </div>
             )}
             {osiris.tools.length === 0 ? (
@@ -346,6 +402,74 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                 dead: slaQueue.counts.deadLetters,
               })}
             </p>
+            <p data-sla-metrics className="font-mono text-muted-ink">
+              {__t('slaQueue.metrics', {
+                delivered: slaQueue.metrics.delivered,
+                retries: slaQueue.metrics.retries,
+                dead: slaQueue.metrics.deadLettered,
+                expired: slaQueue.metrics.expired,
+              })}
+            </p>
+            {slaQueue.deadLetterAging.oldestAgeMs !== null && (
+              <p data-sla-aging className="font-mono text-muted-ink">
+                {__t('slaQueue.aging', {
+                  minutes: Math.round(slaQueue.deadLetterAging.oldestAgeMs / 60_000),
+                  days: Math.round(slaQueue.deadLetterAging.maxAgeMs / 86_400_000),
+                })}
+              </p>
+            )}
+            {requeueMessage && <p data-sla-requeue-message className="mt-1 text-ok">{requeueMessage}</p>}
+            {requeueError && <p role="alert" className="mt-1 text-danger">{requeueError}</p>}
+            {slaQueue.deadLetters.length > 0 && (
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                {!requeueConfirm ? (
+                  <button
+                    type="button"
+                    data-sla-requeue-all
+                    disabled={requeueBusy}
+                    onClick={() => setRequeueConfirm(true)}
+                    className="border border-ph-faint px-2 py-1 font-mono text-micro text-ph disabled:opacity-40"
+                  >
+                    {__t('slaQueue.requeueAll', { count: slaQueue.deadLetters.length })}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      data-sla-requeue-confirm
+                      disabled={requeueBusy}
+                      onClick={() => void requeueDeadLetters()}
+                      className="border border-danger/70 bg-danger/15 px-2 py-1 font-mono text-micro text-danger disabled:opacity-40"
+                    >
+                      {__t('slaQueue.requeueConfirm', { count: slaQueue.deadLetters.length })}
+                    </button>
+                    <button
+                      type="button"
+                      data-sla-requeue-cancel
+                      disabled={requeueBusy}
+                      onClick={() => setRequeueConfirm(false)}
+                      className="border border-ph-faint px-2 py-1 font-mono text-micro text-ph disabled:opacity-40"
+                    >
+                      {__t('slaQueue.requeueCancel')}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            {slaQueue.history.length > 0 && (
+              <div data-sla-history className="mt-1 font-mono text-muted-ink">
+                <span className="uppercase text-ph">{__t('slaQueue.historyTitle')}</span>
+                {slaQueue.history.slice(0, 5).map((entry, index) => (
+                  <div key={`${entry.at}-${entry.jobId}-${entry.action}-${index}`} data-sla-history-row={entry.action}>
+                    {__t('slaQueue.historyRow', {
+                      at: entry.at,
+                      action: entry.action,
+                      job: entry.jobId ?? '-',
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
             {slaQueue.queued.length > 0 && (
               <div className="mt-1 space-y-0.5 font-mono">
                 {slaQueue.queued.map((job) => (

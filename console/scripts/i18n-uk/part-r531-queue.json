@@ -1,0 +1,13 @@
+{
+  "slaQueue.metrics": "{delivered} доставлено, {retries} повторів, {dead} у dead-letter, {expired} прострочено",
+  "slaQueue.aging": "Найстаріший dead-letter: {minutes} хв (ліміт {days} дн.)",
+  "slaQueue.requeueAll": "Повторити всі ({count})",
+  "slaQueue.requeueConfirm": "Підтвердити повтор ({count})",
+  "slaQueue.requeueCancel": "Скасувати",
+  "slaQueue.requeued": "Повторено {requeued} з {requested} (пропущено: {skipped})",
+  "slaQueue.requeueError": "Не вдалося повторити dead-letter.",
+  "slaQueue.historyTitle": "Історія черги",
+  "slaQueue.historyRow": "{at} · {action} · завдання {job}",
+  "osiris.stalledTitle": "Без верифікації: {stalled} (поріг {threshold} хв)",
+  "osiris.stalledRow": "{id}: {subject} ({status}), {age} хв."
+}

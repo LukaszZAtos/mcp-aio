@@ -287,6 +287,7 @@ export function buildOsirisFeedbackReadModel(
 // recommendation accepted -> task created -> evidence recorded -> verified
 // (or regressed). The read model is derived only from stored tasks.
 export const OSIRIS_TASK_LOOP_FORMAT = 'mcp-aio-osiris-task-loop-v1' as const
+export const OSIRIS_TASK_STALL_MS = 24 * 60 * 60_000
 
 export interface OsirisTaskLoopRow {
   id: string
@@ -303,6 +304,8 @@ export interface OsirisTaskLoopRow {
   regressionCount: number
   regressed: boolean
   effective: boolean
+  ageMinutes: number
+  stalled: boolean
   link: string
 }
 
@@ -319,6 +322,7 @@ export interface OsirisTaskLoop {
     effective: number
     regressed: number
     evidenceBacked: number
+    stalled: number
     effectiveRatePct: number
     resolutionRatePct: number
   }
@@ -328,11 +332,12 @@ export interface OsirisTaskLoop {
 
 export function buildOsirisTaskLoop(
   tasks: readonly ObservabilityTask[],
-  options: { nowMs?: number } = {},
+  options: { nowMs?: number; stallMs?: number } = {},
 ): OsirisTaskLoop {
   const nowMs = options.nowMs ?? Date.now()
+  const stallMs = Math.max(1_000, Math.min(30 * 24 * 60 * 60_000, Math.trunc(options.stallMs ?? OSIRIS_TASK_STALL_MS)))
   const relevant = tasks.filter((task) => isOsirisToolName(task.kind) || isOsirisToolName(task.recommendationId.split(':')[0]))
-  const totals = { total: relevant.length, open: 0, accepted: 0, resolved: 0, verified: 0, dismissed: 0, effective: 0, regressed: 0, evidenceBacked: 0 }
+  const totals = { total: relevant.length, open: 0, accepted: 0, resolved: 0, verified: 0, dismissed: 0, effective: 0, regressed: 0, evidenceBacked: 0, stalled: 0 }
   const byKind: Record<string, number> = {}
   for (const task of relevant) {
     byKind[task.kind] = (byKind[task.kind] ?? 0) + 1
@@ -344,36 +349,46 @@ export function buildOsirisTaskLoop(
     if (task.evidence) totals.evidenceBacked += 1
     if (task.regressed) totals.regressed += 1
     if (task.verified && !task.regressed) totals.effective += 1
+    const createdMs = Date.parse(task.createdAt)
+    const waitingForVerification = (task.status === 'accepted' || task.status === 'resolved') && !task.verified
+    if (waitingForVerification && Number.isFinite(createdMs) && nowMs - createdMs >= stallMs) totals.stalled += 1
   }
   const pct = (part: number): number => totals.total > 0 ? Math.round((part / totals.total) * 1000) / 10 : 0
   const rows: OsirisTaskLoopRow[] = relevant
     .slice()
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id))
     .slice(0, 50)
-    .map((task) => ({
-      id: task.id,
-      recommendationId: task.recommendationId,
-      kind: task.kind,
-      subject: task.subject,
-      severity: task.severity,
-      status: task.status,
-      createdAt: task.createdAt,
-      resolvedAt: task.resolvedAt,
-      verifiedAt: task.verifiedAt,
-      evidence: task.evidence
-        ? {
-          commit: task.evidence.commit ? redactText(task.evidence.commit).slice(0, 120) : null,
-          sha: task.evidence.sha ? redactText(task.evidence.sha).slice(0, 120) : null,
-          description: task.evidence.description ? redactText(task.evidence.description).replace(/\s+/g, ' ').trim().slice(0, 240) : null,
-          recordedAt: task.evidence.recordedAt ?? null,
-        }
-        : null,
-      verificationMeasurementId: task.verifyMeasurementId,
-      regressionCount: task.regressionCount,
-      regressed: task.regressed,
-      effective: task.verified && !task.regressed,
-      link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
-    }))
+    .map((task) => {
+      const createdMs = Date.parse(task.createdAt)
+      const ageMs = Number.isFinite(createdMs) ? Math.max(0, nowMs - createdMs) : 0
+      const stalled = (task.status === 'accepted' || task.status === 'resolved') && !task.verified && ageMs >= stallMs
+      return {
+        id: task.id,
+        recommendationId: task.recommendationId,
+        kind: task.kind,
+        subject: task.subject,
+        severity: task.severity,
+        status: task.status,
+        createdAt: task.createdAt,
+        resolvedAt: task.resolvedAt,
+        verifiedAt: task.verifiedAt,
+        evidence: task.evidence
+          ? {
+            commit: task.evidence.commit ? redactText(task.evidence.commit).slice(0, 120) : null,
+            sha: task.evidence.sha ? redactText(task.evidence.sha).slice(0, 120) : null,
+            description: task.evidence.description ? redactText(task.evidence.description).replace(/\s+/g, ' ').trim().slice(0, 240) : null,
+            recordedAt: task.evidence.recordedAt ?? null,
+          }
+          : null,
+        verificationMeasurementId: task.verifyMeasurementId,
+        regressionCount: task.regressionCount,
+        regressed: task.regressed,
+        effective: task.verified && !task.regressed,
+        ageMinutes: Math.round(ageMs / 60_000),
+        stalled,
+        link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+      }
+    })
   return {
     format: OSIRIS_TASK_LOOP_FORMAT,
     generatedAt: new Date(nowMs).toISOString(),

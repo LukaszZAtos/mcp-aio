@@ -273,7 +273,7 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   saves up to 50 alerts in `$AGENT_ENV_HOME/effectiveness-alerts.json`
   (mode 0600). `GET /api/observability/effectiveness/alerts?limit` is
   operator-only; the event uses existing webhook signing, retries, delivery
-  log and replay. Event type count is 20.
+  log and replay. Event type count is 21.
 - **R530 SLA queue and backpressure**: the watch calls `enqueue` instead of a
   one-shot HTTP attempt. Active jobs are capped at 200 (`queue_full` record on
   overflow), dead letters at 50, attempts at 5 with exponential backoff

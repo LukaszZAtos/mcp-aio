@@ -662,6 +662,38 @@ function eventTypes(): Array<Record<string, unknown>> {
         required: ['date', 'reason', 'dropPct'],
         additionalProperties: false,
       },
+    },
+    {
+      name: 'observability.osiris.task.stalled',
+      title: 'osiris task stalled before verification',
+      description: 'Fires when an accepted or resolved osiris_* task stays without verification past AGENT_ENV_OSIRIS_STALL_MS. At most one event per task, status and UTC day is recorded.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string', description: 'Only events for this task id.' },
+          status: { type: 'string', description: 'Only events for this task status.' },
+          date: { type: 'string', description: 'Only events for this UTC date (YYYY-MM-DD).' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          date: { type: 'string' },
+          taskId: { type: 'string' },
+          recommendationId: { type: 'string' },
+          kind: { type: 'string' },
+          subject: { type: 'string' },
+          status: { type: 'string' },
+          ageMinutes: { type: 'number' },
+          stalledForMinutes: { type: 'number' },
+          thresholdMinutes: { type: 'number' },
+          link: { type: 'string' },
+        },
+        required: ['date', 'taskId', 'status', 'ageMinutes', 'thresholdMinutes'],
+        additionalProperties: false,
+      },
     }
   ]
 }

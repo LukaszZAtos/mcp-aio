@@ -1892,6 +1892,7 @@ try {
         },
       },
       retryBaseMs: 1000, retryMaxMs: 8000, maxAttempts: 3, batchLimit: 5,
+      now: () => clock,
     })
     const backoffRoute = routeOf(['https://hooks.example.test/backoff'])
     const queued = await backoff.enqueue('platform', backoffRoute, 'sla_breached', { event: 'sla_breached', taskId: 'otk_backoff', ageMinutes: 61 }, clock)
@@ -1934,6 +1935,7 @@ try {
         },
       },
       retryBaseMs: 1000, maxAttempts: 2, batchLimit: 5,
+      now: () => clock,
     })
     const deadRoute = routeOf(['https://hooks.example.test/dead'])
     await dead.enqueue('platform', deadRoute, 'escalated_level2', { event: 'escalated_level2', taskId: 'otk_dead', ageMinutes: 95 }, clock)
@@ -1962,6 +1964,7 @@ try {
     const blocked = new SlaDeliveryService(join(r530Dir, 'blocked.json'), {
       ssrf: { resolveHost: async () => [{ address: '10.0.0.8', family: 4 }] },
       retryBaseMs: 1000, maxAttempts: 5, batchLimit: 5,
+      now: () => clock,
     })
     await blocked.enqueue('platform', deadRoute, 'sla_digest', { event: 'sla_digest', date: '2026-03-21' }, clock)
     const blockedRecords = await blocked.processQueue(clock)
@@ -1982,6 +1985,7 @@ try {
         },
       },
       maxJobs: 2, batchLimit: 1, maxAttempts: 3,
+      now: () => clock,
     })
     const cappedRoute = routeOf([
       'https://hooks.example.test/c1',
@@ -2040,4 +2044,154 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric)')
+// R531: SLA queue history/metrics, dead-letter aging/expiry and confirmed bulk
+// requeue; osiris stalled task metric; stalled event filter.
+{
+  const r531Dir = await mkdtemp(join(tmpdir(), 'r531-queue-'))
+  try {
+    const routeOf = (urls: string[]) => ({
+      level1: 'oncall', level2: 'lead',
+      channels: urls.map((url) => ({ type: 'webhook' as const, url })),
+      quietHours: null,
+    })
+    const publicHost = async () => [{ address: '93.184.216.34', family: 4 as const }]
+    const clock = Date.UTC(2026, 2, 22, 12, 0, 0)
+    let mode: 'fail' | 'ok' = 'fail'
+    let svcNow = clock
+    const svc = new SlaDeliveryService(join(r531Dir, 'metrics.json'), {
+      ssrf: {
+        resolveHost: publicHost,
+        transport: async () => ({
+          status: mode === 'ok' ? 204 : 500,
+          statusText: mode === 'ok' ? 'No Content' : 'Error',
+          headers: {},
+          body: Buffer.alloc(0),
+        }),
+      },
+      retryBaseMs: 1000, maxAttempts: 1, batchLimit: 10, maxJobs: 5, deadLetterMaxAgeMs: 10_000,
+      now: () => svcNow,
+    })
+    const route = routeOf(['https://hooks.example.test/r531-a', 'https://hooks.example.test/r531-b'])
+    const enq = await svc.enqueue('platform', route, 'sla_breached', { event: 'sla_breached', taskId: 'otk_r531', ageMinutes: 65 }, clock)
+    assert.equal(enq.enqueued.length, 2)
+    await svc.processQueue(clock)
+    let status = await svc.queueStatus()
+    assert.equal(status.counts.deadLetters, 2)
+    assert.equal(status.metrics.enqueued, 2)
+    assert.equal(status.metrics.attempts, 2)
+    assert.equal(status.metrics.retries, 0, 'first attempt is not a retry')
+    assert.equal(status.metrics.deadLettered, 2)
+    assert.ok(status.history.some((entry) => entry.action === 'enqueued'))
+    assert.ok(status.history.some((entry) => entry.action === 'dead_letter'))
+    assert.equal(status.deadLetterAging.maxAgeMs, 10_000)
+    assert.equal(status.deadLetterAging.entries.length, 2)
+    assert.equal(status.deadLetters[0]!.ageMs, 0)
+    assert.equal(status.deadLetters[0]!.expiresAt, new Date(clock + 10_000).toISOString())
+    status = await svc.queueStatus(50)
+    assert.equal(status.deadLetterAging.oldestAgeMs, 0)
+    // Age advances with the injected clock, and confirmation is required.
+    svcNow = clock + 2_500
+    const later = await svc.queueStatus(50)
+    assert.equal(later.deadLetterAging.oldestAgeMs, 2_500)
+    assert.equal(later.deadLetters[0]!.ageMs, 2_500)
+    const unconfirmed = await svc.bulkRequeue({}, clock + 2_500)
+    assert.deepEqual(unconfirmed, { ok: false, code: 'CONFIRMATION_REQUIRED' })
+    mode = 'ok'
+    const bulk = await svc.bulkRequeue({ confirm: true }, clock + 2_500)
+    assert.equal(bulk.ok, true)
+    if (bulk.ok) {
+      assert.equal(bulk.requested, 2)
+      assert.equal(bulk.requeued, 2)
+      assert.equal(bulk.skippedFull, 0)
+      assert.equal(bulk.records.length, 2)
+      assert.ok(bulk.records.every((record) => record.outcome === 'delivered'))
+      assert.equal(bulk.queue.counts.queued, 0)
+      assert.equal(bulk.queue.counts.deadLetters, 0)
+      assert.equal(bulk.queue.metrics.bulkRequeues, 1)
+      assert.equal(bulk.queue.metrics.requeuedJobs, 2)
+      assert.equal(bulk.queue.metrics.delivered, 2)
+      assert.ok(bulk.queue.history.some((entry) => entry.action === 'requeued'))
+    }
+
+    // Automatic expiry: old dead letters are removed and the expiry is recorded once.
+    let expNow = clock
+    const exp = new SlaDeliveryService(join(r531Dir, 'expire.json'), {
+      ssrf: {
+        resolveHost: publicHost,
+        transport: async () => ({ status: 500, statusText: 'Error', headers: {}, body: Buffer.alloc(0) }),
+      },
+      maxAttempts: 1, batchLimit: 10, deadLetterMaxAgeMs: 5_000,
+      now: () => expNow,
+    })
+    await exp.enqueue('platform', routeOf(['https://hooks.example.test/expire']), 'sla_digest', { event: 'sla_digest', date: '2026-03-22' }, clock)
+    await exp.processQueue(clock)
+    const expBefore = await exp.queueStatus(50)
+    assert.equal(expBefore.counts.deadLetters, 1)
+    assert.equal(expBefore.metrics.expired, 0)
+    expNow = clock + 6_000
+    const expAfter = await exp.queueStatus(50)
+    assert.equal(expAfter.counts.deadLetters, 0, 'dead letters older than deadLetterMaxAgeMs expire automatically')
+    assert.equal(expAfter.metrics.expired, 1)
+    assert.ok(expAfter.history.some((entry) => entry.action === 'expired'))
+    const expAgain = await exp.queueStatus(50)
+    assert.equal(expAgain.metrics.expired, 1, 'expiry is counted once and persisted')
+
+    // Bulk requeue respects the active queue cap.
+    let capMode: 'fail' | 'ok' = 'fail'
+    const cap = new SlaDeliveryService(join(r531Dir, 'cap.json'), {
+      ssrf: {
+        resolveHost: publicHost,
+        transport: async () => ({
+          status: capMode === 'ok' ? 204 : 500,
+          statusText: capMode === 'ok' ? 'No Content' : 'Error',
+          headers: {},
+          body: Buffer.alloc(0),
+        }),
+      },
+      maxAttempts: 1, batchLimit: 1, maxJobs: 1,
+      now: () => clock,
+    })
+    await cap.enqueue('platform', routeOf(['https://hooks.example.test/cap-a']), 'sla_breached', { event: 'sla_breached', taskId: 'otk_cap531_a' }, clock)
+    await cap.processQueue(clock)
+    await cap.enqueue('platform', routeOf(['https://hooks.example.test/cap-b']), 'sla_breached', { event: 'sla_breached', taskId: 'otk_cap531_b' }, clock + 500)
+    await cap.processQueue(clock + 500)
+    const capDead = await cap.queueStatus(50)
+    assert.equal(capDead.counts.deadLetters, 2)
+    capMode = 'ok'
+    const capBulk = await cap.bulkRequeue({ confirm: true }, clock + 2000)
+    assert.equal(capBulk.ok, true)
+    if (capBulk.ok) {
+      assert.equal(capBulk.requested, 2)
+      assert.equal(capBulk.requeued, 1)
+      assert.equal(capBulk.skippedFull, 1)
+      assert.equal(capBulk.queue.counts.deadLetters, 1)
+    }
+
+    // osiris stalled metric and event filter.
+    const loopNow = Date.UTC(2026, 2, 22, 12, 0, 0)
+    const oldAccepted = {
+      id: 'otk_stall_1', recommendationId: 'osiris_error_pattern:osiris_query', kind: 'osiris_error_pattern',
+      subject: 'osiris_query', severity: 'medium', status: 'accepted',
+      createdAt: new Date(loopNow - 30 * 60_000).toISOString(), updatedAt: new Date(loopNow - 29 * 60_000).toISOString(),
+      resolvedAt: null, verifiedAt: null, verified: false, regressed: false, regressionCount: 0,
+      verifyMeasurementId: null, evidence: null,
+    }
+    const oldResolved = { ...oldAccepted, id: 'otk_stall_2', status: 'resolved', evidence: { description: 'done', recordedAt: new Date(loopNow - 10 * 60_000).toISOString() } }
+    const oldVerified = { ...oldAccepted, id: 'otk_stall_3', status: 'verified', verified: true, verifiedAt: new Date(loopNow - 5 * 60_000).toISOString(), verifyMeasurementId: 'm2' }
+    const stalledLoop = buildOsirisTaskLoop([oldAccepted, oldResolved, oldVerified] as never, { nowMs: loopNow, stallMs: 15 * 60_000 })
+    assert.equal(stalledLoop.totals.stalled, 2, 'accepted and resolved without verification are stalled; verified is not')
+    assert.equal(stalledLoop.totals.total, 3)
+    assert.equal(stalledLoop.tasks.find((row) => row.id === 'otk_stall_1')!.stalled, true)
+    assert.equal(stalledLoop.tasks.find((row) => row.id === 'otk_stall_1')!.ageMinutes, 30)
+    assert.equal(stalledLoop.tasks.find((row) => row.id === 'otk_stall_3')!.stalled, false)
+    const stalledData = { taskId: 'otk_stall_1', status: 'accepted', date: '2026-03-22', ageMinutes: 30, thresholdMinutes: 1440 }
+    const stalledDesc = describeEvent('observability.osiris.task.stalled', stalledData)
+    const stalledFilter = eventArgumentsFilter('observability.osiris.task.stalled', { taskId: 'otk_stall_1', status: 'accepted', date: '2026-03-22' })
+    assert.equal(stalledFilter({ id: 'e531-1', seq: 1, name: 'observability.osiris.task.stalled', ts: new Date(loopNow).toISOString(), ownerId: null, data: stalledData, description: stalledDesc }), true)
+    assert.equal(stalledFilter({ id: 'e531-2', seq: 2, name: 'observability.osiris.task.stalled', ts: new Date(loopNow).toISOString(), ownerId: null, data: { ...stalledData, taskId: 'otk_other' }, description: stalledDesc }), false)
+  } finally {
+    await rm(r531Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert)')

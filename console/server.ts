@@ -7424,6 +7424,7 @@ export async function createMcpAioApp(
   // R529: bounded daily digest history and effectiveness alert history.
   const digestHistoryFile = join(stores.config.home, 'sla-digest-history.json')
   const effectivenessAlertFile = join(stores.config.home, 'effectiveness-alerts.json')
+  const osirisStallAlertFile = join(stores.config.home, 'osiris-stall-alerts.json')
   const MAX_HISTORY_FILE_BYTES = 1_000_000
 
   async function readSlaDigestHistory(): Promise<Array<{ digest: ReturnType<typeof buildSlaDigest>; sentAt: string; deliveries: number }>> {
@@ -7649,6 +7650,75 @@ export async function createMcpAioApp(
     return { created, total: existing.length + created, recommendations: model.recommendations.length }
   }
 
+  // R531: alert when an accepted/resolved osiris_* task waits for verification
+  // longer than AGENT_ENV_OSIRIS_STALL_MS (default 24h). One event per task,
+  // status and UTC day is recorded with bounded history, so reminders do not
+  // flood the event store while the task stays stuck.
+  async function maybeEmitOsirisStalled(
+    loop: ReturnType<typeof buildOsirisTaskLoop>,
+    nowMs: number,
+    stallMs: number,
+  ): Promise<{ detected: number; emitted: number; thresholdMinutes: number; taskIds: string[] }> {
+    const stalled = loop.tasks.filter((row) => row.stalled)
+    const thresholdMinutes = Math.max(1, Math.round(stallMs / 60_000))
+    if (stalled.length === 0) return { detected: 0, emitted: 0, thresholdMinutes, taskIds: [] }
+    return withLock(join(stores.config.home, '.locks'), 'osiris-stall-alerts', async () => {
+      const date = new Date(nowMs).toISOString().slice(0, 10)
+      let keys: Record<string, string> = {}
+      let alerts: Array<Record<string, unknown>> = []
+      try {
+        const raw = await readTextFile(osirisStallAlertFile)
+        if (raw && raw.length <= MAX_HISTORY_FILE_BYTES) {
+          const parsed = JSON.parse(raw) as { keys?: unknown; alerts?: unknown }
+          if (parsed.keys && typeof parsed.keys === 'object' && !Array.isArray(parsed.keys)) {
+            for (const [key, value] of Object.entries(parsed.keys as Record<string, unknown>).slice(-500)) {
+              if (typeof value === 'string') keys[key] = value
+            }
+          }
+          if (Array.isArray(parsed.alerts)) {
+            alerts = parsed.alerts.filter((row) => Boolean(row) && typeof row === 'object').slice(-100) as Array<Record<string, unknown>>
+          }
+        }
+      } catch {
+        keys = {}
+        alerts = []
+      }
+      let emitted = 0
+      const taskIds: string[] = []
+      for (const row of stalled.slice(0, 20)) {
+        const key = `${row.id}:${row.status}:${date}`
+        if (keys[key]) continue
+        const recorded = await stores.events.record({
+          name: 'observability.osiris.task.stalled',
+          ownerId: null,
+          ts: new Date(nowMs).toISOString(),
+          data: {
+            date,
+            taskId: row.id,
+            recommendationId: row.recommendationId,
+            kind: row.kind,
+            subject: row.subject,
+            status: row.status,
+            ageMinutes: row.ageMinutes,
+            stalledForMinutes: row.ageMinutes,
+            thresholdMinutes,
+            link: row.link,
+          },
+        }).catch(() => null)
+        const eventId = recorded && typeof recorded === 'object' && typeof (recorded as { id?: unknown }).id === 'string'
+          ? (recorded as { id: string }).id
+          : null
+        keys[key] = new Date(nowMs).toISOString()
+        alerts.push({ at: new Date(nowMs).toISOString(), date, taskId: row.id, status: row.status, ageMinutes: row.ageMinutes, eventId })
+        emitted += 1
+        taskIds.push(row.id)
+      }
+      const trimmedKeys = Object.fromEntries(Object.entries(keys).slice(-500))
+      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 1, keys: trimmedKeys, alerts: alerts.slice(-100) })}\n`, { mode: 0o600 })
+      return { detected: stalled.length, emitted, thresholdMinutes, taskIds }
+    })
+  }
+
   async function evaluateTaskSlaWatchUnlocked(nowMs = Date.now()): Promise<Record<string, unknown>> {
     const changes = await stores.observabilityTasks.evaluateSla(nowMs, 60, {
       routes: stores.config.slaRoutes,
@@ -7781,6 +7851,8 @@ export async function createMcpAioApp(
     const digest = await maybeEmitSlaDigest(nowMs)
     const effectiveness = await maybeEmitEffectivenessAlert(nowMs)
     const osirisTasks = await syncOsirisTasks(nowMs)
+    const osirisLoop = buildOsirisTaskLoop(await stores.observabilityTasks.list(), { nowMs, stallMs: stores.config.osirisStallMs })
+    const osirisStalled = await maybeEmitOsirisStalled(osirisLoop, nowMs, stores.config.osirisStallMs)
     const processed = await slaDelivery.processQueue(nowMs, { limit: 10 })
     const processedDelivered = processed.filter((record) => record.outcome === 'delivered').length
     const queue = await slaDelivery.queueStatus(20)
@@ -7795,10 +7867,14 @@ export async function createMcpAioApp(
       queue: {
         counts: queue.counts,
         limits: queue.limits,
+        metrics: queue.metrics,
+        deadLetterAging: queue.deadLetterAging,
+        history: queue.history.slice(0, 10),
         oldestQueuedAt: queue.queued[0]?.createdAt ?? null,
         deadLetters: queue.deadLetters.slice(0, 10),
       },
       osirisTasks,
+      osirisStalled,
       digestEmitted: digest.emitted,
       digest: digest.digest,
       effectivenessAlert: {
@@ -8734,10 +8810,49 @@ export async function createMcpAioApp(
         generatedAt: status.generatedAt,
         counts: status.counts,
         limits: status.limits,
+        metrics: status.metrics,
+        deadLetterAging: status.deadLetterAging,
+        history: status.history,
         paging: { limit, queued: status.queued.length, deadLetters: status.deadLetters.length },
         queued: status.queued.slice(0, limit),
         deadLetters: status.deadLetters.slice(0, limit),
       })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R531: bulk requeue of dead letters needs one explicit confirmation flag.
+  app.post('/api/observability/sla/queue/requeue', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {}
+      if (body.confirm !== true) {
+        sendRedactedJson(res, 400, { ok: false, code: 'CONFIRMATION_REQUIRED', error: 'CONFIRMATION_REQUIRED' })
+        return
+      }
+      let ids: string[] | undefined
+      if (body.ids !== undefined) {
+        if (!Array.isArray(body.ids) || body.ids.length === 0 || body.ids.length > 50 ||
+          body.ids.some((id) => typeof id !== 'string' || !/^[A-Za-z0-9_-]{6,120}$/.test(id.trim()))) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_REQUEUE_IDS', error: 'INVALID_REQUEUE_IDS' })
+          return
+        }
+        ids = body.ids.map((id) => (id as string).trim())
+      }
+      let limit: number | undefined
+      if (body.limit !== undefined) {
+        if (typeof body.limit !== 'number' || !Number.isInteger(body.limit) || body.limit < 1 || body.limit > 200) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_REQUEUE_LIMIT', error: 'INVALID_REQUEUE_LIMIT' })
+          return
+        }
+        limit = body.limit
+      }
+      const result = await slaDelivery.bulkRequeue({ confirm: true, ids, limit })
+      if (!result.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, result)
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -8909,7 +9024,7 @@ export async function createMcpAioApp(
         windowMinutes,
         costPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
-      const loop = buildOsirisTaskLoop(await stores.observabilityTasks.list(access), { nowMs })
+      const loop = buildOsirisTaskLoop(await stores.observabilityTasks.list(access), { nowMs, stallMs: stores.config.osirisStallMs })
       sendRedactedJson(res, 200, { ok: true, ...model, loop })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -20977,7 +21092,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...plan })
   })
 
-  registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })
+  registerConsolidatedRoutes(app, { stores, requireScope, requireOperatorRole, sendRedactedJson })
 
   app.all('/mcp/*', (_req, res) => {
     res.setHeader('Link', AGENT_FEEDBACK_LINK)

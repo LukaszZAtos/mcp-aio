@@ -677,7 +677,7 @@ No browser or long-running server is left behind by the test.
 
 ### R529 effectiveness decline event
 
-The event type count is 20. `observability.effectiveness.decline` fires at
+The event type count is 20 in R529. `observability.effectiveness.decline` fires at
 most once per UTC day when the 30-day recommendation effectiveness alert is
 active (`sustained_decline`: last 7 days vs previous 7 days, at least 5
 recommendations each, at least a 15 point drop and at least 3 consecutive
@@ -689,3 +689,15 @@ Payload: `date`, `reason` (`sustained_decline`), `recentEffectiveRatePct`,
 `recentRecommendations`, `previousRecommendations`, `detail`. Filters: `date`
 and `reason`. `GET /api/observability/effectiveness/alerts` returns the bounded
 history (up to 50 entries, operator only).
+
+### R531 osiris task stalled event
+
+The event type count is 21. `observability.osiris.task.stalled` fires when an
+accepted or resolved `osiris_*` task has no verification for longer than
+`AGENT_ENV_OSIRIS_STALL_MS` (default 24 h, clamp 1 s–30 days). At most one event
+per task, status and UTC day is recorded; bounded history is stored in
+`$AGENT_ENV_HOME/osiris-stall-alerts.json`. Payload: `date`, `taskId`,
+`recommendationId`, `kind`, `subject`, `status`, `ageMinutes`,
+`stalledForMinutes`, `thresholdMinutes`, `link`. Filters: `taskId`, `status`,
+`date`. The SLA watch returns `osirisStalled` (`detected`, `emitted`,
+`thresholdMinutes`, `taskIds`).

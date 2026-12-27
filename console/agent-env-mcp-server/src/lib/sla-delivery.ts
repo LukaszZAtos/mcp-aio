@@ -40,6 +40,8 @@ export const SLA_DELIVERY_MAX_ATTEMPTS = 5
 export const SLA_RETRY_BASE_MS = 60_000
 export const SLA_RETRY_MAX_MS = 60 * 60_000
 export const SLA_QUEUE_BATCH_LIMIT = 10
+export const SLA_DEAD_LETTER_MAX_AGE_MS = 7 * 24 * 60 * 60_000
+export const SLA_QUEUE_HISTORY_MAX = 100
 
 export type SlaDeliveryEvent = 'sla_breached' | 'escalated_level2' | 'sla_digest'
 
@@ -108,9 +110,51 @@ export interface SlaQueuedJobView {
   lastError: string | null
   taskId: string | null
   date: string | null
+  deadLetteredAt: string | null
+  ageMs: number | null
+  expiresAt: string | null
 }
 
-interface SlaStoredJob extends SlaQueuedJobView {
+export interface SlaQueueMetrics {
+  enqueued: number
+  attempts: number
+  retries: number
+  delivered: number
+  deadLettered: number
+  manualRetries: number
+  bulkRequeues: number
+  requeuedJobs: number
+  expired: number
+  queueFull: number
+}
+
+export type SlaQueueHistoryAction =
+  | 'enqueued'
+  | 'retry_scheduled'
+  | 'delivered'
+  | 'dead_letter'
+  | 'manual_retry'
+  | 'requeued'
+  | 'expired'
+  | 'queue_full'
+
+export interface SlaQueueHistoryEntry {
+  at: string
+  jobId: string | null
+  action: SlaQueueHistoryAction
+  event: SlaDeliveryEvent | null
+  routeKey: string | null
+  attempts: number | null
+  detail: string | null
+}
+
+export interface SlaDeadLetterAgingRow {
+  id: string
+  ageMs: number
+  expiresAt: string
+}
+
+interface SlaStoredJob extends Omit<SlaQueuedJobView, 'ageMs' | 'expiresAt' | 'deadLetteredAt'> {
   url: string
   body: string
   deadLetteredAt?: string
@@ -126,7 +170,15 @@ export interface SlaQueueStatus {
     batchLimit: number
     retryBaseMs: number
     retryMaxMs: number
+    deadLetterMaxAgeMs: number
   }
+  metrics: SlaQueueMetrics
+  deadLetterAging: {
+    oldestAgeMs: number | null
+    maxAgeMs: number
+    entries: SlaDeadLetterAgingRow[]
+  }
+  history: SlaQueueHistoryEntry[]
   queued: SlaQueuedJobView[]
   deadLetters: SlaQueuedJobView[]
 }
@@ -137,6 +189,8 @@ interface SlaDeliveryState {
   dedupe: Record<string, string>
   queue: SlaStoredJob[]
   deadLetters: SlaStoredJob[]
+  metrics: SlaQueueMetrics
+  history: SlaQueueHistoryEntry[]
 }
 
 export interface SlaDeliveryServiceOptions {
@@ -150,6 +204,7 @@ export interface SlaDeliveryServiceOptions {
   batchLimit?: number
   retryBaseMs?: number
   retryMaxMs?: number
+  deadLetterMaxAgeMs?: number
 }
 
 function cleanValue(value: unknown): string {
@@ -223,7 +278,49 @@ export function slaRetryDelayMs(attempt: number, baseMs = SLA_RETRY_BASE_MS, max
   return Math.min(Math.max(1_000, maxMs), Math.max(1_000, baseMs) * 2 ** (safeAttempt - 1))
 }
 
-function toView(job: SlaStoredJob): SlaQueuedJobView {
+function emptyMetrics(): SlaQueueMetrics {
+  return {
+    enqueued: 0, attempts: 0, retries: 0, delivered: 0, deadLettered: 0,
+    manualRetries: 0, bulkRequeues: 0, requeuedJobs: 0, expired: 0, queueFull: 0,
+  }
+}
+
+function safeCount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0
+}
+
+function parseMetrics(raw: unknown): SlaQueueMetrics {
+  const input = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+  const base = emptyMetrics()
+  for (const key of Object.keys(base) as Array<keyof SlaQueueMetrics>) base[key] = safeCount(input[key])
+  return base
+}
+
+const HISTORY_ACTIONS: readonly SlaQueueHistoryAction[] = [
+  'enqueued', 'retry_scheduled', 'delivered', 'dead_letter', 'manual_retry', 'requeued', 'expired', 'queue_full',
+]
+
+function parseHistory(raw: unknown): SlaQueueHistoryEntry[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter((entry): entry is SlaQueueHistoryEntry => {
+    if (!entry || typeof entry !== 'object') return false
+    const row = entry as Partial<SlaQueueHistoryEntry>
+    return typeof row.at === 'string' && typeof row.action === 'string' &&
+      HISTORY_ACTIONS.includes(row.action as SlaQueueHistoryAction)
+  }).slice(-SLA_QUEUE_HISTORY_MAX)
+}
+
+function toView(job: SlaStoredJob, nowMs?: number, deadLetterMaxAgeMs = SLA_DEAD_LETTER_MAX_AGE_MS): SlaQueuedJobView {
+  const deadLetteredAt = job.deadLetteredAt ?? null
+  let ageMs: number | null = null
+  let expiresAt: string | null = null
+  if (job.status === 'dead_letter' && deadLetteredAt && nowMs !== undefined) {
+    const deadAt = Date.parse(deadLetteredAt)
+    if (Number.isFinite(deadAt)) {
+      ageMs = Math.max(0, nowMs - deadAt)
+      expiresAt = new Date(deadAt + deadLetterMaxAgeMs).toISOString()
+    }
+  }
   return {
     id: job.id,
     createdAt: job.createdAt,
@@ -242,6 +339,9 @@ function toView(job: SlaStoredJob): SlaQueuedJobView {
     lastError: job.lastError,
     taskId: job.taskId,
     date: job.date,
+    deadLetteredAt,
+    ageMs,
+    expiresAt,
   }
 }
 
@@ -295,6 +395,7 @@ export class SlaDeliveryService {
   private readonly batchLimit: number
   private readonly retryBaseMs: number
   private readonly retryMaxMs: number
+  private readonly deadLetterMaxAgeMs: number
 
   constructor(readonly filePath: string, options: SlaDeliveryServiceOptions = {}) {
     this.timeoutMs = Math.max(250, Math.min(30_000, options.timeoutMs ?? SLA_DELIVERY_TIMEOUT_MS))
@@ -306,6 +407,7 @@ export class SlaDeliveryService {
     this.batchLimit = Math.max(1, Math.min(100, Math.trunc(options.batchLimit ?? SLA_QUEUE_BATCH_LIMIT)))
     this.retryBaseMs = Math.max(1_000, Math.min(24 * 60 * 60_000, Math.trunc(options.retryBaseMs ?? SLA_RETRY_BASE_MS)))
     this.retryMaxMs = Math.max(this.retryBaseMs, Math.min(24 * 60 * 60_000, Math.trunc(options.retryMaxMs ?? SLA_RETRY_MAX_MS)))
+    this.deadLetterMaxAgeMs = Math.max(1_000, Math.min(365 * 24 * 60 * 60_000, Math.trunc(options.deadLetterMaxAgeMs ?? SLA_DEAD_LETTER_MAX_AGE_MS)))
   }
 
   private get lockDir(): string {
@@ -313,7 +415,7 @@ export class SlaDeliveryService {
   }
 
   private emptyState(): SlaDeliveryState {
-    return { version: 1, deliveries: [], dedupe: {}, queue: [], deadLetters: [] }
+    return { version: 1, deliveries: [], dedupe: {}, queue: [], deadLetters: [], metrics: emptyMetrics(), history: [] }
   }
 
   private async loadState(): Promise<SlaDeliveryState> {
@@ -324,7 +426,7 @@ export class SlaDeliveryService {
       return this.emptyState()
     }
     try {
-      const parsed = JSON.parse(raw) as { deliveries?: unknown; dedupe?: unknown; queue?: unknown; deadLetters?: unknown }
+      const parsed = JSON.parse(raw) as { deliveries?: unknown; dedupe?: unknown; queue?: unknown; deadLetters?: unknown; metrics?: unknown; history?: unknown }
       const deliveries = Array.isArray(parsed.deliveries)
         ? parsed.deliveries.filter((row): row is SlaDeliveryRecord =>
           Boolean(row) && typeof row === 'object' && typeof (row as SlaDeliveryRecord).at === 'string',
@@ -342,13 +444,18 @@ export class SlaDeliveryService {
       const deadLetters = Array.isArray(parsed.deadLetters)
         ? parsed.deadLetters.map(parseJob).filter((job): job is SlaStoredJob => job !== null).slice(-this.maxDeadLetters)
         : []
-      return { version: 1, deliveries, dedupe, queue, deadLetters }
+      return { version: 1, deliveries, dedupe, queue, deadLetters, metrics: parseMetrics(parsed.metrics), history: parseHistory(parsed.history) }
     } catch {
       return this.emptyState()
     }
   }
 
-  private prune(state: SlaDeliveryState, nowMs: number): void {
+  private recordHistory(state: SlaDeliveryState, entry: Omit<SlaQueueHistoryEntry, 'at'> & { at?: string }): void {
+    state.history.push({ at: entry.at ?? new Date(this.now()).toISOString(), ...entry })
+    if (state.history.length > SLA_QUEUE_HISTORY_MAX) state.history = state.history.slice(-SLA_QUEUE_HISTORY_MAX)
+  }
+
+  private prune(state: SlaDeliveryState, nowMs: number): { expired: number } {
     state.deliveries = state.deliveries.slice(-SLA_DELIVERY_MAX_RECORDS)
     state.queue = state.queue.slice(-this.maxJobs)
     state.deadLetters = state.deadLetters.slice(-this.maxDeadLetters)
@@ -356,6 +463,29 @@ export class SlaDeliveryService {
       const seen = Date.parse(at)
       if (!Number.isFinite(seen) || nowMs - seen > SLA_DELIVERY_DEDUPE_TTL_MS) delete state.dedupe[key]
     }
+    let expired = 0
+    const kept: SlaStoredJob[] = []
+    for (const job of state.deadLetters) {
+      const deadAt = Date.parse(job.deadLetteredAt ?? job.createdAt)
+      if (!Number.isFinite(deadAt) || nowMs - deadAt > this.deadLetterMaxAgeMs) {
+        expired += 1
+        state.metrics.expired += 1
+        this.recordHistory(state, {
+          at: new Date(nowMs).toISOString(),
+          jobId: job.id,
+          action: 'expired',
+          event: job.event,
+          routeKey: job.routeKey,
+          attempts: job.attempts,
+          detail: redactText(`dead letter older than ${Math.round(this.deadLetterMaxAgeMs / 60_000)} min`).slice(0, 180),
+        })
+      } else {
+        kept.push(job)
+      }
+    }
+    state.deadLetters = kept
+    if (state.history.length > SLA_QUEUE_HISTORY_MAX) state.history = state.history.slice(-SLA_QUEUE_HISTORY_MAX)
+    return { expired }
   }
 
   async history(): Promise<SlaDeliveryRecord[]> {
@@ -365,14 +495,27 @@ export class SlaDeliveryService {
   }
 
   async queueStatus(limit = 50): Promise<SlaQueueStatus> {
-    const nowMs = this.now()
-    const state = await this.loadState()
-    this.prune(state, nowMs)
+    await ensureDir(dirname(this.filePath))
+    return withLock(this.lockDir, 'sla-delivery', async () => {
+      const nowMs = this.now()
+      const state = await this.loadState()
+      const { expired } = this.prune(state, nowMs)
+      if (expired > 0) await writeFileAtomic(this.filePath, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+      return this.buildQueueStatus(state, nowMs, limit)
+    })
+  }
+
+  private buildQueueStatus(state: SlaDeliveryState, nowMs: number, limit = 50): SlaQueueStatus {
     const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)))
     const queued = [...state.queue]
       .filter((job) => job.status === 'queued')
       .sort((a, b) => Date.parse(a.nextAttemptAt) - Date.parse(b.nextAttemptAt) || a.id.localeCompare(b.id))
     const deadLetters = [...state.deadLetters].reverse()
+    const deadViews = deadLetters.slice(0, safeLimit).map((job) => toView(job, nowMs, this.deadLetterMaxAgeMs))
+    const aging = deadViews
+      .filter((view) => view.ageMs !== null && view.expiresAt !== null)
+      .map((view) => ({ id: view.id, ageMs: view.ageMs!, expiresAt: view.expiresAt! }))
+      .sort((a, b) => b.ageMs - a.ageMs)
     return {
       generatedAt: new Date(nowMs).toISOString(),
       counts: {
@@ -387,9 +530,17 @@ export class SlaDeliveryService {
         batchLimit: this.batchLimit,
         retryBaseMs: this.retryBaseMs,
         retryMaxMs: this.retryMaxMs,
+        deadLetterMaxAgeMs: this.deadLetterMaxAgeMs,
       },
-      queued: queued.slice(0, safeLimit).map(toView),
-      deadLetters: deadLetters.slice(0, safeLimit).map(toView),
+      metrics: { ...state.metrics },
+      deadLetterAging: {
+        oldestAgeMs: aging.length > 0 ? aging[0]!.ageMs : null,
+        maxAgeMs: this.deadLetterMaxAgeMs,
+        entries: aging.slice(0, 20),
+      },
+      history: state.history.slice(-20).reverse(),
+      queued: queued.slice(0, safeLimit).map((job) => toView(job, nowMs, this.deadLetterMaxAgeMs)),
+      deadLetters: deadViews,
     }
   }
 
@@ -432,6 +583,11 @@ export class SlaDeliveryService {
           continue
         }
         if (state.queue.filter((job) => job.status === 'queued').length >= this.maxJobs) {
+          state.metrics.queueFull += 1
+          this.recordHistory(state, {
+            at: nowIso, jobId: null, action: 'queue_full', event, routeKey, attempts: null,
+            detail: redactText(`queue full (${this.maxJobs} jobs)`).slice(0, 180),
+          })
           records.push({
             at: nowIso, event, routeKey, type: channel.type, urlHash: hash, dedupeKey,
             outcome: 'queue_full', httpStatus: null, error: redactText(`queue full (${this.maxJobs} jobs)`).slice(0, 240),
@@ -463,6 +619,10 @@ export class SlaDeliveryService {
         }
         state.dedupe[dedupeKey] = nowIso
         state.queue.push(job)
+        state.metrics.enqueued += 1
+        this.recordHistory(state, {
+          at: nowIso, jobId: job.id, action: 'enqueued', event, routeKey, attempts: 0, detail: channel.type,
+        })
         enqueued.push(toView(job))
       }
       state.deliveries.push(...records)
@@ -476,6 +636,8 @@ export class SlaDeliveryService {
     const nowIso = new Date(nowMs).toISOString()
     job.attempts += 1
     job.lastAttemptAt = nowIso
+    state.metrics.attempts += 1
+    if (job.attempts > 1) state.metrics.retries += 1
     let record: SlaDeliveryRecord
     try {
       const result = await fetchGuarded(job.url, {
@@ -515,9 +677,18 @@ export class SlaDeliveryService {
     if (record.outcome === 'delivered') {
       job.status = 'delivered'
       state.queue = state.queue.filter((entry) => entry.id !== job.id)
+      state.metrics.delivered += 1
+      this.recordHistory(state, {
+        at: nowIso, jobId: job.id, action: 'delivered', event: job.event, routeKey: job.routeKey,
+        attempts: job.attempts, detail: job.type,
+      })
     } else if (retryable && job.attempts < job.maxAttempts) {
       job.status = 'queued'
       job.nextAttemptAt = new Date(nowMs + slaRetryDelayMs(job.attempts, this.retryBaseMs, this.retryMaxMs)).toISOString()
+      this.recordHistory(state, {
+        at: nowIso, jobId: job.id, action: 'retry_scheduled', event: job.event, routeKey: job.routeKey,
+        attempts: job.attempts, detail: record.outcome,
+      })
     } else {
       job.status = 'dead_letter'
       job.deadLetteredAt = nowIso
@@ -525,6 +696,11 @@ export class SlaDeliveryService {
       state.deadLetters = state.deadLetters.filter((entry) => entry.id !== job.id)
       state.deadLetters.push(job)
       state.deadLetters = state.deadLetters.slice(-this.maxDeadLetters)
+      state.metrics.deadLettered += 1
+      this.recordHistory(state, {
+        at: nowIso, jobId: job.id, action: 'dead_letter', event: job.event, routeKey: job.routeKey,
+        attempts: job.attempts, detail: record.outcome,
+      })
     }
     state.deliveries.push(record)
     return record
@@ -585,35 +761,72 @@ export class SlaDeliveryService {
       job.nextAttemptAt = new Date(nowMs).toISOString()
       delete job.deadLetteredAt
       if (!queued) state.queue.push(job)
+      state.metrics.manualRetries += 1
+      this.recordHistory(state, {
+        at: new Date(nowMs).toISOString(), jobId: job.id, action: 'manual_retry', event: job.event,
+        routeKey: job.routeKey, attempts: job.attempts, detail: dead ? 'dead_letter' : 'queued',
+      })
       const record = await this.attemptLocked(state, job, nowMs)
       this.prune(state, nowMs)
       await writeFileAtomic(this.filePath, `${JSON.stringify(state)}\n`, { mode: 0o600 })
-      return { ok: true, record, job: toView(job), queue: await this.queueStatusUnlocked(state, nowMs) }
+      return { ok: true, record, job: toView(job, nowMs, this.deadLetterMaxAgeMs), queue: this.buildQueueStatus(state, nowMs) }
     })
   }
 
-  private queueStatusUnlocked(state: SlaDeliveryState, nowMs: number): SlaQueueStatus {
-    const queued = [...state.queue]
-      .filter((job) => job.status === 'queued')
-      .sort((a, b) => Date.parse(a.nextAttemptAt) - Date.parse(b.nextAttemptAt) || a.id.localeCompare(b.id))
-    return {
-      generatedAt: new Date(nowMs).toISOString(),
-      counts: {
-        queued: queued.length,
-        deadLetters: state.deadLetters.length,
-        due: queued.filter((job) => Date.parse(job.nextAttemptAt) <= nowMs).length,
-      },
-      limits: {
-        maxJobs: this.maxJobs,
-        maxDeadLetters: this.maxDeadLetters,
-        maxAttempts: this.maxAttempts,
-        batchLimit: this.batchLimit,
-        retryBaseMs: this.retryBaseMs,
-        retryMaxMs: this.retryMaxMs,
-      },
-      queued: queued.slice(0, 50).map(toView),
-      deadLetters: [...state.deadLetters].reverse().slice(0, 50).map(toView),
-    }
+  /**
+   * Bulk requeue dead letters after one explicit confirmation. With no ids all
+   * dead letters are selected. Jobs move back to the queue (respecting the
+   * active queue cap) and up to batchLimit of them are attempted immediately;
+   * remaining jobs wait for the next watch or processQueue().
+   */
+  async bulkRequeue(
+    options: { confirm?: boolean; ids?: readonly string[]; limit?: number } = {},
+    nowMs: number = this.now(),
+  ): Promise<{ ok: true; requested: number; requeued: number; skippedFull: number; records: SlaDeliveryRecord[]; queue: SlaQueueStatus } | { ok: false; code: 'CONFIRMATION_REQUIRED' }> {
+    if (options.confirm !== true) return { ok: false, code: 'CONFIRMATION_REQUIRED' }
+    await ensureDir(dirname(this.filePath))
+    return withLock(this.lockDir, 'sla-delivery', async () => {
+      const state = await this.loadState()
+      this.prune(state, nowMs)
+      const idSet = options.ids && options.ids.length > 0 ? new Set(options.ids) : null
+      const candidates = state.deadLetters.filter((job) => !idSet || idSet.has(job.id))
+      const requested = candidates.length
+      const batchCap = options.limit !== undefined ? Math.max(1, Math.min(this.maxJobs, Math.trunc(options.limit))) : this.maxJobs
+      let requeued = 0
+      let skippedFull = 0
+      const moved: SlaStoredJob[] = []
+      for (const job of candidates) {
+        const active = state.queue.filter((entry) => entry.status === 'queued').length
+        if (active >= this.maxJobs || requeued >= batchCap) {
+          skippedFull += 1
+          continue
+        }
+        state.deadLetters = state.deadLetters.filter((entry) => entry.id !== job.id)
+        job.status = 'queued'
+        job.attempts = 0
+        job.maxAttempts = this.maxAttempts
+        job.nextAttemptAt = new Date(nowMs).toISOString()
+        delete job.deadLetteredAt
+        state.queue.push(job)
+        requeued += 1
+        moved.push(job)
+        this.recordHistory(state, {
+          at: new Date(nowMs).toISOString(), jobId: job.id, action: 'requeued', event: job.event,
+          routeKey: job.routeKey, attempts: 0, detail: null,
+        })
+      }
+      if (requeued > 0) {
+        state.metrics.bulkRequeues += 1
+        state.metrics.requeuedJobs += requeued
+      }
+      const records: SlaDeliveryRecord[] = []
+      for (const job of moved.slice(0, this.batchLimit)) {
+        records.push(await this.attemptLocked(state, job, nowMs))
+      }
+      this.prune(state, nowMs)
+      await writeFileAtomic(this.filePath, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+      return { ok: true, requested, requeued, skippedFull, records, queue: this.buildQueueStatus(state, nowMs) }
+    })
   }
 
   /**

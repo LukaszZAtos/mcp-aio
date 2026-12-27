@@ -591,3 +591,18 @@ Existing suites only:
 - Tests: `trace-anomaly.test.ts` checks loop totals/rates/regression exclusion;
   `console-views.test.ts` checks automatic creation, idempotence, resolve with
   evidence and loop visibility for operator vs agent tokens.
+
+## R531 osiris stalled task alert
+
+- An accepted or resolved `osiris_*` task without verification older than
+  `AGENT_ENV_OSIRIS_STALL_MS` (default 24 h, clamp 1 s–30 d) is marked
+  `stalled`. `buildOsirisTaskLoop` adds `totals.stalled`, `ageMinutes` and
+  `stalled` to each row; `GET /api/observability/osiris` exposes it in `loop`.
+- The SLA watch emits `observability.osiris.task.stalled` once per task,
+  status and UTC day, keeps bounded history in `osiris-stall-alerts.json`
+  and returns `osirisStalled` (`detected`, `emitted`, `thresholdMinutes`,
+  `taskIds`) from `POST /api/observability/sla/evaluate`. Call health shows
+  the count and stalled rows in the osiris loop panel.
+- Tests: `trace-anomaly.test.ts` R531 (stalled totals/row/age, event filter and
+  description); `console-views.test.ts` R531 (stalled event emitted with
+  `AGENT_ENV_OSIRIS_STALL_MS=1000`, dedupe on a second watch, loop metric).

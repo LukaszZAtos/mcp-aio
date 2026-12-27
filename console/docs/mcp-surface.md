@@ -92,11 +92,12 @@ listed values only and answer `400` with an `INVALID_*` code.
 | `GET /api/observability/sla/digests/:date` | `traces:read` + operator role | R529 stored digest; date and format validated |
 | `GET /api/observability/effectiveness/alerts` | `traces:read` + operator role | R529 alert history |
 | `GET /api/observability/osiris` | `traces:read` | R529 owner-scoped osiris loop; `windowMinutes` digits-only |
-| `GET /api/observability/sla/queue` | `traces:read` + operator role | R530 queue preview (no URLs/bodies); strict `limit` |
+| `GET /api/observability/sla/queue` | `traces:read` + operator role | R530/R531 queue preview with metrics, aging and history (no URLs/bodies); strict `limit` |
 | `POST /api/observability/sla/queue/:id/retry` | `traces:read` + operator role | R530 manual retry of a queued or dead-letter job; 404/409/400 |
+| `POST /api/observability/sla/queue/requeue` | `traces:read` + operator role | R531 bulk requeue of dead letters; `confirm: true` required, optional `ids`/`limit`; 400 `CONFIRMATION_REQUIRED`/`INVALID_REQUEUE_IDS`/`INVALID_REQUEUE_LIMIT` |
 | `POST /api/observability/sla/evaluate` | `traces:read` + operator role | R530 watch enqueues deliveries, processes a bounded batch, syncs osiris tasks; 409 `SLA_WATCH_BUSY` when already running |
 | `GET /api/observability/tasks` | `traces:read` | R530 strict digits-only `limit`/`offset` (400 `TASK_PAGING_INVALID`); paging metadata and row numbering in Call health |
-| `GET /api/observability/osiris` | `traces:read` | R529/R530 owner-scoped osiris loop plus `loop` task effectiveness metric |
+| `GET /api/observability/osiris` | `traces:read` | R529/R530/R531 owner-scoped osiris loop plus `loop` task effectiveness and stalled metric |
 
 ## Limits
 
@@ -106,17 +107,20 @@ listed values only and answer `400` with an `INVALID_*` code.
 - Request bodies use the global console JSON limit; no route accepts an
   unbounded body.
 - This table does not list every mutating route; the complete policy is
-  `console/agent-env-mcp-server/src/lib/route-authz-policy.ts`. All 361
-  mutating routes are checked: 287 gated routes carry `requireOperatorRole`
-  and 74 explicit exemptions are classified as `public_auth`, `self_service`
-  or `read_only` (each with a reason). Static test
-  `console/tests/route-authz-audit.test.ts` fails when a new POST/PATCH/PUT/DELETE
-  route lacks the role and lacks an exemption; the dynamic test in
+  `console/agent-env-mcp-server/src/lib/route-authz-policy.ts`. All 379
+  mutating routes across 2 route files are checked: 305 gated routes carry
+  `requireOperatorRole` and 74 explicit exemptions are classified as
+  `public_auth`, `self_service` or `read_only` (each with a reason). Static
+  test `console/tests/route-authz-audit.test.ts` walks every route source file,
+  fails when a new POST/PATCH/PUT/DELETE route lacks the role and exemption,
+  and requires every exemption to have its own named contract in
+  `console/tests/route-authz-exemption-contract.ts`; the dynamic test in
   `console/tests/console-views.test.ts` sends an agent token with the admin
-  scope to every gated route and expects 403.
+  scope to every gated route (expects 403) and probes every exemption (expects
+  not 403).
 - SLA queue limits: 200 active jobs, 50 dead letters, 5 attempts, exponential
   backoff from 1 min to 16 min, batch of 10 jobs per watch; a full queue records
-  `queue_full` without sending. A running SLA watch rejects an overlapping
+  `queue_full` without sending; dead letters expire after 7 days (R531). A running SLA watch rejects an overlapping
   manual or timer run with `SLA_WATCH_BUSY` (409).
 - Call health task paging sends `limit=10&offset` and renders row numbers plus
   `toolObs.paging` previous/next controls. Tool description side effects and

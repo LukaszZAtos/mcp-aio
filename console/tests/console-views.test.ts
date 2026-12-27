@@ -22,6 +22,8 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { concreteAuditPath, scanMutatingRoutes } from '../agent-env-mcp-server/src/lib/route-authz-scan.js'
+import { ROUTE_AUTHZ_EXEMPTIONS } from '../agent-env-mcp-server/src/lib/route-authz-policy.js'
+import { ROUTE_AUTHZ_EXEMPTION_TESTS } from './route-authz-exemption-contract.js'
 
 function relativeLuminance(hex: string): number {
   const value = hex.replace('#', '')
@@ -434,6 +436,8 @@ async function main(): Promise<void> {
         }),
         AGENT_ENV_SLA_SECOND_LEVEL_MINUTES: '30',
         AGENT_ENV_SLA_DIGEST_HOUR_UTC: '0',
+        AGENT_ENV_OSIRIS_STALL_MS: '1000',
+        AGENT_ENV_EVENTS_ENABLED: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -1908,6 +1912,59 @@ async function main(): Promise<void> {
     assert.equal(r530RetryMissing.status, 404)
     assert.equal(r530RetryMissing.json!.code, 'DELIVERY_JOB_NOT_FOUND')
 
+    // R531: queue metrics/history, dead-letter aging and confirmed bulk requeue.
+    const r531Queue = await apiCall('/api/observability/sla/queue?limit=20')
+    assert.equal(r531Queue.status, 200, r531Queue.text)
+    const r531Metrics = r531Queue.json!.metrics as AnyRecord
+    for (const key of ['enqueued', 'attempts', 'retries', 'delivered', 'deadLettered', 'manualRetries', 'bulkRequeues', 'requeuedJobs', 'expired', 'queueFull']) {
+      assert.equal(typeof r531Metrics[key], 'number', `queue metric ${key} must be a number`)
+    }
+    const r531Aging = r531Queue.json!.deadLetterAging as AnyRecord
+    assert.equal(Number(r531Aging.maxAgeMs), 7 * 24 * 60 * 60 * 1000)
+    assert.equal(Array.isArray(r531Aging.entries), true)
+    assert.equal(Array.isArray(r531Queue.json!.history), true)
+    const r531RequeueAgent = await apiCall('/api/observability/sla/queue/requeue', { method: 'POST', token: obsWriteAgentToken.token, body: { confirm: true } })
+    assert.equal(r531RequeueAgent.status, 403, 'bulk requeue is operator-only')
+    const r531RequeueNoConfirm = await apiCall('/api/observability/sla/queue/requeue', { method: 'POST', token, body: {} })
+    assert.equal(r531RequeueNoConfirm.status, 400)
+    assert.equal(r531RequeueNoConfirm.json!.code, 'CONFIRMATION_REQUIRED')
+    const r531RequeueBadIds = await apiCall('/api/observability/sla/queue/requeue', { method: 'POST', token, body: { confirm: true, ids: ['bad id'] } })
+    assert.equal(r531RequeueBadIds.status, 400)
+    assert.equal(r531RequeueBadIds.json!.code, 'INVALID_REQUEUE_IDS')
+    const r531RequeueBadLimit = await apiCall('/api/observability/sla/queue/requeue', { method: 'POST', token, body: { confirm: true, limit: 0 } })
+    assert.equal(r531RequeueBadLimit.status, 400)
+    assert.equal(r531RequeueBadLimit.json!.code, 'INVALID_REQUEUE_LIMIT')
+    const r531RequeueOk = await apiCall('/api/observability/sla/queue/requeue', { method: 'POST', token, body: { confirm: true } })
+    assert.equal(r531RequeueOk.status, 200, r531RequeueOk.text)
+    assert.equal(typeof r531RequeueOk.json!.requested, 'number')
+    assert.equal(typeof r531RequeueOk.json!.requeued, 'number')
+    assert.equal(typeof r531RequeueOk.json!.skippedFull, 'number')
+    assert.equal(typeof (r531RequeueOk.json!.queue as AnyRecord).counts, 'object')
+
+    // R531: accepted osiris_* tasks without verification past the stall threshold
+    // emit observability.osiris.task.stalled and appear in the loop metric.
+    await rm(join(consoleHome, 'osiris-stall-alerts.json'), { force: true })
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    const r531Watch = await apiCall('/api/observability/sla/evaluate', { method: 'POST', token, body: {} })
+    assert.equal(r531Watch.status, 200, r531Watch.text)
+    const r531Stalled = r531Watch.json!.osirisStalled as AnyRecord
+    assert.ok(Number(r531Stalled.detected) >= 1, 'stalled osiris tasks are detected by the watch')
+    assert.ok(Number(r531Stalled.emitted) >= 1, 'stalled alert is emitted once for a new task/status/day')
+    assert.equal(Number(r531Stalled.thresholdMinutes), 1, 'AGENT_ENV_OSIRIS_STALL_MS=1000 maps to one minute minimum')
+    const r531EventsRaw = await readFile(join(consoleHome, 'events', 'events.jsonl'), 'utf8')
+    const r531StalledEvents = r531EventsRaw.split('\n').filter(Boolean).map((line) => {
+      try { return JSON.parse(line) as AnyRecord } catch { return null }
+    }).filter((event): event is AnyRecord => event !== null && event.name === 'observability.osiris.task.stalled')
+    assert.ok(r531StalledEvents.length >= 1, 'stalled event is stored in the event log')
+    assert.ok(r531StalledEvents.some((event) => typeof (event.data as AnyRecord).taskId === 'string' && Number((event.data as AnyRecord).thresholdMinutes) === 1))
+    const r531WatchAgain = await apiCall('/api/observability/sla/evaluate', { method: 'POST', token, body: {} })
+    assert.equal(r531WatchAgain.status, 200, r531WatchAgain.text)
+    assert.equal(Number((r531WatchAgain.json!.osirisStalled as AnyRecord).emitted), 0, 'same task/status/day is not emitted twice')
+    const r531Osiris = await apiCall('/api/observability/osiris?windowMinutes=1440')
+    const r531Loop = r531Osiris.json!.loop as AnyRecord
+    assert.ok(Number((r531Loop.totals as AnyRecord).stalled) >= 1, 'loop reports stalled tasks')
+    assert.ok((r531Loop.tasks as AnyRecord[]).some((row) => row.stalled === true && typeof row.ageMinutes === 'number'))
+
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {
       const badPaging = await apiCall(path)
@@ -1936,6 +1993,20 @@ async function main(): Promise<void> {
       if (response.status !== 403) ungated.push(`${route.method} ${route.path} -> ${response.status}`)
     }
     assert.deepEqual(ungated, [], 'every operator-gated mutating route must reject an agent token with 403')
+
+    // R531: every policy exemption has its own contract test and an active probe
+    // with the agent token; none may return 403 (operator-role wall).
+    for (const entry of ROUTE_AUTHZ_EXEMPTIONS) {
+      const key = `${entry.method} ${entry.path}`
+      const contract = ROUTE_AUTHZ_EXEMPTION_TESTS[key]
+      assert.ok(contract, `exemption ${key} has no contract entry`)
+      const response = await apiCall(concreteAuditPath(entry.path), {
+        method: entry.method,
+        token: routeAuditAgentToken.token,
+        body: {},
+      })
+      assert.notEqual(response.status, 403, `${contract.testId} must not be blocked by requireOperatorRole (got 403)`)
+    }
 
     // A1: every mutating fleet route and feedback review rejects a non-operator agent token.
     for (const path of [

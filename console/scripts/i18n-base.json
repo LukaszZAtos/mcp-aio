@@ -10213,5 +10213,60 @@
     "key": "osiris.loopSummary",
     "pl": "{total} zadań, {resolved} rozwiązanych, {verified} zweryfikowanych, {effective} skutecznych ({rate}%)",
     "en": "{total} tasks, {resolved} resolved, {verified} verified, {effective} effective ({rate}%)"
+  },
+  {
+    "key": "slaQueue.metrics",
+    "pl": "{delivered} dostarczonych, {retries} ponowień, {dead} w dead-letter, {expired} wygaszonych",
+    "en": "{delivered} delivered, {retries} retries, {dead} in dead-letter, {expired} expired"
+  },
+  {
+    "key": "slaQueue.aging",
+    "pl": "Najstarszy dead-letter ma {minutes} min (limit {days} dni)",
+    "en": "Oldest dead letter is {minutes} min old (limit {days} days)"
+  },
+  {
+    "key": "slaQueue.requeueAll",
+    "pl": "Ponów wszystkie ({count})",
+    "en": "Requeue all ({count})"
+  },
+  {
+    "key": "slaQueue.requeueConfirm",
+    "pl": "Potwierdź ponowienie ({count})",
+    "en": "Confirm requeue ({count})"
+  },
+  {
+    "key": "slaQueue.requeueCancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "slaQueue.requeued",
+    "pl": "Ponowiono {requeued} z {requested} (pominięte: {skipped})",
+    "en": "Requeued {requeued} of {requested} (skipped: {skipped})"
+  },
+  {
+    "key": "slaQueue.requeueError",
+    "pl": "Nie udało się ponowić dead-letterów.",
+    "en": "Could not requeue dead letters."
+  },
+  {
+    "key": "slaQueue.historyTitle",
+    "pl": "Historia kolejki",
+    "en": "Queue history"
+  },
+  {
+    "key": "slaQueue.historyRow",
+    "pl": "{at} · {action} · {job}",
+    "en": "{at} · {action} · {job}"
+  },
+  {
+    "key": "osiris.stalledTitle",
+    "pl": "Bez weryfikacji: {stalled} (próg {threshold} min)",
+    "en": "Without verification: {stalled} (threshold {threshold} min)"
+  },
+  {
+    "key": "osiris.stalledRow",
+    "pl": "{id}: {subject} ({status}), {age} min",
+    "en": "{id}: {subject} ({status}), {age} min"
   }
 ]
