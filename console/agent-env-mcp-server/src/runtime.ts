@@ -139,6 +139,7 @@ import { registerFeedbackTools } from './tools/feedback.js'
 import { registerArtifactTools } from './tools/artifacts.js'
 import { registerAutomationTools } from './tools/automations.js'
 import { registerBridgeTools } from './tools/bridge.js'
+import { registerOAuthClientTools } from './tools/oauth-client.js'
 import { registerBrowserTools } from './tools/browser.js'
 import { registerCloudflareTools } from './tools/cloudflare.js'
 import { registerDojoSchedulerAndInteractionTools } from './tools/dojo-scheduler.js'
@@ -192,6 +193,7 @@ import { registerDiscoveryTools } from './tools/discovery.js'
 import { registerSymbolTools } from './tools/symbols.js'
 import { registerPlanningNotebookTool } from './tools/notebook.js'
 import { PlanningNotebookStore } from './store/planning-notebook.js'
+import { OAuthPendingStore } from './store/oauth-pending.js'
 import { FeedbackStore } from './store/feedback.js'
 import { buildCallReceipt, signCallReceipt } from './lib/call-receipt.js'
 
@@ -3171,6 +3173,11 @@ export function buildMcpServerInstance(
   })
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge, stores.secrets)
+  registerOAuthClientTools(server, {
+    pending: new OAuthPendingStore(stores.config.home),
+    secrets: stores.secrets,
+    context: { agent: context.agent },
+  })
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined
   const mountedBridgeNames = new Set<string>(handlerRegistry.keys())
   for (const srv of stores.bridge.listCached()) {

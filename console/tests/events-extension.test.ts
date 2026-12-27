@@ -222,7 +222,7 @@ async function main(): Promise<void> {
       return (reply.result.tools as Array<{ name: string }>) ?? []
     }
     assert.equal((await toolsOf('gateway')).length, 5)
-    assert.equal((await toolsOf('full')).length, 385)
+    assert.equal((await toolsOf('full')).length, 387)
     assert.equal((await toolsOf('full')).some((tool) => tool.name.startsWith('events/')), false, 'events methods are not tools')
 
     // 2. events/list returns the event types with schemas, delivery and paging.
@@ -824,14 +824,14 @@ async function main(): Promise<void> {
       for (const type of listEnabled.result.events as Array<Record<string, any>>) {
         assert.deepEqual(type.delivery, ['poll', 'stream', 'webhook'])
       }
-      assert.equal((await toolsOf('full')).length, 385, 'webhook methods add no tools')
+      assert.equal((await toolsOf('full')).length, 387, 'webhook methods add no tools')
 
       // Subscribe: secret shown once, stored only as a digest, URL and TTL set.
       const mainSub = await subscribeWebhook(agentA, {
         name: 'feedback.created',
         url: `${receiverBase}/main`,
         arguments: { type: 'bug' },
-        ttlMs: 30_000,
+        ttlMs: 300_000,
       })
       assert.equal(mainSub.result.resultType, 'complete')
       const mainSecret = mainSub.result.secret as string
@@ -1212,14 +1212,15 @@ async function main(): Promise<void> {
       assert.equal(fileAfterExpiry.includes(expiryId), false)
       const bTokenRecord = (await stores.tokens.list()).find((token) => token.label === 'r89-agent-b')
       assert.ok(bTokenRecord)
+      // Check ownership while B is authenticated. Revocation would also reject the request.
+      const otherUnsubscribe = await rpc(agentB, 'profile=full', 'events/unsubscribe', { id: mainId })
+      assert.ok(otherUnsubscribe.error, 'another token cannot remove a foreign subscription')
+      assert.equal(otherUnsubscribe.error.code, -32602, 'foreign subscriptions must be indistinguishable from missing ones')
       await stores.tokens.revoke(bTokenRecord!.id)
       await waitUntil(async () => {
         const file = await readFile(stores.webhooks.filePath, 'utf8').catch(() => '')
         return !file.includes(bSub.result.subscription.id as string)
       }, 3_000)
-      // Unsubscribe is owner-scoped; operator can remove any subscription.
-      const otherUnsubscribe = await rpc(agentB, 'profile=full', 'events/unsubscribe', { id: mainId })
-      assert.ok(otherUnsubscribe.error, 'another token cannot remove a foreign subscription')
       const removedMain = await rpc(agentA, 'profile=full', 'events/unsubscribe', { id: mainId })
       assert.equal(removedMain.result.removed, true)
     } finally {
