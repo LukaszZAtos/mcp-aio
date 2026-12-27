@@ -64,6 +64,8 @@ const DEFAULT_TTL_MS = 30_000
 const DEFAULT_MAX_ENTRIES = 500
 const DEFAULT_MAX_ENTRY_BYTES = 131_072
 const MAX_TTL_MS = 3_600_000
+const POLICY_CACHE_TTL_MS = 2_000
+const WILDCARD_MUTATION_TOOLS = new Set(['code_mode_exec'])
 
 const VOLATILE_TOOL_EXACT = new Set([
   'time_convert',
@@ -162,6 +164,17 @@ export function invalidationDomainsForTool(toolName: string): string[] {
   return domain ? [domain] : []
 }
 
+export function resolveMutationTargetTool(toolName: string, args: unknown): string {
+  const clean = toolName.trim()
+  if (clean === 'tool_dispatch' && args && typeof args === 'object' && !Array.isArray(args)) {
+    const dispatched = (args as { tool?: unknown }).tool
+    if (typeof dispatched === 'string' && dispatched.trim()) {
+      return dispatched.trim()
+    }
+  }
+  return clean
+}
+
 function isVolatileByDefault(toolName: string): boolean {
   const clean = toolName.trim().toLowerCase()
   if (VOLATILE_TOOL_EXACT.has(clean)) return true
@@ -182,6 +195,7 @@ export class GatewayResponseCache {
   private readonly entries = new Map<string, GatewayCacheEntry>()
   private readonly hitsByTool = new Map<string, number>()
   private policyCache: GatewayCachePolicy | null = null
+  private policyLoadedAtMs = 0
   private hits = 0
   private misses = 0
   private invalidations = 0
@@ -290,10 +304,18 @@ export class GatewayResponseCache {
     }
   }
 
-  async getPolicy(): Promise<GatewayCachePolicy> {
-    if (this.policyCache) return this.policyCache
+  invalidatePolicyCache(): void {
+    this.policyCache = null
+    this.policyLoadedAtMs = 0
+  }
+
+  async getPolicy(nowMs = Date.now()): Promise<GatewayCachePolicy> {
+    if (this.policyCache && nowMs - this.policyLoadedAtMs <= POLICY_CACHE_TTL_MS) {
+      return this.policyCache
+    }
     const state = await this.readState()
     this.policyCache = state.policy
+    this.policyLoadedAtMs = nowMs
     return state.policy
   }
 
@@ -310,6 +332,7 @@ export class GatewayResponseCache {
       })
       await this.writePolicy(next)
       this.policyCache = next
+      this.policyLoadedAtMs = Date.now()
       if (!next.enabled) {
         this.entries.clear()
       } else {
@@ -393,6 +416,13 @@ export class GatewayResponseCache {
 
   invalidateForMutation(toolName: string): number {
     if (this.entries.size === 0) return 0
+    const clean = toolName.trim().toLowerCase()
+    if (WILDCARD_MUTATION_TOOLS.has(clean)) {
+      const removed = this.entries.size
+      this.entries.clear()
+      if (removed > 0) this.invalidations += removed
+      return removed
+    }
     const domains = new Set(invalidationDomainsForTool(toolName))
     if (domains.size === 0) return 0
     let removed = 0

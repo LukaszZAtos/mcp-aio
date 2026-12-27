@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
   computeGatewayCacheKey,
   GatewayResponseCache,
+  resolveMutationTargetTool,
 } from '../agent-env-mcp-server/src/lib/gateway-cache.js'
 
 const tempDir = await mkdtemp(join(tmpdir(), 'gateway-cache-'))
@@ -152,7 +153,31 @@ try {
   assert.equal(cache.purge({ callerIdentity: 'tok_other' }), 1)
   assert.equal(cache.purge({ domain: 'fs' }), 9)
 
-  console.log('PASS gateway-cache tests (identity/profile/scopes isolation, canonical keys, deep-clone safety, TTL, cross-domain invalidation, volatile bypass, oversize skip, LRU eviction, purge)')
+  // 8. Wave 22 regressions: tool_dispatch target resolution, code_mode_exec wildcard purge,
+  // multi-workspace roots isolation, and cross-process policyCache TTL refresh.
+  assert.equal(resolveMutationTargetTool('tool_dispatch', { tool: 'memory_set' }), 'memory_set')
+  assert.equal(resolveMutationTargetTool('fs_write', { path: 'x' }), 'fs_write')
+  await cache.set({ ...baseReq, toolName: 'memory_get', args: { key: 'm1' } }, { val: 1 }, now + 40)
+  await cache.set({ ...baseReq, toolName: 'fs_read', args: { path: 'f1' } }, { val: 2 }, now + 40)
+  await cache.set({ ...baseReq, toolName: 'skill_read', args: { slug: 's1' } }, { val: 3 }, now + 40)
+  assert.equal(cache.invalidateForMutation(resolveMutationTargetTool('tool_dispatch', { tool: 'memory_set' })), 1)
+  assert.equal((await cache.get({ ...baseReq, toolName: 'memory_get', args: { key: 'm1' } }, now + 41)).hit, false)
+  assert.equal((await cache.get({ ...baseReq, toolName: 'fs_read', args: { path: 'f1' } }, now + 41)).hit, true)
+  assert.equal(cache.invalidateForMutation('code_mode_exec'), 2)
+  assert.equal((await cache.get({ ...baseReq, toolName: 'fs_read', args: { path: 'f1' } }, now + 42)).hit, false)
+  assert.equal((await cache.get({ ...baseReq, toolName: 'skill_read', args: { slug: 's1' } }, now + 42)).hit, false)
+
+  const rootA = computeGatewayCacheKey({ ...baseReq, scopes: ['user', 'roots=/ws/a'] })
+  const rootB = computeGatewayCacheKey({ ...baseReq, scopes: ['user', 'roots=/ws/b'] })
+  assert.notEqual(rootA, rootB)
+
+  const diskPolicy = JSON.parse(await readFile(cache.filePath, 'utf8'))
+  diskPolicy.policy.defaultTtlMs = 45_000
+  await writeFile(cache.filePath, JSON.stringify(diskPolicy, null, 2) + '\n', 'utf8')
+  const tLoad = Date.now()
+  assert.equal((await cache.getPolicy(tLoad + 5_000)).defaultTtlMs, 45_000)
+
+  console.log('PASS gateway-cache tests (identity/profile/scopes/roots isolation, canonical keys, deep-clone safety, TTL, cross-domain & code_mode_exec invalidation, tool_dispatch target, policy TTL refresh, volatile bypass, oversize skip, LRU eviction, purge)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }

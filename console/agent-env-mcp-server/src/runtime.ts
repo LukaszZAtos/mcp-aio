@@ -1,6 +1,6 @@
 import { isCheckedSearch } from './lib/search-learning.js'
 import { BridgePolicyStore, runWithBridgePolicy } from './lib/bridge-policy.js'
-import { GatewayResponseCache } from './lib/gateway-cache.js'
+import { GatewayResponseCache, resolveMutationTargetTool } from './lib/gateway-cache.js'
 import { OutputGuardrailStore } from './lib/output-guardrail.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
@@ -4678,6 +4678,7 @@ export function buildMcpServerInstance(
       Boolean(name) &&
       !options?.internalCatalog &&
       toolReadOnlyRegistry.get(name!) === true
+    const cacheRootsKey = [...clientRootsRegistry.roots(clientRootsSessionId)].sort().join('|')
     const cacheKeyInput = isReadOnlyCacheCall || (name && !options?.internalCatalog)
       ? {
           callerIdentity:
@@ -4692,6 +4693,9 @@ export function buildMcpServerInstance(
             cacheReqState?.artifactOperator ? 'artifact-op' : 'no-artifact-op',
             cacheReqState?.guardianOperator ? 'guardian-op' : 'no-guardian-op',
             cacheReqState?.lang ?? 'en',
+            `roots=${cacheRootsKey}`,
+            `maxInline=${cacheReqState?.maxInlineOutputChars ?? 'default'}`,
+            `largeMode=${cacheReqState?.largeResultsMode ?? 'default'}`,
           ],
           toolName: name!,
           args: params.arguments,
@@ -4700,6 +4704,16 @@ export function buildMcpServerInstance(
     if (isReadOnlyCacheCall && cacheKeyInput) {
       const cached = await stores.gatewayCache.get<Awaited<ReturnType<typeof next>>>(cacheKeyInput).catch(() => null)
       if (cached && cached.hit) {
+        if (enforceLoopGuard && name) {
+          await stores.tokenLoopGuard
+            .recordCallResult({
+              tokenId: loopTokenId!,
+              tool: name,
+              args: params.arguments,
+              ok: true,
+            })
+            .catch(() => {})
+        }
         return cached.value
       }
     }
@@ -4757,7 +4771,10 @@ export function buildMcpServerInstance(
           await stores.gatewayCache.set(cacheKeyInput, budgetedResult).catch(() => {})
         }
       } else {
-        stores.gatewayCache.invalidateForMutation(name)
+        const mutationTargetTool = resolveMutationTargetTool(name, params.arguments)
+        if (toolReadOnlyRegistry.get(mutationTargetTool) !== true) {
+          stores.gatewayCache.invalidateForMutation(mutationTargetTool)
+        }
       }
     }
     if (!pendingTokenBudget) return budgetedResult
