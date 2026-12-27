@@ -50,3 +50,7 @@ Base: `03dc39d3` (R541 on `main`, CI 25/25). Date: 27 December 2026.
 - Console build — PASS; chunk budget `call-health` 138100 B ≤ 139799 B (53/53 routes pass).
 - `node --check tests/retention-prune-browser.mjs` — PASS (full Chromium run in CI).
 - `build-id --write/--check`, `check-screenshots` and CI 25/25 — completed during the round (see final response).
+
+## CI note
+
+First CI run on `bfa4ced2` passed 24/25 jobs; `Operator console` failed in the end-to-end suite on an unrelated temp-directory cleanup race (`ENOTEMPTY: rmdir /tmp/skill-sync-test-*`). The CI first-attempt gate rejects reruns, so this no-code proof update starts a fresh run on the same tree.
