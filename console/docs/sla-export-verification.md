@@ -121,3 +121,59 @@ directly and can briefly differ from a concurrent export append; it is a
 diagnostic view, not an audit transaction. Task retention drops tasks older
 than 180 days regardless of status, so resolved history older than 180 days is
 not listed by tasks/trend APIs (export before archiving if needed).
+
+
+## R536 directory verification, report artifact, prune actions and task archive
+
+Directory mode verifies every export in one directory and the chain in one
+command:
+
+```bash
+npm run verify:sla-export -- --dir /path/to/sla-metrics-exports --chain /path/to/sla-metrics-audit-chain.json
+npm run verify:sla-export -- --dir /path/to/sla-metrics-exports --chain /path/to/chain.ndjson --json
+npm run verify:sla-export -- --dir /path/to/sla-metrics-exports --chain /path/to/chain.json --report /tmp/report.json
+```
+
+- Scans only `slaexp_<16 hex>.json` names in sorted order and ignores other
+  files (including its own report). `verifySlaExportDirectory(dir, chain)` in
+  `sla-export-verifier.ts` wraps `verifySlaExportBatchFiles`.
+- Writes a JSON report artifact: default
+  `<dir>/sla-export-verification-report.json`, override with `--report <file>`.
+  Report fields: `version`, `generatedAt`, `mode: "dir"`, `ok`, `directory`,
+  `scannedFiles`, `total`, `passed`, `failed`, `usageErrors`, `chainFile`,
+  `chainFormat`, `chain`, `chainError`, optional `error`, `results`; `--json`
+  adds `reportFile` (or `reportError`). Text mode prints per-file blocks,
+  `SUMMARY: passed/total verified, failed=, usageErrors=`, `report:` and the
+  final `VERIFIED` / `VERIFICATION FAILED` / `USAGE ERROR` line.
+- Exit codes: 0 all exports and chain verify; 1 verification failure (tampered
+  export, broken chain/missing entry, chain mismatch); 2 usage error, missing
+  or unreadable directory, empty directory (no `slaexp_*` files), unreadable
+  chain, or report write error. Explicit export-file lists remain supported and
+  accept optional `--report`.
+- Limits: directory mode is not recursive; only top-level export files are
+  checked. Symlinks are read through the filesystem; verify from a trusted copy.
+
+Retention prune and archive (R536):
+
+- `POST /api/observability/retention/prune` with `{ "dryRun": true }` (default)
+  reports planned work without changing files; `{ "dryRun": false }` applies it.
+  Actions cover chain/export files, osiris stall state, SLA deliveries, skill
+  sync state and tasks. The response includes the orphan export report, current
+  `health`, the applied per-state `actions`, `audit` metadata (actor, timestamp,
+  event id) and `retention`.
+- Every call records `observability.retention.pruned` in the event store; actor
+  label/token id, `dryRun`, changed states and dropped counts are stored for
+  operator accountability. Authz: `traces:read` plus operator role (403 for
+  agent tokens, 401 without auth).
+- `GET /api/observability/retention` adds `health` (`ok`, `warn`, `critical`
+  with warnings and per-state limit metrics at 80%/100%), `exports.orphans`
+  (each with `id`, `sizeBytes`, `mtimeAt`, `ageMs`, `olderThanOrphanMaxAge`),
+  `exports.orphanBytes`, `tasks.byOwner` and `tasks.archive`.
+- Task archive: `observability-tasks.json` dropped tasks are appended to
+  `observability-tasks-archive/<YYYY-MM-DD>.jsonl` (0600) before deletion in
+  both explicit `prune()` and `persist()`. `load()` no longer drops tasks.
+- Limits: prune is per-state serialized, not a cross-file transaction; dry-run
+  still audits; task archive files are not auto-capped; skill sync dry-run reads
+  the current state file through the sync service; osiris standalone prune uses
+  conservative caps and cannot see active watched tasks (the watcher keeps
+  active-aware pruning).

@@ -155,14 +155,53 @@ interface RetentionStateBase {
   oldestAt?: string | null
   newestAt?: string | null
 }
+interface RetentionOrphan {
+  id: string
+  sizeBytes: number
+  mtimeAt: string
+  ageMs: number
+  olderThanOrphanMaxAge: boolean
+}
+interface RetentionHealth {
+  status: 'ok' | 'warn' | 'critical'
+  warnings: string[]
+  states?: Record<string, Record<string, unknown>>
+}
+interface RetentionPruneResult {
+  ok: boolean
+  dryRun: boolean
+  generatedAt?: string
+  actor?: { label?: string; tokenId?: string | null; role?: string }
+  actions?: Record<string, Record<string, unknown>>
+  orphans?: RetentionOrphan[]
+  health?: RetentionHealth
+  audit?: { recorded?: boolean; eventId?: string | null; event?: string; at?: string; actor?: string; dryRun?: boolean; changedStates?: string[] }
+  retention?: RetentionStatus
+}
 interface RetentionStatus {
   generatedAt?: string
+  health?: RetentionHealth
   chain?: RetentionStateBase & { entries?: number }
-  exports?: { dir?: string; exists?: boolean; files?: number; sizeBytes?: number; oldestAt?: string | null; newestAt?: string | null }
+  exports?: {
+    dir?: string
+    exists?: boolean
+    files?: number
+    sizeBytes?: number
+    orphanFiles?: number
+    orphanBytes?: number
+    orphans?: RetentionOrphan[]
+    oldestAt?: string | null
+    newestAt?: string | null
+  }
   osirisStallAlerts?: RetentionStateBase & { alerts?: number }
   slaDeliveries?: RetentionStateBase & { deliveries?: number; history?: number }
   skillSyncState?: RetentionStateBase & { runs?: number; backoffs?: number }
-  tasks?: RetentionStateBase & { tasks?: number; retainedTasks?: number }
+  tasks?: RetentionStateBase & {
+    tasks?: number
+    retainedTasks?: number
+    byOwner?: Record<string, number>
+    archive?: { dir?: string; exists?: boolean; files?: number; sizeBytes?: number; entries?: number; oldestAt?: string | null; newestAt?: string | null }
+  }
 }
 interface SlaExportsData {
   chainFile?: string
@@ -215,6 +254,10 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [slaExportsError, setSlaExportsError] = useState<string | null>(null)
   const [slaExportBusy, setSlaExportBusy] = useState(false)
   const [slaExportMessage, setSlaExportMessage] = useState<string | null>(null)
+  const [retentionPrune, setRetentionPrune] = useState<RetentionPruneResult | null>(null)
+  const [retentionPruneBusy, setRetentionPruneBusy] = useState(false)
+  const [retentionPruneMessage, setRetentionPruneMessage] = useState<string | null>(null)
+  const [retentionPruneError, setRetentionPruneError] = useState<string | null>(null)
 
   const loadSlaExports = async (): Promise<void> => {
     try {
@@ -223,6 +266,31 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       setSlaExportsError(null)
     } catch {
       setSlaExportsError(__t('slaQueue.exportsError'))
+    }
+  }
+
+  const runRetentionPrune = async (dryRun: boolean): Promise<void> => {
+    setRetentionPruneBusy(true)
+    setRetentionPruneError(null)
+    try {
+      const result = await apiRequest<RetentionPruneResult>('/api/observability/retention/prune', { method: 'POST', body: { dryRun } })
+      setRetentionPrune(result)
+      const actions = result.actions ?? {}
+      const values = Object.values(actions)
+      const num = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) ? value : 0
+      const params = {
+        states: formatNumber(values.filter((action) => action.changed === true).length),
+        entries: formatNumber(num(actions.chain?.droppedEntries)),
+        files: formatNumber(num(actions.exports?.droppedFiles)),
+        tasks: formatNumber(num(actions.tasks?.dropped)),
+        archived: formatNumber(num(actions.tasks?.archived)),
+      }
+      setRetentionPruneMessage(dryRun ? __t('retention.prunePreview', params) : __t('retention.pruneDone', params))
+      await loadSlaExports()
+    } catch {
+      setRetentionPruneError(__t('retention.pruneError'))
+    } finally {
+      setRetentionPruneBusy(false)
     }
   }
 
@@ -744,6 +812,105 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                       newest: retentionTime(slaExports.retention.tasks?.newestAt),
                     })}
                   </div>
+                  {slaExports.retention.tasks?.byOwner && (
+                    <div data-retention-by-owner>
+                      {__t('retention.byOwner', {
+                        owners: Object.entries(slaExports.retention.tasks.byOwner).map(([owner, count]) => `${owner}: ${formatNumber(count)}`).join(', ') || '-',
+                      })}
+                    </div>
+                  )}
+                  {slaExports.retention.tasks?.archive && (
+                    <div data-retention-row="archive">
+                      {__t('retention.archive', {
+                        files: formatNumber(slaExports.retention.tasks.archive.files ?? 0),
+                        entries: formatNumber(slaExports.retention.tasks.archive.entries ?? 0),
+                        size: formatBytes(slaExports.retention.tasks.archive.sizeBytes),
+                        oldest: retentionTime(slaExports.retention.tasks.archive.oldestAt),
+                        newest: retentionTime(slaExports.retention.tasks.archive.newestAt),
+                      })}
+                    </div>
+                  )}
+                  {slaExports.retention.health && (
+                    <div data-retention-health={slaExports.retention.health.status}>
+                      {__t('retention.health', {
+                        status: slaExports.retention.health.status === 'critical'
+                          ? __t('retention.health.critical')
+                          : slaExports.retention.health.status === 'warn'
+                            ? __t('retention.health.warn')
+                            : __t('retention.health.ok'),
+                      })}
+                      {slaExports.retention.health.warnings.length > 0 && (
+                        <div data-retention-warnings>
+                          {__t('retention.healthWarnings', { warnings: slaExports.retention.health.warnings.join(', ') })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div data-retention-orphans>
+                    <div>
+                      {__t('retention.orphansTitle', {
+                        count: formatNumber(slaExports.retention.exports?.orphanFiles ?? 0),
+                        size: formatBytes(slaExports.retention.exports?.orphanBytes),
+                      })}
+                    </div>
+                    {(slaExports.retention.exports?.orphans ?? []).map((orphan) => (
+                      <div key={orphan.id} data-retention-orphan={orphan.id}>
+                        {__t('retention.orphanLine', {
+                          id: orphan.id,
+                          size: formatBytes(orphan.sizeBytes),
+                          mtime: retentionTime(orphan.mtimeAt),
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                  <div data-retention-prune-controls className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      data-retention-prune="dry-run"
+                      disabled={retentionPruneBusy}
+                      onClick={() => void runRetentionPrune(true)}
+                      className="rounded border border-line px-2 py-1 text-micro text-ink hover:bg-surface disabled:opacity-50"
+                    >
+                      {retentionPruneBusy ? __t('retention.pruneBusy') : __t('retention.pruneDryRun')}
+                    </button>
+                    {retentionPrune?.dryRun && (
+                      <>
+                        <button
+                          type="button"
+                          data-retention-prune="confirm"
+                          disabled={retentionPruneBusy}
+                          onClick={() => void runRetentionPrune(false)}
+                          className="rounded border border-danger px-2 py-1 text-micro text-danger hover:bg-surface disabled:opacity-50"
+                        >
+                          {__t('retention.pruneConfirm')}
+                        </button>
+                        <button
+                          type="button"
+                          data-retention-prune="cancel"
+                          disabled={retentionPruneBusy}
+                          onClick={() => { setRetentionPrune(null); setRetentionPruneMessage(null); setRetentionPruneError(null) }}
+                          className="rounded border border-line px-2 py-1 text-micro text-muted-ink hover:bg-surface disabled:opacity-50"
+                        >
+                          {__t('retention.pruneCancel')}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {retentionPruneMessage && (
+                    <div data-retention-prune-message>
+                      {retentionPruneMessage}
+                    </div>
+                  )}
+                  {retentionPrune?.audit && (
+                    <div data-retention-prune-audit={retentionPrune.audit.eventId ?? ''}>
+                      {__t('retention.pruneAudit', {
+                        actor: retentionPrune.audit.actor ?? '-',
+                        at: retentionTime(retentionPrune.audit.at),
+                        recorded: retentionPrune.audit.recorded ? __t('retention.yes') : __t('retention.no'),
+                      })}
+                    </div>
+                  )}
+                  {retentionPruneError && <p role="alert" className="text-danger">{retentionPruneError}</p>}
                 </div>
               )}
             </div>

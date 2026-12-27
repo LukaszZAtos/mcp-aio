@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
-import { apiRequest } from '../lib/api'
+import { ApiRequestError, apiRequest } from '../lib/api'
 import { ListState, safeErrorMessage } from './ListState'
 
 type Severity = 'high' | 'medium' | 'low'
@@ -246,7 +246,9 @@ export default function RecommendationPanel({ refreshSignal }: { refreshSignal: 
       setError(null)
     } catch (err) {
       if (seq !== requestSeq.current) return
-      setError(err instanceof Error ? err.message : __t('learn.loadError'))
+      setError(err instanceof ApiRequestError && err.code === 'INVALID_RECOMMENDATION_CURSOR_CONTEXT'
+        ? __t('learn.cursorContextError')
+        : err instanceof Error ? err.message : __t('learn.loadError'))
     } finally {
       if (seq === requestSeq.current) setLoading(false)
     }

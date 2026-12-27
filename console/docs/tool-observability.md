@@ -386,3 +386,49 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   (severity high→low, kind order ascending); `pruneSlaExportFiles` cannot spin
   on an unlink error and reports dropped ids; task prune persists trim metadata
   after in-memory load trimming.
+
+
+## R536 cursor context, retention prune, health and task archive
+
+- Cursor context: recommendation cursors are v2 and carry `filtersHash`; see
+  [tool-recommendations.md](tool-recommendations.md). The server returns 400
+  `INVALID_RECOMMENDATION_CURSOR_CONTEXT` with a six-language `message` when
+  `after` is reused with different filters or window; export next-cursor pages
+  preserve the original `asOf`.
+- Retention prune: `POST /api/observability/retention/prune` (operator role,
+  `traces:read`) accepts `{ "dryRun": true|false }`; omitted defaults to
+  `dryRun: true`. It plans or applies retention for the SLA chain/exports
+  (orphan files older than 24 h, entry/file limits), osiris stall alerts/keys,
+  SLA deliveries, skill sync state and tasks. Response contains `ok`, `dryRun`,
+  `actor`, `actions` (per state: `applied`, `changed`, dropped counts; chain
+  includes `trimmedStart`, `firstIndex`, `trimmedAt`; tasks include `dropped`,
+  `archived`, `archiveFile`), `orphans`, `health`, `audit` and `retention`.
+  Non-boolean `dryRun` returns 400 `INVALID_RETENTION_PRUNE_DRY_RUN`.
+- Audit: every prune call, including dry-run, records
+  `observability.retention.pruned` via `stores.events.record` with actor label
+  and token id, timestamp, `dryRun`, changed states, dropped counts and error
+  states. Response `audit.eventId` identifies the event when recording succeeded.
+- Health and orphan report: `GET /api/observability/retention` adds `health`
+  (`status: ok|warn|critical`, `warnings`, per-state metrics at 80% warn / 100%
+  critical, orphan and chain-error warnings), `exports.orphans` rows
+  (`id`, `sizeBytes`, `mtimeAt`, `ageMs`, `olderThanOrphanMaxAge`),
+  `exports.orphanBytes`, `tasks.byOwner` (retained tasks per owner token) and
+  `tasks.archive` (`dir`, `exists`, `files`, `sizeBytes`, `entries`,
+  `oldestAt`, `newestAt`).
+- Task archive: before dropped tasks leave `observability-tasks.json`, they are
+  appended as JSONL to `observability-tasks-archive/<YYYY-MM-DD>.jsonl` (mode
+  0600). The store no longer drops tasks on read; explicit `prune(nowMs,
+  { dryRun })` and `persist()` archive dropped records first. A failed archive
+  write leaves the state file intact so the next attempt retries the archive.
+- Operator panel: `RecommendationEffectiveness` shows `[data-retention-health]`,
+  `[data-retention-orphans]`, `[data-retention-by-owner]`, archive row,
+  dry-run preview button `[data-retention-prune="dry-run"]`, confirm
+  `[data-retention-prune="confirm"]` and cancel `[data-retention-prune="cancel"]`
+  plus `[data-retention-prune-message]` and audit id `[data-retention-prune-audit]`.
+- Limits: a dry-run mutates nothing but still records an audit event; real
+  prune is not a global transaction across state files, so each state is
+  serialized by its own lock/write and partial failures are reported per state
+  with `ok: false`. Skill sync `pruneRetention` reports runs loaded from state;
+  osiris standalone prune caps keys/tasks and cannot know currently watched
+  active tasks (the watcher keeps active-aware pruning). Task archive files
+  grow by day and are not capped by this round.

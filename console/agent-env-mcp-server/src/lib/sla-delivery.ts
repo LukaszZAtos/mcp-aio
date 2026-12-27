@@ -539,6 +539,45 @@ export class SlaDeliveryService {
     return { expired, changed }
   }
 
+  /** R536: explicit retention prune with dry-run support for the operator retention endpoint. */
+  async pruneRetention(
+    nowMs: number = this.now(),
+    options: { dryRun?: boolean } = {},
+  ): Promise<{
+    changed: boolean
+    expired: number
+    droppedDeliveries: number
+    droppedHistory: number
+    droppedQueue: number
+    droppedDeadLetters: number
+    droppedDedupe: number
+  }> {
+    await ensureDir(dirname(this.filePath))
+    return withLock(this.lockDir, 'sla-delivery', async () => {
+      const state = await this.loadState()
+      const before = {
+        deliveries: state.deliveries.length,
+        history: state.history.length,
+        queue: state.queue.length,
+        deadLetters: state.deadLetters.length,
+        dedupe: Object.keys(state.dedupe).length,
+      }
+      const { changed, expired } = this.prune(state, nowMs)
+      if (changed && options.dryRun !== true) {
+        await writeFileAtomic(this.filePath, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+      }
+      return {
+        changed,
+        expired,
+        droppedDeliveries: Math.max(0, before.deliveries - state.deliveries.length),
+        droppedHistory: Math.max(0, before.history - state.history.length),
+        droppedQueue: Math.max(0, before.queue - state.queue.length),
+        droppedDeadLetters: Math.max(0, before.deadLetters - state.deadLetters.length),
+        droppedDedupe: Math.max(0, before.dedupe - Object.keys(state.dedupe).length),
+      }
+    })
+  }
+
   async history(): Promise<SlaDeliveryRecord[]> {
     const state = await this.loadState()
     this.prune(state, this.now())

@@ -5,8 +5,8 @@
  * its own tasks. Nothing is mixed with TraceStore or the feedback store.
  */
 import { randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { appendFile, readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
@@ -199,7 +199,7 @@ export function pruneObservabilityTasks(
   tasks: readonly ObservabilityTask[],
   nowMs: number,
   options: { maxEntries?: number; maxAgeMs?: number } = {},
-): { kept: ObservabilityTask[]; dropped: number; trimmed: boolean; oldestAt: string | null; newestAt: string | null } {
+): { kept: ObservabilityTask[]; dropped: number; droppedTasks: ObservabilityTask[]; trimmed: boolean; oldestAt: string | null; newestAt: string | null } {
   const maxEntries = Math.max(1, Math.trunc(options.maxEntries ?? TASK_MAX_STORED))
   const maxAgeMs = Math.max(1, Math.trunc(options.maxAgeMs ?? TASK_MAX_AGE_MS))
   const timestampOf = (task: ObservabilityTask): number => {
@@ -221,11 +221,13 @@ export function pruneObservabilityTasks(
     selected = [...selected].sort((a, b) => b.time - a.time || b.index - a.index).slice(0, maxEntries)
     selected.sort((a, b) => a.index - b.index)
   }
+  const keptIndexSet = new Set(selected.map((item) => item.index))
   const kept = selected.map((item) => tasks[item.index]!)
+  const droppedTasks = tasks.filter((_, index) => !keptIndexSet.has(index))
   const keptTimes = kept.map(timestampOf).filter((value) => Number.isFinite(value)) as number[]
   const oldestAt = keptTimes.length > 0 ? new Date(Math.min(...keptTimes)).toISOString() : null
   const newestAt = keptTimes.length > 0 ? new Date(Math.max(...keptTimes)).toISOString() : null
-  return { kept, dropped: tasks.length - kept.length, trimmed: kept.length !== tasks.length, oldestAt, newestAt }
+  return { kept, dropped: tasks.length - kept.length, droppedTasks, trimmed: kept.length !== tasks.length, oldestAt, newestAt }
 }
 
 function validStatus(value: unknown): value is ObservabilityTaskStatus {
@@ -551,22 +553,38 @@ export class ObservabilityTaskStore {
       const tasks = Array.isArray(parsed?.tasks)
         ? parsed.tasks.map(sanitizeTask).filter((task): task is ObservabilityTask => task !== null)
         : []
-      const pruned = pruneObservabilityTasks(tasks, Date.now())
+      // R536: never drop tasks during a read; retention runs under the write lock
+      // so dropped entries can be archived before the state file shrinks.
       const priorTrimmed = parsed.trimmedStart === true
       return {
         version: 1,
-        tasks: pruned.kept,
-        ...(priorTrimmed || pruned.trimmed ? { trimmedStart: true } : {}),
-        ...(typeof parsed.trimmedAt === 'string' || pruned.trimmed ? { trimmedAt: typeof parsed.trimmedAt === 'string' ? parsed.trimmedAt : new Date().toISOString() } : {}),
+        tasks,
+        ...(priorTrimmed ? { trimmedStart: true } : {}),
+        ...(typeof parsed.trimmedAt === 'string' ? { trimmedAt: parsed.trimmedAt } : {}),
       }
     } catch {
       return { version: 1, tasks: [] }
     }
   }
 
-  private async persist(state: TaskState): Promise<void> {
-    const nowMs = Date.now()
+  private archivePathFor(nowMs: number): string {
+    const date = new Date(nowMs).toISOString().slice(0, 10)
+    return join(dirname(this.filePath), 'observability-tasks-archive', `${date}.jsonl`)
+  }
+
+  /** R536: append dropped task objects to a dated JSONL archive before deleting them. */
+  private async archiveDroppedTasks(dropped: readonly ObservabilityTask[], nowMs: number): Promise<string | null> {
+    if (dropped.length === 0) return null
+    const archiveFile = this.archivePathFor(nowMs)
+    await ensureDir(dirname(archiveFile))
+    const payload = `${dropped.map((task) => JSON.stringify(task)).join('\n')}\n`
+    await appendFile(archiveFile, payload, { encoding: 'utf8', mode: 0o600 })
+    return archiveFile
+  }
+
+  private async persist(state: TaskState, nowMs: number = Date.now()): Promise<void> {
     const pruned = pruneObservabilityTasks(state.tasks, nowMs)
+    if (pruned.droppedTasks.length > 0) await this.archiveDroppedTasks(pruned.droppedTasks, nowMs)
     const nextState: TaskState = {
       version: 1,
       tasks: pruned.kept,
@@ -580,19 +598,38 @@ export class ObservabilityTaskStore {
     await writeFileAtomic(this.filePath, `${JSON.stringify(nextState)}\n`, { mode: 0o600 })
   }
 
-  /** R535: explicit retention pass for long-running stores; writes only when trimmed. */
-  async prune(nowMs: number = Date.now()): Promise<{ dropped: number; trimmed: boolean }> {
+  /** R535/R536: explicit retention pass; archives dropped tasks before persisting. */
+  async prune(
+    nowMs: number = Date.now(),
+    options: { dryRun?: boolean } = {},
+  ): Promise<{ dropped: number; trimmed: boolean; archived: number; archiveFile: string | null }> {
     await this.init()
     return withLock(this.lockDir, 'observability-tasks', async () => {
       const state = await this.load()
       const pruned = pruneObservabilityTasks(state.tasks, nowMs)
       const persistedTrim = state.trimmedStart === true
-      if (!pruned.trimmed && !persistedTrim) return { dropped: 0, trimmed: false }
+      if (!pruned.trimmed && !persistedTrim) {
+        return { dropped: 0, trimmed: false, archived: 0, archiveFile: null }
+      }
+      if (options.dryRun) {
+        return {
+          dropped: pruned.dropped,
+          trimmed: pruned.trimmed,
+          archived: pruned.droppedTasks.length,
+          archiveFile: pruned.droppedTasks.length > 0 ? this.archivePathFor(nowMs) : null,
+        }
+      }
+      if (pruned.droppedTasks.length > 0) await this.archiveDroppedTasks(pruned.droppedTasks, nowMs)
       state.tasks = pruned.kept
       state.trimmedStart = true
       state.trimmedAt = state.trimmedAt ?? new Date(nowMs).toISOString()
-      await this.persist(state)
-      return { dropped: pruned.dropped, trimmed: pruned.trimmed }
+      await this.persist(state, nowMs)
+      return {
+        dropped: pruned.dropped,
+        trimmed: pruned.trimmed,
+        archived: pruned.droppedTasks.length,
+        archiveFile: pruned.droppedTasks.length > 0 ? this.archivePathFor(nowMs) : null,
+      }
     })
   }
 

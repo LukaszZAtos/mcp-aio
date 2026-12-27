@@ -689,7 +689,7 @@ Existing suites only:
 - Cursor: recommendation list and export responses return
   `paging.nextCursor` (also `X-Next-Cursor` on export responses). Pass
   `after=<cursor>` to continue strictly after the last returned row. The
-  cursor is an opaque base64url JSON token `{ v: 1, asOf, key }`; `key` is the
+  cursor is an opaque base64url JSON token (R536: `{ v: 2, asOf, filtersHash, key }`); `key` is the
   stable rank key `[impact, severityOrder, calls, kindOrder, subject, id]`.
   `asOf` freezes the snapshot time, so events recorded after the first page
   cannot shift ranks, duplicate rows or skip rows. `filters.after` and
@@ -715,3 +715,27 @@ Existing suites only:
   `pruneObservabilityTasks` keeps whole task objects, the store prunes on load
   and persist, and the new public `prune(nowMs)` persists
   `trimmedStart`/`trimmedAt` without bumping `version: 1`.
+
+
+## R536 cursor context binding
+
+- Cursor version 2: `{ v: 2, asOf, filtersHash, key }`. `filtersHash` is the
+  SHA-256 of the normalized `windowMinutes`, `afterMinutes`, `name`, `group`,
+  `kind`, `severity`, `dataOnly` and `expand` values. `recommendationFilterContext`
+  in `tool-learning.ts` owns this normalization so the server and builder hash
+  the same context.
+- Mismatched context: passing `after` with any changed filter/window value
+  (list, JSON/CSV/NDJSON export) returns 400
+  `INVALID_RECOMMENDATION_CURSOR_CONTEXT`. The response carries a localized
+  `message` in pl/en/de/es/fr/uk, and `RecommendationPanel` maps the error code
+  to the same `learn.cursorContextError` key.
+- Version errors: v1 and unknown `v` tokens return 400
+  `INVALID_RECOMMENDATION_CURSOR`; a v2 token without a valid 64-hex
+  `filtersHash` is also `INVALID_RECOMMENDATION_CURSOR`.
+- Snapshot stability: every follow-up page keeps the first cursor's `asOf` in
+  its `nextCursor`, including pages assembled above the 100-row builder limit.
+  Changing filters or `windowMinutes` mid-stream is rejected instead of silently
+  mixing snapshots.
+- Limits: `pageSize` remains 1-1000 (400 `INVALID_RECOMMENDATION_PAGE_SIZE`);
+  cursor context does not include `limit`/`offset`/`page`, so callers may change
+  page size while following the same filtered cursor.

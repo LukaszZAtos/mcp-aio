@@ -258,9 +258,10 @@ export class SkillSyncService {
         if (!info.isFile() || info.size > MAX_STATE_BYTES) throw new Error('state file too large')
         const raw = await readFile(this.stateFile, 'utf8')
         const parsed = parseState(JSON.parse(raw))
-        const retained = pruneSkillSyncRetention(parsed.runs, parsed.backoffs, Date.now())
-        this.runs = retained.runs
-        this.backoffs = retained.backoffs
+        // R536: keep raw loaded state so explicit retention can report and
+        // archive/shrink exactly what it removes; saveState still prunes.
+        this.runs = parsed.runs
+        this.backoffs = parsed.backoffs
       } catch {
         this.runs = []
         this.backoffs = {}
@@ -270,6 +271,44 @@ export class SkillSyncService {
       }
     })()
     return this.loading
+  }
+
+  /** R536: explicit retention prune with dry-run support; saves only when changed. */
+  async pruneRetention(
+    nowMs: number = Date.now(),
+    options: { dryRun?: boolean } = {},
+  ): Promise<{ changed: boolean; droppedRuns: number; droppedBackoffs: number; runs: number; backoffs: number }> {
+    // R536: explicit retention reads the persisted file so it matches the
+    // retention status view even when the service already loaded an older state.
+    let runs: SkillSyncRun[]
+    let backoffs: Record<string, BackoffState>
+    try {
+      const info = await stat(this.stateFile)
+      if (!info.isFile() || info.size > MAX_STATE_BYTES) throw new Error('state file unavailable')
+      const parsed = parseState(JSON.parse(await readFile(this.stateFile, 'utf8')))
+      runs = parsed.runs
+      backoffs = parsed.backoffs
+    } catch {
+      await this.loadState()
+      runs = this.runs
+      backoffs = this.backoffs
+    }
+    const retained = pruneSkillSyncRetention(runs, backoffs, nowMs)
+    const droppedRuns = Math.max(0, runs.length - retained.runs.length)
+    const droppedBackoffs = Math.max(0, Object.keys(backoffs).length - Object.keys(retained.backoffs).length)
+    if (retained.changed && options.dryRun !== true) {
+      this.runs = retained.runs
+      this.backoffs = retained.backoffs
+      this.loaded = true
+      await this.saveState()
+    }
+    return {
+      changed: retained.changed,
+      droppedRuns,
+      droppedBackoffs,
+      runs: retained.runs.length,
+      backoffs: Object.keys(retained.backoffs).length,
+    }
   }
 
   private async saveState(): Promise<void> {

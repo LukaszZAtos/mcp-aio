@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -40,6 +40,7 @@ import {
   compareRecommendations,
   listFeedbackReports,
   parseRecommendationCursor,
+  recommendationFilterContext,
   validateFeedbackReport,
   TOOL_RECOMMENDATIONS_FORMAT,
 } from '../agent-env-mcp-server/src/lib/tool-learning.js'
@@ -48,7 +49,7 @@ import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src
 import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
 import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
-import { parseSlaChainFile, verifySlaExportArtifact, verifySlaExportBatchFiles } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
+import { parseSlaChainFile, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -2544,7 +2545,8 @@ try {
   assert.equal(r535Parsed.ok, true)
   if (r535Parsed.ok) {
     assert.equal(r535Parsed.cursor.asOf, nowMs, 'cursor stores the snapshot timestamp')
-    assert.equal(r535Parsed.cursor.v, 1)
+    assert.equal(r535Parsed.cursor.v, 2)
+    assert.equal(r535Parsed.cursor.filtersHash, recommendationFilterContext(r535Base).hash)
   }
   const r535Snapshot = buildToolRecommendations(recEvents, recCatalog, { ...r535Base, limit: 100 })
   const r535SnapshotIds = r535Snapshot.recommendations.map((rec) => rec.id)
@@ -2655,4 +2657,221 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention)')
+// R536: cursor context binding, directory verifier CLI/report, and task archive.
+{
+  // Cursor context binds filters and window; mismatched after and old versions are rejected.
+  const r536Base = { nowMs, windowMinutes: 60, limit: 2, expand: 'never_used' as const }
+  const r536First = buildToolRecommendations(recEvents, recCatalog, r536Base)
+  const r536Token = r536First.paging.nextCursor
+  assert.ok(r536Token, 'R536 fixture returns a cursor')
+  const r536Parsed = parseRecommendationCursor(r536Token!)
+  assert.equal(r536Parsed.ok, true)
+  if (r536Parsed.ok) {
+    assert.equal(r536Parsed.cursor.v, 2)
+    assert.equal(r536Parsed.cursor.asOf, nowMs)
+    assert.equal(r536Parsed.cursor.filtersHash, recommendationFilterContext(r536Base).hash)
+  }
+  const r536ContextError = (options: Record<string, unknown>): boolean => {
+    try {
+      buildToolRecommendations(recEvents, recCatalog, { ...r536Base, ...options, after: r536Token } as never)
+      return false
+    } catch (error) {
+      return (error as { code?: string }).code === 'INVALID_RECOMMENDATION_CURSOR_CONTEXT'
+    }
+  }
+  assert.equal(r536ContextError({ name: 'fs_read' }), true, 'name filter change rejects cursor')
+  assert.equal(r536ContextError({ group: 'filesystem' }), true, 'group filter change rejects cursor')
+  assert.equal(r536ContextError({ kind: 'high_error_rate' }), true, 'kind filter change rejects cursor')
+  assert.equal(r536ContextError({ severity: 'high' }), true, 'severity filter change rejects cursor')
+  assert.equal(r536ContextError({ dataOnly: true }), true, 'dataOnly filter change rejects cursor')
+  assert.equal(r536ContextError({ windowMinutes: 120 }), true, 'window change rejects cursor')
+  assert.equal(r536ContextError({ afterMinutes: 30 }), true, 'effect window change rejects cursor')
+  assert.equal(r536ContextError({}), false, 'same filter context accepts cursor')
+  const r536Key = ['50', '1', '3', '0', 'tool_a', 'high_error_rate:tool_a']
+  const r536OldV1 = Buffer.from(JSON.stringify({ v: 1, asOf: nowMs, key: r536Key }), 'utf8').toString('base64url')
+  const r536OldParsed = parseRecommendationCursor(r536OldV1)
+  assert.equal(r536OldParsed.ok, false)
+  if (!r536OldParsed.ok) assert.equal(r536OldParsed.error, 'invalid_cursor_version')
+  const r536Future = Buffer.from(JSON.stringify({ v: 99, asOf: nowMs, filtersHash: recommendationFilterContext(r536Base).hash, key: r536Key }), 'utf8').toString('base64url')
+  const r536FutureParsed = parseRecommendationCursor(r536Future)
+  assert.equal(r536FutureParsed.ok, false)
+  if (!r536FutureParsed.ok) assert.equal(r536FutureParsed.error, 'invalid_cursor_version')
+  const r536MissingHash = Buffer.from(JSON.stringify({ v: 2, asOf: nowMs, key: r536Key }), 'utf8').toString('base64url')
+  assert.equal(parseRecommendationCursor(r536MissingHash).ok, false, 'v2 token without filtersHash is rejected')
+
+  // R536: directory batch verifier and CLI artifact.
+  const r536Dir = await mkdtemp(join(tmpdir(), 'mcp-aio-r536-verify-'))
+  try {
+    const r536ExpDir = join(r536Dir, 'exports')
+    await mkdir(r536ExpDir)
+    const r536ChainFile = join(r536Dir, 'chain.json')
+    const r536Status = await new SlaDeliveryService(join(r536Dir, 'sla-deliveries.json')).queueStatus(20)
+    const r536JsonContent = renderSlaMetricsContent(r536Status, 'json').content
+    const r536PromContent = renderSlaMetricsContent(r536Status, 'prometheus').content
+    const r536Keys = generateKeyPairSync('ed25519')
+    const r536Pem = r536Keys.publicKey.export({ type: 'spki', format: 'pem' }).toString()
+    const r536Stamp = (payload: string) => ({
+      algorithm: 'Ed25519' as const,
+      keyId: 'r536-test-key',
+      publicKeyFingerprint: 'sha256:r536test',
+      publicKeyPem: r536Pem,
+      signature: cryptoSign(null, Buffer.from(payload, 'utf8'), r536Keys.privateKey).toString('base64'),
+      signedAt: '2026-12-26T12:00:00.000Z',
+    })
+    const r536Zeros = '0'.repeat(64)
+    const r536Id1 = `slaexp_${'a'.repeat(16)}`
+    const r536Id2 = `slaexp_${'b'.repeat(16)}`
+    const r536Payload1 = slaMetricsSigningPayload({ id: r536Id1, createdAt: '2026-12-26T12:00:00.000Z', format: 'json', contentSha256: createHashHex(r536JsonContent), prevHash: r536Zeros })
+    const r536First = buildSlaMetricsExport({
+      status: r536Status, format: 'json', id: r536Id1, index: 1, createdAt: '2026-12-26T12:00:00.000Z', prevHash: r536Zeros,
+      stamp: r536Stamp(r536Payload1), filePath: `sla-metrics-exports/${r536Id1}.json`,
+    })
+    const r536Payload2 = slaMetricsSigningPayload({ id: r536Id2, createdAt: '2026-12-26T12:01:00.000Z', format: 'prometheus', contentSha256: createHashHex(r536PromContent), prevHash: r536First.chainEntry.entryHash })
+    const r536Second = buildSlaMetricsExport({
+      status: r536Status, format: 'prometheus', id: r536Id2, index: 2, createdAt: '2026-12-26T12:01:00.000Z', prevHash: r536First.chainEntry.entryHash,
+      stamp: r536Stamp(r536Payload2), filePath: `sla-metrics-exports/${r536Id2}.json`,
+    })
+    const r536Export1 = join(r536ExpDir, `${r536First.file.id}.json`)
+    const r536Export2 = join(r536ExpDir, `${r536Second.file.id}.json`)
+    await writeFile(r536Export1, JSON.stringify(r536First.file))
+    await writeFile(r536Export2, JSON.stringify(r536Second.file))
+    await writeFile(join(r536ExpDir, 'notes.txt'), 'ignored')
+    await writeFile(r536ChainFile, JSON.stringify({ version: 1, entries: [r536First.chainEntry, r536Second.chainEntry], trimmedStart: false, firstIndex: 1 }))
+    const r536DirResult = verifySlaExportDirectory(r536ExpDir, r536ChainFile)
+    assert.equal(r536DirResult.ok, true)
+    assert.equal(r536DirResult.mode, 'dir')
+    assert.equal(r536DirResult.scannedFiles, 2)
+    assert.equal(r536DirResult.passed, 2)
+    assert.equal(r536DirResult.failed, 0)
+    const r536DirEmpty = await mkdtemp(join(tmpdir(), 'mcp-aio-r536-empty-'))
+    try {
+      const r536EmptyResult = verifySlaExportDirectory(r536DirEmpty, r536ChainFile)
+      assert.equal(r536EmptyResult.ok, false)
+      assert.equal(r536EmptyResult.usageErrors, 1)
+      assert.equal(r536EmptyResult.error, 'directory_empty')
+    } finally {
+      await rm(r536DirEmpty, { recursive: true, force: true })
+    }
+    const r536MissingResult = verifySlaExportDirectory(join(r536Dir, 'missing-dir'), r536ChainFile)
+    assert.equal(r536MissingResult.usageErrors, 1)
+    assert.ok(r536MissingResult.error?.startsWith('directory_unreadable'))
+    const r536Tsx = join(process.cwd(), 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx')
+    const r536Cli = (...cliArgs: string[]) => spawnSync(r536Tsx, ['scripts/verify-sla-export.mts', ...cliArgs], { cwd: process.cwd(), encoding: 'utf8' })
+    const r536CliOk = r536Cli('--dir', r536ExpDir, '--chain', r536ChainFile)
+    assert.equal(r536CliOk.status, 0, r536CliOk.stderr)
+    assert.ok(r536CliOk.stdout.includes('SUMMARY: 2/2 verified'))
+    assert.ok(r536CliOk.stdout.includes('VERIFIED'))
+    const r536ReportPath = join(r536ExpDir, 'sla-export-verification-report.json')
+    const r536Report = JSON.parse(await readFile(r536ReportPath, 'utf8')) as { mode: string; ok: boolean; passed: number; total: number; scannedFiles: number; results: unknown[] }
+    assert.equal(r536Report.mode, 'dir')
+    assert.equal(r536Report.ok, true)
+    assert.equal(r536Report.total, 2)
+    assert.equal(r536Report.passed, 2)
+    assert.equal(r536Report.scannedFiles, 2)
+    assert.equal(r536Report.results.length, 2)
+    const r536CustomReport = join(r536Dir, 'custom-report.json')
+    const r536CliJson = r536Cli('--dir', r536ExpDir, '--chain', r536ChainFile, '--json', '--report', r536CustomReport)
+    assert.equal(r536CliJson.status, 0, r536CliJson.stderr)
+    const r536CliJsonReport = JSON.parse(r536CliJson.stdout) as { mode: string; ok: boolean; reportFile: string; passed: number }
+    assert.equal(r536CliJsonReport.mode, 'dir')
+    assert.equal(r536CliJsonReport.ok, true)
+    assert.equal(r536CliJsonReport.reportFile, r536CustomReport)
+    assert.equal(r536CliJsonReport.passed, 2)
+    const r536CustomRead = JSON.parse(await readFile(r536CustomReport, 'utf8')) as { mode: string; total: number }
+    assert.equal(r536CustomRead.mode, 'dir')
+    assert.equal(r536CustomRead.total, 2)
+    assert.equal(r536Cli('--dir', join(r536Dir, 'missing-dir'), '--chain', r536ChainFile).status, 2, 'missing dir exits 2')
+    assert.equal(r536Cli('--dir', r536Dir, '--chain', r536ChainFile).status, 2, 'dir without exports exits 2')
+    await writeFile(r536Export1, JSON.stringify({ ...r536First.file, content: `${r536First.file.content} ` }))
+    const r536CliBad = r536Cli('--dir', r536ExpDir, '--chain', r536ChainFile, '--json')
+    assert.equal(r536CliBad.status, 1, 'tampered export exits 1')
+    const r536BadReport = JSON.parse(r536CliBad.stdout) as { ok: boolean; failed: number; passed: number }
+    assert.equal(r536BadReport.ok, false)
+    assert.equal(r536BadReport.failed, 1)
+    assert.equal(r536BadReport.passed, 1)
+    const r536ChainBad = join(r536Dir, 'broken-chain.json')
+    await writeFile(r536ChainBad, JSON.stringify({ version: 1, entries: [{ ...r536First.chainEntry, entryHash: 'f'.repeat(64) }, r536First.chainEntry] }))
+    await writeFile(r536Export1, JSON.stringify(r536First.file))
+    const r536CliChainBad = r536Cli('--dir', r536ExpDir, '--chain', r536ChainBad)
+    assert.equal(r536CliChainBad.status, 1, 'broken chain fails directory verification')
+    assert.ok(await readdir(r536ExpDir))
+  } finally {
+    await rm(r536Dir, { recursive: true, force: true })
+  }
+
+  // R536: task archive receives old resolved records before storage shrinks; dry-run writes nothing.
+  const r536TaskDay = 24 * 60 * 60_000
+  const r536RealNow = Date.now()
+  const r536ArchiveDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r536-archive-'))
+  try {
+    const r536TasksFile = join(r536ArchiveDir, 'observability-tasks.json')
+    const r536ArchiveStore = new ObservabilityTaskStore(r536TasksFile)
+    await r536ArchiveStore.init()
+    const r536Input = {
+      recommendationId: 'high_error_rate:r536_old', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r536_old', group: 'other',
+      reason: 'Error rate high', numbers: { calls: 9, errors: 8 }, action: 'Fix tool.',
+    }
+    const r536OldTask = await r536ArchiveStore.accept(r536Input, 'tok-owner-a', r536RealNow - 170 * r536TaskDay)
+    const r536Resolved = await r536ArchiveStore.resolve(r536Input.recommendationId, { ownerId: 'tok-owner-a', operator: false }, { description: 'Fixed in r536', recordedAt: new Date(r536RealNow - 169 * r536TaskDay).toISOString() }, r536RealNow - 169 * r536TaskDay)
+    assert.equal(r536Resolved.ok, true)
+    const r536FreshTask = await r536ArchiveStore.accept({ ...r536Input, recommendationId: 'high_error_rate:r536_fresh', subject: 'r536_fresh' }, 'tok-owner-b', r536RealNow - 1000)
+    const r536PruneAt = r536RealNow + 20 * r536TaskDay
+    const r536Dry = await r536ArchiveStore.prune(r536PruneAt, { dryRun: true })
+    assert.equal(r536Dry.dropped, 1)
+    assert.equal(r536Dry.archived, 1)
+    assert.equal(r536Dry.trimmed, true)
+    assert.ok(r536Dry.archiveFile && /observability-tasks-archive[\\/]\d{4}-\d{2}-\d{2}\.jsonl$/.test(r536Dry.archiveFile))
+    const r536BeforeReal = JSON.parse(await readFile(r536TasksFile, 'utf8')) as { tasks: ObservabilityTask[] }
+    assert.equal(r536BeforeReal.tasks.length, 2, 'dry-run does not shrink task state')
+    let r536ArchiveExists = true
+    try { await readFile(r536Dry.archiveFile!) } catch { r536ArchiveExists = false }
+    assert.equal(r536ArchiveExists, false, 'dry-run does not create archive')
+    const r536Real = await r536ArchiveStore.prune(r536PruneAt)
+    assert.equal(r536Real.dropped, 1)
+    assert.equal(r536Real.archived, 1)
+    assert.equal(r536Real.archiveFile, r536Dry.archiveFile)
+    const r536ArchiveRaw = await readFile(r536Real.archiveFile!, 'utf8')
+    const r536ArchiveLines = r536ArchiveRaw.trim().split('\n').map((line) => JSON.parse(line) as ObservabilityTask)
+    assert.equal(r536ArchiveLines.length, 1)
+    assert.equal(r536ArchiveLines[0]!.id, r536OldTask.id)
+    assert.equal(r536ArchiveLines[0]!.status, 'resolved')
+    assert.equal(r536ArchiveLines[0]!.ownerTokenId, 'tok-owner-a')
+    assert.equal(r536ArchiveLines[0]!.recommendationId, r536Input.recommendationId)
+    const r536AfterReal = JSON.parse(await readFile(r536TasksFile, 'utf8')) as { tasks: ObservabilityTask[]; trimmedStart?: boolean }
+    assert.equal(r536AfterReal.tasks.length, 1)
+    assert.equal(r536AfterReal.tasks[0]!.id, r536FreshTask.id)
+    assert.equal(r536AfterReal.trimmedStart, true)
+    // Persist path also archives old tasks before trimming: seed an old task in state, then accept a fresh one.
+    const r536Seeded = JSON.parse(await readFile(r536TasksFile, 'utf8')) as { version: number; tasks: ObservabilityTask[]; trimmedStart?: boolean; trimmedAt?: string }
+    const r536OldPersistTask: ObservabilityTask = {
+      ...(r536Resolved.ok ? r536Resolved.task : r536OldTask),
+      id: 'otk_r536_old_persist',
+      recommendationId: 'high_error_rate:r536_old_persist',
+      subject: 'r536_old_persist',
+      createdAt: new Date(r536PruneAt - 200 * r536TaskDay).toISOString(),
+      updatedAt: new Date(r536PruneAt - 200 * r536TaskDay).toISOString(),
+    }
+    r536Seeded.tasks.push(r536OldPersistTask)
+    await writeFile(r536TasksFile, JSON.stringify(r536Seeded))
+    await r536ArchiveStore.accept({ ...r536Input, recommendationId: 'high_error_rate:r536_fresh_2', subject: 'r536_fresh_2' }, 'tok-owner-b', r536RealNow - 500)
+    const r536ArchiveDirPath = join(r536ArchiveDir, 'observability-tasks-archive')
+    const r536ArchiveFiles = (await readdir(r536ArchiveDirPath)).filter((name) => name.endsWith('.jsonl'))
+    const r536ArchiveAfterPersist: ObservabilityTask[] = []
+    for (const name of r536ArchiveFiles) {
+      const raw = await readFile(join(r536ArchiveDirPath, name), 'utf8')
+      for (const line of raw.trim().split('\n')) if (line.trim()) r536ArchiveAfterPersist.push(JSON.parse(line) as ObservabilityTask)
+    }
+    assert.equal(r536ArchiveAfterPersist.length, 2, 'persist archives the task it trims')
+    const r536PersistEntry = r536ArchiveAfterPersist.find((task) => task.id === 'otk_r536_old_persist')
+    assert.ok(r536PersistEntry, 'old seeded task is archived before deletion')
+    assert.equal(r536PersistEntry!.ownerTokenId, 'tok-owner-a')
+    assert.equal(r536PersistEntry!.status, 'resolved')
+    const r536AfterPersist = JSON.parse(await readFile(r536TasksFile, 'utf8')) as { tasks: ObservabilityTask[] }
+    assert.equal(r536AfterPersist.tasks.length, 2)
+    assert.equal(r536AfterPersist.tasks.some((task) => task.id === 'otk_r536_old_persist'), false)
+  } finally {
+    await rm(r536ArchiveDir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive)')

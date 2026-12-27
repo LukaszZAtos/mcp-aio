@@ -1,0 +1,19 @@
+{
+  "retention.health": "Estado de retención: {status}",
+  "retention.health.ok": "OK",
+  "retention.health.warn": "Aviso",
+  "retention.health.critical": "Crítico",
+  "retention.healthWarnings": "Avisos: {warnings}",
+  "retention.orphansTitle": "Archivos de exportación huérfanos: {count} ({size})",
+  "retention.orphanLine": "Archivo: {id} · {size} · {mtime}",
+  "retention.byOwner": "Tareas por propietario: {owners}",
+  "retention.archive": "Archivo de tareas: {files} archivos, {entries} entradas, {size}, más antiguo {oldest}, más reciente {newest}",
+  "retention.pruneDryRun": "Vista previa de limpieza (dry-run)",
+  "retention.pruneConfirm": "Confirmar limpieza",
+  "retention.pruneCancel": "Cancelar",
+  "retention.pruneBusy": "Limpiando…",
+  "retention.prunePreview": "Vista previa: estados cambiados {states}; cadena -{entries}, archivos -{files}, tareas -{tasks} (archivadas {archived})",
+  "retention.pruneDone": "Limpieza completada: estados cambiados {states}; cadena -{entries}, archivos -{files}, tareas -{tasks} (archivadas {archived})",
+  "retention.pruneError": "No se pudo ejecutar la limpieza de retención.",
+  "retention.pruneAudit": "Auditoría: {actor} a las {at} (registrada: {recorded})"
+}

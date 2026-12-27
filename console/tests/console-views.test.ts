@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { appendFile, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, cp, mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 
@@ -2613,6 +2613,249 @@ async function main(): Promise<void> {
     assert.ok(r535SlaSource.includes('data-retention-status'))
     assert.ok(r535SlaSource.includes('data-retention-row="chain"'))
     assert.ok(r535SlaSource.includes('data-retention-row="tasks"'))
+
+    // R536: cursor context errors in 6 languages, snapshot asOf preservation
+    // across >100 pages, pageSize cap, and retention prune dry-run/real/audit.
+    const r536DecodeCursor = (tokenValue: string): AnyRecord => JSON.parse(Buffer.from(tokenValue, 'base64url').toString('utf8')) as AnyRecord
+    const r536ContextLangs: Array<[string, string]> = [
+      ['pl', 'Kursor rekomendacji nie pasuje'],
+      ['en', 'Recommendation cursor does not match'],
+      ['de', 'Empfehlungscursor passt nicht'],
+      ['es', 'cursor de recomendaciones no coincide'],
+      ['fr', 'curseur de recommandations ne correspond pas'],
+      ['uk', 'Курсор рекомендацій не відповідає'],
+    ]
+    for (const [lang, expected] of r536ContextLangs) {
+      const mismatch = await apiCall(`/api/observability/recommendations?lang=${lang}&windowMinutes=60&limit=2&name=fs_read&after=${encodeURIComponent(r535Cursor!)}`)
+      assert.equal(mismatch.status, 400, `${lang} filter change must reject cursor`)
+      assert.equal(mismatch.json!.code, 'INVALID_RECOMMENDATION_CURSOR_CONTEXT')
+      assert.ok(String(mismatch.json!.message ?? '').includes(expected), `${lang} context message: ${String(mismatch.json!.message)}`)
+    }
+    for (const [path, label] of [
+      [`/api/observability/recommendations?windowMinutes=120&limit=2&after=${encodeURIComponent(r535Cursor!)}`, 'window change'],
+      [`/api/observability/recommendations?windowMinutes=60&limit=2&kind=high_error_rate&after=${encodeURIComponent(r535Cursor!)}`, 'kind change'],
+      [`/api/observability/recommendations?windowMinutes=60&limit=2&severity=high&after=${encodeURIComponent(r535Cursor!)}`, 'severity change'],
+      [`/api/observability/recommendations?windowMinutes=60&limit=2&dataOnly=true&after=${encodeURIComponent(r535Cursor!)}`, 'dataOnly change'],
+      [`/api/observability/recommendations?windowMinutes=60&limit=2&afterMinutes=30&after=${encodeURIComponent(r535Cursor!)}`, 'effect window change'],
+      [`/api/observability/recommendations/export?format=json&windowMinutes=120&pageSize=2&after=${encodeURIComponent(r535Cursor!)}`, 'export window change'],
+      [`/api/observability/recommendations/export?format=csv&windowMinutes=60&pageSize=2&name=fs_read&after=${encodeURIComponent(r535Cursor!)}`, 'csv filter change'],
+      [`/api/observability/recommendations/export?format=ndjson&windowMinutes=60&pageSize=2&group=other&after=${encodeURIComponent(r535Cursor!)}`, 'ndjson group change'],
+    ] as const) {
+      const res = await apiCall(path)
+      assert.equal(res.status, 400, `${label} must be rejected`)
+      assert.equal(res.json!.code, 'INVALID_RECOMMENDATION_CURSOR_CONTEXT', label)
+    }
+    const r536SameContext = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=2&after=${encodeURIComponent(r535Cursor!)}`)
+    assert.equal(r536SameContext.status, 200, r536SameContext.text)
+    const r536OldV1Cursor = Buffer.from(JSON.stringify({ v: 1, asOf: Date.now(), key: ['50', '1', '3', '0', 'a', 'b'] }), 'utf8').toString('base64url')
+    for (const path of [
+      `/api/observability/recommendations?windowMinutes=60&limit=2&after=${r536OldV1Cursor}`,
+      `/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=2&after=${r536OldV1Cursor}`,
+    ]) {
+      const oldVersion = await apiCall(path)
+      assert.equal(oldVersion.status, 400, 'v1 cursor is rejected')
+      assert.equal(oldVersion.json!.code, 'INVALID_RECOMMENDATION_CURSOR')
+    }
+    for (const badSize of ['1001', '999999999999999999999']) {
+      const tooBig = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=${badSize}`)
+      assert.equal(tooBig.status, 400, 'pageSize over 1000 must be rejected')
+      assert.equal(tooBig.json!.code, 'INVALID_RECOMMENDATION_PAGE_SIZE')
+    }
+    // Seed enough rows for three pages with pageSize above 100, then check the
+    // follow-up cursor keeps the original asOf and filtersHash.
+    const r536SeedAt = new Date(Date.now() - 2 * 60_000).toISOString()
+    const r536SeedLines: string[] = []
+    for (let i = 0; i < 130; i += 1) {
+      for (let j = 0; j < 5; j += 1) {
+        r536SeedLines.push(JSON.stringify({
+          id: `ev_r536_seed_${i}_${j}`,
+          ts: r536SeedAt,
+          sessionId: 'obs-session',
+          agent: 'obs-test',
+          kind: 'tool',
+          tool: `r536_paging_tool_${String(i).padStart(3, '0')}`,
+          status: 'error',
+          error: 'Invalid arguments: required field path is missing',
+          durationMs: 50,
+          args: '{}',
+        }))
+      }
+    }
+    await appendFile(join(consoleHome, 'traces', 'events.jsonl'), `${r536SeedLines.join('\n')}\n`, 'utf8')
+    const r536Page1Res = await fetch(`${base}/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=101`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r536Page1Res.status, 200)
+    const r536Page1 = await r536Page1Res.json() as AnyRecord
+    const r536Page1Total = Number(r536Page1Res.headers.get('x-total-count'))
+    assert.ok(r536Page1Total > 121, `expected >121 rows for multi-page cursor test, got ${r536Page1Total}`)
+    const r536Cursor1 = (r536Page1.paging as AnyRecord).nextCursor as string
+    assert.equal(typeof r536Cursor1, 'string')
+    const r536Cursor1Data = r536DecodeCursor(r536Cursor1)
+    assert.equal(r536Cursor1Data.v, 2)
+    assert.equal(typeof r536Cursor1Data.filtersHash, 'string')
+    assert.equal(String(r536Cursor1Data.filtersHash).length, 64)
+    const r536Page2 = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=20&after=${encodeURIComponent(r536Cursor1)}`)
+    assert.equal(r536Page2.status, 200, r536Page2.text)
+    assert.equal((r536Page2.json!.recommendations as AnyRecord[]).length, 20)
+    const r536Cursor2 = (r536Page2.json!.paging as AnyRecord).nextCursor as string
+    assert.equal(typeof r536Cursor2, 'string')
+    const r536Cursor2Data = r536DecodeCursor(r536Cursor2)
+    assert.equal(r536Cursor2Data.v, 2)
+    assert.equal(r536Cursor2Data.asOf, r536Cursor1Data.asOf, 'follow-up page keeps original snapshot asOf')
+    assert.equal(r536Cursor2Data.filtersHash, r536Cursor1Data.filtersHash, 'follow-up page keeps filtersHash')
+    await appendFile(join(consoleHome, 'traces', 'events.jsonl'), `${JSON.stringify({
+      id: 'ev_r536_inflow_mid_stream', ts: new Date(Date.now() + 60_000).toISOString(), sessionId: 'obs-session', agent: 'obs-test', kind: 'tool',
+      tool: 'r536_paging_tool_000', status: 'error', error: 'Invalid arguments: required field path is missing', durationMs: 50, args: '{}',
+    })}\n`, 'utf8')
+    const r536Page3 = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=50&after=${encodeURIComponent(r536Cursor2)}`)
+    assert.equal(r536Page3.status, 200, r536Page3.text)
+    assert.equal(r536DecodeCursor((r536Page3.json!.paging as AnyRecord).nextCursor ?? r536Cursor2).asOf, r536Cursor1Data.asOf)
+
+    // R536: retention status exposes health, orphan report, byOwner and archive;
+    // prune defaults to dry-run, writes an audit event, and real prune archives tasks.
+    const r536BackupTasksPath = join(consoleHome, 'observability-tasks.json')
+    const r536BackupTasks = await readFile(r536BackupTasksPath).catch(() => null)
+    const r536BackupStallPath = join(consoleHome, 'osiris-stall-alerts.json')
+    const r536BackupStall = await readFile(r536BackupStallPath).catch(() => null)
+    const r536BackupSkillPath = join(consoleHome, 'skill-sync-state.json')
+    const r536BackupSkill = await readFile(r536BackupSkillPath).catch(() => null)
+    const r536Now = Date.now()
+    const r536OldIso = new Date(r536Now - 200 * 24 * 60 * 60_000).toISOString()
+    const r536FreshIso = new Date(r536Now - 1000).toISOString()
+    const r536TaskOld = {
+      id: 'otk_r536_old', ownerTokenId: 'tok_r536_owner_a', recommendationId: 'high_error_rate:r536_old', kind: 'high_error_rate', severity: 'high',
+      subjectType: 'tool', subject: 'r536_old', group: 'other', reason: 'Error rate high', numbers: { calls: 9, errors: 8 }, action: 'Fix tool.',
+      status: 'resolved', createdAt: r536OldIso, updatedAt: r536OldIso, resolvedAt: r536OldIso, history: [],
+    }
+    const r536TaskFresh = {
+      ...r536TaskOld, id: 'otk_r536_fresh', ownerTokenId: 'tok_r536_owner_b', recommendationId: 'high_error_rate:r536_fresh', subject: 'r536_fresh',
+      status: 'accepted', createdAt: r536FreshIso, updatedAt: r536FreshIso, resolvedAt: null,
+    }
+    await mkdir(join(consoleHome, 'sla-metrics-exports'), { recursive: true })
+    const r536OrphanId = `slaexp_${'c'.repeat(16)}`
+    const r536OrphanPath = join(consoleHome, 'sla-metrics-exports', `${r536OrphanId}.json`)
+    await writeFile(r536OrphanPath, JSON.stringify({ id: r536OrphanId, orphan: true }))
+    const r536OldDate = new Date(r536Now - 48 * 60 * 60_000)
+    await utimes(r536OrphanPath, r536OldDate, r536OldDate)
+    await writeFile(r536BackupTasksPath, JSON.stringify({ version: 1, tasks: [r536TaskOld, r536TaskFresh] }))
+    const r536StallOld = new Date(r536Now - 40 * 24 * 60 * 60_000).toISOString()
+    const r536SkillRun = (id: string, startedAt: string) => ({
+      id, trigger: 'manual', startedAt, finishedAt: startedAt, durationMs: 1, fetched: 0, skipped: 0, errors: 0, entries: 0,
+      sources: [], diff: { added: 0, removed: 0, changed: 0 },
+    })
+    await writeFile(r536BackupSkillPath, JSON.stringify({
+      version: 1,
+      runs: [
+        r536SkillRun('skill-sync-r536-fresh', new Date(r536Now - 60_000).toISOString()),
+        r536SkillRun('skill-sync-r536-old', new Date(r536Now - 40 * 24 * 60 * 60_000).toISOString()),
+      ],
+      backoffs: {},
+    }))
+    await writeFile(r536BackupStallPath, JSON.stringify({
+      version: 1,
+      keys: { 'r536_old:2020-01-01': r536StallOld, 'r536_old:2026-12-26': r536StallOld },
+      tasks: {},
+      alerts: [{ at: r536StallOld, taskId: 'otk_r536_old', level: 1 }, { at: new Date(r536Now - 1000).toISOString(), taskId: 'otk_r536_fresh', level: 1 }],
+    }))
+    const r536StatusBefore = await apiCall('/api/observability/retention')
+    assert.equal(r536StatusBefore.status, 200, r536StatusBefore.text)
+    const r536StatusBeforeJson = r536StatusBefore.json!
+    assert.ok(['ok', 'warn', 'critical'].includes(String((r536StatusBeforeJson.health as AnyRecord).status)))
+    assert.equal(typeof (r536StatusBeforeJson.health as AnyRecord).states, 'object')
+    const r536OrphansBefore = (r536StatusBeforeJson.exports as AnyRecord).orphans as AnyRecord[]
+    assert.ok(r536OrphansBefore.some((orphan) => orphan.id === r536OrphanId && orphan.olderThanOrphanMaxAge === true), 'orphan export file is reported')
+    assert.equal(typeof (r536StatusBeforeJson.exports as AnyRecord).orphanBytes, 'number')
+    assert.equal((r536StatusBeforeJson.tasks as AnyRecord).byOwner && ((r536StatusBeforeJson.tasks as AnyRecord).byOwner as AnyRecord).tok_r536_owner_b, 1, 'byOwner counts retained tasks')
+    assert.equal((r536StatusBeforeJson.tasks as AnyRecord).byOwner && ((r536StatusBeforeJson.tasks as AnyRecord).byOwner as AnyRecord).tok_r536_owner_a, undefined, 'expired task is not counted as retained')
+    assert.equal(typeof ((r536StatusBeforeJson.tasks as AnyRecord).archive as AnyRecord).files, 'number')
+    assert.equal((await apiCall('/api/observability/retention/prune', { method: 'POST', body: { dryRun: false }, token: obsReaderAToken.token })).status, 403, 'prune is operator-only')
+    assert.equal((await apiCall('/api/observability/retention/prune', { method: 'POST', body: { dryRun: false }, token: null })).status, 401, 'prune requires auth')
+    const r536InvalidDry = await apiCall('/api/observability/retention/prune', { method: 'POST', body: { dryRun: 'yes' } })
+    assert.equal(r536InvalidDry.status, 400)
+    assert.equal(r536InvalidDry.json!.code, 'INVALID_RETENTION_PRUNE_DRY_RUN')
+    const r536Dry = await apiCall('/api/observability/retention/prune', { method: 'POST', body: {} })
+    assert.equal(r536Dry.status, 200, r536Dry.text)
+    assert.equal(r536Dry.json!.ok, true, r536Dry.text)
+    assert.equal(r536Dry.json!.dryRun, true, 'prune defaults to dry-run')
+    assert.equal((r536Dry.json!.audit as AnyRecord).recorded, true)
+    assert.equal((r536Dry.json!.audit as AnyRecord).event, 'observability.retention.pruned')
+    assert.equal(typeof (r536Dry.json!.audit as AnyRecord).eventId, 'string')
+    assert.equal(typeof (r536Dry.json!.actor as AnyRecord).label, 'string')
+    assert.equal(((r536Dry.json!.actions as AnyRecord).tasks as AnyRecord).applied, false)
+    assert.equal(((r536Dry.json!.actions as AnyRecord).tasks as AnyRecord).dropped, 1)
+    assert.equal(((r536Dry.json!.actions as AnyRecord).tasks as AnyRecord).archived, 1)
+    assert.ok(Number(((r536Dry.json!.actions as AnyRecord).exports as AnyRecord).droppedFiles) >= 1)
+    assert.equal(((r536Dry.json!.actions as AnyRecord).skillSyncState as AnyRecord).droppedRuns, 1, 'dry-run reports old skill sync runs')
+    assert.equal(((r536Dry.json!.actions as AnyRecord).exports as AnyRecord).applied, false)
+    assert.ok((r536Dry.json!.orphans as AnyRecord[]).some((orphan) => orphan.id === r536OrphanId), 'dry-run reports orphans')
+    const r536TasksDuringDry = JSON.parse(await readFile(r536BackupTasksPath, 'utf8')) as { tasks: AnyRecord[] }
+    assert.equal(r536TasksDuringDry.tasks.length, 2, 'dry-run keeps task state intact')
+    assert.ok((await readdir(join(consoleHome, 'sla-metrics-exports'))).includes(`${r536OrphanId}.json`), 'dry-run keeps orphan file')
+    const r536EventsAfterDry = await readFile(join(consoleHome, 'events', 'events.jsonl'), 'utf8')
+    assert.ok(r536EventsAfterDry.split('\n').some((line) => line.includes('observability.retention.pruned') && line.includes('"dryRun":true')), 'dry-run is audited')
+    const r536RealPrune = await apiCall('/api/observability/retention/prune', { method: 'POST', body: { dryRun: false } })
+    assert.equal(r536RealPrune.status, 200, r536RealPrune.text)
+    assert.equal(r536RealPrune.json!.ok, true, r536RealPrune.text)
+    assert.equal(r536RealPrune.json!.dryRun, false)
+    const r536RealActions = r536RealPrune.json!.actions as AnyRecord
+    assert.equal((r536RealActions.tasks as AnyRecord).dropped, 1)
+    assert.equal((r536RealActions.tasks as AnyRecord).archived, 1)
+    assert.equal((r536RealActions.tasks as AnyRecord).applied, true)
+    const r536ArchiveFile = (r536RealActions.tasks as AnyRecord).archiveFile as string
+    assert.ok(r536ArchiveFile && r536ArchiveFile.includes('observability-tasks-archive'), 'task archive path returned')
+    const r536ArchiveContent = await readFile(r536ArchiveFile, 'utf8')
+    const r536ArchiveRows = r536ArchiveContent.trim().split('\n').map((line) => JSON.parse(line) as AnyRecord)
+    assert.equal(r536ArchiveRows.length, 1)
+    assert.equal(r536ArchiveRows[0]!.id, 'otk_r536_old')
+    assert.equal(r536ArchiveRows[0]!.status, 'resolved')
+    assert.equal(r536ArchiveRows[0]!.ownerTokenId, 'tok_r536_owner_a')
+    const r536TasksAfterReal = JSON.parse(await readFile(r536BackupTasksPath, 'utf8')) as { tasks: AnyRecord[]; trimmedStart?: boolean }
+    assert.equal(r536TasksAfterReal.tasks.length, 1)
+    assert.equal(r536TasksAfterReal.tasks[0]!.id, 'otk_r536_fresh')
+    assert.equal(r536TasksAfterReal.trimmedStart, true)
+    assert.equal((await readdir(join(consoleHome, 'sla-metrics-exports'))).includes(`${r536OrphanId}.json`), false, 'real prune removes old orphan file')
+    const r536StallAfter = JSON.parse(await readFile(r536BackupStallPath, 'utf8')) as AnyRecord
+    assert.equal((r536StallAfter.alerts as AnyRecord[]).length, 1, 'old osiris alert pruned')
+    assert.equal(r536StallAfter.trimmedStart, true)
+    assert.equal(Object.keys(r536StallAfter.keys as AnyRecord).length, 1, 'old daily key pruned')
+    assert.equal((r536RealActions.skillSyncState as AnyRecord).droppedRuns, 1)
+    const r536SkillAfter = JSON.parse(await readFile(r536BackupSkillPath, 'utf8')) as { runs: AnyRecord[] }
+    assert.equal(r536SkillAfter.runs.length, 1, 'real prune saves only fresh skill sync runs')
+    assert.equal(r536SkillAfter.runs[0]!.id, 'skill-sync-r536-fresh')
+    assert.ok(Array.isArray(r536RealPrune.json!.orphans))
+    const r536RetAfter = r536RealPrune.json!.retention as AnyRecord
+    assert.ok(['ok', 'warn', 'critical'].includes(String((r536RetAfter.health as AnyRecord).status)), 'prune response includes retention health')
+    assert.equal(((r536RetAfter.tasks as AnyRecord).byOwner as AnyRecord).tok_r536_owner_b, 1)
+    assert.equal(((r536RetAfter.tasks as AnyRecord).byOwner as AnyRecord).tok_r536_owner_a, undefined)
+    const r536RetStatusAfter = await apiCall('/api/observability/retention')
+    assert.equal(r536RetStatusAfter.status, 200, r536RetStatusAfter.text)
+    assert.equal(typeof (r536RetStatusAfter.json!.health as AnyRecord).status, 'string')
+    assert.ok((((r536RetStatusAfter.json!.tasks as AnyRecord).archive as AnyRecord).entries as number) >= 1)
+    const r536Idempotent = await apiCall('/api/observability/retention/prune', { method: 'POST', body: { dryRun: false } })
+    assert.equal(r536Idempotent.status, 200, r536Idempotent.text)
+    assert.equal(((r536Idempotent.json!.actions as AnyRecord).tasks as AnyRecord).dropped, 0)
+    assert.equal(((r536Idempotent.json!.actions as AnyRecord).tasks as AnyRecord).archived, 0)
+    assert.notEqual((r536Idempotent.json!.audit as AnyRecord).eventId, (r536Dry.json!.audit as AnyRecord).eventId)
+    const r536EventsAfterAll = await readFile(join(consoleHome, 'events', 'events.jsonl'), 'utf8')
+    const r536AuditLines = r536EventsAfterAll.split('\n').filter((line) => line.includes('observability.retention.pruned'))
+    assert.ok(r536AuditLines.length >= 3, 'dry-run, real and idempotent prunes are audited')
+    assert.ok(r536AuditLines.some((line) => line.includes('"dryRun":false')), 'real prune audit is stored')
+    const r536SlaSource2 = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+    assert.ok(r536SlaSource2.includes('data-retention-prune="dry-run"'))
+    assert.ok(r536SlaSource2.includes('data-retention-prune="confirm"'))
+    assert.ok(r536SlaSource2.includes('data-retention-prune="cancel"'))
+    assert.ok(r536SlaSource2.includes('data-retention-health'))
+    assert.ok(r536SlaSource2.includes('data-retention-orphans'))
+    assert.ok(r536SlaSource2.includes('data-retention-by-owner'))
+    assert.ok(r536SlaSource2.includes('data-retention-prune-message'))
+    const r536PanelSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationPanel.tsx'), 'utf8')
+    assert.ok(r536PanelSource.includes('INVALID_RECOMMENDATION_CURSOR_CONTEXT'))
+    assert.ok(r536PanelSource.includes('learn.cursorContextError'))
+    if (r536BackupTasks !== null) await writeFile(r536BackupTasksPath, r536BackupTasks)
+    else await rm(r536BackupTasksPath, { force: true })
+    if (r536BackupStall !== null) await writeFile(r536BackupStallPath, r536BackupStall)
+    else await rm(r536BackupStallPath, { force: true })
+    if (r536BackupSkill !== null) await writeFile(r536BackupSkillPath, r536BackupSkill)
+    else await rm(r536BackupSkillPath, { force: true })
 
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {

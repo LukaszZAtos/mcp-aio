@@ -2,7 +2,8 @@
  * R534: offline verification of a signed SLA metrics export against the audit
  * chain file (JSON or NDJSON from the operator chain endpoint).
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { verifySlaMetricsChain, verifySlaMetricsExport } from './sla-metrics-export.js'
 
 export interface ParsedSlaChainFile {
@@ -208,4 +209,43 @@ export function verifySlaExportBatchFiles(
     ...base,
     results,
   }
+}
+
+export interface SlaExportDirectoryResult extends SlaExportBatchResult {
+  mode: 'dir'
+  directory: string
+  scannedFiles: number
+  error?: string
+}
+
+/** R536: verify every SLA export in one directory against the chain in one pass. */
+export function verifySlaExportDirectory(
+  directory: string,
+  chainPath: string | null = null,
+): SlaExportDirectoryResult {
+  const base = {
+    mode: 'dir' as const,
+    directory,
+    scannedFiles: 0,
+    chainFile: chainPath || null,
+    chainFormat: null as string | null,
+    chain: null as ReturnType<typeof verifySlaMetricsChain> | null,
+    chainError: null as string | null,
+    results: [] as SlaExportBatchRow[],
+  }
+  let names: string[]
+  try {
+    if (!statSync(directory).isDirectory()) {
+      return { ok: false, total: 0, passed: 0, failed: 0, usageErrors: 1, ...base, error: 'directory_not_directory' }
+    }
+    names = readdirSync(directory).filter((name) => /^slaexp_[a-f0-9]{16}\.json$/.test(name)).sort()
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    return { ok: false, total: 0, passed: 0, failed: 0, usageErrors: 1, ...base, error: `directory_unreadable:${reason}` }
+  }
+  if (names.length === 0) {
+    return { ok: false, total: 0, passed: 0, failed: 0, usageErrors: 1, ...base, error: 'directory_empty' }
+  }
+  const batch = verifySlaExportBatchFiles(names.map((name) => join(directory, name)), chainPath)
+  return { ...batch, mode: 'dir', directory, scannedFiles: names.length }
 }

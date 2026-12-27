@@ -10468,5 +10468,95 @@
     "key": "retention.no",
     "pl": "nie",
     "en": "no"
+  },
+  {
+    "key": "learn.cursorContextError",
+    "pl": "Kursor rekomendacji nie pasuje do bieżących filtrów ani okna. Odśwież listę.",
+    "en": "Recommendation cursor does not match the current filters or window. Refresh the list."
+  },
+  {
+    "key": "retention.health",
+    "pl": "Stan retencji: {status}",
+    "en": "Retention health: {status}"
+  },
+  {
+    "key": "retention.health.ok",
+    "pl": "OK",
+    "en": "OK"
+  },
+  {
+    "key": "retention.health.warn",
+    "pl": "Uwaga",
+    "en": "Warning"
+  },
+  {
+    "key": "retention.health.critical",
+    "pl": "Krytyczny",
+    "en": "Critical"
+  },
+  {
+    "key": "retention.healthWarnings",
+    "pl": "Ostrzeżenia: {warnings}",
+    "en": "Warnings: {warnings}"
+  },
+  {
+    "key": "retention.orphansTitle",
+    "pl": "Osierocone pliki eksportu: {count} ({size})",
+    "en": "Orphan export files: {count} ({size})"
+  },
+  {
+    "key": "retention.orphanLine",
+    "pl": "Plik: {id} · {size} · {mtime}",
+    "en": "File: {id} · {size} · {mtime}"
+  },
+  {
+    "key": "retention.byOwner",
+    "pl": "Zadania według właściciela: {owners}",
+    "en": "Tasks by owner: {owners}"
+  },
+  {
+    "key": "retention.archive",
+    "pl": "Archiwum zadań: {files} plików, {entries} wpisów, {size}, najstarsze {oldest}, najnowsze {newest}",
+    "en": "Task archive: {files} files, {entries} entries, {size}, oldest {oldest}, newest {newest}"
+  },
+  {
+    "key": "retention.pruneDryRun",
+    "pl": "Podgląd czyszczenia (dry-run)",
+    "en": "Preview cleanup (dry-run)"
+  },
+  {
+    "key": "retention.pruneConfirm",
+    "pl": "Potwierdź czyszczenie",
+    "en": "Confirm cleanup"
+  },
+  {
+    "key": "retention.pruneCancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "retention.pruneBusy",
+    "pl": "Czyszczenie…",
+    "en": "Pruning…"
+  },
+  {
+    "key": "retention.prunePreview",
+    "pl": "Podgląd: zmienione stany {states}; łańcuch -{entries}, pliki -{files}, zadania -{tasks} (archiwum {archived})",
+    "en": "Preview: changed states {states}; chain -{entries}, files -{files}, tasks -{tasks} (archived {archived})"
+  },
+  {
+    "key": "retention.pruneDone",
+    "pl": "Czyszczenie wykonane: zmienione stany {states}; łańcuch -{entries}, pliki -{files}, zadania -{tasks} (archiwum {archived})",
+    "en": "Cleanup done: changed states {states}; chain -{entries}, files -{files}, tasks -{tasks} (archived {archived})"
+  },
+  {
+    "key": "retention.pruneError",
+    "pl": "Nie udało się wykonać czyszczenia retencji.",
+    "en": "Could not run retention cleanup."
+  },
+  {
+    "key": "retention.pruneAudit",
+    "pl": "Audyt: {actor} o {at} (zapisany: {recorded})",
+    "en": "Audit: {actor} at {at} (recorded: {recorded})"
   }
 ]

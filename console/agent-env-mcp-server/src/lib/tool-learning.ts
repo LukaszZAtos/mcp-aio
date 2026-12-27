@@ -19,6 +19,7 @@
  * error in one tool >= 3 times in external feedback reports). Existing rules
  * and thresholds are unchanged.
  */
+import { createHash } from 'node:crypto'
 import type { TraceEvent } from '../store/traces.js'
 import type { ObservabilityFeedbackCall, ObservabilityFeedbackReport } from '../store/observability-feedback.js'
 import type { ObservabilityTask } from '../store/observability-tasks.js'
@@ -465,10 +466,53 @@ export function recommendationCalls(recommendation: Pick<ToolRecommendation, 'nu
 /** R535: sort key in the exact recommendation order (impact, severity, calls, kind, subject, id). */
 export type RecommendationSortKey = readonly [number, number, number, number, string, string]
 
+export const RECOMMENDATION_CURSOR_VERSION = 2
+
 export interface RecommendationCursor {
-  v: 1
+  v: 2
   asOf: number
+  filtersHash: string
   key: RecommendationSortKey
+}
+
+export interface RecommendationFilterContext {
+  windowMinutes: number
+  afterMinutes: number
+  name: string | null
+  group: string | null
+  kind: RecommendationKind | null
+  severity: RecommendationSeverity | null
+  dataOnly: boolean
+  expand: 'never_used' | null
+  hash: string
+}
+
+/** R536: normalize recommendation filters and hash the exact context bound to a cursor. */
+export function recommendationFilterContext(options: ToolRecommendationsOptions = {}): RecommendationFilterContext {
+  const windowMinutes = clampInt(options.windowMinutes, 60, 1, 1440)
+  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
+  const rawName = typeof options.name === 'string' ? options.name.trim().slice(0, 120) : ''
+  const name = rawName ? rawName.toLowerCase() : null
+  const rawGroup = typeof options.group === 'string' ? options.group.trim().toLowerCase().slice(0, 80) : ''
+  const group = rawGroup || null
+  const kind = isKnownKind(options.kind) ? options.kind : null
+  const rawSeverity = typeof options.severity === 'string' ? options.severity.trim().toLowerCase() : ''
+  const severity = isKnownSeverity(rawSeverity) ? rawSeverity : null
+  const dataOnly = options.dataOnly === true
+  const rawExpand = typeof options.expand === 'string' ? options.expand.trim().toLowerCase() : ''
+  const expand: 'never_used' | null = rawExpand === 'never_used' || kind === 'never_used' ? 'never_used' : null
+  const hash = createHash('sha256').update(JSON.stringify({
+    v: RECOMMENDATION_CURSOR_VERSION,
+    windowMinutes,
+    afterMinutes,
+    name,
+    group,
+    kind,
+    severity,
+    dataOnly,
+    expand,
+  }), 'utf8').digest('hex')
+  return { windowMinutes, afterMinutes, name, group, kind, severity, dataOnly, expand, hash }
 }
 
 export function recommendationSortKey(
@@ -502,16 +546,17 @@ export function compareRecommendations(
   return compareRecommendationSortKeys(recommendationSortKey(a), recommendationSortKey(b))
 }
 
-export function encodeRecommendationCursor(asOf: number, key: RecommendationSortKey): string {
-  return Buffer.from(JSON.stringify({ v: 1, asOf: Math.trunc(asOf), key: [...key] }), 'utf8').toString('base64url')
+export function encodeRecommendationCursor(asOf: number, key: RecommendationSortKey, filtersHash: string): string {
+  return Buffer.from(JSON.stringify({ v: RECOMMENDATION_CURSOR_VERSION, asOf: Math.trunc(asOf), filtersHash, key: [...key] }), 'utf8').toString('base64url')
 }
 
 export function parseRecommendationCursor(raw: string): { ok: true; cursor: RecommendationCursor } | { ok: false; error: string } {
   if (!/^[A-Za-z0-9_-]{8,2048}$/.test(raw)) return { ok: false, error: 'malformed_cursor' }
   try {
     const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Partial<RecommendationCursor>
-    if (!parsed || typeof parsed !== 'object' || parsed.v !== 1) return { ok: false, error: 'invalid_cursor_version' }
+    if (!parsed || typeof parsed !== 'object' || parsed.v !== RECOMMENDATION_CURSOR_VERSION) return { ok: false, error: 'invalid_cursor_version' }
     if (typeof parsed.asOf !== 'number' || !Number.isSafeInteger(parsed.asOf) || parsed.asOf <= 0) return { ok: false, error: 'invalid_cursor_time' }
+    if (typeof parsed.filtersHash !== 'string' || !/^[a-f0-9]{64}$/.test(parsed.filtersHash)) return { ok: false, error: 'invalid_cursor_filters' }
     if (!Array.isArray(parsed.key) || parsed.key.length !== 6) return { ok: false, error: 'invalid_cursor_key' }
     const [impact, severity, calls, kind, subject, id] = parsed.key as unknown[]
     if (
@@ -524,7 +569,7 @@ export function parseRecommendationCursor(raw: string): { ok: true; cursor: Reco
     ) {
       return { ok: false, error: 'invalid_cursor_key' }
     }
-    return { ok: true, cursor: { v: 1, asOf: parsed.asOf, key: [impact, severity, calls, kind, subject, id] } }
+    return { ok: true, cursor: { v: 2, asOf: parsed.asOf, filtersHash: parsed.filtersHash, key: [impact, severity, calls, kind, subject, id] } }
   } catch {
     return { ok: false, error: 'malformed_cursor' }
   }
@@ -572,24 +617,24 @@ export function buildToolRecommendations(
   const rawAfter = typeof options.after === 'string' ? options.after.trim() : ''
   const parsedCursor = rawAfter ? parseRecommendationCursor(rawAfter) : null
   const cursor = parsedCursor && parsedCursor.ok ? parsedCursor.cursor : null
-  // R535: a cursor freezes the snapshot time so new events cannot shift rows.
+  const filterContext = recommendationFilterContext(options)
+  // R536: a cursor is bound to the exact filter/window context and freezes snapshot time.
+  if (cursor && cursor.filtersHash !== filterContext.hash) {
+    throw Object.assign(new Error('INVALID_RECOMMENDATION_CURSOR_CONTEXT'), { code: 'INVALID_RECOMMENDATION_CURSOR_CONTEXT' })
+  }
   const nowMs = cursor ? cursor.asOf : (options.nowMs ?? Date.now())
-  const windowMinutes = clampInt(options.windowMinutes, 60, 1, 1440)
+  const windowMinutes = filterContext.windowMinutes
   const windowMs = windowMinutes * 60_000
   const limit = clampInt(options.limit, 25, 1, 100)
   const offset = clampInt(options.offset, 0, 0, 1_000_000)
-  const rawName = typeof options.name === 'string' ? options.name.trim().slice(0, 120) : ''
-  const nameFilter = rawName ? rawName.toLowerCase() : null
-  const rawGroup = typeof options.group === 'string' ? options.group.trim().toLowerCase().slice(0, 80) : ''
-  const groupFilter = rawGroup || null
-  const kindFilter = isKnownKind(options.kind) ? options.kind : null
-  const rawSeverity = typeof options.severity === 'string' ? options.severity.trim().toLowerCase() : ''
-  const severityFilter = isKnownSeverity(rawSeverity) ? rawSeverity : null
-  const dataOnly = options.dataOnly === true
-  const rawExpand = typeof options.expand === 'string' ? options.expand.trim().toLowerCase() : ''
-  const expandNeverUsed = rawExpand === 'never_used' || kindFilter === 'never_used'
-  const expandFilter: 'never_used' | null = expandNeverUsed ? 'never_used' : null
-  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
+  const nameFilter = filterContext.name
+  const groupFilter = filterContext.group
+  const kindFilter = filterContext.kind
+  const severityFilter = filterContext.severity
+  const dataOnly = filterContext.dataOnly
+  const expandFilter = filterContext.expand
+  const expandNeverUsed = expandFilter === 'never_used'
+  const afterMinutes = filterContext.afterMinutes
   const recentStartMs = nowMs - windowMs
 
   const catalogByTool = new Map<string, ToolSchemaInfo>()
@@ -918,7 +963,7 @@ export function buildToolRecommendations(
   const nextOffset = consumed + paged.length < total ? consumed + paged.length : null
   const lastPaged = paged[paged.length - 1]
   const nextCursor = nextOffset !== null && lastPaged
-    ? encodeRecommendationCursor(nowMs, recommendationSortKey(lastPaged))
+    ? encodeRecommendationCursor(nowMs, recommendationSortKey(lastPaged), filterContext.hash)
     : null
 
   return {
