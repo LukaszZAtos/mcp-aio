@@ -39,8 +39,9 @@ on:
       - '.github/actions/**'
       - '.github/scripts/**'
       - '.github/workflows/ci.yml'
+  # Stacked PRs target feature branches or nightly before reaching main.
+  # Apply the same path gates to every base. Push builds remain main-only.
   pull_request:
-    branches: [main]
     paths:
       - 'agent-env-mcp-server/**'
       - '.agents/**'

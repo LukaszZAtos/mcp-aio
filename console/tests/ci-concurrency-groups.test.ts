@@ -115,3 +115,14 @@ test('a pull request still gets its own group on every workflow that runs one', 
   }
   assert.deepEqual(offenders, [], 'two pull requests sharing a group would cancel each other')
 })
+
+test('CI covers stacked pull requests without building every branch push', () => {
+  const source = workflows.find(({ name }) => name === 'ci.yml')!.source
+  const push = source.match(/^  push:\n((?:    .*\n)+)/m)?.[1]
+  const pr = source.match(/^  pull_request:\n((?:    .*\n)+)/m)?.[1]
+  assert.ok(push && pr, 'expected explicit push and pull_request triggers')
+  assert.match(push, /^    branches: \[main\]$/m)
+  assert.doesNotMatch(pr, /^    branches(?:-ignore)?:/m)
+  assert.match(pr, /^      - 'console\/\*\*'$/m)
+  assert.equal(pr.trim(), push.slice(push.indexOf('paths:')).trim(), 'PR and push path filters diverged')
+})
