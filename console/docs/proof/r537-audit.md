@@ -20,7 +20,9 @@ restored so `page` + `after` reports `INVALID_RECOMMENDATION_PAGING` before
 v3 page-size context checks. The browser E2E exposed that orphan download
 anchors used a bare URL without the in-memory bearer token (401); the panel
 now downloads CSV/JSON through an authenticated fetch + blob and the E2E
-clicks both links and validates the downloaded files.
+clicks both links and validates the downloaded files. The E2E seeds the old
+task after the server startup SLA watch pass, otherwise that watch prunes it
+before the UI dry-run can show it.
 
 ## 2. Limits
 

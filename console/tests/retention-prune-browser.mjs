@@ -122,7 +122,6 @@ let browser = null
 let log = ''
 try {
   await mkdir(join(home, 'sla-metrics-exports'), { recursive: true })
-  await writeFile(tasksPath, `${JSON.stringify(seedTasks())}\n`)
   await writeFile(orphanPath, JSON.stringify({ marker: 'r537-orphan' }))
   const tsx = process.platform === 'win32' ? 'tsx.cmd' : 'tsx'
   server = spawn(join(consoleRoot, 'node_modules', '.bin', tsx), ['server.ts'], {
@@ -145,6 +144,10 @@ try {
   server.stdout?.on('data', capture)
   server.stderr?.on('data', capture)
   await waitForServer(base, 60_000)
+  // Let the startup SLA watch pass the empty task store before seeding the task
+  // fixture; otherwise that watch prunes the old task before the UI dry-run.
+  await new Promise((done) => setTimeout(done, 1500))
+  await writeFile(tasksPath, `${JSON.stringify(seedTasks())}\n`)
 
   const executablePath = findChromium()
   browser = await chromium.launch({ executablePath })
