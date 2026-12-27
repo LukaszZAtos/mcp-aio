@@ -149,6 +149,9 @@ export const PLAN = [
   'tsx tests/user-language-http.test.ts',
   'tsx tests/cost-forecast.test.ts',
   'tsx tests/policy-simulator.test.ts',
+  'tsx tests/dry-run.test.ts',
+  'tsx tests/skill-marketplace.test.ts',
+  'tsx tests/external-agent-simulator.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -265,6 +268,9 @@ export const SHARDS = [
     'tsx tests/user-language.test.ts',
     'tsx tests/user-language-http.test.ts',
     'tsx tests/policy-simulator.test.ts',
+    'tsx tests/dry-run.test.ts',
+    'tsx tests/skill-marketplace.test.ts',
+    'tsx tests/external-agent-simulator.test.ts',
   ],
 ]
 

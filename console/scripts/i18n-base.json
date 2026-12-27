@@ -11303,5 +11303,285 @@
     "key": "trace.language",
     "pl": "Język",
     "en": "Language"
+  },
+  {
+    "key": "r549.market.title",
+    "pl": "Marketplace skilli i szablonow",
+    "en": "Skill and template marketplace"
+  },
+  {
+    "key": "r549.market.subtitle",
+    "pl": "Zainstalowane skille, szablony, katalog lokalny oraz zrodla repo i URL z wersjami, podpisem i ocena jakosci.",
+    "en": "Installed skills, templates, local catalog and repo/URL sources with versions, signature and quality score."
+  },
+  {
+    "key": "r549.market.refresh",
+    "pl": "Odswiez",
+    "en": "Refresh"
+  },
+  {
+    "key": "r549.market.loading",
+    "pl": "Ladowanie...",
+    "en": "Loading..."
+  },
+  {
+    "key": "r549.market.empty",
+    "pl": "Brak pozycji w marketplace.",
+    "en": "No marketplace entries."
+  },
+  {
+    "key": "r549.market.entriesTitle",
+    "pl": "Pozycje",
+    "en": "Entries"
+  },
+  {
+    "key": "r549.market.sourcesTitle",
+    "pl": "Zrodla",
+    "en": "Sources"
+  },
+  {
+    "key": "r549.market.sourcesSubtitle",
+    "pl": "Katalog lokalny pochodzi z AGENT_ENV_SKILL_MARKETPLACE_DIR lub katalogu skill-marketplace w domu. Repo i URL korzystaja z cache zrodel.",
+    "en": "The local catalog comes from AGENT_ENV_SKILL_MARKETPLACE_DIR or the skill-marketplace home directory. Repo and URL sources use the source cache."
+  },
+  {
+    "key": "r549.market.kpiTotal",
+    "pl": "Wszystkie",
+    "en": "Total"
+  },
+  {
+    "key": "r549.market.kpiInstalled",
+    "pl": "Zainstalowane",
+    "en": "Installed"
+  },
+  {
+    "key": "r549.market.kpiTemplates",
+    "pl": "Szablony",
+    "en": "Templates"
+  },
+  {
+    "key": "r549.market.kpiSigned",
+    "pl": "Podpisane",
+    "en": "Signed"
+  },
+  {
+    "key": "r549.market.scoreLabel",
+    "pl": "{0}/{1} pkt ({2})",
+    "en": "{0}/{1} pts ({2})"
+  },
+  {
+    "key": "r549.market.noDescription",
+    "pl": "Brak opisu.",
+    "en": "No description."
+  },
+  {
+    "key": "r549.market.preview",
+    "pl": "Podglad",
+    "en": "Preview"
+  },
+  {
+    "key": "r549.market.hidePreview",
+    "pl": "Ukryj podglad",
+    "en": "Hide preview"
+  },
+  {
+    "key": "r549.market.history",
+    "pl": "Historia",
+    "en": "History"
+  },
+  {
+    "key": "r549.market.versionsTitle",
+    "pl": "Historia wersji",
+    "en": "Version history"
+  },
+  {
+    "key": "r549.market.noVersions",
+    "pl": "Brak zapisanych wersji.",
+    "en": "No saved versions."
+  },
+  {
+    "key": "r549.market.install",
+    "pl": "Instaluj",
+    "en": "Install"
+  },
+  {
+    "key": "r549.market.installing",
+    "pl": "Instalowanie...",
+    "en": "Installing..."
+  },
+  {
+    "key": "r549.market.uninstall",
+    "pl": "Odinstaluj",
+    "en": "Uninstall"
+  },
+  {
+    "key": "r549.market.uninstalling",
+    "pl": "Deinstalowanie...",
+    "en": "Uninstalling..."
+  },
+  {
+    "key": "r549.market.close",
+    "pl": "Zamknij",
+    "en": "Close"
+  },
+  {
+    "key": "r549.market.charsLabel",
+    "pl": "Znaki",
+    "en": "Chars"
+  },
+  {
+    "key": "r549.market.filesLabel",
+    "pl": "Pliki",
+    "en": "Files"
+  },
+  {
+    "key": "r549.market.signedVerified",
+    "pl": "Podpis zweryfikowany",
+    "en": "Signature verified"
+  },
+  {
+    "key": "r549.market.signedDrifted",
+    "pl": "Podpis z dryfem",
+    "en": "Signature drifted"
+  },
+  {
+    "key": "r549.market.signedMissing",
+    "pl": "Brak pliku podpisu",
+    "en": "Signature missing"
+  },
+  {
+    "key": "r549.market.signedUnsigned",
+    "pl": "Bez podpisu",
+    "en": "Unsigned"
+  },
+  {
+    "key": "r549.market.sourceInstalled",
+    "pl": "Zainstalowany",
+    "en": "Installed"
+  },
+  {
+    "key": "r549.market.sourceTemplate",
+    "pl": "Szablon",
+    "en": "Template"
+  },
+  {
+    "key": "r549.market.sourceLocal",
+    "pl": "Katalog lokalny",
+    "en": "Local catalog"
+  },
+  {
+    "key": "r549.market.sourceRepo",
+    "pl": "Repozytorium",
+    "en": "Repository"
+  },
+  {
+    "key": "r549.market.sourceUrl",
+    "pl": "URL",
+    "en": "URL"
+  },
+  {
+    "key": "r549.market.sourceCount",
+    "pl": "Pozycje: {0}",
+    "en": "Entries: {0}"
+  },
+  {
+    "key": "r549.market.sourceRemove",
+    "pl": "Usun",
+    "en": "Remove"
+  },
+  {
+    "key": "r549.market.sourceKindLabel",
+    "pl": "Typ zrodla",
+    "en": "Source type"
+  },
+  {
+    "key": "r549.market.sourceKindRepo",
+    "pl": "GitHub repo",
+    "en": "GitHub repo"
+  },
+  {
+    "key": "r549.market.sourceKindGit",
+    "pl": "Git repo",
+    "en": "Git repo"
+  },
+  {
+    "key": "r549.market.sourceKindUrl",
+    "pl": "URL",
+    "en": "URL"
+  },
+  {
+    "key": "r549.market.sourceKindSkillsSh",
+    "pl": "skills.sh",
+    "en": "skills.sh"
+  },
+  {
+    "key": "r549.market.sourceNameLabel",
+    "pl": "Nazwa",
+    "en": "Name"
+  },
+  {
+    "key": "r549.market.sourceNamePlaceholder",
+    "pl": "np. Moje skille",
+    "en": "e.g. My skills"
+  },
+  {
+    "key": "r549.market.sourceTargetLabel",
+    "pl": "Cel",
+    "en": "Target"
+  },
+  {
+    "key": "r549.market.sourceTargetPlaceholder",
+    "pl": "owner/repo lub https://...",
+    "en": "owner/repo or https://..."
+  },
+  {
+    "key": "r549.market.addSource",
+    "pl": "Dodaj zrodlo",
+    "en": "Add source"
+  },
+  {
+    "key": "r549.market.addingSource",
+    "pl": "Dodawanie...",
+    "en": "Adding..."
+  },
+  {
+    "key": "r549.market.sourceAdded",
+    "pl": "Dodano zrodlo.",
+    "en": "Source added."
+  },
+  {
+    "key": "r549.market.sourceRemoved",
+    "pl": "Usunieto zrodlo.",
+    "en": "Source removed."
+  },
+  {
+    "key": "r549.market.errorLoad",
+    "pl": "Nie udalo sie wczytac marketplace.",
+    "en": "Could not load the marketplace."
+  },
+  {
+    "key": "r549.market.errorInstall",
+    "pl": "Nie udalo sie zainstalowac pozycji.",
+    "en": "Could not install the entry."
+  },
+  {
+    "key": "r549.market.errorUninstall",
+    "pl": "Nie udalo sie odinstalowac skilla.",
+    "en": "Could not uninstall the skill."
+  },
+  {
+    "key": "r549.market.errorSource",
+    "pl": "Nie udalo sie zmienic zrodla.",
+    "en": "Could not change the source."
+  },
+  {
+    "key": "r549.market.feedbackInstalled",
+    "pl": "Zainstalowano {0}.",
+    "en": "Installed {0}."
+  },
+  {
+    "key": "r549.market.feedbackUninstalled",
+    "pl": "Odinstalowano {0}.",
+    "en": "Uninstalled {0}."
   }
 ]

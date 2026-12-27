@@ -11,15 +11,15 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 124 |
+| Medium findings | 126 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | `server.registerTool(` source matches | 432 |
-| `fetch(` call sites | 134 |
+| `fetch(` call sites | 147 |
 | `shell: false` occurrences | 37 |
-| Files importing `node:child_process` | 59 |
+| Files importing `node:child_process` | 60 |
 
 ## High findings
 
@@ -64,6 +64,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | child-process-use | `scripts/code-mode-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/coldstart-profile.mts (matches: 1, bd128cc89d971f88)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/context-cost-ci.mts (matches: 1, cb293e1e3981a0e5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/external-agent-simulator.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-de-audit.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-es-audit.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-fr-audit.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -124,6 +125,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | plain-http-url | `scripts/context-cost-check.mts (matches: 2, 79551fdd7e612c6f)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/distribution-proof.mts (matches: 1, 6ddc97364d914ef6)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/docs-contract-proof.mts (matches: 1, 6ddc97364d914ef6)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/external-agent-simulator.mts (matches: 2, 030d429787288d39)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-de-audit.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-es-audit.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-fr-audit.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |

@@ -1,0 +1,343 @@
+{
+  "format": "mcp-aio-external-agent-simulation-v1",
+  "protocolVersion": "2026-07-28",
+  "hosts": [
+    {
+      "host": "claude-code",
+      "client": "mcp-aio-simulator/claude-code",
+      "profile": "full",
+      "steps": {
+        "list": {
+          "ok": true,
+          "toolCount": 397,
+          "uiToolCount": 13
+        },
+        "call": {
+          "ok": true,
+          "tool": "mcp_apps_status",
+          "structured": true
+        },
+        "mcpApps": {
+          "ok": true,
+          "resourceUri": "ui://mcp-aio/server-status",
+          "mimeType": "text/html;profile=mcp-app",
+          "html5": true,
+          "bytes": 28480
+        },
+        "elicitation": {
+          "ok": true,
+          "resultType": "input_required",
+          "requestKey": "approve",
+          "approved": true,
+          "deleted": true,
+          "noteRemoved": true
+        },
+        "oauth": {
+          "ok": true,
+          "protectedResource": true,
+          "authorizationServer": true,
+          "pkceS256": true,
+          "registration": true,
+          "login": true,
+          "consent": true,
+          "token": true,
+          "scope": "mcp:call",
+          "toolsListed": true,
+          "readCall": true
+        },
+        "events": {
+          "ok": true,
+          "streamActive": true,
+          "subscriptionId": true,
+          "eventReceived": true,
+          "webhookSubscribed": true,
+          "webhookUnsubscribed": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "host": "claude-desktop",
+      "client": "mcp-aio-simulator/claude-desktop",
+      "profile": "full",
+      "steps": {
+        "list": {
+          "ok": true,
+          "toolCount": 397,
+          "uiToolCount": 13
+        },
+        "call": {
+          "ok": true,
+          "tool": "mcp_apps_status",
+          "structured": true
+        },
+        "mcpApps": {
+          "ok": true,
+          "resourceUri": "ui://mcp-aio/server-status",
+          "mimeType": "text/html;profile=mcp-app",
+          "html5": true,
+          "bytes": 28480
+        },
+        "elicitation": {
+          "ok": true,
+          "resultType": "input_required",
+          "requestKey": "approve",
+          "approved": true,
+          "deleted": true,
+          "noteRemoved": true
+        },
+        "oauth": {
+          "ok": true,
+          "protectedResource": true,
+          "authorizationServer": true,
+          "pkceS256": true,
+          "registration": true,
+          "login": true,
+          "consent": true,
+          "token": true,
+          "scope": "mcp:call",
+          "toolsListed": true,
+          "readCall": true
+        },
+        "events": {
+          "ok": true,
+          "streamActive": true,
+          "subscriptionId": true,
+          "eventReceived": true,
+          "webhookSubscribed": true,
+          "webhookUnsubscribed": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "host": "cursor",
+      "client": "mcp-aio-simulator/cursor",
+      "profile": "full",
+      "steps": {
+        "list": {
+          "ok": true,
+          "toolCount": 397,
+          "uiToolCount": 13
+        },
+        "call": {
+          "ok": true,
+          "tool": "mcp_apps_status",
+          "structured": true
+        },
+        "mcpApps": {
+          "ok": true,
+          "resourceUri": "ui://mcp-aio/server-status",
+          "mimeType": "text/html;profile=mcp-app",
+          "html5": true,
+          "bytes": 28480
+        },
+        "elicitation": {
+          "ok": true,
+          "resultType": "input_required",
+          "requestKey": "approve",
+          "approved": true,
+          "deleted": true,
+          "noteRemoved": true
+        },
+        "oauth": {
+          "ok": true,
+          "protectedResource": true,
+          "authorizationServer": true,
+          "pkceS256": true,
+          "registration": true,
+          "login": true,
+          "consent": true,
+          "token": true,
+          "scope": "mcp:call",
+          "toolsListed": true,
+          "readCall": true
+        },
+        "events": {
+          "ok": true,
+          "streamActive": true,
+          "subscriptionId": true,
+          "eventReceived": true,
+          "webhookSubscribed": true,
+          "webhookUnsubscribed": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "host": "vscode",
+      "client": "mcp-aio-simulator/vscode",
+      "profile": "full",
+      "steps": {
+        "list": {
+          "ok": true,
+          "toolCount": 397,
+          "uiToolCount": 13
+        },
+        "call": {
+          "ok": true,
+          "tool": "mcp_apps_status",
+          "structured": true
+        },
+        "mcpApps": {
+          "ok": true,
+          "resourceUri": "ui://mcp-aio/server-status",
+          "mimeType": "text/html;profile=mcp-app",
+          "html5": true,
+          "bytes": 28480
+        },
+        "elicitation": {
+          "ok": true,
+          "resultType": "input_required",
+          "requestKey": "approve",
+          "approved": true,
+          "deleted": true,
+          "noteRemoved": true
+        },
+        "oauth": {
+          "ok": true,
+          "protectedResource": true,
+          "authorizationServer": true,
+          "pkceS256": true,
+          "registration": true,
+          "login": true,
+          "consent": true,
+          "token": true,
+          "scope": "mcp:call",
+          "toolsListed": true,
+          "readCall": true
+        },
+        "events": {
+          "ok": true,
+          "streamActive": true,
+          "subscriptionId": true,
+          "eventReceived": true,
+          "webhookSubscribed": true,
+          "webhookUnsubscribed": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "host": "mcp-inspector",
+      "client": "mcp-aio-simulator/mcp-inspector",
+      "profile": "full",
+      "steps": {
+        "list": {
+          "ok": true,
+          "toolCount": 397,
+          "uiToolCount": 13
+        },
+        "call": {
+          "ok": true,
+          "tool": "mcp_apps_status",
+          "structured": true
+        },
+        "mcpApps": {
+          "ok": true,
+          "resourceUri": "ui://mcp-aio/server-status",
+          "mimeType": "text/html;profile=mcp-app",
+          "html5": true,
+          "bytes": 28480
+        },
+        "elicitation": {
+          "ok": true,
+          "resultType": "input_required",
+          "requestKey": "approve",
+          "approved": true,
+          "deleted": true,
+          "noteRemoved": true
+        },
+        "oauth": {
+          "ok": true,
+          "protectedResource": true,
+          "authorizationServer": true,
+          "pkceS256": true,
+          "registration": true,
+          "login": true,
+          "consent": true,
+          "token": true,
+          "scope": "mcp:call",
+          "toolsListed": true,
+          "readCall": true
+        },
+        "events": {
+          "ok": true,
+          "streamActive": true,
+          "subscriptionId": true,
+          "eventReceived": true,
+          "webhookSubscribed": true,
+          "webhookUnsubscribed": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "host": "opencode",
+      "client": "mcp-aio-simulator/opencode",
+      "profile": "full",
+      "steps": {
+        "list": {
+          "ok": true,
+          "toolCount": 397,
+          "uiToolCount": 13
+        },
+        "call": {
+          "ok": true,
+          "tool": "mcp_apps_status",
+          "structured": true
+        },
+        "mcpApps": {
+          "ok": true,
+          "resourceUri": "ui://mcp-aio/server-status",
+          "mimeType": "text/html;profile=mcp-app",
+          "html5": true,
+          "bytes": 28480
+        },
+        "elicitation": {
+          "ok": true,
+          "resultType": "input_required",
+          "requestKey": "approve",
+          "approved": true,
+          "deleted": true,
+          "noteRemoved": true
+        },
+        "oauth": {
+          "ok": true,
+          "protectedResource": true,
+          "authorizationServer": true,
+          "pkceS256": true,
+          "registration": true,
+          "login": true,
+          "consent": true,
+          "token": true,
+          "scope": "mcp:call",
+          "toolsListed": true,
+          "readCall": true
+        },
+        "events": {
+          "ok": true,
+          "streamActive": true,
+          "subscriptionId": true,
+          "eventReceived": true,
+          "webhookSubscribed": true,
+          "webhookUnsubscribed": true
+        }
+      },
+      "ok": true
+    }
+  ],
+  "summary": {
+    "hosts": 6,
+    "okHosts": 6,
+    "allOk": true,
+    "steps": [
+      "list",
+      "call",
+      "mcpApps",
+      "elicitation",
+      "oauth",
+      "events"
+    ]
+  }
+}

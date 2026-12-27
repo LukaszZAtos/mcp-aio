@@ -9,6 +9,10 @@ scripts and tests, with the real commands and limits.
 
 | Document | What it covers |
 | --- | --- |
+| [dry-run.md](dry-run.md) | R549 universal dry-run gate for every non-read-only tool: preview shape, native vs generic paths, unchanged advertised tool surface, coverage test (212 required, 3 native, 209 generic, 0 uncovered) |
+| [skill-marketplace.md](skill-marketplace.md) | R549 console marketplace of installed skills, playbook templates, local catalog and cached repo/URL sources: versions, signature state, 0-100 quality score, preview, install/uninstall and source routes |
+| [external-agent-simulator.md](external-agent-simulator.md) | R549 deterministic loopback simulator for six hosts covering tools/list, MCP Apps, MRTR elicitation, OAuth PKCE and events/stream plus events/subscribe, with a committed proof report and CI suite |
+| [proof/r549-audit.md](proof/r549-audit.md) | R549 proof: marketplace, six-host external agent simulation, universal dry-run coverage, gates, budgets and CI |
 | [mcp-surface.md](mcp-surface.md) | R529 source-checked map of `TOOL_GROUPS` (all groups and tools) and the audited console routes with operator-only gates and strict input validation |
 | [contributing.md](contributing.md) | Add a tool or a host, change a number, frozen probes, prefix hashes, limits never to change and the local command order before a push |
 | [tool-observability.md](tool-observability.md) | R519 per-tool behaviour read model (`GET /api/observability/tools`), query parameters, row fields, ownership and alert rules, and the Call health panel |

@@ -33,7 +33,8 @@ import {
   INTERNAL_ERROR_CODE,
   INTERNAL_ERROR_MESSAGE,
 } from './lib/handler-error.js'
-import { attachStructuredContent, fail, failCode, resultLimitOf, type ToolTextResult } from './lib/result.js'
+import { attachStructuredContent, fail, failCode, okJson, resultLimitOf, type ToolTextResult } from './lib/result.js'
+import { buildDryRunPreview, dryRunPreviewSchema, hasDryRunFalse, hasDryRunRequest, stripDryRunArg, toolNeedsDryRun, type DryRunAnnotations } from './lib/dry-run.js'
 import { measureToolArguments, toolArgumentLimitBytes } from './lib/tool-argument-limit.js'
 import { checkProcessToolsRateLimit, toolRateLimitTokenRef } from './lib/tool-rate-limit.js'
 import { writeLog } from './lib/structured-log.js'
@@ -1997,6 +1998,8 @@ function installPolicyGuardAndFilter(
     let idempotentHint = false
     let toolGroupForPolicy = 'system'
     let effectiveToolConfig: unknown = toolConfig
+    let effectiveOutputSchema: z.ZodTypeAny | undefined
+    let validationOutputSchema: z.ZodTypeAny | undefined
     if (toolConfig && typeof toolConfig === 'object') {
       const cfg = toolConfig as {
         title?: string
@@ -2029,13 +2032,25 @@ function installPolicyGuardAndFilter(
       const title = declaredTitle && declaredTitle !== name ? declaredTitle : humanTitle(name)
       const group = toolGroupByName.get(name) ?? 'system'
       toolGroupForPolicy = group
-      const effectiveOutputSchema =
-        cfg.outputSchema ??
+      const rawOutputSchema = cfg.outputSchema as
+        | (z.ZodTypeAny & { __mcpAioOriginalOutputSchema?: z.ZodTypeAny; __mcpAioValidationSchema?: z.ZodTypeAny })
+        | undefined
+      const originalOutputSchema = rawOutputSchema?.__mcpAioOriginalOutputSchema ?? rawOutputSchema
+      effectiveOutputSchema = (originalOutputSchema ??
         (surfaceOutputTools.has(name)
           ? surfaceOutputSchemaFor(name as never)
           : readOnlyHint
             ? readOnlyResultSchema
-            : undefined)
+            : undefined)) as z.ZodTypeAny | undefined
+      // R549: SDK output validation for non-read-only tools accepts both the
+      // normal result and the generic dry-run preview. The wrapper advertises
+      // the original JSON schema, so tools/list, digests and token budgets do
+      // not change.
+      validationOutputSchema =
+        rawOutputSchema?.__mcpAioValidationSchema ??
+        (effectiveOutputSchema && !readOnlyHint && typeof (effectiveOutputSchema as { or?: unknown }).or === 'function'
+          ? effectiveOutputSchema.or(dryRunPreviewSchema())
+          : effectiveOutputSchema)
       const effectiveDescription = surfaceDescriptionFor({
         name,
         baseDescription: rawDescription,
@@ -2137,10 +2152,27 @@ function installPolicyGuardAndFilter(
 
     const isWorkspaceWriteTool = name === 'fs_write' || name === 'fs_edit' || name === 'fs_delete'
     const isGatewayMetaTool = name === 'tool_dispatch' || name === 'code_mode_exec'
+    const guardedAnnotations = (toolConfig as { annotations?: DryRunAnnotations } | undefined)?.annotations
+    const guardedNativeDryRun = Boolean(
+      strictJsonSchema &&
+        typeof strictJsonSchema === 'object' &&
+        (strictJsonSchema.properties as Record<string, unknown> | undefined)?.['dryRun'] !== undefined,
+    )
     const guarded = async (...callArgs: unknown[]) => {
       const normalizedInput = normalizeSurfaceArgs(callArgs[0], foldsOptions)
       const guardedArgs = foldsOptions ? [normalizedInput, ...callArgs.slice(1)] : callArgs
-      const rawArgs = (normalizedInput && typeof normalizedInput === 'object' ? normalizedInput : {}) as Record<string, unknown>
+      let rawArgs = (normalizedInput && typeof normalizedInput === 'object' ? normalizedInput : {}) as Record<string, unknown>
+      // R549: every non-read-only tool without a native dryRun field has the
+      // universal dry-run path. This runs before validation, policy, approval,
+      // irreversible guard and the handler, so no state can change.
+      if (toolNeedsDryRun(guardedAnnotations) && !guardedNativeDryRun) {
+        if (hasDryRunRequest(rawArgs)) {
+          return okJson(buildDryRunPreview(name, rawArgs, guardedAnnotations))
+        }
+        if (hasDryRunFalse(rawArgs)) {
+          rawArgs = stripDryRunArg(rawArgs) as Record<string, unknown>
+        }
+      }
       // The handler context carries the era envelope and the MRTR driver fields.
       const ctx = callArgs[1] as ServerContext | undefined
       // R302 / T81: one read-only guard for every App/UI path. Every direct
@@ -2618,9 +2650,17 @@ function installPolicyGuardAndFilter(
     }
 
     if (isExposed) {
-      const registered = original(name, effectiveToolConfig, guarded)
+      const sdkOutputSchema =
+        validationOutputSchema && effectiveOutputSchema && validationOutputSchema !== effectiveOutputSchema
+          ? createDryRunOutputValidationSchema(effectiveOutputSchema, validationOutputSchema)
+          : effectiveOutputSchema
+      const sdkToolConfig =
+        sdkOutputSchema !== effectiveOutputSchema
+          ? { ...(effectiveToolConfig as Record<string, unknown>), outputSchema: sdkOutputSchema }
+          : effectiveToolConfig
+      const registered = original(name, sdkToolConfig, guarded)
       if (registered !== undefined) {
-        options.registrationSink?.push({ name, config: effectiveToolConfig, handler: guarded })
+        options.registrationSink?.push({ name, config: sdkToolConfig, handler: guarded })
       }
       return registered
     }
@@ -4897,4 +4937,28 @@ export function buildMcpServerInstance(
     toolDefinitions: toolDefinitionRegistry,
     ...(ensureTools ? { ensureTools } : {}),
   }
+}
+
+
+/**
+ * R549: a Standard Schema wrapper for SDK output validation. Validation accepts
+ * the normal result or the generic dry-run preview, while JSON Schema
+ * conversion advertises the original tool output schema unchanged.
+ */
+function createDryRunOutputValidationSchema(
+  original: z.ZodTypeAny,
+  validation: z.ZodTypeAny,
+): z.ZodTypeAny {
+  const originalStd = (original as unknown as { '~standard'?: Record<string, unknown> })['~standard']
+  const validationStd = (validation as unknown as { '~standard'?: Record<string, unknown> })['~standard']
+  if (!originalStd || !validationStd) return validation
+  const wrapper = {
+    '~standard': {
+      ...validationStd,
+      ...(originalStd.jsonSchema ? { jsonSchema: originalStd.jsonSchema } : {}),
+    },
+    __mcpAioOriginalOutputSchema: original,
+    __mcpAioValidationSchema: validation,
+  }
+  return wrapper as unknown as z.ZodTypeAny
 }

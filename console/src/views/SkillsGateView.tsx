@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { apiRequest, formatTimestamp } from '../lib/api'
 
 const SkillProvenancePanel = lazy(() => import('../components/SkillProvenancePanel'))
+const SkillMarketplacePanel = lazy(() => import('../components/SkillMarketplacePanel'))
 
 interface SkillsGateViewProps {
   refreshSignal: number
@@ -519,6 +520,10 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
           )}
         </div>
       </section>
+
+      <Suspense fallback={null}>
+        <SkillMarketplacePanel refreshSignal={refreshSignal} />
+      </Suspense>
 
       <Suspense fallback={null}>
         <SkillProvenancePanel refreshSignal={refreshSignal} />

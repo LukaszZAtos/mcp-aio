@@ -17,6 +17,14 @@ import { createRequire } from 'node:module'
 import { autoRotateTaskArchiveTrustStoreKey, loadTaskArchiveTrustStore } from './agent-env-mcp-server/src/lib/task-archive-stream.js'
 import { workspaceProbe } from './src/server/workspace-probe.js'
 import {
+  MarketplaceError,
+  addMarketplaceSource,
+  installMarketplaceEntry,
+  listMarketplace,
+  publicMarketplaceEntry,
+  uninstallMarketplaceEntry,
+} from './agent-env-mcp-server/src/lib/skill-marketplace.js'
+import {
   diagnoseProjectBinding,
   listAllowedProjects,
   resolveAllowedProjectPath,
@@ -6963,6 +6971,128 @@ export async function createMcpAioApp(
     const manifest = await loadCurrentTriggerManifest()
     const resolved = resolveSkillTriggers(parsed.data.task, manifest, { limit: parsed.data.limit })
     sendRedactedJson(res, 200, { ok: true, ...resolved })
+  })
+
+  // R549: skill and template marketplace. Installed skills, playbooks, the
+  // local catalog directory and cached repository/URL source catalogs in one
+  // read-only list with versions, signature state and a deterministic score.
+  const marketplaceDeps = () => ({
+    skills: stores.skills,
+    sources: stores.sources,
+    provenance: skillProvenanceStore,
+    homeDir: stores.config.home,
+  })
+
+  app.get('/api/skills/marketplace', requireAnyScope(['skills:read', 'memory:read']), async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const catalog = await listMarketplace(marketplaceDeps())
+      sendRedactedJson(res, 200, {
+        ok: true,
+        entries: catalog.entries.map((entry) => publicMarketplaceEntry(entry)),
+        sources: catalog.sources,
+        counts: catalog.counts,
+        scoreMax: catalog.scoreMax,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/skills/marketplace/entry/:id', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const catalog = await listMarketplace(marketplaceDeps())
+      const id = decodeURIComponent(req.params.id ?? '')
+      const entry = catalog.entries.find((item) => item.id === id || item.slug === id)
+      if (!entry) {
+        sendRedactedJson(res, 404, { ok: false, error: 'marketplace-entry-not-found' })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, entry: publicMarketplaceEntry(entry, true) })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/skills/marketplace/install', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({ id: z.string().min(1).max(300) })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-marketplace-install-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    try {
+      const result = await installMarketplaceEntry({
+        id: parsed.data.id,
+        ...marketplaceDeps(),
+        author: caller?.label ?? 'operator',
+      })
+      sendRedactedJson(res, result.created ? 201 : 200, result)
+    } catch (error) {
+      if (error instanceof MarketplaceError) {
+        sendRedactedJson(res, error.statusCode, { ok: false, error: error.message })
+        return
+      }
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/skills/marketplace/uninstall', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({ slug: z.string().min(1).max(200) })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-marketplace-uninstall-request' })
+      return
+    }
+    try {
+      const result = await uninstallMarketplaceEntry({ slug: parsed.data.slug, skills: stores.skills })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      if (error instanceof MarketplaceError) {
+        sendRedactedJson(res, error.statusCode, { ok: false, error: error.message })
+        return
+      }
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/skills/marketplace/sources', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const result = await addMarketplaceSource({
+        sources: stores.sources,
+        kind: req.body?.kind,
+        label: req.body?.label,
+        target: req.body?.target,
+        path: req.body?.path,
+        ref: req.body?.ref,
+      })
+      sendRedactedJson(res, 201, result)
+    } catch (error) {
+      if (error instanceof MarketplaceError) {
+        sendRedactedJson(res, error.statusCode, { ok: false, error: error.message })
+        return
+      }
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/skills/marketplace/sources/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const removed = await stores.sources.remove(req.params.id!)
+      if (!removed) {
+        sendRedactedJson(res, 404, { ok: false, error: 'marketplace-source-not-found' })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, id: req.params.id!, removed: true })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
   })
 
   app.get('/api/skills/:slug', requireScope('memory:read'), async (req, res) => {
