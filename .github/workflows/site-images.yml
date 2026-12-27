@@ -22,9 +22,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Main pushes get one group per commit; pull requests keep one per ref.
-  group: site-images-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push to `main` replaces the run for the commit it superseded; pull
+  # requests and manual dispatches keep one group per ref.
+  group: site-images-${{ github.workflow }}-${{ github.event_name == 'push' && 'main' || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   images:

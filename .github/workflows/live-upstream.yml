@@ -13,6 +13,8 @@ on:
   workflow_dispatch:
 
 concurrency:
+  # per-commit: this probe reports the live host at one commit, so its run must not
+  # be replaced by a newer commit it did not measure.
   group: live-upstream-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 

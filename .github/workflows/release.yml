@@ -21,6 +21,10 @@ on:
 # A publish already talking to the registry is never cancelled midway, and two
 # tags pushed together queue instead of racing for the same package version.
 concurrency:
+  # per-tag: tags are unique, and both the group and the flag already say a publish
+  # is never cancelled.
+  # shared resource: the published package, so a tag run is never replaced by
+  # another workflow.
   group: release-${{ github.ref }}
   cancel-in-progress: false
 

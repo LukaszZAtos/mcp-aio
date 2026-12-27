@@ -76,13 +76,17 @@ on:
         type: string
 
 concurrency:
-  # Main pushes get one group per commit, so a later push cannot cancel a
-  # running or queued run. Pull requests keep one group per ref and cancel an
-  # older run on the same PR. `Console widths` walked every route in one job and
-  # took ~8 minutes there; cancelling it made consecutive pushes report a false
-  # failure even when the code was fine. It now runs as four parallel parts.
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # One group per event target: a push gets `main`, a pull request and a manual
+  # dispatch get their own ref. A push that arrives while a main run is still
+  # working replaces it, because the newer commit contains the older one and its
+  # run verifies both trees at once. On 26-27 December 2026 `main` took 306
+  # commits in 37 hours, 112 of them starting a run, with a median gap of 5.9
+  # minutes between them against a run of about 9.5 minutes: keeping one run per
+  # commit spent about 70% of the runner pool on commits nobody was waiting for
+  # and left pull requests queued. Numbers and the superseded reading:
+  # console/docs/ci-concurrency.md.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'main' || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

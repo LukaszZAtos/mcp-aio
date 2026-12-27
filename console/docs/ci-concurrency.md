@@ -3,6 +3,15 @@
 **Date:** 2026-12-19
 **Scope:** workflow concurrency for pushes to `main` and pull requests. No job, gate, threshold, trigger, required-check name or product file changed.
 
+> **Superseded on `main` pushes (27 December 2026).** The per-commit groups below
+> spent about 70% of the runner pool on `main` commits nobody was waiting for,
+> because `main` took a commit every 5.9 minutes while a run takes 9.5. A push
+> now resolves its group to `main` and replaces the run of the commit it
+> superseded, on `ci.yml`, `distribution.yml`, `site-images.yml`,
+> `site-version.yml` and `startup-memory-gate.yml`. The pull-request rows below
+> stand unchanged. Numbers, the two documented exceptions and how to read a
+> cancelled check on `main`: [ci-concurrency-superseded-pushes.md](ci-concurrency-superseded-pushes.md).
+
 ## Live Lighthouse queue (2026-12-24)
 
 The Lighthouse workflow now uses one group, `lighthouse-freebuff-live`, with

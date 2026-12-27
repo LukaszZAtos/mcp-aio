@@ -14,7 +14,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # One group per commit on main; a newer push does not cancel this run.
+  # per-commit: this workflow updates package-lock.json, and a cancelled run would
+  # leave the lockfile stale for a commit whose trigger (package.json) no later
+  # push repeats.
   group: lockfile-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 

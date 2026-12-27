@@ -20,9 +20,10 @@ on:
         default: '22'
 
 concurrency:
-  # One group per commit on main; a newer push does not cancel this gate run.
-  group: startup-memory-gate-${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: false
+  # A newer push to `main` replaces the run for the commit it superseded; a
+  # manual dispatch keeps one group per ref.
+  group: startup-memory-gate-${{ github.workflow }}-${{ github.event_name == 'push' && 'main' || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
