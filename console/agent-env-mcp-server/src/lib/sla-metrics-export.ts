@@ -346,3 +346,29 @@ export function verifySlaMetricsChain(entries: readonly unknown[]): {
   }
   return { ok: true, checked: entries.length, brokenAt: null, reason: 'ok', trimmedStart, firstIndex, lastEntryHash }
 }
+
+/** R534: chain entry retention by age and count (oldest first). */
+export const SLA_EXPORT_CHAIN_MAX_ENTRIES = 200
+export const SLA_EXPORT_CHAIN_MAX_AGE_MS = 90 * 24 * 60 * 60_000
+export const SLA_EXPORT_FILE_MAX_COUNT = 200
+export const SLA_EXPORT_DIR_MAX_BYTES = 20 * 1024 * 1024
+export const SLA_EXPORT_ORPHAN_MAX_AGE_MS = 24 * 60 * 60_000
+
+export function trimSlaMetricsChain<T extends { id: string; index: number; createdAt: string }>(
+  entries: readonly T[],
+  nowMs: number,
+  options: { maxEntries?: number; maxAgeMs?: number } = {},
+): { kept: T[]; dropped: T[]; trimmed: boolean } {
+  const maxEntries = options.maxEntries ?? SLA_EXPORT_CHAIN_MAX_ENTRIES
+  const maxAgeMs = options.maxAgeMs ?? SLA_EXPORT_CHAIN_MAX_AGE_MS
+  const kept: T[] = []
+  const dropped: T[] = []
+  for (const entry of entries) {
+    const createdMs = Date.parse(entry.createdAt)
+    if (!Number.isFinite(createdMs) || nowMs - createdMs > maxAgeMs) dropped.push(entry)
+    else kept.push(entry)
+  }
+  while (kept.length > maxEntries) dropped.push(kept.shift()!)
+  dropped.sort((a, b) => a.index - b.index)
+  return { kept, dropped, trimmed: dropped.length > 0 }
+}

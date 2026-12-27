@@ -77,6 +77,8 @@ export interface SkillSyncStatus {
 }
 
 const MAX_HISTORY = 20
+export const SKILL_SYNC_RUNS_MAX_AGE_MS = 30 * 24 * 60 * 60_000
+export const SKILL_SYNC_BACKOFF_MAX_AGE_MS = 7 * 24 * 60 * 60_000
 const MAX_ERROR_CHARS = 240
 const MAX_STATE_BYTES = 2 * 1024 * 1024
 const MAX_STATE_BACKOFFS = 200
@@ -171,6 +173,28 @@ function parseRun(raw: unknown): SkillSyncRun | null {
   }
 }
 
+
+/** R534: age/count retention for persisted sync runs and source backoffs. */
+export function pruneSkillSyncRetention(
+  runs: readonly SkillSyncRun[],
+  backoffs: Record<string, BackoffState>,
+  nowMs: number,
+): { runs: SkillSyncRun[]; backoffs: Record<string, BackoffState>; changed: boolean } {
+  const keptRuns = runs.filter((run) => {
+    const startedMs = Date.parse(run.startedAt)
+    return Number.isFinite(startedMs) && nowMs - startedMs <= SKILL_SYNC_RUNS_MAX_AGE_MS
+  }).slice(0, MAX_HISTORY)
+  const keptBackoffs: Record<string, BackoffState> = {}
+  for (const [id, backoff] of Object.entries(backoffs).slice(0, MAX_STATE_BACKOFFS)) {
+    const untilMs = Date.parse(backoff.until)
+    if (!Number.isFinite(untilMs)) continue
+    if (untilMs < nowMs - SKILL_SYNC_BACKOFF_MAX_AGE_MS) continue
+    keptBackoffs[id] = backoff
+  }
+  const changed = keptRuns.length !== runs.length || Object.keys(keptBackoffs).length !== Object.keys(backoffs).length
+  return { runs: keptRuns, backoffs: keptBackoffs, changed }
+}
+
 function parseState(raw: unknown): PersistedSkillSyncState {
   const empty: PersistedSkillSyncState = { version: 1, runs: [], backoffs: {} }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return empty
@@ -231,8 +255,9 @@ export class SkillSyncService {
         if (!info.isFile() || info.size > MAX_STATE_BYTES) throw new Error('state file too large')
         const raw = await readFile(this.stateFile, 'utf8')
         const parsed = parseState(JSON.parse(raw))
-        this.runs = parsed.runs
-        this.backoffs = parsed.backoffs
+        const retained = pruneSkillSyncRetention(parsed.runs, parsed.backoffs, Date.now())
+        this.runs = retained.runs
+        this.backoffs = retained.backoffs
       } catch {
         this.runs = []
         this.backoffs = {}
@@ -245,10 +270,21 @@ export class SkillSyncService {
   }
 
   private async saveState(): Promise<void> {
-    const payload: PersistedSkillSyncState = {
-      version: 1,
-      runs: this.runs.slice(0, MAX_HISTORY),
-      backoffs: this.backoffs,
+    const retained = pruneSkillSyncRetention(this.runs, this.backoffs, Date.now())
+    this.runs = retained.runs
+    this.backoffs = retained.backoffs
+    let runs = retained.runs.slice(0, MAX_HISTORY)
+    let backoffs = retained.backoffs
+    let payload: PersistedSkillSyncState = { version: 1, runs, backoffs }
+    // R534: size retention; shrink oldest runs/backoffs until under the state cap.
+    while (Buffer.byteLength(JSON.stringify(payload), 'utf8') > MAX_STATE_BYTES && (runs.length > 0 || Object.keys(backoffs).length > 0)) {
+      if (Object.keys(backoffs).length > 0) {
+        const entries = Object.entries(backoffs)
+        backoffs = Object.fromEntries(entries.slice(0, Math.max(0, entries.length - Math.max(1, Math.ceil(entries.length / 2)))))
+      } else {
+        runs = runs.slice(0, Math.max(0, runs.length - Math.max(1, Math.ceil(runs.length / 2))))
+      }
+      payload = { version: 1, runs, backoffs }
     }
     try {
       await mkdir(dirname(this.stateFile), { recursive: true, mode: 0o700 })

@@ -2072,6 +2072,8 @@ export const es: Record<keyof typeof pl, string> = {
   'learn.groups.row': '#{rank} {group} · {total} · impacto {impact} · alta {high}',
   'learn.export.csv': 'Exportar CSV',
   'learn.export.json': 'Exportar JSON',
+  'learn.export.ndjson': 'Exportar NDJSON',
+  'learn.groups.clear': 'Quitar filtro de grupo: {group}',
   'slaQueue.exportsTitle': 'Historial de exportaciones de métricas SLA',
   'slaQueue.metricsJson': 'Métricas JSON',
   'slaQueue.exportButton': 'Exportar métricas',

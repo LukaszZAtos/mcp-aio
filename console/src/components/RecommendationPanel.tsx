@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
 import { apiRequest } from '../lib/api'
 import { ListState, safeErrorMessage } from './ListState'
@@ -55,6 +55,7 @@ interface RecommendationData {
 interface Filters {
   kind: string
   severity: string
+  group: string
   dataOnly: boolean
   expandNeverUsed: boolean
   offset: number
@@ -220,31 +221,41 @@ export default function RecommendationPanel({ refreshSignal }: { refreshSignal: 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [localTick, setLocalTick] = useState(0)
-  const [filters, setFilters] = useState<Filters>({ kind: '', severity: '', dataOnly: false, expandNeverUsed: false, offset: 0 })
+  const [filters, setFilters] = useState<Filters>({ kind: '', severity: '', group: '', dataOnly: false, expandNeverUsed: false, offset: 0 })
+  const requestSeq = useRef(0)
 
-  const queryParams = useCallback((format?: 'csv' | 'json'): URLSearchParams => {
+  const queryParams = useCallback((format?: 'csv' | 'json' | 'ndjson'): URLSearchParams => {
     const params = new URLSearchParams({ windowMinutes: '60' })
     if (format) params.set('format', format)
     else { params.set('limit', String(REC_LIMIT)); params.set('offset', String(filters.offset)) }
     if (filters.kind) params.set('kind', filters.kind)
     if (filters.severity) params.set('severity', filters.severity)
+    if (filters.group) params.set('group', filters.group)
     if (filters.dataOnly) params.set('dataOnly', '1')
     if (filters.expandNeverUsed) params.set('expand', 'never_used')
     return params
   }, [filters])
 
   const loadRecs = useCallback(async () => {
+    const seq = ++requestSeq.current
     setLoading(true)
     try {
       const raw = await apiRequest<unknown>(`/api/observability/recommendations?${queryParams().toString()}`)
+      if (seq !== requestSeq.current) return
       setRecs(parseRecommendations(raw))
       setError(null)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setError(err instanceof Error ? err.message : __t('learn.loadError'))
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }, [queryParams])
+
+  useEffect(() => () => {
+    // R534: ignore in-flight responses after unmount/filter change.
+    requestSeq.current += 1
+  }, [])
 
   useEffect(() => {
     void loadRecs()
@@ -301,11 +312,19 @@ export default function RecommendationPanel({ refreshSignal }: { refreshSignal: 
               : __t('learn.neverUsed.show', { count: formatNumber(neverUsed!.count) })}
           </button>
         )}
+        {filters.group && (
+          <button type="button" data-rec-group-clear onClick={() => update({ group: '' })}
+            className="min-h-8 border border-ph/60 bg-ph/10 px-2 py-1 font-mono text-micro text-ph">
+            {__t('learn.groups.clear', { group: filters.group })}
+          </button>
+        )}
         <div className="flex items-center gap-2 pb-1 font-mono text-micro">
           <a href={`/api/observability/recommendations/export?${queryParams('csv').toString()}`} data-rec-export="csv"
             className="text-ph underline">{__t('learn.export.csv')}</a>
           <a href={`/api/observability/recommendations/export?${queryParams('json').toString()}`} data-rec-export="json"
             className="text-ph underline">{__t('learn.export.json')}</a>
+          <a href={`/api/observability/recommendations/export?${queryParams('ndjson').toString()}`} data-rec-export="ndjson"
+            className="text-ph underline">{__t('learn.export.ndjson')}</a>
         </div>
       </div>
 
@@ -325,14 +344,20 @@ export default function RecommendationPanel({ refreshSignal }: { refreshSignal: 
         <div data-rec-groups={recs.summary.groups.length} className="space-y-1 border border-line p-2">
           <div className="font-mono text-micro uppercase text-ph">{__t('learn.groups.title', { count: formatNumber(recs.summary.groups.length) })}</div>
           <div className="flex flex-wrap gap-1.5">
-            {recs.summary.groups.slice(0, 8).map((group) => (
-              <span key={group.group} className="border border-line bg-raised px-1.5 py-0.5 font-mono text-micro text-ink">
-                {__t('learn.groups.row', {
-                  rank: formatNumber(group.rank), group: group.group, total: formatNumber(group.total),
-                  impact: formatNumber(group.impact), high: formatNumber(group.high),
-                })}
-              </span>
-            ))}
+            {recs.summary.groups.slice(0, 12).map((group) => {
+              const active = filters.group === group.group
+              return (
+                <button type="button" key={group.group} data-rec-group={group.group}
+                  data-rec-group-active={active ? 'true' : undefined} aria-pressed={active}
+                  onClick={() => update({ group: active ? '' : group.group })}
+                  className={`border px-1.5 py-0.5 font-mono text-micro ${active ? 'border-ph bg-ph/15 text-ph' : 'border-line bg-raised text-ink hover:border-ph/60'}`}>
+                  {__t('learn.groups.row', {
+                    rank: formatNumber(group.rank), group: group.group, total: formatNumber(group.total),
+                    impact: formatNumber(group.impact), high: formatNumber(group.high),
+                  })}
+                </button>
+              )
+            })}
           </div>
         </div>
       )}

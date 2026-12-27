@@ -30,6 +30,8 @@ import {
   buildFeedbackReadModel,
   buildFeedbackSummary,
   buildRecommendationsCsv,
+  buildRecommendationsCsvRows,
+  RECOMMENDATION_CSV_HEADER,
   buildToolObservabilityCsv,
   buildToolRecommendations,
   listFeedbackReports,
@@ -40,7 +42,9 @@ import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src/store/events.js'
 import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
-import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
+import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
+import { parseSlaChainFile, verifySlaExportArtifact } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
+import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
 
@@ -2326,6 +2330,42 @@ try {
     assert.equal(trimmed.ok, true)
     assert.equal(trimmed.trimmedStart, true)
     assert.equal(trimmed.firstIndex, 2)
+    // R534: offline verification of a signed export against a JSON/NDJSON chain.
+    const pair = verifySlaExportArtifact(first.file, [first.chainEntry, second.chainEntry])
+    assert.equal(pair.ok, true, 'signed export matches its chain entry')
+    assert.equal(pair.matchedEntry, true)
+    assert.equal(pair.file.signatureValid, true)
+    const missing = verifySlaExportArtifact(first.file, [second.chainEntry])
+    assert.equal(missing.ok, false)
+    assert.ok(missing.errors.includes('chain_entry_missing'))
+    const tamperedPair = verifySlaExportArtifact(tampered, [first.chainEntry, second.chainEntry])
+    assert.equal(tamperedPair.ok, false)
+    assert.equal(tamperedPair.file.contentValid, false)
+    const jsonChainFile = parseSlaChainFile(JSON.stringify({ version: 1, entries: [first.chainEntry, second.chainEntry], trimmedStart: false, firstIndex: 1 }))
+    assert.equal(jsonChainFile.format, 'json')
+    assert.equal(jsonChainFile.entries.length, 2)
+    const ndjsonChainFile = parseSlaChainFile(`${JSON.stringify({ kind: 'meta', format: 'ndjson', trimmedStart: true, firstIndex: 2 })}\n${JSON.stringify(second.chainEntry)}\n`)
+    assert.equal(ndjsonChainFile.format, 'ndjson')
+    assert.equal(ndjsonChainFile.entries.length, 1)
+    assert.equal(ndjsonChainFile.trimmedStart, true)
+    assert.equal(verifySlaExportArtifact(second.file, ndjsonChainFile.entries).ok, true, 'NDJSON chain export verifies the file')
+    // R534: trimming keeps the newest entries and reports the dropped prefix.
+    const fakeEntries = Array.from({ length: 205 }, (_, index) => ({
+      id: `slaexp_${String(index + 1).padStart(16, '0')}`,
+      index: index + 1,
+      createdAt: new Date(nowMs - (205 - index) * 60_000).toISOString(),
+    }))
+    const chainTrim = trimSlaMetricsChain(fakeEntries, nowMs, { maxEntries: 200, maxAgeMs: 365 * 24 * 60 * 60_000 })
+    assert.equal(chainTrim.kept.length, 200)
+    assert.equal(chainTrim.dropped.length, 5)
+    assert.equal(chainTrim.kept[0]!.index, 6)
+    assert.equal(chainTrim.trimmed, true)
+    const ageTrim = trimSlaMetricsChain([
+      { id: 'old', index: 1, createdAt: new Date(nowMs - 200 * 24 * 60 * 60_000).toISOString() },
+      { id: 'new', index: 2, createdAt: new Date(nowMs).toISOString() },
+    ], nowMs, { maxEntries: 200, maxAgeMs: 90 * 24 * 60 * 60_000 })
+    assert.deepEqual(ageTrim.kept.map((entry) => entry.id), ['new'])
+    assert.deepEqual(ageTrim.dropped.map((entry) => entry.id), ['old'])
   } finally {
     await rm(r532Dir, { recursive: true, force: true })
   }
@@ -2378,6 +2418,56 @@ try {
   assert.ok(lines[1]!.startsWith('1,'), 'CSV keeps the same rank order')
   assert.ok(lines[1]!.includes(recs.recommendations[0]!.kind))
   assert.ok(lines[1]!.includes(`,${recs.recommendations[0]!.impact},`))
+  // R534: streamed CSV rows match the buffered CSV byte for byte.
+  const half = Math.ceil(recs.recommendations.length / 2)
+  assert.equal(RECOMMENDATION_CSV_HEADER + buildRecommendationsCsvRows(recs.recommendations.slice(0, half)) + buildRecommendationsCsvRows(recs.recommendations.slice(half)), csv)
+  // R534: skill-sync state retention by age and count.
+  const syncNow = nowMs
+  const freshRun = { id: 'run-new', trigger: 'manual' as const, startedAt: new Date(syncNow - 60_000).toISOString(), finishedAt: new Date(syncNow - 30_000).toISOString(), durationMs: 30000, fetched: 1, skipped: 0, errors: 0, entries: 1, sources: [], diff: { added: 0, removed: 0, changed: 0 } }
+  const oldRun = { ...freshRun, id: 'run-old', startedAt: new Date(syncNow - 40 * 24 * 60 * 60_000).toISOString() }
+  const manyRuns = [freshRun, oldRun, ...Array.from({ length: 25 }, (_, i) => ({ ...freshRun, id: `run-${i}`, startedAt: new Date(syncNow - (i + 2) * 60_000).toISOString() }))]
+  const syncPruned = pruneSkillSyncRetention(manyRuns, {
+    active: { failures: 1, until: new Date(syncNow + 60_000).toISOString(), lastError: 'x' },
+    expired: { failures: 2, until: new Date(syncNow - 10 * 24 * 60 * 60_000).toISOString(), lastError: 'y' },
+  }, syncNow)
+  assert.equal(syncPruned.changed, true)
+  assert.equal(syncPruned.runs.length, 20, 'sync runs keep at most 20')
+  assert.equal(syncPruned.runs.some((run) => run.id === 'run-old'), false, 'sync runs older than 30 days are dropped')
+  assert.deepEqual(Object.keys(syncPruned.backoffs), ['active'])
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain)')
+// R534: SLA delivery record/history age retention.
+{
+  const r534Dir = await mkdtemp(join(tmpdir(), 'r534-delivery-'))
+  try {
+    const nowIso = new Date().toISOString()
+    const oldIso = new Date(Date.now() - 400 * 24 * 60 * 60_000).toISOString()
+    const statePath = join(r534Dir, 'sla-deliveries.json')
+    const delivery = {
+      at: nowIso, event: 'sla_digest', routeKey: 'default', type: 'webhook', urlHash: 'abc', dedupeKey: 'k',
+      outcome: 'delivered', httpStatus: 204, error: null, taskId: null, date: nowIso.slice(0, 10),
+    }
+    await writeFile(statePath, JSON.stringify({
+      version: 1,
+      deliveries: [{ ...delivery, at: oldIso, dedupeKey: 'old' }, delivery],
+      dedupe: {},
+      queue: [],
+      deadLetters: [],
+      history: [
+        { at: oldIso, jobId: 'old', action: 'enqueued', event: 'sla_digest', routeKey: 'default', attempts: null, detail: 'old' },
+        { at: nowIso, jobId: 'new', action: 'enqueued', event: 'sla_digest', routeKey: 'default', attempts: null, detail: 'new' },
+      ],
+    }))
+    const svc = new SlaDeliveryService(statePath, { now: () => Date.now() })
+    const keptDeliveries = await svc.history()
+    assert.equal(keptDeliveries.length, 1, 'delivery records older than 365 days are pruned')
+    assert.equal(keptDeliveries[0]!.dedupeKey, 'k')
+    const status = await svc.queueStatus(20)
+    assert.equal(status.history.length, 1, 'queue history older than 365 days is pruned')
+    assert.equal(status.history[0]!.jobId, 'new')
+  } finally {
+    await rm(r534Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows)')

@@ -33,6 +33,7 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "verify:sandbox-container": "tsx scripts/verify-sandbox-container.ts",
+    "verify:sla-export": "tsx scripts/verify-sla-export.mts",
     "security:scan": "tsx scripts/dependency-scan.mts",
     "surface:pin": "tsx scripts/surface-pin.mts",
     "capability-map": "tsx scripts/generate-capability-map.mts",

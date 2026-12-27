@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { appendFile, stat } from 'node:fs/promises'
+import { appendFile, readdir, stat, unlink } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { isIP } from 'node:net'
 import { basename, dirname, extname, join, resolve } from 'node:path'
@@ -112,7 +112,7 @@ import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anom
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
 import { SlaDeliveryService } from './agent-env-mcp-server/src/lib/sla-delivery.js'
-import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, verifySlaMetricsChain, verifySlaMetricsExport, type SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
+import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport, SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_FILE_MAX_COUNT, SLA_EXPORT_ORPHAN_MAX_AGE_MS, type SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
@@ -138,11 +138,13 @@ import {
 import {
   buildFeedbackReadModel,
   buildFeedbackSummary,
-  buildRecommendationsCsv,
+  buildRecommendationsCsvRows,
   buildToolObservabilityCsv,
   buildToolRecommendations,
   listFeedbackReports,
   validateFeedbackReport,
+  RECOMMENDATION_CSV_HEADER,
+  RECOMMENDATION_KINDS,
   TOOL_LEARNING_FEEDBACK_FORMAT,
   type ToolObservabilityCsvEffectRow,
   type ToolObservabilityCsvFeedback,
@@ -7668,6 +7670,25 @@ export async function createMcpAioApp(
     }
   }
 
+  const OSIRIS_STALL_WATCH_MAX_TASKS = 100
+  const OSIRIS_STALL_ALERTS_MAX = 100
+  const OSIRIS_STALL_ALERT_MAX_AGE_MS = 30 * 24 * 60 * 60_000
+  const OSIRIS_STALL_DAILY_KEY_MAX_AGE_MS = 2 * 24 * 60 * 60_000
+
+  async function readOsirisStallHistoryMeta(): Promise<{ trimmedStart: boolean; trimmedAt: string | null }> {
+    try {
+      const raw = await readTextFile(osirisStallAlertFile)
+      if (!raw || raw.length > MAX_HISTORY_FILE_BYTES) return { trimmedStart: false, trimmedAt: null }
+      const parsed = JSON.parse(raw) as { trimmedStart?: unknown; trimmedAt?: unknown }
+      return {
+        trimmedStart: parsed.trimmedStart === true,
+        trimmedAt: typeof parsed.trimmedAt === 'string' ? parsed.trimmedAt : null,
+      }
+    } catch {
+      return { trimmedStart: false, trimmedAt: null }
+    }
+  }
+
   // R531/R532: alert when an accepted/resolved osiris_* task waits for
   // verification longer than AGENT_ENV_OSIRIS_STALL_MS (default 24h). The first
   // alert goes to the SLA route channels; later UTC days send a daily reminder;
@@ -7689,12 +7710,15 @@ export async function createMcpAioApp(
     stallThresholdMinutes: number
     level2Minutes: number
     taskIds: string[]
+    watched: number
+    watchLimit: number
+    truncated: boolean
   }> {
     const stalled = loop.tasks.filter((row) => row.stalled)
     const thresholdMinutes = Math.max(1, Math.round(stallMs / 60_000))
     const level2Minutes = Math.max(1, Math.round(level2Ms / 60_000))
     if (stalled.length === 0) {
-      return { detected: 0, emitted: 0, reminders: 0, escalated: 0, queued: 0, thresholdMinutes, stallThresholdMinutes: thresholdMinutes, level2Minutes, taskIds: [] }
+      return { detected: 0, emitted: 0, reminders: 0, escalated: 0, queued: 0, thresholdMinutes, stallThresholdMinutes: thresholdMinutes, level2Minutes, taskIds: [], watched: 0, watchLimit: OSIRIS_STALL_WATCH_MAX_TASKS, truncated: false }
     }
     return withLock(join(stores.config.home, '.locks'), 'osiris-stall-alerts', async () => {
       const date = new Date(nowMs).toISOString().slice(0, 10)
@@ -7702,10 +7726,15 @@ export async function createMcpAioApp(
       let keys: Record<string, string> = {}
       let tasks: Record<string, { firstAlertAt: string; lastAlertDate: string; level2At: string | null }> = {}
       let alerts: Array<Record<string, unknown>> = []
+      let trimmedStart = false
+      let trimmedAt: string | null = null
+      let trimmedNow = false
       try {
         const raw = await readTextFile(osirisStallAlertFile)
         if (raw && raw.length <= MAX_HISTORY_FILE_BYTES) {
-          const parsed = JSON.parse(raw) as { keys?: unknown; tasks?: unknown; alerts?: unknown }
+          const parsed = JSON.parse(raw) as { keys?: unknown; tasks?: unknown; alerts?: unknown; trimmedStart?: unknown; trimmedAt?: unknown }
+          trimmedStart = parsed.trimmedStart === true
+          trimmedAt = typeof parsed.trimmedAt === 'string' ? parsed.trimmedAt : null
           if (parsed.keys && typeof parsed.keys === 'object' && !Array.isArray(parsed.keys)) {
             for (const [key, value] of Object.entries(parsed.keys as Record<string, unknown>).slice(-500)) {
               if (typeof value === 'string') keys[key] = value
@@ -7733,12 +7762,25 @@ export async function createMcpAioApp(
         tasks = {}
         alerts = []
       }
+      // R534: age/count retention for stall history; trimming is recorded in state.
+      const alertCutoff = nowMs - OSIRIS_STALL_ALERT_MAX_AGE_MS
+      const keptAlerts = alerts.filter((row) => {
+        const at = typeof row.at === 'string' ? Date.parse(row.at) : Number.NaN
+        return Number.isFinite(at) && at >= alertCutoff
+      })
+      if (keptAlerts.length !== alerts.length) trimmedNow = true
+      alerts = keptAlerts
+      if (alerts.length > OSIRIS_STALL_ALERTS_MAX) {
+        alerts = alerts.slice(-OSIRIS_STALL_ALERTS_MAX)
+        trimmedNow = true
+      }
       let emitted = 0
       let reminders = 0
       let escalated = 0
       let queued = 0
       const taskIds: string[] = []
-      for (const row of stalled.slice(0, 20)) {
+      const watchBatch = stalled.slice(0, OSIRIS_STALL_WATCH_MAX_TASKS)
+      for (const row of watchBatch) {
         const baseKey = `${row.id}:${row.status}`
         let taskState = tasks[baseKey]
         const existing = Boolean(taskState)
@@ -7894,19 +7936,45 @@ export async function createMcpAioApp(
       }
       tasks = keptTasks
       const keptKeys: Record<string, string> = {}
+      const todayUtcMs = Date.parse(`${date}T00:00:00.000Z`)
       for (const [key, value] of Object.entries(keys)) {
+        let keep = false
         for (const base of activeBases) {
-          if (key === `${base}:level2` || key.startsWith(`${base}:`)) {
-            keptKeys[key] = value
+          if (key === `${base}:level2`) {
+            keep = true
+            break
+          }
+          if (key.startsWith(`${base}:`)) {
+            const keyDate = key.slice(base.length + 1)
+            const keyDateMs = /^\d{4}-\d{2}-\d{2}$/.test(keyDate) ? Date.parse(`${keyDate}T00:00:00.000Z`) : Number.NaN
+            keep = !Number.isFinite(keyDateMs) || todayUtcMs - keyDateMs <= OSIRIS_STALL_DAILY_KEY_MAX_AGE_MS
             break
           }
         }
+        if (keep) keptKeys[key] = value
+        else trimmedNow = true
       }
+      if (Object.keys(keptKeys).length !== Object.keys(keys).length) trimmedNow = true
+      if (Object.keys(tasks).length !== Object.keys(keptTasks).length) trimmedNow = true
       keys = keptKeys
       const trimmedKeys = Object.fromEntries(Object.entries(keys).slice(-500))
+      if (Object.keys(trimmedKeys).length !== Object.keys(keys).length) trimmedNow = true
       const trimmedTasks = Object.fromEntries(Object.entries(tasks).slice(-200))
-      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 1, keys: trimmedKeys, tasks: trimmedTasks, alerts: alerts.slice(-100) })}\n`, { mode: 0o600 })
-      return { detected: stalled.length, emitted, reminders, escalated, queued, thresholdMinutes, stallThresholdMinutes: thresholdMinutes, level2Minutes, taskIds }
+      if (Object.keys(trimmedTasks).length !== Object.keys(tasks).length) trimmedNow = true
+      if (alerts.length > OSIRIS_STALL_ALERTS_MAX) {
+        alerts = alerts.slice(-OSIRIS_STALL_ALERTS_MAX)
+        trimmedNow = true
+      }
+      if (trimmedNow) {
+        trimmedStart = true
+        trimmedAt = nowIso
+      }
+      const persistedAlerts = alerts.slice(-OSIRIS_STALL_ALERTS_MAX)
+      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 1, keys: trimmedKeys, tasks: trimmedTasks, alerts: persistedAlerts, trimmedStart, trimmedAt })}\n`, { mode: 0o600 })
+      return {
+        detected: stalled.length, emitted, reminders, escalated, queued, thresholdMinutes, stallThresholdMinutes: thresholdMinutes, level2Minutes, taskIds,
+        watched: watchBatch.length, watchLimit: OSIRIS_STALL_WATCH_MAX_TASKS, truncated: stalled.length > watchBatch.length,
+      }
     })
   }
 
@@ -7916,17 +7984,99 @@ export async function createMcpAioApp(
   const slaMetricsExportsDir = join(stores.config.home, 'sla-metrics-exports')
   const slaMetricsChainFile = join(stores.config.home, 'sla-metrics-audit-chain.json')
 
-  async function readSlaMetricsChainEntries(): Promise<Array<Record<string, unknown>>> {
+  interface SlaMetricsChainState {
+    entries: Array<Record<string, unknown>>
+    trimmedStart: boolean
+    firstIndex: number | null
+    trimmedAt: string | null
+    error: string | null
+  }
+
+  async function readSlaMetricsChainState(): Promise<SlaMetricsChainState> {
+    const empty: SlaMetricsChainState = { entries: [], trimmedStart: false, firstIndex: null, trimmedAt: null, error: null }
+    let raw: string | null
     try {
-      const raw = await readTextFile(slaMetricsChainFile)
-      if (!raw || raw.length > MAX_HISTORY_FILE_BYTES) return []
-      const parsed = JSON.parse(raw) as { entries?: unknown }
-      return Array.isArray(parsed.entries)
-        ? parsed.entries.filter((row) => Boolean(row) && typeof row === 'object' && !Array.isArray(row)) as Array<Record<string, unknown>>
-        : []
-    } catch {
-      return []
+      raw = await readTextFile(slaMetricsChainFile)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return empty
+      return { ...empty, error: 'chain_file_unreadable' }
     }
+    if (!raw) return empty
+    if (raw.length > MAX_HISTORY_FILE_BYTES) return { ...empty, error: 'chain_file_too_large' }
+    try {
+      const parsed = JSON.parse(raw) as { entries?: unknown; trimmedStart?: unknown; firstIndex?: unknown; trimmedAt?: unknown }
+      if (!Array.isArray(parsed.entries)) return { ...empty, error: 'chain_file_invalid' }
+      const entries = parsed.entries.filter((row) => Boolean(row) && typeof row === 'object' && !Array.isArray(row)) as Array<Record<string, unknown>>
+      const firstEntryIndex = typeof entries[0]?.index === 'number' && Number.isInteger(entries[0].index) ? entries[0].index as number : null
+      return {
+        entries,
+        trimmedStart: parsed.trimmedStart === true || (firstEntryIndex !== null && firstEntryIndex > 1),
+        firstIndex: typeof parsed.firstIndex === 'number' && Number.isInteger(parsed.firstIndex) ? parsed.firstIndex : firstEntryIndex,
+        trimmedAt: typeof parsed.trimmedAt === 'string' ? parsed.trimmedAt : null,
+        error: null,
+      }
+    } catch {
+      return { ...empty, error: 'chain_file_invalid' }
+    }
+  }
+
+  async function pruneSlaExportFiles(kept: Array<Record<string, unknown>>, nowMs: number): Promise<{
+    kept: Array<Record<string, unknown>>
+    trimmed: boolean
+    droppedIds: string[]
+  }> {
+    let files: Array<{ id: string; path: string; size: number; mtimeMs: number }> = []
+    try {
+      const names = await readdir(slaMetricsExportsDir)
+      for (const name of names) {
+        const match = /^(slaexp_[a-f0-9]{16})\.json$/.exec(name)
+        if (!match) continue
+        try {
+          const info = await stat(join(slaMetricsExportsDir, name))
+          if (info.isFile()) files.push({ id: match[1], path: join(slaMetricsExportsDir, name), size: info.size, mtimeMs: info.mtimeMs })
+        } catch { /* file vanished */ }
+      }
+    } catch { /* directory missing */ }
+    let trimmed = false
+    const unlinkSafe = async (path: string): Promise<void> => {
+      try { await unlink(path) } catch { /* already gone */ }
+    }
+    const referenced = (id: string): boolean => kept.some((entry) => entry.id === id)
+    for (const file of files) {
+      if (!referenced(file.id) && nowMs - file.mtimeMs > SLA_EXPORT_ORPHAN_MAX_AGE_MS) {
+        await unlinkSafe(file.path)
+        trimmed = true
+      }
+    }
+    let remaining = files.filter((file) => existsSync(file.path))
+    const totalBytes = (list: typeof remaining): number => list.reduce((sum, file) => sum + file.size, 0)
+    while ((remaining.length > SLA_EXPORT_FILE_MAX_COUNT || totalBytes(remaining) > SLA_EXPORT_DIR_MAX_BYTES) && remaining.length > 1) {
+      const sorted = [...remaining].sort((a, b) => a.mtimeMs - b.mtimeMs || a.id.localeCompare(b.id))
+      const oldestOrphan = sorted.find((file) => !kept.some((entry) => entry.id === file.id))
+      if (oldestOrphan) {
+        await unlinkSafe(oldestOrphan.path)
+        trimmed = true
+      } else if (kept.length > 1) {
+        let oldestEntry: Record<string, unknown> = kept[0]
+        let oldestEntryIndex = typeof kept[0].index === 'number' ? kept[0].index : Number.MAX_SAFE_INTEGER
+        for (const entry of kept.slice(1)) {
+          const curIndex = typeof entry.index === 'number' ? entry.index : Number.MAX_SAFE_INTEGER
+          if (curIndex < oldestEntryIndex) {
+            oldestEntry = entry
+            oldestEntryIndex = curIndex
+          }
+        }
+        const dropId = typeof oldestEntry.id === 'string' ? oldestEntry.id : ''
+        kept = kept.filter((entry) => entry !== oldestEntry)
+        if (dropId) await unlinkSafe(join(slaMetricsExportsDir, `${dropId}.json`))
+        trimmed = true
+      } else {
+        await unlinkSafe(sorted[0].path)
+        trimmed = true
+      }
+      remaining = remaining.filter((file) => existsSync(file.path))
+    }
+    return { kept, trimmed, droppedIds: [] }
   }
 
   async function exportSlaMetricsAudit(format: SlaMetricsFormat): Promise<{
@@ -7936,18 +8086,11 @@ export async function createMcpAioApp(
     const status = await slaDelivery.queueStatus(20)
     return withLock(join(stores.config.home, '.locks'), 'sla-metrics-audit-chain', async () => {
       await ensureDir(slaMetricsExportsDir)
-      let entries: Array<Record<string, unknown>> = []
-      try {
-        const raw = await readTextFile(slaMetricsChainFile)
-        if (raw && raw.length <= MAX_HISTORY_FILE_BYTES) {
-          const parsed = JSON.parse(raw) as { entries?: unknown }
-          if (Array.isArray(parsed.entries)) {
-            entries = parsed.entries.filter((row) => Boolean(row) && typeof row === 'object') as Array<Record<string, unknown>>
-          }
-        }
-      } catch {
-        entries = []
-      }
+      const chainState = await readSlaMetricsChainState()
+      if (chainState.error) throw new Error(`SLA_EXPORT_CHAIN_${chainState.error.toUpperCase()}`)
+      let entries = [...chainState.entries]
+      let trimmedStart = chainState.trimmedStart
+      let trimmedAt = chainState.trimmedAt
       const last = entries[entries.length - 1]
       const index = typeof last?.index === 'number' && Number.isFinite(last.index) ? Math.max(0, Math.trunc(last.index)) + 1 : 1
       const prevHash = typeof last?.entryHash === 'string' && /^[a-f0-9]{64}$/.test(last.entryHash) ? last.entryHash : '0'.repeat(64)
@@ -7971,7 +8114,35 @@ export async function createMcpAioApp(
       const absolutePath = join(slaMetricsExportsDir, `${id}.json`)
       await writeFileAtomic(absolutePath, `${JSON.stringify(built.file, null, 2)}\n`, { mode: 0o600 })
       entries.push(built.chainEntry as unknown as Record<string, unknown>)
-      await writeFileAtomic(slaMetricsChainFile, `${JSON.stringify({ version: 1, entries: entries.slice(-200) })}\n`, { mode: 0o600 })
+      const nowMs = Date.parse(createdAt)
+      const trimmed = trimSlaMetricsChain(
+        entries as Array<{ id: string; index: number; createdAt: string } & Record<string, unknown>>,
+        nowMs,
+        { maxEntries: SLA_EXPORT_CHAIN_MAX_ENTRIES, maxAgeMs: SLA_EXPORT_CHAIN_MAX_AGE_MS },
+      )
+      entries = trimmed.kept as Array<Record<string, unknown>>
+      for (const dropped of trimmed.dropped) {
+        if (/^slaexp_[a-f0-9]{16}$/.test(dropped.id)) {
+          try { await unlink(join(slaMetricsExportsDir, `${dropped.id}.json`)) } catch { /* missing */ }
+        }
+      }
+      const dirPrune = await pruneSlaExportFiles(entries, nowMs)
+      entries = dirPrune.kept
+      const didTrim = trimmed.trimmed || dirPrune.trimmed
+      if (didTrim) {
+        trimmedStart = true
+        trimmedAt = createdAt
+      }
+      const firstIndex = typeof entries[0]?.index === 'number' && Number.isInteger(entries[0].index) ? entries[0].index as number : null
+      if (firstIndex !== null && firstIndex > 1) trimmedStart = true
+      const persisted: Record<string, unknown> = {
+        version: 1,
+        entries,
+        trimmedStart,
+        firstIndex,
+        trimmedAt,
+      }
+      await writeFileAtomic(slaMetricsChainFile, `${JSON.stringify(persisted)}\n`, { mode: 0o600 })
       return {
         entry: built.chainEntry as unknown as Record<string, unknown>,
         file: built.file as unknown as Record<string, unknown>,
@@ -8468,6 +8639,9 @@ export async function createMcpAioApp(
     const name = typeof query.name === 'string' ? query.name : null
     const group = typeof query.group === 'string' ? query.group : null
     const kind = typeof query.kind === 'string' ? query.kind : null
+    if (kind && !(RECOMMENDATION_KINDS as readonly string[]).includes(kind)) {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_KIND', name, group, kind, severity: null, dataOnly: false, expand: null }
+    }
     const rawSeverity = typeof query.severity === 'string' ? query.severity.trim().toLowerCase() : ''
     if (rawSeverity && rawSeverity !== 'high' && rawSeverity !== 'medium' && rawSeverity !== 'low') {
       return { ok: false, code: 'INVALID_RECOMMENDATION_SEVERITY', name, group, kind, severity: null, dataOnly: false, expand: null }
@@ -8503,10 +8677,10 @@ export async function createMcpAioApp(
     const catalog = getToolSchemaCatalog()
     const all: ReturnType<typeof buildToolRecommendations>['recommendations'] = []
     let offset = 0
-    for (let page = 0; page < 50; page += 1) {
+    while (true) {
       const current = buildToolRecommendations(events, catalog, {
         ...options,
-        expand: options.expand ?? (options.kind ? undefined : 'never_used'),
+        expand: options.expand ?? undefined,
         limit: 100,
         offset,
         reports,
@@ -8514,6 +8688,7 @@ export async function createMcpAioApp(
       })
       all.push(...current.recommendations)
       if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      if (current.paging.nextOffset <= offset) break
       offset = current.paging.nextOffset
     }
     return all
@@ -8532,7 +8707,7 @@ export async function createMcpAioApp(
   ): ReturnType<typeof buildToolRecommendations>['recommendations'][number] | null {
     const catalog = getToolSchemaCatalog()
     let offset = 0
-    for (let page = 0; page < 50; page += 1) {
+    while (true) {
       const current = buildToolRecommendations(events, catalog, {
         ...options,
         expand: 'never_used',
@@ -8544,6 +8719,7 @@ export async function createMcpAioApp(
       const found = current.recommendations.find((recommendation) => recommendation.id === id)
       if (found) return found
       if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      if (current.paging.nextOffset <= offset) break
       offset = current.paging.nextOffset
     }
     return null
@@ -8714,11 +8890,13 @@ export async function createMcpAioApp(
 
   // R520/R521: data-driven recommendations per tool and per group. Built from
   // the R519 read model, the committed tool schema snapshot and feedback.
-  // R533: ranked recommendation export (CSV or JSON) with the same filters.
+  // R533/R534: ranked recommendation export. CSV and NDJSON stream page by
+  // page with no fixed row cap; page/pageSize return a bounded slice. Total
+  // count is in X-Total-Count and the NDJSON meta line.
   app.get('/api/observability/recommendations/export', requireScope('traces:read'), async (req, res) => {
     try {
-      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
-      if (format !== 'csv' && format !== 'json') {
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'csv' && rawFormat !== 'json' && rawFormat !== 'ndjson') {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_EXPORT_FORMAT', error: 'INVALID_RECOMMENDATION_EXPORT_FORMAT' })
         return
       }
@@ -8727,6 +8905,27 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: filterParams.code, error: filterParams.code })
         return
       }
+      const rawPage = typeof req.query.page === 'string' ? req.query.page.trim() : ''
+      const rawPageSize = typeof req.query.pageSize === 'string' ? req.query.pageSize.trim() : ''
+      if (rawPage && !/^[1-9]\d*$/.test(rawPage)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGE', error: 'INVALID_RECOMMENDATION_PAGE' })
+        return
+      }
+      if (rawPageSize && !/^[1-9]\d*$/.test(rawPageSize)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGE_SIZE', error: 'INVALID_RECOMMENDATION_PAGE_SIZE' })
+        return
+      }
+      const parsedPageSize = rawPageSize ? Number(rawPageSize) : 100
+      if (parsedPageSize < 1 || parsedPageSize > 100) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGE_SIZE', error: 'INVALID_RECOMMENDATION_PAGE_SIZE' })
+        return
+      }
+      const page = rawPage ? Number(rawPage) : (rawPageSize ? 1 : null)
+      if (page !== null && (!Number.isSafeInteger(page) || page < 1)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_PAGE', error: 'INVALID_RECOMMENDATION_PAGE' })
+        return
+      }
+      const pageSize = parsedPageSize
       const access = ownerAccessFor(req)
       const events = await stores.traces.read({ limit: 5000, access })
       const nowMs = Date.now()
@@ -8748,33 +8947,109 @@ export async function createMcpAioApp(
         osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       }
       const catalog = getToolSchemaCatalog()
-      const first = buildToolRecommendations(events, catalog, { ...baseOptions, limit: 100, offset: 0 })
-      const all = [...first.recommendations]
+      const offset = page === null ? 0 : (page - 1) * pageSize
+      const first = buildToolRecommendations(events, catalog, {
+        ...baseOptions,
+        limit: page === null ? 100 : pageSize,
+        offset,
+      })
       const total = first.paging.total
-      for (let offset = all.length; offset < total && offset < 5000; offset += 100) {
-        const page = buildToolRecommendations(events, catalog, { ...baseOptions, limit: 100, offset })
-        if (page.recommendations.length === 0) break
-        all.push(...page.recommendations)
+      const returned = page === null ? total : Math.max(0, Math.min(pageSize, total - offset))
+      res.setHeader('X-Total-Count', String(total))
+      res.setHeader('X-Returned-Count', String(returned))
+      res.setHeader('X-Recommendation-Ranking', 'impact,severity,calls')
+      res.setHeader('Cache-Control', 'no-store')
+      if (page !== null) {
+        res.setHeader('X-Page', String(page))
+        res.setHeader('X-Page-Size', String(pageSize))
       }
-      if (format === 'csv') {
-        res.setHeader('Content-Type', 'text/csv; charset=utf-8')
-        res.setHeader('Content-Disposition', 'attachment; filename="tool-recommendations.csv"')
-        res.setHeader('Cache-Control', 'no-store')
-        res.status(200).send(buildRecommendationsCsv(all))
+      if (rawFormat === 'ndjson') {
+        res.status(200)
+          .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+          .setHeader('Content-Disposition', 'attachment; filename="tool-recommendations.ndjson"')
+        const writeLine = async (value: unknown): Promise<boolean> => {
+          if (res.destroyed) return false
+          if (res.write(`${JSON.stringify(value)}\n`)) return true
+          await new Promise<void>((resolve) => res.once('drain', resolve))
+          return !res.destroyed
+        }
+        const meta = {
+          kind: 'meta',
+          format: 'ndjson',
+          ranking: ['impact', 'severity', 'calls'],
+          filters: first.filters,
+          total,
+          returned,
+          page,
+          pageSize: page === null ? null : pageSize,
+          generatedAt: first.generatedAt,
+        }
+        if (!(await writeLine(meta))) return
+        let current = first
+        let currentOffset = offset
+        while (true) {
+          for (const rec of current.recommendations) {
+            if (!(await writeLine(rec))) return
+          }
+          if (page !== null || !current.paging.hasMore || current.paging.nextOffset === null) break
+          if (current.paging.nextOffset <= currentOffset) break
+          currentOffset = current.paging.nextOffset
+          current = buildToolRecommendations(events, catalog, { ...baseOptions, limit: 100, offset: currentOffset })
+          if (current.recommendations.length === 0) break
+        }
+        res.end()
         return
       }
-      sendRedactedJson(res, 200, {
-        ok: true,
-        ...first,
-        recommendations: all,
-        paging: {
+      if (rawFormat === 'csv') {
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', page === null
+            ? 'attachment; filename="tool-recommendations.csv"'
+            : `attachment; filename="tool-recommendations-p${page}.csv"`)
+        res.write(RECOMMENDATION_CSV_HEADER)
+        let current = first
+        let currentOffset = offset
+        while (true) {
+          if (res.destroyed) return
+          if (current.recommendations.length > 0) res.write(buildRecommendationsCsvRows(current.recommendations))
+          if (page !== null || !current.paging.hasMore || current.paging.nextOffset === null) break
+          if (current.paging.nextOffset <= currentOffset) break
+          currentOffset = current.paging.nextOffset
+          current = buildToolRecommendations(events, catalog, { ...baseOptions, limit: 100, offset: currentOffset })
+          if (current.recommendations.length === 0) break
+        }
+        res.end()
+        return
+      }
+      let recommendations = first.recommendations
+      let paging = first.paging
+      if (page === null) {
+        const all = [...first.recommendations]
+        let currentOffset = 0
+        let current = first
+        while (current.paging.hasMore && current.paging.nextOffset !== null) {
+          if (current.paging.nextOffset <= currentOffset) break
+          currentOffset = current.paging.nextOffset
+          current = buildToolRecommendations(events, catalog, { ...baseOptions, limit: 100, offset: currentOffset })
+          if (current.recommendations.length === 0) break
+          all.push(...current.recommendations)
+        }
+        recommendations = all
+        paging = {
           limit: Math.max(1, total),
           offset: 0,
           total,
           returned: all.length,
           hasMore: false,
           nextOffset: null,
-        },
+        }
+      }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...first,
+        recommendations,
+        paging,
+        export: { format: 'json', page, pageSize: page === null ? null : pageSize, total, returned, ranking: ['impact', 'severity', 'calls'] },
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -9250,8 +9525,21 @@ export async function createMcpAioApp(
         return
       }
       const limit = parsedLimit
-      const entries = await readSlaMetricsChainEntries()
-      const chain = verifySlaMetricsChain(entries)
+      const chainState = await readSlaMetricsChainState()
+      const entries = chainState.entries
+      const verifiedChain = verifySlaMetricsChain(entries)
+      const chain = chainState.error
+        ? {
+            ...verifiedChain,
+            ok: false,
+            checked: entries.length,
+            brokenAt: typeof entries[0]?.index === 'number' ? entries[0].index as number : null,
+            reason: chainState.error,
+            trimmedStart: chainState.trimmedStart,
+            firstIndex: chainState.firstIndex,
+            lastEntryHash: typeof entries[entries.length - 1]?.entryHash === 'string' ? entries[entries.length - 1].entryHash as string : null,
+          }
+        : { ...verifiedChain, trimmedStart: verifiedChain.trimmedStart || chainState.trimmedStart, firstIndex: chainState.firstIndex ?? verifiedChain.firstIndex }
       const latest = entries.slice(-limit).reverse()
       const rows = []
       for (const entry of latest) {
@@ -9285,7 +9573,77 @@ export async function createMcpAioApp(
         totalEntries: entries.length,
         limit,
         chain,
+        chainState: {
+          trimmedStart: chainState.trimmedStart || chain.trimmedStart,
+          firstIndex: chainState.firstIndex ?? chain.firstIndex,
+          trimmedAt: chainState.trimmedAt,
+        },
         exports: rows,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R534: full audit chain export for offline verification (operator only).
+  app.get('/api/observability/sla/queue/metrics/exports/chain', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (format !== 'json' && format !== 'ndjson') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_CHAIN_FORMAT', error: 'INVALID_SLA_CHAIN_FORMAT' })
+        return
+      }
+      const chainState = await readSlaMetricsChainState()
+      const entries = chainState.entries
+      const verifiedChain = verifySlaMetricsChain(entries)
+      const chain = chainState.error
+        ? {
+            ...verifiedChain,
+            ok: false,
+            checked: entries.length,
+            brokenAt: typeof entries[0]?.index === 'number' ? entries[0].index as number : null,
+            reason: chainState.error,
+            trimmedStart: chainState.trimmedStart,
+            firstIndex: chainState.firstIndex,
+            lastEntryHash: typeof entries[entries.length - 1]?.entryHash === 'string' ? entries[entries.length - 1].entryHash as string : null,
+          }
+        : { ...verifiedChain, trimmedStart: verifiedChain.trimmedStart || chainState.trimmedStart, firstIndex: chainState.firstIndex ?? verifiedChain.firstIndex }
+      const chainMeta = {
+        chainFile: 'sla-metrics-audit-chain.json',
+        generatedAt: new Date().toISOString(),
+        totalEntries: entries.length,
+        chain,
+        chainState: {
+          trimmedStart: chainState.trimmedStart || chain.trimmedStart,
+          firstIndex: chainState.firstIndex ?? chain.firstIndex,
+          trimmedAt: chainState.trimmedAt,
+        },
+      }
+      res.setHeader('X-Total-Count', String(entries.length))
+      res.setHeader('X-Chain-Trimmed', String(chainMeta.chainState.trimmedStart))
+      res.setHeader('Cache-Control', 'no-store')
+      if (format === 'ndjson') {
+        res.status(200)
+          .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+          .setHeader('Content-Disposition', 'attachment; filename="sla-metrics-audit-chain.ndjson"')
+        const writeLine = async (value: unknown): Promise<boolean> => {
+          if (res.destroyed) return false
+          if (res.write(`${JSON.stringify(value)}\n`)) return true
+          await new Promise<void>((resolve) => res.once('drain', resolve))
+          return !res.destroyed
+        }
+        if (!(await writeLine({ kind: 'meta', format: 'ndjson', ...chainMeta }))) return
+        for (const entry of entries) {
+          if (!(await writeLine(entry))) return
+        }
+        res.end()
+        return
+      }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        format: 'json',
+        ...chainMeta,
+        entries,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -9523,7 +9881,8 @@ export async function createMcpAioApp(
       })
       const loop = buildOsirisTaskLoop(await stores.observabilityTasks.list(access), { nowMs, stallMs: stores.config.osirisStallMs })
       const stallHistory = await readOsirisStallHistory(20)
-      sendRedactedJson(res, 200, { ok: true, ...model, loop, stallHistory })
+      const stallHistoryMeta = await readOsirisStallHistoryMeta()
+      sendRedactedJson(res, 200, { ok: true, ...model, loop, stallHistory, stallHistoryTrimmed: stallHistoryMeta.trimmedStart, stallHistoryTrimmedAt: stallHistoryMeta.trimmedAt })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -9759,6 +10118,7 @@ export async function createMcpAioApp(
             afterMinutes,
             name: typeof req.query.name === 'string' ? req.query.name : null,
             group: typeof req.query.group === 'string' ? req.query.group : null,
+            expand: typeof req.query.expand === 'string' ? req.query.expand : null,
             tasks: allTasks,
           })
         : []
@@ -9857,6 +10217,7 @@ export async function createMcpAioApp(
           .send(buildToolObservabilityCsv(exported, Object.keys(csvExtras).length > 0 ? csvExtras : undefined))
         return
       }
+      const exportStallHistoryMeta = await readOsirisStallHistoryMeta()
       const payload: Record<string, unknown> = {
         ok: true,
         exportFormat: 'json',
@@ -9864,6 +10225,8 @@ export async function createMcpAioApp(
         feedback: feedback ?? buildFeedbackSummary(reports, exportNowMs),
         stallThresholdMinutes: Math.max(1, Math.round(stores.config.osirisStallMs / 60000)),
         stallHistory: await readOsirisStallHistory(100),
+        stallHistoryTrimmed: exportStallHistoryMeta.trimmedStart,
+        stallHistoryTrimmedAt: exportStallHistoryMeta.trimmedAt,
       }
       if (effects) payload.effects = { window: effects.window, summary: effects.summary, recommendations: effects.recommendations, patterns: effects.patterns, tools: effects.tools }
       if (tasksRequested) {

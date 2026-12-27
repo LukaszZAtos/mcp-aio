@@ -2069,6 +2069,8 @@ export const pl = {
   'learn.groups.row': '#{rank} {group} · {total} · wpływ {impact} · wysokie {high}',
   'learn.export.csv': 'Eksport CSV',
   'learn.export.json': 'Eksport JSON',
+  'learn.export.ndjson': 'Eksport NDJSON',
+  'learn.groups.clear': 'Wyczyść filtr grupy: {group}',
   'slaQueue.exportsTitle': 'Historia eksportów metryk SLA',
   'slaQueue.metricsJson': 'Metryki JSON',
   'slaQueue.exportButton': 'Eksportuj metryki',

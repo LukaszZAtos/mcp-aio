@@ -465,17 +465,21 @@ function recommendationCsvCell(value: unknown): string {
   return text
 }
 
+/** R534: CSV header shared by the buffered and streamed export paths. */
+export const RECOMMENDATION_CSV_HEADER = 'rank,id,kind,severity,impact,subject_type,subject,group,calls,effect_status,reason,action\n'
+
+/** R533/R534: CSV data rows without the header, usable page by page. */
+export function buildRecommendationsCsvRows(recommendations: readonly ToolRecommendation[]): string {
+  if (recommendations.length === 0) return ''
+  return `${recommendations.map((rec) => [
+    rec.rank, rec.id, rec.kind, rec.severity, rec.impact, rec.subjectType, rec.subject, rec.group,
+    recommendationCalls(rec), rec.effect.status, redactFeedbackText(rec.reason, 400), redactFeedbackText(rec.action, 400),
+  ].map(recommendationCsvCell).join(',')).join('\n')}\n`
+}
+
 /** R533: recommendation list CSV with the same rank, impact and filters as the API. */
 export function buildRecommendationsCsv(recommendations: readonly ToolRecommendation[]): string {
-  const header = ['rank', 'id', 'kind', 'severity', 'impact', 'subject_type', 'subject', 'group', 'calls', 'effect_status', 'reason', 'action']
-  const lines = [header.join(',')]
-  for (const rec of recommendations) {
-    lines.push([
-      rec.rank, rec.id, rec.kind, rec.severity, rec.impact, rec.subjectType, rec.subject, rec.group,
-      recommendationCalls(rec), rec.effect.status, redactFeedbackText(rec.reason, 400), redactFeedbackText(rec.action, 400),
-    ].map(recommendationCsvCell).join(','))
-  }
-  return `${lines.join('\n')}\n`
+  return RECOMMENDATION_CSV_HEADER + buildRecommendationsCsvRows(recommendations)
 }
 
 export function buildToolRecommendations(

@@ -10340,6 +10340,16 @@
     "en": "Export JSON"
   },
   {
+    "key": "learn.export.ndjson",
+    "pl": "Eksport NDJSON",
+    "en": "Export NDJSON"
+  },
+  {
+    "key": "learn.groups.clear",
+    "pl": "Wyczyść filtr grupy: {group}",
+    "en": "Clear group filter: {group}"
+  },
+  {
     "key": "slaQueue.exportsTitle",
     "pl": "Historia eksportów metryk SLA",
     "en": "SLA metrics export history"

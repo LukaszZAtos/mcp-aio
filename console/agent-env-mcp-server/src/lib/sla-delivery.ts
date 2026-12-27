@@ -42,6 +42,8 @@ export const SLA_RETRY_MAX_MS = 60 * 60_000
 export const SLA_QUEUE_BATCH_LIMIT = 10
 export const SLA_DEAD_LETTER_MAX_AGE_MS = 7 * 24 * 60 * 60_000
 export const SLA_QUEUE_HISTORY_MAX = 100
+export const SLA_DELIVERY_RECORD_MAX_AGE_MS = 365 * 24 * 60 * 60_000
+export const SLA_QUEUE_HISTORY_MAX_AGE_MS = 365 * 24 * 60 * 60_000
 
 export type SlaDeliveryEvent =
   | 'sla_breached'
@@ -482,7 +484,13 @@ export class SlaDeliveryService {
 
   private prune(state: SlaDeliveryState, nowMs: number): { expired: number; changed: boolean } {
     let changed = false
-    const trimmedDeliveries = state.deliveries.slice(-SLA_DELIVERY_MAX_RECORDS)
+    // R534: delivery records and queue history keep both count and age limits.
+    const deliveryCutoff = nowMs - SLA_DELIVERY_RECORD_MAX_AGE_MS
+    const agedDeliveries = state.deliveries.filter((row) => {
+      const at = Date.parse(row.at)
+      return Number.isFinite(at) && at >= deliveryCutoff
+    })
+    const trimmedDeliveries = agedDeliveries.slice(-SLA_DELIVERY_MAX_RECORDS)
     if (trimmedDeliveries.length !== state.deliveries.length) changed = true
     state.deliveries = trimmedDeliveries
     const trimmedQueue = state.queue.slice(-this.maxJobs)
@@ -520,10 +528,14 @@ export class SlaDeliveryService {
       }
     }
     state.deadLetters = kept
-    if (state.history.length > SLA_QUEUE_HISTORY_MAX) {
-      state.history = state.history.slice(-SLA_QUEUE_HISTORY_MAX)
-      changed = true
-    }
+    const historyCutoff = nowMs - SLA_QUEUE_HISTORY_MAX_AGE_MS
+    const agedHistory = state.history.filter((row) => {
+      const at = Date.parse(row.at)
+      return Number.isFinite(at) && at >= historyCutoff
+    })
+    const trimmedHistory = agedHistory.slice(-SLA_QUEUE_HISTORY_MAX)
+    if (trimmedHistory.length !== state.history.length) changed = true
+    state.history = trimmedHistory
     return { expired, changed }
   }
 

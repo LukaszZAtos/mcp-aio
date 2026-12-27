@@ -2262,6 +2262,193 @@ async function main(): Promise<void> {
     assert.ok(r533SlaSource.includes('data-sla-export-create'))
     assert.ok(r533SlaSource.includes('data-sla-export-download'))
 
+    // R534: recommendation export streams NDJSON/CSV without a row cap, pages
+    // on demand, exposes total counts, validates filters and keeps never_used
+    // folded unless requested.
+    assert.equal((await apiCall('/api/observability/recommendations?windowMinutes=60&kind=not_a_kind')).json!.code, 'INVALID_RECOMMENDATION_KIND')
+    assert.equal((await apiCall('/api/observability/recommendations/export?windowMinutes=60&kind=not_a_kind')).status, 400)
+    assert.equal((await apiCall('/api/observability/recommendations/export?windowMinutes=60&format=xml')).json!.code, 'INVALID_RECOMMENDATION_EXPORT_FORMAT')
+    for (const [query, code] of [
+      ['page=0', 'INVALID_RECOMMENDATION_PAGE'],
+      ['page=1.5', 'INVALID_RECOMMENDATION_PAGE'],
+      ['pageSize=0', 'INVALID_RECOMMENDATION_PAGE_SIZE'],
+      ['pageSize=101', 'INVALID_RECOMMENDATION_PAGE_SIZE'],
+    ] as const) {
+      const bad = await apiCall(`/api/observability/recommendations/export?windowMinutes=60&${query}`)
+      assert.equal(bad.status, 400, `${query} must answer 400`)
+      assert.equal(bad.json!.code, code)
+    }
+    const r534JsonRes = await fetch(`${base}/api/observability/recommendations/export?format=json&windowMinutes=60`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r534JsonRes.status, 200)
+    const r534Json = await r534JsonRes.json() as AnyRecord
+    const r534Full = r534Json.recommendations as AnyRecord[]
+    const r534Total = Number(r534JsonRes.headers.get('x-total-count'))
+    assert.equal(Number(r534JsonRes.headers.get('x-returned-count')), r534Full.length)
+    assert.equal(r534JsonRes.headers.get('x-recommendation-ranking'), 'impact,severity,calls')
+    assert.equal((r534Json.paging as AnyRecord).total, r534Total)
+    assert.equal((r534Json.paging as AnyRecord).returned, r534Full.length)
+    assert.equal((r534Json.export as AnyRecord).total, r534Total)
+    assert.equal(r534Full.some((rec) => rec.kind === 'never_used'), false, 'never_used stays folded in exports by default')
+    const r534NdRes = await fetch(`${base}/api/observability/recommendations/export?format=ndjson&windowMinutes=60`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r534NdRes.status, 200)
+    assert.ok((r534NdRes.headers.get('content-type') ?? '').includes('application/x-ndjson'))
+    assert.equal(Number(r534NdRes.headers.get('x-total-count')), r534Total)
+    const r534NdLines = (await r534NdRes.text()).trim().split('\n').map((line) => JSON.parse(line) as AnyRecord)
+    const r534Meta = r534NdLines[0]!
+    assert.equal(r534Meta.kind, 'meta')
+    assert.equal(r534Meta.format, 'ndjson')
+    assert.equal(r534Meta.total, r534Total)
+    assert.equal(r534Meta.returned, r534Full.length)
+    assert.deepEqual(r534Meta.ranking, ['impact', 'severity', 'calls'])
+    const r534NdRecs = r534NdLines.slice(1)
+    assert.equal(r534NdRecs.length, r534Full.length, 'NDJSON streams every recommendation row')
+    assert.deepEqual(r534NdRecs.map((rec) => rec.id), r534Full.map((rec) => rec.id), 'NDJSON keeps the API ranking')
+    const r534CsvRes = await fetch(`${base}/api/observability/recommendations/export?format=csv&windowMinutes=60`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r534CsvRes.status, 200)
+    assert.equal(Number(r534CsvRes.headers.get('x-total-count')), r534Total)
+    const r534CsvLines = (await r534CsvRes.text()).trimEnd().split('\n')
+    assert.ok(r534CsvLines[0]!.startsWith('rank,id,kind,severity,impact,'))
+    assert.equal(r534CsvLines.length, r534Full.length + 1, 'CSV streams every recommendation row')
+    const r534Paged = await apiCall('/api/observability/recommendations/export?format=json&windowMinutes=60&page=2&pageSize=2')
+    assert.equal(r534Paged.status, 200, r534Paged.text)
+    const r534PagedRows = r534Paged.json!.recommendations as AnyRecord[]
+    assert.equal((r534Paged.json!.paging as AnyRecord).offset, 2)
+    assert.equal((r534Paged.json!.paging as AnyRecord).limit, 2)
+    assert.equal((r534Paged.json!.paging as AnyRecord).total, r534Total)
+    assert.deepEqual(r534PagedRows.map((rec) => rec.id), r534Full.slice(2, 4).map((rec) => rec.id), 'page/pageSize slices the same ranked list')
+    const r534RecsApi = await apiCall('/api/observability/recommendations?windowMinutes=60&limit=100')
+    assert.equal(r534RecsApi.status, 200, r534RecsApi.text)
+    const r534Groups = ((r534RecsApi.json!.summary as AnyRecord).groups as AnyRecord[])
+    assert.ok(r534Groups.length >= 1, 'summary.groups is present for the Call health group filter')
+    const r534GroupName = String(r534Groups[0]!.group)
+    const r534GroupExport = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&group=${encodeURIComponent(r534GroupName)}`)
+    assert.equal(r534GroupExport.status, 200, r534GroupExport.text)
+    const r534GroupRows = r534GroupExport.json!.recommendations as AnyRecord[]
+    assert.ok(r534GroupRows.length >= 1, 'group filter keeps matching recommendations')
+    assert.ok(r534GroupRows.every((rec) => rec.group === r534GroupName), 'group filter restricts rows to the selected group')
+    const r534NeverCount = Number(((r534RecsApi.json!.summary as AnyRecord).neverUsed as AnyRecord).count)
+    if (r534NeverCount > 0) {
+      const r534ExpandedExport = await apiCall('/api/observability/recommendations/export?format=json&windowMinutes=60&expand=never_used')
+      assert.ok((r534ExpandedExport.json!.recommendations as AnyRecord[]).some((rec) => rec.kind === 'never_used'), 'never_used rows appear on demand')
+    }
+    const r534PanelSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationPanel.tsx'), 'utf8')
+    assert.ok(r534PanelSource.includes('data-rec-group='), 'group summary is a clickable filter')
+    assert.ok(r534PanelSource.includes('data-rec-group-clear'))
+    assert.ok(r534PanelSource.includes('data-rec-export="ndjson"'))
+    assert.ok(r534PanelSource.includes('requestSeq'), 'recommendation loads ignore stale responses')
+
+    // R534: operator full-chain export (JSON/NDJSON) and persisted trimmedStart.
+    const r534ChainJson = await apiCall('/api/observability/sla/queue/metrics/exports/chain')
+    assert.equal(r534ChainJson.status, 200, r534ChainJson.text)
+    assert.equal(r534ChainJson.json!.format, 'json')
+    assert.equal((r534ChainJson.json!.chain as AnyRecord).ok, true)
+    assert.equal((r534ChainJson.json!.chainState as AnyRecord).trimmedStart, false)
+    const r534ChainEntries = r534ChainJson.json!.entries as AnyRecord[]
+    assert.ok(r534ChainEntries.length >= 2)
+    assert.equal(r534ChainJson.json!.totalEntries, r534ChainEntries.length)
+    assert.equal((await apiCall('/api/observability/sla/queue/metrics/exports/chain', { token: obsReaderAToken.token })).status, 403)
+    assert.equal((await apiCall('/api/observability/sla/queue/metrics/exports/chain?format=csv')).json!.code, 'INVALID_SLA_CHAIN_FORMAT')
+    const r534ChainNdRes = await fetch(`${base}/api/observability/sla/queue/metrics/exports/chain?format=ndjson`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r534ChainNdRes.status, 200)
+    assert.ok((r534ChainNdRes.headers.get('content-type') ?? '').includes('application/x-ndjson'))
+    assert.equal(Number(r534ChainNdRes.headers.get('x-total-count')), r534ChainEntries.length)
+    const r534ChainNdLines = (await r534ChainNdRes.text()).trim().split('\n').map((line) => JSON.parse(line) as AnyRecord)
+    assert.equal(r534ChainNdLines[0]!.kind, 'meta')
+    assert.equal((r534ChainNdLines[0]!.chain as AnyRecord).ok, true)
+    assert.equal(r534ChainNdLines.length, r534ChainEntries.length + 1, 'NDJSON chain export includes every chain entry')
+    assert.deepEqual(r534ChainNdLines.slice(1).map((entry) => entry.id), r534ChainEntries.map((entry) => entry.id))
+    try {
+      const r534TrimmedChain = JSON.parse(r533ChainBackup) as AnyRecord
+      const r534TrimmedEntries = r534TrimmedChain.entries as AnyRecord[]
+      r534TrimmedEntries.shift()
+      r534TrimmedChain.trimmedStart = true
+      r534TrimmedChain.firstIndex = r534TrimmedEntries[0]!.index
+      await writeFile(r533ChainPath, `${JSON.stringify(r534TrimmedChain)}\n`)
+      const r534TrimmedResult = await apiCall('/api/observability/sla/queue/metrics/exports/chain')
+      assert.equal(r534TrimmedResult.status, 200, r534TrimmedResult.text)
+      assert.equal((r534TrimmedResult.json!.chain as AnyRecord).ok, true, 'trimmed chain still verifies from the retained entry')
+      assert.equal((r534TrimmedResult.json!.chain as AnyRecord).trimmedStart, true)
+      assert.equal((r534TrimmedResult.json!.chainState as AnyRecord).trimmedStart, true, 'persisted trimmedStart is reported')
+      assert.ok(Number((r534TrimmedResult.json!.chainState as AnyRecord).firstIndex) > 1)
+      const r534TrimmedHistory = await apiCall('/api/observability/sla/queue/metrics/exports?limit=5')
+      assert.equal((r534TrimmedHistory.json!.chainState as AnyRecord).trimmedStart, true)
+    } finally {
+      await writeFile(r533ChainPath, r533ChainBackup)
+    }
+
+    // R534: stall watcher handles more than 20 tasks and prunes old stall history
+    // with trimmedStart persisted in osiris-stall-alerts.json (schema still v1).
+    const r534TasksPath = join(consoleHome, 'observability-tasks.json')
+    const r534StallPath = join(consoleHome, 'osiris-stall-alerts.json')
+    const r534TasksBackup = await readFile(r534TasksPath, 'utf8')
+    let r534StallBackup: string | null = null
+    try { r534StallBackup = await readFile(r534StallPath, 'utf8') } catch { r534StallBackup = null }
+    try {
+      const r534TaskState = JSON.parse(r534TasksBackup) as AnyRecord
+      const r534TaskList = r534TaskState.tasks as AnyRecord[]
+      const r534Template = r534TaskList.find((task) => String(task.kind ?? '').startsWith('osiris_') && task.status === 'accepted')
+        ?? r534TaskList.find((task) => String(task.kind ?? '').startsWith('osiris_'))
+      assert.ok(r534Template, 'an osiris task template exists for the watcher batch test')
+      const r534ExtraTasks: AnyRecord[] = []
+      for (let i = 0; i < 25; i += 1) {
+        r534ExtraTasks.push({
+          ...r534Template,
+          id: `otk_r534_watch_${String(i).padStart(2, '0')}`,
+          recommendationId: `osiris_r534_watch_${String(i).padStart(2, '0')}`,
+          subject: `r534 stalled task ${i}`,
+          status: 'accepted',
+          verified: false,
+          dismissed: false,
+          regressed: false,
+          evidence: null,
+          resolution: null,
+          ownerTokenId: null,
+          ownerLabel: null,
+          createdAt: '2020-01-01T00:00:00.000Z',
+          acceptedAt: '2020-01-01T00:00:00.000Z',
+          updatedAt: '2020-01-01T00:00:00.000Z',
+          slaBreachedAt: null,
+          slaRemindedAt: null,
+          slaEscalatedAt: null,
+          verification: null,
+          regression: null,
+        })
+      }
+      await writeFile(r534TasksPath, `${JSON.stringify({ ...r534TaskState, tasks: [...r534TaskList, ...r534ExtraTasks] })}\n`)
+      const r534StallState = r534StallBackup
+        ? JSON.parse(r534StallBackup) as AnyRecord
+        : { version: 1, keys: {}, tasks: {}, alerts: [] }
+      r534StallState.trimmedStart = false
+      r534StallState.trimmedAt = null
+      r534StallState.alerts = [
+        { at: '2020-01-01T00:00:00.000Z', date: '2020-01-01', taskId: 'old_task', status: 'accepted', kind: 'osiris_query', subject: 'old', alertKind: 'initial', level: 1, ageMinutes: 9999, thresholdMinutes: 1, eventId: null, routeKey: null, queued: 0, outcomes: [] },
+        ...(Array.isArray(r534StallState.alerts) ? r534StallState.alerts as AnyRecord[] : []),
+      ]
+      await writeFile(r534StallPath, `${JSON.stringify(r534StallState)}\n`)
+      const r534Watch = await apiCall('/api/observability/sla/evaluate', { method: 'POST', token, body: {} })
+      assert.equal(r534Watch.status, 200, r534Watch.text)
+      const r534Stalled = r534Watch.json!.osirisStalled as AnyRecord
+      assert.ok(Number(r534Stalled.watched) >= 25, 'watcher processes more than 20 stalled tasks in one pass')
+      assert.equal(Number(r534Stalled.watchLimit), 100)
+      assert.equal(r534Stalled.truncated, false)
+      assert.ok(Number(r534Stalled.emitted) >= 25, 'stall alerts are emitted for the whole batch')
+      assert.ok(new Set((r534Stalled.taskIds as string[])).size >= 25, 'every watched task id is reported')
+      const r534PersistedStall = JSON.parse(await readFile(r534StallPath, 'utf8')) as AnyRecord
+      assert.equal(r534PersistedStall.version, 1, 'stall state schema version stays 1')
+      assert.equal(r534PersistedStall.trimmedStart, true, 'trimming is persisted in stall state')
+      assert.equal(typeof r534PersistedStall.trimmedAt, 'string')
+      assert.ok((r534PersistedStall.alerts as AnyRecord[]).every((alert) => alert.at !== '2020-01-01T00:00:00.000Z'), 'old stall alerts are dropped')
+      const r534OsirisMeta = await apiCall('/api/observability/osiris?windowMinutes=1440')
+      assert.equal(r534OsirisMeta.status, 200, r534OsirisMeta.text)
+      assert.equal(r534OsirisMeta.json!.stallHistoryTrimmed, true, 'osiris API exposes stall history trimming')
+      const r534ExportMeta = await apiCall('/api/observability/export?format=json')
+      assert.equal(r534ExportMeta.json!.stallHistoryTrimmed, true, 'JSON export exposes stall history trimming')
+    } finally {
+      await writeFile(r534TasksPath, r534TasksBackup)
+      if (r534StallBackup !== null) await writeFile(r534StallPath, r534StallBackup)
+      else await rm(r534StallPath, { force: true })
+    }
+
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {
       const badPaging = await apiCall(path)

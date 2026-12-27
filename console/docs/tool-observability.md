@@ -336,3 +336,32 @@ It uses the existing Retro terminal palette classes and has no new dependency.
 - JSON `/api/observability/export` now includes `stallHistory` and
   `stallThresholdMinutes`; `osirisStalled` also returns `stallThresholdMinutes`
   mirroring `thresholdMinutes`.
+
+## R534 retention, chain export and stall watcher limit
+
+- Operator full chain export:
+  `GET /api/observability/sla/queue/metrics/exports/chain?format=json|ndjson`
+  returns the retained chain with `chain`, `chainState` (`trimmedStart`,
+  `firstIndex`, `trimmedAt`) and `entries`; NDJSON streams a `meta` line first.
+  Invalid formats return 400 `INVALID_SLA_CHAIN_FORMAT`; non-operators get 403.
+- Offline verifier: `npm run verify:sla-export -- <export.json> --chain <chain>`
+  in `console/` checks the Ed25519 signature, content digest and chain entry,
+  walks `prevHash`/`entryHash` and matches the file to its chain entry. See
+  [sla-export-verification.md](sla-export-verification.md).
+- Retention: `sla-metrics-audit-chain.json` and `sla-metrics-exports/` keep 200
+  entries / 90 days / 200 files / 20 MiB, pruning oldest entries and files
+  together and persisting `trimmedStart`, `firstIndex`, `trimmedAt`; orphan
+  files older than 24 h are removed. `osiris-stall-alerts.json` keeps 100
+  alerts / 30 days, active task state and 500 keys, persists `trimmedStart` and
+  exposes `stallHistoryTrimmed` in `/api/observability/osiris` and the JSON
+  export. `sla-deliveries.json` keeps 200 records and 100 history entries for
+  365 days; `skill-sync-state.json` keeps 20 runs / 30 days, 200 backoffs / 7
+  days and a 2 MiB cap. Details and limits are in
+  [sla-export-verification.md](sla-export-verification.md).
+- Stall watcher: one watch pass processes up to 100 stalled tasks (was 20) and
+  returns `watched`, `watchLimit`, `truncated`; the SLA queue stays bounded.
+- R533 logic fixes: list/export reject unknown `kind`; export paging no longer
+  stops at 5,000 rows in `collectRecommendationsForExport`/`findRecommendationById`;
+  stale recommendation responses are ignored; chain file corruption or
+  oversize is reported as an error rather than treated as an empty chain; the
+  Call health group summary is now a filter.

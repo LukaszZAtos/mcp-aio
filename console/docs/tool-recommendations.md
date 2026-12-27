@@ -654,3 +654,31 @@ Existing suites only:
   state for tasks that are no longer stalled is pruned so a later regression
   starts a fresh alert/level-2 episode. Tests: `trace-anomaly.test.ts` and
   `console-views.test.ts` R533 blocks, plus `call-health-browser.mjs`.
+
+## R534 streaming recommendation export and Call health group filter
+
+- `GET /api/observability/recommendations/export` now supports
+  `format=json|csv|ndjson` (default JSON). CSV and NDJSON stream page by page
+  and have no fixed row cap; JSON returns the full list or a bounded slice.
+- Paging: `page` (1-based strict digits) and `pageSize` (1–100, strict digits;
+  `pageSize` alone implies `page=1`). Invalid values return 400
+  `INVALID_RECOMMENDATION_PAGE` or `INVALID_RECOMMENDATION_PAGE_SIZE`. The
+  export keeps the same ranking (impact, severity, calls), filters and
+  `dataOnly`/`severity`/`group` behavior. `never_used` stays folded unless
+  `expand=never_used` (or `kind=never_used`) is requested.
+- Counts: `X-Total-Count` and `X-Returned-Count` headers are set for every
+  format, `X-Recommendation-Ranking` is `impact,severity,calls`, and `X-Page` /
+  `X-Page-Size` are set for slices. NDJSON starts with a `{ kind: "meta" }` line
+  containing `total`, `returned`, `page`, `pageSize`, `filters`, `ranking` and
+  `generatedAt`, followed by one recommendation per line. JSON includes
+  `export: { format, page, pageSize, total, returned, ranking }`.
+- Validation: unknown `kind` values return 400 `INVALID_RECOMMENDATION_KIND`
+  for both list and export. JSON `/api/observability/export` passes
+  `expand=never_used` through only when requested.
+- Call health group filter: each `summary.groups` row in the lazy
+  `RecommendationPanel` is a button (`[data-rec-group]`); clicking it filters
+  the list by `group` (clicking the active group or
+  `[data-rec-group-clear]` clears it). The filter is carried to list and export
+  links. A request sequence guard ignores stale responses after fast filter
+  changes or unmount. The panel adds an NDJSON export link
+  (`[data-rec-export="ndjson"]`).

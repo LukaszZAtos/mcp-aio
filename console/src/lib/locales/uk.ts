@@ -2072,6 +2072,8 @@ export const uk: Record<keyof typeof pl, string> = {
   'learn.groups.row': '#{rank} {group} · {total} · вплив {impact} · високі {high}',
   'learn.export.csv': 'Експорт CSV',
   'learn.export.json': 'Експорт JSON',
+  'learn.export.ndjson': 'Експортувати NDJSON',
+  'learn.groups.clear': 'Очистити фільтр групи: {group}',
   'slaQueue.exportsTitle': 'Історія експортів метрик SLA',
   'slaQueue.metricsJson': 'Метрики JSON',
   'slaQueue.exportButton': 'Експортувати метрики',
