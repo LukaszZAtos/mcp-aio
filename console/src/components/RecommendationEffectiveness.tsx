@@ -1015,6 +1015,11 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                         size: formatBytes(slaExports.retention.exports?.orphanBytes),
                       })}
                     </div>
+                    <div data-retention-orphan-threshold>
+                      {__t('retention.orphanThreshold', {
+                        hours: formatNumber(slaExports.retention.exports?.orphanMaxAgeHours ?? 24),
+                      })}
+                    </div>
                     {(slaExports.retention.exports?.orphans ?? []).map((orphan) => (
                       <div key={orphan.id} data-retention-orphan={orphan.id}>
                         {__t('retention.orphanLine', {

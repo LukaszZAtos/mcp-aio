@@ -28,6 +28,10 @@ Errors fixed while testing and reviewing:
   covered instead of silently passing the old expectation by accident.
 - The R538 orphan plan test needed the R537 fixture mtime to be older than the
   24 h threshold (`utimes` 48 h ago); fixed in the test setup.
+- CI `self-improvement.test.ts` caught the new `retention.orphanThreshold` key
+  as unused; the panel now shows the configured threshold
+  (`data-retention-orphan-threshold`) from retention status, and the catalog
+  unused-key check passes.
 
 ## 2. Limits
 
@@ -57,9 +61,10 @@ Errors fixed while testing and reviewing:
   PASS (8,366 keys, 0 gaps); `security:scan` PASS; `check:facts` PASS
   (0.1.75, 397 tools, 53 groups); `verify:docs` PASS after this proof was added.
 - Console `npm run build` PASS and chunk budget 53/53 PASS (call-health
-  138,094 B <= 139,799 B; default overview 130,697 B <= 333,587 B).
+  138,083 B <= 139,799 B; default overview 130,686 B <= 333,587 B).
 - Root `npm run build` PASS; `build-id --write/--check` PASS (pre-hero
-  `aeeaf0f9e85d593b`); `check-screenshots --check` PASS before the UI commit.
+  `aeeaf0f9e85d593b`, later `c10673a073a7b735` after the threshold UI fix);
+  `check-screenshots --check` PASS before the UI commits.
 - `node --check tests/retention-prune-browser.mjs` PASS. Local Chromium is
   still missing shared libraries (`libglib-2.0.so.0` etc.), so the browser E2E
   was not executed locally; the CI widths job installs Chromium with

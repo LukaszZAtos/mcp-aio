@@ -198,6 +198,7 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'retention.no': 'nie',
   'retention.orphanLine': 'Plik: {id} · {size} · {mtime}',
   'retention.orphanPlan': 'Plan usunięcia orphanów: {files} plików, {bytes}',
+  'retention.orphanThreshold': 'Próg wieku orphanów: {hours} h',
   'retention.orphansDownloadCsv': 'Pobierz raport osieroconych plików (CSV)',
   'retention.orphansDownloadJson': 'Pobierz raport osieroconych plików (JSON)',
   'retention.orphansTitle': 'Osierocone pliki eksportu: {count} ({size})',
