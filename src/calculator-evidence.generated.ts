@@ -10,21 +10,21 @@ export const CALCULATOR_EVIDENCE = {
   facts: { tools: 397, groups: 53, profiles: 7 },
   schemaRange: {
     gateway: 2554,
-    full: 199676,
+    full: 206805,
   },
   hardQueries: {
     queries: 48,
-    generatedAt: "2026-12-23",
+    generatedAt: "2026-12-27",
     schemaOnly: {
       gateway: 1876,
-      full: 143423,
+      full: 151988,
     },
     averageTask: {
       gateway: 2274,
-      full: 143435,
+      full: 152000,
     },
   },
-  measuredAt: "2026-12-23",
+  measuredAt: "2026-12-27",
   tokenizer: "gpt-tokenizer r50k_base@4.1.2",
   files: {
     tasks: 'console/docs/proof-agent-ux/tasks.json',

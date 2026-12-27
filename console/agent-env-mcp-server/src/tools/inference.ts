@@ -73,7 +73,7 @@ export function registerInferenceTools(
     'ai_provider_test',
     {
       title: 'Test connectivity to an AI inference provider',
-      description: 'Send a short server-side ping request to verify API key, endpoint URL, and model availability.',
+      description: 'Check that the key, endpoint URL and model of a provider work, with one short server-side ping.',
       inputSchema: z.object({
         providerId: z.string().min(1).max(80).describe('Provider ID to test'),
       }),

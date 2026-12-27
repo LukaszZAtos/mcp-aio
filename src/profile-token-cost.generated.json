@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T21:13:50.427Z",
+  "generatedAt": "2026-12-27T13:50:24.068Z",
   "protocol": "2026-07-28",
   "script": "console/scripts/profile-token-cost.mts",
   "profileFlag": "--profile <gateway|minimal|coding|orchestrator|research|ops|full> (HTTP: ?profile=<id> or X-MCP-Profile: <id>)",
@@ -18,49 +18,49 @@
       "id": "minimal",
       "tools": 22,
       "pages": 1,
-      "jsonChars": 44961,
-      "estimatedTokens": 11241,
-      "descriptionChars": 4215
+      "jsonChars": 45836,
+      "estimatedTokens": 11459,
+      "descriptionChars": 5090
     },
     {
       "id": "coding",
       "tools": 40,
       "pages": 1,
-      "jsonChars": 74391,
-      "estimatedTokens": 18598,
-      "descriptionChars": 7544
+      "jsonChars": 77194,
+      "estimatedTokens": 19299,
+      "descriptionChars": 10345
     },
     {
       "id": "orchestrator",
       "tools": 62,
       "pages": 1,
-      "jsonChars": 136716,
-      "estimatedTokens": 34179,
-      "descriptionChars": 12454
+      "jsonChars": 140746,
+      "estimatedTokens": 35187,
+      "descriptionChars": 16482
     },
     {
       "id": "research",
       "tools": 181,
       "pages": 1,
-      "jsonChars": 314139,
-      "estimatedTokens": 78535,
-      "descriptionChars": 37709
+      "jsonChars": 330190,
+      "estimatedTokens": 82548,
+      "descriptionChars": 53760
     },
     {
       "id": "ops",
       "tools": 229,
       "pages": 1,
-      "jsonChars": 396113,
-      "estimatedTokens": 99029,
-      "descriptionChars": 46740
+      "jsonChars": 417610,
+      "estimatedTokens": 104403,
+      "descriptionChars": 68231
     },
     {
       "id": "full",
       "tools": 397,
       "pages": 1,
-      "jsonChars": 699687,
-      "estimatedTokens": 174922,
-      "descriptionChars": 80388
+      "jsonChars": 733947,
+      "estimatedTokens": 183487,
+      "descriptionChars": 114630
     }
   ]
 }

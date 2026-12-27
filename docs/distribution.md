@@ -148,12 +148,12 @@ cheapest profile that fits the job:
 | Profile | Connect it when | Tools | Pages | JSON chars | Est. tokens | Description chars |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `gateway` | Hosts with a small context budget, or routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
-| `minimal` | Daily coding work with the smallest useful core set | 22 | 1 | 44961 | 11241 | 4215 |
-| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 74046 | 18512 | 7544 |
-| `orchestrator` | Multi-step work across tasks and agents | 62 | 1 | 136716 | 34179 | 12454 |
-| `research` | Research: search, RAG, web and sources | 181 | 1 | 313794 | 78449 | 37709 |
-| `ops` | Operations, hosting and governance | 229 | 1 | 395768 | 98942 | 46740 |
-| `full` | Only when a host really needs everything | 397 | 1 | 699687 | 174922 | 80388 |
+| `minimal` | Daily coding work with the smallest useful core set | 22 | 1 | 45836 | 11459 | 5090 |
+| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 74046 | 18512 | 10345 |
+| `orchestrator` | Multi-step work across tasks and agents | 62 | 1 | 140746 | 35187 | 16482 |
+| `research` | Research: search, RAG, web and sources | 181 | 1 | 313794 | 78449 | 53760 |
+| `ops` | Operations, hosting and governance | 229 | 1 | 395768 | 98942 | 68231 |
+| `full` | Only when a host really needs everything | 397 | 1 | 733947 | 183487 | 114630 |
 
 Measured 2026-12-22 from the real `/mcp` `tools/list` on every profile; token
 estimate is `ceil(jsonChars / 4)`. Reproduce from `console/` with

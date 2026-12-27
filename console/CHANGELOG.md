@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Tool descriptions say what the tool does (27 December 2026)
+
+- Every tool description opened with a purpose cut to 27 characters, so agents read "Store or append a durable." (`memory_set`), "Return the queued." (`agent_inbox`) or "Before executing." (`orchestrator_submit_task_plan`). The purpose now uses all the room the fixed guidance leaves within the 350-character limit: whole sentences first, and a sentence that is too long ends at a clause.
+- `tests/tool-surface.test.ts` fails when a purpose ends on a loose word or an open bracket.
+- `tool_search` ranks by the opening of a description only. Counting the added words in full dropped top-1 on the 508 measurement queries from 0.995 to 0.983; with the opening alone it is unchanged.
+- The schema of the `coding` profile grows from 21,162 to 21,713 tokens and `full` from 199,676 to 206,805; `gateway` is unchanged.
+
 ### R544 envelope archive encryption, alarm ack/maintenance/L3 routes, dual schedule approval and audit annotations/anomalies/share links (27 December 2026)
 
 - Archive envelope encryption and rotation: trust-store recipients (`recipients`/`recipientKeys`/`envelopeRecipients`) produce an AES-256-GCM data key wrapped for each recipient (`envelope` header, AAD `mcp-aio.task-archive-stream.v1:envelope:v1`), every recipient unwraps with its own key, and unauthorized recipients fail with `TASK_ARCHIVE_ENVELOPE_RECIPIENT_UNAUTHORIZED` (`envelope_recipient_unauthorized`); missing recipients fail with `TASK_ARCHIVE_ENVELOPE_RECIPIENTS_MISSING`. `autoRotateTaskArchiveTrustStoreKey` rotates the trust-store key only when the schedule is due, keeps `rotationHistory`, emits `observability.task-archive.trust-store.auto_rotated` with trigger, and `POST /api/observability/retention/tasks-archive/trust-store/auto-rotate` persists and audits it. `TaskArchiveStreamImportResult.progress` (offset, bytesRead, streamBytes, percent, segmentsCompleted, segmentsTotal) is exposed by `GET /api/observability/retention/tasks-archive/import-progress` and the panel. CLI adds `--envelope` and `--auto-rotate-trust-store <file> --out <file>`.

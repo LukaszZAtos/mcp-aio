@@ -35,7 +35,7 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
     {
       title: 'Perform an HTTP API request',
       description:
-        'Send an HTTP request with optional {{secret:name}} substitution in URL, headers, or body. Optional openapiPath (workspace JSON OpenAPI 3.0/3.1), operationId, validateResponse and dryRun check the request and response locally; secrets are scrubbed from outputs.',
+        'Send an HTTP request. The server fills in {{secret:name}} placeholders in the URL, headers or body. Optional openapiPath (workspace JSON OpenAPI 3.0/3.1), operationId, validateResponse and dryRun check the request and response locally; secrets are scrubbed from outputs.',
       inputSchema: z.object({
         url: z.string().min(1).max(2000),
         method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']).optional().default('GET'),

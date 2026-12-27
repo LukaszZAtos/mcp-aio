@@ -38,7 +38,7 @@ export function registerSandboxTools(
     {
       title: 'Execute a shell command in the sandbox or workspace',
       description:
-        'Run a shell command with enforced time, memory, CPU and output limits, an egress policy (closed by default), per-run secrets and a scrubbed environment. The backend is configurable: `directory` runs a child process, `container` runs it in `docker run` with no host mount but the sandbox directory. A refusal or a limit breach comes back with a stable code (SANDBOX_BACKEND_UNAVAILABLE, SANDBOX_EGRESS_DENIED, SANDBOX_SECRET_MISSING, SANDBOX_TIMEOUT, SANDBOX_MEMORY_LIMIT, SANDBOX_CPU_LIMIT, SANDBOX_OUTPUT_LIMIT) and `isError: true`; every refusal and every run is written to the outcome ledger.',
+        'Run a shell command with enforced time, memory, CPU and output limits. It has an egress policy (closed by default), per-run secrets and a scrubbed environment. The backend is configurable: `directory` runs a child process, `container` runs it in `docker run` with no host mount but the sandbox directory. A refusal or a limit breach comes back with a stable code (SANDBOX_BACKEND_UNAVAILABLE, SANDBOX_EGRESS_DENIED, SANDBOX_SECRET_MISSING, SANDBOX_TIMEOUT, SANDBOX_MEMORY_LIMIT, SANDBOX_CPU_LIMIT, SANDBOX_OUTPUT_LIMIT) and `isError: true`; every refusal and every run is written to the outcome ledger.',
       inputSchema: z.object({
         command: z.string().min(1).max(8000),
         cwd: z.string().max(400).optional().default('.'),
