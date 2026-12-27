@@ -85,6 +85,8 @@ VOLUME ["/data"]
 EXPOSE 3000
 # R330: short health probe. /api/health stays open when auth is on; if it does
 # not answer ok, a 401 from /mcp without a token also proves the process answers.
-HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+# R547: a node boot under arm64 QEMU can take several seconds, so the probe has
+# a 15 s timeout, a 45 s start period and 6 retries instead of 3 s/20 s/3.
+HEALTHCHECK --interval=10s --timeout=15s --start-period=45s --retries=6 \
   CMD ["node", "bin/healthcheck.mjs"]
 ENTRYPOINT ["node", "bin/entrypoint.mjs"]

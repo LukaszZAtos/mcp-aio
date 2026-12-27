@@ -76,6 +76,12 @@ P95 regression threshold exported by `trace-anomaly` (recent P95 >= 2.5x
 baseline, at least 5 samples on both sides, recent P95 >= 500 ms) is shared
 with the task effect-watch.
 
+The `loops` block is added by R547: it is the owner-scoped Osiris loop read
+model (`mcp-aio-osiris-loop-read-model-v1`, `readOnly: true`) built from
+accepted `osiris.mcp-aio.loop-feedback/v1` envelopes stored beside the feedback
+reports. See [osiris-loop-feedback.md](osiris-loop-feedback.md) for the
+envelope, the ack and the Call health `[data-osiris-loops]` panel.
+
 The `feedback` block is added by R520/R521: it carries the owner-scoped feedback
 sources and quality from `POST /api/observability/feedback`; see
 [tool-recommendations.md](tool-recommendations.md) for its format and for

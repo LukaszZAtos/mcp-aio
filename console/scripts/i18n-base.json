@@ -11238,5 +11238,65 @@
     "key": "catalog.sync.rejectedReason",
     "pl": "{source}: {name} — {reason}",
     "en": "{source}: {name} — {reason}"
+  },
+  {
+    "key": "learn.loops.title",
+    "pl": "Metryki pętli Osiris",
+    "en": "Osiris loop metrics"
+  },
+  {
+    "key": "learn.loops.summary",
+    "pl": "Pętle: {count} (kontynuuj {cont}, zatrzymaj {stop}, ponów {retry}) · czas: {duration} ms łącznie, średnio {avg} ms · koszt: {cost} · błędy: {errors}",
+    "en": "Loops: {count} (continue {cont}, stop {stop}, retry {retry}) · time: {duration} ms total, {avg} ms avg · cost: {cost} · errors: {errors}"
+  },
+  {
+    "key": "learn.loops.notMeasured",
+    "pl": "niezmierzony",
+    "en": "not measured"
+  },
+  {
+    "key": "learn.loops.id",
+    "pl": "Pętla",
+    "en": "Loop"
+  },
+  {
+    "key": "learn.loops.round",
+    "pl": "Runda",
+    "en": "Round"
+  },
+  {
+    "key": "learn.loops.status",
+    "pl": "Status",
+    "en": "Status"
+  },
+  {
+    "key": "learn.loops.decision",
+    "pl": "Decyzja",
+    "en": "Decision"
+  },
+  {
+    "key": "learn.loops.durationMs",
+    "pl": "Czas (ms)",
+    "en": "Time (ms)"
+  },
+  {
+    "key": "learn.loops.costUsd",
+    "pl": "Koszt (USD)",
+    "en": "Cost (USD)"
+  },
+  {
+    "key": "learn.loops.errors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "learn.loops.received",
+    "pl": "Odebrano",
+    "en": "Received"
+  },
+  {
+    "key": "learn.loops.empty",
+    "pl": "Brak feedbacku pętli Osiris.",
+    "en": "No Osiris loop feedback yet."
   }
 ]

@@ -1,0 +1,14 @@
+{
+  "learn.loops.title": "Osiris-Schleifenmetriken",
+  "learn.loops.summary": "Schleifen: {count} (weiter {cont}, Stopp {stop}, Wiederholung {retry}) · Zeit: {duration} ms gesamt, {avg} ms im Schnitt · Kosten: {cost} · Fehler: {errors}",
+  "learn.loops.notMeasured": "nicht gemessen",
+  "learn.loops.id": "Schleife",
+  "learn.loops.round": "Runde",
+  "learn.loops.status": "Zustand",
+  "learn.loops.decision": "Entscheidung",
+  "learn.loops.durationMs": "Zeit (ms)",
+  "learn.loops.costUsd": "Kosten (USD)",
+  "learn.loops.errors": "Fehler",
+  "learn.loops.received": "Empfangen",
+  "learn.loops.empty": "Noch kein Osiris-Schleifenfeedback."
+}

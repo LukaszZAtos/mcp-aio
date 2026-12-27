@@ -1220,6 +1220,98 @@ async function main(): Promise<void> {
       (toolsAdminInsights.feedback.sources as AnyRecord[]).find((row) => row.source === 'osiris-val')!.worstTools[0].tool,
       'memory_set',
     )
+    // --- R547: osiris loop feedback envelope beside the old report ---
+    const loopCalls = [
+      {
+        tool: 'tools/list',
+        duration_ms: 42,
+        result: 'OK',
+        error: null,
+        response_bytes: 512,
+        timestamp: feedbackNow,
+      },
+    ]
+    const loopEnvelope = (loopId: string, loopPatch: AnyRecord = {}, envelopePatch: AnyRecord = {}): AnyRecord => ({
+      schema: 'osiris.mcp-aio.loop-feedback/v1',
+      source: 'osiris-lite',
+      generated_at: feedbackNow,
+      summary: { call_count: 1, ok_count: 1, error_count: 0, error_codes: {} },
+      calls: loopCalls,
+      loop: {
+        loop_id: loopId,
+        round: 'R547',
+        task_id: 'r547-contract',
+        workspace_id: 'default',
+        started_at: feedbackNow,
+        finished_at: feedbackNow,
+        duration_ms: 2000,
+        status: 'DEGRADED',
+        cost_usd: null,
+        cost_status: 'not_measured',
+        errors: [{ code: 'MCP_AIO_TOOL_ERROR', phase: 'tool_call', count: 1, fatal: false }],
+        paths: [
+          { name: 'tools_list', status: 'PASS', evidence: 'src/test.ts' },
+          { name: 'gateway_scan', status: 'FAIL', evidence: 'src/test.ts' },
+        ],
+        ...loopPatch,
+      },
+      ...envelopePatch,
+    })
+    const loopAccepted = await postFeedback(loopEnvelope('osiris-r547-web'), obsReaderAToken.token)
+    assert.equal(loopAccepted.status, 200)
+    assert.equal(loopAccepted.body.schema, 'osiris.mcp-aio.loop-ack/v1')
+    assert.equal(loopAccepted.body.loop_id, 'osiris-r547-web')
+    assert.equal(loopAccepted.body.status, 'accepted')
+    assert.equal(loopAccepted.body.decision, 'retry')
+    assert.equal(loopAccepted.body.next_actions[0].action, 'retry_failed_path')
+    assert.equal(loopAccepted.body.limits.max_duration_ms, 600_000)
+    assert.equal(loopAccepted.body.errors[0].code, 'MCP_AIO_TOOL_ERROR')
+    const loopBadSchema = await postFeedback(
+      loopEnvelope('osiris-r547-badschema', {}, { schema: 'osiris.mcp-aio.loop-feedback/v2' }),
+      obsReaderAToken.token,
+    )
+    assert.equal(loopBadSchema.status, 400)
+    assert.equal(loopBadSchema.body.code, 'OSIRIS_LOOP_SCHEMA_UNSUPPORTED')
+    assert.ok(String(loopBadSchema.body.error).includes('osiris.mcp-aio.loop-feedback/v1'))
+    const loopRejected = await postFeedback(
+      loopEnvelope('osiris-r547-rejected', {}, { summary: { call_count: 2, ok_count: 1, error_count: 0, error_codes: {} } }),
+      obsReaderAToken.token,
+    )
+    assert.equal(loopRejected.status, 200)
+    assert.equal(loopRejected.body.schema, 'osiris.mcp-aio.loop-ack/v1')
+    assert.equal(loopRejected.body.loop_id, 'osiris-r547-rejected')
+    assert.equal(loopRejected.body.status, 'rejected')
+    assert.equal(loopRejected.body.decision, 'stop')
+    assert.deepEqual(loopRejected.body.next_actions, [])
+    assert.equal(loopRejected.body.errors[0].code, 'OSIRIS_LOOP_INVALID')
+    assert.ok(String(loopRejected.body.errors[0].message).includes('call_count'))
+    const oldReportAfterLoop = await postFeedback({ source: 'osiris-old-r547', calls: feedbackCalls(2, 1) }, obsReaderAToken.token)
+    assert.equal(oldReportAfterLoop.status, 201)
+    assert.equal(oldReportAfterLoop.body.ok, true)
+    assert.equal(oldReportAfterLoop.body.accepted, true)
+    assert.equal(oldReportAfterLoop.body.report.source, 'osiris-old-r547')
+    const loopFeedbackA = (await (await fetch(`${base}/api/observability/feedback`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(loopFeedbackA.loops.format, 'mcp-aio-osiris-loop-read-model-v1')
+    assert.equal(loopFeedbackA.loops.readOnly, true)
+    assert.equal(loopFeedbackA.loops.summary.loops, 1)
+    assert.equal(loopFeedbackA.loops.summary.byStatus.DEGRADED, 1)
+    assert.equal(loopFeedbackA.loops.summary.byDecision.retry, 1)
+    assert.equal(loopFeedbackA.loops.summary.errorCount, 1)
+    assert.equal(loopFeedbackA.loops.summary.failedPaths, 1)
+    assert.equal(loopFeedbackA.loops.loops[0].loopId, 'osiris-r547-web')
+    assert.equal(loopFeedbackA.loops.loops[0].decision, 'retry')
+    const loopFeedbackB = (await (await fetch(`${base}/api/observability/feedback`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(loopFeedbackB.loops.summary.loops, 0, 'token B does not see token A loop metrics')
+    const loopToolsA = (await (await fetch(`${base}/api/observability/tools?windowMinutes=60&name=fs_read`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(loopToolsA.loops.summary.loops, 1)
+    assert.equal(loopToolsA.loops.loops[0].loopId, 'osiris-r547-web')
+
     const patternAdmin = await getJson(
       '/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=memory_set',
     )

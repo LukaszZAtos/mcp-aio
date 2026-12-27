@@ -346,7 +346,11 @@ docker exec mcp-aio-console node bin/entrypoint.mjs doctor --container --json
 
 The image `HEALTHCHECK` runs `node bin/healthcheck.mjs`: a short probe of
 `/api/health`, with a 401 from `/mcp` without a token as a fallback that proves
-the process answers when auth is on.
+the process answers when auth is on. R547 raised the probe budget to a 15 s
+Docker timeout, 45 s start period and 6 retries (the script allows 4 s per
+request by default, or `HEALTHCHECK_TIMEOUT_MS` up to 7 s), so an arm64 node
+boot under QEMU is not marked unhealthy by a 3 s timeout. The compose
+healthcheck uses the same values.
 
 The image size budget is **85,000,000 bytes (85.0 MB)** for each of
 `linux/amd64` and `linux/arm64`. The `Console container image` job builds both

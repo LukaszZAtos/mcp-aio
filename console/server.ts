@@ -120,6 +120,11 @@ import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayloa
 import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
+  buildOsirisLoopReadModel,
+  isOsirisLoopEnvelope,
+  parseOsirisLoopFeedback,
+} from './agent-env-mcp-server/src/lib/osiris-loop.js'
+import {
   REGRESSION_TRIGGERS,
   buildTaskRegression,
   buildTaskTrend,
@@ -10760,6 +10765,7 @@ export async function createMcpAioApp(
         ok: true,
         ...report,
         feedback,
+        loops: buildOsirisLoopReadModel(reports, nowMs),
         taskTrends: taskTrendRows(accessibleTasks, trendByTask),
         regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
       })
@@ -11163,6 +11169,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 200, {
         ok: true,
         ...feedback,
+        loops: buildOsirisLoopReadModel(scopedReports, nowMs),
         filters: list.filters,
         paging: list.paging,
         reports: list.reports,
@@ -11184,6 +11191,22 @@ export async function createMcpAioApp(
           error: `Report is ${declared} bytes; limit is ${FEEDBACK_MAX_REPORT_BYTES}.`,
           limitBytes: FEEDBACK_MAX_REPORT_BYTES,
         })
+        return
+      }
+      if (isOsirisLoopEnvelope(req.body)) {
+        const loopResult = parseOsirisLoopFeedback(req.body, Date.now())
+        if (loopResult.kind === 'error') {
+          sendRedactedJson(res, loopResult.status, { ok: false, code: loopResult.code, error: loopResult.message })
+          return
+        }
+        if (!loopResult.accepted) {
+          sendRedactedJson(res, 200, loopResult.ack)
+          return
+        }
+        const loopAccess = ownerAccessFor(req)
+        const loopOwnerTokenId = loopAccess.operator ? null : (loopAccess.ownerId ?? null)
+        await stores.observabilityFeedback.submit(loopResult.report, loopOwnerTokenId, loopResult.nowMs)
+        sendRedactedJson(res, 200, loopResult.ack)
         return
       }
       const validation = validateFeedbackReport(req.body)

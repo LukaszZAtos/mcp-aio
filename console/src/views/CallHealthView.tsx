@@ -228,6 +228,29 @@ interface FeedbackSourceRow {
   quality: 'good' | 'fair' | 'poor' | 'limited'
 }
 
+interface OsirisLoopRow {
+  loopId: string
+  round: string
+  status: string
+  decision: string
+  durationMs: number
+  costUsd: number | null
+  errors: number
+  receivedAt: string
+}
+
+interface OsirisLoopsView {
+  loops: number
+  durationTotalMs: number
+  durationAvgMs: number
+  costTotalUsd: number | null
+  decisionContinue: number
+  decisionStop: number
+  decisionRetry: number
+  errorCount: number
+  rows: OsirisLoopRow[]
+}
+
 interface ToolObsData {
   windowMinutes: number
   paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
@@ -235,6 +258,56 @@ interface ToolObsData {
   alerts: ToolAlert[]
   tools: ToolObsRow[]
   feedback: { sources: FeedbackSourceRow[] }
+  loops: OsirisLoopsView
+}
+
+const EMPTY_OSIRIS_LOOPS: OsirisLoopsView = {
+  loops: 0,
+  durationTotalMs: 0,
+  durationAvgMs: 0,
+  costTotalUsd: null,
+  decisionContinue: 0,
+  decisionStop: 0,
+  decisionRetry: 0,
+  errorCount: 0,
+  rows: [],
+}
+
+function parseOsirisLoops(raw: unknown): OsirisLoopsView {
+  if (!isRecord(raw)) return EMPTY_OSIRIS_LOOPS
+  const summary = isRecord(raw.summary) ? raw.summary : {}
+  const duration = isRecord(summary.durationMs) ? summary.durationMs : {}
+  const cost = isRecord(summary.costUsd) ? summary.costUsd : {}
+  const byDecision = isRecord(summary.byDecision) ? summary.byDecision : {}
+  const rows: OsirisLoopRow[] = []
+  if (Array.isArray(raw.loops)) {
+    for (const item of raw.loops) {
+      if (!isRecord(item)) continue
+      const loopId = strOrNull(item.loopId)
+      if (!loopId) continue
+      rows.push({
+        loopId,
+        round: strOrNull(item.round) ?? '—',
+        status: strOrNull(item.status) ?? '—',
+        decision: strOrNull(item.decision) ?? '—',
+        durationMs: numOrZero(item.durationMs),
+        costUsd: numOrNull(item.costUsd),
+        errors: numOrZero(item.errors),
+        receivedAt: strOrNull(item.receivedAt) ?? '',
+      })
+    }
+  }
+  return {
+    loops: numOrZero(summary.loops),
+    durationTotalMs: numOrZero(duration.total),
+    durationAvgMs: numOrZero(duration.avg),
+    costTotalUsd: numOrNull(cost.total),
+    decisionContinue: numOrZero(byDecision.continue),
+    decisionStop: numOrZero(byDecision.stop),
+    decisionRetry: numOrZero(byDecision.retry),
+    errorCount: numOrZero(summary.errorCount),
+    rows,
+  }
 }
 
 export type EffectStatus = 'IMPROVED' | 'UNCHANGED' | 'WORSE' | 'INSUFFICIENT_DATA'
@@ -517,6 +590,7 @@ function parseToolObservability(raw: unknown): ToolObsData {
     alerts,
     tools,
     feedback: { sources: feedbackSources },
+    loops: parseOsirisLoops(root.loops),
   }
 }
 
@@ -817,6 +891,8 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   )
 
   const feedbackSources = obs?.feedback.sources ?? []
+  const osirisLoops = obs?.loops ?? EMPTY_OSIRIS_LOOPS
+  const osirisLoopCost = osirisLoops.costTotalUsd === null ? __t('learn.loops.notMeasured') : `$${formatNumber(osirisLoops.costTotalUsd, { maximumFractionDigits: 4 })}`
 
   const banner = (
     <div className="tube phosphor">
@@ -1139,6 +1215,67 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                             .join(', ')}
                     </td>
                     <td className="px-2 py-1.5 font-mono text-ink">{row.lastReceivedAt ? formatTimestamp(row.lastReceivedAt) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="space-y-2 border-t border-line pt-3">
+          <h4 className="font-mono text-micro uppercase tracking-wide text-ph">{__t('learn.loops.title')}</h4>
+          <div
+            data-osiris-loops
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-line bg-raised px-2 py-1.5 font-mono text-micro text-ink"
+          >
+            {__t('learn.loops.summary', {
+              count: formatNumber(osirisLoops.loops),
+              duration: formatNumber(osirisLoops.durationTotalMs),
+              avg: formatNumber(osirisLoops.durationAvgMs),
+              cost: osirisLoopCost,
+              errors: formatNumber(osirisLoops.errorCount),
+              cont: formatNumber(osirisLoops.decisionContinue),
+              stop: formatNumber(osirisLoops.decisionStop),
+              retry: formatNumber(osirisLoops.decisionRetry),
+            })}
+          </div>
+          <div className="overflow-x-auto border border-line">
+            <table className="w-full border-collapse text-left text-micro">
+              <thead>
+                <tr className="border-b border-line text-muted-ink">
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.loops.id')}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.loops.round')}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.loops.status')}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.loops.decision')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.loops.durationMs')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.loops.costUsd')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.loops.errors')}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.loops.received')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!obs && (
+                  <tr>
+                    <td colSpan={8} className="px-2 py-2 text-ink">{__t('learn.loading')}</td>
+                  </tr>
+                )}
+                {obs && osirisLoops.rows.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-2 py-2 text-ink">{__t('learn.loops.empty')}</td>
+                  </tr>
+                )}
+                {osirisLoops.rows.slice(0, 10).map((row) => (
+                  <tr key={`${row.loopId}-${row.receivedAt}`} className="border-b border-line align-top">
+                    <td className="px-2 py-1.5 font-mono text-ink">{row.loopId}</td>
+                    <td className="px-2 py-1.5 font-mono text-ink">{row.round}</td>
+                    <td className="px-2 py-1.5 text-ink">{row.status}</td>
+                    <td className="px-2 py-1.5 text-ink">{row.decision}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.durationMs)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                      {row.costUsd === null ? '—' : `$${formatNumber(row.costUsd, { maximumFractionDigits: 4 })}`}
+                    </td>
+                    <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.errors)}</td>
+                    <td className="px-2 py-1.5 font-mono text-ink">{row.receivedAt ? formatTimestamp(row.receivedAt) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

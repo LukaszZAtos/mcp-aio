@@ -144,6 +144,7 @@ export const PLAN = [
   'tsx tests/context-ci-hook.test.ts',
   'tsx tests/instincts.test.ts',
   'tsx tests/ci-concurrency-groups.test.ts',
+  'tsx tests/osiris-loop-feedback.test.ts',
   'tsx tests/cost-forecast.test.ts',
   'tsx tests/policy-simulator.test.ts',
   'tsx tests/test-plan.test.ts',
@@ -185,6 +186,7 @@ export const SHARDS = [
     'tsx --test tests/realtime-stream.test.ts',
     'tsx tests/context-optimizer.test.ts',
     'tsx tests/instincts.test.ts',
+    'tsx tests/osiris-loop-feedback.test.ts',
   ],
   [
     'tsx --test tests/task-queue.test.ts tests/latency-monitor.test.ts tests/workspace-probe.test.ts',

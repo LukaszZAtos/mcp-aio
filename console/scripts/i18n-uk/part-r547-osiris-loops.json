@@ -1,0 +1,14 @@
+{
+  "learn.loops.title": "Метрики циклів Osiris",
+  "learn.loops.summary": "Цикли: {count} (продовжити {cont}, зупинити {stop}, повторити {retry}) · час: {duration} мс разом, {avg} мс у середньому · витрати: {cost} · помилки: {errors}",
+  "learn.loops.notMeasured": "не виміряно",
+  "learn.loops.id": "Цикл",
+  "learn.loops.round": "Раунд",
+  "learn.loops.status": "Статус",
+  "learn.loops.decision": "Рішення",
+  "learn.loops.durationMs": "Час (мс)",
+  "learn.loops.costUsd": "Витрати (USD)",
+  "learn.loops.errors": "Помилки",
+  "learn.loops.received": "Отримано",
+  "learn.loops.empty": "Ще немає відгуків про цикли Osiris."
+}

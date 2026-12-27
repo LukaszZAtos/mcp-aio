@@ -13,6 +13,7 @@ import { dirname } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { sanitizeStoredLoop, type ObservabilityLoopRecord } from '../lib/osiris-loop.js'
 import { canAccessOwner, type OwnerAccess } from './access.js'
 
 export const FEEDBACK_MAX_REPORT_BYTES = 262_144
@@ -36,6 +37,8 @@ export interface ObservabilityFeedbackReport {
   receivedAt: string
   ownerTokenId: string | null
   calls: ObservabilityFeedbackCall[]
+  /** R547: osiris loop envelope stored beside the report; absent on old reports. */
+  loop?: ObservabilityLoopRecord
 }
 
 interface FeedbackState {
@@ -71,7 +74,8 @@ function sanitizeReport(raw: unknown): ObservabilityFeedbackReport | null {
   const calls = Array.isArray(row.calls)
     ? row.calls.map(normalizeCall).filter((call): call is ObservabilityFeedbackCall => call !== null)
     : []
-  return { id, source, receivedAt, ownerTokenId, calls }
+  const loop = row.loop === undefined ? null : sanitizeStoredLoop(row.loop)
+  return { id, source, receivedAt, ownerTokenId, calls, ...(loop ? { loop } : {}) }
 }
 
 export class ObservabilityFeedbackStore {
@@ -116,7 +120,7 @@ export class ObservabilityFeedbackStore {
   }
 
   async submit(
-    input: { source: string; calls: ObservabilityFeedbackCall[] },
+    input: { source: string; calls: ObservabilityFeedbackCall[]; loop?: ObservabilityLoopRecord },
     ownerTokenId: string | null,
     nowMs: number = Date.now(),
   ): Promise<ObservabilityFeedbackReport> {
@@ -129,6 +133,16 @@ export class ObservabilityFeedbackStore {
         receivedAt: new Date(nowMs).toISOString(),
         ownerTokenId,
         calls: input.calls.map((call) => ({ ...call })),
+        ...(input.loop
+          ? {
+              loop: {
+                ...input.loop,
+                errors: input.loop.errors.map((error) => ({ ...error })),
+                paths: input.loop.paths.map((path) => ({ ...path })),
+                next_actions: input.loop.next_actions.map((action) => ({ ...action })),
+              },
+            }
+          : {}),
       }
       state.reports.push(report)
       while (state.reports.length > FEEDBACK_MAX_STORED_REPORTS) state.reports.shift()

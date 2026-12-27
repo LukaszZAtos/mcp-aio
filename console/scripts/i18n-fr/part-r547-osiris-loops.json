@@ -1,0 +1,14 @@
+{
+  "learn.loops.title": "Mesures des boucles Osiris",
+  "learn.loops.summary": "Boucles : {count} (continuer {cont}, arrêter {stop}, réessayer {retry}) · temps : {duration} ms au total, {avg} ms en moyenne · coût : {cost} · erreurs : {errors}",
+  "learn.loops.notMeasured": "non mesuré",
+  "learn.loops.id": "Boucle",
+  "learn.loops.round": "Tour",
+  "learn.loops.status": "Statut",
+  "learn.loops.decision": "Décision",
+  "learn.loops.durationMs": "Temps (ms)",
+  "learn.loops.costUsd": "Coût (USD)",
+  "learn.loops.errors": "Erreurs",
+  "learn.loops.received": "Reçu",
+  "learn.loops.empty": "Aucun retour de boucle Osiris pour l’instant."
+}

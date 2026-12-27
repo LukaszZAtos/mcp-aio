@@ -1,0 +1,14 @@
+{
+  "learn.loops.title": "Métricas de bucles Osiris",
+  "learn.loops.summary": "Bucles: {count} (continuar {cont}, detener {stop}, reintentar {retry}) · tiempo: {duration} ms total, {avg} ms de media · coste: {cost} · errores: {errors}",
+  "learn.loops.notMeasured": "no medido",
+  "learn.loops.id": "Bucle",
+  "learn.loops.round": "Ronda",
+  "learn.loops.status": "Estado",
+  "learn.loops.decision": "Decisión",
+  "learn.loops.durationMs": "Tiempo (ms)",
+  "learn.loops.costUsd": "Coste (USD)",
+  "learn.loops.errors": "Errores",
+  "learn.loops.received": "Recibido",
+  "learn.loops.empty": "Aún no hay feedback de bucles Osiris."
+}

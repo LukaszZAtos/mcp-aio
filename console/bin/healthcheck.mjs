@@ -4,7 +4,11 @@
 // answer ok, a 401 from /mcp without a token also proves the process answers.
 const port = process.env.PORT?.trim() || '3000'
 const base = `http://127.0.0.1:${port}`
-const timeoutMs = 1000
+// R547: each request gets 4 s by default (2 requests stay under the Docker
+// healthcheck timeout of 15 s); QEMU arm64 slow starts can raise it with
+// HEALTHCHECK_TIMEOUT_MS, capped at 7 s.
+const rawTimeout = Number(process.env.HEALTHCHECK_TIMEOUT_MS)
+const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? Math.min(rawTimeout, 7000) : 4000
 
 async function probe() {
   try {
