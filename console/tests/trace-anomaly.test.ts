@@ -52,7 +52,8 @@ import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mc
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
 import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { parseSlaChainFile, signSlaVerificationReport, slaVerificationReportKeyIdentity, verifySignedSlaVerificationReport, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
-import { appendTaskArchive, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE, TASK_ARCHIVE_MANIFEST_FILE, TASK_ARCHIVE_SIGNING_KEY_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
+import { appendTaskArchive, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, rotateTaskArchiveSigningKey, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE, TASK_ARCHIVE_MANIFEST_FILE, TASK_ARCHIVE_SIGNING_KEY_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
+import { buildTaskArchivePackage, importTaskArchivePackage, serializeTaskArchivePackage, verifyTaskArchivePackage } from '../agent-env-mcp-server/src/lib/task-archive-package.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -3523,9 +3524,86 @@ try {
     assert.equal(okSummary.ok, true)
     assert.equal(okSummary.totalErrors, 0)
     assert.deepEqual(okSummary.errors, [])
+
+    // R540: key rotation keeps old keys in the ring/anchor history and archive package offline verification/import.
+    const r540Dir = join(r539Dir, 'r540')
+    const r540Archive = join(r540Dir, 'observability-tasks-archive')
+    await appendTaskArchive(r540Archive, 'observability-tasks-archive', [task('otk_r540_a', r539Now - r539Day)], r539Now - r539Day)
+    const r540Before = await verifyTaskArchive(r540Archive)
+    assert.equal(r540Before.ok, true)
+    assert.equal(r540Before.keyStatus, 'active')
+    assert.equal(r540Before.warnings.length, 0)
+    const r540OldKeyId = r540Before.keyId
+    const r540Rotated = await rotateTaskArchiveSigningKey(r540Archive, { nowMs: r539Now })
+    assert.notEqual(r540Rotated.activeKeyId, r540OldKeyId)
+    assert.equal(r540Rotated.previousKeyId, r540OldKeyId)
+    assert.equal(r540Rotated.keys.length, 2)
+    assert.equal(r540Rotated.anchorUpdated, true)
+    const r540AnchorRaw = JSON.parse(await readFile(join(r540Dir, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE), 'utf8')) as { keys: Array<{ keyId: string; validFrom: string; validUntil: string | null }> }
+    assert.equal(r540AnchorRaw.keys.length, 2)
+    const r540Retired = r540AnchorRaw.keys.find((entry) => entry.keyId === r540OldKeyId)!
+    assert.equal(r540Retired.validUntil, new Date(r539Now).toISOString())
+    assert.equal(r540AnchorRaw.keys.find((entry) => entry.keyId === r540Rotated.activeKeyId)!.validUntil, null)
+    const r540OldSignature = await verifyTaskArchive(r540Archive)
+    assert.equal(r540OldSignature.ok, true, 'old manifest still verifies after rotation')
+    assert.equal(r540OldSignature.keyStatus, 'retired')
+    assert.match(String(r540OldSignature.keyNotice), /TASK_ARCHIVE_MANIFEST_OLD_KEY/)
+    assert.equal(r540OldSignature.warnings.length, 1)
+    assert.ok((r540OldSignature.trustedKeyIds ?? []).includes(r540OldKeyId ?? '') && (r540OldSignature.trustedKeyIds ?? []).includes(r540Rotated.activeKeyId))
+    await appendTaskArchive(r540Archive, 'observability-tasks-archive', [task('otk_r540_b', r539Now - 1000)], r539Now + 1000, {}, new Date(r539Now + 1000).toISOString())
+    const r540NewManifest = await verifyTaskArchive(r540Archive)
+    assert.equal(r540NewManifest.ok, true)
+    assert.equal(r540NewManifest.keyId, r540Rotated.activeKeyId)
+    assert.equal(r540NewManifest.keyStatus, 'active')
+    assert.equal(r540NewManifest.warnings.length, 0)
+    const r540Package = await buildTaskArchivePackage(r540Archive)
+    assert.ok(r540Package.segments.length >= 2, 'two archive days produce two segments')
+    const r540SegmentCount = r540Package.segments.length
+    assert.equal(r540Package.keys.length, 2)
+    assert.equal(r540Package.anchor?.keys?.length, 2)
+    const r540PackageBytes = serializeTaskArchivePackage(r540Package)
+    const r540VerifyPkg = await verifyTaskArchivePackage(r540PackageBytes, { expectedKeyFingerprint: String(r540NewManifest.manifest?.signature?.publicKeyFingerprint ?? '') })
+    assert.equal(r540VerifyPkg.ok, true, JSON.stringify(r540VerifyPkg.issues))
+    assert.equal(r540VerifyPkg.keyStatus, 'active')
+    const r540WrongFp = await verifyTaskArchivePackage(r540PackageBytes, { expectedKeyFingerprint: 'ed25519:000000000000000000000000' })
+    assert.equal(r540WrongFp.ok, false)
+    assert.ok(r540WrongFp.errorCodes.includes('TASK_ARCHIVE_MANIFEST_KEY_MISMATCH'))
+    const r540TamperedPkg = JSON.parse(r540PackageBytes.toString('utf8')) as { segments: Array<{ data: string }> }
+    r540TamperedPkg.segments[0]!.data = Buffer.from('tampered').toString('base64')
+    const r540TamperedVerify = await verifyTaskArchivePackage(JSON.stringify(r540TamperedPkg))
+    assert.equal(r540TamperedVerify.ok, false)
+    assert.ok(r540TamperedVerify.errorCodes.includes('TASK_ARCHIVE_SEGMENT_CORRUPTED'))
+    const r540MissingPkg = JSON.parse(r540PackageBytes.toString('utf8')) as { segments: unknown[] }
+    r540MissingPkg.segments = []
+    const r540MissingVerify = await verifyTaskArchivePackage(JSON.stringify(r540MissingPkg))
+    assert.equal(r540MissingVerify.ok, false)
+    assert.ok(r540MissingVerify.errorCodes.includes('TASK_ARCHIVE_SEGMENT_MISSING'))
+    const r540NoAnchorPkg = JSON.parse(r540PackageBytes.toString('utf8')) as { anchor: unknown }
+    r540NoAnchorPkg.anchor = null
+    const r540NoAnchorVerify = await verifyTaskArchivePackage(JSON.stringify(r540NoAnchorPkg))
+    assert.equal(r540NoAnchorVerify.ok, false)
+    assert.ok(r540NoAnchorVerify.errorCodes.includes('TASK_ARCHIVE_MANIFEST_ANCHOR_MISSING'))
+    const r540PackagePath = join(r540Dir, 'archive-package.json')
+    await writeFile(r540PackagePath, r540PackageBytes)
+    const r540CliVerify = spawnSync(r539Tsx, ['scripts/task-archive-package.mts', '--verify', r540PackagePath, '--expect-key-fingerprint', String(r540NewManifest.manifest?.signature?.publicKeyFingerprint), '--json'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(r540CliVerify.status, 0, r540CliVerify.stderr || r540CliVerify.stdout)
+    const r540CliVerifyJson = JSON.parse(r540CliVerify.stdout) as { ok: boolean; manifestHash: string; segments: { present: number } }
+    assert.equal(r540CliVerifyJson.ok, true)
+    assert.equal(r540CliVerifyJson.manifestHash, r540NewManifest.manifestHash)
+    assert.equal(r540CliVerifyJson.segments.present, r540SegmentCount)
+    const r540CliWrong = spawnSync(r539Tsx, ['scripts/task-archive-package.mts', '--verify', r540PackagePath, '--expect-key-fingerprint', 'ed25519:000000000000000000000000'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(r540CliWrong.status, 1)
+    const r540ImportDir = join(r540Dir, 'imported', 'observability-tasks-archive')
+    const r540CliImport = spawnSync(r539Tsx, ['scripts/task-archive-package.mts', '--import', r540PackagePath, '--out', r540ImportDir, '--json'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(r540CliImport.status, 0, r540CliImport.stderr || r540CliImport.stdout)
+    const r540ImportedVerify = await verifyTaskArchive(r540ImportDir)
+    assert.equal(r540ImportedVerify.ok, true)
+    assert.equal(r540ImportedVerify.keyId, r540Rotated.activeKeyId)
+    const r540ImportedEntries = await readTaskArchiveEntries(r540ImportDir, {}, {})
+    assert.ok(r540ImportedEntries.entries.some((entry) => String(entry.task.id) === 'otk_r540_b'))
   } finally {
     await rm(r539Dir, { recursive: true, force: true })
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility, R538 gzip archive manifest/integrity, batch signed report CLI/--verify-report, audit cursor/export and orphan plans, R539 Ed25519 manifest signing/replacement detection and --verify-report key/fingerprint with error summaries)')
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility, R538 gzip archive manifest/integrity, batch signed report CLI/--verify-report, audit cursor/export and orphan plans, R539 Ed25519 manifest signing/replacement detection and --verify-report key/fingerprint with error summaries, R540 key rotation/anchor key history and offline archive package build/verify/import)')

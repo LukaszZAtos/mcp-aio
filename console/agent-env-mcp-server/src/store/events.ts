@@ -56,6 +56,9 @@ export const EVENT_NAMES = [
   'observability.retention.archive.rotated',
   // R539: archive manifest signature/anchor integrity failure during prune/restore.
   'observability.retention.archive.integrity',
+  // R540: signing key rotation and schedule configuration changes.
+  'observability.retention.archive.key.rotated',
+  'observability.retention.schedule.updated',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -406,6 +409,10 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Retention prune (${data.dryRun === true ? 'dry-run' : 'applied'}) by ${text('actor') || 'operator'}: changed ${text('changedStates') || 'none'}, dropped ${typeof data.droppedEntries === 'number' ? data.droppedEntries : 0} chain entries, ${typeof data.droppedFiles === 'number' ? data.droppedFiles : 0} files, ${typeof data.droppedTasks === 'number' ? data.droppedTasks : 0} tasks.`
     case 'observability.retention.archive.integrity':
       return `Task archive integrity check failed (${text('codes') || 'TASK_ARCHIVE_MANIFEST_REPLACED'}): ${text('message') || 'manifest verification failed'}${text('trigger') ? ` [${text('trigger')}]` : ''}.`
+    case 'observability.retention.archive.key.rotated':
+      return `Task archive signing key rotated: ${text('previousKeyId') || 'none'} -> ${text('activeKeyId') || 'unknown'} (${typeof data.keyCount === 'number' ? data.keyCount : 0} key(s) in ring) by ${text('actor') || 'operator'}.`
+    case 'observability.retention.schedule.updated':
+      return `Retention prune schedule updated by ${text('actor') || 'operator'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
     case 'observability.retention.archive.rotated':
       return `Task archive rotation (${text('reason') || 'limits'}): ${typeof data.filesBefore === 'number' ? data.filesBefore : 0} -> ${typeof data.filesAfter === 'number' ? data.filesAfter : 0} files, ${typeof data.bytesBefore === 'number' ? data.bytesBefore : 0} -> ${typeof data.bytesAfter === 'number' ? data.bytesAfter : 0} bytes, removed ${typeof data.removedCount === 'number' ? data.removedCount : 0}${text('removedFileList') ? ` (${text('removedFileList')})` : ''}.`
     case 'observability.osiris.task.stalled':

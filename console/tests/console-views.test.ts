@@ -3291,6 +3291,114 @@ async function main(): Promise<void> {
       await rm(r537OrphanDir, { recursive: false, force: true }).catch(() => undefined)
     }
 
+    // R540: schedule config edit + audit, manual run now, trigger filter, actor CSV summary, alarm and key rotation.
+    {
+      const r540Schedule = await apiCall('/api/observability/retention/schedule')
+      assert.equal(r540Schedule.status, 200, r540Schedule.text)
+      assert.equal(typeof (r540Schedule.json!.config as AnyRecord).intervalMinutes, 'number')
+      assert.equal((await apiCall('/api/observability/retention/schedule', { token: obsReaderAToken.token })).status, 403)
+      assert.equal((await apiCall('/api/observability/retention/schedule/run', { method: 'POST', body: { confirm: true }, token: obsReaderAToken.token })).status, 403)
+      const r540BadInterval = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { intervalMinutes: 0 } })
+      assert.equal(r540BadInterval.status, 400)
+      assert.equal(r540BadInterval.json!.code, 'INVALID_RETENTION_SCHEDULE_INTERVAL')
+      const r540BadOrphan = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { orphanMaxAgeHours: -1 } })
+      assert.equal(r540BadOrphan.status, 400)
+      assert.equal(r540BadOrphan.json!.code, 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE')
+      const r540BadDry = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { dryRun: 'yes' } })
+      assert.equal(r540BadDry.status, 400)
+      assert.equal(r540BadDry.json!.code, 'INVALID_RETENTION_SCHEDULE_DRY_RUN')
+      const r540Put = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { intervalMinutes: 120, orphanMaxAgeHours: 12, dryRun: true, enabled: true } })
+      assert.equal(r540Put.status, 200, r540Put.text)
+      assert.equal(r540Put.json!.updated, true)
+      assert.ok((r540Put.json!.changed as string[]).includes('intervalMs'))
+      assert.ok((r540Put.json!.changed as string[]).includes('orphanMaxAgeMs'))
+      assert.equal(typeof r540Put.json!.eventId, 'string')
+      assert.ok((r540Put.json!.history as AnyRecord[]).some((entry) => (entry.changed as string[]).includes('intervalMs')))
+      const r540StatusAfterPut = await apiCall('/api/observability/retention')
+      assert.equal(r540StatusAfterPut.status, 200)
+      const r540ScheduleStatus = r540StatusAfterPut.json!.schedule as AnyRecord
+      assert.equal(r540ScheduleStatus.intervalMs, 7_200_000)
+      assert.equal(r540ScheduleStatus.orphanMaxAgeMs, 12 * 3_600_000)
+      assert.equal((r540ScheduleStatus.alarm as AnyRecord).active, false)
+      const r540RunNoConfirm = await apiCall('/api/observability/retention/schedule/run', { method: 'POST', body: {} })
+      assert.equal(r540RunNoConfirm.status, 400)
+      assert.equal(r540RunNoConfirm.json!.code, 'RETENTION_SCHEDULE_RUN_CONFIRM_REQUIRED')
+      const r540Run = await apiCall('/api/observability/retention/schedule/run', { method: 'POST', body: { confirm: true } })
+      assert.equal(r540Run.status, 200, r540Run.text)
+      assert.equal(r540Run.json!.trigger, 'operator')
+      assert.equal(r540Run.json!.manual, true)
+      assert.equal(typeof r540Run.json!.eventId, 'string')
+      assert.equal(typeof ((r540Run.json!.schedule as AnyRecord).lastRunAt), 'string')
+      const r540BadTrigger = await apiCall('/api/observability/retention/audit?trigger=bogus')
+      assert.equal(r540BadTrigger.status, 400)
+      assert.equal(r540BadTrigger.json!.code, 'INVALID_RETENTION_AUDIT_TRIGGER')
+      const r540BadSummary = await apiCall('/api/observability/retention/audit?summary=bogus')
+      assert.equal(r540BadSummary.status, 400)
+      assert.equal(r540BadSummary.json!.code, 'INVALID_RETENTION_AUDIT_SUMMARY')
+      const r540OperatorAudit = await apiCall('/api/observability/retention/audit?trigger=operator&limit=100')
+      assert.equal(r540OperatorAudit.status, 200, r540OperatorAudit.text)
+      assert.ok((r540OperatorAudit.json!.events as AnyRecord[]).length > 0)
+      assert.ok((r540OperatorAudit.json!.events as AnyRecord[]).every((event) => event.trigger === 'operator'))
+      const r540ScheduleAudit = await apiCall('/api/observability/retention/audit?trigger=schedule&limit=100')
+      assert.equal(r540ScheduleAudit.status, 200, r540ScheduleAudit.text)
+      assert.ok((r540ScheduleAudit.json!.events as AnyRecord[]).every((event) => event.trigger === 'schedule'))
+      const r540Csv = await apiCall('/api/observability/retention/audit?format=csv&summary=actor&trigger=operator')
+      assert.equal(r540Csv.status, 200, r540Csv.text)
+      assert.match(String(r540Csv.headers.get('content-disposition')), /retention-audit-actors-/)
+      const r540CsvLines = r540Csv.text.trim().split(/\r?\n/)
+      assert.ok(r540CsvLines[0]!.startsWith('actor,runs,changed,errors,'))
+      const r540Actor = String(r540Run.json!.actor)
+      assert.ok(r540CsvLines.some((line) => line.startsWith(`${r540Actor},`) && Number(line.split(',')[1]) >= 2))
+      const r540StatePath = join(consoleHome, 'retention-prune-schedule.json')
+      const r540StateRaw = await readFile(r540StatePath, 'utf8').catch(() => null)
+      const r540LastEventId = String(r540Run.json!.eventId)
+      try {
+        await writeFile(r540StatePath, JSON.stringify({ version: 1, runs: 1, lastRunAt: new Date(Date.now() - 3 * 7_200_000).toISOString(), lastStatus: 'ok', lastTrigger: 'operator', lastEventId: r540LastEventId, lastError: null, lastSummary: null }))
+        const r540Stale = await apiCall('/api/observability/retention')
+        assert.equal(r540Stale.status, 200, r540Stale.text)
+        const r540StaleSchedule = r540Stale.json!.schedule as AnyRecord
+        const r540StaleAlarm = r540StaleSchedule.alarm as AnyRecord
+        assert.equal(r540StaleAlarm.active, true)
+        assert.ok((r540StaleAlarm.reasons as string[]).includes('missed_two_intervals'))
+        assert.ok(String(r540StaleAlarm.auditLink).includes('eventId=' + encodeURIComponent(r540LastEventId)))
+        assert.ok(((r540Stale.json!.health as AnyRecord).warnings as string[]).some((warning) => warning.startsWith('schedule:alarm:')))
+        await writeFile(r540StatePath, JSON.stringify({ version: 1, runs: 2, lastRunAt: new Date().toISOString(), lastStatus: 'error', lastTrigger: 'schedule', lastEventId: r540LastEventId, lastError: 'boom', lastSummary: null }))
+        const r540Err = await apiCall('/api/observability/retention')
+        assert.equal(r540Err.status, 200, r540Err.text)
+        assert.equal((r540Err.json!.schedule as AnyRecord).lastStatus, 'error')
+        const r540ErrAlarm = (r540Err.json!.schedule as AnyRecord).alarm as AnyRecord
+        assert.equal(r540ErrAlarm.active, true)
+        assert.ok((r540ErrAlarm.reasons as string[]).includes('last_run_error'))
+        assert.equal(r540ErrAlarm.severity, 'critical')
+        assert.equal((r540Err.json!.health as AnyRecord).status, 'critical')
+      } finally {
+        if (r540StateRaw !== null) await writeFile(r540StatePath, r540StateRaw)
+      }
+      const r540Rotate = await apiCall('/api/observability/retention/tasks-archive/rotate-key', { method: 'POST', body: {} })
+      assert.equal(r540Rotate.status, 200, r540Rotate.text)
+      assert.notEqual(r540Rotate.json!.activeKeyId, r540Rotate.json!.previousKeyId)
+      assert.ok(((r540Rotate.json!.keys as AnyRecord[]).length) >= 2)
+      assert.equal(r540Rotate.json!.anchorUpdated, true)
+      assert.equal(typeof r540Rotate.json!.eventId, 'string')
+      const r540ArchiveRead = await apiCall('/api/observability/retention/tasks-archive')
+      assert.equal(r540ArchiveRead.status, 200, r540ArchiveRead.text)
+      const r540UiSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+      for (const attr of [
+        'data-retention-schedule-field="intervalMinutes"',
+        'data-retention-schedule-field="orphanMaxAgeHours"',
+        'data-retention-schedule-field="dryRun"',
+        'data-retention-schedule-action="save"',
+        'data-retention-schedule-action="run-now"',
+        'data-retention-schedule-action="run-now-confirm"',
+        'data-retention-schedule-audit-link',
+        'data-retention-schedule-alarm',
+        'data-retention-audit-filter="trigger"',
+        'data-retention-audit-export="actor-summary"',
+      ]) {
+        assert.ok(r540UiSource.includes(attr), `R540 operator panel must render ${attr}`)
+      }
+    }
+
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {
       const badPaging = await apiCall(path)

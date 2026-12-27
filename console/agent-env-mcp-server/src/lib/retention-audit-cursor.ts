@@ -39,6 +39,7 @@ export function retentionAuditFilterContext(input: {
   actor?: string | null
   dryRun?: boolean | null
   eventId?: string | null
+  trigger?: 'operator' | 'schedule' | null
   countFilters?: Record<string, RetentionAuditCountRange> | null
 } = {}): RetentionAuditFilterContext {
   const fromMs = typeof input.fromMs === 'number' && Number.isFinite(input.fromMs) ? Math.trunc(input.fromMs) : null
@@ -48,6 +49,7 @@ export function retentionAuditFilterContext(input: {
   const dryRun = input.dryRun === true ? true : input.dryRun === false ? false : null
   const eventIdRaw = typeof input.eventId === 'string' ? input.eventId.trim() : ''
   const eventId = eventIdRaw ? eventIdRaw : null
+  const trigger = input.trigger === 'schedule' ? 'schedule' : input.trigger === 'operator' ? 'operator' : null
   const countFilters: Record<string, RetentionAuditCountRange> = {}
   if (input.countFilters && typeof input.countFilters === 'object') {
     for (const key of Object.keys(input.countFilters).sort()) {
@@ -66,6 +68,7 @@ export function retentionAuditFilterContext(input: {
     actor,
     dryRun,
     eventId,
+    trigger,
     countFilters,
   }), 'utf8').digest('hex')
   return { fromMs, toMs, actor, dryRun, hash }

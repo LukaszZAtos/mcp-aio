@@ -254,3 +254,9 @@ batch `--dir`, single `--dir`, export files and `--verify-report` runs:
 A write failure prints `error summary: ERROR (...)` and exits 2. Human output
 prints `error summary CSV: <path>` / `error summary JSON: <path>`; signed JSON
 report bodies are unchanged so their Ed25519 signature still verifies.
+
+## R540 archive signing key rotation and offline package verification
+
+`npm run rotate:task-archive-key -- [--dir <archive-dir>] [--json]` rotates the Ed25519 archive signing key without losing the old key: the anchor `keys[]` list keeps every key with `validFrom`/`validUntil`, and old-key signatures remain verifiable with a `TASK_ARCHIVE_MANIFEST_OLD_KEY` warning while signatures after `validUntil` fail with `TASK_ARCHIVE_MANIFEST_KEY_EXPIRED`.
+
+`npm run package:task-archive -- --dir <archive-dir> --out <package.json>` builds a portable package with manifest, signature, anchor, key history and segments. Verify it offline with `npm run package:task-archive -- --verify <package.json> [--expect-key-fingerprint <fp>] [--expect-public-key <pem>] [--expect-manifest-hash <hex>] [--json]` (exit 0 ok, 1 failed, 2 usage/I/O); missing segments return `TASK_ARCHIVE_SEGMENT_MISSING`, tampered data `TASK_ARCHIVE_SEGMENT_CORRUPTED`, replaced manifest/anchor `TASK_ARCHIVE_MANIFEST_REPLACED`/`TASK_ARCHIVE_MANIFEST_ANCHOR_MISSING`, and a wrong pinned key `TASK_ARCHIVE_MANIFEST_KEY_MISMATCH`. Import with `npm run package:task-archive -- --import <package.json> --out <archive-dir>` to extract segments, manifest and anchor, then use `restore:tasks-archive` or read the archive without server access.

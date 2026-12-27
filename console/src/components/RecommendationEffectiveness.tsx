@@ -221,6 +221,7 @@ interface RetentionStatus {
     file?: string
     enabled?: boolean
     intervalMs?: number
+    intervalMinutes?: number
     dryRun?: boolean
     orphanMaxAgeMs?: number
     orphanMaxAgeHours?: number
@@ -234,6 +235,24 @@ interface RetentionStatus {
     lastEventId?: string | null
     lastError?: string | null
     lastSummary?: { changedStates?: string[]; errorStates?: string[] } | null
+    config?: { enabled?: boolean; intervalMs?: number; intervalMinutes?: number; orphanMaxAgeMs?: number; orphanMaxAgeHours?: number; dryRun?: boolean; updatedAt?: string | null; updatedBy?: string | null }
+    configUpdatedAt?: string | null
+    configUpdatedBy?: string | null
+    lastAuditLink?: string | null
+    lastManual?: boolean
+    alarm?: {
+      active?: boolean
+      severity?: 'ok' | 'warn' | 'critical'
+      reasons?: string[]
+      codes?: string[]
+      missedIntervals?: number
+      thresholdMs?: number
+      lastRunAt?: string | null
+      lastStatus?: string
+      lastError?: string | null
+      lastAuditEventId?: string | null
+      auditLink?: string | null
+    }
   }
   tasks?: RetentionStateBase & {
     tasks?: number
@@ -317,7 +336,13 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [auditEventId, setAuditEventId] = useState('')
   const [auditMinCount, setAuditMinCount] = useState('')
   const [auditMaxCount, setAuditMaxCount] = useState('')
+  const [auditTrigger, setAuditTrigger] = useState('all')
   const [auditPage, setAuditPage] = useState(1)
+  const [scheduleEdit, setScheduleEdit] = useState<{ intervalMinutes: string; orphanMaxAgeHours: string; dryRun: boolean; enabled: boolean } | null>(null)
+  const [scheduleBusy, setScheduleBusy] = useState(false)
+  const [scheduleMessage, setScheduleMessage] = useState<string | null>(null)
+  const [scheduleError, setScheduleError] = useState<string | null>(null)
+  const [scheduleConfirmRun, setScheduleConfirmRun] = useState(false)
   const [auditCursor, setAuditCursor] = useState<{ direction: 'before' | 'after'; token: string } | null>(null)
   const RETENTION_AUDIT_PAGE_SIZE = 5
 
@@ -326,6 +351,15 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       const result = await apiRequest<SlaExportsData>('/api/observability/sla/queue/metrics/exports?limit=10')
       setSlaExports(result)
       setSlaExportsError(null)
+      const schedule = result.retention?.schedule
+      if (schedule) {
+        setScheduleEdit((prev) => prev ?? {
+          intervalMinutes: String(schedule.intervalMinutes ?? Math.round((schedule.intervalMs ?? 21_600_000) / 60_000)),
+          orphanMaxAgeHours: String(schedule.orphanMaxAgeHours ?? Math.round(((schedule.orphanMaxAgeMs ?? 86_400_000) / 3_600_000) * 100) / 100),
+          dryRun: schedule.dryRun !== false,
+          enabled: schedule.enabled !== false,
+        })
+      }
     } catch {
       setSlaExportsError(__t('slaQueue.exportsError'))
     }
@@ -333,7 +367,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
 
   const loadRetentionAudit = async (
     page = auditPage,
-    filters?: { actor?: string; dryRun?: string; from?: string; to?: string; eventId?: string; minCount?: string; maxCount?: string },
+    filters?: { actor?: string; dryRun?: string; from?: string; to?: string; eventId?: string; minCount?: string; maxCount?: string; trigger?: string },
     cursor: { direction: 'before' | 'after'; token: string } | null = auditCursor,
   ): Promise<void> => {
     setRetentionAuditLoading(true)
@@ -353,7 +387,9 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       const eventId = (filters?.eventId ?? auditEventId).trim()
       const minCount = (filters?.minCount ?? auditMinCount).trim()
       const maxCount = (filters?.maxCount ?? auditMaxCount).trim()
+      const trigger = filters?.trigger ?? auditTrigger
       if (actor) params.set('actor', actor)
+      if (trigger === 'operator' || trigger === 'schedule') params.set('trigger', trigger)
       if (dryRun === 'true') params.set('dryRun', 'true')
       else if (dryRun === 'false') params.set('dryRun', 'false')
       if (from) params.set('from', from)
@@ -385,15 +421,16 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     setAuditEventId('')
     setAuditMinCount('')
     setAuditMaxCount('')
+    setAuditTrigger('all')
     setAuditCursor(null)
     setAuditPage(1)
-    void loadRetentionAudit(1, { actor: '', dryRun: 'all', from: '', to: '', eventId: '', minCount: '', maxCount: '' }, null)
+    void loadRetentionAudit(1, { actor: '', dryRun: 'all', from: '', to: '', eventId: '', minCount: '', maxCount: '', trigger: 'all' }, null)
   }
 
-  const downloadRetentionAudit = async (format: 'csv' | 'json' | 'ndjson'): Promise<void> => {
+  const downloadRetentionAudit = async (format: 'csv' | 'json' | 'ndjson' | 'actor-summary'): Promise<void> => {
     try {
       const token = getMemoryBearerToken()
-      const params = new URLSearchParams({ format })
+      const params = new URLSearchParams(format === 'actor-summary' ? { format: 'csv', summary: 'actor' } : { format })
       const actor = auditActor.trim()
       const dryRun = auditDryRun
       const from = auditFrom.trim()
@@ -401,6 +438,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       const eventId = auditEventId.trim()
       const minCount = auditMinCount.trim()
       const maxCount = auditMaxCount.trim()
+      if (auditTrigger === 'operator' || auditTrigger === 'schedule') params.set('trigger', auditTrigger)
       if (actor) params.set('actor', actor)
       if (dryRun === 'true') params.set('dryRun', 'true')
       else if (dryRun === 'false') params.set('dryRun', 'false')
@@ -415,7 +453,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const blob = await response.blob()
       const disposition = response.headers.get('content-disposition') ?? ''
-      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `retention-audit.${format}`
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? (format === 'actor-summary' ? 'retention-audit-actors.csv' : `retention-audit.${format}`)
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
@@ -426,6 +464,76 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       setTimeout(() => URL.revokeObjectURL(url), 0)
     } catch {
       setRetentionAuditError(__t('retention.auditError'))
+    }
+  }
+
+  const scheduleFormFallback = (): { intervalMinutes: string; orphanMaxAgeHours: string; dryRun: boolean; enabled: boolean } => {
+    const schedule = slaExports?.retention?.schedule
+    return {
+      intervalMinutes: String(schedule?.intervalMinutes ?? Math.round((schedule?.intervalMs ?? 21_600_000) / 60_000)),
+      orphanMaxAgeHours: String(schedule?.orphanMaxAgeHours ?? Math.round(((schedule?.orphanMaxAgeMs ?? 86_400_000) / 3_600_000) * 100) / 100),
+      dryRun: schedule?.dryRun !== false,
+      enabled: schedule?.enabled !== false,
+    }
+  }
+
+  const patchScheduleEdit = (patch: Partial<{ intervalMinutes: string; orphanMaxAgeHours: string; dryRun: boolean; enabled: boolean }>): void => {
+    setScheduleEdit({ ...(scheduleEdit ?? scheduleFormFallback()), ...patch })
+  }
+
+  const saveScheduleConfig = async (): Promise<void> => {
+    setScheduleBusy(true)
+    setScheduleError(null)
+    setScheduleMessage(null)
+    try {
+      const form = scheduleEdit ?? scheduleFormFallback()
+      const intervalMinutes = Number(form.intervalMinutes)
+      const orphanMaxAgeHours = Number(form.orphanMaxAgeHours)
+      if (!Number.isFinite(intervalMinutes) || intervalMinutes <= 0 || !Number.isFinite(orphanMaxAgeHours) || orphanMaxAgeHours <= 0) {
+        setScheduleError(__t('retention.scheduleConfigError'))
+        return
+      }
+      const result = await apiRequest<{
+        ok: boolean
+        config: { intervalMinutes: number; orphanMaxAgeHours: number; dryRun: boolean; enabled: boolean; updatedAt?: string | null; updatedBy?: string | null }
+        schedule: NonNullable<RetentionStatus['schedule']>
+      }>('/api/observability/retention/schedule', {
+        method: 'PUT',
+        body: { intervalMinutes, orphanMaxAgeHours, dryRun: form.dryRun, enabled: form.enabled },
+      })
+      setScheduleEdit({
+        intervalMinutes: String(result.config.intervalMinutes),
+        orphanMaxAgeHours: String(result.config.orphanMaxAgeHours),
+        dryRun: result.config.dryRun === true,
+        enabled: result.config.enabled === true,
+      })
+      setSlaExports((prev) => prev?.retention ? { ...prev, retention: { ...prev.retention, schedule: result.schedule } } : prev)
+      setScheduleMessage(__t('retention.scheduleConfigSaved'))
+    } catch {
+      setScheduleError(__t('retention.scheduleConfigError'))
+    } finally {
+      setScheduleBusy(false)
+    }
+  }
+
+  const runScheduleNow = async (): Promise<void> => {
+    setScheduleBusy(true)
+    setScheduleError(null)
+    setScheduleMessage(null)
+    try {
+      const result = await apiRequest<{
+        ok: boolean
+        status?: string
+        eventId?: string | null
+        schedule: NonNullable<RetentionStatus['schedule']>
+      }>('/api/observability/retention/schedule/run', { method: 'POST', body: { confirm: true } })
+      setScheduleConfirmRun(false)
+      setSlaExports((prev) => prev?.retention ? { ...prev, retention: { ...prev.retention, schedule: result.schedule } } : prev)
+      setScheduleMessage(__t('retention.scheduleRunDone', { status: result.status ?? 'ok', eventId: result.eventId ?? '-' }))
+    } catch {
+      setScheduleError(__t('retention.scheduleRunError'))
+    } finally {
+      setScheduleBusy(false)
     }
   }
 
@@ -1046,45 +1154,173 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                       )}
                     </div>
                   )}
-                  {slaExports.retention.schedule && (
-                    <div
-                      data-retention-schedule={slaExports.retention.schedule.lastStatus ?? 'never'}
-                      data-retention-schedule-enabled={slaExports.retention.schedule.enabled ? 'true' : 'false'}
-                      data-retention-schedule-event={slaExports.retention.schedule.lastEventId ?? ''}
-                      className="border-t border-line pt-1"
-                    >
-                      <div className="uppercase text-ph">{__t('retention.scheduleTitle')}</div>
-                      <div data-retention-schedule-summary>
-                        {__t('retention.scheduleSummary', {
-                          state: slaExports.retention.schedule.enabled ? __t('retention.scheduleEnabled') : __t('retention.scheduleDisabled'),
-                          interval: formatNumber(Math.max(1, Math.round((slaExports.retention.schedule.intervalMs ?? 0) / 60000))),
-                          dryRun: slaExports.retention.schedule.dryRun ? __t('retention.scheduleDryRunOn') : __t('retention.scheduleDryRunOff'),
-                          hours: formatNumber(slaExports.retention.schedule.orphanMaxAgeHours ?? 24),
-                        })}
-                      </div>
-                      <div data-retention-schedule-last-run={slaExports.retention.schedule.lastStatus ?? 'never'}>
-                        {__t('retention.scheduleLastRun', {
-                          runs: formatNumber(slaExports.retention.schedule.runs ?? 0),
-                          at: slaExports.retention.schedule.lastRunAt ? retentionTime(slaExports.retention.schedule.lastRunAt) : __t('retention.scheduleNever'),
-                          status: slaExports.retention.schedule.lastStatus === 'ok'
-                            ? __t('retention.scheduleStatusOk')
-                            : slaExports.retention.schedule.lastStatus === 'warning'
-                              ? __t('retention.scheduleStatusWarning')
-                              : slaExports.retention.schedule.lastStatus === 'error'
-                                ? __t('retention.scheduleStatusError')
-                                : __t('retention.scheduleStatusNever'),
-                        })}
-                      </div>
-                      <div data-retention-schedule-next-run>
-                        {__t('retention.scheduleNextRun', {
-                          at: slaExports.retention.schedule.nextRunAt ? retentionTime(slaExports.retention.schedule.nextRunAt) : __t('retention.scheduleNever'),
-                        })}
-                      </div>
-                      {slaExports.retention.schedule.lastError && (
-                        <div data-retention-schedule-error className="text-danger">{slaExports.retention.schedule.lastError}</div>
+                      {slaExports.retention.schedule && (
+                        <div
+                          data-retention-schedule={slaExports.retention.schedule.lastStatus ?? 'never'}
+                          data-retention-schedule-enabled={slaExports.retention.schedule.enabled ? 'true' : 'false'}
+                          data-retention-schedule-event={slaExports.retention.schedule.lastEventId ?? ''}
+                          data-retention-schedule-alarm={slaExports.retention.schedule.alarm?.active ? 'active' : 'ok'}
+                          data-retention-schedule-alarm-severity={slaExports.retention.schedule.alarm?.severity ?? 'ok'}
+                          className="space-y-1 border-t border-line pt-1"
+                        >
+                          <div className="uppercase text-ph">{__t('retention.scheduleTitle')}</div>
+                          {(slaExports.retention.schedule.alarm?.active === true) && (
+                            <div
+                              role="alert"
+                              data-retention-schedule-alarm-box
+                              className={slaExports.retention.schedule.alarm.severity === 'critical' ? 'border border-danger px-2 py-1 text-danger' : 'border border-line px-2 py-1 text-ink'}
+                            >
+                              <div className="font-semibold">{__t('retention.scheduleAlarmTitle')}</div>
+                              {(slaExports.retention.schedule.alarm.reasons ?? []).map((reason) => (
+                                <div key={reason} data-retention-schedule-alarm-reason={reason}>
+                                  {reason === 'last_run_error'
+                                    ? __t('retention.scheduleAlarmError', { error: slaExports.retention?.schedule?.lastError ?? slaExports.retention?.schedule?.alarm?.lastError ?? '-' })
+                                    : __t('retention.scheduleAlarmStale', {
+                                      intervals: formatNumber(Math.max(2, slaExports.retention?.schedule?.alarm?.missedIntervals ?? 2)),
+                                      minutes: formatNumber(Math.max(1, Math.round((slaExports.retention?.schedule?.intervalMs ?? 0) / 60000))),
+                                    })}
+                                </div>
+                              ))}
+                              {slaExports.retention.schedule.alarm.auditLink && (
+                                <a
+                                  data-retention-schedule-audit-link={slaExports.retention.schedule.alarm.lastAuditEventId ?? ''}
+                                  href={slaExports.retention.schedule.alarm.auditLink}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="underline"
+                                >
+                                  {__t('retention.scheduleAlarmAuditLink')}
+                                </a>
+                              )}
+                            </div>
+                          )}
+                          <div data-retention-schedule-summary>
+                            {__t('retention.scheduleSummary', {
+                              state: slaExports.retention.schedule.enabled ? __t('retention.scheduleEnabled') : __t('retention.scheduleDisabled'),
+                              interval: formatNumber(Math.max(1, Math.round((slaExports.retention.schedule.intervalMs ?? 0) / 60000))),
+                              dryRun: slaExports.retention.schedule.dryRun ? __t('retention.scheduleDryRunOn') : __t('retention.scheduleDryRunOff'),
+                              hours: formatNumber(slaExports.retention.schedule.orphanMaxAgeHours ?? 24),
+                            })}
+                          </div>
+                          <div data-retention-schedule-last-run={slaExports.retention.schedule.lastStatus ?? 'never'}>
+                            {__t('retention.scheduleLastRun', {
+                              runs: formatNumber(slaExports.retention.schedule.runs ?? 0),
+                              at: slaExports.retention.schedule.lastRunAt ? retentionTime(slaExports.retention.schedule.lastRunAt) : __t('retention.scheduleNever'),
+                              status: slaExports.retention.schedule.lastStatus === 'ok'
+                                ? __t('retention.scheduleStatusOk')
+                                : slaExports.retention.schedule.lastStatus === 'warning'
+                                  ? __t('retention.scheduleStatusWarning')
+                                  : slaExports.retention.schedule.lastStatus === 'error'
+                                    ? __t('retention.scheduleStatusError')
+                                    : __t('retention.scheduleStatusNever'),
+                            })}
+                          </div>
+                          <div data-retention-schedule-next-run>
+                            {__t('retention.scheduleNextRun', {
+                              at: slaExports.retention.schedule.nextRunAt ? retentionTime(slaExports.retention.schedule.nextRunAt) : __t('retention.scheduleNever'),
+                            })}
+                          </div>
+                          {slaExports.retention.schedule.lastError && (
+                            <div data-retention-schedule-error className="text-danger">{slaExports.retention.schedule.lastError}</div>
+                          )}
+                          <div data-retention-schedule-config data-retention-schedule-config-updated={slaExports.retention.schedule.configUpdatedAt ?? ''} className="space-y-1 border-t border-line pt-1">
+                            <div className="uppercase text-ph">{__t('retention.scheduleConfigTitle')}</div>
+                            <div className="flex flex-wrap items-end gap-2">
+                              <label className="flex flex-col gap-0.5 text-micro">
+                                <span>{__t('retention.scheduleIntervalLabel')}</span>
+                                <input
+                                  data-retention-schedule-field="intervalMinutes"
+                                  type="number"
+                                  min={0.01}
+                                  max={10080}
+                                  step={0.01}
+                                  value={scheduleEdit?.intervalMinutes ?? scheduleFormFallback().intervalMinutes}
+                                  onChange={(event) => patchScheduleEdit({ intervalMinutes: event.target.value })}
+                                  aria-label={__t('retention.scheduleIntervalLabel')}
+                                  className="w-24 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                                />
+                              </label>
+                              <label className="flex flex-col gap-0.5 text-micro">
+                                <span>{__t('retention.scheduleOrphanLabel')}</span>
+                                <input
+                                  data-retention-schedule-field="orphanMaxAgeHours"
+                                  type="number"
+                                  min={1}
+                                  max={8760}
+                                  step={0.1}
+                                  value={scheduleEdit?.orphanMaxAgeHours ?? scheduleFormFallback().orphanMaxAgeHours}
+                                  onChange={(event) => patchScheduleEdit({ orphanMaxAgeHours: event.target.value })}
+                                  aria-label={__t('retention.scheduleOrphanLabel')}
+                                  className="w-24 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                                />
+                              </label>
+                              <label className="flex items-center gap-1 text-micro">
+                                <input
+                                  data-retention-schedule-field="dryRun"
+                                  type="checkbox"
+                                  checked={scheduleEdit?.dryRun ?? scheduleFormFallback().dryRun}
+                                  onChange={(event) => patchScheduleEdit({ dryRun: event.target.checked })}
+                                  aria-label={__t('retention.scheduleDryRunLabel')}
+                                />
+                                <span>{__t('retention.scheduleDryRunLabel')}</span>
+                              </label>
+                              <label className="flex items-center gap-1 text-micro">
+                                <input
+                                  data-retention-schedule-field="enabled"
+                                  type="checkbox"
+                                  checked={scheduleEdit?.enabled ?? scheduleFormFallback().enabled}
+                                  onChange={(event) => patchScheduleEdit({ enabled: event.target.checked })}
+                                  aria-label={__t('retention.scheduleEnabledLabel')}
+                                />
+                                <span>{__t('retention.scheduleEnabledLabel')}</span>
+                              </label>
+                              <button
+                                type="button"
+                                data-retention-schedule-action="save"
+                                disabled={scheduleBusy}
+                                onClick={() => void saveScheduleConfig()}
+                                className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                              >
+                                {__t('retention.scheduleSave')}
+                              </button>
+                              <button
+                                type="button"
+                                data-retention-schedule-action="run-now"
+                                disabled={scheduleBusy}
+                                onClick={() => { setScheduleConfirmRun(true); setScheduleMessage(null); setScheduleError(null) }}
+                                className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                              >
+                                {__t('retention.scheduleRunNow')}
+                              </button>
+                            </div>
+                            {scheduleConfirmRun && (
+                              <div data-retention-schedule-run-confirm className="flex flex-wrap items-center gap-2">
+                                <span>{__t('retention.scheduleRunConfirm')}</span>
+                                <button
+                                  type="button"
+                                  data-retention-schedule-action="run-now-confirm"
+                                  disabled={scheduleBusy}
+                                  onClick={() => void runScheduleNow()}
+                                  className="rounded border border-danger px-2 py-1 text-micro text-danger hover:bg-surface disabled:opacity-50"
+                                >
+                                  {__t('retention.scheduleRunNow')}
+                                </button>
+                                <button
+                                  type="button"
+                                  data-retention-schedule-action="run-now-cancel"
+                                  disabled={scheduleBusy}
+                                  onClick={() => setScheduleConfirmRun(false)}
+                                  className="rounded border border-line px-2 py-1 text-micro text-muted-ink hover:bg-surface disabled:opacity-50"
+                                >
+                                  {__t('retention.scheduleRunCancel')}
+                                </button>
+                              </div>
+                            )}
+                            {scheduleMessage && <div data-retention-schedule-message>{scheduleMessage}</div>}
+                            {scheduleError && <p role="alert" data-retention-schedule-config-error className="text-danger">{scheduleError}</p>}
+                          </div>
+                        </div>
                       )}
-                    </div>
-                  )}
                   <div data-retention-orphans>
                     <div>
                       {__t('retention.orphansTitle', {
@@ -1206,6 +1442,17 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                         <option value="true">{__t('retention.auditFilterDryRunOnly')}</option>
                         <option value="false">{__t('retention.auditFilterAppliedOnly')}</option>
                       </select>
+                      <select
+                        data-retention-audit-filter="trigger"
+                        value={auditTrigger}
+                        onChange={(event) => setAuditTrigger(event.target.value)}
+                        aria-label={__t('retention.auditFilterTrigger')}
+                        className="border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      >
+                        <option value="all">{__t('retention.auditFilterTriggerAll')}</option>
+                        <option value="operator">{__t('retention.auditFilterOperator')}</option>
+                        <option value="schedule">{__t('retention.auditFilterSchedule')}</option>
+                      </select>
                       <input
                         data-retention-audit-filter="from"
                         type="text"
@@ -1297,6 +1544,15 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                         className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
                       >
                         {__t('retention.auditExportNdjson')}
+                      </button>
+                      <button
+                        type="button"
+                        data-retention-audit-export="actor-summary"
+                        disabled={retentionAuditLoading}
+                        onClick={() => void downloadRetentionAudit('actor-summary')}
+                        className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                      >
+                        {__t('retention.auditExportActorSummary')}
                       </button>
                     </div>
                     {retentionAuditLoading && <div data-retention-audit-loading>{__t('retention.auditLoading')}</div>}

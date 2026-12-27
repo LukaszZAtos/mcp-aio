@@ -71,6 +71,21 @@ export interface TaskArchiveManifest {
   signature?: TaskArchiveManifestSignature
 }
 
+export interface TaskArchiveKeyRecord {
+  algorithm: 'Ed25519'
+  keyId: string
+  publicKeyFingerprint: string
+  publicKeyPem: string
+  validFrom: string
+  validUntil: string | null
+  retiredAt?: string
+}
+
+export interface TaskArchiveSigningKeyRecord extends TaskArchiveKeyRecord {
+  privateKeyPem: string
+  createdAt: string
+}
+
 export interface TaskArchiveManifestAnchor {
   version: 1
   algorithm: 'Ed25519'
@@ -79,6 +94,8 @@ export interface TaskArchiveManifestAnchor {
   manifestFile: string
   manifestHash: string
   updatedAt: string
+  /** R540: all trusted keys with validity periods (old keys stay for signature checks). */
+  keys?: TaskArchiveKeyRecord[]
 }
 
 export interface TaskArchiveTrustOptions {
@@ -88,15 +105,23 @@ export interface TaskArchiveTrustOptions {
   anchorFile?: string
   /** Expected public key PEM; a manifest signed by another key is rejected. */
   expectedPublicKeyPem?: string
+  /** R540: list of acceptable public keys (rotation-aware verification). */
+  expectedPublicKeyPems?: string[]
   /** Expected key id; a manifest signed by another key is rejected. */
   expectedKeyId?: string
+  /** R540: list of acceptable key ids. */
+  expectedKeyIds?: string[]
   /** Offline copies without the trusted key/anchor may opt into the embedded public key. */
   allowEmbeddedKey?: boolean
+  /** R540: clock override used for validity-period checks. */
+  nowMs?: number
+  /** R540: accept signatures made outside the key validity window (explicit opt-in). */
+  allowExpiredKey?: boolean
 }
 
 export interface TaskArchiveIntegrityIssue {
   file: string
-  reason: 'missing_segment' | 'corrupted_segment' | 'unlisted_segment' | 'manifest_invalid' | 'manifest_unsigned' | 'manifest_signature_invalid' | 'manifest_key_mismatch' | 'manifest_key_missing' | 'manifest_replaced' | 'manifest_anchor_invalid'
+  reason: 'missing_segment' | 'corrupted_segment' | 'unlisted_segment' | 'manifest_invalid' | 'manifest_unsigned' | 'manifest_signature_invalid' | 'manifest_key_mismatch' | 'manifest_key_missing' | 'manifest_key_expired' | 'manifest_replaced' | 'manifest_anchor_invalid'
   code: string
   detail: string
   message: string
@@ -316,6 +341,8 @@ export interface TaskArchiveSigningKey {
   publicKeyPem: string
   privateKeyPem: string
   createdAt: string
+  /** R540: key ring history; top-level fields always point to the active signing key. */
+  keys?: TaskArchiveSigningKeyRecord[]
 }
 
 export function taskArchiveTrustPaths(archiveDir: string, options: TaskArchiveTrustOptions = {}): { keyFile: string; anchorFile: string } {
@@ -344,6 +371,81 @@ export function taskArchiveManifestHash(manifest: TaskArchiveManifest): string {
   return sha256Hex(canonicalJson(base))
 }
 
+function normalizeKeyRecord(raw: unknown, requirePrivate: boolean): TaskArchiveSigningKeyRecord | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const record = raw as Record<string, unknown>
+  if (record.algorithm !== 'Ed25519' || typeof record.publicKeyPem !== 'string' || !record.publicKeyPem.includes('BEGIN PUBLIC KEY')) return null
+  if (requirePrivate && (typeof record.privateKeyPem !== 'string' || !record.privateKeyPem.includes('PRIVATE KEY'))) return null
+  let identity: { keyId: string; publicKeyFingerprint: string }
+  try {
+    identity = taskArchivePublicKeyIdentity(record.publicKeyPem)
+  } catch {
+    return null
+  }
+  if (record.keyId !== identity.keyId || record.publicKeyFingerprint !== identity.publicKeyFingerprint) return null
+  const createdAt = typeof record.createdAt === 'string' ? record.createdAt : new Date(0).toISOString()
+  const validFrom = typeof record.validFrom === 'string' && Number.isFinite(Date.parse(record.validFrom)) ? record.validFrom : createdAt
+  const validUntil = record.validUntil === null || record.validUntil === undefined
+    ? null
+    : typeof record.validUntil === 'string' && Number.isFinite(Date.parse(record.validUntil)) ? record.validUntil : null
+  return {
+    algorithm: 'Ed25519',
+    keyId: identity.keyId,
+    publicKeyFingerprint: identity.publicKeyFingerprint,
+    publicKeyPem: record.publicKeyPem,
+    ...(requirePrivate ? { privateKeyPem: String(record.privateKeyPem), createdAt } : { createdAt }),
+    validFrom,
+    validUntil,
+    ...(typeof record.retiredAt === 'string' && Number.isFinite(Date.parse(record.retiredAt)) ? { retiredAt: record.retiredAt } : {}),
+  } as TaskArchiveSigningKeyRecord
+}
+
+export function taskArchiveKeyRecordPublic(record: TaskArchiveKeyRecord): TaskArchiveKeyRecord {
+  return {
+    algorithm: 'Ed25519',
+    keyId: record.keyId,
+    publicKeyFingerprint: record.publicKeyFingerprint,
+    publicKeyPem: record.publicKeyPem,
+    validFrom: record.validFrom,
+    validUntil: record.validUntil,
+    ...(record.retiredAt ? { retiredAt: record.retiredAt } : {}),
+  }
+}
+
+function normalizeKeyRing(raw: unknown[]): TaskArchiveSigningKeyRecord[] {
+  const records: TaskArchiveSigningKeyRecord[] = []
+  for (const item of raw) {
+    const normalized = normalizeKeyRecord(item, true)
+    if (normalized && !records.some((entry) => entry.keyId === normalized.keyId)) records.push(normalized)
+  }
+  return records
+}
+
+function mergeKeyRecords(...lists: Array<Array<TaskArchiveKeyRecord | TaskArchiveSigningKeyRecord> | undefined>): TaskArchiveKeyRecord[] {
+  const byId = new Map<string, TaskArchiveKeyRecord>()
+  for (const list of lists) {
+    for (const record of list ?? []) {
+      const existing = byId.get(record.keyId)
+      if (!existing) {
+        byId.set(record.keyId, taskArchiveKeyRecordPublic(record))
+        continue
+      }
+      byId.set(record.keyId, {
+        ...existing,
+        ...taskArchiveKeyRecordPublic(record),
+        validFrom: existing.validFrom && existing.validFrom <= record.validFrom ? existing.validFrom : record.validFrom,
+        validUntil: existing.validUntil ?? record.validUntil,
+        ...(existing.retiredAt ?? record.retiredAt ? { retiredAt: existing.retiredAt ?? record.retiredAt } : {}),
+      })
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.validFrom.localeCompare(b.validFrom) || a.keyId.localeCompare(b.keyId))
+}
+
+async function writeSigningKeyFile(keyFile: string, key: TaskArchiveSigningKey): Promise<void> {
+  await writeTextAtomic(keyFile, `${JSON.stringify(key, null, 2)}\n`)
+}
+
 export async function ensureTaskArchiveSigningKey(keyFile: string): Promise<TaskArchiveSigningKey> {
   try {
     const parsed = JSON.parse(await readFile(keyFile, 'utf8')) as Partial<TaskArchiveSigningKey>
@@ -355,7 +457,14 @@ export async function ensureTaskArchiveSigningKey(keyFile: string): Promise<Task
       if (parsed.keyId !== identity.keyId || parsed.publicKeyFingerprint !== identity.publicKeyFingerprint) {
         throw new Error('TASK_ARCHIVE_SIGNING_KEY_INVALID: key identity does not match public key')
       }
-      return parsed as TaskArchiveSigningKey
+      const active = normalizeKeyRecord(parsed, true)
+      if (!active) throw new Error('TASK_ARCHIVE_SIGNING_KEY_INVALID: invalid key shape')
+      const history = Array.isArray(parsed.keys) ? normalizeKeyRing(parsed.keys) : []
+      const withActive: TaskArchiveSigningKeyRecord[] = history.some((entry) => entry.keyId === active.keyId)
+        ? history.map((entry) => entry.keyId === active.keyId ? { ...entry, ...active, validUntil: null } : entry)
+        : [...history, { ...active, validUntil: null }]
+      const keys = mergeKeyRecords(withActive).map((record) => withActive.find((entry) => entry.keyId === record.keyId) ?? ({ ...record, privateKeyPem: active.privateKeyPem, createdAt: active.createdAt } as TaskArchiveSigningKeyRecord))
+      return { ...parsed as TaskArchiveSigningKey, keys }
     }
     throw new Error('TASK_ARCHIVE_SIGNING_KEY_INVALID: invalid key shape')
   } catch (error) {
@@ -368,6 +477,17 @@ export async function ensureTaskArchiveSigningKey(keyFile: string): Promise<Task
   const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString()
   const privateKeyPem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
   const identity = taskArchivePublicKeyIdentity(publicKeyPem)
+  const createdAt = new Date().toISOString()
+  const record: TaskArchiveSigningKeyRecord = {
+    algorithm: 'Ed25519',
+    keyId: identity.keyId,
+    publicKeyFingerprint: identity.publicKeyFingerprint,
+    publicKeyPem,
+    privateKeyPem,
+    createdAt,
+    validFrom: createdAt,
+    validUntil: null,
+  }
   const key: TaskArchiveSigningKey = {
     version: 1,
     algorithm: 'Ed25519',
@@ -375,13 +495,23 @@ export async function ensureTaskArchiveSigningKey(keyFile: string): Promise<Task
     publicKeyFingerprint: identity.publicKeyFingerprint,
     publicKeyPem,
     privateKeyPem,
-    createdAt: new Date().toISOString(),
+    createdAt,
+    keys: [record],
   }
-  await ensureDir(dirname(keyFile))
-  const tempPath = `${keyFile}.${process.pid}.${Date.now()}.tmp`
-  await writeFile(tempPath, `${JSON.stringify(key, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
-  await rename(tempPath, keyFile)
+  await writeSigningKeyFile(keyFile, key)
   return key
+}
+
+function normalizeAnchorKeyList(raw: unknown): TaskArchiveKeyRecord[] | null {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) return null
+  const records: TaskArchiveKeyRecord[] = []
+  for (const item of raw) {
+    const normalized = normalizeKeyRecord(item, false)
+    if (!normalized) return null
+    records.push(normalized)
+  }
+  return records
 }
 
 async function readTaskArchiveAnchor(anchorFile: string): Promise<{ anchor: TaskArchiveManifestAnchor | null; present: boolean; invalid: boolean }> {
@@ -399,6 +529,8 @@ async function readTaskArchiveAnchor(anchorFile: string): Promise<{ anchor: Task
       typeof parsed.keyId !== 'string' || typeof parsed.publicKeyFingerprint !== 'string' ||
       typeof parsed.manifestHash !== 'string' || !/^[a-f0-9]{64}$/.test(parsed.manifestHash)
     ) return { anchor: null, present: true, invalid: true }
+    const keys = normalizeAnchorKeyList(parsed.keys)
+    if (keys === null) return { anchor: null, present: true, invalid: true }
     return {
       anchor: {
         version: 1,
@@ -408,6 +540,7 @@ async function readTaskArchiveAnchor(anchorFile: string): Promise<{ anchor: Task
         manifestFile: typeof parsed.manifestFile === 'string' ? parsed.manifestFile : TASK_ARCHIVE_MANIFEST_FILE,
         manifestHash: parsed.manifestHash,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
+        ...(keys.length > 0 ? { keys } : {}),
       },
       present: true,
       invalid: false,
@@ -415,6 +548,10 @@ async function readTaskArchiveAnchor(anchorFile: string): Promise<{ anchor: Task
   } catch {
     return { anchor: null, present: true, invalid: true }
   }
+}
+
+export async function readTaskArchiveAnchorFile(anchorFile: string): Promise<{ anchor: TaskArchiveManifestAnchor | null; present: boolean; invalid: boolean }> {
+  return readTaskArchiveAnchor(anchorFile)
 }
 
 async function writeTextAtomic(path: string, content: string): Promise<void> {
@@ -478,27 +615,154 @@ export async function readTaskArchiveManifest(
   return { manifest, present: true, issue: null }
 }
 
-async function readTaskArchiveSigningKeyFile(keyFile: string): Promise<{ key: TaskArchiveSigningKey | null; present: boolean; invalid: boolean }> {
+async function readTaskArchiveSigningKeyFile(keyFile: string): Promise<{
+  key: TaskArchiveSigningKey | null
+  keys: TaskArchiveKeyRecord[]
+  present: boolean
+  invalid: boolean
+}> {
   let raw: string
   try {
     raw = await readFile(keyFile, 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { key: null, present: false, invalid: false }
-    return { key: null, present: true, invalid: true }
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { key: null, keys: [], present: false, invalid: false }
+    return { key: null, keys: [], present: true, invalid: true }
   }
   try {
     const parsed = JSON.parse(raw) as Partial<TaskArchiveSigningKey>
     if (
       parsed.version !== 1 || parsed.algorithm !== 'Ed25519' ||
       typeof parsed.privateKeyPem !== 'string' || typeof parsed.publicKeyPem !== 'string'
-    ) return { key: null, present: true, invalid: true }
+    ) return { key: null, keys: [], present: true, invalid: true }
     const identity = taskArchivePublicKeyIdentity(parsed.publicKeyPem)
     if (parsed.keyId !== identity.keyId || parsed.publicKeyFingerprint !== identity.publicKeyFingerprint) {
-      return { key: null, present: true, invalid: true }
+      return { key: null, keys: [], present: true, invalid: true }
     }
-    return { key: parsed as TaskArchiveSigningKey, present: true, invalid: false }
+    const active = normalizeKeyRecord(parsed, true)
+    if (!active) return { key: null, keys: [], present: true, invalid: true }
+    const history = Array.isArray(parsed.keys) ? normalizeKeyRing(parsed.keys) : []
+    const withActive: TaskArchiveSigningKeyRecord[] = history.some((entry) => entry.keyId === active.keyId)
+      ? history.map((entry) => entry.keyId === active.keyId ? { ...entry, ...active, validUntil: null } : entry)
+      : [...history, { ...active, validUntil: null }]
+    const keys = mergeKeyRecords(withActive)
+    return { key: { ...parsed as TaskArchiveSigningKey, keys: withActive }, keys, present: true, invalid: false }
   } catch {
-    return { key: null, present: true, invalid: true }
+    return { key: null, keys: [], present: true, invalid: true }
+  }
+}
+
+export async function readTaskArchiveKeyRing(archiveDir: string, options: TaskArchiveTrustOptions = {}): Promise<{
+  keyFile: string
+  anchorFile: string
+  activeKeyId: string | null
+  keys: TaskArchiveKeyRecord[]
+  anchorKeys: TaskArchiveKeyRecord[]
+}> {
+  const paths = taskArchiveTrustPaths(archiveDir, options)
+  const keyFile = await readTaskArchiveSigningKeyFile(paths.keyFile)
+  const anchor = await readTaskArchiveAnchor(paths.anchorFile)
+  const anchorTopKey: TaskArchiveKeyRecord[] = []
+  if (anchor.anchor) {
+    const pem = keyFile.keys.find((entry) => entry.keyId === anchor.anchor!.keyId)?.publicKeyPem
+    if (pem) {
+      anchorTopKey.push({
+        algorithm: 'Ed25519',
+        keyId: anchor.anchor.keyId,
+        publicKeyFingerprint: anchor.anchor.publicKeyFingerprint,
+        publicKeyPem: pem,
+        validFrom: anchor.anchor.updatedAt,
+        validUntil: null,
+      })
+    }
+  }
+  const anchorKeys = mergeKeyRecords(anchor.anchor?.keys, anchorTopKey)
+  return {
+    keyFile: paths.keyFile,
+    anchorFile: paths.anchorFile,
+    activeKeyId: keyFile.key?.keyId ?? null,
+    keys: mergeKeyRecords(keyFile.keys, anchorKeys),
+    anchorKeys,
+  }
+}
+
+export async function rotateTaskArchiveSigningKey(
+  archiveDir: string,
+  options: TaskArchiveTrustOptions & { nowMs?: number } = {},
+): Promise<{
+  rotatedAt: string
+  previousKeyId: string | null
+  activeKeyId: string
+  keys: TaskArchiveKeyRecord[]
+  anchorUpdated: boolean
+}> {
+  const paths = taskArchiveTrustPaths(archiveDir, options)
+  const existing = await ensureTaskArchiveSigningKey(paths.keyFile)
+  const rotatedAt = new Date(options.nowMs ?? Date.now()).toISOString()
+  const existingKeys = existing.keys ?? []
+  const previous = existingKeys.find((entry) => entry.keyId === existing.keyId) ?? normalizeKeyRecord(existing, true)!
+  const previousHistory = existingKeys
+    .filter((entry) => entry.keyId !== existing.keyId)
+    .map((entry) => entry as TaskArchiveSigningKeyRecord)
+  const previousValidFrom = previous.validFrom || previous.createdAt || rotatedAt
+  const retiredPrevious: TaskArchiveSigningKeyRecord = {
+    ...previous,
+    validFrom: previousValidFrom <= rotatedAt ? previousValidFrom : rotatedAt,
+    validUntil: previous.validUntil ?? rotatedAt,
+    retiredAt: previous.retiredAt ?? rotatedAt,
+  }
+  const pair = generateKeyPairSync('ed25519')
+  const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const privateKeyPem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  const identity = taskArchivePublicKeyIdentity(publicKeyPem)
+  const fresh: TaskArchiveSigningKeyRecord = {
+    algorithm: 'Ed25519',
+    keyId: identity.keyId,
+    publicKeyFingerprint: identity.publicKeyFingerprint,
+    publicKeyPem,
+    privateKeyPem,
+    createdAt: rotatedAt,
+    validFrom: rotatedAt,
+    validUntil: null,
+  }
+  const nextKey: TaskArchiveSigningKey = {
+    version: 1,
+    algorithm: 'Ed25519',
+    keyId: fresh.keyId,
+    publicKeyFingerprint: fresh.publicKeyFingerprint,
+    publicKeyPem: fresh.publicKeyPem,
+    privateKeyPem: fresh.privateKeyPem,
+    createdAt: rotatedAt,
+    keys: [...previousHistory, retiredPrevious, fresh],
+  }
+  await writeSigningKeyFile(paths.keyFile, nextKey)
+  let anchorUpdated = false
+  const manifestRead = await readTaskArchiveManifest(archiveDir)
+  const anchorRead = await readTaskArchiveAnchor(paths.anchorFile)
+  if (manifestRead.manifest) {
+    const manifestHash = taskArchiveManifestHash(manifestRead.manifest)
+    const anchorToKeep = anchorRead.anchor && anchorRead.anchor.manifestHash === manifestHash ? anchorRead.anchor : null
+    const signerKeyId = anchorToKeep?.keyId ?? manifestRead.manifest.signature?.keyId ?? anchorRead.anchor?.keyId ?? previous.keyId
+    const signerFingerprint = anchorToKeep?.publicKeyFingerprint ?? manifestRead.manifest.signature?.publicKeyFingerprint ?? anchorRead.anchor?.publicKeyFingerprint ?? previous.publicKeyFingerprint
+    const anchorKeys = mergeKeyRecords(anchorRead.anchor?.keys, nextKey.keys)
+    const anchor: TaskArchiveManifestAnchor = {
+      version: 1,
+      algorithm: 'Ed25519',
+      keyId: signerKeyId,
+      publicKeyFingerprint: signerFingerprint,
+      manifestFile: TASK_ARCHIVE_MANIFEST_FILE,
+      manifestHash,
+      updatedAt: rotatedAt,
+      keys: anchorKeys,
+    }
+    await writeTextAtomic(paths.anchorFile, `${JSON.stringify(anchor, null, 2)}\n`)
+    anchorUpdated = true
+  }
+  return {
+    rotatedAt,
+    previousKeyId: existing.keyId,
+    activeKeyId: fresh.keyId,
+    keys: mergeKeyRecords(nextKey.keys),
+    anchorUpdated,
   }
 }
 
@@ -571,6 +835,7 @@ export async function writeTaskArchiveManifest(
     },
   }
   await writeTextAtomic(join(archiveDir, TASK_ARCHIVE_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`)
+  const previousAnchor = await readTaskArchiveAnchor(paths.anchorFile)
   const anchor: TaskArchiveManifestAnchor = {
     version: 1,
     algorithm: 'Ed25519',
@@ -579,6 +844,14 @@ export async function writeTaskArchiveManifest(
     manifestFile: TASK_ARCHIVE_MANIFEST_FILE,
     manifestHash,
     updatedAt: nowIso,
+    keys: mergeKeyRecords(previousAnchor.anchor?.keys, key.keys, [{
+      algorithm: 'Ed25519',
+      keyId: key.keyId,
+      publicKeyFingerprint: key.publicKeyFingerprint,
+      publicKeyPem: key.publicKeyPem,
+      validFrom: key.createdAt,
+      validUntil: null,
+    }]),
   }
   await writeTextAtomic(paths.anchorFile, `${JSON.stringify(anchor, null, 2)}\n`)
   void archiveDirLabel
@@ -598,6 +871,11 @@ export async function verifyTaskArchive(archiveDir: string, options: TaskArchive
   manifestHash: string | null
   signed: boolean
   keyId: string | null
+  keyStatus: 'active' | 'retired' | 'unknown' | null
+  keyNotice: string | null
+  keyValidity: { validFrom: string; validUntil: string | null; retiredAt: string | null } | null
+  warnings: string[]
+  trustedKeyIds: string[]
   issues: TaskArchiveIntegrityIssue[]
 }> {
   const files = await listTaskArchiveFiles(archiveDir)
@@ -618,6 +896,11 @@ export async function verifyTaskArchive(archiveDir: string, options: TaskArchive
   let manifestHash: string | null = null
   let signed = false
   let keyId: string | null = null
+  let keyStatus: 'active' | 'retired' | 'unknown' | null = null
+  let keyNotice: string | null = null
+  let keyValidity: { validFrom: string; validUntil: string | null; retiredAt: string | null } | null = null
+  const warnings: string[] = []
+  let trustedKeyIds: string[] = []
   if (read.manifest) {
     const manifest = read.manifest
     manifestHash = taskArchiveManifestHash(manifest)
@@ -647,30 +930,84 @@ export async function verifyTaskArchive(archiveDir: string, options: TaskArchive
       } else if (!embeddedIdentityValid) {
         addIssue('manifest_signature_invalid', 'TASK_ARCHIVE_MANIFEST_SIGNATURE_INVALID', 'key_identity_mismatch', 'Archive manifest signature key identity does not match its public key.')
       }
-      if (options.expectedPublicKeyPem) {
-        try {
-          const expected = taskArchivePublicKeyIdentity(options.expectedPublicKeyPem)
-          const actual = taskArchivePublicKeyIdentity(signature.publicKeyPem)
-          if (expected.keyId !== actual.keyId || expected.publicKeyFingerprint !== actual.publicKeyFingerprint) {
-            addIssue('manifest_key_mismatch', 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH', 'expected_public_key_mismatch', 'Archive manifest was signed by a different public key than expected.')
+      const expectedPems = [...(options.expectedPublicKeyPem ? [options.expectedPublicKeyPem] : []), ...(options.expectedPublicKeyPems ?? [])]
+      const expectedIds = [...(options.expectedKeyId ? [options.expectedKeyId] : []), ...(options.expectedKeyIds ?? [])]
+      if (expectedPems.length > 0) {
+        let expectedValid = false
+        let matchedExpected = false
+        for (const pem of expectedPems) {
+          try {
+            const expected = taskArchivePublicKeyIdentity(pem)
+            expectedValid = true
+            const actual = taskArchivePublicKeyIdentity(signature.publicKeyPem)
+            if (expected.keyId === actual.keyId && expected.publicKeyFingerprint === actual.publicKeyFingerprint) matchedExpected = true
+          } catch {
+            /* invalid expected key is reported below when no expected key matches */
           }
-        } catch {
-          addIssue('manifest_key_mismatch', 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH', 'expected_public_key_invalid', 'Expected archive public key is not a valid Ed25519 public key.')
+        }
+        if (!matchedExpected) {
+          addIssue('manifest_key_mismatch', 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH', expectedValid ? 'expected_public_key_mismatch' : 'expected_public_key_invalid', expectedValid ? 'Archive manifest was signed by a different public key than expected.' : 'Expected archive public key is not a valid Ed25519 public key.')
         }
       }
-      if (options.expectedKeyId && options.expectedKeyId !== signature.keyId) {
+      if (expectedIds.length > 0 && !expectedIds.includes(signature.keyId)) {
         addIssue('manifest_key_mismatch', 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH', 'expected_key_id_mismatch', 'Archive manifest key id does not match the expected key id.')
       }
       const paths = taskArchiveTrustPaths(archiveDir, options)
       const trustedKey = await readTaskArchiveSigningKeyFile(paths.keyFile)
+      const anchorRead = await readTaskArchiveAnchor(paths.anchorFile)
+      const matchedFileKey = trustedKey.keys.find((entry) => entry.keyId === signature.keyId && entry.publicKeyFingerprint === signature.publicKeyFingerprint) ?? null
       if (trustedKey.present && trustedKey.invalid) {
         addIssue('manifest_key_mismatch', 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH', 'trusted_key_invalid', 'Trusted archive signing key file is invalid.')
-      } else if (trustedKey.key) {
-        if (trustedKey.key.keyId !== signature.keyId || trustedKey.key.publicKeyFingerprint !== signature.publicKeyFingerprint) {
-          addIssue('manifest_key_mismatch', 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH', 'trusted_key_mismatch', 'Archive manifest was not signed by the trusted archive key.')
-        }
+      } else if (trustedKey.key && !matchedFileKey) {
+        addIssue('manifest_key_mismatch', 'TASK_ARCHIVE_MANIFEST_KEY_MISMATCH', 'trusted_key_mismatch', 'Archive manifest was not signed by a trusted archive key from the key ring.')
       }
-      const anchorRead = await readTaskArchiveAnchor(paths.anchorFile)
+      const anchorExplicitKeys = anchorRead.anchor?.keys ?? []
+      const anchorExplicitMatched = anchorExplicitKeys.find((entry) => entry.keyId === signature.keyId && entry.publicKeyFingerprint === signature.publicKeyFingerprint) ?? null
+      const anchorTopRecord: TaskArchiveKeyRecord[] = anchorRead.anchor ? [{
+        algorithm: 'Ed25519',
+        keyId: anchorRead.anchor.keyId,
+        publicKeyFingerprint: anchorRead.anchor.publicKeyFingerprint,
+        publicKeyPem: signature.publicKeyPem,
+        validFrom: anchorExplicitMatched?.validFrom ?? matchedFileKey?.validFrom ?? signature.signedAt ?? anchorRead.anchor.updatedAt,
+        validUntil: anchorExplicitMatched?.validUntil ?? matchedFileKey?.validUntil ?? null,
+        ...(anchorExplicitMatched?.retiredAt ?? matchedFileKey?.retiredAt ? { retiredAt: anchorExplicitMatched?.retiredAt ?? matchedFileKey?.retiredAt } : {}),
+      }] : []
+      const anchorKeyRecords = mergeKeyRecords(anchorRead.anchor?.keys, anchorTopRecord)
+      const allTrustedRecords = mergeKeyRecords(trustedKey.keys, anchorKeyRecords)
+      trustedKeyIds = allTrustedRecords.map((entry) => entry.keyId)
+      const matchedTopic = allTrustedRecords.find((entry) => entry.keyId === signature.keyId && entry.publicKeyFingerprint === signature.publicKeyFingerprint)
+      const matchedAnchorKey = anchorKeyRecords.find((entry) => entry.keyId === signature.keyId && entry.publicKeyFingerprint === signature.publicKeyFingerprint) ?? null
+      const activeKeyId = trustedKey.key?.keyId ?? null
+      if (matchedTopic) {
+        const candidates = [anchorExplicitMatched, matchedFileKey, matchedTopic].filter((entry): entry is TaskArchiveKeyRecord => !!entry)
+        const withUntil = candidates.find((entry) => entry.validUntil !== null) ?? matchedTopic
+        const record: TaskArchiveKeyRecord = {
+          ...matchedTopic,
+          validFrom: candidates.reduce((min, entry) => entry.validFrom && entry.validFrom < min ? entry.validFrom : min, matchedTopic.validFrom),
+          validUntil: withUntil.validUntil,
+          ...(candidates.find((entry) => entry.retiredAt)?.retiredAt ? { retiredAt: candidates.find((entry) => entry.retiredAt)!.retiredAt } : {}),
+        }
+        keyValidity = { validFrom: record.validFrom, validUntil: record.validUntil, retiredAt: record.retiredAt ?? null }
+        const signedAtMs = Date.parse(signature.signedAt)
+        const fromMs = Date.parse(record.validFrom)
+        const untilMs = record.validUntil ? Date.parse(record.validUntil) : null
+        const retired = record.validUntil !== null || (activeKeyId !== null && record.keyId !== activeKeyId)
+        void fromMs
+        if (Number.isFinite(signedAtMs) && options.allowExpiredKey !== true && untilMs !== null && Number.isFinite(untilMs) && signedAtMs > untilMs) {
+          addIssue('manifest_key_expired', 'TASK_ARCHIVE_MANIFEST_KEY_EXPIRED', 'signed_after_key_validity', `Archive manifest was signed at ${signature.signedAt}, after retired key ${record.keyId} stopped being valid at ${record.validUntil}.`)
+        }
+        if (retired && issues.every((issue) => issue.code !== 'TASK_ARCHIVE_MANIFEST_KEY_EXPIRED')) {
+          keyStatus = 'retired'
+          keyNotice = `TASK_ARCHIVE_MANIFEST_OLD_KEY: manifest is signed with retired archive key ${record.keyId} (valid ${record.validFrom} to ${record.validUntil ?? 'retired'}); active key is ${activeKeyId ?? 'unknown'}. Re-sign with the active key.`
+          warnings.push(keyNotice)
+        } else if (!retired) {
+          keyStatus = 'active'
+        }
+      } else if (matchedFileKey || matchedAnchorKey) {
+        keyStatus = 'retired'
+      } else if (!trustedKey.key && !anchorRead.anchor) {
+        keyStatus = 'unknown'
+      }
       if (anchorRead.invalid) {
         addIssue('manifest_anchor_invalid', 'TASK_ARCHIVE_MANIFEST_ANCHOR_INVALID', 'invalid_anchor', 'Archive manifest anchor file is invalid.')
       } else if (anchorRead.anchor) {
@@ -684,7 +1021,7 @@ export async function verifyTaskArchive(archiveDir: string, options: TaskArchive
         }
       } else if (trustedKey.key) {
         addIssue('manifest_replaced', 'TASK_ARCHIVE_MANIFEST_REPLACED', 'anchor_missing', 'Archive manifest anchor is missing while the trusted key exists.')
-      } else if (!options.expectedPublicKeyPem && !options.expectedKeyId && options.allowEmbeddedKey !== true) {
+      } else if (expectedPems.length === 0 && expectedIds.length === 0 && options.allowEmbeddedKey !== true) {
         addIssue('manifest_key_missing', 'TASK_ARCHIVE_MANIFEST_KEY_MISSING', 'missing_key_and_anchor', 'Trusted archive signing key and manifest anchor are missing; pass the expected key or allow the embedded key.')
       }
     }
@@ -767,7 +1104,7 @@ export async function verifyTaskArchive(archiveDir: string, options: TaskArchive
       }
     }
   }
-  return { ok: issues.length === 0, manifestPresent: read.present, manifest: read.manifest, manifestHash, signed, keyId, issues }
+  return { ok: issues.length === 0, manifestPresent: read.present, manifest: read.manifest, manifestHash, signed, keyId, keyStatus, keyNotice, keyValidity, warnings, trustedKeyIds, issues }
 }
 
 async function writeGzipSegment(path: string, content: string): Promise<void> {
@@ -957,6 +1294,11 @@ export interface TaskArchiveReadResult {
     manifestHash: string | null
     signed: boolean
     keyId: string | null
+    keyStatus: 'active' | 'retired' | 'unknown' | null
+    keyNotice: string | null
+    keyValidity: { validFrom: string; validUntil: string | null; retiredAt: string | null } | null
+    warnings: string[]
+    trustedKeyIds: string[]
     errorCodes: string[]
     issues: TaskArchiveIntegrityIssue[]
   }
@@ -1051,6 +1393,11 @@ export async function readTaskArchiveEntries(
       manifestHash: integrity.manifestHash,
       signed: integrity.signed,
       keyId: integrity.keyId,
+      keyStatus: integrity.keyStatus,
+      keyNotice: integrity.keyNotice,
+      keyValidity: integrity.keyValidity,
+      warnings: integrity.warnings,
+      trustedKeyIds: integrity.trustedKeyIds,
       errorCodes: [...new Set(integrity.issues.map((issue) => issue.code))],
       issues: integrity.issues,
     },

@@ -156,7 +156,7 @@ import {
   type ToolSchemaInfo,
 } from './agent-env-mcp-server/src/lib/tool-learning.js'
 import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
-import { listTaskArchiveFiles, readTaskArchiveEntries, TaskArchiveIntegrityError } from './agent-env-mcp-server/src/lib/task-archive.js'
+import { listTaskArchiveFiles, readTaskArchiveEntries, rotateTaskArchiveSigningKey, TaskArchiveIntegrityError } from './agent-env-mcp-server/src/lib/task-archive.js'
 import { compareRetentionAuditNewer, encodeRetentionAuditCursor, parseRetentionAuditCursor, retentionAuditFilterContext } from './agent-env-mcp-server/src/lib/retention-audit-cursor.js'
 import {
   pruneObservabilityTasks,
@@ -1325,6 +1325,8 @@ export async function createMcpAioApp(
   let slaWatchTimer: ReturnType<typeof setInterval> | null = null
   let retentionPruneTimer: ReturnType<typeof setInterval> | null = null
   let retentionPruneNextRunAt: string | null = null
+  let retentionScheduleStartedAt: number | null = null
+  let retentionScheduleRuntime: RetentionScheduleConfig | null = null
   const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
@@ -8434,6 +8436,72 @@ export async function createMcpAioApp(
   }
 
   const RETENTION_PRUNE_SCHEDULE_FILE = 'retention-prune-schedule.json'
+  const RETENTION_PRUNE_SCHEDULE_CONFIG_FILE = 'retention-prune-schedule-config.json'
+  const RETENTION_SCHEDULE_MIN_INTERVAL_MS = 100
+  const RETENTION_SCHEDULE_MAX_INTERVAL_MS = 7 * 24 * 60 * 60_000
+  const RETENTION_SCHEDULE_MIN_ORPHAN_MS = 60_000
+  const RETENTION_SCHEDULE_MAX_ORPHAN_MS = 365 * 24 * 60 * 60_000
+
+  interface RetentionScheduleConfig {
+    enabled: boolean
+    intervalMs: number
+    orphanMaxAgeMs: number
+    dryRun: boolean
+    updatedAt: string | null
+    updatedBy: string | null
+  }
+
+  function defaultRetentionScheduleConfig(): RetentionScheduleConfig {
+    return {
+      enabled: stores.config.retentionPruneScheduleEnabled,
+      intervalMs: Math.min(RETENTION_SCHEDULE_MAX_INTERVAL_MS, Math.max(RETENTION_SCHEDULE_MIN_INTERVAL_MS, stores.config.retentionPruneIntervalMs)),
+      orphanMaxAgeMs: Math.min(RETENTION_SCHEDULE_MAX_ORPHAN_MS, Math.max(0, stores.config.retentionPruneOrphanMaxAgeMs)),
+      dryRun: stores.config.retentionPruneDryRun,
+      updatedAt: null,
+      updatedBy: null,
+    }
+  }
+
+  function getRetentionScheduleConfig(): RetentionScheduleConfig {
+    if (retentionScheduleRuntime) return retentionScheduleRuntime
+    const defaults = defaultRetentionScheduleConfig()
+    try {
+      const raw = readFileSync(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), 'utf8')
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      const enabled = typeof parsed.enabled === 'boolean' ? parsed.enabled : defaults.enabled
+      const intervalMs = typeof parsed.intervalMs === 'number' && Number.isFinite(parsed.intervalMs) &&
+        parsed.intervalMs >= RETENTION_SCHEDULE_MIN_INTERVAL_MS && parsed.intervalMs <= RETENTION_SCHEDULE_MAX_INTERVAL_MS
+        ? Math.trunc(parsed.intervalMs) : defaults.intervalMs
+      const orphanMaxAgeMs = typeof parsed.orphanMaxAgeMs === 'number' && Number.isFinite(parsed.orphanMaxAgeMs) &&
+        parsed.orphanMaxAgeMs >= RETENTION_SCHEDULE_MIN_ORPHAN_MS && parsed.orphanMaxAgeMs <= RETENTION_SCHEDULE_MAX_ORPHAN_MS
+        ? Math.trunc(parsed.orphanMaxAgeMs) : defaults.orphanMaxAgeMs
+      const dryRun = typeof parsed.dryRun === 'boolean' ? parsed.dryRun : defaults.dryRun
+      retentionScheduleRuntime = {
+        enabled,
+        intervalMs,
+        orphanMaxAgeMs,
+        dryRun,
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+        updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : null,
+      }
+    } catch {
+      retentionScheduleRuntime = defaults
+    }
+    return retentionScheduleRuntime
+  }
+
+  function retentionScheduleConfigView(config: RetentionScheduleConfig): Record<string, unknown> {
+    return {
+      enabled: config.enabled,
+      intervalMs: config.intervalMs,
+      intervalMinutes: Math.round((config.intervalMs / 60_000) * 100) / 100,
+      orphanMaxAgeMs: config.orphanMaxAgeMs,
+      orphanMaxAgeHours: Math.round((config.orphanMaxAgeMs / 3_600_000) * 100) / 100,
+      dryRun: config.dryRun,
+      updatedAt: config.updatedAt,
+      updatedBy: config.updatedBy,
+    }
+  }
 
   async function readRetentionPruneScheduleState(): Promise<Record<string, unknown>> {
     try {
@@ -8446,27 +8514,82 @@ export async function createMcpAioApp(
     }
   }
 
-  async function retentionPruneScheduleStatus(): Promise<Record<string, unknown>> {
+  function buildRetentionScheduleAlarm(
+    persisted: Record<string, unknown>,
+    config: RetentionScheduleConfig,
+    nowMs: number,
+  ): Record<string, unknown> {
+    const lastRunAt = typeof persisted.lastRunAt === 'string' ? persisted.lastRunAt : null
+    const lastStatus = typeof persisted.lastStatus === 'string' ? persisted.lastStatus : 'never'
+    const lastEventId = typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null
+    const reasons: string[] = []
+    const codes: string[] = []
+    let missedIntervals = 0
+    const referenceRaw = lastRunAt ?? (typeof persisted.startedAt === 'string' ? persisted.startedAt : null) ??
+      (retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : null)
+    const referenceMs = referenceRaw ? Date.parse(referenceRaw) : Number.NaN
+    const thresholdMs = config.intervalMs * 2
+    if (config.enabled) {
+      if (lastStatus === 'error') {
+        reasons.push('last_run_error')
+        codes.push('RETENTION_SCHEDULE_ALARM_ERROR')
+      }
+      if (Number.isFinite(referenceMs) && nowMs - referenceMs > thresholdMs) {
+        reasons.push('missed_two_intervals')
+        codes.push('RETENTION_SCHEDULE_ALARM_STALE')
+        missedIntervals = Math.floor((nowMs - referenceMs) / Math.max(1, config.intervalMs))
+      }
+    }
+    return {
+      active: reasons.length > 0,
+      severity: reasons.includes('last_run_error') ? 'critical' : reasons.length > 0 ? 'warn' : 'ok',
+      reasons,
+      codes,
+      missedIntervals,
+      thresholdMs,
+      lastRunAt,
+      lastStatus,
+      lastError: typeof persisted.lastError === 'string' ? persisted.lastError : null,
+      lastAuditEventId: lastEventId,
+      auditLink: lastEventId ? `/api/observability/retention/audit?eventId=${encodeURIComponent(lastEventId)}` : null,
+      auditEventId: lastEventId,
+      auditEventLink: lastEventId ? `/api/observability/retention/audit?eventId=${encodeURIComponent(lastEventId)}` : null,
+    }
+  }
+
+  async function retentionPruneScheduleStatus(nowMs: number = Date.now()): Promise<Record<string, unknown>> {
+    const config = getRetentionScheduleConfig()
     const persisted = await readRetentionPruneScheduleState()
+    const alarm = buildRetentionScheduleAlarm(persisted, config, nowMs)
+    const lastEventId = typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null
     return {
       file: RETENTION_PRUNE_SCHEDULE_FILE,
-      enabled: stores.config.retentionPruneScheduleEnabled,
-      intervalMs: stores.config.retentionPruneIntervalMs,
-      dryRun: stores.config.retentionPruneDryRun,
-      orphanMaxAgeMs: stores.config.retentionPruneOrphanMaxAgeMs,
-      orphanMaxAgeHours: Math.round((stores.config.retentionPruneOrphanMaxAgeMs / 3_600_000) * 100) / 100,
+      configFile: RETENTION_PRUNE_SCHEDULE_CONFIG_FILE,
+      enabled: config.enabled,
+      intervalMs: config.intervalMs,
+      intervalMinutes: Math.round((config.intervalMs / 60_000) * 100) / 100,
+      dryRun: config.dryRun,
+      orphanMaxAgeMs: config.orphanMaxAgeMs,
+      orphanMaxAgeHours: Math.round((config.orphanMaxAgeMs / 3_600_000) * 100) / 100,
       active: retentionPruneTimer !== null,
       nextRunAt: retentionPruneNextRunAt,
+      startedAt: retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : null,
+      configUpdatedAt: config.updatedAt,
+      configUpdatedBy: config.updatedBy,
+      config: retentionScheduleConfigView(config),
       runs: typeof persisted.runs === 'number' && Number.isFinite(persisted.runs) ? persisted.runs : 0,
       lastRunAt: typeof persisted.lastRunAt === 'string' ? persisted.lastRunAt : null,
       lastFinishedAt: typeof persisted.lastFinishedAt === 'string' ? persisted.lastFinishedAt : null,
       lastStatus: typeof persisted.lastStatus === 'string' ? persisted.lastStatus : 'never',
       lastTrigger: typeof persisted.lastTrigger === 'string' ? persisted.lastTrigger : null,
-      lastEventId: typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null,
+      lastManual: persisted.lastManual === true,
+      lastEventId,
+      lastAuditLink: lastEventId ? `/api/observability/retention/audit?eventId=${encodeURIComponent(lastEventId)}` : null,
       lastError: typeof persisted.lastError === 'string' ? persisted.lastError : null,
       lastSummary: persisted.lastSummary && typeof persisted.lastSummary === 'object' && !Array.isArray(persisted.lastSummary)
         ? persisted.lastSummary
         : null,
+      alarm,
     }
   }
 
@@ -8692,11 +8815,19 @@ export async function createMcpAioApp(
       .map((entry) => `${entry.label}:${entry.metric.percent}%`)
     if (healthStates.exports.orphans.old > 0) warnings.push(`exports:orphans:${exports.orphanFiles}`)
     if (chainState.error) warnings.push(`chain:error:${chainState.error}`)
-    const healthStatus = chainState.error
+    const scheduleStatus = await retentionPruneScheduleStatus(nowMs)
+    const scheduleAlarm = scheduleStatus.alarm as { active?: boolean; severity?: string; reasons?: string[] } | undefined
+    if (scheduleAlarm?.active) warnings.push(`schedule:alarm:${(scheduleAlarm.reasons ?? []).join('+') || 'unknown'}`)
+    const baseHealthStatus = chainState.error
       ? 'critical'
       : healthStates.exports.orphans.old > 0 && worstRetentionHealth(metricList.map((entry) => entry.metric.status)) === 'ok'
         ? 'warn'
         : worstRetentionHealth(metricList.map((entry) => entry.metric.status))
+    const healthStatus = scheduleAlarm?.severity === 'critical'
+      ? 'critical'
+      : scheduleAlarm?.severity === 'warn' && baseHealthStatus === 'ok'
+        ? 'warn'
+        : baseHealthStatus
     const health = {
       status: healthStatus,
       warnings,
@@ -8712,7 +8843,8 @@ export async function createMcpAioApp(
       slaDeliveries,
       skillSyncState,
       tasks,
-      schedule: await retentionPruneScheduleStatus(),
+      schedule: scheduleStatus,
+      alarm: scheduleAlarm,
     }
   }
 
@@ -10495,6 +10627,224 @@ export async function createMcpAioApp(
     }
   }
 
+  // R540: editable retention prune schedule configuration + audit of each change.
+  async function handleRetentionScheduleUpdate(req: Request, res: Response): Promise<void> {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
+        return
+      }
+      const hasAny = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours'].some((key) => body[key] !== undefined)
+      if (!hasAny) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
+        return
+      }
+      const before = getRetentionScheduleConfig()
+      const next: RetentionScheduleConfig = { ...before }
+      if (body.enabled !== undefined) {
+        if (typeof body.enabled !== 'boolean') {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ENABLED', error: 'INVALID_RETENTION_SCHEDULE_ENABLED' })
+          return
+        }
+        next.enabled = body.enabled
+      }
+      if (body.dryRun !== undefined) {
+        if (typeof body.dryRun !== 'boolean') {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_DRY_RUN', error: 'INVALID_RETENTION_SCHEDULE_DRY_RUN' })
+          return
+        }
+        next.dryRun = body.dryRun
+      }
+      if (body.intervalMs !== undefined || body.intervalMinutes !== undefined) {
+        let intervalMs: number | null = null
+        if (body.intervalMs !== undefined) {
+          if (typeof body.intervalMs !== 'number' || !Number.isFinite(body.intervalMs) || !Number.isInteger(body.intervalMs)) {
+            sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_INTERVAL', error: 'INVALID_RETENTION_SCHEDULE_INTERVAL' })
+            return
+          }
+          intervalMs = body.intervalMs
+        } else if (typeof body.intervalMinutes === 'number' && Number.isFinite(body.intervalMinutes)) {
+          intervalMs = Math.round(body.intervalMinutes * 60_000)
+        }
+        if (intervalMs === null || intervalMs < RETENTION_SCHEDULE_MIN_INTERVAL_MS || intervalMs > RETENTION_SCHEDULE_MAX_INTERVAL_MS) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_INTERVAL', error: 'INVALID_RETENTION_SCHEDULE_INTERVAL' })
+          return
+        }
+        next.intervalMs = intervalMs
+      }
+      if (body.orphanMaxAgeMs !== undefined || body.orphanMaxAgeHours !== undefined) {
+        let orphanMs: number | null = null
+        if (body.orphanMaxAgeMs !== undefined) {
+          if (typeof body.orphanMaxAgeMs !== 'number' || !Number.isFinite(body.orphanMaxAgeMs) || !Number.isInteger(body.orphanMaxAgeMs)) {
+            sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE', error: 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE' })
+            return
+          }
+          orphanMs = body.orphanMaxAgeMs
+        } else if (typeof body.orphanMaxAgeHours === 'number' && Number.isFinite(body.orphanMaxAgeHours)) {
+          orphanMs = Math.round(body.orphanMaxAgeHours * 3_600_000)
+        }
+        if (orphanMs === null || orphanMs < RETENTION_SCHEDULE_MIN_ORPHAN_MS || orphanMs > RETENTION_SCHEDULE_MAX_ORPHAN_MS) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE', error: 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE' })
+          return
+        }
+        next.orphanMaxAgeMs = orphanMs
+      }
+      const changed: string[] = []
+      for (const key of ['enabled', 'dryRun', 'intervalMs', 'orphanMaxAgeMs'] as const) {
+        if (before[key] !== next[key]) changed.push(key)
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      let eventId: string | null = null
+      if (changed.length > 0) {
+        next.updatedAt = at
+        next.updatedBy = actor
+        retentionScheduleRuntime = next
+        try {
+          await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+        } catch (error) {
+          retentionScheduleRuntime = before
+          throw error
+        }
+        if (changed.includes('enabled') || changed.includes('intervalMs')) startRetentionPruneSchedule()
+        try {
+          const event = await stores.events.record({
+            name: 'observability.retention.schedule.updated',
+            ownerId: null,
+            ts: at,
+            data: {
+              actor,
+              actorTokenId,
+              trigger: 'operator',
+              changed: changed.join(','),
+              before: JSON.stringify({ enabled: before.enabled, dryRun: before.dryRun, intervalMs: before.intervalMs, orphanMaxAgeMs: before.orphanMaxAgeMs }),
+              after: JSON.stringify({ enabled: next.enabled, dryRun: next.dryRun, intervalMs: next.intervalMs, orphanMaxAgeMs: next.orphanMaxAgeMs }),
+              enabled: next.enabled,
+              dryRun: next.dryRun,
+              intervalMs: next.intervalMs,
+              orphanMaxAgeMs: next.orphanMaxAgeMs,
+            },
+          })
+          eventId = typeof event.id === 'string' ? event.id : null
+        } catch { /* schedule change succeeds even if audit storage fails */ }
+      } else {
+        retentionScheduleRuntime = next
+      }
+      const schedule = await retentionPruneScheduleStatus()
+      const history = await readRetentionScheduleHistory()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        updated: changed.length > 0,
+        changed,
+        at,
+        actor,
+        eventId,
+        event: 'observability.retention.schedule.updated',
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()),
+        schedule,
+        history,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  }
+
+  app.get('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const schedule = await retentionPruneScheduleStatus()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()),
+        schedule,
+        alarm: schedule.alarm,
+        history: await readRetentionScheduleHistory(),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.put('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+  app.patch('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+  app.post('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+  app.put('/api/observability/retention/schedule/config', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+  app.patch('/api/observability/retention/schedule/config', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+
+  // R540: manual schedule run with confirmation; uses the schedule's dry-run/orphan settings.
+  app.post('/api/observability/retention/schedule/run', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (body.confirm !== true) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_RUN_CONFIRM_REQUIRED', error: 'RETENTION_SCHEDULE_RUN_CONFIRM_REQUIRED' })
+        return
+      }
+      if (body.dryRun !== undefined && typeof body.dryRun !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_PRUNE_DRY_RUN', error: 'INVALID_RETENTION_PRUNE_DRY_RUN' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const result = await executeRetentionPruneRun({
+        actor,
+        actorTokenId,
+        trigger: 'operator',
+        manual: true,
+        ...(body.dryRun !== undefined ? { dryRunOverride: body.dryRun as boolean } : {}),
+      })
+      sendRedactedJson(res, 200, {
+        ...result,
+        schedule: await retentionPruneScheduleStatus(),
+        history: await readRetentionScheduleHistory(),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R540: rotate the archive signing key; old keys stay in the key ring and anchor history.
+  app.post('/api/observability/retention/tasks-archive/rotate-key', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const rotated = await rotateTaskArchiveSigningKey(archiveDir)
+      const at = new Date().toISOString()
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.archive.key.rotated',
+          ownerId: null,
+          ts: at,
+          data: {
+            actor,
+            actorTokenId,
+            trigger: 'operator',
+            previousKeyId: rotated.previousKeyId ?? 'none',
+            activeKeyId: rotated.activeKeyId,
+            keyCount: rotated.keys.length,
+            anchorUpdated: rotated.anchorUpdated ? 'true' : 'false',
+          },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* rotation succeeds even if audit storage fails */ }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        at,
+        actor,
+        eventId,
+        event: 'observability.retention.archive.key.rotated',
+        ...rotated,
+      })
+    } catch (error) {
+      const code = error instanceof Error && error.message.startsWith('TASK_ARCHIVE_SIGNING_KEY_INVALID') ? error.message.split(':')[0] : null
+      sendRedactedJson(res, code ? 409 : 500, { ok: false, ...(code ? { code, error: code } : { error: describeError(error) }) })
+    }
+  })
+
   // R539: operator-triggered retention prune; dryRun is the default. Automatic
   // schedule runs the same function with trigger='schedule' and an audit entry.
   app.post('/api/observability/retention/prune', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
@@ -10663,6 +11013,24 @@ export async function createMcpAioApp(
       const rawAfter = typeof req.query.after === 'string' ? req.query.after.trim() : ''
       const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : ''
       const rawEventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : ''
+      const rawTrigger = typeof req.query.trigger === 'string' ? req.query.trigger.trim().toLowerCase() : ''
+      const rawSummaryRaw = typeof req.query.summary === 'string' ? req.query.summary.trim().toLowerCase()
+        : typeof req.query.groupBy === 'string' ? req.query.groupBy.trim().toLowerCase()
+          : typeof req.query.aggregate === 'string' ? req.query.aggregate.trim().toLowerCase() : ''
+      if (rawTrigger && rawTrigger !== 'operator' && rawTrigger !== 'schedule' && rawTrigger !== 'all') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_TRIGGER', error: 'INVALID_RETENTION_AUDIT_TRIGGER' })
+        return
+      }
+      if (rawSummaryRaw && rawSummaryRaw !== 'actor' && rawSummaryRaw !== 'none') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SUMMARY', error: 'INVALID_RETENTION_AUDIT_SUMMARY' })
+        return
+      }
+      const triggerFilter: 'operator' | 'schedule' | null = rawTrigger === 'operator' || rawTrigger === 'schedule' ? rawTrigger : null
+      const summaryByActor = rawSummaryRaw === 'actor'
+      if (summaryByActor && rawFormat && rawFormat !== 'csv') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
+        return
+      }
       if (rawFormat && rawFormat !== 'csv' && rawFormat !== 'json' && rawFormat !== 'ndjson') {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
         return
@@ -10742,6 +11110,7 @@ export async function createMcpAioApp(
         actor: rawActor || null,
         dryRun: dryRunFilter,
         eventId: eventIdFilter,
+        trigger: triggerFilter,
         countFilters: countRanges,
       })
       let cursorDirection: 'before' | 'after' | null = null
@@ -10780,9 +11149,11 @@ export async function createMcpAioApp(
           const actor = typeof data.actor === 'string' ? data.actor : 'operator'
           const eventDryRun = data.dryRun === true
           const tsMs = Date.parse(event.ts)
+          const eventTrigger = typeof data.trigger === 'string' ? data.trigger : 'operator'
           if (rawActor && actor !== rawActor) continue
           if (dryRunFilter !== null && eventDryRun !== dryRunFilter) continue
           if (eventIdFilter && event.id !== eventIdFilter) continue
+          if (triggerFilter && eventTrigger !== triggerFilter) continue
           if (toParsed.ms !== null && (!Number.isFinite(tsMs) || tsMs > toParsed.ms)) continue
           const counts: Record<string, number> = {
             droppedEntries: Number(data.droppedEntries ?? 0),
@@ -10843,12 +11214,70 @@ export async function createMcpAioApp(
         minCount: totalCountRange.min,
         maxCount: totalCountRange.max,
         countFilters: namedCountRanges,
+        trigger: triggerFilter,
+        summary: summaryByActor ? 'actor' : null,
       }
       const generatedAt = new Date().toISOString()
       const stamp = generatedAt.slice(0, 10)
       const csvCell = (value: unknown): string => {
         const text = value === null || value === undefined ? '' : String(value)
         return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+      }
+      if (summaryByActor) {
+        const byActor = new Map<string, {
+          actor: string
+          runs: number
+          changed: number
+          errors: number
+          dryRuns: number
+          applyRuns: number
+          changedStates: number
+          errorStates: number
+          counts: Record<string, number>
+          lastRunAt: string
+          lastEventId: string
+        }>()
+        const countKeys = ['droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles']
+        for (const event of collected) {
+          const actorName = String(event.actor ?? 'operator')
+          let row = byActor.get(actorName)
+          if (!row) {
+            row = {
+              actor: actorName, runs: 0, changed: 0, errors: 0, dryRuns: 0, applyRuns: 0, changedStates: 0, errorStates: 0,
+              counts: Object.fromEntries(countKeys.map((key) => [key, 0])), lastRunAt: '', lastEventId: '',
+            }
+            byActor.set(actorName, row)
+          }
+          const changedStates = Array.isArray(event.changedStates) ? event.changedStates as string[] : []
+          const errorStates = Array.isArray(event.errorStates) ? event.errorStates as string[] : []
+          const counts = (event.counts ?? {}) as Record<string, number>
+          row.runs += 1
+          if (changedStates.length > 0 || countKeys.some((key) => (counts[key] ?? 0) > 0)) row.changed += 1
+          if (errorStates.length > 0) row.errors += 1
+          if (event.dryRun === true) row.dryRuns += 1
+          else row.applyRuns += 1
+          row.changedStates += changedStates.length
+          row.errorStates += errorStates.length
+          for (const key of countKeys) row.counts[key] = (row.counts[key] ?? 0) + (counts[key] ?? 0)
+          const ts = String(event.ts ?? '')
+          if (!row.lastRunAt || ts > row.lastRunAt) {
+            row.lastRunAt = ts
+            row.lastEventId = String(event.id ?? '')
+          }
+        }
+        const actorRows = [...byActor.values()].sort((a, b) => b.runs - a.runs || a.actor.localeCompare(b.actor))
+        const header = 'actor,runs,changed,errors,dryRuns,applyRuns,changedStates,errorStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,lastRunAt,lastEventId'
+        const rows = actorRows.map((row) => [
+          row.actor, row.runs, row.changed, row.errors, row.dryRuns, row.applyRuns, row.changedStates, row.errorStates,
+          ...countKeys.map((key) => row.counts[key] ?? 0),
+          row.lastRunAt, row.lastEventId,
+        ].map(csvCell).join(','))
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', `attachment; filename="retention-audit-actors-${stamp}.csv"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(`${[header, ...rows].join('\r\n')}\r\n`)
+        return
       }
       if (rawFormat) {
         if (rawFormat === 'ndjson') {
@@ -23561,25 +23990,37 @@ export async function createMcpAioApp(
     sendRedactedJson(res, status, { error: message, code })
   })
 
-  // R539: scheduled retention prune. Dry-run by default; every run writes an
-  // audit event and its last result is exposed in the operator retention panel.
-  const runScheduledRetentionPrune = async (): Promise<void> => {
+  // R539/R540: scheduled retention prune. Dry-run by default; every run writes
+  // an audit event. R540 shares the run path with the manual "run now" action
+  // and persists editable schedule configuration with an audit entry per change.
+  const executeRetentionPruneRun = async (input: {
+    actor: string
+    actorTokenId: string | null
+    trigger: 'operator' | 'schedule'
+    manual?: boolean
+    dryRunOverride?: boolean
+  }): Promise<Record<string, unknown>> => {
+    const config = getRetentionScheduleConfig()
     const startedMs = Date.now()
     const startedAt = new Date(startedMs).toISOString()
-    const intervalMs = Math.max(100, stores.config.retentionPruneIntervalMs)
-    retentionPruneNextRunAt = new Date(startedMs + intervalMs).toISOString()
+    const intervalMs = Math.max(RETENTION_SCHEDULE_MIN_INTERVAL_MS, config.intervalMs)
+    if (input.trigger === 'schedule') {
+      retentionPruneNextRunAt = new Date(startedMs + intervalMs).toISOString()
+    }
     const previous = await readRetentionPruneScheduleState()
     const previousRuns = typeof previous.runs === 'number' && Number.isFinite(previous.runs) ? previous.runs : 0
-    const dryRun = stores.config.retentionPruneDryRun
-    const orphanMaxAgeMs = stores.config.retentionPruneOrphanMaxAgeMs
+    const dryRun = input.dryRunOverride !== undefined ? input.dryRunOverride : config.dryRun
+    const orphanMaxAgeMs = config.orphanMaxAgeMs
     let state: Record<string, unknown>
+    let eventId: string | null = null
+    let outcome: 'ok' | 'warning' | 'error' = 'ok'
     try {
       const payload = await performRetentionPrune({
         dryRun,
-        actor: 'scheduler',
-        actorTokenId: null,
+        actor: input.actor,
+        actorTokenId: input.actorTokenId,
         nowMs: startedMs,
-        trigger: 'schedule',
+        trigger: input.trigger,
         orphanMaxAgeMs,
       })
       const actions = (payload.actions ?? {}) as Record<string, Record<string, unknown>>
@@ -23587,18 +24028,21 @@ export async function createMcpAioApp(
       const changedStates = Object.entries(actions).filter(([, action]) => action.changed === true).map(([name]) => name)
       const audit = (payload.audit ?? {}) as { eventId?: string | null }
       const finishedAt = new Date().toISOString()
+      eventId = typeof audit.eventId === 'string' ? audit.eventId : null
+      outcome = errorStates.length > 0 ? 'warning' : 'ok'
       state = {
         version: 1,
-        enabled: stores.config.retentionPruneScheduleEnabled,
+        enabled: config.enabled,
         intervalMs,
         dryRun,
         orphanMaxAgeMs,
         runs: previousRuns + 1,
         lastRunAt: startedAt,
         lastFinishedAt: finishedAt,
-        lastStatus: errorStates.length > 0 ? 'warning' : 'ok',
-        lastTrigger: 'schedule',
-        lastEventId: typeof audit.eventId === 'string' ? audit.eventId : null,
+        lastStatus: outcome,
+        lastTrigger: input.trigger,
+        lastManual: input.manual === true,
+        lastEventId: eventId,
         lastError: errorStates.length > 0 ? `errors: ${errorStates.join(',')}` : null,
         lastSummary: {
           changedStates,
@@ -23611,20 +24055,21 @@ export async function createMcpAioApp(
           }])),
         },
         nextRunAt: retentionPruneNextRunAt,
+        startedAt: retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : startedAt,
       }
     } catch (error) {
       const message = describeError(error)
-      let eventId: string | null = null
+      outcome = 'error'
       try {
         const event = await stores.events.record({
           name: 'observability.retention.pruned',
           ownerId: null,
           ts: startedAt,
           data: {
-            actor: 'scheduler',
-            actorTokenId: null,
+            actor: input.actor,
+            actorTokenId: input.actorTokenId,
             dryRun,
-            trigger: 'schedule',
+            trigger: input.trigger,
             changedStates: 'none',
             errorStates: 'schedule',
             errorMessage: message,
@@ -23634,7 +24079,7 @@ export async function createMcpAioApp(
       } catch { /* audit failure must not stop the scheduler */ }
       state = {
         version: 1,
-        enabled: stores.config.retentionPruneScheduleEnabled,
+        enabled: config.enabled,
         intervalMs,
         dryRun,
         orphanMaxAgeMs,
@@ -23642,11 +24087,13 @@ export async function createMcpAioApp(
         lastRunAt: startedAt,
         lastFinishedAt: new Date().toISOString(),
         lastStatus: 'error',
-        lastTrigger: 'schedule',
+        lastTrigger: input.trigger,
+        lastManual: input.manual === true,
         lastEventId: eventId,
         lastError: message,
         lastSummary: null,
         nextRunAt: retentionPruneNextRunAt,
+        startedAt: retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : startedAt,
       }
     }
     try {
@@ -23654,11 +24101,63 @@ export async function createMcpAioApp(
     } catch (error) {
       logSafeError('[retention-schedule] failed to persist schedule state', error)
     }
+    return {
+      ok: outcome !== 'error',
+      at: startedAt,
+      actor: input.actor,
+      dryRun,
+      trigger: input.trigger,
+      manual: input.manual === true,
+      status: outcome,
+      eventId,
+      event: 'observability.retention.pruned',
+      changedStates: state.lastSummary ? ((state.lastSummary as Record<string, unknown>).changedStates ?? []) : [],
+      errorStates: state.lastSummary ? ((state.lastSummary as Record<string, unknown>).errorStates ?? []) : outcome === 'error' ? ['schedule'] : [],
+      state,
+    }
+  }
+
+  const runScheduledRetentionPrune = async (): Promise<void> => {
+    await executeRetentionPruneRun({ actor: 'scheduler', actorTokenId: null, trigger: 'schedule' })
+  }
+
+  async function readRetentionScheduleHistory(limit = 20): Promise<Array<Record<string, unknown>>> {
+    try {
+      const page = await stores.events.list({
+        access: { operator: true },
+        name: 'observability.retention.schedule.updated',
+        since: '1970-01-01T00:00:00.000Z',
+        limit,
+      })
+      return page.events.map((event) => {
+        const data = event.data
+        return {
+          eventId: event.id,
+          ts: event.ts,
+          actor: typeof data.actor === 'string' ? data.actor : 'operator',
+          actorTokenId: typeof data.actorTokenId === 'string' ? data.actorTokenId : null,
+          changed: typeof data.changed === 'string' && data.changed !== 'none' ? data.changed.split(',') : [],
+          trigger: typeof data.trigger === 'string' ? data.trigger : 'operator',
+          description: event.description,
+        }
+      })
+    } catch {
+      return []
+    }
   }
 
   const startRetentionPruneSchedule = (): void => {
-    if (!stores.config.retentionPruneScheduleEnabled) return
-    const intervalMs = Math.max(100, stores.config.retentionPruneIntervalMs)
+    if (retentionPruneTimer) {
+      clearInterval(retentionPruneTimer)
+      retentionPruneTimer = null
+    }
+    const config = getRetentionScheduleConfig()
+    if (!config.enabled) {
+      retentionPruneNextRunAt = null
+      return
+    }
+    const intervalMs = Math.max(RETENTION_SCHEDULE_MIN_INTERVAL_MS, config.intervalMs)
+    if (retentionScheduleStartedAt === null) retentionScheduleStartedAt = Date.now()
     retentionPruneNextRunAt = new Date(Date.now() + intervalMs).toISOString()
     retentionPruneTimer = setInterval(() => {
       void runScheduledRetentionPrune().catch((error: unknown) => logSafeError('[retention-schedule] failed', error))

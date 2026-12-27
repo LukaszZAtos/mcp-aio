@@ -42,7 +42,9 @@
     "verify:generated": "tsx scripts/verify-generated.mts",
     "memory:vector-status": "tsx scripts/rag-vector-status.mts",
     "memory:vector-check": "tsx scripts/rag-vector-status.mts --check --embedder=local",
-    "restore:tasks-archive": "tsx scripts/restore-tasks-archive.mts"
+    "restore:tasks-archive": "tsx scripts/restore-tasks-archive.mts",
+    "rotate:task-archive-key": "tsx scripts/rotate-task-archive-key.mts",
+    "package:task-archive": "tsx scripts/task-archive-package.mts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

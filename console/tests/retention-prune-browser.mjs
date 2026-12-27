@@ -314,6 +314,31 @@ try {
   await page.locator('[data-retention-audit-action="reset"]').click()
   await page.waitForFunction(() => document.querySelectorAll('[data-retention-audit-row]').length === 5, null, { timeout: 20_000 })
 
+  // R540: edit schedule config, save, confirm manual run-now, trigger filter and actor-summary CSV.
+  await page.locator('[data-retention-schedule-field="intervalMinutes"]').fill('120')
+  await page.locator('[data-retention-schedule-field="orphanMaxAgeHours"]').fill('12')
+  await page.locator('[data-retention-schedule-action="save"]').click()
+  await page.locator('[data-retention-schedule-message]').waitFor({ state: 'visible', timeout: 20_000 })
+  assert.equal(await page.locator('[data-retention-schedule-field="intervalMinutes"]').inputValue(), '120')
+  await page.locator('[data-retention-schedule-action="run-now"]').click()
+  await page.locator('[data-retention-schedule-run-confirm]').waitFor({ state: 'visible', timeout: 10_000 })
+  await page.locator('[data-retention-schedule-action="run-now-confirm"]').click()
+  await page.waitForFunction(() => {
+    const text = document.querySelector('[data-retention-schedule-message]')?.textContent ?? ''
+    return text.length > 0 && !document.querySelector('[data-retention-schedule-run-confirm]')
+  }, null, { timeout: 20_000 })
+  await page.locator('[data-retention-audit-filter="trigger"]').selectOption('operator')
+  await page.locator('[data-retention-audit-action="apply"]').click()
+  await page.waitForFunction(() => document.querySelectorAll('[data-retention-audit-row]').length === 5, null, { timeout: 20_000 })
+  const actorSummaryButton = page.locator('[data-retention-audit-export="actor-summary"]').first()
+  await actorSummaryButton.waitFor({ state: 'visible' })
+  const [actorSummaryDownload] = await Promise.all([page.waitForEvent('download'), actorSummaryButton.click()])
+  assert.match(actorSummaryDownload.suggestedFilename(), /^retention-audit-actors-\d{4}-\d{2}-\d{2}\.csv$/)
+  const actorSummaryText = await readFile(await actorSummaryDownload.path(), 'utf8')
+  assert.ok(actorSummaryText.startsWith('actor,runs,changed,errors,dryRuns,applyRuns,'), 'actor summary CSV has counters per actor')
+  await page.locator('[data-retention-audit-action="reset"]').click()
+  await page.waitForFunction(() => document.querySelectorAll('[data-retention-audit-row]').length === 5, null, { timeout: 20_000 })
+
   // R538: switch through all six languages and check key retention texts.
   const expectedTexts = {
     en: {
@@ -388,7 +413,7 @@ try {
     assert.equal((await page.locator('[data-retention-orphans-download="json"]').first().textContent())?.trim(), expected.orphansDownloadJson, `${language} orphan JSON link`)
   }
   assert.deepEqual(pageErrors, [], 'the retention panel raises no page errors')
-  console.log('PASS retention-prune browser E2E (dry-run -> confirm -> real prune, orphan/audit reports, 6-language switch, cleanup)')
+  console.log('PASS retention-prune browser E2E (dry-run -> confirm -> real prune, orphan/audit reports, schedule edit/run-now, trigger filter/actor CSV, 6-language switch, cleanup)')
 } catch (error) {
   console.error('retention-prune browser E2E failed:', error)
   if (log) console.error('--- server log tail ---\n' + log)

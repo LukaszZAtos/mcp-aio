@@ -10768,5 +10768,115 @@
     "key": "retention.auditExportNdjson",
     "pl": "Eksport audytu (NDJSON)",
     "en": "Export audit (NDJSON)"
+  },
+  {
+    "key": "retention.scheduleAlarmTitle",
+    "pl": "Alarm harmonogramu",
+    "en": "Schedule alarm"
+  },
+  {
+    "key": "retention.scheduleAlarmError",
+    "pl": "Ostatni przebieg harmonogramu zakończył się błędem: {error}",
+    "en": "The last schedule run failed: {error}"
+  },
+  {
+    "key": "retention.scheduleAlarmStale",
+    "pl": "Harmonogram nie wykonał się przez {intervals} interwały (co {minutes} min).",
+    "en": "The schedule did not run for {intervals} intervals (every {minutes} min)."
+  },
+  {
+    "key": "retention.scheduleAlarmAuditLink",
+    "pl": "Otwórz ostatni wpis audytu",
+    "en": "Open the last audit entry"
+  },
+  {
+    "key": "retention.scheduleConfigTitle",
+    "pl": "Konfiguracja harmonogramu",
+    "en": "Schedule configuration"
+  },
+  {
+    "key": "retention.scheduleIntervalLabel",
+    "pl": "Interwał (min)",
+    "en": "Interval (min)"
+  },
+  {
+    "key": "retention.scheduleOrphanLabel",
+    "pl": "Próg orphanów (h)",
+    "en": "Orphan threshold (h)"
+  },
+  {
+    "key": "retention.scheduleDryRunLabel",
+    "pl": "Dry-run",
+    "en": "Dry-run"
+  },
+  {
+    "key": "retention.scheduleEnabledLabel",
+    "pl": "Włączony",
+    "en": "Enabled"
+  },
+  {
+    "key": "retention.scheduleSave",
+    "pl": "Zapisz harmonogram",
+    "en": "Save schedule"
+  },
+  {
+    "key": "retention.scheduleRunNow",
+    "pl": "Uruchom teraz",
+    "en": "Run now"
+  },
+  {
+    "key": "retention.scheduleRunConfirm",
+    "pl": "Uruchomić prune teraz z konfiguracją harmonogramu (audyt zapisze trigger operator)?",
+    "en": "Run prune now with the schedule configuration (the audit entry uses the operator trigger)?"
+  },
+  {
+    "key": "retention.scheduleRunCancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "retention.scheduleRunDone",
+    "pl": "Przebieg harmonogramu zakończony: {status} (audyt {eventId}).",
+    "en": "Schedule run finished: {status} (audit {eventId})."
+  },
+  {
+    "key": "retention.scheduleRunError",
+    "pl": "Nie udało się uruchomić harmonogramu.",
+    "en": "Could not run the schedule."
+  },
+  {
+    "key": "retention.scheduleConfigSaved",
+    "pl": "Konfiguracja harmonogramu zapisana.",
+    "en": "Schedule configuration saved."
+  },
+  {
+    "key": "retention.scheduleConfigError",
+    "pl": "Nie udało się zapisać konfiguracji harmonogramu.",
+    "en": "Could not save the schedule configuration."
+  },
+  {
+    "key": "retention.auditFilterTrigger",
+    "pl": "Wyzwalacz",
+    "en": "Trigger"
+  },
+  {
+    "key": "retention.auditFilterTriggerAll",
+    "pl": "Wszystkie wyzwalacze",
+    "en": "All triggers"
+  },
+  {
+    "key": "retention.auditFilterOperator",
+    "pl": "Operator",
+    "en": "Operator"
+  },
+  {
+    "key": "retention.auditFilterSchedule",
+    "pl": "Harmonogram",
+    "en": "Schedule"
+  },
+  {
+    "key": "retention.auditExportActorSummary",
+    "pl": "Eksport CSV per aktor",
+    "en": "Export CSV per actor"
   }
 ]
