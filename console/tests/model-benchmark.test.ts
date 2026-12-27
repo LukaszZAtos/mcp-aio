@@ -180,6 +180,17 @@ try {
   assert.ok(md.includes('abcdef012345'))
   assert.ok(md.includes('Wilson 95%'))
 
+  // Markdown table cells escape pipes and newlines from provider/model metadata.
+  const trickyMd = renderLeaderboardMarkdown({
+    ...dec,
+    suiteId: 'suite|one',
+    entries: [{ ...dec.entries[0]!, modelId: 'model|pipe', provider: 'prov\nnext' }],
+  })
+  assert.ok(trickyMd.includes('suite=\\|one') || trickyMd.includes('suite=suite\\|one'))
+  assert.ok(trickyMd.includes('`model\\|pipe`'))
+  assert.ok(trickyMd.includes('prov next'))
+  assert.equal(trickyMd.split('\n').some((line) => line.startsWith('| 1 |') && line.endsWith('|')), true)
+
   // 4. Task-weighted median latency & per-task normalized qualityPerDollar.
   await store.recordRun({
     month: '2026-10',

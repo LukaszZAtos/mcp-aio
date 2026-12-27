@@ -340,10 +340,14 @@ export class ModelBenchmarkStore {
   }
 }
 
+function markdownCell(value: string): string {
+  return value.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim()
+}
+
 export function renderLeaderboardMarkdown(report: ModelBenchmarkLeaderboardReport): string {
   const scopeParts = [
-    report.month ? `month=${report.month}` : 'month=all',
-    report.suiteId ? `suite=${report.suiteId}` : 'suite=all',
+    report.month ? `month=${markdownCell(report.month)}` : 'month=all',
+    report.suiteId ? `suite=${markdownCell(report.suiteId)}` : 'suite=all',
   ]
   const lines: string[] = [
     `# Model Benchmark Leaderboard (${scopeParts.join(', ')})`,
@@ -361,7 +365,7 @@ export function renderLeaderboardMarkdown(report: ModelBenchmarkLeaderboardRepor
     for (const e of report.entries) {
       const costCell = e.costPerPassedTaskUsd === null ? 'n/a' : e.costPerPassedTaskUsd.toFixed(4)
       lines.push(
-        `| ${e.rank} | \`${e.modelId}\` | ${e.provider} | ${e.totalPassed}/${e.totalTasks} | ${(e.passRate * 100).toFixed(1)}% | ${(e.wilsonLowerBound95 * 100).toFixed(1)}% | $${costCell} | ${e.medianLatencyMs.toFixed(0)} | ${e.p95LatencyMs.toFixed(0)} | ${e.totalTokens} |`,
+        `| ${e.rank} | \`${markdownCell(e.modelId)}\` | ${markdownCell(e.provider)} | ${e.totalPassed}/${e.totalTasks} | ${(e.passRate * 100).toFixed(1)}% | ${(e.wilsonLowerBound95 * 100).toFixed(1)}% | $${costCell} | ${e.medianLatencyMs.toFixed(0)} | ${e.p95LatencyMs.toFixed(0)} | ${e.totalTokens} |`,
       )
     }
   }

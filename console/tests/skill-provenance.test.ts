@@ -231,6 +231,20 @@ try {
     assert.equal(edgeDrift.entries.find((e) => e.slug === slug)?.status, 'verified')
   }
 
+  // 4c. Reserved object keys are stored as ordinary pin slugs.
+  const reservedPin = await store.pinSkill({
+    slug: '__proto__',
+    version: 'v1',
+    publisher: 'org-release-bot',
+    keyId: pair.keyId,
+    digestSha256: 'a'.repeat(64),
+    sourceUrl: null,
+    pinnedAt: new Date().toISOString(),
+    pinnedBy: 'tester',
+  })
+  assert.equal(reservedPin.slug, '__proto__')
+  assert.equal((await store.listPins()).some((pin) => pin.slug === '__proto__'), true)
+
   // 5. Revoking key blocks subsequent installs.
   const revoked = await store.revokeTrustedKey(pair.keyId)
   assert.ok(revoked && revoked.revokedAt)

@@ -545,7 +545,12 @@ export class SkillProvenanceStore {
     const pin: SkillPinRecord = { ...input, slug, digestSha256 }
     return withLock(this.lockDir, 'skill-provenance', async () => {
       const state = await this.readState()
-      state.pins[slug] = pin
+      Object.defineProperty(state.pins, slug, {
+        value: pin,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      })
       await this.writeState(state)
       return pin
     })

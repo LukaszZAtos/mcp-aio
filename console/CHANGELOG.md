@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Harden skill pin map and benchmark Markdown export edge cases (27 December 2026)
+
+- `SkillProvenanceStore.pinSkill` (`console/agent-env-mcp-server/src/lib/skill-provenance.ts`) assigned `state.pins[slug] = pin` on a plain object. A reserved slug such as `__proto__` changed the object prototype instead of storing a pin, so the pin vanished from `listPins`/drift checks after the write. Pins are now stored with `Object.defineProperty`, keeping reserved slugs as ordinary keys. `renderLeaderboardMarkdown` (`console/agent-env-mcp-server/src/lib/model-benchmark.ts`) now escapes `|` and newlines in model/provider/suite metadata so a recorded name cannot break the Markdown table. Regressions in `console/tests/skill-provenance.test.ts` (a `__proto__` pin is listed) and `console/tests/model-benchmark.test.ts` (pipe/newline cells stay one table row). Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/benchmark-and-pin-edge-cases.md`.
+
 ### R547 Osiris loop feedback, PR #30/#34 CI merges and arm64 container healthcheck (27 December 2026)
 
 - Osiris loop envelope (`osiris-loop.ts`, `store/observability-feedback.ts`, `server.ts`): `POST /api/observability/feedback` accepts `osiris.mcp-aio.loop-feedback/v1` (the existing report plus `schema` and `loop`) beside the old report, which stays unchanged with its 201 response and camelCase fields. A valid envelope answers HTTP 200 with `osiris.mcp-aio.loop-ack/v1` (`schema`, `loop_id`, `received_at`, `status`, `decision`, `next_actions`, `limits`, `errors`); `decision` is `continue` for a clean `OK` loop, `retry` for `DEGRADED`/failed paths and `stop` for `ERROR`/fatal errors. A wrong or missing `schema` is an explicit HTTP 400 `OSIRIS_LOOP_SCHEMA_UNSUPPORTED`; a valid schema with invalid content returns a valid ack with `status: "rejected"`, `decision: "stop"` and `OSIRIS_LOOP_INVALID` errors. `limits` defaults to `{ max_cost_usd: null, max_duration_ms: 600000 }` with two optional env overrides.
