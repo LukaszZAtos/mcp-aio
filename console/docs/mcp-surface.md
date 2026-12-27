@@ -99,7 +99,11 @@ listed values only and answer `400` with an `INVALID_*` code.
 | `POST /api/observability/sla/queue/requeue` | `traces:read` + operator role | R531 bulk requeue of dead letters; `confirm: true` required, optional `ids`/`limit`; 400 `CONFIRMATION_REQUIRED`/`INVALID_REQUEUE_IDS`/`INVALID_REQUEUE_LIMIT` |
 | `POST /api/observability/sla/evaluate` | `traces:read` + operator role | R530 watch enqueues deliveries, processes a bounded batch, syncs osiris tasks; 409 `SLA_WATCH_BUSY` when already running |
 | `GET /api/observability/tasks` | `traces:read` | R530 strict digits-only `limit`/`offset` (400 `TASK_PAGING_INVALID`); paging metadata and row numbering in Call health |
-| `GET /api/observability/osiris` | `traces:read` | R529/R530/R531/R532 owner-scoped osiris loop plus `loop` task effectiveness, stalled metric and `stallHistory` |
+| `GET /api/observability/recommendations` | `traces:read` | R533 ranked recommendations (`rank`, `impact`, `summary.groups`); `expand=never_used`, `dataOnly=1`, `severity=high\|medium\|low`; 400 `INVALID_RECOMMENDATION_SEVERITY`/`INVALID_RECOMMENDATION_DATA_ONLY`/`INVALID_RECOMMENDATION_EXPAND` |
+| `GET /api/observability/recommendations/export` | `traces:read` | R533 full ranked export (`format=csv` or `json`, default JSON) with the same filters; 400 `INVALID_RECOMMENDATION_EXPORT_FORMAT` |
+| `GET /api/observability/sla/queue/metrics/exports` | `traces:read` + operator role | R533 export history with chain preview and per-file verification; strict `limit` 1–100 (400 `INVALID_SLA_EXPORT_LIMIT`) |
+| `GET /api/observability/sla/queue/metrics/exports/:id/download` | `traces:read` + operator role | R533 download one signed export file for offline `verifySlaMetricsExport`; 400 `INVALID_SLA_EXPORT_ID`, 404 `SLA_EXPORT_NOT_FOUND` |
+| `GET /api/observability/osiris` | `traces:read` | R529/R530/R531/R532/R533 owner-scoped osiris loop plus `loop` task effectiveness, stalled metric and `stallHistory` |
 
 ## Limits
 

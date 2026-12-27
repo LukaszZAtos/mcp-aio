@@ -213,6 +213,12 @@ try {
 
   const executablePath = findChromium()
   browser = await chromium.launch({ executablePath })
+  const seedExport = await fetch(`${base}/api/observability/sla/queue/metrics/export`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ format: 'json' }),
+  })
+  assert.equal(seedExport.status, 201, 'R533 seed signed SLA metrics export')
   for (const lang of LANGS) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 950 }, reducedMotion: 'reduce', locale: lang })
     const page = await context.newPage()
@@ -259,6 +265,26 @@ try {
     assert.ok((await stallHistory.locator('[data-osiris-stall-history-row]').count()) >= 2, `${lang}: stall alert history rows are rendered`)
     const queuePanel = page.locator('[data-sla-queue]').first()
     await queuePanel.waitFor({ state: 'visible' })
+    const slaChain = page.locator('[data-sla-chain-status="ok"]').first()
+    await slaChain.waitFor({ state: 'visible' })
+    assert.ok((await slaChain.innerText()).length > 0, `${lang}: SLA audit chain status is rendered`)
+    const slaExportRow = page.locator('[data-sla-export-row]').first()
+    await slaExportRow.waitFor({ state: 'visible' })
+    const slaExportVerified = page.locator('[data-sla-export-verified="ok"]').first()
+    await slaExportVerified.waitFor({ state: 'visible' })
+    const slaExportDownload = page.locator('[data-sla-export-download]').first()
+    assert.match(String(await slaExportDownload.getAttribute('href')), /\/api\/observability\/sla\/queue\/metrics\/exports\/slaexp_[a-f0-9]{16}\/download$/, `${lang}: signed export download link is rendered`)
+    const recGroups = page.locator('[data-rec-groups]').first()
+    await recGroups.waitFor({ state: 'visible' })
+    const recNeverUsed = page.locator('[data-rec-never-used-count]').first()
+    await recNeverUsed.waitFor({ state: 'visible' })
+    const recToggle = page.locator('[data-rec-never-used-toggle]').first()
+    await recToggle.waitFor({ state: 'visible' })
+    await recToggle.click()
+    const recCsv = page.locator('[data-rec-export="csv"]').first()
+    assert.match(String(await recCsv.getAttribute('href')), /\/api\/observability\/recommendations\/export\?.*format=csv/, `${lang}: recommendation CSV export link is rendered`)
+    const recJson = page.locator('[data-rec-export="json"]').first()
+    assert.match(String(await recJson.getAttribute('href')), /\/api\/observability\/recommendations\/export\?.*format=json/, `${lang}: recommendation JSON export link is rendered`)
     const deadLetter = page.locator('[data-sla-dead-letter="sla_r530_dead"]').first()
     await deadLetter.waitFor({ state: 'visible' })
     await page.locator('[data-sla-retry="sla_r530_dead"]').first().click()

@@ -51,6 +51,7 @@ export interface SlaMetricsChainEntry {
   file: string
   keyId: string
   publicKeyFingerprint: string
+  signature?: string
   signedAt: string
 }
 
@@ -195,6 +196,7 @@ export function buildSlaMetricsExport(input: SlaMetricsExportBuildInput): {
     file: input.filePath,
     keyId: input.stamp.keyId,
     publicKeyFingerprint: input.stamp.publicKeyFingerprint,
+    signature: input.stamp.signature,
     signedAt: input.stamp.signedAt,
   }
   return { file, chainEntry, signingPayload }
@@ -261,4 +263,86 @@ export function verifySlaMetricsExport(raw: unknown): {
     chainEntryValid,
     reason: ok ? 'ok' : !contentValid ? 'content_changed' : !signatureValid ? 'signature_invalid' : 'chain_entry_invalid',
   }
+}
+
+/**
+ * R533: verify the hash links and (when the signature is stored) entry hashes
+ * of a chain slice. A trimmed chain whose first retained entry has index > 1
+ * cannot prove the dropped prefix, so it reports `trimmedStart: true` instead
+ * of claiming the first prevHash is the genesis zero hash.
+ */
+export function verifySlaMetricsChain(entries: readonly unknown[]): {
+  ok: boolean
+  checked: number
+  brokenAt: number | null
+  reason: string
+  trimmedStart: boolean
+  firstIndex: number | null
+  lastEntryHash: string | null
+} {
+  if (!Array.isArray(entries)) {
+    return { ok: false, checked: 0, brokenAt: null, reason: 'invalid_chain', trimmedStart: false, firstIndex: null, lastEntryHash: null }
+  }
+  const zeros = '0'.repeat(64)
+  if (entries.length === 0) {
+    return { ok: true, checked: 0, brokenAt: null, reason: 'ok', trimmedStart: false, firstIndex: null, lastEntryHash: null }
+  }
+  let previousHash = zeros
+  let firstIndex: number | null = null
+  let trimmedStart = false
+  let lastEntryHash: string | null = null
+  for (let i = 0; i < entries.length; i += 1) {
+    const raw = entries[i]
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ok: false, checked: i, brokenAt: i, reason: 'invalid_entry', trimmedStart, firstIndex, lastEntryHash }
+    }
+    const entry = raw as Partial<SlaMetricsChainEntry>
+    if (
+      typeof entry.index !== 'number' || !Number.isInteger(entry.index) || entry.index < 1 ||
+      typeof entry.id !== 'string' || typeof entry.createdAt !== 'string' ||
+      (entry.format !== 'prometheus' && entry.format !== 'json') ||
+      typeof entry.contentSha256 !== 'string' || typeof entry.prevHash !== 'string' ||
+      typeof entry.entryHash !== 'string' || typeof entry.signedAt !== 'string' || typeof entry.keyId !== 'string'
+    ) {
+      return { ok: false, checked: i, brokenAt: i, reason: 'invalid_entry', trimmedStart, firstIndex, lastEntryHash }
+    }
+    if (i === 0) {
+      firstIndex = entry.index
+      if (entry.index === 1) {
+        if (entry.prevHash !== zeros) {
+          return { ok: false, checked: i, brokenAt: i, reason: 'genesis_prev_hash_mismatch', trimmedStart, firstIndex, lastEntryHash }
+        }
+      } else {
+        trimmedStart = true
+      }
+    } else {
+      if (entry.prevHash !== previousHash) {
+        return { ok: false, checked: i, brokenAt: i, reason: 'prev_hash_mismatch', trimmedStart, firstIndex, lastEntryHash }
+      }
+      const previous = entries[i - 1] as Partial<SlaMetricsChainEntry>
+      if (typeof previous.index === 'number' && entry.index !== previous.index + 1) {
+        return { ok: false, checked: i, brokenAt: i, reason: 'index_gap', trimmedStart, firstIndex, lastEntryHash }
+      }
+    }
+    if (typeof entry.signature === 'string') {
+      const expected = sha256Hex(canonicalJson({
+        domain: SLA_METRICS_CHAIN_DOMAIN,
+        index: entry.index,
+        id: entry.id,
+        createdAt: entry.createdAt,
+        format: entry.format,
+        contentSha256: entry.contentSha256,
+        prevHash: entry.prevHash,
+        keyId: entry.keyId,
+        signature: entry.signature,
+        signedAt: entry.signedAt,
+      }))
+      if (expected !== entry.entryHash) {
+        return { ok: false, checked: i, brokenAt: i, reason: 'entry_hash_mismatch', trimmedStart, firstIndex, lastEntryHash }
+      }
+    }
+    previousHash = entry.entryHash
+    lastEntryHash = entry.entryHash
+  }
+  return { ok: true, checked: entries.length, brokenAt: null, reason: 'ok', trimmedStart, firstIndex, lastEntryHash }
 }

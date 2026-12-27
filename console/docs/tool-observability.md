@@ -318,3 +318,21 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   audit-chain file; see `mcp-surface.md` for routes and `proof/r532-audit.md`
   for the console-data audit (demo sample: max p95 18 ms, 0 errors, 760 tokens,
   404 recommendations dominated by `never_used` and `large_schema_low_usage`).
+
+## R533 recommendation panel and SLA export history
+
+- Call health loads the recommendation list through the lazy
+  `RecommendationPanel`: rank and impact columns, top group summaries
+  (`[data-rec-groups]`), never_used counter and expand toggle
+  (`[data-rec-never-used-count]`, `[data-rec-never-used-toggle]`), severity and
+  dataOnly filters, and CSV/JSON export links using the same query filters.
+- The SLA queue panel shows export history from
+  `GET /api/observability/sla/queue/metrics/exports`: chain verification
+  (`prevHash`/`entryHash`, `trimmedStart` when the 200-entry cap drops the
+  prefix), per-file offline verification (`contentValid`, `signatureValid`,
+  `chainEntryValid`), a create-export button and signed file download links
+  (`[data-sla-chain-status]`, `[data-sla-export-row]`,
+  `[data-sla-export-verified]`, `[data-sla-export-download]`).
+- JSON `/api/observability/export` now includes `stallHistory` and
+  `stallThresholdMinutes`; `osirisStalled` also returns `stallThresholdMinutes`
+  mirroring `thresholdMinutes`.

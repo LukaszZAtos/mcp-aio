@@ -1601,7 +1601,8 @@ async function main(): Promise<void> {
 
     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
     const callHealthTasksSource = await readFile(join(process.cwd(), 'src', 'components', 'CallHealthTasksTable.tsx'), 'utf8')
-    const callHealthUiSource = callHealthSource + callHealthTasksSource
+    const callHealthPanelSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationPanel.tsx'), 'utf8')
+    const callHealthUiSource = callHealthSource + callHealthTasksSource + callHealthPanelSource
     assert.ok(callHealthUiSource.includes('learn.col.effect'))
     assert.ok(callHealthUiSource.includes('learn.tasks.title'))
     assert.ok(callHealthUiSource.includes('/api/observability/tasks'))
@@ -2011,6 +2012,7 @@ async function main(): Promise<void> {
     assert.ok(Number(r532Stalled.escalated) >= 1, 'second-level escalation fires after the configured delay')
     assert.ok(Number(r532Stalled.queued) >= 1, 'reminder and level-2 alerts enqueue SLA channel deliveries')
     assert.equal(Number(r532Stalled.level2Minutes), 1)
+    assert.equal(Number(r532Stalled.stallThresholdMinutes), Number(r532Stalled.thresholdMinutes), 'R533 stallThresholdMinutes mirrors thresholdMinutes')
     const r532Events = (await readFile(join(consoleHome, 'events', 'events.jsonl'), 'utf8')).split('\n').filter(Boolean).map((line) => {
       try { return JSON.parse(line) as AnyRecord } catch { return null }
     }).filter((event): event is AnyRecord => event !== null && event.name === 'observability.osiris.task.stalled')
@@ -2074,6 +2076,191 @@ async function main(): Promise<void> {
     const r532Tampered = { ...r532DiscFile, content: `${String(r532DiscFile.content)}# tampered\n` }
     assert.equal(verifySlaMetricsExport(r532Tampered).ok, false, 'tampered export fails verification')
     assert.equal(verifySlaMetricsExport(r532Tampered).contentValid, false)
+
+    // R533 regression: stale osiris stall state for non-stalled tasks is pruned.
+    const r533GhostFile = join(consoleHome, 'osiris-stall-alerts.json')
+    const r533GhostState = JSON.parse(await readFile(r533GhostFile, 'utf8')) as AnyRecord
+    const r533GhostTasks = r533GhostState.tasks as Record<string, AnyRecord>
+    const r533GhostKeys = r533GhostState.keys as Record<string, string>
+    r533GhostTasks['otk_ghost:accepted'] = { firstAlertAt: '2000-01-01T00:00:00.000Z', lastAlertDate: '2000-01-01', level2At: null }
+    r533GhostKeys['otk_ghost:accepted:2020-01-01'] = '2020-01-01T00:00:00.000Z'
+    r533GhostKeys['otk_ghost:accepted:level2'] = '2020-01-01T00:00:00.000Z'
+    await writeFile(r533GhostFile, JSON.stringify(r533GhostState))
+    const r533GhostWatch = await apiCall('/api/observability/sla/evaluate', { method: 'POST', token, body: {} })
+    assert.equal(r533GhostWatch.status, 200, r533GhostWatch.text)
+    const r533GhostAfter = JSON.parse(await readFile(r533GhostFile, 'utf8')) as AnyRecord
+    assert.equal(Boolean((r533GhostAfter.tasks as AnyRecord)['otk_ghost:accepted']), false, 'stale task alert state is pruned')
+    assert.equal(
+      Object.keys(r533GhostAfter.keys as AnyRecord).some((key) => key.startsWith('otk_ghost:accepted')),
+      false,
+      'stale alert keys are pruned with the task state',
+    )
+
+    // R533: folded/ranked recommendations with filters and export.
+    const r533Default = await apiCall('/api/observability/recommendations?windowMinutes=60&limit=100')
+    assert.equal(r533Default.status, 200, r533Default.text)
+    const r533DefaultRecs = r533Default.json!.recommendations as AnyRecord[]
+    assert.equal(r533DefaultRecs.some((rec) => rec.kind === 'never_used'), false, 'never_used is folded by default')
+    const r533DefaultSummary = r533Default.json!.summary as AnyRecord
+    assert.equal(r533DefaultSummary.total, r533DefaultRecs.length)
+    assert.ok(Number((r533DefaultSummary.neverUsed as AnyRecord).count) >= 1)
+    assert.equal(typeof ((r533DefaultSummary.neverUsed as AnyRecord).groups as AnyRecord), 'object')
+    assert.equal((r533DefaultSummary.neverUsed as AnyRecord).tools, undefined, 'never_used tools list is on demand')
+    assert.ok(Array.isArray(r533DefaultSummary.groups) && (r533DefaultSummary.groups as AnyRecord[]).length >= 1)
+    assert.equal((r533Default.json!.paging as AnyRecord).total, r533DefaultSummary.total)
+    assert.equal((r533Default.json!.filters as AnyRecord).dataOnly, false)
+    assert.equal((r533Default.json!.filters as AnyRecord).severity, null)
+    assert.equal((r533Default.json!.filters as AnyRecord).expand, null)
+    let r533PreviousImpact = 101
+    for (let i = 0; i < r533DefaultRecs.length; i += 1) {
+      const rec = r533DefaultRecs[i]!
+      assert.equal(rec.rank, i + 1, 'rank is contiguous after filters')
+      assert.ok(Number(rec.impact) >= 0 && Number(rec.impact) <= 100)
+      assert.ok(Number(rec.impact) <= r533PreviousImpact, 'recommendations sort by impact desc')
+      r533PreviousImpact = Number(rec.impact)
+    }
+    const r533Groups = r533DefaultSummary.groups as AnyRecord[]
+    assert.ok(r533Groups.every((group, index) => group.rank === index + 1))
+    assert.equal(r533Groups.reduce((sum, group) => sum + Number(group.total), 0), r533DefaultSummary.total)
+
+    const r533Expanded = await apiCall('/api/observability/recommendations?windowMinutes=60&limit=100&expand=never_used')
+    assert.equal(r533Expanded.status, 200, r533Expanded.text)
+    const r533ExpandedRecs = r533Expanded.json!.recommendations as AnyRecord[]
+    assert.ok(r533ExpandedRecs.some((rec) => rec.kind === 'never_used'), 'expand lists never_used rows')
+    assert.ok(r533ExpandedRecs.every((rec) => typeof rec.rank === 'number' && typeof rec.impact === 'number'))
+    const r533ExpandedNever = (r533Expanded.json!.summary as AnyRecord).neverUsed as AnyRecord
+    assert.ok(Array.isArray(r533ExpandedNever.tools) && (r533ExpandedNever.tools as string[]).includes('workflow_list'))
+    assert.equal((r533Expanded.json!.filters as AnyRecord).expand, 'never_used')
+    assert.ok(r533ExpandedRecs.every((rec, index) => rec.rank === index + 1))
+
+    const r533DataOnly = await apiCall('/api/observability/recommendations?windowMinutes=60&limit=100&dataOnly=1')
+    assert.equal(r533DataOnly.status, 200, r533DataOnly.text)
+    const r533DataRecs = r533DataOnly.json!.recommendations as AnyRecord[]
+    assert.equal((r533DataOnly.json!.filters as AnyRecord).dataOnly, true)
+    assert.equal(r533DataRecs.some((rec) => rec.kind === 'never_used'), false)
+    assert.equal(Number(((r533DataOnly.json!.summary as AnyRecord).neverUsed as AnyRecord).count), 0)
+    assert.ok(r533DataRecs.every((rec) => rec.kind !== 'large_schema_low_usage' || Number((rec.numbers as AnyRecord).calls ?? 0) > 0))
+    assert.equal(r533DataRecs.some((rec) => rec.subject === 'continuous_improvement_experiment' && rec.kind === 'large_schema_low_usage'), false)
+
+    const r533High = await apiCall('/api/observability/recommendations?windowMinutes=60&limit=100&severity=high')
+    assert.equal(r533High.status, 200, r533High.text)
+    assert.equal((r533High.json!.filters as AnyRecord).severity, 'high')
+    assert.ok((r533High.json!.recommendations as AnyRecord[]).every((rec) => rec.severity === 'high'))
+
+    for (const [path, code] of [
+      ['/api/observability/recommendations?severity=urgent', 'INVALID_RECOMMENDATION_SEVERITY'],
+      ['/api/observability/recommendations?dataOnly=maybe', 'INVALID_RECOMMENDATION_DATA_ONLY'],
+      ['/api/observability/recommendations?expand=all', 'INVALID_RECOMMENDATION_EXPAND'],
+      ['/api/observability/recommendations/export?format=xml', 'INVALID_RECOMMENDATION_EXPORT_FORMAT'],
+      ['/api/observability/recommendations/export?severity=urgent', 'INVALID_RECOMMENDATION_SEVERITY'],
+    ] as const) {
+      const invalid = await apiCall(path)
+      assert.equal(invalid.status, 400, `${path} must answer 400`)
+      assert.equal(invalid.json!.code, code)
+    }
+
+    const r533HighData = await apiCall('/api/observability/recommendations?windowMinutes=60&limit=100&dataOnly=1&severity=high')
+    const r533CsvRes = await fetch(`${base}/api/observability/recommendations/export?format=csv&dataOnly=1&severity=high&windowMinutes=60`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(r533CsvRes.status, 200)
+    assert.match(r533CsvRes.headers.get('content-type') ?? '', /^text\/csv/)
+    assert.ok((r533CsvRes.headers.get('content-disposition') ?? '').includes('tool-recommendations.csv'))
+    const r533CsvBody = await r533CsvRes.text()
+    const r533CsvLines = r533CsvBody.trimEnd().split('\n')
+    assert.ok(r533CsvLines[0]!.startsWith('rank,id,kind,severity,impact,'), 'CSV header has rank and impact')
+    assert.equal(r533CsvLines.length, (r533HighData.json!.recommendations as AnyRecord[]).length + 1)
+    const r533HighDataRecs = r533HighData.json!.recommendations as AnyRecord[]
+    if (r533HighDataRecs.length > 0) {
+      assert.ok(r533CsvLines[1]!.startsWith('1,'), 'CSV keeps the API ranking')
+      assert.ok(r533CsvLines[1]!.includes(String(r533HighDataRecs[0]!.id)))
+    }
+    const r533JsonExport = await apiCall('/api/observability/recommendations/export?format=json&dataOnly=1&severity=high&windowMinutes=60')
+    assert.equal(r533JsonExport.status, 200, r533JsonExport.text)
+    const r533JsonRecs = r533JsonExport.json!.recommendations as AnyRecord[]
+    assert.equal((r533JsonExport.json!.paging as AnyRecord).returned, r533JsonRecs.length)
+    assert.equal((r533JsonExport.json!.paging as AnyRecord).total, r533JsonRecs.length)
+    assert.deepEqual(
+      r533JsonRecs.map((rec) => [rec.rank, rec.id, rec.impact]),
+      r533HighDataRecs.map((rec) => [rec.rank, rec.id, rec.impact]),
+      'JSON export matches the filtered API ranking',
+    )
+    assert.equal((await apiCall('/api/observability/recommendations/export?format=json', { token: obsReaderAToken.token })).status, 200)
+
+    // R533: SLA export history, chain verification and signed file download.
+    const r533History = await apiCall('/api/observability/sla/queue/metrics/exports?limit=10')
+    assert.equal(r533History.status, 200, r533History.text)
+    assert.equal(r533History.json!.chainFile, 'sla-metrics-audit-chain.json')
+    assert.ok(Number(r533History.json!.totalEntries) >= 2)
+    const r533Chain = r533History.json!.chain as AnyRecord
+    assert.equal(r533Chain.ok, true, 'audit chain prevHash/entryHash verifies')
+    assert.equal(r533Chain.checked, r533History.json!.totalEntries)
+    assert.equal(r533Chain.trimmedStart, false)
+    const r533Exports = r533History.json!.exports as AnyRecord[]
+    assert.ok(r533Exports.length >= 2)
+    assert.equal((r533Exports[0]!.verification as AnyRecord).ok, true, 'signed export on disk verifies for the preview')
+    assert.equal((r533Exports[0]!.verification as AnyRecord).contentValid, true)
+    assert.equal((r533Exports[0]!.verification as AnyRecord).signatureValid, true)
+    assert.equal((r533Exports[0]!.verification as AnyRecord).chainEntryValid, true)
+    assert.match(String(r533Exports[0]!.downloadUrl), /\/api\/observability\/sla\/queue\/metrics\/exports\/slaexp_[a-f0-9]{16}\/download$/)
+    assert.equal((await apiCall('/api/observability/sla/queue/metrics/exports?limit=10', { token: obsReaderAToken.token })).status, 403)
+    assert.equal((await apiCall('/api/observability/sla/queue/metrics/exports?limit=abc')).json!.code, 'INVALID_SLA_EXPORT_LIMIT')
+    const r533Latest = r533Exports[0]!
+    const r533Download = await fetch(`${base}${String(r533Latest.downloadUrl)}`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r533Download.status, 200)
+    assert.ok((r533Download.headers.get('content-disposition') ?? '').includes(String(r533Latest.id)))
+    const r533Downloaded = JSON.parse(await r533Download.text()) as AnyRecord
+    assert.equal(verifySlaMetricsExport(r533Downloaded).ok, true, 'downloaded SLA export verifies offline')
+    assert.equal(r533Downloaded.contentSha256, r533Latest.contentSha256)
+    assert.equal((await apiCall(String(r533Latest.downloadUrl), { token: obsReaderAToken.token })).status, 403)
+    const r533BadDownloadId = await apiCall('/api/observability/sla/queue/metrics/exports/not-an-id/download')
+    assert.equal(r533BadDownloadId.status, 400)
+    assert.equal(r533BadDownloadId.json!.code, 'INVALID_SLA_EXPORT_ID')
+    const r533MissingDownload = await apiCall('/api/observability/sla/queue/metrics/exports/slaexp_0000000000000000/download')
+    assert.equal(r533MissingDownload.status, 404)
+    assert.equal(r533MissingDownload.json!.code, 'SLA_EXPORT_NOT_FOUND')
+    const r533ChainPath = join(consoleHome, 'sla-metrics-audit-chain.json')
+    const r533ChainBackup = await readFile(r533ChainPath, 'utf8')
+    try {
+      const r533BrokenChain = JSON.parse(r533ChainBackup) as AnyRecord
+      const r533BrokenEntries = r533BrokenChain.entries as AnyRecord[]
+      r533BrokenEntries[1]!.prevHash = 'f'.repeat(64)
+      await writeFile(r533ChainPath, `${JSON.stringify(r533BrokenChain)}\n`)
+      const r533BrokenHistory = await apiCall('/api/observability/sla/queue/metrics/exports?limit=10')
+      assert.equal(r533BrokenHistory.status, 200, r533BrokenHistory.text)
+      const r533BrokenChainResult = r533BrokenHistory.json!.chain as AnyRecord
+      assert.equal(r533BrokenChainResult.ok, false, 'tampered chain is reported as broken')
+      assert.equal(r533BrokenChainResult.brokenAt, 1)
+      assert.equal(r533BrokenChainResult.reason, 'prev_hash_mismatch')
+    } finally {
+      await writeFile(r533ChainPath, r533ChainBackup)
+    }
+
+    // R533: stallHistory and stallThresholdMinutes are carried by the JSON export.
+    const r533Export = await apiCall('/api/observability/export?format=json')
+    assert.equal(r533Export.status, 200, r533Export.text)
+    assert.ok(Array.isArray(r533Export.json!.stallHistory), 'observability export includes stallHistory')
+    assert.equal(typeof r533Export.json!.stallThresholdMinutes, 'number')
+    const r533Osiris = await apiCall('/api/observability/osiris?windowMinutes=1440')
+    assert.equal(r533Osiris.status, 200, r533Osiris.text)
+    assert.equal(
+      r533Export.json!.stallThresholdMinutes,
+      ((r533Osiris.json!.loop as AnyRecord).stallThresholdMinutes),
+      'export and osiris loop use the same stallThresholdMinutes',
+    )
+
+    // R533: the console source exposes groups, never_used folding/expansion, exports and audit chain preview.
+    const r533PanelSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationPanel.tsx'), 'utf8')
+    assert.ok(r533PanelSource.includes('data-rec-groups'))
+    assert.ok(r533PanelSource.includes('data-rec-never-used-count'))
+    assert.ok(r533PanelSource.includes('data-rec-never-used-toggle'))
+    assert.ok(r533PanelSource.includes('/api/observability/recommendations/export'))
+    assert.ok(r533PanelSource.includes('data-rec-export'))
+    const r533SlaSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+    assert.ok(r533SlaSource.includes('/api/observability/sla/queue/metrics/exports'))
+    assert.ok(r533SlaSource.includes('data-sla-chain-status'))
+    assert.ok(r533SlaSource.includes('data-sla-export-create'))
+    assert.ok(r533SlaSource.includes('data-sla-export-download'))
 
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {

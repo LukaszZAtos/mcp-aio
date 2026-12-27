@@ -78,7 +78,30 @@ export interface ToolRecommendation {
   reason: string
   numbers: RecommendationNumbers
   action: string
+  /** R533: deterministic impact score (0-100) from kind and severity. */
+  impact: number
+  /** R533: 1-based global rank after filters, sorted by impact, severity, calls. */
+  rank: number
   effect: EffectMeasurement
+}
+
+export interface RecommendationGroupSummary {
+  rank: number
+  group: string
+  total: number
+  high: number
+  medium: number
+  low: number
+  impact: number
+  calls: number
+  byKind: Partial<Record<RecommendationKind, number>>
+}
+
+export interface NeverUsedSummary {
+  count: number
+  groups: Record<string, number>
+  /** Present only when expansion was requested (expand=never_used or kind=never_used). */
+  tools?: string[]
 }
 
 export interface ToolSchemaInfo {
@@ -100,13 +123,26 @@ export interface ToolRecommendationsOptions {
   tasks?: readonly ObservabilityTask[]
   /** R529: estimated USD per 1M tokens for osiris_* cost recommendations. */
   osirisCostPerMillionTokensUsd?: number
+  /** R533: only recommendations backed by real calls (excludes never_used and zero-call schemas). */
+  dataOnly?: boolean
+  /** R533: high, medium or low severity filter. */
+  severity?: string | null
+  /** R533: 'never_used' expands the folded never_used group into recommendations. */
+  expand?: string | null
 }
 
 export interface ToolRecommendationsReport {
   format: typeof TOOL_RECOMMENDATIONS_FORMAT
   generatedAt: string
   window: { minutes: number; startAt: string; endAt: string }
-  filters: { name: string | null; group: string | null; kind: RecommendationKind | null }
+  filters: {
+    name: string | null
+    group: string | null
+    kind: RecommendationKind | null
+    dataOnly: boolean
+    severity: RecommendationSeverity | null
+    expand: 'never_used' | null
+  }
   paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
   effectWindow: { windowMinutes: number; afterMinutes: number }
   summary: {
@@ -116,6 +152,8 @@ export interface ToolRecommendationsReport {
     low: number
     byKind: Record<RecommendationKind, number>
     byEffect: Record<EffectStatus, number>
+    neverUsed: NeverUsedSummary
+    groups: RecommendationGroupSummary[]
   }
   recommendations: ToolRecommendation[]
 }
@@ -346,7 +384,7 @@ function loadAllRows(events: readonly TraceEvent[], options: { nowMs: number; wi
 }
 
 function recommendationEffect(
-  recommendation: Omit<ToolRecommendation, 'effect'>,
+  recommendation: Omit<ToolRecommendation, 'effect' | 'impact' | 'rank'>,
   events: readonly TraceEvent[],
   reports: readonly ObservabilityFeedbackReport[],
   windowMinutes: number,
@@ -382,6 +420,64 @@ function recommendationEffect(
   })
 }
 
+const IMPACT_BY_KIND: Record<RecommendationKind, number> = {
+  open_regressions: 85,
+  high_error_rate: 80,
+  osiris_error_pattern: 75,
+  p95_regression: 60,
+  feedback_error_pattern: 55,
+  validation_error_group: 50,
+  osiris_cost_hotspot: 45,
+  large_schema_low_usage: 25,
+  never_used: 10,
+}
+
+/** R533: deterministic 0-100 impact from kind and severity. */
+export function recommendationImpact(recommendation: Pick<ToolRecommendation, 'kind' | 'severity'>): number {
+  const base = IMPACT_BY_KIND[recommendation.kind] ?? 10
+  const bump = recommendation.severity === 'high' ? 15 : recommendation.severity === 'medium' ? 5 : 0
+  return Math.max(0, Math.min(100, base + bump))
+}
+
+/** R533: number of calls a recommendation is based on, used as a stable tie-breaker. */
+export function recommendationCalls(recommendation: Pick<ToolRecommendation, 'numbers'>): number {
+  for (const key of ['calls', 'callsAllTime', 'count'] as const) {
+    const value = recommendation.numbers[key]
+    if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, Math.trunc(value))
+  }
+  return 0
+}
+
+/** R533: dataOnly keeps recommendations supported by at least one real call. */
+export function isDataBackedRecommendation(recommendation: Pick<ToolRecommendation, 'kind' | 'numbers'>): boolean {
+  if (recommendation.kind === 'never_used') return false
+  if (recommendation.kind === 'large_schema_low_usage') return recommendationCalls(recommendation) > 0
+  return true
+}
+
+function isKnownSeverity(value: string): value is RecommendationSeverity {
+  return value === 'high' || value === 'medium' || value === 'low'
+}
+
+function recommendationCsvCell(value: unknown): string {
+  const text = value === null || value === undefined ? '' : String(value)
+  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`
+  return text
+}
+
+/** R533: recommendation list CSV with the same rank, impact and filters as the API. */
+export function buildRecommendationsCsv(recommendations: readonly ToolRecommendation[]): string {
+  const header = ['rank', 'id', 'kind', 'severity', 'impact', 'subject_type', 'subject', 'group', 'calls', 'effect_status', 'reason', 'action']
+  const lines = [header.join(',')]
+  for (const rec of recommendations) {
+    lines.push([
+      rec.rank, rec.id, rec.kind, rec.severity, rec.impact, rec.subjectType, rec.subject, rec.group,
+      recommendationCalls(rec), rec.effect.status, redactFeedbackText(rec.reason, 400), redactFeedbackText(rec.action, 400),
+    ].map(recommendationCsvCell).join(','))
+  }
+  return `${lines.join('\n')}\n`
+}
+
 export function buildToolRecommendations(
   events: readonly TraceEvent[],
   catalog: readonly ToolSchemaInfo[],
@@ -397,6 +493,12 @@ export function buildToolRecommendations(
   const rawGroup = typeof options.group === 'string' ? options.group.trim().toLowerCase().slice(0, 80) : ''
   const groupFilter = rawGroup || null
   const kindFilter = isKnownKind(options.kind) ? options.kind : null
+  const rawSeverity = typeof options.severity === 'string' ? options.severity.trim().toLowerCase() : ''
+  const severityFilter = isKnownSeverity(rawSeverity) ? rawSeverity : null
+  const dataOnly = options.dataOnly === true
+  const rawExpand = typeof options.expand === 'string' ? options.expand.trim().toLowerCase() : ''
+  const expandNeverUsed = rawExpand === 'never_used' || kindFilter === 'never_used'
+  const expandFilter: 'never_used' | null = expandNeverUsed ? 'never_used' : null
   const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
   const recentStartMs = nowMs - windowMs
 
@@ -437,7 +539,7 @@ export function buildToolRecommendations(
     validationByGroup.set(group, groupStats)
   }
 
-  const recommendations: Omit<ToolRecommendation, 'effect'>[] = []
+  const recommendations: Omit<ToolRecommendation, 'effect' | 'impact' | 'rank'>[] = []
 
   for (const alert of report.alerts) {
     if (alert.subjectType !== 'tool') continue
@@ -660,6 +762,8 @@ export function buildToolRecommendations(
 
   const recommendationsWithEffect: ToolRecommendation[] = recommendations.map((recommendation) => ({
     ...recommendation,
+    impact: recommendationImpact(recommendation),
+    rank: 0,
     effect: recommendationEffect(recommendation, events, options.reports ?? [], windowMinutes, afterMinutes),
   }))
 
@@ -669,26 +773,58 @@ export function buildToolRecommendations(
     }
     if (groupFilter && recommendation.group.toLowerCase() !== groupFilter) return false
     if (kindFilter && recommendation.kind !== kindFilter) return false
+    if (severityFilter && recommendation.severity !== severityFilter) return false
+    if (dataOnly && !isDataBackedRecommendation(recommendation)) return false
     return true
   })
-  filtered.sort((a, b) => {
+  const neverUsedAll = filtered.filter((recommendation) => recommendation.kind === 'never_used')
+  const visible = expandNeverUsed ? filtered : filtered.filter((recommendation) => recommendation.kind !== 'never_used')
+  visible.sort((a, b) => {
+    const impact = b.impact - a.impact
+    if (impact !== 0) return impact
     const sev = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
     if (sev !== 0) return sev
+    const calls = recommendationCalls(b) - recommendationCalls(a)
+    if (calls !== 0) return calls
     const kind = KIND_ORDER[a.kind] - KIND_ORDER[b.kind]
     if (kind !== 0) return kind
     const subject = a.subject.localeCompare(b.subject)
     if (subject !== 0) return subject
     return a.id.localeCompare(b.id)
   })
+  visible.forEach((recommendation, index) => { recommendation.rank = index + 1 })
 
   const byKind = Object.fromEntries(RECOMMENDATION_KINDS.map((kind) => [kind, 0])) as Record<RecommendationKind, number>
   const byEffect = Object.fromEntries(EFFECT_STATUSES.map((status) => [status, 0])) as Record<EffectStatus, number>
-  for (const recommendation of filtered) {
-    byKind[recommendation.kind] += 1
-    byEffect[recommendation.effect.status] += 1
+  for (const recommendation of filtered) byKind[recommendation.kind] += 1
+  for (const recommendation of visible) byEffect[recommendation.effect.status] += 1
+  const neverUsedGroups: Record<string, number> = {}
+  for (const recommendation of neverUsedAll) {
+    neverUsedGroups[recommendation.group] = (neverUsedGroups[recommendation.group] ?? 0) + 1
   }
-  const total = filtered.length
-  const paged = filtered.slice(offset, offset + limit)
+  const neverUsedSummary: NeverUsedSummary = {
+    count: neverUsedAll.length,
+    groups: Object.fromEntries(Object.entries(neverUsedGroups).sort(([a], [b]) => a.localeCompare(b))),
+    ...(expandNeverUsed ? { tools: neverUsedAll.map((recommendation) => recommendation.subject).sort() } : {}),
+  }
+  const groupMap = new Map<string, RecommendationGroupSummary>()
+  for (const recommendation of visible) {
+    const row = groupMap.get(recommendation.group) ?? {
+      rank: 0, group: recommendation.group, total: 0, high: 0, medium: 0, low: 0, impact: 0, calls: 0, byKind: {},
+    }
+    row.total += 1
+    row[recommendation.severity] += 1
+    row.impact = Math.max(row.impact, recommendation.impact)
+    row.calls += recommendationCalls(recommendation)
+    row.byKind[recommendation.kind] = (row.byKind[recommendation.kind] ?? 0) + 1
+    groupMap.set(recommendation.group, row)
+  }
+  const groups = [...groupMap.values()].sort((a, b) =>
+    b.impact - a.impact || b.total - a.total || a.group.localeCompare(b.group),
+  )
+  groups.forEach((group, index) => { group.rank = index + 1 })
+  const total = visible.length
+  const paged = visible.slice(offset, offset + limit)
   const nextOffset = offset + paged.length < total ? offset + paged.length : null
 
   return {
@@ -699,7 +835,7 @@ export function buildToolRecommendations(
       startAt: new Date(recentStartMs).toISOString(),
       endAt: new Date(nowMs).toISOString(),
     },
-    filters: { name: nameFilter, group: groupFilter, kind: kindFilter },
+    filters: { name: nameFilter, group: groupFilter, kind: kindFilter, dataOnly, severity: severityFilter, expand: expandFilter },
     paging: {
       limit,
       offset,
@@ -711,11 +847,13 @@ export function buildToolRecommendations(
     effectWindow: { windowMinutes, afterMinutes },
     summary: {
       total,
-      high: filtered.filter((item) => item.severity === 'high').length,
-      medium: filtered.filter((item) => item.severity === 'medium').length,
-      low: filtered.filter((item) => item.severity === 'low').length,
+      high: visible.filter((item) => item.severity === 'high').length,
+      medium: visible.filter((item) => item.severity === 'medium').length,
+      low: visible.filter((item) => item.severity === 'low').length,
       byKind,
       byEffect,
+      neverUsed: neverUsedSummary,
+      groups,
     },
     recommendations: paged,
   }

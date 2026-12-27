@@ -480,13 +480,23 @@ export class SlaDeliveryService {
     if (state.history.length > SLA_QUEUE_HISTORY_MAX) state.history = state.history.slice(-SLA_QUEUE_HISTORY_MAX)
   }
 
-  private prune(state: SlaDeliveryState, nowMs: number): { expired: number } {
-    state.deliveries = state.deliveries.slice(-SLA_DELIVERY_MAX_RECORDS)
-    state.queue = state.queue.slice(-this.maxJobs)
-    state.deadLetters = state.deadLetters.slice(-this.maxDeadLetters)
+  private prune(state: SlaDeliveryState, nowMs: number): { expired: number; changed: boolean } {
+    let changed = false
+    const trimmedDeliveries = state.deliveries.slice(-SLA_DELIVERY_MAX_RECORDS)
+    if (trimmedDeliveries.length !== state.deliveries.length) changed = true
+    state.deliveries = trimmedDeliveries
+    const trimmedQueue = state.queue.slice(-this.maxJobs)
+    if (trimmedQueue.length !== state.queue.length) changed = true
+    state.queue = trimmedQueue
+    const trimmedDead = state.deadLetters.slice(-this.maxDeadLetters)
+    if (trimmedDead.length !== state.deadLetters.length) changed = true
+    state.deadLetters = trimmedDead
     for (const [key, at] of Object.entries(state.dedupe)) {
       const seen = Date.parse(at)
-      if (!Number.isFinite(seen) || nowMs - seen > SLA_DELIVERY_DEDUPE_TTL_MS) delete state.dedupe[key]
+      if (!Number.isFinite(seen) || nowMs - seen > SLA_DELIVERY_DEDUPE_TTL_MS) {
+        delete state.dedupe[key]
+        changed = true
+      }
     }
     let expired = 0
     const kept: SlaStoredJob[] = []
@@ -494,6 +504,7 @@ export class SlaDeliveryService {
       const deadAt = Date.parse(job.deadLetteredAt ?? job.createdAt)
       if (!Number.isFinite(deadAt) || nowMs - deadAt > this.deadLetterMaxAgeMs) {
         expired += 1
+        changed = true
         state.metrics.expired += 1
         this.recordHistory(state, {
           at: new Date(nowMs).toISOString(),
@@ -509,8 +520,11 @@ export class SlaDeliveryService {
       }
     }
     state.deadLetters = kept
-    if (state.history.length > SLA_QUEUE_HISTORY_MAX) state.history = state.history.slice(-SLA_QUEUE_HISTORY_MAX)
-    return { expired }
+    if (state.history.length > SLA_QUEUE_HISTORY_MAX) {
+      state.history = state.history.slice(-SLA_QUEUE_HISTORY_MAX)
+      changed = true
+    }
+    return { expired, changed }
   }
 
   async history(): Promise<SlaDeliveryRecord[]> {
@@ -524,8 +538,8 @@ export class SlaDeliveryService {
     return withLock(this.lockDir, 'sla-delivery', async () => {
       const nowMs = this.now()
       const state = await this.loadState()
-      const { expired } = this.prune(state, nowMs)
-      if (expired > 0) await writeFileAtomic(this.filePath, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+      const { changed } = this.prune(state, nowMs)
+      if (changed) await writeFileAtomic(this.filePath, `${JSON.stringify(state)}\n`, { mode: 0o600 })
       return this.buildQueueStatus(state, nowMs, limit)
     })
   }
@@ -743,7 +757,7 @@ export class SlaDeliveryService {
     await ensureDir(dirname(this.filePath))
     return withLock(this.lockDir, 'sla-delivery', async () => {
       const state = await this.loadState()
-      this.prune(state, nowMs)
+      const initialPrune = this.prune(state, nowMs)
       const limit = Math.max(1, Math.min(this.batchLimit, Math.trunc(options.limit ?? this.batchLimit)))
       const idSet = options.ids ? new Set(options.ids) : null
       const due = state.queue
@@ -755,8 +769,8 @@ export class SlaDeliveryService {
       for (const job of due) {
         records.push(await this.attemptLocked(state, job, nowMs))
       }
-      this.prune(state, nowMs)
-      if (due.length > 0) {
+      const finalPrune = this.prune(state, nowMs)
+      if (due.length > 0 || initialPrune.changed || finalPrune.changed) {
         await writeFileAtomic(this.filePath, `${JSON.stringify(state)}\n`, { mode: 0o600 })
       }
       return records

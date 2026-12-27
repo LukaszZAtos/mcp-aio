@@ -10278,5 +10278,140 @@
     "key": "osiris.stallHistoryRow",
     "pl": "{at} · {taskId} · {kind} · poziom {level} · {age} min",
     "en": "{at} · {taskId} · {kind} · level {level} · {age} min"
+  },
+  {
+    "key": "learn.col.rank",
+    "pl": "Pozycja",
+    "en": "Rank"
+  },
+  {
+    "key": "learn.col.impact",
+    "pl": "Wpływ",
+    "en": "Impact"
+  },
+  {
+    "key": "learn.filter.severity",
+    "pl": "Istotność",
+    "en": "Severity"
+  },
+  {
+    "key": "learn.filter.allSeverities",
+    "pl": "Wszystkie istotności",
+    "en": "All severities"
+  },
+  {
+    "key": "learn.filter.dataOnly",
+    "pl": "Tylko z danymi",
+    "en": "Data-backed only"
+  },
+  {
+    "key": "learn.neverUsed.show",
+    "pl": "Pokaż nieużywane ({count})",
+    "en": "Show never used ({count})"
+  },
+  {
+    "key": "learn.neverUsed.hide",
+    "pl": "Ukryj nieużywane ({count})",
+    "en": "Hide never used ({count})"
+  },
+  {
+    "key": "learn.neverUsed.summary",
+    "pl": "Nieużywane narzędzia: {count} w {groups} grupach",
+    "en": "Never used tools: {count} in {groups} groups"
+  },
+  {
+    "key": "learn.groups.title",
+    "pl": "Grupy według wpływu ({count})",
+    "en": "Groups by impact ({count})"
+  },
+  {
+    "key": "learn.groups.row",
+    "pl": "#{rank} {group} · {total} · wpływ {impact} · wysokie {high}",
+    "en": "#{rank} {group} · {total} · impact {impact} · high {high}"
+  },
+  {
+    "key": "learn.export.csv",
+    "pl": "Eksport CSV",
+    "en": "Export CSV"
+  },
+  {
+    "key": "learn.export.json",
+    "pl": "Eksport JSON",
+    "en": "Export JSON"
+  },
+  {
+    "key": "slaQueue.exportsTitle",
+    "pl": "Historia eksportów metryk SLA",
+    "en": "SLA metrics export history"
+  },
+  {
+    "key": "slaQueue.metricsJson",
+    "pl": "Metryki JSON",
+    "en": "Metrics JSON"
+  },
+  {
+    "key": "slaQueue.exportButton",
+    "pl": "Eksportuj metryki",
+    "en": "Export metrics"
+  },
+  {
+    "key": "slaQueue.exportsError",
+    "pl": "Nie udało się wczytać historii eksportów",
+    "en": "Could not load export history"
+  },
+  {
+    "key": "slaQueue.exportError",
+    "pl": "Eksport metryk nie powiódł się",
+    "en": "Metrics export failed"
+  },
+  {
+    "key": "slaQueue.exportDone",
+    "pl": "Zapisano podpisany eksport",
+    "en": "Signed export saved"
+  },
+  {
+    "key": "slaQueue.chainStatus",
+    "pl": "Łańcuch audytowy ({file}): {state} · {checked}/{total}",
+    "en": "Audit chain ({file}): {state} · {checked}/{total}"
+  },
+  {
+    "key": "slaQueue.chainOk",
+    "pl": "OK",
+    "en": "OK"
+  },
+  {
+    "key": "slaQueue.chainBroken",
+    "pl": "przerwany",
+    "en": "broken"
+  },
+  {
+    "key": "slaQueue.chainTrimmed",
+    "pl": "Początek łańcucha jest przycięty.",
+    "en": "The start of the chain is trimmed."
+  },
+  {
+    "key": "slaQueue.exportsEmpty",
+    "pl": "Brak eksportów",
+    "en": "No exports yet"
+  },
+  {
+    "key": "slaQueue.exportRow",
+    "pl": "#{index} {id} · {format} · {at} · hash {hash} · prev {prev}",
+    "en": "#{index} {id} · {format} · {at} · hash {hash} · prev {prev}"
+  },
+  {
+    "key": "slaQueue.exportVerified",
+    "pl": "podpis i łańcuch OK",
+    "en": "signature and chain OK"
+  },
+  {
+    "key": "slaQueue.exportInvalid",
+    "pl": "weryfikacja nieudana: {reason}",
+    "en": "verification failed: {reason}"
+  },
+  {
+    "key": "slaQueue.exportDownload",
+    "pl": "Pobierz plik",
+    "en": "Download file"
   }
 ]

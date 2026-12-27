@@ -626,3 +626,31 @@ Existing suites only:
   quiet hours, daily reminder dedupe, level-2 timing, routings, signed export
   verification and chain linking; browser E2E checks stall history in six
   languages.
+
+## R533 recommendation ranking, folding, filters and export
+
+- Every recommendation now has `impact` (0–100, by kind and severity) and a
+  contiguous 1-based `rank` after filters, sorted by impact desc, severity
+  (high > medium > low), call count desc, then kind/subject/id. `summary.groups`
+  aggregates visible recommendations by group with rank, total, severity
+  counts, max impact, calls and per-kind counts.
+- `never_used` is folded out of the default list into
+  `summary.neverUsed = { count, groups }`; pass `expand=never_used` (or
+  `kind=never_used`) to list the folded rows and receive sorted `tools`.
+  `summary.byKind` still counts folded rows; paging and ranks apply to the
+  visible list.
+- Filters: `dataOnly=1` excludes `never_used` and zero-call
+  `large_schema_low_usage` rows, keeping recommendations backed by real calls;
+  `severity=high|medium|low` filters severity. Invalid values return 400
+  (`INVALID_RECOMMENDATION_*`).
+- `GET /api/observability/recommendations/export?format=csv|json` exports the
+  full filtered list with the same ranking (CSV columns: rank, id, kind,
+  severity, impact, subject_type, subject, group, calls, effect_status, reason,
+  action). Call health uses the lazy `RecommendationPanel`, shows rank/impact,
+  group summaries, the never_used counter/toggle, severity/dataOnly controls
+  and CSV/JSON links; the `call-health` chunk stays within budget.
+- Bug review R530–R532: SLA queue `processQueue` now persists prune-only
+  changes (dead-letter expiry) even with no due jobs, and stale osiris stall
+  state for tasks that are no longer stalled is pruned so a later regression
+  starts a fresh alert/level-2 episode. Tests: `trace-anomaly.test.ts` and
+  `console-views.test.ts` R533 blocks, plus `call-health-browser.mjs`.

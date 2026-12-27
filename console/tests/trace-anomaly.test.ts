@@ -29,6 +29,7 @@ import {
   buildFeedbackInsights,
   buildFeedbackReadModel,
   buildFeedbackSummary,
+  buildRecommendationsCsv,
   buildToolObservabilityCsv,
   buildToolRecommendations,
   listFeedbackReports,
@@ -39,7 +40,7 @@ import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src/store/events.js'
 import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
-import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
+import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
 
@@ -219,7 +220,7 @@ const recCatalog = [
   { tool: 'unused_big', group: 'other', schemaBytes: 5000 },
   { tool: 'tiny_unused', group: 'other', schemaBytes: 100 },
 ]
-const recs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 100 })
+const recs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 100, expand: 'never_used' })
 assert.equal(recs.format, TOOL_RECOMMENDATIONS_FORMAT)
 const recByKind = (kind: string) => recs.recommendations.filter((rec) => rec.kind === kind)
 const errorRec = recByKind('high_error_rate').find((rec) => rec.subject === 'fs_read')!
@@ -246,7 +247,7 @@ assert.equal(groupRec[0]!.numbers.toolsAffected, 1)
 assert.equal(recs.summary.byKind.validation_error_group, 1)
 assert.ok(recs.summary.high >= 1)
 
-const pagedRecs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 1, offset: 0 })
+const pagedRecs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 1, offset: 0, expand: 'never_used' })
 assert.equal(pagedRecs.recommendations.length, 1)
 assert.equal(pagedRecs.paging.total, recs.paging.total)
 assert.equal(pagedRecs.paging.hasMore, true)
@@ -536,6 +537,7 @@ const effectRecs = buildToolRecommendations([], recCatalog, {
   windowMinutes: 60,
   afterMinutes: 60,
   limit: 100,
+  expand: 'never_used',
   reports: effectReports,
 })
 const effectPatternRec = effectRecs.recommendations.find((rec) => rec.kind === 'feedback_error_pattern')!
@@ -2139,6 +2141,24 @@ try {
     const expAgain = await exp.queueStatus(50)
     assert.equal(expAgain.metrics.expired, 1, 'expiry is counted once and persisted')
 
+    // R533 regression: processQueue persists prune-only changes (expired dead letters).
+    let pruneNow = clock
+    const pruneSvc = new SlaDeliveryService(join(r531Dir, 'prune.json'), {
+      ssrf: {
+        resolveHost: publicHost,
+        transport: async () => ({ status: 500, statusText: 'Error', headers: {}, body: Buffer.alloc(0) }),
+      },
+      maxAttempts: 1, batchLimit: 10, deadLetterMaxAgeMs: 5_000,
+      now: () => pruneNow,
+    })
+    await pruneSvc.enqueue('platform', routeOf(['https://hooks.example.test/prune']), 'sla_digest', { event: 'sla_digest', date: '2026-03-22' }, clock)
+    await pruneSvc.processQueue(clock)
+    pruneNow = clock + 6_000
+    assert.deepEqual(await pruneSvc.processQueue(pruneNow), [], 'no due jobs, only expired dead letters')
+    const pruneDisk = JSON.parse(await readFile(join(r531Dir, 'prune.json'), 'utf8')) as { deadLetters?: unknown[]; metrics?: { expired?: number } }
+    assert.equal(pruneDisk.deadLetters?.length, 0, 'prune-only expiry is written even with no due jobs')
+    assert.equal(pruneDisk.metrics?.expired, 1, 'expiry metric is persisted by processQueue')
+
     // Bulk requeue respects the active queue cap.
     let capMode: 'fail' | 'ok' = 'fail'
     const cap = new SlaDeliveryService(join(r531Dir, 'cap.json'), {
@@ -2291,9 +2311,73 @@ try {
     assert.equal(verifySlaMetricsExport(second.file).ok, true)
     assert.equal(second.chainEntry.prevHash, first.chainEntry.entryHash, 'second chain entry links to the first entry hash')
     assert.notEqual(second.chainEntry.entryHash, first.chainEntry.entryHash)
+    assert.equal(typeof first.chainEntry.signature, 'string', 'R533 chain entry keeps signature to recompute entryHash')
+    const chainOk = verifySlaMetricsChain([first.chainEntry, second.chainEntry])
+    assert.equal(chainOk.ok, true)
+    assert.equal(chainOk.checked, 2)
+    assert.equal(chainOk.trimmedStart, false)
+    const brokenPrev = verifySlaMetricsChain([first.chainEntry, { ...second.chainEntry, prevHash: zeros }])
+    assert.equal(brokenPrev.ok, false)
+    assert.equal(brokenPrev.reason, 'prev_hash_mismatch')
+    const brokenHash = verifySlaMetricsChain([first.chainEntry, { ...second.chainEntry, entryHash: 'f'.repeat(64) }])
+    assert.equal(brokenHash.ok, false)
+    assert.equal(brokenHash.reason, 'entry_hash_mismatch')
+    const trimmed = verifySlaMetricsChain([second.chainEntry])
+    assert.equal(trimmed.ok, true)
+    assert.equal(trimmed.trimmedStart, true)
+    assert.equal(trimmed.firstIndex, 2)
   } finally {
     await rm(r532Dir, { recursive: true, force: true })
   }
+}
+
+// R533: recommendation ranking, impact, collapse, dataOnly/severity filters and CSV.
+{
+  const defaultRecs = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, limit: 100 })
+  assert.equal(defaultRecs.recommendations.some((rec) => rec.kind === 'never_used'), false, 'never_used is folded by default')
+  assert.equal(defaultRecs.filters.expand, null)
+  assert.equal(defaultRecs.summary.neverUsed.count, 2)
+  assert.equal(defaultRecs.summary.neverUsed.groups.other, 2)
+  assert.equal(defaultRecs.summary.neverUsed.tools, undefined, 'tools list only on demand')
+  assert.equal(defaultRecs.paging.total, recs.paging.total - 2)
+  assert.equal(defaultRecs.filters.dataOnly, false)
+  assert.equal(defaultRecs.filters.severity, null)
+  const expandedByKind = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, kind: 'never_used', limit: 100 })
+  assert.equal(expandedByKind.recommendations.length, 2)
+  assert.equal(expandedByKind.summary.neverUsed.tools?.length, 2)
+  assert.equal(expandedByKind.filters.expand, 'never_used')
+  assert.ok(recs.recommendations.every((rec, index) => rec.rank === index + 1), 'ranks are contiguous after filters')
+  assert.ok(recs.recommendations.every((rec) => rec.impact >= 0 && rec.impact <= 100))
+  for (let i = 1; i < recs.recommendations.length; i += 1) {
+    const previous = recs.recommendations[i - 1]!
+    const current = recs.recommendations[i]!
+    assert.ok(previous.impact >= current.impact, 'sorted by impact desc')
+    if (previous.impact === current.impact) {
+      const order: Record<string, number> = { high: 0, medium: 1, low: 2 }
+      assert.ok(order[previous.severity]! <= order[current.severity]!, 'severity breaks impact ties')
+    }
+  }
+  assert.equal(recs.summary.groups[0]?.group, recs.recommendations[0]?.group)
+  assert.ok(recs.summary.groups.every((group, index) => group.rank === index + 1))
+  assert.equal(recs.summary.groups.reduce((sum, group) => sum + group.total, 0), recs.paging.total)
+  const highOnly = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, severity: 'high', limit: 100 })
+  assert.ok(highOnly.recommendations.every((rec) => rec.severity === 'high'))
+  assert.equal(highOnly.filters.severity, 'high')
+  const dataOnly = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, dataOnly: true, limit: 100 })
+  assert.equal(dataOnly.filters.dataOnly, true)
+  assert.equal(dataOnly.recommendations.some((rec) => rec.kind === 'never_used'), false)
+  assert.equal(dataOnly.summary.neverUsed.count, 0)
+  assert.ok(dataOnly.recommendations.every((rec) => rec.kind !== 'large_schema_low_usage' || Number(rec.numbers.calls ?? 0) > 0))
+  assert.equal(dataOnly.recommendations.some((rec) => rec.subject === 'unused_big' && rec.kind === 'large_schema_low_usage'), false)
+  const highData = buildToolRecommendations(recEvents, recCatalog, { nowMs, windowMinutes: 60, dataOnly: true, severity: 'high', limit: 100 })
+  assert.ok(highData.recommendations.every((rec) => rec.severity === 'high'))
+  assert.ok(buildRecommendationsCsv([]).startsWith('rank,id,kind,severity,impact,'))
+  const csv = buildRecommendationsCsv(recs.recommendations)
+  const lines = csv.trimEnd().split('\n')
+  assert.equal(lines.length, recs.recommendations.length + 1)
+  assert.ok(lines[1]!.startsWith('1,'), 'CSV keeps the same rank order')
+  assert.ok(lines[1]!.includes(recs.recommendations[0]!.kind))
+  assert.ok(lines[1]!.includes(`,${recs.recommendations[0]!.impact},`))
 }
 
 console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain)')

@@ -112,7 +112,7 @@ import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anom
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
 import { SlaDeliveryService } from './agent-env-mcp-server/src/lib/sla-delivery.js'
-import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, type SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
+import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, verifySlaMetricsChain, verifySlaMetricsExport, type SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
@@ -138,6 +138,7 @@ import {
 import {
   buildFeedbackReadModel,
   buildFeedbackSummary,
+  buildRecommendationsCsv,
   buildToolObservabilityCsv,
   buildToolRecommendations,
   listFeedbackReports,
@@ -7685,6 +7686,7 @@ export async function createMcpAioApp(
     escalated: number
     queued: number
     thresholdMinutes: number
+    stallThresholdMinutes: number
     level2Minutes: number
     taskIds: string[]
   }> {
@@ -7692,7 +7694,7 @@ export async function createMcpAioApp(
     const thresholdMinutes = Math.max(1, Math.round(stallMs / 60_000))
     const level2Minutes = Math.max(1, Math.round(level2Ms / 60_000))
     if (stalled.length === 0) {
-      return { detected: 0, emitted: 0, reminders: 0, escalated: 0, queued: 0, thresholdMinutes, level2Minutes, taskIds: [] }
+      return { detected: 0, emitted: 0, reminders: 0, escalated: 0, queued: 0, thresholdMinutes, stallThresholdMinutes: thresholdMinutes, level2Minutes, taskIds: [] }
     }
     return withLock(join(stores.config.home, '.locks'), 'osiris-stall-alerts', async () => {
       const date = new Date(nowMs).toISOString().slice(0, 10)
@@ -7883,10 +7885,28 @@ export async function createMcpAioApp(
           if (!taskIds.includes(row.id)) taskIds.push(row.id)
         }
       }
+      // R533: drop alert state for tasks that are no longer stalled so a
+      // later regression starts a fresh firstAlertAt/level2 episode.
+      const activeBases = new Set(stalled.map((row) => `${row.id}:${row.status}`))
+      const keptTasks: typeof tasks = {}
+      for (const base of activeBases) {
+        if (tasks[base]) keptTasks[base] = tasks[base]!
+      }
+      tasks = keptTasks
+      const keptKeys: Record<string, string> = {}
+      for (const [key, value] of Object.entries(keys)) {
+        for (const base of activeBases) {
+          if (key === `${base}:level2` || key.startsWith(`${base}:`)) {
+            keptKeys[key] = value
+            break
+          }
+        }
+      }
+      keys = keptKeys
       const trimmedKeys = Object.fromEntries(Object.entries(keys).slice(-500))
       const trimmedTasks = Object.fromEntries(Object.entries(tasks).slice(-200))
       await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 1, keys: trimmedKeys, tasks: trimmedTasks, alerts: alerts.slice(-100) })}\n`, { mode: 0o600 })
-      return { detected: stalled.length, emitted, reminders, escalated, queued, thresholdMinutes, level2Minutes, taskIds }
+      return { detected: stalled.length, emitted, reminders, escalated, queued, thresholdMinutes, stallThresholdMinutes: thresholdMinutes, level2Minutes, taskIds }
     })
   }
 
@@ -7895,6 +7915,19 @@ export async function createMcpAioApp(
   // and one chain entry whose prevHash matches the previous entry hash.
   const slaMetricsExportsDir = join(stores.config.home, 'sla-metrics-exports')
   const slaMetricsChainFile = join(stores.config.home, 'sla-metrics-audit-chain.json')
+
+  async function readSlaMetricsChainEntries(): Promise<Array<Record<string, unknown>>> {
+    try {
+      const raw = await readTextFile(slaMetricsChainFile)
+      if (!raw || raw.length > MAX_HISTORY_FILE_BYTES) return []
+      const parsed = JSON.parse(raw) as { entries?: unknown }
+      return Array.isArray(parsed.entries)
+        ? parsed.entries.filter((row) => Boolean(row) && typeof row === 'object' && !Array.isArray(row)) as Array<Record<string, unknown>>
+        : []
+    } catch {
+      return []
+    }
+  }
 
   async function exportSlaMetricsAudit(format: SlaMetricsFormat): Promise<{
     entry: Record<string, unknown>
@@ -8421,6 +8454,36 @@ export async function createMcpAioApp(
     }
   }
 
+  // R533: shared validation for recommendation filters and export.
+  function parseRecommendationFilterQuery(query: Record<string, unknown>): {
+    ok: boolean
+    code?: string
+    name: string | null
+    group: string | null
+    kind: string | null
+    severity: string | null
+    dataOnly: boolean
+    expand: string | null
+  } {
+    const name = typeof query.name === 'string' ? query.name : null
+    const group = typeof query.group === 'string' ? query.group : null
+    const kind = typeof query.kind === 'string' ? query.kind : null
+    const rawSeverity = typeof query.severity === 'string' ? query.severity.trim().toLowerCase() : ''
+    if (rawSeverity && rawSeverity !== 'high' && rawSeverity !== 'medium' && rawSeverity !== 'low') {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_SEVERITY', name, group, kind, severity: null, dataOnly: false, expand: null }
+    }
+    const rawDataOnly = typeof query.dataOnly === 'string' ? query.dataOnly.trim().toLowerCase() : ''
+    if (rawDataOnly && rawDataOnly !== '1' && rawDataOnly !== 'true' && rawDataOnly !== '0' && rawDataOnly !== 'false') {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_DATA_ONLY', name, group, kind, severity: null, dataOnly: false, expand: null }
+    }
+    const dataOnly = rawDataOnly === '1' || rawDataOnly === 'true'
+    const rawExpand = typeof query.expand === 'string' ? query.expand.trim():''
+    if (rawExpand && rawExpand !== 'never_used') {
+      return { ok: false, code: 'INVALID_RECOMMENDATION_EXPAND', name, group, kind, severity: rawSeverity || null, dataOnly, expand: null }
+    }
+    return { ok: true, name, group, kind, severity: rawSeverity || null, dataOnly, expand: rawExpand || null }
+  }
+
   function collectRecommendationsForExport(
     events: Awaited<ReturnType<typeof stores.traces.read>>,
     reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
@@ -8430,6 +8493,10 @@ export async function createMcpAioApp(
       afterMinutes?: number
       name?: string | null
       group?: string | null
+      kind?: string | null
+      dataOnly?: boolean
+      severity?: string | null
+      expand?: string | null
       tasks?: readonly ObservabilityTask[]
     },
   ): ReturnType<typeof buildToolRecommendations>['recommendations'] {
@@ -8439,6 +8506,7 @@ export async function createMcpAioApp(
     for (let page = 0; page < 50; page += 1) {
       const current = buildToolRecommendations(events, catalog, {
         ...options,
+        expand: options.expand ?? (options.kind ? undefined : 'never_used'),
         limit: 100,
         offset,
         reports,
@@ -8467,6 +8535,7 @@ export async function createMcpAioApp(
     for (let page = 0; page < 50; page += 1) {
       const current = buildToolRecommendations(events, catalog, {
         ...options,
+        expand: 'never_used',
         limit: 100,
         offset,
         reports,
@@ -8645,10 +8714,82 @@ export async function createMcpAioApp(
 
   // R520/R521: data-driven recommendations per tool and per group. Built from
   // the R519 read model, the committed tool schema snapshot and feedback.
+  // R533: ranked recommendation export (CSV or JSON) with the same filters.
+  app.get('/api/observability/recommendations/export', requireScope('traces:read'), async (req, res) => {
+    try {
+      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (format !== 'csv' && format !== 'json') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RECOMMENDATION_EXPORT_FORMAT', error: 'INVALID_RECOMMENDATION_EXPORT_FORMAT' })
+        return
+      }
+      const filterParams = parseRecommendationFilterQuery(req.query as Record<string, unknown>)
+      if (!filterParams.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: filterParams.code, error: filterParams.code })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const nowMs = Date.now()
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
+      const reports = await stores.observabilityFeedback.list(access)
+      const { tasks: accessibleTasks } = await listTasksWithTrends(access, nowMs, { events, reports })
+      const baseOptions = {
+        nowMs,
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes,
+        name: filterParams.name,
+        group: filterParams.group,
+        kind: filterParams.kind,
+        dataOnly: filterParams.dataOnly,
+        severity: filterParams.severity,
+        expand: filterParams.expand,
+        reports,
+        tasks: accessibleTasks,
+        osirisCostPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
+      }
+      const catalog = getToolSchemaCatalog()
+      const first = buildToolRecommendations(events, catalog, { ...baseOptions, limit: 100, offset: 0 })
+      const all = [...first.recommendations]
+      const total = first.paging.total
+      for (let offset = all.length; offset < total && offset < 5000; offset += 100) {
+        const page = buildToolRecommendations(events, catalog, { ...baseOptions, limit: 100, offset })
+        if (page.recommendations.length === 0) break
+        all.push(...page.recommendations)
+      }
+      if (format === 'csv') {
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+        res.setHeader('Content-Disposition', 'attachment; filename="tool-recommendations.csv"')
+        res.setHeader('Cache-Control', 'no-store')
+        res.status(200).send(buildRecommendationsCsv(all))
+        return
+      }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...first,
+        recommendations: all,
+        paging: {
+          limit: Math.max(1, total),
+          offset: 0,
+          total,
+          returned: all.length,
+          hasMore: false,
+          nextOffset: null,
+        },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.get('/api/observability/recommendations', requireScope('traces:read'), async (req, res) => {
     try {
       const access = ownerAccessFor(req)
       const events = await stores.traces.read({ limit: 5000, access })
+      const filterParams = parseRecommendationFilterQuery(req.query as Record<string, unknown>)
+      if (!filterParams.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: filterParams.code, error: filterParams.code })
+        return
+      }
       const reports = await stores.observabilityFeedback.list(access)
       const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
       const nowMs = Date.now()
@@ -8657,9 +8798,12 @@ export async function createMcpAioApp(
         nowMs,
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
         afterMinutes,
-        name: typeof req.query.name === 'string' ? req.query.name : null,
-        group: typeof req.query.group === 'string' ? req.query.group : null,
-        kind: typeof req.query.kind === 'string' ? req.query.kind : null,
+        name: filterParams.name,
+        group: filterParams.group,
+        kind: filterParams.kind,
+        dataOnly: filterParams.dataOnly,
+        severity: filterParams.severity,
+        expand: filterParams.expand,
         limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
         reports,
@@ -9087,6 +9231,89 @@ export async function createMcpAioApp(
       }
       const result = await exportSlaMetricsAudit(format)
       sendRedactedJson(res, 201, { ok: true, export: result.entry, file: result.file })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R533: SLA export history with audit-chain preview (operator only).
+  app.get('/api/observability/sla/queue/metrics/exports', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : ''
+      if (rawLimit && !/^[1-9]\d*$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_EXPORT_LIMIT', error: 'INVALID_SLA_EXPORT_LIMIT' })
+        return
+      }
+      const parsedLimit = rawLimit ? Number(rawLimit) : 20
+      if (parsedLimit < 1 || parsedLimit > 100) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_EXPORT_LIMIT', error: 'INVALID_SLA_EXPORT_LIMIT' })
+        return
+      }
+      const limit = parsedLimit
+      const entries = await readSlaMetricsChainEntries()
+      const chain = verifySlaMetricsChain(entries)
+      const latest = entries.slice(-limit).reverse()
+      const rows = []
+      for (const entry of latest) {
+        const id = typeof entry.id === 'string' ? entry.id : ''
+        const safeId = /^slaexp_[a-f0-9]{16}$/.test(id)
+        const file = typeof entry.file === 'string' && entry.file === `sla-metrics-exports/${id}.json` ? entry.file : null
+        let verification: ReturnType<typeof verifySlaMetricsExport> = {
+          ok: false, contentValid: false, signatureValid: false, chainEntryValid: false, reason: 'file_missing',
+        }
+        if (safeId && file) {
+          try {
+            const raw = await readTextFile(join(slaMetricsExportsDir, `${id}.json`))
+            if (!raw) throw new Error('missing')
+            verification = verifySlaMetricsExport(JSON.parse(raw))
+          } catch {
+            verification = { ok: false, contentValid: false, signatureValid: false, chainEntryValid: false, reason: 'file_unreadable' }
+          }
+        } else if (!safeId) {
+          verification = { ok: false, contentValid: false, signatureValid: false, chainEntryValid: false, reason: 'invalid_id' }
+        }
+        rows.push({
+          ...entry,
+          downloadUrl: safeId ? `/api/observability/sla/queue/metrics/exports/${id}/download` : null,
+          verification,
+        })
+      }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        chainFile: 'sla-metrics-audit-chain.json',
+        generatedAt: new Date().toISOString(),
+        totalEntries: entries.length,
+        limit,
+        chain,
+        exports: rows,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R533: download one signed SLA export file for offline verification (operator only).
+  app.get('/api/observability/sla/queue/metrics/exports/:id/download', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id : ''
+      if (!/^slaexp_[a-f0-9]{16}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_EXPORT_ID', error: 'INVALID_SLA_EXPORT_ID' })
+        return
+      }
+      let raw: string
+      try {
+        const loaded = await readTextFile(join(slaMetricsExportsDir, `${id}.json`))
+        if (!loaded) throw new Error('missing')
+        raw = loaded
+      } catch {
+        sendRedactedJson(res, 404, { ok: false, code: 'SLA_EXPORT_NOT_FOUND', error: 'SLA_EXPORT_NOT_FOUND' })
+        return
+      }
+      res.status(200)
+        .setHeader('Content-Type', 'application/json; charset=utf-8')
+        .setHeader('Content-Disposition', `attachment; filename="${id}.json"`)
+        .setHeader('Cache-Control', 'no-store')
+        .send(raw.endsWith('\n') ? raw : `${raw}\n`)
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -9635,6 +9862,8 @@ export async function createMcpAioApp(
         exportFormat: 'json',
         ...exported,
         feedback: feedback ?? buildFeedbackSummary(reports, exportNowMs),
+        stallThresholdMinutes: Math.max(1, Math.round(stores.config.osirisStallMs / 60000)),
+        stallHistory: await readOsirisStallHistory(100),
       }
       if (effects) payload.effects = { window: effects.window, summary: effects.summary, recommendations: effects.recommendations, patterns: effects.patterns, tools: effects.tools }
       if (tasksRequested) {

@@ -130,6 +130,30 @@ interface SlaQueueData {
   deadLetters: SlaQueueJob[]
 }
 
+interface SlaExportVerification {
+  ok: boolean
+  contentValid: boolean
+  signatureValid: boolean
+  chainEntryValid: boolean
+  reason: string
+}
+interface SlaExportRow {
+  index?: number
+  id?: string
+  createdAt?: string
+  format?: string
+  prevHash?: string
+  entryHash?: string
+  downloadUrl?: string | null
+  verification?: SlaExportVerification
+}
+interface SlaExportsData {
+  chainFile?: string
+  totalEntries?: number
+  chain?: { ok: boolean; checked: number; brokenAt: number | null; reason: string; trimmedStart: boolean; firstIndex: number | null }
+  exports?: SlaExportRow[]
+}
+
 interface RecommendationEffectivenessProps {
   taskPaging?: {
     offset: number
@@ -156,6 +180,33 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [requeueBusy, setRequeueBusy] = useState(false)
   const [requeueMessage, setRequeueMessage] = useState<string | null>(null)
   const [requeueError, setRequeueError] = useState<string | null>(null)
+  const [slaExports, setSlaExports] = useState<SlaExportsData | null>(null)
+  const [slaExportsError, setSlaExportsError] = useState<string | null>(null)
+  const [slaExportBusy, setSlaExportBusy] = useState(false)
+  const [slaExportMessage, setSlaExportMessage] = useState<string | null>(null)
+
+  const loadSlaExports = async (): Promise<void> => {
+    try {
+      const result = await apiRequest<SlaExportsData>('/api/observability/sla/queue/metrics/exports?limit=10')
+      setSlaExports(result)
+      setSlaExportsError(null)
+    } catch {
+      setSlaExportsError(__t('slaQueue.exportsError'))
+    }
+  }
+
+  const createSlaExport = async (): Promise<void> => {
+    setSlaExportBusy(true)
+    try {
+      await apiRequest('/api/observability/sla/queue/metrics/export', { method: 'POST', body: { format: 'json' } })
+      setSlaExportMessage(__t('slaQueue.exportDone'))
+      await loadSlaExports()
+    } catch {
+      setSlaExportsError(__t('slaQueue.exportError'))
+    } finally {
+      setSlaExportBusy(false)
+    }
+  }
 
   const loadSlaQueue = async (): Promise<void> => {
     try {
@@ -223,6 +274,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
         if (!cancelled) setOsirisError(__t('osiris.loadError'))
       })
     void loadSlaQueue()
+    void loadSlaExports()
     return () => {
       cancelled = true
     }
@@ -549,6 +601,64 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
             )}
           </>
         )}
+        <div data-sla-metrics-exports className="mt-2 border-t border-line pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono uppercase text-ph">{__t('slaQueue.exportsTitle')}</span>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-micro">
+              <a data-sla-metrics-export-link="json" className="text-ph underline" href="/api/observability/sla/queue/metrics?format=json">{__t('slaQueue.metricsJson')}</a>
+              <a data-sla-metrics-export-link="prometheus" className="text-ph underline" href="/api/observability/sla/queue/metrics?format=prometheus">Prometheus</a>
+              <button
+                type="button"
+                data-sla-export-create
+                disabled={slaExportBusy}
+                onClick={() => void createSlaExport()}
+                className="border border-ph-faint px-2 py-1 text-micro text-ph disabled:opacity-40"
+              >
+                {__t('slaQueue.exportButton')}
+              </button>
+            </div>
+          </div>
+          {slaExportsError && <p role="alert" className="mt-1 text-danger">{slaExportsError}</p>}
+          {slaExportMessage && <p data-sla-export-message className="mt-1 text-ok">{slaExportMessage}</p>}
+          {slaExports && (
+            <div className="mt-1 space-y-1 font-mono text-muted-ink">
+              <div data-sla-chain-status={slaExports.chain?.ok ? 'ok' : 'broken'}>
+                {__t('slaQueue.chainStatus', {
+                  state: slaExports.chain?.ok ? __t('slaQueue.chainOk') : __t('slaQueue.chainBroken'),
+                  checked: formatNumber(slaExports.chain?.checked ?? 0),
+                  total: formatNumber(slaExports.totalEntries ?? 0),
+                  file: slaExports.chainFile ?? 'sla-metrics-audit-chain.json',
+                })}
+                {slaExports.chain?.trimmedStart ? ` ${__t('slaQueue.chainTrimmed')}` : ''}
+              </div>
+              {(slaExports.exports ?? []).length === 0 && <div>{__t('slaQueue.exportsEmpty')}</div>}
+              {(slaExports.exports ?? []).map((row) => (
+                <div key={row.id ?? `${row.index}`} data-sla-export-row={row.id ?? row.index} className="flex flex-wrap items-center gap-2">
+                  <span className="text-ink">
+                    {__t('slaQueue.exportRow', {
+                      index: formatNumber(row.index ?? 0),
+                      id: row.id ?? '-',
+                      format: row.format ?? '-',
+                      at: row.createdAt ?? '-',
+                      hash: (row.entryHash ?? '').slice(0, 12),
+                      prev: (row.prevHash ?? '').slice(0, 12),
+                    })}
+                  </span>
+                  <span data-sla-export-verified={row.verification?.ok ? 'ok' : 'bad'} className={row.verification?.ok ? 'text-ok' : 'text-danger'}>
+                    {row.verification?.ok
+                      ? __t('slaQueue.exportVerified')
+                      : __t('slaQueue.exportInvalid', { reason: row.verification?.reason ?? 'invalid' })}
+                  </span>
+                  {row.downloadUrl && (
+                    <a data-sla-export-download={row.id ?? ''} className="text-ph underline" href={row.downloadUrl} download>
+                      {__t('slaQueue.exportDownload')}
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {taskPaging && (
