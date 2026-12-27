@@ -18,7 +18,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # One group per commit on main; a newer push does not cancel this run.
+  # per-commit: this workflow commits screenshots, and a cancelled run would leave
+  # the captures stale for a commit whose trigger no later push repeats.
   group: site-captures-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 

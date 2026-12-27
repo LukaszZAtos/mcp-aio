@@ -14,6 +14,8 @@ on:
 
 concurrency:
   # All commits measure the same live host. Queue up to 100 pending audits.
+  # shared resource: the live host, so every audit queues behind the one running
+  # instead of cancelling it.
   group: lighthouse-freebuff-live
   queue: max
   cancel-in-progress: false
