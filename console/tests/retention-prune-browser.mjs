@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -123,6 +123,8 @@ let log = ''
 try {
   await mkdir(join(home, 'sla-metrics-exports'), { recursive: true })
   await writeFile(orphanPath, JSON.stringify({ marker: 'r537-orphan' }))
+  const oldOrphanAt = new Date(Date.now() - 48 * 60 * 60_000)
+  await utimes(orphanPath, oldOrphanAt, oldOrphanAt)
   const tsx = process.platform === 'win32' ? 'tsx.cmd' : 'tsx'
   server = spawn(join(consoleRoot, 'node_modules', '.bin', tsx), ['server.ts'], {
     cwd: consoleRoot,
