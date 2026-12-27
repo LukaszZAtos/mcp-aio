@@ -37,7 +37,7 @@ unchanged.
 
 Contract read from the osiris-lite integration document `mcp-aio-feedback.md`
 (`docs/integration`, external repository) and the osiris-lite validator
-`src/mcpAioLoopFeedback.ts`.
+`mcpAioLoopFeedback.ts`.
 
 Changes:
 
