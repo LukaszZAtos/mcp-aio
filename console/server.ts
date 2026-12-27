@@ -7885,7 +7885,7 @@ export async function createMcpAioApp(
       }
       const trimmedKeys = Object.fromEntries(Object.entries(keys).slice(-500))
       const trimmedTasks = Object.fromEntries(Object.entries(tasks).slice(-200))
-      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 2, keys: trimmedKeys, tasks: trimmedTasks, alerts: alerts.slice(-100) })}\n`, { mode: 0o600 })
+      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 1, keys: trimmedKeys, tasks: trimmedTasks, alerts: alerts.slice(-100) })}\n`, { mode: 0o600 })
       return { detected: stalled.length, emitted, reminders, escalated, queued, thresholdMinutes, level2Minutes, taskIds }
     })
   }

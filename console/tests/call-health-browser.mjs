@@ -152,7 +152,7 @@ try {
   await writeFile(join(home, 'observability-tasks.json'), `${JSON.stringify(seedTask())}\n`)
   const r532AlertAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString()
   await writeFile(join(home, 'osiris-stall-alerts.json'), `${JSON.stringify({
-    version: 2,
+    version: 1,
     keys: {},
     tasks: {},
     alerts: [
