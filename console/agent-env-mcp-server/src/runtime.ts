@@ -1,6 +1,7 @@
 import { isCheckedSearch } from './lib/search-learning.js'
 import { BridgePolicyStore, runWithBridgePolicy } from './lib/bridge-policy.js'
-import { GatewayResponseCache } from './lib/gateway-cache.js'
+import { TeamMemoryGovernanceStore, type TeamMemoryRole } from './lib/team-memory-policy.js'
+import { GatewayResponseCache, resolveMutationTargetTool } from './lib/gateway-cache.js'
 import { OutputGuardrailStore } from './lib/output-guardrail.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
@@ -281,6 +282,8 @@ export interface UnifiedStores {
   tokenLoopGuard: TokenLoopGuard
   /** Shared bridge trust policies, budgets and circuit state for API and MCP call paths. */
   bridgePolicyStore: BridgePolicyStore
+  /** Shared team-memory visibility rules for API and MCP memory reads. */
+  teamMemoryGovernanceStore: TeamMemoryGovernanceStore
   /** Runtime output guardrail for indirect prompt-injection, beacon and DLP inspection. */
   outputGuardrailStore: OutputGuardrailStore
   /** Identity-isolated read-only gateway response cache with domain invalidation. */
@@ -1096,6 +1099,7 @@ export async function createUnifiedStores(
   })
   const tokenLoopGuard = new TokenLoopGuard(cfg.home)
   const bridgePolicyStore = new BridgePolicyStore(cfg.home)
+  const teamMemoryGovernanceStore = new TeamMemoryGovernanceStore(cfg.home)
   const outputGuardrailStore = new OutputGuardrailStore(cfg.home)
   const gatewayCache = new GatewayResponseCache(cfg.home)
   const webhooks = new WebhookService(events, tokens)
@@ -1308,6 +1312,7 @@ export async function createUnifiedStores(
     observabilityTasks,
     tokenLoopGuard,
     bridgePolicyStore,
+    teamMemoryGovernanceStore,
     outputGuardrailStore,
     gatewayCache,
     appStore,
@@ -2909,6 +2914,8 @@ export function buildMcpServerInstance(
     sessionId?: string
     agent?: string
     runId?: string | null
+    /** Team-memory role of the caller for MCP memory reads; omitted keeps legacy unrestricted reads. */
+    teamMemoryRole?: TeamMemoryRole | null
     enforcePolicyGates?: boolean
     allowedGroups?: string[]
     allowedExtraTools?: string[]
@@ -3419,6 +3426,8 @@ export function buildMcpServerInstance(
     },
   }
   registerMemoryTools(server, stores.memory, stores.config, context, {
+    governance: stores.teamMemoryGovernanceStore,
+    teamMemoryRole: options?.teamMemoryRole ?? null,
     onMemoryChanged: async (event) => {
       if (!eventsExtensionEnabled()) return
       try {
@@ -4678,6 +4687,7 @@ export function buildMcpServerInstance(
       Boolean(name) &&
       !options?.internalCatalog &&
       toolReadOnlyRegistry.get(name!) === true
+    const cacheRootsKey = [...clientRootsRegistry.roots(clientRootsSessionId)].sort().join('|')
     const cacheKeyInput = isReadOnlyCacheCall || (name && !options?.internalCatalog)
       ? {
           callerIdentity:
@@ -4692,6 +4702,9 @@ export function buildMcpServerInstance(
             cacheReqState?.artifactOperator ? 'artifact-op' : 'no-artifact-op',
             cacheReqState?.guardianOperator ? 'guardian-op' : 'no-guardian-op',
             cacheReqState?.lang ?? 'en',
+            `roots=${cacheRootsKey}`,
+            `maxInline=${cacheReqState?.maxInlineOutputChars ?? 'default'}`,
+            `largeMode=${cacheReqState?.largeResultsMode ?? 'default'}`,
           ],
           toolName: name!,
           args: params.arguments,
@@ -4700,6 +4713,16 @@ export function buildMcpServerInstance(
     if (isReadOnlyCacheCall && cacheKeyInput) {
       const cached = await stores.gatewayCache.get<Awaited<ReturnType<typeof next>>>(cacheKeyInput).catch(() => null)
       if (cached && cached.hit) {
+        if (enforceLoopGuard && name) {
+          await stores.tokenLoopGuard
+            .recordCallResult({
+              tokenId: loopTokenId!,
+              tool: name,
+              args: params.arguments,
+              ok: true,
+            })
+            .catch(() => {})
+        }
         return cached.value
       }
     }
@@ -4757,7 +4780,10 @@ export function buildMcpServerInstance(
           await stores.gatewayCache.set(cacheKeyInput, budgetedResult).catch(() => {})
         }
       } else {
-        stores.gatewayCache.invalidateForMutation(name)
+        const mutationTargetTool = resolveMutationTargetTool(name, params.arguments)
+        if (toolReadOnlyRegistry.get(mutationTargetTool) !== true) {
+          stores.gatewayCache.invalidateForMutation(mutationTargetTool)
+        }
       }
     }
     if (!pendingTokenBudget) return budgetedResult
