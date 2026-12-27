@@ -159,7 +159,7 @@ export function registerAutomationTools(
     {
       title: 'Create an incoming webhook trigger',
       description:
-        'Register an incoming POST /api/hooks/:slug webhook trigger authenticated by a generated bearer secret. Protected by the Approval Gate.',
+        'Register an incoming webhook trigger. It listens at /api/hooks/:slug and checks a generated bearer secret. Protected by the Approval Gate.',
       inputSchema: z.object({
         name: z.string().min(1).max(100).describe('Human-friendly webhook name'),
         slug: z.string().min(2).max(49).describe('URL slug (lowercase letters, digits, hyphens, underscores)'),

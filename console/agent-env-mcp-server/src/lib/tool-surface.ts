@@ -13,7 +13,8 @@ import { MCP_APPS_OUTPUT_SHAPES } from '../mcp-apps/schemas.js'
 export const MAX_TOP_LEVEL_PARAMS = 8
 export const MIN_DESCRIPTION_CHARS = 120
 export const MAX_DESCRIPTION_CHARS = 350
-export const DESCRIPTION_CORE_CHARS = 27
+/** An opening shorter than this takes the next sentence along when it fits. */
+export const DESCRIPTION_CORE_CHARS = 40
 
 export interface DuplicatePairDecision {
   id: string
@@ -188,16 +189,51 @@ function stripStructured(base: string): string {
   return (cut >= 0 ? cleaned.slice(0, cut) : cleaned).trim()
 }
 
-function truncateCore(text: string, maxChars: number): string {
-  const cleaned = text.replace(/\s+/g, ' ').trim()
-  const firstSentence = cleaned.match(/^.*?[.!?](?:\s|$)/)?.[0]?.trim() ?? cleaned
-  const source = firstSentence.length <= maxChars ? firstSentence : cleaned
-  if (source.length <= maxChars) return source
-  const cut = source.slice(0, maxChars - 1)
-  const lastSpace = cut.lastIndexOf(' ')
-  let body = (lastSpace > 15 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\-]+$/, '').trim()
-  body = body.replace(/\b(?:a|an|the|of|to|for|with|and|or|in|on|by|from|into|as|that|which|its|their|your)$/i, '').trim()
-  return `${body.replace(/[,;:\-]+$/, '')}.`
+/** Sentences of a description. A dot in "e.g.", "SKILL.md" or an open bracket does not end one. */
+function sentencesOf(text: string): string[] {
+  const out: string[] = []
+  let start = 0
+  for (const end of text.matchAll(/[.!?](?=\s|$)/g)) {
+    const sentence = text.slice(start, end.index + 1)
+    if (/\b(?:e\.g|i\.e|etc|vs|approx|incl)\.$/i.test(sentence) && end.index + 1 < text.length) continue
+    if (sentence.split('(').length > sentence.split(')').length) continue
+    out.push(sentence.trim())
+    start = end.index + 1
+  }
+  const rest = text.slice(start).trim()
+  if (rest) out.push(rest)
+  return out
+}
+
+/**
+ * What the tool does, in whole sentences. A purpose cut in the middle ("Store or
+ * append a durable.") tells an agent nothing, so a short opening takes the next
+ * sentence along, and one that is too long ends at a clause, never at a loose word.
+ */
+export function describeCore(text: string, maxChars: number): string {
+  const closed = (value: string) => (/[.!?]$/.test(value) ? value : `${value}.`)
+  const [first = '', ...rest] = sentencesOf(text.replace(/\s+/g, ' ').trim())
+  let core = closed(first)
+  if (core.length <= maxChars) {
+    for (const sentence of rest) {
+      const longer = `${core} ${closed(sentence)}`
+      if (core.length >= DESCRIPTION_CORE_CHARS || longer.length > maxChars) break
+      core = longer
+    }
+    return core
+  }
+  const window = first.slice(0, maxChars - 1)
+  const open = (value: string) => value.split('(').length > value.split(')').length
+  // Only a clause end outside brackets counts, so no list in brackets stays open.
+  const clause = [...window.matchAll(/, |; |: | — | - /g)]
+    .map((mark) => mark.index)
+    .filter((index) => index >= DESCRIPTION_CORE_CHARS && !open(window.slice(0, index)))
+    .at(-1)
+  let cut = window.slice(0, clause ?? window.lastIndexOf(' '))
+  if (open(cut)) cut = cut.slice(0, cut.lastIndexOf('('))
+  const loose = /(?:[\s,;:—-]+|\s(?:a|an|the|of|to|for|with|and|or|in|on|by|from|into|as|that|which|its|their|your))$/i
+  while (loose.test(cut)) cut = cut.replace(loose, '')
+  return closed(cut)
 }
 
 export type RetrySafety = 'safe_read_only' | 'safe_idempotent' | 'never_retry'
@@ -282,7 +318,6 @@ export interface SurfaceDescriptionInput {
  */
 export function surfaceDescriptionFor(input: SurfaceDescriptionInput): string {
   const base = stripStructured(input.baseDescription || '')
-  const core = CORE_OVERRIDES[input.name] ?? truncateCore(base || `Tool ${input.name} performs one MCP-AIO operation.`, DESCRIPTION_CORE_CHARS)
   const readOnly = input.readOnlyHint === true
   const destructive = input.destructiveHint === true && !readOnly
   const meta = META_GUIDANCE[input.name]
@@ -331,7 +366,11 @@ export function surfaceDescriptionFor(input: SurfaceDescriptionInput): string {
       : retry === 'safe_idempotent'
         ? 'Retry safety: safe_idempotent (same arguments have no extra effect).'
         : 'Retry safety: never_retry (retry only with the same Idempotency-Key).'
-  return `${core} When to use: ${when}; ${altText}. Returns: ${returns}. Side effects: ${side}. ${retryText}${healedMarkers}`
+  const guidance = ` When to use: ${when}; ${altText}. Returns: ${returns}. Side effects: ${side}. ${retryText}${healedMarkers}`
+  // The purpose gets all the room the fixed guidance leaves.
+  const core = CORE_OVERRIDES[input.name]
+    ?? describeCore(base || `Tool ${input.name} performs one MCP-AIO operation.`, MAX_DESCRIPTION_CHARS - guidance.length)
+  return `${core}${guidance}`
 }
 
 /** Returns true when a JSON schema exposes more than the top-level parameter limit. */
