@@ -35,7 +35,7 @@ Notable changes to the operator console in `console/`. The format follows
 ### R545 Skills over MCP limits/auto-download and SEP-3415 webhook hardening (27 December 2026)
 
 - Skills over MCP (`console/agent-env-mcp-server/src/lib/skills-extension.ts`, `store/skills.ts`): align with SEP-2640 — declare `io.modelcontextprotocol/skills` with `resources` in `server/discover` (`directoryRead: true`), serve `skills/list`/`skills/get` with complete atomic manifests (`sha256:` digest and byte size computed from the served bytes, never split across pages), files through `resources/read` with `SKILL_DIGEST_MISMATCH` on a changed file, and raise the per-skill limits to 512 resources and 16 MiB (the skill store walk limit rises from 200 to 2048 so large manifests are not truncated). Skills over the limits are omitted entirely.
-- R527 auto-download hook (`sources/sync.ts`, `sources/import.ts`, `server.ts`): automatic skill sync downloads new or changed catalog entries into the skill store with an `Auto-downloaded by skill sync from <source>` version reason; Skills over MCP publishes those auto-downloaded skills, updates source-managed skills, and never overwrites a local edit (which then requires gate promotion). Existing catalog-only behavior and diff events stay unchanged.
+- R527 auto-download hook (`sources/sync.ts`, `sources/import.ts`, `server.ts`): automatic skill sync downloads new or changed catalog entries into the skill store with an `Auto-downloaded by skill sync from <source>` version reason; Skills over MCP publishes those auto-downloaded skills, updates source-managed skills, and never overwrites a local edit (which then requires gate promotion). Baseline auto-download is limited to non-built-in user sources so first boot does not download every entry of the large built-in directories; built-in sources still auto-download their newly added or changed entries. A finished sync run is published in status only after its state file is written, so `lastRun` never appears without the persisted state or the scheduled next run. Existing catalog-only behavior and diff events stay unchanged.
 - Events webhooks (`store/webhooks.ts`): SEP-3415 client-supplied `whsec_` HMAC secret, TTL refresh on repeat subscribe and selector unsubscribe already present; retry queue now uses exactly 5 s, 30 s, 2 min and 5 min (`WEBHOOK_RETRY_DELAYS_MS`, 5 attempts, signature regenerated per attempt), HTTPS-only targets, private/special-use address refusal, and development-only `trustedOrigins` (`AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS`); in production `trustedOrigins` and the local HTTP/private test switches are ignored.
 - Tests: `skills-extension.test.ts` adds a skill over 512 files, a skill over 16 MiB, an atomic 52-file manifest with a changed-file `SKILL_DIGEST_MISMATCH`; `external-catalog.test.ts` adds R527 auto-download plus Skills over MCP publication and local-edit protection; `events-extension.test.ts` adds the exact retry schedule, dev-only trustedOrigins/production gate checks, bad webhook signature and malformed client secret checks, alongside the existing expired TTL, retry-after-error and rejected private address tests.
 
@@ -218,9 +218,22 @@ Notable changes to the operator console in `console/`. The format follows
 - Fix three logic bugs in `output-guardrail.ts`: neutralize multilingual/poisoning-scanner `high` prompt-injection lines in `sanitize` mode (not only English regex matches); decouple `redactPii` from `redactText` so `redactSecrets: false` never masks secrets and tighten `PHONE_CANDIDATE_RE` boundaries so digit runs inside tokens/keys are never corrupted; tighten `CARD_CANDIDATE_RE` boundaries to prevent partial matches inside 20+ digit tracking IDs.
 - Add opt-in `wrapUntrustedOutput` structural demarcation (`<untrusted_tool_output source="...">...</untrusted_tool_output>`) with closing-tag breakout escaping (applied once on multi-chunk outputs) and regression tests in `console/tests/output-guardrail.test.ts`.
 
+### Memory saves no longer drop corrections (26 December 2026)
+
+- `memory_set` compared notes by word overlap (Jaccard 0.85) and answered `duplicate` for anything close, keeping the old text. In a long note a changed port, an added sentence or an inserted "never" was lost without an error. An overwrite of the same key now always stores the new text.
+- Under another key only the same words in the same order count as a duplicate; casing, spacing and sentence punctuation may differ. Close notes are both kept and the reply names the similar one, so `memory_consolidate` can merge them.
+- Two notes that differ only in a workspace path no longer overwrite each other.
+- Regression tests in `console/tests/state.test.ts`.
+
 ### Scope team-memory governance snapshots and memory reads to the caller role (26 December 2026)
 
 - `GET /api/memory/governance` returned every proposal (including `value` for `security/` and `restricted/` keys) to any `memory:read` caller, and `GET /api/memory` (list and search) bypassed the namespace rules entirely, so a viewer token could read restricted notes. Both routes now derive the effective role from token scopes (`admin` → admin, `memory:write` → contributor, otherwise viewer) and filter through `filterVisibleMemoryRecords` / the new `snapshot(status, role)` parameter; snapshot counts and proposal lists are recomputed over visible items. Regression in `console/tests/team-memory-policy.test.ts` checks viewer/contributor/admin proposal visibility and asserts the route wiring. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/team-memory-role-filtered-reads.md`.
+
+### Fit `env_overview` into one answer (26 December 2026)
+
+- On a hub with 20 or more skills `env_overview` passed the 24,000-character inline budget, so the first call an agent is told to make returned about 2,400 tokens of artifact notice instead of the orientation. It now returns tool counts per group (`toolGroupCounts`) and skill descriptions cut to 120 characters.
+- The `toolGroups` list of names is gone from this answer: `tools/list` names the tools a session can call, `tool_search` finds one by task and `skill_list` returns whole descriptions. The tool schema is unchanged.
+- Regression in `console/tests/overview-recovery.test.ts` builds a hub with 60 long skill descriptions and 200 memory keys.
 
 ### Automatic verification, regression summary and verified export (26 December 2026)
 
@@ -451,6 +464,10 @@ Notable changes to the operator console in `console/`. The format follows
 - Add `console/agent-env-mcp-server/src/lib/skill-provenance.ts` (`all-in-one-plan.md` E2 & R29 T14): Ed25519 keypair/signing/verification via built-in `node:crypto`, CRLF-normalized bundle SHA-256 digests, trusted publisher keyring (`skill-provenance.json`, refuses private key uploads, supports revocation), digest pinning, and installed drift detection.
 - Mount `/api/skills/provenance`, `/api/skills/provenance/keys`, `/api/skills/provenance/keys/:keyId`, `/api/skills/provenance/verify`, and `/api/skills/provenance/install` (422 on unsigned/tampered, `dryRun` default `true`) before `/api/skills/:slug` in `console/server.ts`.
 - Register `skill-provenance.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/skill-provenance.test.ts`.
+
+### Stop an orphaned browser wait from masking the real width failure (25 December 2026)
+
+- `Console widths` could fail with `page.waitForResponse: Target page, context or browser has been closed` instead of the defect that caused it: in `console/tests/view-recovery-browser.mjs` a `page.waitForResponse` raced against another step stayed pending when that step threw, and `browser.close()` rejected it as an uncaught exception (job `160088685820`, run `51783661099`). Waits that are raced against another step now go through `tracked()` and each block settles its leftovers with `await settleWaits()` in a `finally`; the Dojo comparison block also asserts that the delayed response was awaited instead of calling `.finished()` on `undefined`. No assertion was removed or relaxed. Proof: `console/docs/proof/view-recovery-wait-settlement.md`.
 
 ### Preserve `${MCP_AIO_TOKEN}` in `/api/operator/host-setup` and enable 1-click Git skill install (25 December 2026)
 

@@ -212,7 +212,10 @@ file, 50-child pagination and invalid file/unknown/trailing-slash/cursor
 URIs. R545 adds checks for a skill over 512 files, a skill over 16 MiB, a
 complete 52-file manifest in one atomic entry, a changed file answering
 `SKILL_DIGEST_MISMATCH`, and R527 auto-download publication with local-edit
-protection. The official conformance 0.2.0 scenario
+protection. R527 auto-download skips baseline entries of built-in sources so a
+fresh home does not download the whole built-in catalog at boot; newly added or
+changed entries of built-in sources and baseline entries of user sources still
+download into the skill store. The official conformance 0.2.0 scenario
 `sep-2640-skills-directory` passes 7/7 checks against the real server
 (`console/docs/proof/r476-skills-directory.md`).
 

@@ -2,12 +2,14 @@
  * R344: offline fact comparison for memory saves.
  *
  * No model, no network and no rules keyed on specific text, ids or tool names.
- * The helpers tokenize text into general word/number tokens and apply two
- * threshold rules:
+ * The helpers tokenize text into general word/number tokens and apply three
+ * rules:
  *
- * - duplicate: the content-token multisets have Jaccard similarity at or above
- *   DUPLICATE_JACCARD_THRESHOLD (punctuation, casing and sentence order do not
- *   change the multiset).
+ * - same statement: the same words in the same order; only casing, spacing and
+ *   sentence punctuation may differ. This is the only rule that lets a save
+ *   skip writing, because anything looser drops real corrections.
+ * - similar: the content-token multisets have Jaccard similarity at or above
+ *   DUPLICATE_JACCARD_THRESHOLD. Used to suggest notes to consolidate.
  * - contradiction: both statements share the same leading frame (the attribute
  *   before a copula, a scalar verb, a preposition, or a prepositional frame),
  *   and their remaining tails are different value-like tokens (content-only
@@ -82,7 +84,23 @@ export function factJaccard(oldValue: string, newValue: string): number {
   return tokenJaccard(factContentTokens(oldValue), factContentTokens(newValue))
 }
 
-/** Near-identical in meaning: content tokens match at/above the threshold. */
+/**
+ * The same statement written again. Symbols inside a word stay significant, so
+ * "a != b", "-5" and "v1.2" are never equal to "a == b", "5" and "v1 2".
+ */
+export function isSameStatement(oldValue: string, newValue: string): boolean {
+  const words = (text: string) =>
+    text
+      .normalize('NFKC')
+      .toLowerCase()
+      .split(/\s+/)
+      .map((word) => word.replace(/[.,;:!?]+$/u, ''))
+      .filter(Boolean)
+      .join(' ')
+  return words(oldValue) === words(newValue)
+}
+
+/** Similar enough to review together: content tokens match at/above the threshold. */
 export function areDuplicateFacts(
   oldValue: string,
   newValue: string,

@@ -688,8 +688,8 @@ async function main() {
     } catch {
       overview = null
     }
-    const toolGroups = Array.isArray(overview?.toolGroups) ? overview.toolGroups : []
-    const groupedTools = toolGroups.reduce((sum, entry) => sum + (Array.isArray(entry.tools) ? entry.tools.length : 0), 0)
+    const toolGroups = Object.values(overview?.toolGroupCounts ?? {})
+    const groupedTools = toolGroups.reduce((sum, count) => sum + count, 0)
     const manualSetup = overview?.manualSetup && typeof overview.manualSetup === 'object' ? overview.manualSetup : {}
     const manualSetupHosts = Object.keys(manualSetup).sort()
     const rootsHome = typeof overview?.roots?.home === 'string' ? resolve(overview.roots.home) : null

@@ -622,4 +622,36 @@ try {
   }
 }
 
+// R545 regression: a built-in source baseline must not download its whole
+// catalog at fresh-home boot; a later added entry still downloads.
+{
+  const dir = await mkdtemp(join(tmpdir(), 'skill-sync-r545-builtin-'))
+  try {
+    const cfg = { ...config, home: dir, skillSyncMaxSources: 1, skillSyncIntervalMs: 60_000, skillSyncBackoffMs: 5000 }
+    const sourceStore = new SourceStore(join(dir, 'sources.json'), join(dir, 'cache'), [{
+      id: 'builtin-source', kind: 'url', label: 'Builtin source',
+      target: 'https://example.org/r545-builtin-catalog.json', path: '', ref: 'main',
+      builtin: true, lastSyncAt: null, lastError: null,
+    }])
+    await sourceStore.init()
+    const skills = new SkillStore(join(dir, 'skills'))
+    let entries = [{ name: 'builtin-one', description: 'First', url: 'https://example.org/builtin-one/SKILL.md' }]
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url.includes('r545-builtin-catalog')) return Response.json(entries)
+      return new Response('Built-in skill instructions.')
+    }
+    const service = new SkillSyncService(sourceStore, cfg, { skills })
+    await service.runOnce('manual')
+    assert.equal(await skills.read('builtin-one'), null, 'built-in baseline does not auto-download existing entries')
+    entries = [...entries, { name: 'builtin-two', description: 'Second', url: 'https://example.org/builtin-two/SKILL.md' }]
+    await service.runOnce('manual')
+    assert.equal(await skills.read('builtin-one'), null, 'existing built-in baseline entry stays untouched')
+    assert.ok(await skills.read('builtin-two'), 'new entry of a built-in source downloads on a later run')
+  } finally {
+    globalThis.fetch = originalFetch
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 await import('./skill-repo-import.test.js')

@@ -318,10 +318,9 @@ export class SkillSyncService {
     }
   }
 
-  private async saveState(): Promise<void> {
-    const retained = pruneSkillSyncRetention(this.runs, this.backoffs, Date.now())
-    this.runs = retained.runs
-    this.backoffs = retained.backoffs
+  private async saveState(pendingRun?: SkillSyncRun): Promise<void> {
+    const baseRuns = pendingRun ? [pendingRun, ...this.runs] : this.runs
+    const retained = pruneSkillSyncRetention(baseRuns, this.backoffs, Date.now())
     let runs = retained.runs.slice(0, MAX_HISTORY)
     let backoffs = retained.backoffs
     let payload: PersistedSkillSyncState = { version: 1, runs, backoffs }
@@ -342,6 +341,9 @@ export class SkillSyncService {
       await rename(temp, this.stateFile)
     } catch (error) {
       console.warn('[skill-sync] state persist failed', safeError(error))
+    } finally {
+      this.runs = runs
+      this.backoffs = backoffs
     }
   }
 
@@ -483,6 +485,10 @@ export class SkillSyncService {
             ]))
             const candidates = result.catalog.entries.filter((entry) => {
               if (!entry.url && !entry.instructions) return false
+              // Built-in directories have large shared catalogs; seeding a
+              // fresh home must not download every entry at boot. Their new or
+              // changed entries still download on later non-baseline runs.
+              if (diff.baseline && source.builtin) return false
               if (diff.baseline) return true
               const key = `${entry.name.trim().toLowerCase()}\u0000${(entry.path ?? '').trim()}`
               const old = prior.get(key)
@@ -567,13 +573,13 @@ export class SkillSyncService {
       sources: results,
       diff: runDiff,
     }
-    this.runs.unshift(run)
-    this.runs = this.runs.slice(0, MAX_HISTORY)
     const outcome = results.map((item) => `${item.id}:${item.status}${item.reason ? `:${item.reason}` : ''}${item.status === 'ok' ? `:${item.entries}` : ''}`).join(',')
     console.log(
       `[skill-sync] run=${run.id} trigger=${run.trigger}       fetched=${run.fetched} skipped=${run.skipped} errors=${run.errors} entries=${run.entries} downloaded=${downloaded} diff=+${run.diff.added}/-${run.diff.removed}/~${run.diff.changed} durationMs=${run.durationMs} sources=${outcome || 'none'}`,
     )
-    await this.saveState()
+    // Publish the finished run and schedule the next tick only after the state
+    // write completes, so status() never exposes a run that is not persisted.
+    await this.saveState(run)
     return run
   }
 
