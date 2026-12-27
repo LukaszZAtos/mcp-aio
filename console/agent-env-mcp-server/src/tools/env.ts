@@ -870,6 +870,13 @@ export function enforceTokenMcpPolicy(
   }
 }
 
+const SHORT_DESCRIPTION_CHARS = 120
+
+function shortDescription(text: string): string {
+  const chars = Array.from(text.replace(/\s+/g, ' ').trim())
+  return chars.length <= SHORT_DESCRIPTION_CHARS ? chars.join('') : `${chars.slice(0, SHORT_DESCRIPTION_CHARS - 1).join('').trimEnd()}…`
+}
+
 export function registerEnvTools(
   server: McpServer,
   config: Config,
@@ -960,7 +967,7 @@ export function registerEnvTools(
           skills: (skillList ?? []).slice(0, 20).map((s) => ({
             slug: s.slug,
             name: s.name,
-            description: s.description,
+            description: shortDescription(s.description),
           })),
           recentHandovers: (handoverOverview?.recent ?? []).map((h) => ({
             id: h.id,
@@ -969,7 +976,10 @@ export function registerEnvTools(
             updatedAt: h.updatedAt,
           })),
           workspaceTopLevel: (topFiles ?? []).slice(0, 25).map((f) => f.path),
-          toolGroups: TOOL_GROUPS,
+          // Counts only: every tool name pushed this answer over the inline budget, and
+          // then the agent got an artifact notice instead of its orientation.
+          toolGroupCounts: Object.fromEntries(TOOL_GROUPS.map((g) => [g.group, g.tools.length])),
+          more: 'Counts cover the whole hub; your token may allow fewer groups. tools/list names the tools you can call, tool_search finds one by task, skill_list has whole descriptions.',
           // R403: one line per host that has no write plan, so a user knows what to do by hand.
           manualSetup: manualSetupByHost(),
         })

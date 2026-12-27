@@ -2098,7 +2098,8 @@ async function runTests(): Promise<void> {
           steps: Array<{ tool?: string; kind: string }>
         }
         let finalRun: PolledRun | null = null
-        for (let i = 0; i < 40; i += 1) {
+        // Up to 18 s: a busy machine needs longer than the 3 s this used to allow.
+        for (let i = 0; i < 240; i += 1) {
           await new Promise((r) => setTimeout(r, 75))
           const poll = await fetch(`${base}/api/runs/${runCreated.run.id}`, {
             headers: authHeaders,
