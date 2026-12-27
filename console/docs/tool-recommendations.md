@@ -661,7 +661,8 @@ Existing suites only:
   `format=json|csv|ndjson` (default JSON). CSV and NDJSON stream page by page
   and have no fixed row cap; JSON returns the full list or a bounded slice.
 - Paging: `page` (1-based strict digits) and `pageSize` (1–100, strict digits;
-  `pageSize` alone implies `page=1`). Invalid values return 400
+  `pageSize` alone implies `page=1`; R535 raises the limit to 1000 and adds
+  cursor paging below). Invalid values return 400
   `INVALID_RECOMMENDATION_PAGE` or `INVALID_RECOMMENDATION_PAGE_SIZE`. The
   export keeps the same ranking (impact, severity, calls), filters and
   `dataOnly`/`severity`/`group` behavior. `never_used` stays folded unless
@@ -682,3 +683,35 @@ Existing suites only:
   links. A request sequence guard ignores stale responses after fast filter
   changes or unmount. The panel adds an NDJSON export link
   (`[data-rec-export="ndjson"]`).
+
+## R535 cursor streaming, large pages and task retention
+
+- Cursor: recommendation list and export responses return
+  `paging.nextCursor` (also `X-Next-Cursor` on export responses). Pass
+  `after=<cursor>` to continue strictly after the last returned row. The
+  cursor is an opaque base64url JSON token `{ v: 1, asOf, key }`; `key` is the
+  stable rank key `[impact, severityOrder, calls, kindOrder, subject, id]`.
+  `asOf` freezes the snapshot time, so events recorded after the first page
+  cannot shift ranks, duplicate rows or skip rows. `filters.after` and
+  `paging.after` echo the cursor. Malformed tokens return 400
+  `INVALID_RECOMMENDATION_CURSOR`; combining `after` with `page` returns 400
+  `INVALID_RECOMMENDATION_PAGING`.
+- Large pages: export `pageSize` accepts 1–1000. Pages above 100 are assembled
+  from several 100-row builder chunks inside one response, and `after` +
+  `pageSize` is accepted by JSON, CSV and NDJSON export. `pageSize=1001` still
+  returns 400 `INVALID_RECOMMENDATION_PAGE_SIZE`.
+- Cursor in CSV/NDJSON: both formats accept `after` and `pageSize`; CSV keeps
+  the header on each page and sets `X-Next-Cursor`, NDJSON `meta` carries
+  `after`, `nextCursor` and `returned`. Following `nextCursor` yields every
+  remaining row exactly once.
+- Ordering fix: severity ties rank high → medium → low and kind ties follow
+  `KIND_ORDER` (was inverted in the first R535 cursor key comparator); covered
+  by a direct `compareRecommendations` test.
+- Group export: the Call health `group=` link already carries the selected
+  group to CSV/JSON/NDJSON export from R534; R535 tests the cursor/group
+  combination and NDJSON group links.
+- Task retention: `observability-tasks.json` keeps at most 500 tasks and drops
+  tasks older than 180 days (by `updatedAt`, falling back to `createdAt`).
+  `pruneObservabilityTasks` keeps whole task objects, the store prunes on load
+  and persist, and the new public `prune(nowMs)` persists
+  `trimmedStart`/`trimmedAt` without bumping `version: 1`.

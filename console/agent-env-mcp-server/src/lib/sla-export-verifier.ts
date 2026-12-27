@@ -2,6 +2,7 @@
  * R534: offline verification of a signed SLA metrics export against the audit
  * chain file (JSON or NDJSON from the operator chain endpoint).
  */
+import { readFileSync } from 'node:fs'
 import { verifySlaMetricsChain, verifySlaMetricsExport } from './sla-metrics-export.js'
 
 export interface ParsedSlaChainFile {
@@ -113,4 +114,98 @@ export function verifySlaExportArtifact(
     }
   }
   return { ok: errors.length === 0, file, chain, matchedEntry, errors }
+}
+
+export interface SlaExportBatchRow {
+  exportFile: string
+  ok: boolean
+  id: string | null
+  index: number | null
+  format: string | null
+  file: ReturnType<typeof verifySlaMetricsExport> | null
+  chain: ReturnType<typeof verifySlaMetricsChain> | null
+  matchedEntry: boolean
+  errors: string[]
+  error?: string
+}
+
+export interface SlaExportBatchResult {
+  ok: boolean
+  total: number
+  passed: number
+  failed: number
+  usageErrors: number
+  chainFile: string | null
+  chainFormat: string | null
+  chain: ReturnType<typeof verifySlaMetricsChain> | null
+  chainError: string | null
+  results: SlaExportBatchRow[]
+}
+
+/** R535: verify several exported files against one chain in a single pass. */
+export function verifySlaExportBatchFiles(
+  exportPaths: readonly string[],
+  chainPath: string | null = null,
+): SlaExportBatchResult {
+  const base = {
+    chainFile: chainPath || null,
+    chainFormat: null as string | null,
+    chain: null as ReturnType<typeof verifySlaMetricsChain> | null,
+    chainError: null as string | null,
+    results: [] as SlaExportBatchRow[],
+  }
+  let chainEntries: unknown[] | null = null
+  if (chainPath) {
+    try {
+      const parsed = parseSlaChainFile(readFileSync(chainPath, 'utf8'))
+      chainEntries = parsed.entries
+      base.chainFormat = parsed.format
+      base.chain = verifySlaMetricsChain(parsed.entries)
+    } catch (error) {
+      base.chainError = error instanceof Error ? error.message : String(error)
+      return { ok: false, total: exportPaths.length, passed: 0, failed: 0, usageErrors: exportPaths.length, ...base, results: [] }
+    }
+  }
+  const results: SlaExportBatchRow[] = []
+  let passed = 0
+  let failed = 0
+  let usageErrors = 0
+  for (const exportFile of exportPaths) {
+    let raw: unknown
+    try {
+      raw = JSON.parse(readFileSync(exportFile, 'utf8'))
+    } catch (error) {
+      usageErrors += 1
+      results.push({
+        exportFile, ok: false, id: null, index: null, format: null, file: null, chain: base.chain, matchedEntry: false,
+        errors: [`read_error:${error instanceof Error ? error.message : String(error)}`], error: 'read_error',
+      })
+      continue
+    }
+    const verified = verifySlaExportArtifact(raw, chainEntries)
+    const record = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
+    const row: SlaExportBatchRow = {
+      exportFile,
+      ok: verified.ok,
+      id: typeof record.id === 'string' ? record.id : null,
+      index: typeof record.index === 'number' ? record.index : null,
+      format: typeof record.format === 'string' ? record.format : null,
+      file: verified.file,
+      chain: verified.chain ?? base.chain,
+      matchedEntry: verified.matchedEntry,
+      errors: verified.errors,
+    }
+    if (verified.ok) passed += 1
+    else failed += 1
+    results.push(row)
+  }
+  return {
+    ok: usageErrors === 0 && failed === 0 && passed > 0,
+    total: exportPaths.length,
+    passed,
+    failed,
+    usageErrors,
+    ...base,
+    results,
+  }
 }

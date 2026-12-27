@@ -147,11 +147,42 @@ interface SlaExportRow {
   downloadUrl?: string | null
   verification?: SlaExportVerification
 }
+interface RetentionStateBase {
+  file?: string
+  exists?: boolean
+  sizeBytes?: number
+  trimmedStart?: boolean
+  oldestAt?: string | null
+  newestAt?: string | null
+}
+interface RetentionStatus {
+  generatedAt?: string
+  chain?: RetentionStateBase & { entries?: number }
+  exports?: { dir?: string; exists?: boolean; files?: number; sizeBytes?: number; oldestAt?: string | null; newestAt?: string | null }
+  osirisStallAlerts?: RetentionStateBase & { alerts?: number }
+  slaDeliveries?: RetentionStateBase & { deliveries?: number; history?: number }
+  skillSyncState?: RetentionStateBase & { runs?: number; backoffs?: number }
+  tasks?: RetentionStateBase & { tasks?: number; retainedTasks?: number }
+}
 interface SlaExportsData {
   chainFile?: string
   totalEntries?: number
   chain?: { ok: boolean; checked: number; brokenAt: number | null; reason: string; trimmedStart: boolean; firstIndex: number | null }
   exports?: SlaExportRow[]
+  retention?: RetentionStatus
+}
+
+function formatBytes(value: number | undefined): string {
+  const bytes = typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} kB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+function retentionTime(value: string | null | undefined): string {
+  return value && value.length > 0 ? value : '—'
+}
+function retentionFlag(value: boolean | undefined): string {
+  return value ? __t('retention.yes') : __t('retention.no')
 }
 
 interface RecommendationEffectivenessProps {
@@ -656,6 +687,65 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                   )}
                 </div>
               ))}
+              {slaExports.retention && (
+                <div data-retention-status className="mt-2 space-y-1 border-t border-line pt-2 font-mono text-micro text-muted-ink">
+                  <div className="uppercase text-ph">{__t('retention.title')}</div>
+                  <div data-retention-row="chain">
+                    {__t('retention.chain', {
+                      entries: formatNumber(slaExports.retention.chain?.entries ?? 0),
+                      size: formatBytes(slaExports.retention.chain?.sizeBytes),
+                      trimmed: retentionFlag(slaExports.retention.chain?.trimmedStart),
+                      oldest: retentionTime(slaExports.retention.chain?.oldestAt),
+                      newest: retentionTime(slaExports.retention.chain?.newestAt),
+                    })}
+                  </div>
+                  <div data-retention-row="exports">
+                    {__t('retention.exports', {
+                      files: formatNumber(slaExports.retention.exports?.files ?? 0),
+                      size: formatBytes(slaExports.retention.exports?.sizeBytes),
+                      oldest: retentionTime(slaExports.retention.exports?.oldestAt),
+                      newest: retentionTime(slaExports.retention.exports?.newestAt),
+                    })}
+                  </div>
+                  <div data-retention-row="osiris">
+                    {__t('retention.osiris', {
+                      alerts: formatNumber(slaExports.retention.osirisStallAlerts?.alerts ?? 0),
+                      size: formatBytes(slaExports.retention.osirisStallAlerts?.sizeBytes),
+                      trimmed: retentionFlag(slaExports.retention.osirisStallAlerts?.trimmedStart),
+                      oldest: retentionTime(slaExports.retention.osirisStallAlerts?.oldestAt),
+                      newest: retentionTime(slaExports.retention.osirisStallAlerts?.newestAt),
+                    })}
+                  </div>
+                  <div data-retention-row="deliveries">
+                    {__t('retention.deliveries', {
+                      records: formatNumber(slaExports.retention.slaDeliveries?.deliveries ?? 0),
+                      history: formatNumber(slaExports.retention.slaDeliveries?.history ?? 0),
+                      size: formatBytes(slaExports.retention.slaDeliveries?.sizeBytes),
+                      oldest: retentionTime(slaExports.retention.slaDeliveries?.oldestAt),
+                      newest: retentionTime(slaExports.retention.slaDeliveries?.newestAt),
+                    })}
+                  </div>
+                  <div data-retention-row="skills">
+                    {__t('retention.skills', {
+                      runs: formatNumber(slaExports.retention.skillSyncState?.runs ?? 0),
+                      backoffs: formatNumber(slaExports.retention.skillSyncState?.backoffs ?? 0),
+                      size: formatBytes(slaExports.retention.skillSyncState?.sizeBytes),
+                      oldest: retentionTime(slaExports.retention.skillSyncState?.oldestAt),
+                      newest: retentionTime(slaExports.retention.skillSyncState?.newestAt),
+                    })}
+                  </div>
+                  <div data-retention-row="tasks">
+                    {__t('retention.tasks', {
+                      tasks: formatNumber(slaExports.retention.tasks?.tasks ?? 0),
+                      retained: formatNumber(slaExports.retention.tasks?.retainedTasks ?? 0),
+                      size: formatBytes(slaExports.retention.tasks?.sizeBytes),
+                      trimmed: retentionFlag(slaExports.retention.tasks?.trimmedStart),
+                      oldest: retentionTime(slaExports.retention.tasks?.oldestAt),
+                      newest: retentionTime(slaExports.retention.tasks?.newestAt),
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

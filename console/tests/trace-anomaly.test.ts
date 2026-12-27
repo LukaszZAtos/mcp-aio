@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -21,6 +22,8 @@ import {
 import { buildOtelObservabilityEventPayload, otelLogsUrl } from '../agent-env-mcp-server/src/lib/otel.js'
 import {
   ObservabilityTaskStore,
+  pruneObservabilityTasks,
+  TASK_MAX_STORED,
   validateTaskEvidence,
   type ObservabilityTask,
 } from '../agent-env-mcp-server/src/store/observability-tasks.js'
@@ -34,7 +37,9 @@ import {
   RECOMMENDATION_CSV_HEADER,
   buildToolObservabilityCsv,
   buildToolRecommendations,
+  compareRecommendations,
   listFeedbackReports,
+  parseRecommendationCursor,
   validateFeedbackReport,
   TOOL_RECOMMENDATIONS_FORMAT,
 } from '../agent-env-mcp-server/src/lib/tool-learning.js'
@@ -43,7 +48,7 @@ import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src
 import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
 import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
-import { parseSlaChainFile, verifySlaExportArtifact } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
+import { parseSlaChainFile, verifySlaExportArtifact, verifySlaExportBatchFiles } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -1133,17 +1138,18 @@ assert.deepEqual(
 const r525TzDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r525-tz-'))
 try {
   const r525TzPath = join(r525TzDir, 'observability-tasks.json')
+  const r525TzDate = new Date(Date.now() - 2 * 24 * 60 * 60_000).toISOString().slice(0, 10)
   await writeFile(r525TzPath, JSON.stringify({
     version: 1,
     tasks: [
-      { id: 'otk_tz_old', recommendationId: 'r1', status: 'accepted', createdAt: '2026-01-01T10:00:00+02:00' },
-      { id: 'otk_tz_new', recommendationId: 'r2', status: 'accepted', createdAt: '2026-01-01T09:00:00Z' },
+      { id: 'otk_tz_old', recommendationId: 'r1', status: 'accepted', createdAt: `${r525TzDate}T10:00:00+02:00` },
+      { id: 'otk_tz_new', recommendationId: 'r2', status: 'accepted', createdAt: `${r525TzDate}T09:00:00Z` },
     ],
   }))
   const r525TzStore = new ObservabilityTaskStore(r525TzPath)
   const r525TzList = await r525TzStore.list({ operator: true })
   assert.deepEqual(r525TzList.map((task) => task.id), ['otk_tz_new', 'otk_tz_old'], 'UTC 09:00 is newer than UTC 08:00')
-  assert.equal(r525TzList[1]!.createdAt, '2026-01-01T08:00:00.000Z')
+  assert.equal(r525TzList[1]!.createdAt, `${r525TzDate}T08:00:00.000Z`)
 } finally {
   await rm(r525TzDir, { recursive: true, force: true })
 }
@@ -2349,6 +2355,58 @@ try {
     assert.equal(ndjsonChainFile.entries.length, 1)
     assert.equal(ndjsonChainFile.trimmedStart, true)
     assert.equal(verifySlaExportArtifact(second.file, ndjsonChainFile.entries).ok, true, 'NDJSON chain export verifies the file')
+    // R535: batch CLI helper verifies several exports against one chain in one call.
+    const r535Export1 = join(r532Dir, 'slaexp_1.json')
+    const r535Export2 = join(r532Dir, 'slaexp_2.json')
+    const r535Tampered = join(r532Dir, 'slaexp_bad.json')
+    const r535Chain = join(r532Dir, 'chain.json')
+    await writeFile(r535Export1, JSON.stringify(first.file))
+    await writeFile(r535Export2, JSON.stringify(second.file))
+    await writeFile(r535Tampered, JSON.stringify({ ...first.file, content: `${first.file.content} ` }))
+    await writeFile(r535Chain, JSON.stringify({ version: 1, entries: [first.chainEntry, second.chainEntry], trimmedStart: false, firstIndex: 1 }))
+    const r535BatchOk = verifySlaExportBatchFiles([r535Export1, r535Export2], r535Chain)
+    assert.equal(r535BatchOk.ok, true)
+    assert.equal(r535BatchOk.total, 2)
+    assert.equal(r535BatchOk.passed, 2)
+    assert.equal(r535BatchOk.failed, 0)
+    assert.equal(r535BatchOk.usageErrors, 0)
+    assert.equal(r535BatchOk.chainFormat, 'json')
+    assert.ok(r535BatchOk.results.every((row) => row.ok && row.matchedEntry && row.chain?.ok === true))
+    const r535BatchFail = verifySlaExportBatchFiles([r535Export1, r535Tampered], r535Chain)
+    assert.equal(r535BatchFail.ok, false)
+    assert.equal(r535BatchFail.passed, 1)
+    assert.equal(r535BatchFail.failed, 1)
+    assert.equal(r535BatchFail.usageErrors, 0)
+    assert.ok(r535BatchFail.results[1]!.errors.length > 0)
+    const r535BatchUsage = verifySlaExportBatchFiles([r535Export1, join(r532Dir, 'missing.json')], r535Chain)
+    assert.equal(r535BatchUsage.ok, false)
+    assert.equal(r535BatchUsage.passed, 1)
+    assert.equal(r535BatchUsage.failed, 0)
+    assert.equal(r535BatchUsage.usageErrors, 1)
+    const r535BatchBadChain = verifySlaExportBatchFiles([r535Export1], join(r532Dir, 'missing-chain.json'))
+    assert.equal(r535BatchBadChain.ok, false)
+    assert.equal(typeof r535BatchBadChain.chainError, 'string')
+    assert.equal(r535BatchBadChain.usageErrors, 1)
+    // R535: CLI multi-file exits 0 all ok, 1 verification failure, 2 usage/read error.
+    const r535Tsx = join(process.cwd(), 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx')
+    const r535Cli = (...cliArgs: string[]) => spawnSync(r535Tsx, ['scripts/verify-sla-export.mts', ...cliArgs], { cwd: process.cwd(), encoding: 'utf8' })
+    const r535CliOk = r535Cli(r535Export1, r535Export2, '--chain', r535Chain, '--json')
+    assert.equal(r535CliOk.status, 0, r535CliOk.stderr)
+    const r535CliJson = JSON.parse(r535CliOk.stdout) as { ok: boolean; passed: number; total: number }
+    assert.equal(r535CliJson.ok, true)
+    assert.equal(r535CliJson.passed, 2)
+    const r535CliText = r535Cli(r535Export1, r535Export2, '--chain', r535Chain)
+    assert.equal(r535CliText.status, 0, r535CliText.stderr)
+    assert.ok(r535CliText.stdout.includes('SUMMARY: 2/2 verified'))
+    const r535CliFail = r535Cli(r535Export1, r535Tampered, '--chain', r535Chain, '--json')
+    assert.equal(r535CliFail.status, 1)
+    const r535CliFailJson = JSON.parse(r535CliFail.stdout) as { ok: boolean; passed: number; failed: number; usageErrors: number }
+    assert.equal(r535CliFailJson.ok, false)
+    assert.equal(r535CliFailJson.passed, 1)
+    assert.equal(r535CliFailJson.failed, 1)
+    assert.equal(r535CliFailJson.usageErrors, 0)
+    assert.equal(r535Cli().status, 2, 'no export path is a usage error')
+    assert.equal(r535Cli(r535Export1, join(r532Dir, 'missing.json'), '--chain', r535Chain).status, 2, 'unreadable export is a usage error')
     // R534: trimming keeps the newest entries and reports the dropped prefix.
     const fakeEntries = Array.from({ length: 205 }, (_, index) => ({
       id: `slaexp_${String(index + 1).padStart(16, '0')}`,
@@ -2470,4 +2528,131 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows)')
+// R535: stable recommendation cursor, >100 pages and task retention.
+{
+  // Cursor parse validation and frozen snapshot across event inflow.
+  assert.equal(parseRecommendationCursor('not-a-cursor').ok, false)
+  const r535RankBase = { impact: 50, severity: 'high' as const, kind: 'high_error_rate' as const, subject: 'tool_a', id: 'high_error_rate:tool_a', numbers: { calls: 3 } }
+  assert.ok(compareRecommendations(r535RankBase, { ...r535RankBase, subject: 'tool_b', id: 'high_error_rate:tool_b' }) < 0)
+  assert.ok(compareRecommendations(r535RankBase, { ...r535RankBase, severity: 'low', id: 'high_error_rate:tool_a:low' }) < 0, 'high severity ranks before low on equal impact')
+  assert.ok(compareRecommendations(r535RankBase, { ...r535RankBase, kind: 'never_used', id: 'never_used:tool_a' }) < 0, 'higher impact kind ranks before never_used')
+  assert.ok(compareRecommendations(r535RankBase, { ...r535RankBase, numbers: { calls: 1 }, id: 'high_error_rate:tool_a:lowcalls' }) < 0, 'more calls rank first on equal impact and severity')
+  const r535Base = { nowMs, windowMinutes: 60, limit: 2, expand: 'never_used' as const }
+  const r535First = buildToolRecommendations(recEvents, recCatalog, r535Base)
+  assert.ok(r535First.paging.nextCursor, 'first page exposes a cursor')
+  const r535Parsed = parseRecommendationCursor(r535First.paging.nextCursor!)
+  assert.equal(r535Parsed.ok, true)
+  if (r535Parsed.ok) {
+    assert.equal(r535Parsed.cursor.asOf, nowMs, 'cursor stores the snapshot timestamp')
+    assert.equal(r535Parsed.cursor.v, 1)
+  }
+  const r535Snapshot = buildToolRecommendations(recEvents, recCatalog, { ...r535Base, limit: 100 })
+  const r535SnapshotIds = r535Snapshot.recommendations.map((rec) => rec.id)
+  const r535InflowEvents: TraceEvent[] = [...recEvents]
+  for (let i = 0; i < 6; i += 1) {
+    r535InflowEvents.push(makeEvent({
+      offsetMs: -30_000 - i * 1000,
+      tool: 'fs_read',
+      status: 'error',
+      error: 'Invalid arguments: required field path is missing',
+      durationMs: 900,
+    }))
+  }
+  const r535Collected = r535First.recommendations.map((rec) => rec.id)
+  let r535Cursor: string | null = r535First.paging.nextCursor
+  let r535Guard = 0
+  while (r535Cursor) {
+    r535Guard += 1
+    assert.ok(r535Guard < 100, 'cursor chain terminates')
+    const page = buildToolRecommendations(r535InflowEvents, recCatalog, { ...r535Base, nowMs: nowMs + 120_000, after: r535Cursor })
+    assert.equal(page.generatedAt, new Date(nowMs).toISOString(), 'cursor keeps the original snapshot time')
+    assert.equal(page.filters.after, r535Cursor)
+    assert.equal(page.paging.after, r535Cursor)
+    for (const rec of page.recommendations) r535Collected.push(rec.id)
+    r535Cursor = page.paging.nextCursor
+  }
+  assert.deepEqual(r535Collected, r535SnapshotIds, 'cursor pages are stable under event inflow: no duplicates or skips')
+  assert.equal(new Set(r535Collected).size, r535Collected.length)
+  const r535Fresh = buildToolRecommendations(r535InflowEvents, recCatalog, { ...r535Base, nowMs: nowMs + 120_000, limit: 100 })
+  assert.equal(r535Fresh.generatedAt, new Date(nowMs + 120_000).toISOString())
+  // A large recommendation set pages through the 100-row builder limit with cursors.
+  const r535ManyEvents: TraceEvent[] = []
+  const r535ManyCatalog = []
+  for (let i = 0; i < 130; i += 1) {
+    const tool = `r535_tool_${String(i).padStart(3, '0')}`
+    r535ManyCatalog.push({ tool, group: 'other', schemaBytes: 100 })
+    for (let j = 0; j < 9; j += 1) {
+      r535ManyEvents.push(makeEvent({
+        offsetMs: 60_000 + i * 100 + j * 1000,
+        tool,
+        status: j < 8 ? 'error' : 'ok',
+        error: j < 8 ? 'Invalid arguments: required field path is missing' : undefined,
+      }))
+    }
+  }
+  const r535ManyFirst = buildToolRecommendations(r535ManyEvents, r535ManyCatalog, { nowMs, windowMinutes: 60, limit: 100 })
+  assert.ok(r535ManyFirst.paging.total > 100, 'fixture yields more than 100 recommendations')
+  assert.equal(r535ManyFirst.recommendations.length, 100)
+  const r535ManyIds = r535ManyFirst.recommendations.map((rec) => rec.id)
+  let r535ManyCursor = r535ManyFirst.paging.nextCursor
+  while (r535ManyCursor) {
+    const page = buildToolRecommendations(r535ManyEvents, r535ManyCatalog, { nowMs, windowMinutes: 60, limit: 100, after: r535ManyCursor })
+    for (const rec of page.recommendations) r535ManyIds.push(rec.id)
+    r535ManyCursor = page.paging.nextCursor
+  }
+  assert.equal(r535ManyIds.length, r535ManyFirst.paging.total)
+  assert.equal(new Set(r535ManyIds).size, r535ManyFirst.paging.total, 'large cursor stream has no duplicates')
+  // Task age/count retention keeps complete tasks and metadata persisted.
+  const r535TaskDay = 24 * 60 * 60_000
+  const r535RealNow = Date.now()
+  const r535TaskDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r535-tasks-'))
+  try {
+    const r535Store = new ObservabilityTaskStore(join(r535TaskDir, 'observability-tasks.json'))
+    await r535Store.init()
+    const r535Input = {
+      recommendationId: 'high_error_rate:r535_tool', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r535_tool', group: 'other',
+      reason: 'Error rate high', numbers: { calls: 9, errors: 8 }, action: 'Fix tool.',
+    }
+    const r535Aged = await r535Store.accept(r535Input, 'tok-a', r535RealNow - 170 * r535TaskDay)
+    const r535FreshTask = await r535Store.accept({ ...r535Input, recommendationId: 'high_error_rate:r535_tool_2' }, 'tok-a', r535RealNow - 1000)
+    const r535Pruned = await r535Store.prune(r535RealNow + 20 * r535TaskDay)
+    assert.equal(r535Pruned.trimmed, true)
+    assert.equal(r535Pruned.dropped, 1)
+    const r535StoredRaw = JSON.parse(await readFile(join(r535TaskDir, 'observability-tasks.json'), 'utf8')) as { version: number; tasks: ObservabilityTask[]; trimmedStart?: boolean; trimmedAt?: string }
+    assert.equal(r535StoredRaw.version, 1)
+    assert.equal(r535StoredRaw.tasks.length, 1)
+    assert.equal(r535StoredRaw.tasks[0]!.id, r535FreshTask.id)
+    assert.notEqual(r535StoredRaw.tasks[0]!.id, r535Aged.id)
+    assert.equal(r535StoredRaw.trimmedStart, true)
+    assert.equal(typeof r535StoredRaw.trimmedAt, 'string')
+    assert.deepEqual(r535StoredRaw.tasks[0]!.numbers, r535FreshTask.numbers)
+    assert.equal(r535StoredRaw.tasks[0]!.reason, r535FreshTask.reason)
+    assert.equal(r535StoredRaw.tasks[0]!.action, r535FreshTask.action)
+    assert.equal(r535StoredRaw.tasks[0]!.ownerTokenId, 'tok-a')
+    assert.equal(typeof r535StoredRaw.tasks[0]!.createdAt, 'string')
+    // Repeated prune is a no-op but keeps persisted metadata; pure prune enforces entry cap.
+    const r535PruneAgain = await r535Store.prune(r535RealNow + 20 * r535TaskDay)
+    assert.equal(r535PruneAgain.dropped, 0)
+    const r535StoredAgain = JSON.parse(await readFile(join(r535TaskDir, 'observability-tasks.json'), 'utf8')) as { trimmedStart?: boolean; trimmedAt?: string; tasks: ObservabilityTask[] }
+    assert.equal(r535StoredAgain.trimmedStart, true)
+    assert.equal(typeof r535StoredAgain.trimmedAt, 'string')
+    assert.equal(r535StoredAgain.tasks.length, 1)
+    const r535ManyTasks: ObservabilityTask[] = Array.from({ length: TASK_MAX_STORED + 5 }, (_, index) => ({
+      ...r535FreshTask,
+      id: `otk_r535_${index}`,
+      createdAt: new Date(r535RealNow - index * 1000).toISOString(),
+      updatedAt: new Date(r535RealNow - index * 1000).toISOString(),
+    }))
+    const r535Capped = pruneObservabilityTasks(r535ManyTasks, r535RealNow)
+    assert.equal(r535Capped.kept.length, TASK_MAX_STORED)
+    assert.equal(r535Capped.dropped, 5)
+    assert.equal(r535Capped.trimmed, true)
+    assert.equal(r535Capped.kept[0]!.id, 'otk_r535_0', 'newest tasks are kept in original order')
+    assert.deepEqual(r535Capped.kept[0]!.numbers, r535FreshTask.numbers)
+    assert.equal(r535Capped.kept[0]!.action, r535FreshTask.action)
+  } finally {
+    await rm(r535TaskDir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention)')

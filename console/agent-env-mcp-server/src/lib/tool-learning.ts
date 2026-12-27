@@ -129,6 +129,8 @@ export interface ToolRecommendationsOptions {
   severity?: string | null
   /** R533: 'never_used' expands the folded never_used group into recommendations. */
   expand?: string | null
+  /** R535: opaque cursor from paging.nextCursor; freezes the snapshot at cursor.asOf. */
+  after?: string | null
 }
 
 export interface ToolRecommendationsReport {
@@ -142,8 +144,19 @@ export interface ToolRecommendationsReport {
     dataOnly: boolean
     severity: RecommendationSeverity | null
     expand: 'never_used' | null
+    after: string | null
   }
-  paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
+  paging: {
+    limit: number
+    offset: number
+    total: number
+    returned: number
+    hasMore: boolean
+    nextOffset: number | null
+    /** R535: cursor for the next page, built from the last returned row and snapshot time. */
+    nextCursor: string | null
+    after: string | null
+  }
   effectWindow: { windowMinutes: number; afterMinutes: number }
   summary: {
     total: number
@@ -448,6 +461,75 @@ export function recommendationCalls(recommendation: Pick<ToolRecommendation, 'nu
   return 0
 }
 
+
+/** R535: sort key in the exact recommendation order (impact, severity, calls, kind, subject, id). */
+export type RecommendationSortKey = readonly [number, number, number, number, string, string]
+
+export interface RecommendationCursor {
+  v: 1
+  asOf: number
+  key: RecommendationSortKey
+}
+
+export function recommendationSortKey(
+  recommendation: Pick<ToolRecommendation, 'impact' | 'severity' | 'kind' | 'subject' | 'id' | 'numbers'>,
+): RecommendationSortKey {
+  return [
+    recommendation.impact,
+    SEVERITY_ORDER[recommendation.severity] ?? 9,
+    recommendationCalls(recommendation),
+    KIND_ORDER[recommendation.kind] ?? 99,
+    recommendation.subject,
+    recommendation.id,
+  ]
+}
+
+export function compareRecommendationSortKeys(a: RecommendationSortKey, b: RecommendationSortKey): number {
+  if (a[0] !== b[0]) return b[0] - a[0]
+  // Lower severity/kind order values rank first (high before medium/low).
+  if (a[1] !== b[1]) return a[1] - b[1]
+  if (a[2] !== b[2]) return b[2] - a[2]
+  if (a[3] !== b[3]) return a[3] - b[3]
+  const subject = a[4].localeCompare(b[4])
+  if (subject !== 0) return subject
+  return a[5].localeCompare(b[5])
+}
+
+export function compareRecommendations(
+  a: Pick<ToolRecommendation, 'impact' | 'severity' | 'kind' | 'subject' | 'id' | 'numbers'>,
+  b: Pick<ToolRecommendation, 'impact' | 'severity' | 'kind' | 'subject' | 'id' | 'numbers'>,
+): number {
+  return compareRecommendationSortKeys(recommendationSortKey(a), recommendationSortKey(b))
+}
+
+export function encodeRecommendationCursor(asOf: number, key: RecommendationSortKey): string {
+  return Buffer.from(JSON.stringify({ v: 1, asOf: Math.trunc(asOf), key: [...key] }), 'utf8').toString('base64url')
+}
+
+export function parseRecommendationCursor(raw: string): { ok: true; cursor: RecommendationCursor } | { ok: false; error: string } {
+  if (!/^[A-Za-z0-9_-]{8,2048}$/.test(raw)) return { ok: false, error: 'malformed_cursor' }
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Partial<RecommendationCursor>
+    if (!parsed || typeof parsed !== 'object' || parsed.v !== 1) return { ok: false, error: 'invalid_cursor_version' }
+    if (typeof parsed.asOf !== 'number' || !Number.isSafeInteger(parsed.asOf) || parsed.asOf <= 0) return { ok: false, error: 'invalid_cursor_time' }
+    if (!Array.isArray(parsed.key) || parsed.key.length !== 6) return { ok: false, error: 'invalid_cursor_key' }
+    const [impact, severity, calls, kind, subject, id] = parsed.key as unknown[]
+    if (
+      typeof impact !== 'number' || !Number.isFinite(impact) ||
+      typeof severity !== 'number' || !Number.isFinite(severity) ||
+      typeof calls !== 'number' || !Number.isFinite(calls) ||
+      typeof kind !== 'number' || !Number.isFinite(kind) ||
+      typeof subject !== 'string' || typeof id !== 'string' ||
+      subject.length > 400 || id.length > 500
+    ) {
+      return { ok: false, error: 'invalid_cursor_key' }
+    }
+    return { ok: true, cursor: { v: 1, asOf: parsed.asOf, key: [impact, severity, calls, kind, subject, id] } }
+  } catch {
+    return { ok: false, error: 'malformed_cursor' }
+  }
+}
+
 /** R533: dataOnly keeps recommendations supported by at least one real call. */
 export function isDataBackedRecommendation(recommendation: Pick<ToolRecommendation, 'kind' | 'numbers'>): boolean {
   if (recommendation.kind === 'never_used') return false
@@ -487,7 +569,11 @@ export function buildToolRecommendations(
   catalog: readonly ToolSchemaInfo[],
   options: ToolRecommendationsOptions = {},
 ): ToolRecommendationsReport {
-  const nowMs = options.nowMs ?? Date.now()
+  const rawAfter = typeof options.after === 'string' ? options.after.trim() : ''
+  const parsedCursor = rawAfter ? parseRecommendationCursor(rawAfter) : null
+  const cursor = parsedCursor && parsedCursor.ok ? parsedCursor.cursor : null
+  // R535: a cursor freezes the snapshot time so new events cannot shift rows.
+  const nowMs = cursor ? cursor.asOf : (options.nowMs ?? Date.now())
   const windowMinutes = clampInt(options.windowMinutes, 60, 1, 1440)
   const windowMs = windowMinutes * 60_000
   const limit = clampInt(options.limit, 25, 1, 100)
@@ -783,19 +869,7 @@ export function buildToolRecommendations(
   })
   const neverUsedAll = filtered.filter((recommendation) => recommendation.kind === 'never_used')
   const visible = expandNeverUsed ? filtered : filtered.filter((recommendation) => recommendation.kind !== 'never_used')
-  visible.sort((a, b) => {
-    const impact = b.impact - a.impact
-    if (impact !== 0) return impact
-    const sev = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
-    if (sev !== 0) return sev
-    const calls = recommendationCalls(b) - recommendationCalls(a)
-    if (calls !== 0) return calls
-    const kind = KIND_ORDER[a.kind] - KIND_ORDER[b.kind]
-    if (kind !== 0) return kind
-    const subject = a.subject.localeCompare(b.subject)
-    if (subject !== 0) return subject
-    return a.id.localeCompare(b.id)
-  })
+  visible.sort(compareRecommendations)
   visible.forEach((recommendation, index) => { recommendation.rank = index + 1 })
 
   const byKind = Object.fromEntries(RECOMMENDATION_KINDS.map((kind) => [kind, 0])) as Record<RecommendationKind, number>
@@ -828,8 +902,24 @@ export function buildToolRecommendations(
   )
   groups.forEach((group, index) => { group.rank = index + 1 })
   const total = visible.length
-  const paged = visible.slice(offset, offset + limit)
-  const nextOffset = offset + paged.length < total ? offset + paged.length : null
+  // R535: cursor paging walks rows strictly after the cursor key in the frozen snapshot.
+  let cursorOffset = 0
+  let cursorStart = 0
+  let remaining = visible
+  if (cursor) {
+    const firstAfter = visible.findIndex((recommendation) => compareRecommendationSortKeys(recommendationSortKey(recommendation), cursor.key) > 0)
+    cursorOffset = firstAfter === -1 ? total : firstAfter
+    cursorStart = cursorOffset
+    remaining = firstAfter === -1 ? [] : visible.slice(firstAfter)
+  }
+  const pageStart = cursor ? 0 : offset
+  const consumed = cursor ? cursorStart + pageStart : offset
+  const paged = remaining.slice(pageStart, pageStart + limit)
+  const nextOffset = consumed + paged.length < total ? consumed + paged.length : null
+  const lastPaged = paged[paged.length - 1]
+  const nextCursor = nextOffset !== null && lastPaged
+    ? encodeRecommendationCursor(nowMs, recommendationSortKey(lastPaged))
+    : null
 
   return {
     format: TOOL_RECOMMENDATIONS_FORMAT,
@@ -839,14 +929,16 @@ export function buildToolRecommendations(
       startAt: new Date(recentStartMs).toISOString(),
       endAt: new Date(nowMs).toISOString(),
     },
-    filters: { name: nameFilter, group: groupFilter, kind: kindFilter, dataOnly, severity: severityFilter, expand: expandFilter },
+    filters: { name: nameFilter, group: groupFilter, kind: kindFilter, dataOnly, severity: severityFilter, expand: expandFilter, after: cursor ? rawAfter : null },
     paging: {
       limit,
-      offset,
+      offset: consumed,
       total,
       returned: paged.length,
       hasMore: nextOffset !== null,
       nextOffset,
+      nextCursor,
+      after: cursor ? rawAfter : null,
     },
     effectWindow: { windowMinutes, afterMinutes },
     summary: {

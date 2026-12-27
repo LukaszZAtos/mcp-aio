@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 /**
- * R534: offline verifier for a downloaded SLA metrics export and optional
- * audit-chain file. Usage:
- *   npm run verify:sla-export -- <export.json> --chain <chain.json|chain.ndjson> [--json]
+ * R534/R535: offline verifier for downloaded SLA metrics exports and an
+ * optional audit-chain file. Usage:
+ *   npm run verify:sla-export -- <export.json> [<export2.json> ...] --chain <chain.json|chain.ndjson> [--json]
+ * Exit codes: 0 all verified, 1 verification failure, 2 usage or read error.
  */
-import { readFileSync } from 'node:fs'
-import { parseSlaChainFile, verifySlaExportArtifact } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
+import { verifySlaExportBatchFiles } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
 
 function usage(): never {
-  console.error('Usage: npm run verify:sla-export -- <export.json> --chain <chain.json|chain.ndjson> [--json]')
+  console.error('Usage: npm run verify:sla-export -- <export.json> [<export2.json> ...] --chain <chain.json|chain.ndjson> [--json]')
   process.exit(2)
 }
 
 const args = process.argv.slice(2)
-let exportPath = ''
+const exportPaths: string[] = []
 let chainPath = ''
 let jsonOutput = false
 for (let i = 0; i < args.length; i += 1) {
-  const arg = args[i]
+  const arg = args[i]!
   if (arg === '--help' || arg === '-h') usage()
   if (arg === '--json') {
     jsonOutput = true
@@ -31,46 +31,30 @@ for (let i = 0; i < args.length; i += 1) {
     continue
   }
   if (arg.startsWith('--')) usage()
-  if (exportPath) usage()
-  exportPath = arg
+  exportPaths.push(arg)
 }
-if (!exportPath) usage()
+if (exportPaths.length === 0) usage()
 
-let exportRaw: unknown
-try {
-  exportRaw = JSON.parse(readFileSync(exportPath, 'utf8'))
-} catch (error) {
-  console.error(`Cannot read export file: ${error instanceof Error ? error.message : String(error)}`)
-  process.exit(2)
-}
-
-let chainEntries: unknown[] | null = null
-let chainFormat: string | null = null
-if (chainPath) {
-  try {
-    const parsed = parseSlaChainFile(readFileSync(chainPath, 'utf8'))
-    chainEntries = parsed.entries
-    chainFormat = parsed.format
-  } catch (error) {
-    console.error(`Cannot read chain file: ${error instanceof Error ? error.message : String(error)}`)
-    process.exit(2)
-  }
-}
-
-const result = verifySlaExportArtifact(exportRaw, chainEntries)
+const result = verifySlaExportBatchFiles(exportPaths, chainPath || null)
 if (jsonOutput) {
-  console.log(JSON.stringify({ ...result, exportFile: exportPath, chainFile: chainPath || null, chainFormat }, null, 2))
+  console.log(JSON.stringify(result, null, 2))
 } else {
-  const record = exportRaw && typeof exportRaw === 'object' && !Array.isArray(exportRaw) ? exportRaw as Record<string, unknown> : {}
-  console.log(`export: ${typeof record.id === 'string' ? record.id : '<unknown>'} index=${typeof record.index === 'number' ? record.index : '?'} format=${typeof record.format === 'string' ? record.format : '?'}`)
-  console.log(`file signature: ${result.file.ok ? 'OK' : 'FAIL'} (content=${result.file.contentValid ? 'ok' : 'bad'} signature=${result.file.signatureValid ? 'ok' : 'bad'} chainEntry=${result.file.chainEntryValid ? 'ok' : 'bad'} reason=${result.file.reason})`)
-  if (result.chain) {
-    console.log(`chain: ${result.chain.ok ? 'OK' : 'FAIL'} entries=${result.chain.checked} firstIndex=${result.chain.firstIndex ?? 'null'} trimmedStart=${result.chain.trimmedStart} reason=${result.chain.reason}${result.chain.brokenAt !== null ? ` brokenAt=${result.chain.brokenAt}` : ''}`)
-    console.log(`chain match: ${result.matchedEntry ? 'OK' : 'FAIL'}`)
-  } else {
-    console.log('chain: SKIPPED (no --chain file given)')
+  for (const row of result.results) {
+    console.log(`export: ${row.id ?? '<unreadable>'} file=${row.exportFile} index=${row.index ?? '?'} format=${row.format ?? '?'}`)
+    if (!row.file) {
+      console.log(`file: FAIL (${row.errors.join('; ')})`)
+      continue
+    }
+    console.log(`file signature: ${row.file.ok ? 'OK' : 'FAIL'} (content=${row.file.contentValid ? 'ok' : 'bad'} signature=${row.file.signatureValid ? 'ok' : 'bad'} chainEntry=${row.file.chainEntryValid ? 'ok' : 'bad'} reason=${row.file.reason})`)
+    if (row.chain) {
+      console.log(`chain: ${row.chain.ok ? 'OK' : 'FAIL'} entries=${row.chain.checked} firstIndex=${row.chain.firstIndex ?? 'null'} trimmedStart=${row.chain.trimmedStart} reason=${row.chain.reason}${row.chain.brokenAt !== null ? ` brokenAt=${row.chain.brokenAt}` : ''}`)
+      console.log(`chain match: ${row.matchedEntry ? 'OK' : 'FAIL'}`)
+    }
+    if (row.errors.length > 0) console.log(`errors: ${row.errors.join('; ')}`)
   }
-  if (result.errors.length > 0) console.log(`errors: ${result.errors.join('; ')}`)
-  console.log(result.ok ? 'VERIFIED' : 'VERIFICATION FAILED')
+  if (!result.chainFile) console.log('chain: SKIPPED (no --chain file given)')
+  else if (result.chainError) console.log(`chain: READ ERROR (${result.chainError})`)
+  console.log(`SUMMARY: ${result.passed}/${result.total} verified, failed=${result.failed}, usageErrors=${result.usageErrors}`)
+  console.log(result.ok ? 'VERIFIED' : result.usageErrors > 0 ? 'USAGE ERROR' : 'VERIFICATION FAILED')
 }
-process.exit(result.ok ? 0 : 1)
+process.exit(result.ok ? 0 : result.usageErrors > 0 ? 2 : 1)

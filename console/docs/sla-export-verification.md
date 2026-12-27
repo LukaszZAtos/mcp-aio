@@ -1,8 +1,9 @@
 # Offline SLA export verification and retention
 
 R534 adds an offline verifier for signed SLA metrics exports and an operator
-endpoint that returns the complete audit chain. It also documents the state
-retention limits applied to long-running console files.
+endpoint that returns the complete audit chain. R535 adds multi-file CLI
+verification, retention status endpoints and task age retention. It also
+documents the state retention limits applied to long-running console files.
 
 ## Verify a downloaded export
 
@@ -17,10 +18,19 @@ retention limits applied to long-running console files.
 ```sh
 npm run verify:sla-export -- /path/to/slaexp_<id>.json --chain /path/to/chain.json
 npm run verify:sla-export -- /path/to/slaexp_<id>.json --chain /path/to/chain.ndjson --json
+npm run verify:sla-export -- /path/to/export1.json /path/to/export2.json --chain /path/to/chain.json --json
 ```
 
-The command exits `0` when verification passes, `1` on a verification failure
-and `2` on usage or file read errors. The text output reports the export id,
+R535 accepts any number of export paths in one invocation. The text output
+starts with one block per file and ends with
+`SUMMARY: <passed>/<total> verified, failed=<n>, usageErrors=<n>` plus
+`VERIFIED`, `VERIFICATION FAILED` or `USAGE ERROR`. `--json` prints the batch
+object `{ ok, total, passed, failed, usageErrors, chainFile, chainFormat, chain,
+chainError, results }` where each result row carries the export id, index,
+format, file/chain checks, `matchedEntry` and `errors`.
+
+The command exits `0` when all files verify, `1` on any verification failure
+and `2` on usage, unreadable file or unreadable/invalid chain errors. The text output reports the export id,
 index and format, the Ed25519/content/chain-entry checks of the file, the chain
 walk (`checked`, `firstIndex`, `trimmedStart`, `reason`, `brokenAt`) and whether
 the chain entry for the file matches its index, `prevHash`, `entryHash`,
@@ -61,3 +71,53 @@ All state files keep mode 0600 and schema `version: 1`. Trimming records
 | `sla-deliveries.json` | 200 delivery records and 100 history entries, 365 days, 200 queued jobs, 50 dead letters (7 days), dedupe 24 h | Age and count limits run in the queue/delivery prune and persist changed state. |
 | `skill-sync-state.json` | 20 runs, 30-day run age, 200 backoffs, 7-day expired backoff age, 2 MiB state cap | Runs and backoffs are pruned on load and before save; oversized payloads drop oldest runs/backoffs until under the cap. |
 | Stall watcher | 100 stalled tasks per watch pass (raised from 20) | `osirisStalled` returns `watched`, `watchLimit` and `truncated`; the batch is still emitted through the bounded SLA queue. |
+
+## R535 retention status, policy preview and task retention
+
+`GET /api/observability/retention` (operator role, `traces:read`) returns
+`generatedAt`, `policy`, and per-state status. The same `retention` object is
+included in `GET /api/observability/sla/queue/metrics/exports`; the operator
+panel shows it under `[data-retention-status]` with one
+`[data-retention-row]` per state.
+
+| State key | Fields |
+| --- | --- |
+| `chain` | `file`, `exists`, `sizeBytes`, `entries`, `trimmedStart`, `trimmedAt`, `firstIndex`, `oldestAt`, `newestAt` |
+| `exports` | `dir`, `exists`, `files`, `sizeBytes`, `orphanFiles`, `oldestAt`, `newestAt` (file mtimes) |
+| `osirisStallAlerts` | `file`, `exists`, `sizeBytes`, `alerts`, `keys`, `tasks`, `trimmedStart`, `trimmedAt`, `oldestAt`, `newestAt` |
+| `slaDeliveries` | `file`, `exists`, `sizeBytes`, `deliveries`, `history`, `queue`, `deadLetters`, `oldestAt`, `newestAt` |
+| `skillSyncState` | `file`, `exists`, `sizeBytes`, `runs`, `backoffs`, `oldestAt`, `newestAt` |
+| `tasks` | `file`, `exists`, `sizeBytes`, `tasks`, `retainedTasks`, `trimmedStart`, `trimmedAt`, `oldestAt`, `newestAt` |
+
+`GET /api/observability/osiris` includes `retentionPolicy`, a preview of every
+limit: SLA chain (200 entries / 90 days / 1 MB), export files (200 files /
+20 MiB / 24 h orphan), osiris alerts (100 alerts / 30 days / 500 keys /
+200 tasks / 2-day daily keys / 100-task watch), SLA deliveries (200 records /
+100 history / 365 days / 200 jobs / 50 dead letters / 7-day dead letters /
+24 h dedupe), skill sync (20 runs / 30 days / 200 backoffs / 7-day backoffs /
+2 MiB state) and tasks (500 entries / 180 days).
+
+Task retention: `observability-tasks.json` prunes tasks older than 180 days and
+caps the list at 500 newest entries. `pruneObservabilityTasks(tasks, nowMs)`
+returns the complete original task objects in `kept` with
+`dropped`, `trimmed`, `oldestAt`, `newestAt`. The store prunes on load, on
+every persist, in `evaluateSla` (watch) and exposes `store.prune(nowMs)`;
+trimming persists optional `trimmedStart`/`trimmedAt` in the state file without
+changing schema `version: 1`.
+
+R535 retention review fixes: failed unlink calls in `pruneSlaExportFiles` no
+longer loop forever; the helper returns the actual `droppedIds`; task prune
+persists metadata even when `load()` already pruned in memory; a large
+recommendation fixture writes directly to the console trace store path in
+tests. Chain writes stay serialized by the `sla-metrics-audit-chain` lock,
+write the signed file atomically before the chain atomically, and orphan files
+from a failed chain write are reported in `exports.orphanFiles`.
+
+Limits: cursors freeze `asOf` but not late-arriving events with timestamps
+older than `asOf` (they can still change the snapshot on a later page); filter
+and window parameters should stay unchanged while following a cursor. A
+`pageSize` response is bounded at 1000 rows. Retention status reads state files
+directly and can briefly differ from a concurrent export append; it is a
+diagnostic view, not an audit transaction. Task retention drops tasks older
+than 180 days regardless of status, so resolved history older than 180 days is
+not listed by tasks/trend APIs (export before archiving if needed).

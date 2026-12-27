@@ -10423,5 +10423,50 @@
     "key": "slaQueue.exportDownload",
     "pl": "Pobierz plik",
     "en": "Download file"
+  },
+  {
+    "key": "retention.title",
+    "pl": "Status retencji",
+    "en": "Retention status"
+  },
+  {
+    "key": "retention.chain",
+    "pl": "Łańcuch SLA: {entries} wpisów, {size}, przycięty {trimmed}, najstarszy {oldest}, najnowszy {newest}",
+    "en": "SLA chain: {entries} entries, {size}, trimmed {trimmed}, oldest {oldest}, newest {newest}"
+  },
+  {
+    "key": "retention.exports",
+    "pl": "Pliki eksportu SLA: {files} plików, {size}, najstarszy {oldest}, najnowszy {newest}",
+    "en": "SLA export files: {files} files, {size}, oldest {oldest}, newest {newest}"
+  },
+  {
+    "key": "retention.osiris",
+    "pl": "Alerty zastojów: {alerts} alertów, {size}, przycięte {trimmed}, najstarszy {oldest}, najnowszy {newest}",
+    "en": "Stall alerts: {alerts} alerts, {size}, trimmed {trimmed}, oldest {oldest}, newest {newest}"
+  },
+  {
+    "key": "retention.deliveries",
+    "pl": "Dostawy SLA: {records} rekordów, {history} historii, {size}, najstarszy {oldest}, najnowszy {newest}",
+    "en": "SLA deliveries: {records} records, {history} history, {size}, oldest {oldest}, newest {newest}"
+  },
+  {
+    "key": "retention.skills",
+    "pl": "Synchronizacja umiejętności: {runs} przebiegów, {backoffs} backoffów, {size}, najstarszy {oldest}, najnowszy {newest}",
+    "en": "Skill sync: {runs} runs, {backoffs} backoffs, {size}, oldest {oldest}, newest {newest}"
+  },
+  {
+    "key": "retention.tasks",
+    "pl": "Zadania: {tasks} zadań ({retained} zachowanych), {size}, przycięte {trimmed}, najstarszy {oldest}, najnowszy {newest}",
+    "en": "Tasks: {tasks} tasks ({retained} retained), {size}, trimmed {trimmed}, oldest {oldest}, newest {newest}"
+  },
+  {
+    "key": "retention.yes",
+    "pl": "tak",
+    "en": "yes"
+  },
+  {
+    "key": "retention.no",
+    "pl": "nie",
+    "en": "no"
   }
 ]

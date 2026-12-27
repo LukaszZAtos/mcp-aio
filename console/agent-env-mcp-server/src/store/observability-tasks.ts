@@ -16,6 +16,8 @@ import { TASK_SLA_TARGET_MINUTES, taskQueueSla, type TaskSla } from '../lib/task
 import { resolveSlaRoute, type SlaRouteMap, type SlaRouteResolution } from '../lib/sla-routing.js'
 
 export const TASK_MAX_STORED = 500
+export const TASK_MAX_AGE_DAYS = 180
+export const TASK_MAX_AGE_MS = TASK_MAX_AGE_DAYS * 24 * 60 * 60_000
 
 export const TASK_STATUSES = ['open', 'accepted', 'resolved', 'verified', 'dismissed'] as const
 export type ObservabilityTaskStatus = (typeof TASK_STATUSES)[number]
@@ -188,6 +190,42 @@ export type TaskEvidenceValidation =
 interface TaskState {
   version: 1
   tasks: ObservabilityTask[]
+  trimmedStart?: boolean
+  trimmedAt?: string | null
+}
+
+/** R535: task retention by age and count; retained tasks keep every stored field. */
+export function pruneObservabilityTasks(
+  tasks: readonly ObservabilityTask[],
+  nowMs: number,
+  options: { maxEntries?: number; maxAgeMs?: number } = {},
+): { kept: ObservabilityTask[]; dropped: number; trimmed: boolean; oldestAt: string | null; newestAt: string | null } {
+  const maxEntries = Math.max(1, Math.trunc(options.maxEntries ?? TASK_MAX_STORED))
+  const maxAgeMs = Math.max(1, Math.trunc(options.maxAgeMs ?? TASK_MAX_AGE_MS))
+  const timestampOf = (task: ObservabilityTask): number => {
+    const updated = Date.parse(task.updatedAt)
+    if (Number.isFinite(updated)) return updated
+    const created = Date.parse(task.createdAt)
+    return Number.isFinite(created) ? created : Number.NaN
+  }
+  const keptIndexes: number[] = []
+  const times: number[] = []
+  tasks.forEach((task, index) => {
+    const ts = timestampOf(task)
+    if (Number.isFinite(ts) && nowMs - ts > maxAgeMs) return
+    keptIndexes.push(index)
+    times.push(Number.isFinite(ts) ? ts : 0)
+  })
+  let selected = keptIndexes.map((index, i) => ({ index, time: times[i]! }))
+  if (selected.length > maxEntries) {
+    selected = [...selected].sort((a, b) => b.time - a.time || b.index - a.index).slice(0, maxEntries)
+    selected.sort((a, b) => a.index - b.index)
+  }
+  const kept = selected.map((item) => tasks[item.index]!)
+  const keptTimes = kept.map(timestampOf).filter((value) => Number.isFinite(value)) as number[]
+  const oldestAt = keptTimes.length > 0 ? new Date(Math.min(...keptTimes)).toISOString() : null
+  const newestAt = keptTimes.length > 0 ? new Date(Math.max(...keptTimes)).toISOString() : null
+  return { kept, dropped: tasks.length - kept.length, trimmed: kept.length !== tasks.length, oldestAt, newestAt }
 }
 
 function validStatus(value: unknown): value is ObservabilityTaskStatus {
@@ -509,19 +547,53 @@ export class ObservabilityTaskStore {
       throw error
     }
     try {
-      const parsed = JSON.parse(raw) as { tasks?: unknown }
+      const parsed = JSON.parse(raw) as { tasks?: unknown; trimmedStart?: unknown; trimmedAt?: unknown }
       const tasks = Array.isArray(parsed?.tasks)
         ? parsed.tasks.map(sanitizeTask).filter((task): task is ObservabilityTask => task !== null)
         : []
-      return { version: 1, tasks }
+      const pruned = pruneObservabilityTasks(tasks, Date.now())
+      const priorTrimmed = parsed.trimmedStart === true
+      return {
+        version: 1,
+        tasks: pruned.kept,
+        ...(priorTrimmed || pruned.trimmed ? { trimmedStart: true } : {}),
+        ...(typeof parsed.trimmedAt === 'string' || pruned.trimmed ? { trimmedAt: typeof parsed.trimmedAt === 'string' ? parsed.trimmedAt : new Date().toISOString() } : {}),
+      }
     } catch {
       return { version: 1, tasks: [] }
     }
   }
 
   private async persist(state: TaskState): Promise<void> {
+    const nowMs = Date.now()
+    const pruned = pruneObservabilityTasks(state.tasks, nowMs)
+    const nextState: TaskState = {
+      version: 1,
+      tasks: pruned.kept,
+      ...(state.trimmedStart === true || pruned.trimmed ? { trimmedStart: true } : {}),
+      ...(pruned.trimmed ? { trimmedAt: new Date(nowMs).toISOString() } : state.trimmedAt ? { trimmedAt: state.trimmedAt } : {}),
+    }
+    state.tasks = nextState.tasks
+    state.trimmedStart = nextState.trimmedStart
+    state.trimmedAt = nextState.trimmedAt
     await ensureDir(dirname(this.filePath))
-    await writeFileAtomic(this.filePath, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+    await writeFileAtomic(this.filePath, `${JSON.stringify(nextState)}\n`, { mode: 0o600 })
+  }
+
+  /** R535: explicit retention pass for long-running stores; writes only when trimmed. */
+  async prune(nowMs: number = Date.now()): Promise<{ dropped: number; trimmed: boolean }> {
+    await this.init()
+    return withLock(this.lockDir, 'observability-tasks', async () => {
+      const state = await this.load()
+      const pruned = pruneObservabilityTasks(state.tasks, nowMs)
+      const persistedTrim = state.trimmedStart === true
+      if (!pruned.trimmed && !persistedTrim) return { dropped: 0, trimmed: false }
+      state.tasks = pruned.kept
+      state.trimmedStart = true
+      state.trimmedAt = state.trimmedAt ?? new Date(nowMs).toISOString()
+      await this.persist(state)
+      return { dropped: pruned.dropped, trimmed: pruned.trimmed }
+    })
   }
 
   async list(access?: OwnerAccess): Promise<ObservabilityTask[]> {

@@ -365,3 +365,24 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   stale recommendation responses are ignored; chain file corruption or
   oversize is reported as an error rather than treated as an empty chain; the
   Call health group summary is now a filter.
+
+## R535 retention status panel and policy preview
+
+- `GET /api/observability/retention` (operator role) returns sizes, entry
+  counts, `trimmedStart`/`trimmedAt`, file count, orphan count and oldest/newest
+  entry timestamps for the SLA audit chain, `sla-metrics-exports/`,
+  `osiris-stall-alerts.json`, `sla-deliveries.json`, `skill-sync-state.json`
+  and `observability-tasks.json`. `GET /api/observability/sla/queue/metrics/exports`
+  embeds the same object as `retention`.
+- Call health `RecommendationEffectiveness` renders the retention block under
+  the SLA export list as `[data-retention-status]` with
+  `[data-retention-row="chain|exports|osiris|deliveries|skills|tasks"]`.
+- `GET /api/observability/osiris` adds `retentionPolicy` (version 1) previewing
+  every retention limit (see [sla-export-verification.md](sla-export-verification.md)).
+- Task retention: `observability-tasks.json` keeps 500 tasks and drops entries
+  older than 180 days, preserving whole task objects and persisting
+  `trimmedStart`/`trimmedAt`; watch evaluation runs `store.prune(nowMs)` first.
+- R535 review fixes: recommendation cursor rank ties now match the R533 order
+  (severity high→low, kind order ascending); `pruneSlaExportFiles` cannot spin
+  on an unlink error and reports dropped ids; task prune persists trim metadata
+  after in-memory load trimming.

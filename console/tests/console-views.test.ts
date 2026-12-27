@@ -2272,7 +2272,7 @@ async function main(): Promise<void> {
       ['page=0', 'INVALID_RECOMMENDATION_PAGE'],
       ['page=1.5', 'INVALID_RECOMMENDATION_PAGE'],
       ['pageSize=0', 'INVALID_RECOMMENDATION_PAGE_SIZE'],
-      ['pageSize=101', 'INVALID_RECOMMENDATION_PAGE_SIZE'],
+      ['pageSize=1001', 'INVALID_RECOMMENDATION_PAGE_SIZE'],
     ] as const) {
       const bad = await apiCall(`/api/observability/recommendations/export?windowMinutes=60&${query}`)
       assert.equal(bad.status, 400, `${query} must answer 400`)
@@ -2404,9 +2404,9 @@ async function main(): Promise<void> {
           resolution: null,
           ownerTokenId: null,
           ownerLabel: null,
-          createdAt: '2020-01-01T00:00:00.000Z',
-          acceptedAt: '2020-01-01T00:00:00.000Z',
-          updatedAt: '2020-01-01T00:00:00.000Z',
+          createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+          acceptedAt: new Date(Date.now() - 86_400_000).toISOString(),
+          updatedAt: new Date(Date.now() - 86_400_000).toISOString(),
           slaBreachedAt: null,
           slaRemindedAt: null,
           slaEscalatedAt: null,
@@ -2448,6 +2448,171 @@ async function main(): Promise<void> {
       if (r534StallBackup !== null) await writeFile(r534StallPath, r534StallBackup)
       else await rm(r534StallPath, { force: true })
     }
+
+    // R535: cursor paging keeps rows stable under event inflow, exports accept
+    // cursors in JSON/CSV/NDJSON and pageSize above 100 streams all rows.
+    for (const [path, code] of [
+      ['/api/observability/recommendations?windowMinutes=60&after=not-a-cursor', 'INVALID_RECOMMENDATION_CURSOR'],
+      ['/api/observability/recommendations/export?format=json&windowMinutes=60&after=not-a-cursor', 'INVALID_RECOMMENDATION_CURSOR'],
+      ['/api/observability/recommendations/export?format=csv&windowMinutes=60&after=not-a-cursor', 'INVALID_RECOMMENDATION_CURSOR'],
+      ['/api/observability/recommendations/export?format=ndjson&windowMinutes=60&after=not-a-cursor', 'INVALID_RECOMMENDATION_CURSOR'],
+    ] as const) {
+      const badCursor = await apiCall(path)
+      assert.equal(badCursor.status, 400, `${path} must reject a malformed cursor`)
+      assert.equal(badCursor.json!.code, code)
+    }
+    const r535Before = await apiCall('/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=1000')
+    assert.equal(r535Before.status, 200, r535Before.text)
+    const r535BeforeIds = (r535Before.json!.recommendations as AnyRecord[]).map((rec) => rec.id)
+    assert.equal((r535Before.json!.paging as AnyRecord).limit, 1000)
+    const r535SmallRes = await fetch(`${base}/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=2`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r535SmallRes.status, 200)
+    const r535Small = await r535SmallRes.json() as AnyRecord
+    const r535SmallRows = r535Small.recommendations as AnyRecord[]
+    const r535Cursor = (r535Small.paging as AnyRecord).nextCursor as string | null
+    assert.equal(typeof r535Cursor, 'string', 'small page returns a cursor when more rows exist')
+    assert.equal(r535SmallRes.headers.get('x-next-cursor'), r535Cursor)
+    const r535Conflict = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&page=1&after=${encodeURIComponent(r535Cursor!)}`)
+    assert.equal(r535Conflict.status, 400)
+    assert.equal(r535Conflict.json!.code, 'INVALID_RECOMMENDATION_PAGING')
+    const r535ListCursor = await apiCall(`/api/observability/recommendations?windowMinutes=60&limit=2&after=${encodeURIComponent(r535Cursor!)}`)
+    assert.equal(r535ListCursor.status, 200, r535ListCursor.text)
+    assert.equal(r535ListCursor.json!.filters && (r535ListCursor.json!.filters as AnyRecord).after, r535Cursor)
+    assert.equal((r535ListCursor.json!.paging as AnyRecord).after, r535Cursor)
+    // New events after the cursor snapshot do not shift rows on later pages.
+    const r535InflowLines = Array.from({ length: 5 }, (_, i) => JSON.stringify({
+      id: `ev_r535_inflow_${i}`,
+      ts: new Date(Date.now() + 60_000).toISOString(),
+      sessionId: 'obs-session',
+      agent: 'obs-test',
+      kind: 'tool',
+      tool: 'fs_read',
+      status: 'error',
+      error: 'Invalid arguments: required field path is missing',
+      durationMs: 500,
+      args: '{}',
+    })).join('\n') + '\n'
+    await appendFile(join(consoleHome, 'traces', 'events.jsonl'), r535InflowLines, 'utf8')
+    const r535StreamedIds = r535SmallRows.map((rec) => rec.id)
+    let r535Next: string | null = r535Cursor
+    let r535Loops = 0
+    while (r535Next) {
+      r535Loops += 1
+      assert.ok(r535Loops < 500, 'cursor stream terminates')
+      const page = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=2&after=${encodeURIComponent(r535Next)}`)
+      assert.equal(page.status, 200, page.text)
+      assert.equal((page.json!.paging as AnyRecord).after, r535Next)
+      for (const rec of page.json!.recommendations as AnyRecord[]) r535StreamedIds.push(rec.id)
+      r535Next = (page.json!.paging as AnyRecord).nextCursor as string | null
+    }
+    assert.deepEqual(r535StreamedIds, r535BeforeIds, 'cursor pages have no duplicates or skips after inflow')
+    // Seed more than 100 recommendations, then request pageSize above 100 and
+    // follow cursors through the rest of the stream.
+    const r535SeedAt = new Date(Date.now() - 2 * 60_000).toISOString()
+    const r535SeedLines: string[] = []
+    for (let i = 0; i < 110; i += 1) {
+      for (let j = 0; j < 9; j += 1) {
+        r535SeedLines.push(JSON.stringify({
+          id: `ev_r535_seed_${i}_${j}`,
+          ts: r535SeedAt,
+          sessionId: 'obs-session',
+          agent: 'obs-test',
+          kind: 'tool',
+          tool: `r535_paging_tool_${String(i).padStart(3, '0')}`,
+          status: j < 8 ? 'error' : 'ok',
+          ...(j < 8 ? { error: 'Invalid arguments: required field path is missing' } : {}),
+          durationMs: 50,
+          args: '{}',
+        }))
+      }
+    }
+    await appendFile(join(consoleHome, 'traces', 'events.jsonl'), `${r535SeedLines.join('\n')}\n`, 'utf8')
+    const r535LargeRes = await fetch(`${base}/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=150`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r535LargeRes.status, 200)
+    const r535Large = await r535LargeRes.json() as AnyRecord
+    const r535LargeRows = r535Large.recommendations as AnyRecord[]
+    const r535LargeTotal = Number(r535LargeRes.headers.get('x-total-count'))
+    assert.ok(r535LargeTotal > 100, 'fixture has more than 100 recommendations')
+    assert.equal(r535LargeRows.length, Math.min(150, r535LargeTotal), 'pageSize above 100 returns every row in the page')
+    if (r535LargeTotal > 150) {
+      assert.ok(r535LargeRows.length > 100)
+      assert.equal(typeof (r535Large.paging as AnyRecord).nextCursor, 'string')
+      assert.equal(r535LargeRes.headers.get('x-next-cursor'), (r535Large.paging as AnyRecord).nextCursor)
+    }
+    const r535LargeIds = r535LargeRows.map((rec) => rec.id)
+    let r535LargeCursor = (r535Large.paging as AnyRecord).nextCursor as string | null
+    while (r535LargeCursor) {
+      const page = await apiCall(`/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=150&after=${encodeURIComponent(r535LargeCursor)}`)
+      assert.equal(page.status, 200, page.text)
+      for (const rec of page.json!.recommendations as AnyRecord[]) r535LargeIds.push(rec.id)
+      r535LargeCursor = (page.json!.paging as AnyRecord).nextCursor as string | null
+    }
+    assert.equal(r535LargeIds.length, r535LargeTotal, 'multi-page >100 stream returns the full total')
+    assert.equal(new Set(r535LargeIds).size, r535LargeTotal, 'multi-page >100 stream has no duplicates')
+    assert.equal(r535LargeRows.some((rec) => rec.kind === 'never_used'), false)
+    // Cursor also works in CSV and NDJSON export.
+    const r535SnapFull = await apiCall('/api/observability/recommendations/export?format=json&windowMinutes=60&pageSize=1000')
+    const r535SnapIds = (r535SnapFull.json!.recommendations as AnyRecord[]).map((rec) => rec.id)
+    assert.ok(r535SnapIds.length > 2)
+    const r535CsvFirstRes = await fetch(`${base}/api/observability/recommendations/export?format=csv&windowMinutes=60&pageSize=2`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r535CsvFirstRes.status, 200)
+    const r535CsvCursor = r535CsvFirstRes.headers.get('x-next-cursor')
+    assert.equal(typeof r535CsvCursor, 'string')
+    const r535CsvNextRes = await fetch(`${base}/api/observability/recommendations/export?format=csv&windowMinutes=60&pageSize=2&after=${encodeURIComponent(r535CsvCursor!)}`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r535CsvNextRes.status, 200)
+    const r535CsvNextIds = (await r535CsvNextRes.text()).trimEnd().split('\n').slice(1).map((line) => line.split(',')[1])
+    assert.deepEqual(r535CsvNextIds, r535SnapIds.slice(2, 4), 'CSV cursor returns the next rows in order')
+    const r535NdFirstRes = await fetch(`${base}/api/observability/recommendations/export?format=ndjson&windowMinutes=60&pageSize=2`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r535NdFirstRes.status, 200)
+    const r535NdFirstLines = (await r535NdFirstRes.text()).trim().split('\n').map((line) => JSON.parse(line) as AnyRecord)
+    const r535NdCursor = r535NdFirstLines[0]!.nextCursor as string | null
+    assert.equal(typeof r535NdCursor, 'string')
+    assert.equal(r535NdFirstRes.headers.get('x-next-cursor'), r535NdCursor)
+    const r535NdNextRes = await fetch(`${base}/api/observability/recommendations/export?format=ndjson&windowMinutes=60&pageSize=2&after=${encodeURIComponent(r535NdCursor!)}`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r535NdNextRes.status, 200)
+    const r535NdNextLines = (await r535NdNextRes.text()).trim().split('\n').map((line) => JSON.parse(line) as AnyRecord)
+    assert.equal(r535NdNextLines[0]!.after, r535NdCursor)
+    assert.deepEqual(r535NdNextLines.slice(1).map((rec) => rec.id), r535SnapIds.slice(2, 4), 'NDJSON cursor returns next rows with meta.after')
+    // R535: retention status API, exports response and osiris policy preview.
+    const r535Retention = await apiCall('/api/observability/retention')
+    assert.equal(r535Retention.status, 200, r535Retention.text)
+    const r535Ret = r535Retention.json!
+    assert.equal(typeof r535Ret.generatedAt, 'string')
+    assert.ok(Number((r535Ret.chain as AnyRecord).entries) >= 2)
+    assert.equal(typeof (r535Ret.chain as AnyRecord).sizeBytes, 'number')
+    assert.equal(typeof (r535Ret.chain as AnyRecord).trimmedStart, 'boolean')
+    assert.ok('oldestAt' in (r535Ret.chain as AnyRecord) && 'newestAt' in (r535Ret.chain as AnyRecord))
+    assert.equal(typeof (r535Ret.chain as AnyRecord).firstIndex, 'number')
+    assert.equal(typeof (r535Ret.exports as AnyRecord).files, 'number')
+    assert.equal(typeof (r535Ret.exports as AnyRecord).sizeBytes, 'number')
+    assert.ok('oldestAt' in (r535Ret.exports as AnyRecord) && 'newestAt' in (r535Ret.exports as AnyRecord))
+    assert.equal(typeof (r535Ret.osirisStallAlerts as AnyRecord).sizeBytes, 'number')
+    assert.equal(typeof (r535Ret.osirisStallAlerts as AnyRecord).trimmedStart, 'boolean')
+    assert.equal(typeof (r535Ret.osirisStallAlerts as AnyRecord).alerts, 'number')
+    assert.equal(typeof (r535Ret.slaDeliveries as AnyRecord).sizeBytes, 'number')
+    assert.equal(typeof (r535Ret.slaDeliveries as AnyRecord).deliveries, 'number')
+    assert.equal(typeof (r535Ret.skillSyncState as AnyRecord).sizeBytes, 'number')
+    assert.equal(typeof (r535Ret.skillSyncState as AnyRecord).runs, 'number')
+    assert.equal(typeof (r535Ret.tasks as AnyRecord).sizeBytes, 'number')
+    assert.equal(typeof (r535Ret.tasks as AnyRecord).tasks, 'number')
+    assert.equal(typeof (r535Ret.tasks as AnyRecord).trimmedStart, 'boolean')
+    assert.equal(typeof (r535Ret.tasks as AnyRecord).retainedTasks, 'number')
+    assert.equal((await apiCall('/api/observability/retention', { token: obsReaderAToken.token })).status, 403)
+    const r535ExportsRet = await apiCall('/api/observability/sla/queue/metrics/exports?limit=1')
+    assert.equal(r535ExportsRet.status, 200, r535ExportsRet.text)
+    assert.equal((r535ExportsRet.json!.retention as AnyRecord).chain && ((r535ExportsRet.json!.retention as AnyRecord).chain as AnyRecord).entries, (r535Ret.chain as AnyRecord).entries)
+    const r535OsirisPolicy = await apiCall('/api/observability/osiris?windowMinutes=1440')
+    assert.equal(r535OsirisPolicy.status, 200, r535OsirisPolicy.text)
+    const r535Policy = r535OsirisPolicy.json!.retentionPolicy as AnyRecord
+    assert.equal(r535Policy.version, 1)
+    assert.equal((r535Policy.slaAuditChain as AnyRecord).maxEntries, 200)
+    assert.equal((r535Policy.tasks as AnyRecord).maxAgeDays, 180)
+    assert.equal((r535Policy.tasks as AnyRecord).maxEntries, 500)
+    assert.equal(typeof (r535Policy.osirisStallAlerts as AnyRecord).maxAlerts, 'number')
+    const r535SlaSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+    assert.ok(r535SlaSource.includes('data-retention-status'))
+    assert.ok(r535SlaSource.includes('data-retention-row="chain"'))
+    assert.ok(r535SlaSource.includes('data-retention-row="tasks"'))
 
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {

@@ -1,0 +1,11 @@
+{
+  "retention.title": "Estado de retención",
+  "retention.chain": "Cadena SLA: {entries} entradas, {size}, recortada {trimmed}, más antigua {oldest}, más reciente {newest}",
+  "retention.exports": "Archivos de exportación SLA: {files} archivos, {size}, más antiguo {oldest}, más reciente {newest}",
+  "retention.osiris": "Alertas de estancamiento: {alerts} alertas, {size}, recortadas {trimmed}, más antigua {oldest}, más reciente {newest}",
+  "retention.deliveries": "Entregas SLA: {records} registros, {history} historial, {size}, más antiguo {oldest}, más reciente {newest}",
+  "retention.skills": "Sincronización de habilidades: {runs} ejecuciones, {backoffs} esperas, {size}, más antigua {oldest}, más reciente {newest}",
+  "retention.tasks": "Tareas: {tasks} tareas ({retained} retenidas), {size}, recortadas {trimmed}, más antigua {oldest}, más reciente {newest}",
+  "retention.yes": "sí",
+  "retention.no": "no"
+}
