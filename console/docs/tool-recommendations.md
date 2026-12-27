@@ -606,3 +606,23 @@ Existing suites only:
 - Tests: `trace-anomaly.test.ts` R531 (stalled totals/row/age, event filter and
   description); `console-views.test.ts` R531 (stalled event emitted with
   `AGENT_ENV_OSIRIS_STALL_MS=1000`, dedupe on a second watch, loop metric).
+
+## R532 osiris stall escalation and SLA metrics export
+
+- Stalled `osiris_*` tasks now resolve their SLA route by team, on-call,
+  assignee or default and enqueue `osiris_stalled` through webhook/paging
+  channels. Webhook quiet hours still suppress webhook jobs; paging bypasses
+  them. A new UTC day sends one `osiris_stalled_reminder`; after
+  `AGENT_ENV_OSIRIS_STALL_LEVEL2_MS` (default 60 min, clamp 1 s–30 d) one
+  `osiris_stalled_level2` goes to the second-level target. History in
+  `osiris-stall-alerts.json` is returned as `stallHistory` by
+  `GET /api/observability/osiris` and rendered in Call health.
+- `GET /api/observability/sla/queue/metrics?format=prometheus|json` returns
+  Prometheus 0.0.4 or JSON queue metrics; `POST
+  /api/observability/sla/queue/metrics/export` writes a signed Ed25519 file
+  under `sla-metrics-exports/` and appends a hash-linked entry to
+  `sla-metrics-audit-chain.json`.
+- Tests: `trace-anomaly.test.ts` R532 and `console-views.test.ts` R532 cover
+  quiet hours, daily reminder dedupe, level-2 timing, routings, signed export
+  verification and chain linking; browser E2E checks stall history in six
+  languages.

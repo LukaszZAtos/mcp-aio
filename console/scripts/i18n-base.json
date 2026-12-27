@@ -10268,5 +10268,15 @@
     "key": "osiris.stalledRow",
     "pl": "{id}: {subject} ({status}), {age} min",
     "en": "{id}: {subject} ({status}), {age} min"
+  },
+  {
+    "key": "osiris.stallHistoryTitle",
+    "pl": "Historia alertów zastoju ({count})",
+    "en": "Stall alert history ({count})"
+  },
+  {
+    "key": "osiris.stallHistoryRow",
+    "pl": "{at} · {taskId} · {kind} · poziom {level} · {age} min",
+    "en": "{at} · {taskId} · {kind} · level {level} · {age} min"
   }
 ]

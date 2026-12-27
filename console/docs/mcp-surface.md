@@ -93,11 +93,13 @@ listed values only and answer `400` with an `INVALID_*` code.
 | `GET /api/observability/effectiveness/alerts` | `traces:read` + operator role | R529 alert history |
 | `GET /api/observability/osiris` | `traces:read` | R529 owner-scoped osiris loop; `windowMinutes` digits-only |
 | `GET /api/observability/sla/queue` | `traces:read` + operator role | R530/R531 queue preview with metrics, aging and history (no URLs/bodies); strict `limit` |
+| `GET /api/observability/sla/queue/metrics` | `traces:read` + operator role | R532 Prometheus (`format=prometheus`) or JSON (`format=json`, default) SLA queue metrics; 400 `INVALID_SLA_METRICS_FORMAT` |
+| `POST /api/observability/sla/queue/metrics/export` | `traces:read` + operator role | R532 signed metrics export file and audit-chain entry (201); body `format` json/prometheus; 400 `INVALID_SLA_METRICS_FORMAT` |
 | `POST /api/observability/sla/queue/:id/retry` | `traces:read` + operator role | R530 manual retry of a queued or dead-letter job; 404/409/400 |
 | `POST /api/observability/sla/queue/requeue` | `traces:read` + operator role | R531 bulk requeue of dead letters; `confirm: true` required, optional `ids`/`limit`; 400 `CONFIRMATION_REQUIRED`/`INVALID_REQUEUE_IDS`/`INVALID_REQUEUE_LIMIT` |
 | `POST /api/observability/sla/evaluate` | `traces:read` + operator role | R530 watch enqueues deliveries, processes a bounded batch, syncs osiris tasks; 409 `SLA_WATCH_BUSY` when already running |
 | `GET /api/observability/tasks` | `traces:read` | R530 strict digits-only `limit`/`offset` (400 `TASK_PAGING_INVALID`); paging metadata and row numbering in Call health |
-| `GET /api/observability/osiris` | `traces:read` | R529/R530/R531 owner-scoped osiris loop plus `loop` task effectiveness and stalled metric |
+| `GET /api/observability/osiris` | `traces:read` | R529/R530/R531/R532 owner-scoped osiris loop plus `loop` task effectiveness, stalled metric and `stallHistory` |
 
 ## Limits
 

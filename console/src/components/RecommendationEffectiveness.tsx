@@ -63,6 +63,7 @@ interface OsirisRecommendation {
 
 interface OsirisTaskLoop {
   format: string
+  stallThresholdMinutes?: number
   totals: {
     total: number
     open: number
@@ -86,11 +87,24 @@ interface OsirisTaskLoop {
   }>
 }
 
+interface OsirisStallAlert {
+  at: string
+  date: string
+  taskId: string
+  status: string
+  kind?: string
+  alertKind?: string
+  level?: number
+  ageMinutes: number
+  queued?: number
+}
+
 interface OsirisTimeline {
   summary: { calls: number; errors: number; errorRate: number; tokens: number; costUsd: number; tools: number }
   tools: OsirisToolRow[]
   recommendations: OsirisRecommendation[]
   loop?: OsirisTaskLoop
+  stallHistory?: OsirisStallAlert[]
 }
 
 interface SlaQueueJob {
@@ -343,7 +357,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                 >
                   {__t('osiris.stalledTitle', {
                     stalled: osiris.loop.totals.stalled,
-                    threshold: 1440,
+                    threshold: osiris.loop.stallThresholdMinutes ?? 1440,
                   })}
                 </p>
                 {(osiris.loop.tasks ?? []).filter((task) => task.stalled).slice(0, 5).map((task) => (
@@ -356,6 +370,24 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                     })}
                   </div>
                 ))}
+                {(osiris.stallHistory ?? []).length > 0 && (
+                  <div data-osiris-stall-history={(osiris.stallHistory ?? []).length} className="mt-1 border-t border-line pt-1">
+                    <p className="font-mono text-muted-ink">
+                      {__t('osiris.stallHistoryTitle', { count: (osiris.stallHistory ?? []).length })}
+                    </p>
+                    {(osiris.stallHistory ?? []).slice(0, 6).map((alert) => (
+                      <div key={`${alert.at}:${alert.taskId}:${alert.alertKind ?? alert.level ?? 1}`} data-osiris-stall-history-row={alert.taskId} className="font-mono text-ink">
+                        {__t('osiris.stallHistoryRow', {
+                          at: alert.at,
+                          taskId: alert.taskId,
+                          kind: alert.kind ?? alert.status,
+                          level: alert.level ?? 1,
+                          age: alert.ageMinutes,
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {osiris.tools.length === 0 ? (

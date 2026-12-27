@@ -701,3 +701,7 @@ per task, status and UTC day is recorded; bounded history is stored in
 `stalledForMinutes`, `thresholdMinutes`, `link`. Filters: `taskId`, `status`,
 `date`. The SLA watch returns `osirisStalled` (`detected`, `emitted`,
 `thresholdMinutes`, `taskIds`).
+
+### R532 osiris stall escalation payload
+
+`observability.osiris.task.stalled` data also carries `alertKind` (`initial`, `reminder` or `level2`), `level` (1 or 2) and, for level 2, `level2Minutes` and `secondLevelTarget`. The event name and filters (`taskId`, `status`, `date`) stay unchanged; delivery reminders go through the SLA channel events `osiris_stalled`, `osiris_stalled_reminder` and `osiris_stalled_level2`.

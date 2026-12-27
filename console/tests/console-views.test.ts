@@ -24,6 +24,7 @@ import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { concreteAuditPath, scanMutatingRoutes } from '../agent-env-mcp-server/src/lib/route-authz-scan.js'
 import { ROUTE_AUTHZ_EXEMPTIONS } from '../agent-env-mcp-server/src/lib/route-authz-policy.js'
 import { ROUTE_AUTHZ_EXEMPTION_TESTS } from './route-authz-exemption-contract.js'
+import { verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
 
 function relativeLuminance(hex: string): number {
   const value = hex.replace('#', '')
@@ -431,12 +432,30 @@ async function main(): Promise<void> {
         AGENT_ENV_DEMO: '',
         AGENT_ENV_SKILL_SYNC: '0',
         AGENT_ENV_SLA_ROUTES: JSON.stringify({
-          platform: { level1: 'plat-oncall', level2: 'plat-lead' },
-          default: { level1: 'default-oncall', level2: 'default-lead' },
+          platform: {
+            level1: 'plat-oncall', level2: 'plat-lead',
+            channels: [
+              { type: 'webhook', url: 'http://127.0.0.1:9/hook' },
+              { type: 'paging', url: 'http://127.0.0.1:9/page' },
+            ],
+          },
+          default: {
+            level1: 'default-oncall', level2: 'default-lead',
+            channels: [
+              { type: 'webhook', url: 'http://127.0.0.1:9/hook' },
+              { type: 'paging', url: 'http://127.0.0.1:9/page' },
+            ],
+          },
         }),
         AGENT_ENV_SLA_SECOND_LEVEL_MINUTES: '30',
         AGENT_ENV_SLA_DIGEST_HOUR_UTC: '0',
         AGENT_ENV_OSIRIS_STALL_MS: '1000',
+        AGENT_ENV_OSIRIS_STALL_LEVEL2_MS: '1000',
+        AGENT_ENV_SSRF_ALLOW_LOCAL: '1',
+        AGENT_ENV_EXTENDED_BROWSER: '1',
+        AGENT_ENV_EXTENDED_VERIFY: '1',
+        AGENT_ENV_EXTENDED_WORKFLOWS: '1',
+        AGENT_ENV_EXTENDED_REPORTS: '1',
         AGENT_ENV_EVENTS_ENABLED: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -1944,6 +1963,7 @@ async function main(): Promise<void> {
     // R531: accepted osiris_* tasks without verification past the stall threshold
     // emit observability.osiris.task.stalled and appear in the loop metric.
     await rm(join(consoleHome, 'osiris-stall-alerts.json'), { force: true })
+    await rm(join(consoleHome, 'sla-deliveries.json'), { force: true })
     await new Promise((resolve) => setTimeout(resolve, 1200))
     const r531Watch = await apiCall('/api/observability/sla/evaluate', { method: 'POST', token, body: {} })
     assert.equal(r531Watch.status, 200, r531Watch.text)
@@ -1964,6 +1984,96 @@ async function main(): Promise<void> {
     const r531Loop = r531Osiris.json!.loop as AnyRecord
     assert.ok(Number((r531Loop.totals as AnyRecord).stalled) >= 1, 'loop reports stalled tasks')
     assert.ok((r531Loop.tasks as AnyRecord[]).some((row) => row.stalled === true && typeof row.ageMinutes === 'number'))
+
+    // R532: osiris stall escalation uses SLA channels, daily reminders and a
+    // second-level escalation; history is visible in Call health.
+    const r532Queue = await apiCall('/api/observability/sla/queue?limit=20')
+    assert.equal(r532Queue.status, 200, r532Queue.text)
+    assert.ok((r532Queue.json!.history as AnyRecord[]).some((row) => row.event === 'osiris_stalled'), 'initial stall alert is queued through the SLA route')
+    const r532Deliveries = await apiCall('/api/observability/sla/deliveries?limit=50')
+    assert.equal(r532Deliveries.status, 200, r532Deliveries.text)
+    assert.ok((r532Deliveries.json!.deliveries as AnyRecord[]).some((row) => row.event === 'osiris_stalled' && row.outcome === 'blocked'), 'initial stall webhook/paging passes through the guarded SLA delivery path')
+    const r532StallFile = join(consoleHome, 'osiris-stall-alerts.json')
+    const r532State = JSON.parse(await readFile(r532StallFile, 'utf8')) as AnyRecord
+    const r532Tasks = r532State.tasks as Record<string, AnyRecord>
+    for (const row of Object.values(r532Tasks)) {
+      row.firstAlertAt = '2000-01-01T00:00:00.000Z'
+      row.lastAlertDate = '2000-01-01'
+      row.level2At = null
+    }
+    r532State.keys = {}
+    await writeFile(r532StallFile, JSON.stringify(r532State))
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    const r532Watch = await apiCall('/api/observability/sla/evaluate', { method: 'POST', token, body: {} })
+    assert.equal(r532Watch.status, 200, r532Watch.text)
+    const r532Stalled = r532Watch.json!.osirisStalled as AnyRecord
+    assert.ok(Number(r532Stalled.reminders) >= 1, 'a new UTC day sends one daily stall reminder')
+    assert.ok(Number(r532Stalled.escalated) >= 1, 'second-level escalation fires after the configured delay')
+    assert.ok(Number(r532Stalled.queued) >= 1, 'reminder and level-2 alerts enqueue SLA channel deliveries')
+    assert.equal(Number(r532Stalled.level2Minutes), 1)
+    const r532Events = (await readFile(join(consoleHome, 'events', 'events.jsonl'), 'utf8')).split('\n').filter(Boolean).map((line) => {
+      try { return JSON.parse(line) as AnyRecord } catch { return null }
+    }).filter((event): event is AnyRecord => event !== null && event.name === 'observability.osiris.task.stalled')
+    assert.ok(r532Events.some((event) => (event.data as AnyRecord).alertKind === 'reminder' && (event.data as AnyRecord).level === 1), 'daily reminder event is recorded')
+    assert.ok(r532Events.some((event) => (event.data as AnyRecord).alertKind === 'level2' && (event.data as AnyRecord).level === 2), 'level-2 event is recorded')
+    const r532WatchAgain = await apiCall('/api/observability/sla/evaluate', { method: 'POST', token, body: {} })
+    assert.equal(r532WatchAgain.status, 200, r532WatchAgain.text)
+    assert.equal(Number((r532WatchAgain.json!.osirisStalled as AnyRecord).reminders), 0, 'reminder is not repeated in the same UTC day')
+    assert.equal(Number((r532WatchAgain.json!.osirisStalled as AnyRecord).escalated), 0, 'level-2 escalation is not repeated')
+    const r532Osiris = await apiCall('/api/observability/osiris?windowMinutes=1440')
+    assert.equal(r532Osiris.status, 200, r532Osiris.text)
+    const r532History = r532Osiris.json!.stallHistory as AnyRecord[]
+    assert.ok(Array.isArray(r532History) && r532History.length >= 2, 'Call health receives stall alert history')
+    assert.ok(r532History.some((row) => row.alertKind === 'reminder'), 'history includes the daily reminder')
+    assert.ok(r532History.some((row) => row.alertKind === 'level2' && row.level === 2), 'history includes the level-2 escalation')
+    assert.ok(r532History.some((row) => Number(row.queued) >= 1 && typeof row.routeKey === 'string'), 'history shows routed SLA channel deliveries')
+    const r532DeliveredEvents = (await apiCall('/api/observability/sla/deliveries?limit=100')).json!.deliveries as AnyRecord[]
+    assert.ok(r532DeliveredEvents.some((row) => row.event === 'osiris_stalled_reminder' && row.outcome === 'blocked'), 'reminder is routed to the SLA channels')
+    assert.ok(r532DeliveredEvents.some((row) => row.event === 'osiris_stalled_level2' && row.outcome === 'blocked'), 'level-2 alert is routed to the SLA channels')
+
+    // R532: Prometheus/JSON SLA metrics and the signed audit-chain export.
+    const r532PromRes = await fetch(`${base}/api/observability/sla/queue/metrics?format=prometheus`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r532PromRes.status, 200)
+    assert.ok(r532PromRes.headers.get('content-type')?.includes('text/plain'))
+    const r532Prom = await r532PromRes.text()
+    assert.ok(r532Prom.includes('mcp_aio_sla_queue_jobs{state="queued"}'))
+    assert.ok(r532Prom.includes('mcp_aio_sla_queue_delivered_total'))
+    assert.ok(r532Prom.includes('mcp_aio_sla_queue_dead_letter_max_age_seconds 604800'))
+    const r532JsonRes = await fetch(`${base}/api/observability/sla/queue/metrics?format=json`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r532JsonRes.status, 200)
+    const r532Json = JSON.parse(await r532JsonRes.text()) as AnyRecord
+    assert.equal(r532Json.format, 'mcp-aio.sla-queue-metrics')
+    assert.equal(typeof (r532Json.metrics as AnyRecord).delivered, 'number')
+    assert.equal((await apiCall('/api/observability/sla/queue/metrics?format=xml')).json!.code, 'INVALID_SLA_METRICS_FORMAT')
+    assert.equal((await apiCall('/api/observability/sla/queue/metrics?format=json', { token: obsReaderAToken.token })).status, 403, 'metrics are operator-only')
+    const r532ExportAgent = await apiCall('/api/observability/sla/queue/metrics/export', { method: 'POST', token: obsWriteAgentToken.token, body: {} })
+    assert.equal(r532ExportAgent.status, 403, 'signed export is operator-only')
+    const r532ExportBad = await apiCall('/api/observability/sla/queue/metrics/export', { method: 'POST', token, body: { format: 'xml' } })
+    assert.equal(r532ExportBad.status, 400)
+    assert.equal(r532ExportBad.json!.code, 'INVALID_SLA_METRICS_FORMAT')
+    const r532Export1 = await apiCall('/api/observability/sla/queue/metrics/export', { method: 'POST', token, body: { format: 'json' } })
+    assert.equal(r532Export1.status, 201, r532Export1.text)
+    const r532File1 = r532Export1.json!.file as AnyRecord
+    const r532Verify1 = verifySlaMetricsExport(r532File1)
+    assert.equal(r532Verify1.ok, true, JSON.stringify(r532Verify1))
+    assert.equal((r532Export1.json!.export as AnyRecord).prevHash, '0'.repeat(64))
+    assert.equal((r532Export1.json!.export as AnyRecord).index, 1)
+    const r532Export2 = await apiCall('/api/observability/sla/queue/metrics/export', { method: 'POST', token, body: { format: 'prometheus' } })
+    assert.equal(r532Export2.status, 201, r532Export2.text)
+    const r532Entry2 = r532Export2.json!.export as AnyRecord
+    assert.equal(r532Entry2.index, 2)
+    assert.equal(r532Entry2.prevHash, (r532Export1.json!.export as AnyRecord).entryHash, 'audit chain links to the previous export hash')
+    assert.ok(r532File1.content as string)
+    const r532DiscFile = JSON.parse(await readFile(join(consoleHome, 'sla-metrics-exports', `${String(r532Entry2.id)}.json`), 'utf8')) as AnyRecord
+    assert.equal(verifySlaMetricsExport(r532DiscFile).ok, true, 'signed export file on disk verifies')
+    assert.equal((r532DiscFile.content as string).includes('mcp_aio_sla_queue_jobs{state="queued"}'), true)
+    const r532Chain = JSON.parse(await readFile(join(consoleHome, 'sla-metrics-audit-chain.json'), 'utf8')) as AnyRecord
+    const r532Entries = r532Chain.entries as AnyRecord[]
+    assert.equal(r532Entries.length, 2)
+    assert.equal(r532Entries[1]!.prevHash, r532Entries[0]!.entryHash)
+    const r532Tampered = { ...r532DiscFile, content: `${String(r532DiscFile.content)}# tampered\n` }
+    assert.equal(verifySlaMetricsExport(r532Tampered).ok, false, 'tampered export fails verification')
+    assert.equal(verifySlaMetricsExport(r532Tampered).contentValid, false)
 
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {
@@ -1993,6 +2103,22 @@ async function main(): Promise<void> {
       if (response.status !== 403) ungated.push(`${route.method} ${route.path} -> ${response.status}`)
     }
     assert.deepEqual(ungated, [], 'every operator-gated mutating route must reject an agent token with 403')
+
+    // R532: feature-flagged consolidated routes are probed dynamically with all
+    // flags enabled, so flipping a flag cannot bypass the operator role.
+    const consolidatedSource = await readFile(new URL('../src/server/consolidated-routes.ts', import.meta.url), 'utf8')
+    const consolidatedGated = scanMutatingRoutes(consolidatedSource).filter((route) => !route.exempt && route.hasOperatorRole)
+    assert.ok(consolidatedGated.length >= 10, `expected at least 10 feature-flagged operator-gated routes, found ${consolidatedGated.length}`)
+    const consolidatedUngated: string[] = []
+    for (const route of consolidatedGated) {
+      const response = await apiCall(concreteAuditPath(route.path), {
+        method: route.method,
+        token: routeAuditAgentToken.token,
+        body: {},
+      })
+      if (response.status !== 403) consolidatedUngated.push(`${route.method} ${route.path} -> ${response.status}`)
+    }
+    assert.deepEqual(consolidatedUngated, [], 'every feature-flagged operator-gated route must answer 403 to an agent token when its flag is on')
 
     // R531: every policy exemption has its own contract test and an active probe
     // with the agent token; none may return 403 (operator-role wall).

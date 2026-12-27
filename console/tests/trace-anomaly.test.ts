@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -38,9 +39,11 @@ import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src/store/events.js'
 import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
+import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
 
+const createHashHex = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
 const nowMs = Date.parse('2026-12-26T12:00:00.000Z')
 const makeEvent = (overrides: Partial<TraceEvent> & { offsetMs: number }): TraceEvent => {
   const { offsetMs, ...rest } = overrides
@@ -2194,4 +2197,103 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert)')
+
+// R532: osiris stall escalation events (webhook quiet hours, paging bypass,
+// daily reminder dedupe, second-level template), Prometheus/JSON metrics
+// export and the signed audit-chain file.
+{
+  const r532Dir = await mkdtemp(join(tmpdir(), 'r532-escalation-'))
+  try {
+    const publicHost = async () => [{ address: '93.184.216.34', family: 4 as const }]
+    const transport = async () => ({ status: 204, statusText: 'No Content', headers: {}, body: Buffer.alloc(0) })
+    const quietAt = Date.UTC(2026, 2, 22, 23, 0, 0) // 23:00 UTC
+    const day2 = Date.UTC(2026, 2, 23, 12, 0, 0)
+    const route = {
+      level1: 'plat-oncall', level2: 'plat-lead',
+      channels: [
+        { type: 'webhook' as const, url: 'https://hooks.example.test/r532-hook' },
+        { type: 'paging' as const, url: 'https://pager.example.test/r532-page' },
+      ],
+      quietHours: { startUtc: 22, endUtc: 6 },
+    }
+    const svc = new SlaDeliveryService(join(r532Dir, 'escalation.json'), { ssrf: { resolveHost: publicHost, transport } })
+    const initial = await svc.enqueue('platform', route, 'osiris_stalled', {
+      event: 'osiris_stalled', taskId: 'otk_r532', subject: 'osiris_query', ageMinutes: 1500, target: 'plat-oncall', team: 'platform', date: '2026-03-22',
+    }, quietAt)
+    assert.equal(initial.enqueued.length, 1, 'quiet hours suppress the stall webhook but keep paging')
+    assert.equal(initial.enqueued[0]!.type, 'paging')
+    assert.ok(initial.records.some((record) => record.outcome === 'suppressed_quiet_hours'))
+    const storedState = JSON.parse(await readFile(join(r532Dir, 'escalation.json'), 'utf8')) as { queue: Array<{ body: string }> }
+    assert.equal(JSON.parse(storedState.queue[0]!.body).event, 'osiris_stalled')
+    const reminderData = {
+      event: 'osiris_stalled_reminder' as const, taskId: 'otk_r532', subject: 'osiris_query', ageMinutes: 3000, target: 'plat-oncall', date: '2026-03-22',
+    }
+    const rem1 = await svc.enqueue('platform', route, 'osiris_stalled_reminder', reminderData, day2)
+    assert.equal(rem1.enqueued.length, 2, 'first reminder of the day enqueues webhook and paging')
+    const remDup = await svc.enqueue('platform', route, 'osiris_stalled_reminder', reminderData, day2)
+    assert.equal(remDup.enqueued.length, 0, 'same reminder date is deduplicated')
+    assert.ok(remDup.records.some((record) => record.outcome === 'duplicate'))
+    const rem2 = await svc.enqueue('platform', route, 'osiris_stalled_reminder', { ...reminderData, date: '2026-03-23' }, day2 + 1200)
+    assert.equal(rem2.enqueued.length, 2, 'a new UTC day allows one new reminder')
+    const level2Enq = await svc.enqueue('platform', route, 'osiris_stalled_level2', {
+      event: 'osiris_stalled_level2', taskId: 'otk_r532', subject: 'osiris_query', ageMinutes: 3100, level: 2, target: 'plat-lead', secondLevelTarget: 'plat-lead', date: '2026-03-23',
+    }, day2 + 1500)
+    assert.equal(level2Enq.enqueued.length, 2)
+    const processed = await svc.processQueue(day2 + 5000, { limit: 20 })
+    assert.equal(processed.filter((record) => record.outcome === 'delivered').length, 7, 'every osiris escalation job is delivered through the guarded transport')
+    assert.ok(processed.some((record) => record.event === 'osiris_stalled_reminder' && record.outcome === 'delivered'))
+    assert.ok(processed.some((record) => record.event === 'osiris_stalled_level2' && record.outcome === 'delivered'))
+    const level2Payload = buildSlaDeliveryPayload(route.channels[1]!, 'osiris_stalled_level2', 'platform', {
+      event: 'osiris_stalled_level2', taskId: 'otk_r532', subject: 'osiris_query', ageMinutes: 3100, level: 2, target: 'plat-lead', secondLevelTarget: 'plat-lead',
+    }, day2)
+    assert.ok(level2Payload.text.includes('Level 2 osiris stall escalation'))
+    assert.ok(level2Payload.text.includes('plat-lead'))
+    assert.equal(JSON.parse(level2Payload.body).title, 'MCP-AIO paging: osiris_stalled_level2')
+
+    // Prometheus/JSON metrics and signed export file chain.
+    const status = await svc.queueStatus(20)
+    assert.equal(status.metrics.enqueued, 7)
+    const prom = renderSlaMetricsContent(status, 'prometheus')
+    assert.ok(prom.content.includes('mcp_aio_sla_queue_jobs{state="queued"}'))
+    assert.ok(prom.content.includes('mcp_aio_sla_queue_enqueued_total 7'))
+    assert.ok(prom.contentType.startsWith('text/plain'))
+    const json = renderSlaMetricsContent(status, 'json')
+    assert.equal(JSON.parse(json.content).format, 'mcp-aio.sla-queue-metrics')
+    assert.equal(JSON.parse(json.content).metrics.enqueued, 7)
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+    const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString()
+    const makeStamp = (payload: string) => ({
+      algorithm: 'Ed25519' as const,
+      keyId: 'r532-test-key',
+      publicKeyFingerprint: 'sha256:r532test',
+      publicKeyPem,
+      signature: cryptoSign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64'),
+      signedAt: '2026-03-22T12:00:00.000Z',
+    })
+    const zeros = '0'.repeat(64)
+    const p1 = slaMetricsSigningPayload({ id: 'slaexp_1', createdAt: '2026-03-22T12:00:00.000Z', format: 'json', contentSha256: json.content ? createHashHex(json.content) : '', prevHash: zeros })
+    const first = buildSlaMetricsExport({
+      status, format: 'json', id: 'slaexp_1', index: 1, createdAt: '2026-03-22T12:00:00.000Z', prevHash: zeros,
+      stamp: makeStamp(p1), filePath: 'sla-metrics-exports/slaexp_1.json',
+    })
+    assert.equal(verifySlaMetricsExport(first.file).ok, true)
+    assert.equal(first.file.chain.entryHash, first.chainEntry.entryHash)
+    assert.equal(first.chainEntry.prevHash, zeros)
+    const tampered = { ...first.file, content: `${first.file.content}# tampered\n` }
+    assert.equal(verifySlaMetricsExport(tampered).ok, false)
+    assert.equal(verifySlaMetricsExport(tampered).contentValid, false)
+    const promDigest = createHashHex(prom.content)
+    const p2 = slaMetricsSigningPayload({ id: 'slaexp_2', createdAt: '2026-03-22T12:01:00.000Z', format: 'prometheus', contentSha256: promDigest, prevHash: first.chainEntry.entryHash })
+    const second = buildSlaMetricsExport({
+      status, format: 'prometheus', id: 'slaexp_2', index: 2, createdAt: '2026-03-22T12:01:00.000Z', prevHash: first.chainEntry.entryHash,
+      stamp: makeStamp(p2), filePath: 'sla-metrics-exports/slaexp_2.json',
+    })
+    assert.equal(verifySlaMetricsExport(second.file).ok, true)
+    assert.equal(second.chainEntry.prevHash, first.chainEntry.entryHash, 'second chain entry links to the first entry hash')
+    assert.notEqual(second.chainEntry.entryHash, first.chainEntry.entryHash)
+  } finally {
+    await rm(r532Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain)')

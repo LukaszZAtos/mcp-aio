@@ -306,12 +306,16 @@ export interface OsirisTaskLoopRow {
   effective: boolean
   ageMinutes: number
   stalled: boolean
+  team: string | null
+  onCall: string | null
+  assignee: string | null
   link: string
 }
 
 export interface OsirisTaskLoop {
   format: typeof OSIRIS_TASK_LOOP_FORMAT
   generatedAt: string
+  stallThresholdMinutes: number
   totals: {
     total: number
     open: number
@@ -386,12 +390,16 @@ export function buildOsirisTaskLoop(
         effective: task.verified && !task.regressed,
         ageMinutes: Math.round(ageMs / 60_000),
         stalled,
+        team: task.team,
+        onCall: task.onCall,
+        assignee: task.assignee,
         link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
       }
     })
   return {
     format: OSIRIS_TASK_LOOP_FORMAT,
     generatedAt: new Date(nowMs).toISOString(),
+    stallThresholdMinutes: Math.max(1, Math.round(stallMs / 60_000)),
     totals: {
       ...totals,
       effectiveRatePct: pct(totals.effective),

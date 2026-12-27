@@ -150,6 +150,16 @@ let log = ''
 try {
   await mkdir(home, { recursive: true })
   await writeFile(join(home, 'observability-tasks.json'), `${JSON.stringify(seedTask())}\n`)
+  const r532AlertAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString()
+  await writeFile(join(home, 'osiris-stall-alerts.json'), `${JSON.stringify({
+    version: 2,
+    keys: {},
+    tasks: {},
+    alerts: [
+      { at: r532AlertAt, date: r532AlertAt.slice(0, 10), taskId: 'otk_r528_e2e', status: 'accepted', kind: 'osiris_query', subject: 'osiris_query', alertKind: 'initial', level: 1, ageMinutes: 1500, thresholdMinutes: 1440, routeKey: 'platform', queued: 1, outcomes: ['blocked'] },
+      { at: r532AlertAt, date: r532AlertAt.slice(0, 10), taskId: 'otk_r528_e2e', status: 'accepted', kind: 'osiris_query', subject: 'osiris_query', alertKind: 'level2', level: 2, ageMinutes: 1500, thresholdMinutes: 1440, level2Minutes: 60, routeKey: 'platform', queued: 1, outcomes: ['blocked'] },
+    ],
+  })}\n`)
   const r530Old = new Date(Date.now() - 30 * 60_000).toISOString()
   const r530DeadJob = {
     id: 'sla_r530_dead',
@@ -244,6 +254,9 @@ try {
     const osirisStalled = page.locator('[data-osiris-stalled]').first()
     await osirisStalled.waitFor({ state: 'visible' })
     assert.equal(await osirisStalled.getAttribute('data-osiris-stalled'), '0', `${lang}: osiris stalled count is rendered`)
+    const stallHistory = page.locator('[data-osiris-stall-history]').first()
+    await stallHistory.waitFor({ state: 'visible' })
+    assert.ok((await stallHistory.locator('[data-osiris-stall-history-row]').count()) >= 2, `${lang}: stall alert history rows are rendered`)
     const queuePanel = page.locator('[data-sla-queue]').first()
     await queuePanel.waitFor({ state: 'visible' })
     const deadLetter = page.locator('[data-sla-dead-letter="sla_r530_dead"]').first()

@@ -308,3 +308,13 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   sends `limit=10&offset`, shows a row-number column (`data-task-number`) and
   previous/next paging controls (`data-tasks-paging`). Real-browser E2E checks
   both in six languages.
+
+## R532 osiris stall history, metrics export and audit data
+
+- Call health shows `[data-osiris-stall-history]` rows from `stallHistory`
+  returned by `GET /api/observability/osiris`, including alert kind, level and
+  age. The loop model includes `stallThresholdMinutes`.
+- SLA queue metrics export is available as Prometheus/JSON and as a signed
+  audit-chain file; see `mcp-surface.md` for routes and `proof/r532-audit.md`
+  for the console-data audit (demo sample: max p95 18 ms, 0 errors, 760 tokens,
+  404 recommendations dominated by `never_used` and `large_schema_low_usage`).

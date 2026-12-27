@@ -1,0 +1,4 @@
+{
+  "osiris.stallHistoryTitle": "Історія сповіщень про застій ({count})",
+  "osiris.stallHistoryRow": "{at} · {taskId} · {kind} · рівень {level} · {age} хв"
+}

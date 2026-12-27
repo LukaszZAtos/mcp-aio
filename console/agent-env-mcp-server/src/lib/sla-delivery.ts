@@ -43,7 +43,13 @@ export const SLA_QUEUE_BATCH_LIMIT = 10
 export const SLA_DEAD_LETTER_MAX_AGE_MS = 7 * 24 * 60 * 60_000
 export const SLA_QUEUE_HISTORY_MAX = 100
 
-export type SlaDeliveryEvent = 'sla_breached' | 'escalated_level2' | 'sla_digest'
+export type SlaDeliveryEvent =
+  | 'sla_breached'
+  | 'escalated_level2'
+  | 'sla_digest'
+  | 'osiris_stalled'
+  | 'osiris_stalled_reminder'
+  | 'osiris_stalled_level2'
 
 export interface SlaTemplateData {
   event: SlaDeliveryEvent
@@ -230,6 +236,15 @@ export function defaultSlaTemplate(type: SlaChannel['type'], event: SlaDeliveryE
   if (event === 'escalated_level2') {
     return `${kind} Level 2 escalation for {{taskId}} ({{subject}}) to {{target}} after {{ageMinutes}} min; second-level target {{secondLevelTarget}}. ${'{{link}}'}`
   }
+  if (event === 'osiris_stalled') {
+    return `${kind} osiris task {{taskId}} ({{subject}}) is stalled after {{ageMinutes}} min without verification; target {{target}}, assignee {{assignee}}, team {{team}}. {{link}}`
+  }
+  if (event === 'osiris_stalled_reminder') {
+    return `${kind} daily reminder: osiris task {{taskId}} ({{subject}}) is still stalled after {{ageMinutes}} min without verification; target {{target}}. {{link}}`
+  }
+  if (event === 'osiris_stalled_level2') {
+    return `${kind} Level 2 osiris stall escalation for {{taskId}} ({{subject}}) to {{target}} after {{ageMinutes}} min; second-level target {{secondLevelTarget}}. ${'{{link}}'}`
+  }
   return `${kind} SLA breached for {{taskId}} ({{subject}}) after {{ageMinutes}} min (target {{targetMinutes}} min); on-call {{onCall}}, team {{team}}, target {{target}}. {{link}}`
 }
 
@@ -268,8 +283,18 @@ function urlHash(url: string): string {
 }
 
 export function slaDedupeKey(event: SlaDeliveryEvent, routeKey: string, data: SlaTemplateData, channel: SlaChannel): string {
-  const subject = event === 'sla_digest' ? (data.date ?? 'today') : (data.taskId ?? 'unknown')
-  const level = event === 'escalated_level2' ? 'level2' : event === 'sla_breached' ? 'level1' : 'digest'
+  const subject = event === 'sla_digest'
+    ? (data.date ?? 'today')
+    : event === 'osiris_stalled_reminder'
+      ? `${data.taskId ?? 'unknown'}:${data.date ?? 'today'}`
+      : (data.taskId ?? 'unknown')
+  const level = event === 'escalated_level2' || event === 'osiris_stalled_level2'
+    ? 'level2'
+    : event === 'sla_breached' || event === 'osiris_stalled'
+      ? 'level1'
+      : event === 'osiris_stalled_reminder'
+        ? 'reminder'
+        : 'digest'
   return `${event}:${level}:${routeKey}:${subject}:${channel.type}:${urlHash(channel.url)}`
 }
 

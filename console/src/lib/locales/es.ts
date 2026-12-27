@@ -2058,6 +2058,8 @@ export const es: Record<keyof typeof pl, string> = {
   'slaQueue.historyRow': '{at} · {action} · tarea {job}',
   'osiris.stalledTitle': 'Sin verificación: {stalled} (umbral {threshold} min)',
   'osiris.stalledRow': '{id}: {subject} ({status}), {age} minutos',
+  'osiris.stallHistoryTitle': 'Historial de alertas de estancamiento ({count})',
+  'osiris.stallHistoryRow': '{at} · {taskId} · {kind} · nivel {level} · {age} min',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objetivo: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} líneas, {3} caracteres)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} llamadas, p95 {3} ms, errores {4}%',

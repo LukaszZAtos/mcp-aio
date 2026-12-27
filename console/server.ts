@@ -112,6 +112,7 @@ import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anom
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
 import { SlaDeliveryService } from './agent-env-mcp-server/src/lib/sla-delivery.js'
+import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, type SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
@@ -7650,29 +7651,75 @@ export async function createMcpAioApp(
     return { created, total: existing.length + created, recommendations: model.recommendations.length }
   }
 
-  // R531: alert when an accepted/resolved osiris_* task waits for verification
-  // longer than AGENT_ENV_OSIRIS_STALL_MS (default 24h). One event per task,
-  // status and UTC day is recorded with bounded history, so reminders do not
-  // flood the event store while the task stays stuck.
+  // R532: read the bounded stall alert history for Call health.
+  async function readOsirisStallHistory(limit = 20): Promise<Array<Record<string, unknown>>> {
+    try {
+      const raw = await readTextFile(osirisStallAlertFile)
+      if (!raw || raw.length > MAX_HISTORY_FILE_BYTES) return []
+      const parsed = JSON.parse(raw) as { alerts?: unknown }
+      if (!Array.isArray(parsed.alerts)) return []
+      return parsed.alerts
+        .filter((row) => Boolean(row) && typeof row === 'object')
+        .slice(-Math.max(1, Math.min(100, limit)))
+        .reverse() as Array<Record<string, unknown>>
+    } catch {
+      return []
+    }
+  }
+
+  // R531/R532: alert when an accepted/resolved osiris_* task waits for
+  // verification longer than AGENT_ENV_OSIRIS_STALL_MS (default 24h). The first
+  // alert goes to the SLA route channels; later UTC days send a daily reminder;
+  // after AGENT_ENV_OSIRIS_STALL_LEVEL2_MS the second-level target is paged
+  // once. Webhooks keep SLA quiet hours, paging bypasses them. History is
+  // bounded and exposed to Call health.
   async function maybeEmitOsirisStalled(
     loop: ReturnType<typeof buildOsirisTaskLoop>,
     nowMs: number,
     stallMs: number,
-  ): Promise<{ detected: number; emitted: number; thresholdMinutes: number; taskIds: string[] }> {
+    level2Ms: number,
+  ): Promise<{
+    detected: number
+    emitted: number
+    reminders: number
+    escalated: number
+    queued: number
+    thresholdMinutes: number
+    level2Minutes: number
+    taskIds: string[]
+  }> {
     const stalled = loop.tasks.filter((row) => row.stalled)
     const thresholdMinutes = Math.max(1, Math.round(stallMs / 60_000))
-    if (stalled.length === 0) return { detected: 0, emitted: 0, thresholdMinutes, taskIds: [] }
+    const level2Minutes = Math.max(1, Math.round(level2Ms / 60_000))
+    if (stalled.length === 0) {
+      return { detected: 0, emitted: 0, reminders: 0, escalated: 0, queued: 0, thresholdMinutes, level2Minutes, taskIds: [] }
+    }
     return withLock(join(stores.config.home, '.locks'), 'osiris-stall-alerts', async () => {
       const date = new Date(nowMs).toISOString().slice(0, 10)
+      const nowIso = new Date(nowMs).toISOString()
       let keys: Record<string, string> = {}
+      let tasks: Record<string, { firstAlertAt: string; lastAlertDate: string; level2At: string | null }> = {}
       let alerts: Array<Record<string, unknown>> = []
       try {
         const raw = await readTextFile(osirisStallAlertFile)
         if (raw && raw.length <= MAX_HISTORY_FILE_BYTES) {
-          const parsed = JSON.parse(raw) as { keys?: unknown; alerts?: unknown }
+          const parsed = JSON.parse(raw) as { keys?: unknown; tasks?: unknown; alerts?: unknown }
           if (parsed.keys && typeof parsed.keys === 'object' && !Array.isArray(parsed.keys)) {
             for (const [key, value] of Object.entries(parsed.keys as Record<string, unknown>).slice(-500)) {
               if (typeof value === 'string') keys[key] = value
+            }
+          }
+          if (parsed.tasks && typeof parsed.tasks === 'object' && !Array.isArray(parsed.tasks)) {
+            for (const [key, value] of Object.entries(parsed.tasks as Record<string, unknown>).slice(-200)) {
+              if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+              const row = value as Record<string, unknown>
+              if (typeof row.firstAlertAt === 'string' && typeof row.lastAlertDate === 'string') {
+                tasks[key] = {
+                  firstAlertAt: row.firstAlertAt,
+                  lastAlertDate: row.lastAlertDate,
+                  level2At: typeof row.level2At === 'string' ? row.level2At : null,
+                }
+              }
             }
           }
           if (Array.isArray(parsed.alerts)) {
@@ -7681,41 +7728,221 @@ export async function createMcpAioApp(
         }
       } catch {
         keys = {}
+        tasks = {}
         alerts = []
       }
       let emitted = 0
+      let reminders = 0
+      let escalated = 0
+      let queued = 0
       const taskIds: string[] = []
       for (const row of stalled.slice(0, 20)) {
-        const key = `${row.id}:${row.status}:${date}`
-        if (keys[key]) continue
-        const recorded = await stores.events.record({
-          name: 'observability.osiris.task.stalled',
-          ownerId: null,
-          ts: new Date(nowMs).toISOString(),
-          data: {
+        const baseKey = `${row.id}:${row.status}`
+        let taskState = tasks[baseKey]
+        const existing = Boolean(taskState)
+        if (!taskState) {
+          taskState = { firstAlertAt: nowIso, lastAlertDate: '', level2At: null }
+          tasks[baseKey] = taskState
+        }
+        const resolveRoute = () => {
+          const resolution = resolveSlaRoute({ team: row.team, onCall: row.onCall, assignee: row.assignee }, stores.config.slaRoutes)
+          const route = resolution.routeKey ? stores.config.slaRoutes[resolution.routeKey] ?? null : null
+          return { routeKey: resolution.routeKey, route }
+        }
+        const enqueueStall = async (
+          event: 'osiris_stalled' | 'osiris_stalled_reminder' | 'osiris_stalled_level2',
+          level: 1 | 2,
+        ): Promise<{ routeKey: string | null; queued: number; outcomes: string[] }> => {
+          const { routeKey, route } = resolveRoute()
+          if (!routeKey || !route || route.channels.length === 0) return { routeKey, queued: 0, outcomes: [] }
+          const enqueued = await slaDelivery.enqueue(routeKey, route, event, {
+            event,
+            taskId: row.id,
+            subject: row.subject,
+            team: row.team ?? undefined,
+            onCall: row.onCall ?? undefined,
+            assignee: row.assignee ?? undefined,
+            level,
+            target: level === 2 ? route.level2 : route.level1,
+            secondLevelTarget: route.level2,
+            ageMinutes: row.ageMinutes,
+            targetMinutes: level === 2 ? level2Minutes : thresholdMinutes,
+            date,
+            link: row.link,
+          }, nowMs)
+          return {
+            routeKey,
+            queued: enqueued.enqueued.length,
+            outcomes: [...enqueued.records.map((record) => record.outcome)],
+          }
+        }
+        const dailyKey = `${baseKey}:${date}`
+        if (!keys[dailyKey]) {
+          const isReminder = existing && taskState.lastAlertDate !== '' && taskState.lastAlertDate !== date
+          const alertKind = isReminder ? 'reminder' : 'initial'
+          const event = isReminder ? 'osiris_stalled_reminder' : 'osiris_stalled'
+          const recorded = await stores.events.record({
+            name: 'observability.osiris.task.stalled',
+            ownerId: null,
+            ts: nowIso,
+            data: {
+              date,
+              taskId: row.id,
+              recommendationId: row.recommendationId,
+              kind: row.kind,
+              subject: row.subject,
+              status: row.status,
+              ageMinutes: row.ageMinutes,
+              stalledForMinutes: row.ageMinutes,
+              thresholdMinutes,
+              alertKind,
+              reminder: isReminder,
+              level: 1,
+              link: row.link,
+            },
+          }).catch(() => null)
+          const eventId = recorded && typeof recorded === 'object' && typeof (recorded as { id?: unknown }).id === 'string'
+            ? (recorded as { id: string }).id
+            : null
+          const delivery = await enqueueStall(event, 1)
+          queued += delivery.queued
+          keys[dailyKey] = nowIso
+          if (!taskState.firstAlertAt) taskState.firstAlertAt = nowIso
+          taskState.lastAlertDate = date
+          alerts.push({
+            at: nowIso,
             date,
             taskId: row.id,
-            recommendationId: row.recommendationId,
+            status: row.status,
             kind: row.kind,
             subject: row.subject,
-            status: row.status,
+            alertKind,
+            level: 1,
             ageMinutes: row.ageMinutes,
-            stalledForMinutes: row.ageMinutes,
             thresholdMinutes,
-            link: row.link,
-          },
-        }).catch(() => null)
-        const eventId = recorded && typeof recorded === 'object' && typeof (recorded as { id?: unknown }).id === 'string'
-          ? (recorded as { id: string }).id
-          : null
-        keys[key] = new Date(nowMs).toISOString()
-        alerts.push({ at: new Date(nowMs).toISOString(), date, taskId: row.id, status: row.status, ageMinutes: row.ageMinutes, eventId })
-        emitted += 1
-        taskIds.push(row.id)
+            eventId,
+            routeKey: delivery.routeKey,
+            queued: delivery.queued,
+            outcomes: delivery.outcomes,
+          })
+          emitted += 1
+          if (isReminder) reminders += 1
+          if (!taskIds.includes(row.id)) taskIds.push(row.id)
+        }
+        const level2Key = `${baseKey}:level2`
+        const firstMs = Date.parse(taskState.firstAlertAt)
+        if (!keys[level2Key] && Number.isFinite(firstMs) && nowMs - firstMs >= level2Ms) {
+          const recorded = await stores.events.record({
+            name: 'observability.osiris.task.stalled',
+            ownerId: null,
+            ts: nowIso,
+            data: {
+              date,
+              taskId: row.id,
+              recommendationId: row.recommendationId,
+              kind: row.kind,
+              subject: row.subject,
+              status: row.status,
+              ageMinutes: row.ageMinutes,
+              stalledForMinutes: row.ageMinutes,
+              thresholdMinutes,
+              level2Minutes,
+              alertKind: 'level2',
+              reminder: false,
+              level: 2,
+              escalationLevel: 2,
+              secondLevelTarget: resolveRoute().route?.level2 ?? null,
+              link: row.link,
+            },
+          }).catch(() => null)
+          const eventId = recorded && typeof recorded === 'object' && typeof (recorded as { id?: unknown }).id === 'string'
+            ? (recorded as { id: string }).id
+            : null
+          const delivery = await enqueueStall('osiris_stalled_level2', 2)
+          queued += delivery.queued
+          keys[level2Key] = nowIso
+          taskState.level2At = nowIso
+          alerts.push({
+            at: nowIso,
+            date,
+            taskId: row.id,
+            status: row.status,
+            kind: row.kind,
+            subject: row.subject,
+            alertKind: 'level2',
+            level: 2,
+            ageMinutes: row.ageMinutes,
+            thresholdMinutes,
+            level2Minutes,
+            eventId,
+            routeKey: delivery.routeKey,
+            queued: delivery.queued,
+            outcomes: delivery.outcomes,
+          })
+          escalated += 1
+          if (!taskIds.includes(row.id)) taskIds.push(row.id)
+        }
       }
       const trimmedKeys = Object.fromEntries(Object.entries(keys).slice(-500))
-      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 1, keys: trimmedKeys, alerts: alerts.slice(-100) })}\n`, { mode: 0o600 })
-      return { detected: stalled.length, emitted, thresholdMinutes, taskIds }
+      const trimmedTasks = Object.fromEntries(Object.entries(tasks).slice(-200))
+      await writeFileAtomic(osirisStallAlertFile, `${JSON.stringify({ version: 2, keys: trimmedKeys, tasks: trimmedTasks, alerts: alerts.slice(-100) })}\n`, { mode: 0o600 })
+      return { detected: stalled.length, emitted, reminders, escalated, queued, thresholdMinutes, level2Minutes, taskIds }
+    })
+  }
+
+  // R532: Prometheus/JSON export and the signed audit-chain file for SLA queue
+  // metrics. Each export is an Ed25519-signed file under sla-metrics-exports/
+  // and one chain entry whose prevHash matches the previous entry hash.
+  const slaMetricsExportsDir = join(stores.config.home, 'sla-metrics-exports')
+  const slaMetricsChainFile = join(stores.config.home, 'sla-metrics-audit-chain.json')
+
+  async function exportSlaMetricsAudit(format: SlaMetricsFormat): Promise<{
+    entry: Record<string, unknown>
+    file: Record<string, unknown>
+  }> {
+    const status = await slaDelivery.queueStatus(20)
+    return withLock(join(stores.config.home, '.locks'), 'sla-metrics-audit-chain', async () => {
+      await ensureDir(slaMetricsExportsDir)
+      let entries: Array<Record<string, unknown>> = []
+      try {
+        const raw = await readTextFile(slaMetricsChainFile)
+        if (raw && raw.length <= MAX_HISTORY_FILE_BYTES) {
+          const parsed = JSON.parse(raw) as { entries?: unknown }
+          if (Array.isArray(parsed.entries)) {
+            entries = parsed.entries.filter((row) => Boolean(row) && typeof row === 'object') as Array<Record<string, unknown>>
+          }
+        }
+      } catch {
+        entries = []
+      }
+      const last = entries[entries.length - 1]
+      const index = typeof last?.index === 'number' && Number.isFinite(last.index) ? Math.max(0, Math.trunc(last.index)) + 1 : 1
+      const prevHash = typeof last?.entryHash === 'string' && /^[a-f0-9]{64}$/.test(last.entryHash) ? last.entryHash : '0'.repeat(64)
+      const createdAt = new Date().toISOString()
+      const id = `slaexp_${createHash('sha256').update(`${createdAt}:${format}:${prevHash}`).digest('hex').slice(0, 16)}`
+      const { content } = renderSlaMetricsContent(status, format)
+      const contentSha256 = createHash('sha256').update(content, 'utf8').digest('hex')
+      const signingPayload = slaMetricsSigningPayload({ id, createdAt, format, contentSha256, prevHash })
+      const stamp = await stores.snapshots.signCanonicalPayload(signingPayload)
+      const relativePath = `sla-metrics-exports/${id}.json`
+      const built = buildSlaMetricsExport({
+        status,
+        format,
+        id,
+        index,
+        createdAt,
+        prevHash,
+        stamp: { algorithm: 'Ed25519', ...stamp },
+        filePath: relativePath,
+      })
+      const absolutePath = join(slaMetricsExportsDir, `${id}.json`)
+      await writeFileAtomic(absolutePath, `${JSON.stringify(built.file, null, 2)}\n`, { mode: 0o600 })
+      entries.push(built.chainEntry as unknown as Record<string, unknown>)
+      await writeFileAtomic(slaMetricsChainFile, `${JSON.stringify({ version: 1, entries: entries.slice(-200) })}\n`, { mode: 0o600 })
+      return {
+        entry: built.chainEntry as unknown as Record<string, unknown>,
+        file: built.file as unknown as Record<string, unknown>,
+      }
     })
   }
 
@@ -7852,7 +8079,7 @@ export async function createMcpAioApp(
     const effectiveness = await maybeEmitEffectivenessAlert(nowMs)
     const osirisTasks = await syncOsirisTasks(nowMs)
     const osirisLoop = buildOsirisTaskLoop(await stores.observabilityTasks.list(), { nowMs, stallMs: stores.config.osirisStallMs })
-    const osirisStalled = await maybeEmitOsirisStalled(osirisLoop, nowMs, stores.config.osirisStallMs)
+    const osirisStalled = await maybeEmitOsirisStalled(osirisLoop, nowMs, stores.config.osirisStallMs, stores.config.osirisStallLevel2Ms)
     const processed = await slaDelivery.processQueue(nowMs, { limit: 10 })
     const processedDelivered = processed.filter((record) => record.outcome === 'delivered').length
     const queue = await slaDelivery.queueStatus(20)
@@ -8822,6 +9049,49 @@ export async function createMcpAioApp(
     }
   })
 
+  // R532: SLA queue metrics in Prometheus text or JSON form (operator only).
+  app.get('/api/observability/sla/queue/metrics', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      const format: SlaMetricsFormat | null =
+        rawFormat === 'json' ? 'json'
+          : rawFormat === 'prometheus' || rawFormat === 'prom' ? 'prometheus'
+            : null
+      if (!format) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_METRICS_FORMAT', error: 'INVALID_SLA_METRICS_FORMAT' })
+        return
+      }
+      const status = await slaDelivery.queueStatus(20)
+      const rendered = renderSlaMetricsContent(status, format)
+      res.status(200)
+        .setHeader('Content-Type', rendered.contentType)
+        .setHeader('Cache-Control', 'no-store')
+        .send(rendered.content)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R532: write a signed metrics export file and append it to the audit chain.
+  app.post('/api/observability/sla/queue/metrics/export', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {}
+      const rawFormat = typeof body.format === 'string' ? body.format.trim().toLowerCase() : 'json'
+      const format: SlaMetricsFormat | null =
+        rawFormat === 'json' ? 'json'
+          : rawFormat === 'prometheus' || rawFormat === 'prom' ? 'prometheus'
+            : null
+      if (!format) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_SLA_METRICS_FORMAT', error: 'INVALID_SLA_METRICS_FORMAT' })
+        return
+      }
+      const result = await exportSlaMetricsAudit(format)
+      sendRedactedJson(res, 201, { ok: true, export: result.entry, file: result.file })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   // R531: bulk requeue of dead letters needs one explicit confirmation flag.
   app.post('/api/observability/sla/queue/requeue', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
@@ -9025,7 +9295,8 @@ export async function createMcpAioApp(
         costPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
       const loop = buildOsirisTaskLoop(await stores.observabilityTasks.list(access), { nowMs, stallMs: stores.config.osirisStallMs })
-      sendRedactedJson(res, 200, { ok: true, ...model, loop })
+      const stallHistory = await readOsirisStallHistory(20)
+      sendRedactedJson(res, 200, { ok: true, ...model, loop, stallHistory })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }

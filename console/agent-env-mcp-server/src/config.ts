@@ -278,6 +278,8 @@ export interface Config {
   osirisCostPerMillionTokensUsd: number
   /** R531: hours-like milliseconds before an accepted osiris task without verification is stalled. */
   osirisStallMs: number
+  /** R532: milliseconds after the first stall alert before the second-level escalation fires. */
+  osirisStallLevel2Ms: number
   githubApi: string
   githubRaw: string
   githubToken: string
@@ -557,6 +559,7 @@ export const config: Config = {
   slaDigestHourUtc: boundedIntEnv('AGENT_ENV_SLA_DIGEST_HOUR_UTC', 8, 0, 23),
   osirisCostPerMillionTokensUsd: boundedFloatEnv('AGENT_ENV_OSIRIS_COST_PER_MILLION_TOKENS_USD', 0.6, 0, 1000),
   osirisStallMs: boundedIntEnv('AGENT_ENV_OSIRIS_STALL_MS', 24 * 60 * 60_000, 1_000, 30 * 24 * 60 * 60_000),
+  osirisStallLevel2Ms: boundedIntEnv('AGENT_ENV_OSIRIS_STALL_LEVEL2_MS', 60 * 60_000, 1_000, 30 * 24 * 60 * 60_000),
   githubApi: process.env.AGENT_ENV_GITHUB_API?.trim() || 'https://api.github.com',
   githubRaw: process.env.AGENT_ENV_GITHUB_RAW?.trim() || 'https://raw.githubusercontent.com',
   githubToken: process.env.GITHUB_TOKEN?.trim() || process.env.AGENT_ENV_GITHUB_TOKEN?.trim() || '',

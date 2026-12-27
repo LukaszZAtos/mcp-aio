@@ -141,6 +141,8 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'osiris.empty': 'Brak wywołań osiris_* w oknie.',
   'osiris.loadError': 'Nie udało się wczytać danych osiris-lite.',
   'osiris.loopSummary': '{total} zadań, {resolved} rozwiązanych, {verified} zweryfikowanych, {effective} skutecznych ({rate}%)',
+  'osiris.stallHistoryRow': '{at} · {taskId} · {kind} · poziom {level} · {age} min',
+  'osiris.stallHistoryTitle': 'Historia alertów zastoju ({count})',
   'osiris.stalledRow': '{id}: {subject} ({status}), {age} min',
   'osiris.stalledTitle': 'Bez weryfikacji: {stalled} (próg {threshold} min)',
   'osiris.subtitle': 'Wywołania osiris_*: użycie, błędy, koszt i rekomendacje dla MCP',

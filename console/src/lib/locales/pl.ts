@@ -2055,6 +2055,8 @@ export const pl = {
   'slaQueue.historyRow': '{at} · {action} · {job}',
   'osiris.stalledTitle': 'Bez weryfikacji: {stalled} (próg {threshold} min)',
   'osiris.stalledRow': '{id}: {subject} ({status}), {age} min',
+  'osiris.stallHistoryTitle': 'Historia alertów zastoju ({count})',
+  'osiris.stallHistoryRow': '{at} · {taskId} · {kind} · poziom {level} · {age} min',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> cel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} linii, {3} zn.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} wywołań, p95 {3} ms, błędy {4}%',
