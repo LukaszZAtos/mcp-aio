@@ -1,0 +1,7 @@
+{
+  "retention.scheduleMergeLimits": "Fusionner les limites par état",
+  "retention.scheduleApprovalComment": "Commentaire d’approbation",
+  "retention.auditPeriodsLabel": "Périodes (JSON ou de..à)",
+  "retention.auditViewShare": "Partager",
+  "retention.auditViewReadonly": "lecture seule"
+}

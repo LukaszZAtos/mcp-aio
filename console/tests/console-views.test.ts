@@ -304,6 +304,11 @@ async function main(): Promise<void> {
       role: 'agent',
       scopes: ['admin'],
     })
+    const r543OperatorBToken = await stores.tokens.create({
+      label: 'r543-operator-b',
+      role: 'admin',
+      scopes: ['traces:read', 'traces:write'],
+    })
     const obsAt = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * 60_000).toISOString()
     const addObsEvent = (
       tokenId: string | null,
@@ -3908,6 +3913,249 @@ async function main(): Promise<void> {
         if (r542AlarmRaw !== null) await writeFile(r542AlarmStatePath, r542AlarmRaw)
         else await rm(r542AlarmStatePath, { force: true })
         await rm(join(consoleHome, 'retention-audit-views.json'), { force: true })
+      }
+    }
+
+    // R543: quiet windows and level-3 alarm escalation with conditions, schedule timezones/DST, limit merge, approval comments, audit multi-period/trend XLSX and read-only shared views.
+    {
+      const r543ConfigPath = join(consoleHome, 'retention-prune-schedule-config.json')
+      const r543StatePath = join(consoleHome, 'retention-prune-schedule.json')
+      const r543AlarmStatePath = join(consoleHome, 'retention-prune-alarm-state.json')
+      const r543EventsPath = join(consoleHome, 'events', 'events.jsonl')
+      const r543SlaPath = join(consoleHome, 'sla-deliveries.json')
+      const r543ViewsPath = join(consoleHome, 'retention-audit-views.json')
+      const r543ReadEvents = async (): Promise<AnyRecord[]> => (await readFile(r543EventsPath, 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line) as AnyRecord)
+      const r543ConfigRaw = await readFile(r543ConfigPath, 'utf8').catch(() => null)
+      const r543StateRaw = await readFile(r543StatePath, 'utf8').catch(() => null)
+      const r543AlarmRaw = await readFile(r543AlarmStatePath, 'utf8').catch(() => null)
+      const r543ViewsRaw = await readFile(r543ViewsPath, 'utf8').catch(() => null)
+      const r543SlaRaw = await readFile(r543SlaPath, 'utf8').catch(() => null)
+      try {
+        // Validation errors.
+        const r543BadTz = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { windows: [{ id: 'tz-bad', days: [1], startMinute: 60, endMinute: 120, timezone: 'Mars/Olympus' }] } })
+        assert.equal(r543BadTz.status, 400)
+        assert.equal(r543BadTz.json!.code, 'INVALID_RETENTION_SCHEDULE_TIMEZONE')
+        const r543BadQuiet = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { alarmQuietWindows: [{ channel: 'email', startMinute: 0, endMinute: 60 }] } })
+        assert.equal(r543BadQuiet.status, 400)
+        assert.equal(r543BadQuiet.json!.code, 'INVALID_RETENTION_SCHEDULE_QUIET_WINDOWS')
+        const r543BadRule = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { alarmTemplateRules: [{ channel: 'webhook', template: 'x', minLevel: 5 }] } })
+        assert.equal(r543BadRule.status, 400)
+        assert.equal(r543BadRule.json!.code, 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATE_RULES')
+        const r543BadL3 = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { alarmLevel3Intervals: 0 } })
+        assert.equal(r543BadL3.status, 400)
+        assert.equal(r543BadL3.json!.code, 'INVALID_RETENTION_SCHEDULE_LEVEL3_INTERVALS')
+
+        // Quiet window per channel, level-3 escalation and severity/route template conditions.
+        const r543QuietPut = await apiCall('/api/observability/retention/schedule', {
+          method: 'PUT',
+          body: {
+            enabled: true, dryRun: true, intervalMs: 60_000, alarmAfterIntervals: 2, alarmEscalationIntervals: 1, alarmLevel3Intervals: 1,
+            alarmChannelTemplates: { webhook: 'R543-WEBHOOK {{level}} {{alarmCodes}}', paging: 'R543-CHANNEL {{level}} {{alarmCodes}}' },
+            alarmQuietWindows: [{ id: 'r543-webhook-quiet', channel: 'webhook', days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440, timezone: 'UTC' }],
+            alarmTemplateRules: [{ id: 'r543-paging-warn-platform', channel: 'paging', severity: ['warn'], routeKeys: ['platform'], template: 'R543-COND {{level}} {{severity}} {{alarmCodes}} {{routeKey}}' }],
+            alarmEscalationWindows: [],
+            windows: [],
+            stateLimits: {},
+          },
+        })
+        assert.equal(r543QuietPut.status, 200, r543QuietPut.text)
+        assert.equal((r543QuietPut.json!.config as AnyRecord).alarmLevel3Intervals, 1)
+        assert.equal(((r543QuietPut.json!.config as AnyRecord).alarmQuietWindows as AnyRecord[])[0]!.id, 'r543-webhook-quiet')
+        assert.equal(((r543QuietPut.json!.config as AnyRecord).alarmTemplateRules as AnyRecord[])[0]!.channel, 'paging')
+        const r543TemplatesGet = await apiCall('/api/observability/retention/schedule/alarm/templates')
+        assert.equal(r543TemplatesGet.status, 200, r543TemplatesGet.text)
+        assert.equal(typeof (r543TemplatesGet.json!.templates as AnyRecord).defaultWebhookLevel3, 'string')
+        await rm(r543AlarmStatePath, { force: true })
+        await writeFile(r543StatePath, JSON.stringify({ version: 1, runs: 1, lastRunAt: new Date(Date.now() - 6 * 3_600_000).toISOString(), lastStatus: 'ok', lastTrigger: 'operator', lastEventId: null, lastError: null, lastSummary: null }))
+        const r543Stale1 = await apiCall('/api/observability/retention')
+        assert.equal(r543Stale1.status, 200, r543Stale1.text)
+        const r543Alarm1 = (r543Stale1.json!.schedule as AnyRecord).alarm as AnyRecord
+        assert.equal(r543Alarm1.active, true)
+        assert.equal(r543Alarm1.escalationLevel, 3)
+        assert.equal(r543Alarm1.level3Notified, true)
+        assert.equal(r543Alarm1.level3Count, 1)
+        assert.equal(typeof r543Alarm1.level3At, 'string')
+        assert.ok((r543Alarm1.suppressedChannels as AnyRecord[]).some((entry) => entry.type === 'webhook' && entry.quietWindowId === 'r543-webhook-quiet'))
+        const r543Sla1 = JSON.parse(await readFile(r543SlaPath, 'utf8')) as AnyRecord
+        const r543Jobs1 = [...(Array.isArray(r543Sla1.queue) ? r543Sla1.queue as AnyRecord[] : []), ...(Array.isArray(r543Sla1.deadLetters) ? r543Sla1.deadLetters as AnyRecord[] : []), ...(Array.isArray(r543Sla1.records) ? r543Sla1.records as AnyRecord[] : [])]
+        const r543L3Jobs = r543Jobs1.filter((job) => job.event === 'retention_schedule_alarm_level3')
+        assert.ok(r543L3Jobs.length > 0, 'level-3 alarm jobs exist')
+        assert.equal(r543L3Jobs.some((job) => job.type === 'webhook'), false, 'webhook channel is muted inside the quiet window')
+        const r543Pages = r543L3Jobs.filter((job) => job.type === 'paging')
+        assert.ok(r543Pages.some((job) => typeof job.body === 'string' && job.body.includes('R543-COND 3 warn RETENTION_SCHEDULE_ALARM_STALE platform')), `paging uses severity/route condition template: ${JSON.stringify(r543Pages).slice(0, 700)}`)
+        assert.ok(r543Pages.some((job) => job.type === 'paging' && job.routeKey === 'default' && typeof job.body === 'string' && job.body.includes('R543-CHANNEL 3')), 'paging falls back to channel template when condition route does not match')
+        const r543L3Audit = (await r543ReadEvents()).filter((event) => event.name === 'observability.retention.schedule.alarm' && (event.data as AnyRecord).level === 3)
+        assert.ok(r543L3Audit.some((event) => event.id === r543Alarm1.level3EventId && Number((event.data as AnyRecord).suppressedCount) > 0), 'level-3 audit records suppressed channels')
+
+        // Outside the quiet window the webhook is delivered again; manual level-3 works outside the escalation window while automatic level-3 does not.
+        const r543UtcDay = new Date().getUTCDay()
+        const r543OtherDay = (r543UtcDay + 1) % 7
+        const r543OutsideQuiet = await apiCall('/api/observability/retention/schedule', {
+          method: 'PUT',
+          body: {
+            alarmQuietWindows: [{ id: 'r543-other-day', channel: 'webhook', days: [r543OtherDay], startMinute: 0, endMinute: 1440, timezone: 'UTC' }],
+            alarmEscalationWindows: [{ id: 'r543-next-day', days: [r543OtherDay], startMinute: 0, endMinute: 1440, timezone: 'UTC' }],
+          },
+        })
+        assert.equal(r543OutsideQuiet.status, 200, r543OutsideQuiet.text)
+        await rm(r543AlarmStatePath, { force: true })
+        const r543Stale2 = await apiCall('/api/observability/retention')
+        assert.equal(r543Stale2.status, 200, r543Stale2.text)
+        const r543Alarm2 = (r543Stale2.json!.schedule as AnyRecord).alarm as AnyRecord
+        assert.equal(r543Alarm2.level2Notified, true)
+        assert.equal(r543Alarm2.level3Notified, false, 'automatic level-3 does not escalate outside the escalation window')
+        assert.equal(r543Alarm2.escalationLevel, 2)
+        const r543Sla2 = JSON.parse(await readFile(r543SlaPath, 'utf8')) as AnyRecord
+        const r543Jobs2 = [...(Array.isArray(r543Sla2.queue) ? r543Sla2.queue as AnyRecord[] : []), ...(Array.isArray(r543Sla2.deadLetters) ? r543Sla2.deadLetters as AnyRecord[] : []), ...(Array.isArray(r543Sla2.records) ? r543Sla2.records as AnyRecord[] : [])]
+        assert.ok(r543Jobs2.some((job) => job.event === 'retention_schedule_alarm_level2' && job.type === 'webhook' && typeof job.body === 'string' && job.body.includes('R543-WEBHOOK 2')), 'webhook is delivered outside the quiet window')
+        const r543ManualL3 = await apiCall('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: { level: 3 } })
+        assert.equal(r543ManualL3.status, 200, r543ManualL3.text)
+        assert.equal(r543ManualL3.json!.level3Sent, true)
+        assert.equal((r543ManualL3.json!.alarm as AnyRecord).escalationLevel, 3)
+        const r543ManualL3Again = await apiCall('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: { level: 3 } })
+        assert.equal(r543ManualL3Again.status, 200, r543ManualL3Again.text)
+        assert.equal(r543ManualL3Again.json!.level3Sent, false, 'level 3 is not repeated for the same fingerprint')
+
+        // Timezone-aware schedule window: evaluate in the configured zone, validate IANA names, and verify next-window UTC mapping.
+        const r543NowParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date())
+        const r543Part = (type: string): string => r543NowParts.find((entry) => entry.type === type)?.value ?? ''
+        const r543ZoneDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(r543Part('weekday'))
+        const r543ZoneMinute = Number(r543Part('hour')) * 60 + Number(r543Part('minute'))
+        const r543Start = Math.min(1439, r543ZoneMinute)
+        const r543End = Math.min(1440, r543Start + 1)
+        const r543TzPut = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { windows: [{ id: 'r543-ny-now', days: [r543ZoneDays], startMinute: r543Start, endMinute: r543End, timezone: 'America/New_York' }] } })
+        assert.equal(r543TzPut.status, 200, r543TzPut.text)
+        assert.equal(((r543TzPut.json!.config as AnyRecord).windows as AnyRecord[])[0]!.timezone, 'America/New_York')
+        assert.equal(((r543TzPut.json!.config as AnyRecord).currentWindow as AnyRecord).id, 'r543-ny-now', 'window is evaluated in America/New_York')
+        assert.equal(typeof (r543TzPut.json!.config as AnyRecord).nextWindowAt, 'string')
+        const r543DstWindows = [
+          { id: 'r543-dst-spring', days: [0], startMinute: 150, endMinute: 240, timezone: 'America/New_York' },
+          { id: 'r543-warsaw', days: [0], startMinute: 150, endMinute: 240, timezone: 'Europe/Warsaw' },
+        ]
+        const r543DstPut = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { windows: r543DstWindows } })
+        assert.equal(r543DstPut.status, 200, r543DstPut.text)
+        assert.equal(((r543DstPut.json!.config as AnyRecord).windows as AnyRecord[]).length, 2)
+        const r543DstNext = new Date(String((r543DstPut.json!.config as AnyRecord).nextWindowAt))
+        assert.ok(Number.isFinite(r543DstNext.getTime()))
+        const r543DstLocal = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(r543DstNext)
+        const r543DstWarsawLocal = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(r543DstNext)
+        assert.ok(['02:30', '01:30', '03:30'].includes(r543DstLocal) || ['02:30', '01:30', '03:30'].includes(r543DstWarsawLocal), 'next window resolves local DST time to a valid UTC instant')
+
+        // Differential per-state limit merge, approval comment and approval history.
+        const r543Limits0 = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { stateLimits: { chain: { maxEntries: 500, maxAgeDays: 10 } }, stateLimitsMerge: false } })
+        assert.equal(r543Limits0.status, 200, r543Limits0.text)
+        const r543PreviewMerge = await apiCall('/api/observability/retention/schedule/preview', { method: 'POST', body: { changes: { stateLimits: { chain: { maxEntries: 700 }, tasks: { maxEntries: 42 } }, stateLimitsMerge: true } } })
+        assert.equal(r543PreviewMerge.status, 200, r543PreviewMerge.text)
+        const r543MergedLimits = ((r543PreviewMerge.json!.next as AnyRecord).stateLimits as AnyRecord)
+        assert.equal((r543MergedLimits.chain as AnyRecord).maxEntries, 700)
+        assert.equal((r543MergedLimits.chain as AnyRecord).maxAgeDays, 10, 'merge keeps unchanged fields per state')
+        assert.equal((r543MergedLimits.tasks as AnyRecord).maxEntries, 42)
+        const r543MergeEndpoint = await apiCall('/api/observability/retention/schedule/state-limits/merge', { method: 'POST', body: { stateLimits: { chain: { maxAgeDays: null }, exports: { maxFiles: 9 } } } })
+        assert.equal(r543MergeEndpoint.status, 200, r543MergeEndpoint.text)
+        assert.equal((r543MergeEndpoint.json!.stateLimits as AnyRecord).chain.maxEntries, 500)
+        assert.equal((r543MergeEndpoint.json!.stateLimits as AnyRecord).chain.maxAgeDays, undefined, 'null removes a limit field during merge')
+        assert.equal((r543MergeEndpoint.json!.stateLimits as AnyRecord).exports.maxFiles, 9)
+        assert.equal((r543MergeEndpoint.json!.delta as AnyRecord).chain.maxAgeDays.after, null)
+        const r543ApplyComment = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: { alarmLevel3Intervals: 2, stateLimits: { chain: { maxEntries: 700 } }, stateLimitsMerge: true }, confirm: true, comment: 'R543 operator approval note' } })
+        assert.equal(r543ApplyComment.status, 200, r543ApplyComment.text)
+        assert.equal(r543ApplyComment.json!.applied, true)
+        assert.equal(r543ApplyComment.json!.comment, 'R543 operator approval note')
+        const r543Approvals = await apiCall('/api/observability/retention/schedule/approvals')
+        assert.equal(r543Approvals.status, 200, r543Approvals.text)
+        const r543Approval = (r543Approvals.json!.approvals as AnyRecord[]).find((entry) => entry.eventId === r543ApplyComment.json!.eventId)
+        assert.ok(r543Approval, 'approval history includes the bulk approval')
+        assert.equal(r543Approval!.comment, 'R543 operator approval note')
+        assert.ok((r543Approval!.changed as string[]).includes('stateLimits'))
+        assert.equal((r543Approval!.after as AnyRecord).stateLimits.chain.maxAgeDays, 10, 'bulk approval stores merged state limits')
+        const r543BadComment = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: { alarmLevel3Intervals: 3 }, confirm: true, comment: 'bad\u0000note' } })
+        assert.equal(r543BadComment.status, 400)
+        assert.equal(r543BadComment.json!.code, 'INVALID_RETENTION_SCHEDULE_COMMENT')
+
+        // Audit multi-period comparison, trend chart in XLSX, shared read-only views with audit.
+        const r543Now = Date.now()
+        const r543Range = { from: new Date(r543Now - 6 * 3_600_000).toISOString(), to: new Date(r543Now + 3_600_000).toISOString() }
+        const r543Periods = JSON.stringify([
+          { from: r543Range.from, to: r543Range.to, label: 'R543 current' },
+          { from: new Date(r543Now - 8 * 3_600_000).toISOString(), to: new Date(r543Now - 5 * 3_600_000).toISOString(), label: 'R543 previous' },
+          { from: new Date(r543Now - 2 * 3_600_000).toISOString(), to: new Date(r543Now + 60_000).toISOString(), label: 'R543 recent' },
+        ])
+        const r543Multi = await apiCall(`/api/observability/retention/audit?format=json&groupBy=trigger&from=${encodeURIComponent(r543Range.from)}&to=${encodeURIComponent(r543Range.to)}&periods=${encodeURIComponent(r543Periods)}`)
+        assert.equal(r543Multi.status, 200, r543Multi.text)
+        assert.equal(r543Multi.json!.mode, 'compare')
+        assert.equal(r543Multi.json!.multiPeriod, true)
+        assert.equal((r543Multi.json!.periodList as AnyRecord[]).length, 3)
+        const r543MultiRows = r543Multi.json!.rows as AnyRecord[]
+        assert.ok(r543MultiRows.length > 0)
+        assert.equal((r543MultiRows[0]!.periods as AnyRecord[]).length, 3)
+        assert.equal((r543MultiRows[0]!.periods as AnyRecord[])[0]!.label, 'R543 current')
+        assert.equal(typeof (r543MultiRows[0]!.delta as AnyRecord).runs, 'number')
+        const r543BadPeriods = await apiCall(`/api/observability/retention/audit?periods=${encodeURIComponent('not-a-period')}`)
+        assert.equal(r543BadPeriods.status, 400)
+        assert.equal(r543BadPeriods.json!.code, 'INVALID_RETENTION_AUDIT_PERIODS')
+        const r543MultiXlsx = await fetch(`${base}/api/observability/retention/audit?format=xlsx&groupBy=trigger&from=${encodeURIComponent(r543Range.from)}&to=${encodeURIComponent(r543Range.to)}&periods=${encodeURIComponent(r543Periods)}`, { headers: { Authorization: `Bearer ${token}` } })
+        assert.equal(r543MultiXlsx.status, 200)
+        const r543MultiXlsxBuf = Buffer.from(await r543MultiXlsx.arrayBuffer())
+        assert.equal(r543MultiXlsxBuf.subarray(0, 2).toString('latin1'), 'PK')
+        assert.ok(r543MultiXlsxBuf.includes(Buffer.from('xl/charts/chart1.xml')), 'compare XLSX contains a trend chart part')
+        assert.ok(r543MultiXlsxBuf.includes(Buffer.from('xl/drawings/drawing1.xml')), 'compare XLSX contains a drawing part')
+        const r543NormalXlsx = await fetch(`${base}/api/observability/retention/audit?format=xlsx&from=${encodeURIComponent(r543Range.from)}&to=${encodeURIComponent(r543Range.to)}&limit=100`, { headers: { Authorization: `Bearer ${token}` } })
+        assert.equal(r543NormalXlsx.status, 200)
+        const r543NormalXlsxBuf = Buffer.from(await r543NormalXlsx.arrayBuffer())
+        assert.ok(r543NormalXlsxBuf.includes(Buffer.from('xl/charts/chart1.xml')), 'normal XLSX contains a trend chart part')
+        const r543SharedViewCreate = await apiCall('/api/observability/retention/audit/views', { method: 'POST', body: { name: 'R543 shared trigger view', groupBy: 'trigger', format: 'json' } })
+        assert.equal(r543SharedViewCreate.status, 201, r543SharedViewCreate.text)
+        const r543SharedViewId = String((r543SharedViewCreate.json!.view as AnyRecord).id)
+        const r543Share = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(r543SharedViewId)}/share`, { method: 'POST', body: { shared: true, sharedWith: null } })
+        assert.equal(r543Share.status, 200, r543Share.text)
+        assert.equal(r543Share.json!.readonly, true)
+        assert.equal((r543Share.json!.view as AnyRecord).shared, true)
+        assert.equal(typeof r543Share.json!.eventId, 'string')
+        const r543ShareAudit = (await r543ReadEvents()).find((event) => event.id === r543Share.json!.eventId)
+        assert.ok(r543ShareAudit && r543ShareAudit.name === 'observability.retention.audit.view.shared')
+        assert.equal((r543ShareAudit!.data as AnyRecord).viewId, r543SharedViewId)
+        assert.equal((r543ShareAudit!.data as AnyRecord).readonly, 'true')
+        const r543ViewsB = await apiCall('/api/observability/retention/audit/views', { token: r543OperatorBToken.token })
+        assert.equal(r543ViewsB.status, 200, r543ViewsB.text)
+        const r543SharedSeenByB = (r543ViewsB.json!.views as AnyRecord[]).find((view) => view.id === r543SharedViewId)
+        assert.ok(r543SharedSeenByB)
+        assert.equal(r543SharedSeenByB!.readOnly, true, 'shared view is read-only for another operator')
+        const r543EditByB = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(r543SharedViewId)}`, { method: 'PUT', token: r543OperatorBToken.token, body: { name: 'hijack' } })
+        assert.equal(r543EditByB.status, 409)
+        assert.equal(r543EditByB.json!.code, 'RETENTION_AUDIT_VIEW_READ_ONLY')
+        const r543DeleteByB = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(r543SharedViewId)}`, { method: 'DELETE', token: r543OperatorBToken.token })
+        assert.equal(r543DeleteByB.status, 409)
+        assert.equal(r543DeleteByB.json!.code, 'RETENTION_AUDIT_VIEW_READ_ONLY')
+        const r543Unshare = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(r543SharedViewId)}/share`, { method: 'POST', body: { shared: false } })
+        assert.equal(r543Unshare.status, 200, r543Unshare.text)
+        assert.equal((r543Unshare.json!.view as AnyRecord).shared, false)
+        const r543ShareEvents = (await r543ReadEvents()).filter((event) => event.name === 'observability.retention.audit.view.shared' && (event.data as AnyRecord).viewId === r543SharedViewId)
+        assert.ok(r543ShareEvents.some((event) => (event.data as AnyRecord).shared === 'false'), 'unshare is audited')
+        const r543UiSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+        for (const attr of [
+          'data-retention-schedule-field="alarmLevel3Intervals"',
+          'data-retention-schedule-field="alarmQuietWindows"',
+          'data-retention-schedule-field="alarmTemplateRules"',
+          'data-retention-alarm-escalate-level="3"',
+          'data-retention-schedule-field="stateLimitsMerge"',
+          'data-retention-schedule-approval-comment',
+          'data-retention-schedule-approvals',
+          'data-retention-audit-periods',
+          'data-retention-audit-view-share=',
+          'data-retention-audit-view-readonly=',
+        ]) {
+          assert.ok(r543UiSource.includes(attr), `R543 operator panel must render ${attr}`)
+        }
+      } finally {
+        if (r543ConfigRaw !== null) await writeFile(r543ConfigPath, r543ConfigRaw)
+        else await rm(r543ConfigPath, { force: true })
+        if (r543StateRaw !== null) await writeFile(r543StatePath, r543StateRaw)
+        else await rm(r543StatePath, { force: true })
+        if (r543AlarmRaw !== null) await writeFile(r543AlarmStatePath, r543AlarmRaw)
+        else await rm(r543AlarmStatePath, { force: true })
+        if (r543ViewsRaw !== null) await writeFile(r543ViewsPath, r543ViewsRaw)
+        else await rm(r543ViewsPath, { force: true })
+        if (r543SlaRaw !== null) await writeFile(r543SlaPath, r543SlaRaw)
+        else await rm(r543SlaPath, { force: true })
       }
     }
 

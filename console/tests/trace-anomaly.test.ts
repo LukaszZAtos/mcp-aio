@@ -54,7 +54,8 @@ import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayloa
 import { parseSlaChainFile, signSlaVerificationReport, slaVerificationReportKeyIdentity, verifySignedSlaVerificationReport, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
 import { appendTaskArchive, ensureTaskArchiveSigningKey, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, resignTaskArchiveManifest, rotateAndResignTaskArchive, rotateTaskArchiveSigningKey, taskArchiveManifestHash, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE, TASK_ARCHIVE_MANIFEST_BACKUP_FILE, TASK_ARCHIVE_MANIFEST_FILE, TASK_ARCHIVE_SIGNING_KEY_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
 import { buildTaskArchivePackage, importTaskArchivePackage, serializeTaskArchivePackage, taskArchivePackageContentHash, taskArchivePackageSigningPayload, validateTaskArchiveKeyChain, verifyTaskArchivePackage } from '../agent-env-mcp-server/src/lib/task-archive-package.js'
-import { exportTaskArchiveStream, importTaskArchiveStream, verifyTaskArchiveStream } from '../agent-env-mcp-server/src/lib/task-archive-stream.js'
+import type { TaskArchiveTrustStore } from '../agent-env-mcp-server/src/lib/task-archive-stream.js'
+import { checkTaskArchiveTrustStoreRotation, exportTaskArchiveStream, importTaskArchiveStream, importTaskArchiveStreamResumable, normalizeTaskArchiveTrustStore, rotateTaskArchiveTrustStoreKey, verifyTaskArchiveStream } from '../agent-env-mcp-server/src/lib/task-archive-stream.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -3784,6 +3785,94 @@ try {
     const r542CliImportJson = JSON.parse(r542CliImport.stdout) as { ok: boolean; imported: { imported: boolean; files: number } }
     assert.equal(r542CliImportJson.ok, true)
     assert.equal(r542CliImportJson.imported.imported, true)
+
+    // R543: AES-256-GCM encrypted stream with trust-store key, wrong key, key rotation policy and resumable import from offset.
+    const r543Now = Date.now()
+    const r543Key1 = Buffer.from('11'.repeat(32), 'hex').toString('base64')
+    const r543Key2 = Buffer.from('22'.repeat(32), 'hex').toString('base64')
+    const r543Key3 = Buffer.from('33'.repeat(32), 'hex').toString('base64')
+    const r543TrustPath = join(r540Dir, 'r543-trust-store.json')
+    const r543Trust = {
+      version: 1, kind: 'mcp-aio.task-archive-trust-store', fingerprints: [r542ActiveFingerprint],
+      encryptionKeyId: 'enc-1', encryptionKey: r543Key1,
+      rotationPolicy: { maxAgeDays: 30, rotateAfterDays: 30, graceDays: 7, requireRotation: false, rotatedAt: new Date(r543Now).toISOString() },
+    }
+    await writeFile(r543TrustPath, JSON.stringify(r543Trust))
+    const r543StreamPath = join(r540Dir, 'archive-encrypted.stream')
+    const r543Export = await exportTaskArchiveStream(r540Archive, r543StreamPath, { trustStore: r543TrustPath, nowMs: r543Now })
+    assert.equal(r543Export.ok, true)
+    assert.equal(r543Export.encrypted, true)
+    assert.equal(r543Export.encryptionKeyId, 'enc-1')
+    const r543RawBytes = await readFile(r543StreamPath)
+    assert.equal(r543RawBytes.includes(Buffer.from('otk_r540_b')), false, 'encrypted stream must not leak archive payload bytes')
+    const r543Verified = await verifyTaskArchiveStream(r543StreamPath, { trustStore: r543TrustPath, nowMs: r543Now })
+    assert.equal(r543Verified.ok, true, JSON.stringify(r543Verified.issues))
+    assert.equal(r543Verified.encrypted, true)
+    assert.equal(r543Verified.encryptionKeyId, 'enc-1')
+    assert.equal(r543Verified.trustStore.encryptionKeyFound, true)
+    const r543WrongKeyPath = join(r540Dir, 'r543-wrong-key.json')
+    await writeFile(r543WrongKeyPath, JSON.stringify({ ...r543Trust, encryptionKey: r543Key2 }))
+    const r543WrongKey = await verifyTaskArchiveStream(r543StreamPath, { trustStore: r543WrongKeyPath, nowMs: r543Now })
+    assert.equal(r543WrongKey.ok, false)
+    assert.ok(r543WrongKey.errorCodes.includes('TASK_ARCHIVE_STREAM_DECRYPT_FAILED'), `expected decrypt failure, got ${r543WrongKey.errorCodes.join(',')}`)
+    const r543NoKey = await verifyTaskArchiveStream(r543StreamPath, { trustStore: r542TrustStorePath, nowMs: r543Now })
+    assert.equal(r543NoKey.ok, false)
+    assert.ok(r543NoKey.errorCodes.includes('TASK_ARCHIVE_TRUST_STORE_ENCRYPTION_KEY_MISSING'))
+    const r543NormalizedTrust = normalizeTaskArchiveTrustStore(r543Trust)
+    assert.equal(r543NormalizedTrust.ok, true)
+    if (!r543NormalizedTrust.ok) throw new Error('trust store failed')
+    const r543RotationBefore = checkTaskArchiveTrustStoreRotation(r543NormalizedTrust.store, r543Now + 31 * 86_400_000)
+    assert.equal(r543RotationBefore.due, true)
+    const r543Rotated = rotateTaskArchiveTrustStoreKey(r543Trust, { nowMs: r543Now + 31 * 86_400_000, newKeyId: 'enc-2', newKey: r543Key2 })
+    assert.equal(r543Rotated.ok, true)
+    if (!r543Rotated.ok) throw new Error('rotation failed')
+    assert.equal(r543Rotated.store.encryptionKeyId, 'enc-2')
+    assert.equal(r543Rotated.store.encryptionKeys?.find((key) => key.id === 'enc-1')?.status, 'previous')
+    const r543RotatedPath = join(r540Dir, 'r543-trust-rotated.json')
+    await writeFile(r543RotatedPath, JSON.stringify(r543Rotated.store))
+    const r543OldWithinGrace = await verifyTaskArchiveStream(r543StreamPath, { trustStore: r543RotatedPath, nowMs: r543Now + 31 * 86_400_000 })
+    assert.equal(r543OldWithinGrace.ok, true, JSON.stringify(r543OldWithinGrace.issues))
+    const r543OldAfterGrace = await verifyTaskArchiveStream(r543StreamPath, { trustStore: r543RotatedPath, nowMs: r543Now + 39 * 86_400_000 })
+    assert.equal(r543OldAfterGrace.ok, false)
+    assert.ok(r543OldAfterGrace.errorCodes.includes('TASK_ARCHIVE_TRUST_STORE_KEY_EXPIRED'), `expected expired key, got ${r543OldAfterGrace.errorCodes.join(',')}`)
+    const r543Stream2Path = join(r540Dir, 'archive-encrypted-key2.stream')
+    const r543Export2 = await exportTaskArchiveStream(r540Archive, r543Stream2Path, { trustStore: r543RotatedPath, nowMs: r543Now + 31 * 86_400_000 })
+    assert.equal(r543Export2.ok, true)
+    assert.equal(r543Export2.encryptionKeyId, 'enc-2')
+    const r543Verify2 = await verifyTaskArchiveStream(r543Stream2Path, { trustStore: r543RotatedPath, nowMs: r543Now + 31 * 86_400_000 })
+    assert.equal(r543Verify2.ok, true, JSON.stringify(r543Verify2.issues))
+    const r543PolicyStore = { ...r543Trust, rotationPolicy: { ...r543Trust.rotationPolicy, requireRotation: true, rotatedAt: new Date(r543Now - 40 * 86_400_000).toISOString() } }
+    const r543PolicyExport = await exportTaskArchiveStream(r540Archive, join(r540Dir, 'archive-policy.stream'), { trustStore: r543PolicyStore as unknown as TaskArchiveTrustStore, nowMs: r543Now }).catch((error: unknown) => error)
+    assert.ok(r543PolicyExport instanceof Error && /rotation/i.test(String((r543PolicyExport as { message?: string }).message)), 'rotation policy blocks export with an old key')
+    const r543ResumeTarget = join(r540Dir, 'r543-resumed', 'observability-tasks-archive')
+    const r543Interrupted = await importTaskArchiveStreamResumable(r543StreamPath, r543ResumeTarget, { trustStore: r543TrustPath, nowMs: r543Now, simulateInterruptAfterBytes: 100 })
+    assert.equal(r543Interrupted.ok, false)
+    assert.equal(r543Interrupted.interrupted, true, JSON.stringify({ codes: r543Interrupted.errorCodes, issues: r543Interrupted.issues, next: r543Interrupted.nextOffset, streamBytes: r543Interrupted.streamBytes }))
+    assert.ok(r543Interrupted.nextOffset > 0)
+    assert.equal(existsSync(r543ResumeTarget), false)
+    assert.ok(r543Interrupted.checkpointFile && existsSync(r543Interrupted.checkpointFile), 'interrupted import keeps its checkpoint')
+    const r543Resumed = await importTaskArchiveStreamResumable(r543StreamPath, r543ResumeTarget, { trustStore: r543TrustPath, nowMs: r543Now, resume: true })
+    assert.equal(r543Resumed.ok, true, JSON.stringify(r543Resumed.issues))
+    assert.equal(r543Resumed.resumed, true)
+    assert.equal(r543Resumed.resumedFromOffset, r543Interrupted.nextOffset)
+    assert.ok(r543Resumed.bytesReadFromStream < r543Resumed.streamBytes, 'resume reads only the remaining bytes from the stream')
+    assert.equal(r543Resumed.imported?.imported, true)
+    const r543ResumedManifest = await readTaskArchiveManifest(r543ResumeTarget)
+    assert.equal(taskArchiveManifestHash(r543ResumedManifest.manifest!), r543Export.manifestHash)
+    assert.equal(existsSync(String(r543Interrupted.checkpointFile)), false, 'successful resume removes its checkpoint')
+    // Resume after key rotation: stream encrypted with enc-2, interrupted, trust store rotated to enc-3, resume succeeds in grace period.
+    const r543ResumeTarget2 = join(r540Dir, 'r543-resumed-rotated', 'observability-tasks-archive')
+    const r543Interrupted2 = await importTaskArchiveStreamResumable(r543Stream2Path, r543ResumeTarget2, { trustStore: r543RotatedPath, nowMs: r543Now + 31 * 86_400_000, simulateInterruptAfterBytes: 100 })
+    assert.equal(r543Interrupted2.interrupted, true)
+    const r543RotatedAgain = rotateTaskArchiveTrustStoreKey(r543Rotated.store, { nowMs: r543Now + 32 * 86_400_000, newKeyId: 'enc-3', newKey: r543Key3 })
+    assert.equal(r543RotatedAgain.ok, true)
+    if (!r543RotatedAgain.ok) throw new Error('rotation 2 failed')
+    const r543RotatedAgainPath = join(r540Dir, 'r543-trust-rotated2.json')
+    await writeFile(r543RotatedAgainPath, JSON.stringify(r543RotatedAgain.store))
+    const r543ResumedAfterRotation = await importTaskArchiveStreamResumable(r543Stream2Path, r543ResumeTarget2, { trustStore: r543RotatedAgainPath, nowMs: r543Now + 32 * 86_400_000, resume: true })
+    assert.equal(r543ResumedAfterRotation.ok, true, JSON.stringify(r543ResumedAfterRotation.issues))
+    assert.equal(r543ResumedAfterRotation.trustStore.encryptionKeyFound, true)
+    assert.equal(r543ResumedAfterRotation.imported?.imported, true)
   } finally {
     await rm(r539Dir, { recursive: true, force: true })
   }

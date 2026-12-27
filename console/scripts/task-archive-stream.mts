@@ -10,7 +10,9 @@ import { resolve } from 'node:path'
 import {
   exportTaskArchiveStream,
   importTaskArchiveStream,
+  importTaskArchiveStreamResumable,
   verifyTaskArchiveStream,
+  rotateTaskArchiveTrustStoreKey,
   type TaskArchiveStreamVerifyResult,
 } from '../agent-env-mcp-server/src/lib/task-archive-stream.js'
 import { TaskArchiveIntegrityError } from '../agent-env-mcp-server/src/lib/task-archive.js'
@@ -24,6 +26,12 @@ let trustStore = ''
 let expectedKeyFingerprint = ''
 let jsonOutput = false
 let overwrite = false
+let encrypt = false
+let encryptionKeyId = ''
+let resume = false
+let checkpointFile = ''
+let simulateInterruptBytes: number | undefined
+let rotateTrustStore = ''
 function usage(): void {
   console.log('usage: task-archive-stream --dir <archiveDir> --out <stream> [--json]')
   console.log('       task-archive-stream --verify <stream> [--trust-store <file>] [--expect-key-fingerprint <fp>] [--json]')
@@ -40,6 +48,12 @@ for (let i = 0; i < args.length; i += 1) {
   if (arg === '--help' || arg === '-h') { usage(); process.exit(0) }
   if (arg === '--json') { jsonOutput = true; continue }
   if (arg === '--overwrite') { overwrite = true; continue }
+  if (arg === '--encrypt') { encrypt = true; continue }
+  if (arg === '--resume') { resume = true; continue }
+  if (arg === '--encryption-key-id') { encryptionKeyId = next(); continue }
+  if (arg === '--checkpoint') { checkpointFile = next(); continue }
+  if (arg === '--rotate-trust-store') { rotateTrustStore = next(); continue }
+  if (arg === '--simulate-interrupt-bytes') { simulateInterruptBytes = Number(next()); continue }
   if (arg === '--dir' || arg === '--archive-dir') { dir = next(); continue }
   if (arg === '--out' || arg === '--output') { out = next(); continue }
   if (arg === '--verify') { verifyPath = next(); continue }
@@ -65,6 +79,15 @@ function printVerification(result: TaskArchiveStreamVerifyResult & { stream?: st
   }
 }
 try {
+  if (rotateTrustStore) {
+    if (!out) { usage(); process.exit(2) }
+    const raw = JSON.parse(await (await import('node:fs/promises')).readFile(resolve(rotateTrustStore), 'utf8')) as unknown
+    const rotated = rotateTaskArchiveTrustStoreKey(raw)
+    if (!rotated.ok) { console.error(`task-archive-stream: ${rotated.error}`); process.exit(1) }
+    await (await import('node:fs/promises')).writeFile(resolve(out), `${JSON.stringify(rotated.store, null, 2)}\n`, { mode: 0o600 })
+    console.log(JSON.stringify({ ok: true, activeKeyId: rotated.activeKeyId, previousKeyId: rotated.previousKeyId, rotatedAt: rotated.rotatedAt, nextRotationAt: rotated.nextRotationAt, out: resolve(out) }, null, 2))
+    process.exit(0)
+  }
   if (verifyPath || importPath) {
     const mode = importPath ? 'import' : 'verify'
     const path = importPath || verifyPath
@@ -72,15 +95,24 @@ try {
       ...(trustStore ? { trustStore: resolve(trustStore) } : {}),
       ...(expectedKeyFingerprint ? { expectedKeyFingerprint } : {}),
       ...(overwrite ? { overwrite: true } : {}),
+      ...(resume ? { resume: true } : {}),
+      ...(checkpointFile ? { checkpointFile: resolve(checkpointFile) } : {}),
+      ...(simulateInterruptBytes !== undefined && Number.isFinite(simulateInterruptBytes) ? { simulateInterruptAfterBytes: Math.max(1, Math.trunc(simulateInterruptBytes)) } : {}),
     }
     const result = importPath && out
-      ? await importTaskArchiveStream(path, resolve(out), options)
+      ? (resume || simulateInterruptBytes !== undefined
+        ? await importTaskArchiveStreamResumable(path, resolve(out), options)
+        : await importTaskArchiveStream(path, resolve(out), options))
       : await verifyTaskArchiveStream(path, options)
     printVerification({ ...result, stream: resolve(path), mode })
     process.exit(result.ok ? 0 : 1)
   }
   if (!dir || !out) { usage(); process.exit(2) }
-  const result = await exportTaskArchiveStream(resolve(dir), resolve(out))
+  const result = await exportTaskArchiveStream(resolve(dir), resolve(out), {
+    ...(trustStore ? { trustStore: resolve(trustStore) } : {}),
+    ...(encrypt || (trustStore && encryptionKeyId) ? { encrypt: true } : {}),
+    ...(encryptionKeyId ? { encryptionKeyId } : {}),
+  })
   if (jsonOutput) console.log(JSON.stringify(result, null, 2))
   else {
     console.log(`exported: ${result.outPath} archive=${result.archiveName} files=${result.files} bytes=${result.bytes} streamBytes=${result.streamBytes}`)

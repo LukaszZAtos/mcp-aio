@@ -11158,5 +11158,30 @@
     "key": "retention.auditViewError",
     "pl": "Błąd zapisu widoku.",
     "en": "View save failed."
+  },
+  {
+    "key": "retention.scheduleMergeLimits",
+    "pl": "Scal limity stanów",
+    "en": "Merge state limits"
+  },
+  {
+    "key": "retention.scheduleApprovalComment",
+    "pl": "Komentarz zatwierdzenia",
+    "en": "Approval comment"
+  },
+  {
+    "key": "retention.auditPeriodsLabel",
+    "pl": "Okresy (JSON lub from..to)",
+    "en": "Periods (JSON or from..to)"
+  },
+  {
+    "key": "retention.auditViewShare",
+    "pl": "Udostępnij",
+    "en": "Share"
+  },
+  {
+    "key": "retention.auditViewReadonly",
+    "pl": "tylko odczyt",
+    "en": "read-only"
   }
 ]

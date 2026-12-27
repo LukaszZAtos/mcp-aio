@@ -358,11 +358,13 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [auditTrigger, setAuditTrigger] = useState('all')
   const [auditPage, setAuditPage] = useState(1)
   const [scheduleEdit, setScheduleEdit] = useState<{ intervalMinutes: string; orphanMaxAgeHours: string; dryRun: boolean; enabled: boolean; alarmAfterIntervals: string; alarmEscalationIntervals: string; alarmWebhookTemplate: string; alarmPagingTemplate: string; windowsJson: string; stateLimitsJson: string } | null>(null)
+  const [r543Form, setR543Form] = useState({ level3: '4', quiet: '[]', rules: '[]', merge: false, comment: '' })
+  const [auditPeriods, setAuditPeriods] = useState('')
   const [scheduleBusy, setScheduleBusy] = useState(false)
   const [scheduleMessage, setScheduleMessage] = useState<string | null>(null)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [scheduleConfirmRun, setScheduleConfirmRun] = useState(false)
-  const [scheduleHistory, setScheduleHistory] = useState<Array<{ eventId: string; name?: string; ts: string; actor?: string; changed?: string[]; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null; restorable?: boolean; restoredFromEventId?: string | null }>>([])
+  const [scheduleHistory, setScheduleHistory] = useState<Array<{ eventId: string; name?: string; ts: string; actor?: string; comment?: string | null; changed?: string[]; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null; restorable?: boolean; restoredFromEventId?: string | null }>>([])
   const [scheduleRestoreTarget, setScheduleRestoreTarget] = useState<string | null>(null)
   const [scheduleRestoreBusy, setScheduleRestoreBusy] = useState(false)
   const [archiveResignBusy, setArchiveResignBusy] = useState(false)
@@ -407,6 +409,8 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
         const scheduleData = await apiRequest<{ history?: typeof scheduleHistory; schedule?: NonNullable<RetentionStatus['schedule']>; config?: NonNullable<RetentionStatus['schedule']>['config'] }>('/api/observability/retention/schedule')
         if (Array.isArray(scheduleData.history)) setScheduleHistory(scheduleData.history)
         if (scheduleData.config) {
+          const r543cfg = scheduleData.config as unknown as { alarmLevel3Intervals?: number; alarmQuietWindows?: unknown; alarmTemplateRules?: unknown }
+          setR543Form((prev) => ({ ...prev, level3: String(r543cfg.alarmLevel3Intervals || prev.level3), quiet: JSON.stringify(r543cfg.alarmQuietWindows ?? [], null, 2), rules: JSON.stringify(r543cfg.alarmTemplateRules ?? [], null, 2) }))
           setScheduleEdit((prev) => ({
             intervalMinutes: prev?.intervalMinutes ?? String(scheduleData.config?.intervalMinutes ?? 360),
             orphanMaxAgeHours: prev?.orphanMaxAgeHours ?? String(scheduleData.config?.orphanMaxAgeHours ?? 24),
@@ -465,6 +469,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       if (eventId) params.set('eventId', eventId)
       if (minCount) params.set('minCount', minCount)
       if (maxCount) params.set('maxCount', maxCount)
+      if (auditPeriods.trim()) params.set('periods', auditPeriods.trim())
       const result = await apiRequest<RetentionAuditData>(`/api/observability/retention/audit?${params.toString()}`)
       setRetentionAudit(result)
       setRetentionAuditError(null)
@@ -533,6 +538,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       if (eventId) params.set('eventId', eventId)
       if (minCount) params.set('minCount', minCount)
       if (maxCount) params.set('maxCount', maxCount)
+      if (auditPeriods.trim()) params.set('periods', auditPeriods.trim())
       const response = await fetch(`/api/observability/retention/audit?${params.toString()}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
@@ -587,16 +593,23 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       !Number.isInteger(alarmEscalationIntervals) || alarmEscalationIntervals < 1 || alarmEscalationIntervals > 100) return { ok: false }
     let windows: unknown
     let stateLimits: unknown
+    let quiet: unknown
+    let rules: unknown
+    const r543Level3 = Number(r543Form.level3)
+    if (!Number.isInteger(r543Level3) || r543Level3 < 1 || r543Level3 > 100) return { ok: false }
     try {
       windows = JSON.parse(form.windowsJson || '[]')
       stateLimits = JSON.parse(form.stateLimitsJson || '{}')
-      if (!Array.isArray(windows) || !stateLimits || typeof stateLimits !== 'object' || Array.isArray(stateLimits)) return { ok: false }
+      quiet = JSON.parse(r543Form.quiet || '[]')
+      rules = JSON.parse(r543Form.rules || '[]')
+      if (!Array.isArray(windows) || !stateLimits || typeof stateLimits !== 'object' || Array.isArray(stateLimits) || !Array.isArray(quiet) || !Array.isArray(rules)) return { ok: false }
     } catch { return { ok: false } }
     return {
       ok: true,
       body: {
         intervalMinutes, orphanMaxAgeHours, dryRun: form.dryRun, enabled: form.enabled, alarmAfterIntervals, alarmEscalationIntervals,
         alarmChannelTemplates: { webhook: form.alarmWebhookTemplate, paging: form.alarmPagingTemplate },
+        alarmLevel3Intervals: r543Level3, alarmQuietWindows: quiet, alarmTemplateRules: rules, stateLimitsMerge: r543Form.merge,
         windows, stateLimits,
       },
     }
@@ -755,6 +768,15 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     void loadRetentionAudit(1, next, null)
   }
 
+  const shareRetentionAuditView = async (view: Record<string, unknown>): Promise<void> => {
+    const id = typeof view.id === 'string' ? view.id : ''
+    if (!id) return
+    try {
+      await apiRequest(`/api/observability/retention/audit/views/${encodeURIComponent(id)}/share`, { method: 'POST', body: { shared: view.shared !== true } })
+      await loadRetentionAuditViews()
+    } catch { setAuditViewMessage(__t('retention.auditViewError')) }
+  }
+
   const deleteRetentionAuditView = async (id: string): Promise<void> => {
     try {
       await apiRequest(`/api/observability/retention/audit/views/${encodeURIComponent(id)}`, { method: 'DELETE' })
@@ -779,13 +801,13 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     } catch { setAlarmMessage(__t('retention.alarmDeliveriesError')) } finally { setAlarmBusy(false) }
   }
 
-  const escalateRetentionAlarm = async (): Promise<void> => {
+  const escalateRetentionAlarm = async (level: 2 | 3 = 2): Promise<void> => {
     setAlarmBusy(true)
     setAlarmMessage(null)
     try {
-      const result = await apiRequest<{ schedule?: NonNullable<RetentionStatus['schedule']>; level2Sent?: boolean }>('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: {} })
+      const result = await apiRequest<{ schedule?: NonNullable<RetentionStatus['schedule']>; level2Sent?: boolean; level3Sent?: boolean }>('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: { level } })
       setSlaExports((prev) => prev?.retention ? { ...prev, retention: { ...prev.retention, schedule: result.schedule ?? prev.retention.schedule } } : prev)
-      setAlarmMessage(__t('retention.alarmDeliveriesEscalated', { sent: result.level2Sent ? __t('retention.yes') : __t('retention.no') }))
+      setAlarmMessage(__t('retention.alarmDeliveriesEscalated', { sent: result.level2Sent || result.level3Sent ? __t('retention.yes') : __t('retention.no') }))
       await loadAlarmDeliveries()
     } catch { setAlarmMessage(__t('retention.alarmDeliveriesError')) } finally { setAlarmBusy(false) }
   }
@@ -814,7 +836,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
       if (!built.ok) { setScheduleError(__t('retention.scheduleJsonError')); return }
       const result = await apiRequest<{
         applied?: boolean; previewHash?: string; config: NonNullable<RetentionStatus['schedule']>['config']; schedule: NonNullable<RetentionStatus['schedule']>; history?: typeof scheduleHistory
-      }>('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: built.body, previewHash: schedulePreview.previewHash, confirm: true } })
+      }>('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: built.body, previewHash: schedulePreview.previewHash, confirm: true, comment: r543Form.comment } })
       const config = result.config ?? {}
       setScheduleEdit({
         intervalMinutes: String(config.intervalMinutes ?? 360), orphanMaxAgeHours: String(config.orphanMaxAgeHours ?? 24),
@@ -1616,6 +1638,17 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-micro">
+                                <span>{__t('retention.scheduleEscalationLabel')} L3</span>
+                                <input
+                                  data-retention-schedule-field="alarmLevel3Intervals"
+                                  type="number" min={1} max={100} step={1}
+                                  value={r543Form.level3}
+                                  onChange={(event) => { setR543Form({ ...r543Form, level3: event.target.value }); setSchedulePreview(null) }}
+                                  aria-label={__t('retention.scheduleEscalationLabel')}
+                                  className="w-20 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                                />
+                              </label>
+                              <label className="flex flex-col gap-0.5 text-micro">
                                 <span>{__t('retention.scheduleWebhookTemplateLabel')}</span>
                                 <input
                                   data-retention-schedule-field="alarmWebhookTemplate"
@@ -1661,6 +1694,19 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                                   className="w-56 border border-line bg-bg px-1 py-0.5 font-mono text-micro text-ink"
                                 />
                               </label>
+                              <label className="flex flex-col gap-0.5 text-micro">
+                                <span>{__t('retention.scheduleWindowsLabel')}</span>
+                                <textarea data-retention-schedule-field="alarmQuietWindows" rows={2} value={r543Form.quiet} onChange={(event) => setR543Form({ ...r543Form, quiet: event.target.value })} className="w-56 border border-line bg-bg px-1 py-0.5 font-mono text-micro text-ink" />
+                              </label>
+                              <label className="flex flex-col gap-0.5 text-micro">
+                                <span>{__t('retention.scheduleStateLimitsLabel')}</span>
+                                <textarea data-retention-schedule-field="alarmTemplateRules" rows={2} value={r543Form.rules} onChange={(event) => setR543Form({ ...r543Form, rules: event.target.value })} className="w-56 border border-line bg-bg px-1 py-0.5 font-mono text-micro text-ink" />
+                              </label>
+                              <label className="flex items-center gap-1 text-micro">
+                                <input data-retention-schedule-field="stateLimitsMerge" type="checkbox" checked={r543Form.merge} onChange={(event) => { setR543Form({ ...r543Form, merge: event.target.checked }); setSchedulePreview(null) }} />
+                                <span>{__t('retention.scheduleMergeLimits')}</span>
+                              </label>
+                              <input data-retention-schedule-approval-comment type="text" value={r543Form.comment} onChange={(event) => setR543Form({ ...r543Form, comment: event.target.value })} placeholder={__t('retention.scheduleApprovalComment')} aria-label={__t('retention.scheduleApprovalComment')} className="min-w-40 border border-line bg-bg px-1 py-0.5 text-micro text-ink" />
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                               <button
@@ -1758,6 +1804,11 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                                 ))}
                               </div>
                             )}
+                            <div data-retention-schedule-approvals className="space-y-0.5 text-micro">
+                              {(scheduleHistory ?? []).filter((entry) => typeof entry.comment === 'string' && entry.comment).slice(0, 3).map((entry) => (
+                                <div key={`approval-${entry.eventId}`}>{entry.actor ?? '-'} / {entry.comment} / {(entry.changed ?? []).join(',')}</div>
+                              ))}
+                            </div>
                             {scheduleMessage && <div data-retention-schedule-message>{scheduleMessage}</div>}
                             {scheduleError && <p role="alert" data-retention-schedule-config-error className="text-danger">{scheduleError}</p>}
                           </div>
@@ -1786,10 +1837,19 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                                 type="button"
                                 data-retention-alarm-escalate
                                 disabled={alarmBusy || slaExports.retention.schedule.alarm?.active !== true}
-                                onClick={() => void escalateRetentionAlarm()}
+                                onClick={() => void escalateRetentionAlarm(2)}
                                 className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
                               >
                                 {__t('retention.alarmDeliveriesEscalate')}
+                              </button>
+                              <button
+                                type="button"
+                                data-retention-alarm-escalate-level="3"
+                                disabled={alarmBusy || slaExports.retention.schedule.alarm?.active !== true}
+                                onClick={() => void escalateRetentionAlarm(3)}
+                                className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                              >
+                                {__t('retention.alarmDeliveriesEscalate')} L3
                               </button>
                               <span data-retention-alarm-level2={slaExports.retention.schedule.alarm?.level2Notified ? 'notified' : 'pending'}>
                                 {__t('retention.scheduleAlarmNotifyStatus', {
@@ -2191,6 +2251,15 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                       <button type="button" data-retention-audit-group="actor" aria-pressed={auditGroup === 'actor'} onClick={() => setAuditGroup('actor')} className={`border px-2 py-0.5 text-micro hover:bg-bg ${auditGroup === 'actor' ? 'border-ink text-ink' : 'border-line text-muted-ink'}`}>{__t('retention.auditGroupActor')}</button>
                       <button type="button" data-retention-audit-group="trigger" aria-pressed={auditGroup === 'trigger'} onClick={() => setAuditGroup('trigger')} className={`border px-2 py-0.5 text-micro hover:bg-bg ${auditGroup === 'trigger' ? 'border-ink text-ink' : 'border-line text-muted-ink'}`}>{__t('retention.auditGroupTrigger')}</button>
                       <button type="button" data-retention-audit-group="token" aria-pressed={auditGroup === 'token'} onClick={() => setAuditGroup('token')} className={`border px-2 py-0.5 text-micro hover:bg-bg ${auditGroup === 'token' ? 'border-ink text-ink' : 'border-line text-muted-ink'}`}>{__t('retention.auditGroupToken')}</button>
+                      <input
+                        data-retention-audit-periods
+                        type="text"
+                        value={auditPeriods}
+                        onChange={(event) => setAuditPeriods(event.target.value)}
+                        placeholder={__t('retention.auditPeriodsLabel')}
+                        aria-label={__t('retention.auditPeriodsLabel')}
+                        className="min-w-40 border border-line bg-bg px-1 py-0.5 text-micro text-ink"
+                      />
                       <button
                         type="button"
                         data-retention-audit-export="xlsx"
@@ -2245,8 +2314,8 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                       {auditViews.slice(0, 6).map((view) => {
                         const id = typeof view.id === 'string' ? view.id : ''
                         return (
-                          <div key={id} data-retention-audit-view={id} className="flex flex-wrap items-center gap-2">
-                            <span>{String(view.name ?? '-')} ({String(view.groupBy ?? view.summary ?? 'actor')})</span>
+                          <div key={id} data-retention-audit-view={id} data-retention-audit-view-readonly={view.readOnly ? 'true' : 'false'} className="flex flex-wrap items-center gap-2">
+                            <span>{String(view.name ?? '-')} ({String(view.groupBy ?? view.summary ?? 'actor')}){view.readOnly ? ` [${__t('retention.auditViewReadonly')}]` : ''}</span>
                             <button
                               type="button"
                               data-retention-audit-view-apply={id}
@@ -2255,6 +2324,16 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                             >
                               {__t('retention.auditViewApply')}
                             </button>
+                            {!view.readOnly && (
+                              <button
+                                type="button"
+                                data-retention-audit-view-share={id}
+                                onClick={() => void shareRetentionAuditView(view)}
+                                className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg"
+                              >
+                                {__t('retention.auditViewShare')}
+                              </button>
+                            )}
                             <button
                               type="button"
                               data-retention-audit-view-delete={id}

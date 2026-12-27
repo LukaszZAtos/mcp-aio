@@ -66,6 +66,7 @@ export const EVENT_NAMES = [
   'observability.retention.schedule.bulk_approved',
   'observability.retention.audit.view.saved',
   'observability.retention.audit.view.deleted',
+  'observability.retention.audit.view.shared',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -430,6 +431,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Retention audit filter view ${text('viewId') || 'unknown'} (${text('name') || 'unnamed'}) saved by ${text('actor') || 'operator'}.`
     case 'observability.retention.audit.view.deleted':
       return `Retention audit filter view ${text('viewId') || 'unknown'} deleted by ${text('actor') || 'operator'}.`
+    case 'observability.retention.audit.view.shared':
+      return `Retention audit filter view ${text('viewId') || 'unknown'} (${text('name') || 'unnamed'}) ${data.shared === 'true' ? 'shared read-only' : 'unshared'} by ${text('actor') || 'operator'} (with ${text('sharedWith') || 'all'}).`
     case 'observability.retention.schedule.updated':
       return `Retention prune schedule updated by ${text('actor') || 'operator'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
     case 'observability.retention.archive.rotated':

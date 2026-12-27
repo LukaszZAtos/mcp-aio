@@ -240,7 +240,7 @@ export function validateTaskArchiveKeyChain(
       })
     }
   }
-  const sorted = [...records].sort((a, b) => Date.parse(a.validFrom) - Date.parse(b.validFrom) || a.keyId.localeCompare(b.keyId))
+  const sorted = [...records].sort((a, b) => Date.parse(a.validFrom) - Date.parse(b.validFrom) || (a.validUntil === null ? 1 : 0) - (b.validUntil === null ? 1 : 0) || a.keyId.localeCompare(b.keyId))
   const activeKeys = sorted.filter((key) => key.validUntil === null)
   if (sorted.length === 0) {
     add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'empty_key_history', 'Package has no key history to verify offline.')

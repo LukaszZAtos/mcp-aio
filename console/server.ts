@@ -8461,10 +8461,157 @@ export async function createMcpAioApp(
     days: number[]
     startMinute: number
     endMinute: number
+    timezone?: string
     intervalMs?: number
     states?: RetentionStateName[]
   }
+  interface RetentionScheduleQuietWindow {
+    id: string
+    channel: 'webhook' | 'paging' | '*'
+    routeKey?: string
+    days: number[]
+    startMinute: number
+    endMinute: number
+    timezone?: string
+  }
+  interface RetentionScheduleTemplateRule {
+    id: string
+    channel: 'webhook' | 'paging'
+    template: string
+    severity?: string[]
+    routeKeys?: string[]
+    minLevel?: number
+    maxLevel?: number
+  }
   type RetentionStateLimits = Partial<Record<RetentionStateName, Partial<Record<typeof RETENTION_STATE_LIMIT_FIELDS[number], number>>>>
+
+  function retentionTimezoneValid(timezone: string): boolean {
+    if (!timezone || timezone.length > 80) return false
+    try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }).format(0); return true } catch { return false }
+  }
+  function retentionZonedParts(ms: number, timezone: string): { year: number; month: number; day: number; hour: number; minute: number; dayOfWeek: number } {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms))
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? '0')
+    const year = get('year'); const month = get('month'); const day = get('day')
+    const hour = get('hour') % 24; const minute = get('minute')
+    return { year, month, day, hour, minute, dayOfWeek: new Date(Date.UTC(year, month - 1, day)).getUTCDay() }
+  }
+  function retentionZonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timezone: string): number {
+    const target = Date.UTC(year, month - 1, day, hour, minute)
+    let guess = target
+    for (let i = 0; i < 4; i += 1) {
+      const p = retentionZonedParts(guess, timezone)
+      const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute)
+      const diff = target - asUtc
+      if (diff === 0) break
+      guess += diff
+    }
+    return guess
+  }
+  function retentionWindowAt(window: { id: string; days: number[]; startMinute: number; endMinute: number; timezone?: string }, nowMs: number): boolean {
+    const p = retentionZonedParts(nowMs, window.timezone ?? 'UTC')
+    const minute = p.hour * 60 + p.minute
+    return window.days.includes(p.dayOfWeek) && minute >= window.startMinute && minute < window.endMinute
+  }
+  function retentionWindowOccurrences(window: { days: number[]; startMinute: number; endMinute: number; timezone?: string }, nowMs: number, daysAhead: number): Array<{ start: number; end: number }> {
+    const tz = window.timezone ?? 'UTC'
+    const p = retentionZonedParts(nowMs, tz)
+    const base = Date.UTC(p.year, p.month - 1, p.day)
+    const occurrences: Array<{ start: number; end: number }> = []
+    for (let offset = -1; offset <= daysAhead; offset += 1) {
+      const civil = new Date(base + offset * 86_400_000)
+      const dow = civil.getUTCDay()
+      if (!window.days.includes(dow)) continue
+      const start = retentionZonedTimeToUtc(civil.getUTCFullYear(), civil.getUTCMonth() + 1, civil.getUTCDate(), Math.floor(window.startMinute / 60), window.startMinute % 60, tz)
+      const end = retentionZonedTimeToUtc(civil.getUTCFullYear(), civil.getUTCMonth() + 1, civil.getUTCDate(), Math.floor(window.endMinute / 60), window.endMinute % 60, tz)
+      occurrences.push({ start, end })
+    }
+    return occurrences
+  }
+  function normalizeRetentionQuietWindows(raw: unknown): { ok: true; windows: RetentionScheduleQuietWindow[] } | { ok: false; code: string } {
+    const code = 'INVALID_RETENTION_SCHEDULE_QUIET_WINDOWS'
+    if (raw === null) return { ok: true, windows: [] }
+    if (!Array.isArray(raw) || raw.length > 48) return { ok: false, code }
+    const windows: RetentionScheduleQuietWindow[] = []
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, code }
+      const value = item as Record<string, unknown>
+      const id = typeof value.id === 'string' && value.id.trim() ? value.id.trim() : `quiet-${windows.length + 1}`
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || seen.has(id)) return { ok: false, code }
+      seen.add(id)
+      const channelRaw = value.channel ?? '*'
+      if (channelRaw !== 'webhook' && channelRaw !== 'paging' && channelRaw !== '*') return { ok: false, code }
+      let routeKey: string | undefined
+      if (value.routeKey !== undefined && value.routeKey !== null && value.routeKey !== '') {
+        if (typeof value.routeKey !== 'string' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(value.routeKey)) return { ok: false, code }
+        routeKey = value.routeKey
+      }
+      let days: number[] = [0, 1, 2, 3, 4, 5, 6]
+      if (value.days !== undefined) {
+        if (!Array.isArray(value.days) || value.days.length === 0 || value.days.length > 7) return { ok: false, code }
+        const out: number[] = []
+        for (const day of value.days) {
+          if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) return { ok: false, code }
+          if (!out.includes(day)) out.push(day)
+        }
+        days = out.sort((a, b) => a - b)
+      }
+      const startMinute = value.startMinute
+      const endMinute = value.endMinute
+      if (typeof startMinute !== 'number' || !Number.isInteger(startMinute) || startMinute < 0 || startMinute > 1439 ||
+        typeof endMinute !== 'number' || !Number.isInteger(endMinute) || endMinute < 1 || endMinute > 1440 || startMinute >= endMinute) return { ok: false, code }
+      let timezone: string | undefined
+      if (value.timezone !== undefined && value.timezone !== null && value.timezone !== '') {
+        if (typeof value.timezone !== 'string' || !retentionTimezoneValid(value.timezone)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_TIMEZONE' }
+        timezone = value.timezone
+      }
+      windows.push({ id, channel: channelRaw, ...(routeKey ? { routeKey } : {}), days, startMinute, endMinute, ...(timezone ? { timezone } : {}) })
+    }
+    return { ok: true, windows }
+  }
+  function normalizeRetentionTemplateRules(raw: unknown): { ok: true; rules: RetentionScheduleTemplateRule[] } | { ok: false; code: string } {
+    const code = 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATE_RULES'
+    if (raw === null) return { ok: true, rules: [] }
+    if (!Array.isArray(raw) || raw.length > 48) return { ok: false, code }
+    const rules: RetentionScheduleTemplateRule[] = []
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, code }
+      const value = item as Record<string, unknown>
+      const id = typeof value.id === 'string' && value.id.trim() ? value.id.trim() : `rule-${rules.length + 1}`
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || seen.has(id)) return { ok: false, code }
+      seen.add(id)
+      if (value.channel !== 'webhook' && value.channel !== 'paging') return { ok: false, code }
+      if (typeof value.template !== 'string' || value.template.length > 4000) return { ok: false, code }
+      const list = (input: unknown): string[] | null => {
+        if (input === undefined || input === null || input === '') return null
+        const values = Array.isArray(input) ? input : [input]
+        const out: string[] = []
+        for (const entry of values) {
+          if (typeof entry !== 'string' || !/^[A-Za-z0-9_.:-]{1,80}$/.test(entry)) return null
+          if (!out.includes(entry)) out.push(entry)
+        }
+        return out.length > 0 ? out : null
+      }
+      const severityInput = value.severity ?? value.severities
+      const severity = list(severityInput)
+      if (severityInput !== undefined && severityInput !== null && severityInput !== '' && severity === null) return { ok: false, code }
+      const routeInput = value.routeKeys ?? value.routes ?? value.routeKey
+      const routeKeys = list(routeInput)
+      if (routeInput !== undefined && routeInput !== null && routeInput !== '' && routeKeys === null) return { ok: false, code }
+      let minLevel: number | undefined; let maxLevel: number | undefined
+      for (const key of ['minLevel', 'maxLevel'] as const) {
+        const v = value[key]
+        if (v === undefined) continue
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 3) return { ok: false, code }
+        if (key === 'minLevel') minLevel = v; else maxLevel = v
+      }
+      if (minLevel !== undefined && maxLevel !== undefined && minLevel > maxLevel) return { ok: false, code }
+      rules.push({ id, channel: value.channel, template: value.template, ...(severity ? { severity } : {}), ...(routeKeys ? { routeKeys } : {}), ...(minLevel !== undefined ? { minLevel } : {}), ...(maxLevel !== undefined ? { maxLevel } : {}) })
+    }
+    return { ok: true, rules }
+  }
 
   function retentionCanonicalJson(value: unknown): string {
     if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
@@ -8473,7 +8620,7 @@ export async function createMcpAioApp(
     return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${retentionCanonicalJson(record[key])}`).join(',')}}`
   }
 
-  function normalizeRetentionScheduleWindows(raw: unknown): { ok: true; windows: RetentionScheduleWindow[] } | { ok: false; code: string; error: string; conflicts?: Array<Record<string, unknown>> } {
+  function normalizeRetentionScheduleWindows(raw: unknown, options: { checkConflicts?: boolean } = {}): { ok: true; windows: RetentionScheduleWindow[] } | { ok: false; code: string; error: string; conflicts?: Array<Record<string, unknown>> } {
     if (!Array.isArray(raw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
     if (raw.length > 24) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
     const windows: RetentionScheduleWindow[] = []
@@ -8525,19 +8672,33 @@ export async function createMcpAioApp(
         }
         states = parsedStates
       }
-      windows.push({ id, days, startMinute, endMinute, ...(intervalMs !== undefined ? { intervalMs } : {}), ...(states ? { states } : {}) })
+      let timezone: string | undefined
+      if (value.timezone !== undefined && value.timezone !== null && value.timezone !== '') {
+        if (typeof value.timezone !== 'string' || !retentionTimezoneValid(value.timezone)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_TIMEZONE', error: 'INVALID_RETENTION_SCHEDULE_TIMEZONE' }
+        timezone = value.timezone
+      }
+      windows.push({ id, days, startMinute, endMinute, ...(timezone ? { timezone } : {}), ...(intervalMs !== undefined ? { intervalMs } : {}), ...(states ? { states } : {}) })
     }
     windows.sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute || a.id.localeCompare(b.id))
     const conflicts: Array<Record<string, unknown>> = []
-    for (let i = 0; i < windows.length; i += 1) {
-      for (let j = i + 1; j < windows.length; j += 1) {
-        const a = windows[i]!
-        const b = windows[j]!
-        const sharedDays = a.days.filter((day) => b.days.includes(day))
-        if (sharedDays.length === 0) continue
-        const overlapStart = Math.max(a.startMinute, b.startMinute)
-        const overlapEnd = Math.min(a.endMinute, b.endMinute)
-        if (overlapStart < overlapEnd) conflicts.push({ a: a.id, b: b.id, days: sharedDays, overlapStart, overlapEnd })
+    if (options.checkConflicts !== false) {
+      const nowMs = Date.now()
+      for (let i = 0; i < windows.length; i += 1) {
+        for (let j = i + 1; j < windows.length; j += 1) {
+          const a = windows[i]!; const b = windows[j]!
+          if ((a.timezone ?? 'UTC') === (b.timezone ?? 'UTC')) {
+            const sharedDays = a.days.filter((day) => b.days.includes(day))
+            if (sharedDays.length === 0) continue
+            const overlapStart = Math.max(a.startMinute, b.startMinute)
+            const overlapEnd = Math.min(a.endMinute, b.endMinute)
+            if (overlapStart < overlapEnd) conflicts.push({ a: a.id, b: b.id, days: sharedDays, overlapStart, overlapEnd })
+          } else {
+            const occA = retentionWindowOccurrences(a, nowMs, 7)
+            const occB = retentionWindowOccurrences(b, nowMs, 7)
+            const overlap = occA.find((x) => occB.some((y) => Math.max(x.start, y.start) < Math.min(x.end, y.end)))
+            if (overlap) conflicts.push({ a: a.id, b: b.id, overlapStart: overlap.start, overlapEnd: overlap.end, timezoneA: a.timezone ?? 'UTC', timezoneB: b.timezone ?? 'UTC' })
+          }
+        }
       }
     }
     if (conflicts.length > 0) return { ok: false, code: 'RETENTION_SCHEDULE_WINDOW_CONFLICT', error: 'RETENTION_SCHEDULE_WINDOW_CONFLICT', conflicts }
@@ -8566,10 +8727,9 @@ export async function createMcpAioApp(
 
   function retentionCurrentWindow(config: RetentionScheduleConfig, nowMs: number): RetentionScheduleWindow | null {
     if (config.windows.length === 0) return null
-    const now = new Date(nowMs)
-    const day = now.getUTCDay()
-    const minute = now.getUTCHours() * 60 + now.getUTCMinutes()
-    return config.windows.find((window) => window.days.includes(day) && minute >= window.startMinute && minute < window.endMinute) ?? null
+    const matching = config.windows.filter((window) => retentionWindowAt(window, nowMs))
+    if (matching.length === 0) return null
+    return [...matching].sort((a, b) => (a.intervalMs ?? config.intervalMs) - (b.intervalMs ?? config.intervalMs))[0] ?? null
   }
 
   function retentionScheduleWindowAllows(config: RetentionScheduleConfig, nowMs: number): boolean {
@@ -8579,19 +8739,43 @@ export async function createMcpAioApp(
 
   function nextRetentionWindowStart(config: RetentionScheduleConfig, nowMs: number): string | null {
     if (config.windows.length === 0) return null
-    const now = new Date(nowMs)
-    const baseDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
     let best: number | null = null
-    for (let offset = 0; offset <= 7; offset += 1) {
-      const dayMs = baseDay + offset * 86_400_000
-      const day = new Date(dayMs).getUTCDay()
-      for (const window of config.windows) {
-        if (!window.days.includes(day)) continue
-        const startMs = dayMs + window.startMinute * 60_000
-        if (startMs > nowMs && (best === null || startMs < best)) best = startMs
+    for (const window of config.windows) {
+      for (const occurrence of retentionWindowOccurrences(window, nowMs, 9)) {
+        if (occurrence.start > nowMs && (best === null || occurrence.start < best)) best = occurrence.start
       }
     }
     return best === null ? null : new Date(best).toISOString()
+  }
+  function retentionEscalationWindowAllows(config: RetentionScheduleConfig, nowMs: number): boolean {
+    if (config.alarmEscalationWindows.length === 0) return true
+    return config.alarmEscalationWindows.some((window) => retentionWindowAt(window, nowMs))
+  }
+  function retentionChannelQuiet(config: RetentionScheduleConfig, channel: 'webhook' | 'paging', routeKey: string, nowMs: number): RetentionScheduleQuietWindow | null {
+    return config.alarmQuietWindows.find((window) => (window.channel === '*' || window.channel === channel) && (!window.routeKey || window.routeKey === routeKey) && retentionWindowAt(window, nowMs)) ?? null
+  }
+  function retentionTemplateFor(config: RetentionScheduleConfig, channel: 'webhook' | 'paging', routeKey: string, alarm: Record<string, unknown>, level: number): string {
+    const severity = typeof alarm.severity === 'string' ? alarm.severity : 'warn'
+    const rule = config.alarmTemplateRules.find((entry) => entry.channel === channel && (!entry.severity || entry.severity.includes(severity)) && (!entry.routeKeys || entry.routeKeys.includes(routeKey)) && (entry.minLevel === undefined || level >= entry.minLevel) && (entry.maxLevel === undefined || level <= entry.maxLevel))
+    return rule?.template || config.alarmChannelTemplates[channel] || ''
+  }
+  function retentionMergeStateLimits(current: RetentionStateLimits, patch: unknown, mode: unknown): { ok: true; stateLimits: RetentionStateLimits } | { ok: false; code: string } {
+    const merge = mode === true || mode === 'merge' || mode === 'patch' || mode === 'delta'
+    if (!merge) return normalizeRetentionStateLimits(patch)
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+    const merged: Record<string, Record<string, unknown>> = {}
+    for (const [state, limits] of Object.entries(current)) merged[state] = { ...limits }
+    for (const [state, limitsRaw] of Object.entries(patch as Record<string, unknown>)) {
+      if (!(RETENTION_STATE_NAMES as string[]).includes(state) || !limitsRaw || typeof limitsRaw !== 'object' || Array.isArray(limitsRaw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+      const target = merged[state] ?? {}
+      for (const [field, value] of Object.entries(limitsRaw as Record<string, unknown>)) {
+        if (!(RETENTION_STATE_LIMIT_FIELDS as readonly string[]).includes(field)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+        if (value === null) delete target[field]
+        else target[field] = value
+      }
+      if (Object.keys(target).length === 0) delete merged[state]; else merged[state] = target
+    }
+    return normalizeRetentionStateLimits(merged)
   }
 
   function retentionScheduleConfigSnapshot(config: RetentionScheduleConfig): Record<string, unknown> {
@@ -8602,7 +8786,12 @@ export async function createMcpAioApp(
       orphanMaxAgeMs: config.orphanMaxAgeMs,
       alarmAfterIntervals: config.alarmAfterIntervals,
       alarmEscalationIntervals: config.alarmEscalationIntervals,
+      alarmLevel3Intervals: config.alarmLevel3Intervals,
+      alarmLevel3ThresholdMs: config.intervalMs * (config.alarmAfterIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals),
       alarmChannelTemplates: { ...config.alarmChannelTemplates },
+      alarmEscalationWindows: config.alarmEscalationWindows.map((window) => ({ ...window, days: [...window.days] })),
+      alarmQuietWindows: config.alarmQuietWindows.map((window) => ({ ...window, days: [...window.days] })),
+      alarmTemplateRules: config.alarmTemplateRules.map((rule) => ({ ...rule, ...(rule.severity ? { severity: [...rule.severity] } : {}), ...(rule.routeKeys ? { routeKeys: [...rule.routeKeys] } : {}) })),
       windows: config.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })),
       stateLimits: config.stateLimits,
     }
@@ -8619,7 +8808,7 @@ export async function createMcpAioApp(
   }
 
   function validateRetentionSchedulePatch(current: RetentionScheduleConfig, body: Record<string, unknown>): { ok: true; next: RetentionScheduleConfig; changed: string[] } | { ok: false; code: string; error: string; conflicts?: Array<Record<string, unknown>> } {
-    const next: RetentionScheduleConfig = { ...current, alarmChannelTemplates: { ...current.alarmChannelTemplates }, windows: current.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })), stateLimits: current.stateLimits }
+    const next: RetentionScheduleConfig = { ...current, alarmChannelTemplates: { ...current.alarmChannelTemplates }, alarmEscalationWindows: current.alarmEscalationWindows.map((window) => ({ ...window, days: [...window.days] })), alarmQuietWindows: current.alarmQuietWindows.map((window) => ({ ...window, days: [...window.days] })), alarmTemplateRules: current.alarmTemplateRules.map((rule) => ({ ...rule })), windows: current.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })), stateLimits: current.stateLimits }
     const fail = (code: string, conflicts?: Array<Record<string, unknown>>) => ({ ok: false as const, code, error: code, ...(conflicts ? { conflicts } : {}) })
     if (body.enabled !== undefined) {
       if (typeof body.enabled !== 'boolean') return fail('INVALID_RETENTION_SCHEDULE_ENABLED')
@@ -8659,6 +8848,27 @@ export async function createMcpAioApp(
         rawEscalation < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawEscalation > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) return fail('INVALID_RETENTION_SCHEDULE_ESCALATION_INTERVALS')
       next.alarmEscalationIntervals = rawEscalation
     }
+    const rawLevel3 = body.alarmLevel3Intervals ?? body.alarmThirdLevelIntervals ?? body.level3EscalationIntervals ?? body.alarmLevel3AfterIntervals
+    if (rawLevel3 !== undefined) {
+      if (typeof rawLevel3 !== 'number' || !Number.isFinite(rawLevel3) || !Number.isInteger(rawLevel3) ||
+        rawLevel3 < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawLevel3 > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) return fail('INVALID_RETENTION_SCHEDULE_LEVEL3_INTERVALS')
+      next.alarmLevel3Intervals = rawLevel3
+    }
+    if (body.alarmEscalationWindows !== undefined) {
+      const normalized = normalizeRetentionScheduleWindows(body.alarmEscalationWindows ?? [], { checkConflicts: false })
+      if (!normalized.ok) return fail(normalized.code === 'INVALID_RETENTION_SCHEDULE_WINDOWS' ? 'INVALID_RETENTION_SCHEDULE_ESCALATION_WINDOWS' : normalized.code, normalized.conflicts)
+      next.alarmEscalationWindows = normalized.windows
+    }
+    if (body.alarmQuietWindows !== undefined) {
+      const normalized = normalizeRetentionQuietWindows(body.alarmQuietWindows)
+      if (!normalized.ok) return fail(normalized.code)
+      next.alarmQuietWindows = normalized.windows
+    }
+    if (body.alarmTemplateRules !== undefined || body.alarmTemplateConditions !== undefined) {
+      const normalized = normalizeRetentionTemplateRules(body.alarmTemplateRules ?? body.alarmTemplateConditions)
+      if (!normalized.ok) return fail(normalized.code)
+      next.alarmTemplateRules = normalized.rules
+    }
     if (body.alarmChannelTemplates !== undefined) {
       if (!body.alarmChannelTemplates || typeof body.alarmChannelTemplates !== 'object' || Array.isArray(body.alarmChannelTemplates)) return fail('INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES')
       const record = body.alarmChannelTemplates as Record<string, unknown>
@@ -8674,10 +8884,13 @@ export async function createMcpAioApp(
       next.windows = normalized.windows
     }
     if (body.stateLimits !== undefined) {
-      const normalized = normalizeRetentionStateLimits(body.stateLimits)
+      const mergeMode = body.stateLimitsMerge ?? body.mergeStateLimits ?? body.stateLimitsMode
+      if (mergeMode !== undefined && mergeMode !== false && mergeMode !== true && mergeMode !== 'replace' && mergeMode !== 'merge' && mergeMode !== 'patch' && mergeMode !== 'delta') return fail('INVALID_RETENTION_SCHEDULE_STATE_LIMITS_MERGE')
+      const normalized = retentionMergeStateLimits(next.stateLimits, body.stateLimits, mergeMode)
       if (!normalized.ok) return fail(normalized.code)
       next.stateLimits = normalized.stateLimits
     }
+    if (body.comment !== undefined && (typeof body.comment !== 'string' || body.comment.length > 500 || /[\u0000-\u001f\u007f]/.test(body.comment))) return fail('INVALID_RETENTION_SCHEDULE_COMMENT')
     const changed: string[] = []
     const beforeSnap = retentionScheduleConfigSnapshot(current)
     const afterSnap = retentionScheduleConfigSnapshot(next)
@@ -8694,7 +8907,11 @@ export async function createMcpAioApp(
     dryRun: boolean
     alarmAfterIntervals: number
     alarmEscalationIntervals: number
+    alarmLevel3Intervals: number
     alarmChannelTemplates: { webhook: string; paging: string }
+    alarmEscalationWindows: RetentionScheduleWindow[]
+    alarmQuietWindows: RetentionScheduleQuietWindow[]
+    alarmTemplateRules: RetentionScheduleTemplateRule[]
     windows: RetentionScheduleWindow[]
     stateLimits: RetentionStateLimits
     updatedAt: string | null
@@ -8709,7 +8926,11 @@ export async function createMcpAioApp(
       dryRun: stores.config.retentionPruneDryRun,
       alarmAfterIntervals: 2,
       alarmEscalationIntervals: 2,
+      alarmLevel3Intervals: 0,
       alarmChannelTemplates: { webhook: '', paging: '' },
+      alarmEscalationWindows: [],
+      alarmQuietWindows: [],
+      alarmTemplateRules: [],
       windows: [],
       stateLimits: {},
       updatedAt: null,
@@ -8739,6 +8960,13 @@ export async function createMcpAioApp(
       const alarmEscalationIntervals = typeof rawEscalation === 'number' && Number.isInteger(rawEscalation) &&
         rawEscalation >= RETENTION_SCHEDULE_MIN_ALARM_INTERVALS && rawEscalation <= RETENTION_SCHEDULE_MAX_ALARM_INTERVALS
         ? rawEscalation : defaults.alarmEscalationIntervals
+      const rawLevel3 = parsed.alarmLevel3Intervals ?? parsed.alarmThirdLevelIntervals ?? parsed.level3EscalationIntervals ?? parsed.alarmLevel3AfterIntervals
+      const alarmLevel3Intervals = typeof rawLevel3 === 'number' && Number.isInteger(rawLevel3) &&
+        rawLevel3 >= RETENTION_SCHEDULE_MIN_ALARM_INTERVALS && rawLevel3 <= RETENTION_SCHEDULE_MAX_ALARM_INTERVALS
+        ? rawLevel3 : defaults.alarmLevel3Intervals
+      const rawEscalationWindows = parsed.alarmEscalationWindows !== undefined ? normalizeRetentionScheduleWindows(parsed.alarmEscalationWindows, { checkConflicts: false }) : null
+      const rawQuietWindows = parsed.alarmQuietWindows !== undefined ? normalizeRetentionQuietWindows(parsed.alarmQuietWindows) : null
+      const rawTemplateRules = parsed.alarmTemplateRules !== undefined || parsed.alarmTemplateConditions !== undefined ? normalizeRetentionTemplateRules(parsed.alarmTemplateRules ?? parsed.alarmTemplateConditions) : null
       const rawTemplates = parsed.alarmChannelTemplates && typeof parsed.alarmChannelTemplates === 'object' && !Array.isArray(parsed.alarmChannelTemplates)
         ? parsed.alarmChannelTemplates as Record<string, unknown> : null
       const templateValue = (kind: 'webhook' | 'paging'): string => {
@@ -8754,7 +8982,11 @@ export async function createMcpAioApp(
         dryRun,
         alarmAfterIntervals,
         alarmEscalationIntervals,
+        alarmLevel3Intervals,
         alarmChannelTemplates: { webhook: templateValue('webhook'), paging: templateValue('paging') },
+        alarmEscalationWindows: rawEscalationWindows && rawEscalationWindows.ok ? rawEscalationWindows.windows : defaults.alarmEscalationWindows,
+        alarmQuietWindows: rawQuietWindows && rawQuietWindows.ok ? rawQuietWindows.windows : defaults.alarmQuietWindows,
+        alarmTemplateRules: rawTemplateRules && rawTemplateRules.ok ? rawTemplateRules.rules : defaults.alarmTemplateRules,
         windows: parsedWindows && parsedWindows.ok ? parsedWindows.windows : defaults.windows,
         stateLimits: parsedLimits && parsedLimits.ok ? parsedLimits.stateLimits : defaults.stateLimits,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
@@ -8782,7 +9014,14 @@ export async function createMcpAioApp(
       escalationIntervals: config.alarmEscalationIntervals,
       escalationAfterIntervals: config.alarmEscalationIntervals,
       alarmEscalationThresholdMs: config.intervalMs * config.alarmEscalationIntervals,
+      alarmLevel3Intervals: config.alarmLevel3Intervals,
+      alarmLevel3ThresholdIntervals: config.alarmAfterIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals,
+      alarmLevel3ThresholdMs: config.intervalMs * (config.alarmAfterIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals),
       alarmChannelTemplates: { webhook: config.alarmChannelTemplates.webhook, paging: config.alarmChannelTemplates.paging },
+      alarmEscalationWindows: config.alarmEscalationWindows,
+      alarmQuietWindows: config.alarmQuietWindows,
+      alarmTemplateRules: config.alarmTemplateRules,
+      escalationWindowActive: retentionEscalationWindowAllows(config, Date.now()),
       windows: config.windows,
       stateLimits: config.stateLimits,
       windowActive: retentionScheduleWindowAllows(config, Date.now()),
@@ -8845,6 +9084,11 @@ export async function createMcpAioApp(
       escalationThresholdIntervals: thresholdIntervals + config.alarmEscalationIntervals,
       escalationThresholdMs: config.intervalMs * (thresholdIntervals + config.alarmEscalationIntervals),
       escalationAfterMs: config.intervalMs * config.alarmEscalationIntervals,
+      level2Intervals: thresholdIntervals + config.alarmEscalationIntervals,
+      level3Intervals: config.alarmLevel3Intervals,
+      level3ThresholdIntervals: thresholdIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals,
+      level3ThresholdMs: config.intervalMs * (thresholdIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals),
+      escalationWindowActive: retentionEscalationWindowAllows(config, nowMs),
       lastRunAt,
       lastStatus,
       lastError: typeof persisted.lastError === 'string' ? persisted.lastError : null,
@@ -8893,19 +9137,34 @@ export async function createMcpAioApp(
     return false
   }
 
+  function retentionAlarmLevel3Due(alarm: Record<string, unknown>, state: Record<string, unknown>, config: RetentionScheduleConfig, nowMs: number): boolean {
+    if (alarm.active !== true || config.alarmLevel3Intervals <= 0) return false
+    const thresholdIntervals = typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals
+    const level3Intervals = config.alarmLevel3Intervals
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const missedIntervals = typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0
+    if (codes.includes('RETENTION_SCHEDULE_ALARM_STALE') && missedIntervals >= thresholdIntervals + config.alarmEscalationIntervals + level3Intervals) return true
+    if (codes.includes('RETENTION_SCHEDULE_ALARM_ERROR')) {
+      const firstNotifiedAt = typeof state.firstNotifiedAt === 'string' ? Date.parse(state.firstNotifiedAt) : Number.NaN
+      const level3Ms = Math.max(1000, config.intervalMs * (config.alarmEscalationIntervals + level3Intervals))
+      if (Number.isFinite(firstNotifiedAt) && nowMs - firstNotifiedAt >= level3Ms) return true
+    }
+    return false
+  }
+
   async function deliverRetentionAlarmNotifications(
     alarm: Record<string, unknown>,
     config: RetentionScheduleConfig,
     nowMs: number,
-    level: 1 | 2,
+    level: 1 | 2 | 3,
     fingerprint: string | null,
-  ): Promise<{ routes: string[]; deliveries: number; failures: string[]; records: Array<Record<string, unknown>> }> {
+  ): Promise<{ routes: string[]; deliveries: number; failures: string[]; records: Array<Record<string, unknown>>; suppressed: Array<Record<string, unknown>> }> {
     const nowIso = new Date(nowMs).toISOString()
     const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
     const reasons = Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []
     const auditEventId = typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : undefined
     const auditLink = `/api/observability/retention/audit${auditEventId ? `?eventId=${encodeURIComponent(auditEventId)}` : ''}`
-    const eventName = level === 2 ? 'retention_schedule_alarm_level2' as const : 'retention_schedule_alarm' as const
+    const eventName = level === 3 ? 'retention_schedule_alarm_level3' as const : level === 2 ? 'retention_schedule_alarm_level2' as const : 'retention_schedule_alarm' as const
     const alarmData = {
       event: eventName,
       taskId: `retention-schedule:${codes.join('+') || 'alarm'}:l${level}:${fingerprint ?? 'none'}`,
@@ -8927,6 +9186,9 @@ export async function createMcpAioApp(
       missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
       escalationIntervals: config.alarmEscalationIntervals,
       escalationThresholdIntervals: typeof alarm.escalationThresholdIntervals === 'number' ? alarm.escalationThresholdIntervals : config.alarmAfterIntervals + config.alarmEscalationIntervals,
+      level3Intervals: config.alarmLevel3Intervals,
+      level3ThresholdIntervals: typeof alarm.level3ThresholdIntervals === 'number' ? alarm.level3ThresholdIntervals : config.alarmAfterIntervals + config.alarmEscalationIntervals + config.alarmLevel3Intervals,
+      routeKey: '',
       auditEventId: auditEventId ?? 'none',
       auditLink,
       link: auditLink,
@@ -8936,17 +9198,29 @@ export async function createMcpAioApp(
     const routes: string[] = []
     const failures: string[] = []
     const records: Array<Record<string, unknown>> = []
+    const suppressed: Array<Record<string, unknown>> = []
     let deliveries = 0
     for (const [routeKey, route] of Object.entries(stores.config.slaRoutes)) {
       if (!route || !Array.isArray(route.channels) || route.channels.length === 0) continue
       routes.push(routeKey)
-      const channels = route.channels.map((channel) => {
-        const template = channel.template || config.alarmChannelTemplates[channel.type] || undefined
-        return template ? { ...channel, template } : channel
-      })
-      const deliveryRoute = { ...route, channels }
+      const activeChannels: Array<(typeof route.channels)[number]> = []
+      for (const channel of route.channels) {
+        const quiet = retentionChannelQuiet(config, channel.type, routeKey, nowMs)
+        if (quiet) {
+          suppressed.push({ routeKey, type: channel.type, quietWindowId: quiet.id, quietEndMinute: quiet.endMinute })
+          continue
+        }
+        const template = retentionTemplateFor(config, channel.type, routeKey, alarm, level) || channel.template || undefined
+        activeChannels.push(template ? { ...channel, template } : channel)
+      }
+      if (activeChannels.length === 0) {
+        records.push({ routeKey, records: [], suppressed: true })
+        continue
+      }
+      const deliveryRoute = { ...route, channels: activeChannels }
+      const routeData = { ...alarmData, routeKey }
       try {
-        const outcome = await slaDelivery.deliver(routeKey, deliveryRoute, eventName, alarmData, nowMs)
+        const outcome = await slaDelivery.deliver(routeKey, deliveryRoute, eventName, routeData, nowMs)
         deliveries += outcome.filter((record) => record.outcome === 'delivered').length
         records.push({
           routeKey,
@@ -8956,7 +9230,7 @@ export async function createMcpAioApp(
         failures.push(`${routeKey}:${describeError(error)}`)
       }
     }
-    return { routes, deliveries, failures, records }
+    return { routes, deliveries, failures, records, suppressed }
   }
 
   async function recordRetentionAlarmAudit(
@@ -8964,9 +9238,9 @@ export async function createMcpAioApp(
     config: RetentionScheduleConfig,
     persisted: Record<string, unknown>,
     nowMs: number,
-    level: 1 | 2,
+    level: 1 | 2 | 3,
     fingerprint: string,
-    send: { routes: string[]; deliveries: number; failures: string[] },
+    send: { routes: string[]; deliveries: number; failures: string[]; suppressed?: Array<Record<string, unknown>> },
     manual: boolean,
     actor: string,
     actorTokenId: string | null,
@@ -8995,7 +9269,10 @@ export async function createMcpAioApp(
           lastRunAuditEventId: typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : 'none',
           thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
           escalationIntervals: config.alarmEscalationIntervals,
+          level3Intervals: config.alarmLevel3Intervals,
           missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
+          suppressedCount: (send.suppressed ?? []).length,
+          suppressedChannels: (send.suppressed ?? []).map((entry) => `${String(entry.routeKey)}:${String(entry.type)}:${String(entry.quietWindowId)}`).join(';') || 'none',
           routes: send.routes.join(','),
           deliveries: send.deliveries,
           routeFailures: send.failures.join(';') || 'none',
@@ -9007,7 +9284,7 @@ export async function createMcpAioApp(
 
   async function syncRetentionScheduleAlarm(
     nowMs: number = Date.now(),
-    options: { forceLevel2?: boolean; actor?: string; actorTokenId?: string | null } = {},
+    options: { forceLevel2?: boolean; forceLevel3?: boolean; level?: number; actor?: string; actorTokenId?: string | null } = {},
   ): Promise<Record<string, unknown>> {
     const config = getRetentionScheduleConfig()
     const persisted = await readRetentionPruneScheduleState()
@@ -9035,19 +9312,27 @@ export async function createMcpAioApp(
           level2EventId: typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
           level2Count: typeof previous.level2Count === 'number' ? previous.level2Count : 0,
           level2Deliveries: typeof previous.level2Deliveries === 'number' ? previous.level2Deliveries : 0,
+          level3Notified: false,
+          level3Fingerprint: null,
+          level3At: typeof previous.level3At === 'string' ? previous.level3At : null,
+          level3EventId: typeof previous.level3EventId === 'string' ? previous.level3EventId : null,
+          level3Count: typeof previous.level3Count === 'number' ? previous.level3Count : 0,
+          level3Deliveries: typeof previous.level3Deliveries === 'number' ? previous.level3Deliveries : 0,
           deliveries: typeof previous.deliveries === 'number' ? previous.deliveries : 0,
           routeFailures: Array.isArray(previous.routeFailures) ? previous.routeFailures : [],
+          suppressedChannels: Array.isArray(previous.suppressedChannels) ? previous.suppressedChannels : [],
         }
         await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(recovered, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
         return {
-          active: false, changed: true, notified: false, level2Sent: false, level2Notified: false, deliveries: 0, fingerprint: null,
+          active: false, changed: true, notified: false, level2Sent: false, level2Notified: false, level3Sent: false, level3Notified: false, deliveries: 0, fingerprint: null,
           notifiedAt: recovered.notifiedAt, notificationCount: recovered.notificationCount, firstNotifiedAt: recovered.firstNotifiedAt,
           lastNotificationEventId: recovered.lastNotificationEventId, deliveryRoutes: recovered.deliveryRoutes,
           level2At: recovered.level2At, level2EventId: recovered.level2EventId, level2Count: recovered.level2Count,
+          level3At: recovered.level3At, level3EventId: recovered.level3EventId, level3Count: recovered.level3Count,
         }
       }
       return {
-        active: false, changed: false, notified: false, level2Sent: false, level2Notified: false, deliveries: 0, fingerprint: null,
+        active: false, changed: false, notified: false, level2Sent: false, level2Notified: false, level3Sent: false, level3Notified: false, deliveries: 0, fingerprint: null,
         notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
         notificationCount: previousCount,
         firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
@@ -9056,6 +9341,9 @@ export async function createMcpAioApp(
         level2At: typeof previous.level2At === 'string' ? previous.level2At : null,
         level2EventId: typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
         level2Count: typeof previous.level2Count === 'number' ? previous.level2Count : 0,
+        level3At: typeof previous.level3At === 'string' ? previous.level3At : null,
+        level3EventId: typeof previous.level3EventId === 'string' ? previous.level3EventId : null,
+        level3Count: typeof previous.level3Count === 'number' ? previous.level3Count : 0,
       }
     }
     const sameFingerprint = previous.active === true && typeof previous.fingerprint === 'string' && previous.fingerprint === fingerprint
@@ -9076,6 +9364,13 @@ export async function createMcpAioApp(
       level2EventId: sameFingerprint && typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
       level2Count: sameFingerprint && typeof previous.level2Count === 'number' ? previous.level2Count : 0,
       level2Deliveries: sameFingerprint && typeof previous.level2Deliveries === 'number' ? previous.level2Deliveries : 0,
+      level3Notified: sameFingerprint && previous.level3Notified === true && (typeof previous.level3Fingerprint !== 'string' || previous.level3Fingerprint === fingerprint),
+      level3Fingerprint: sameFingerprint && typeof previous.level3Fingerprint === 'string' ? previous.level3Fingerprint : null,
+      level3At: sameFingerprint && typeof previous.level3At === 'string' ? previous.level3At : null,
+      level3EventId: sameFingerprint && typeof previous.level3EventId === 'string' ? previous.level3EventId : null,
+      level3Count: sameFingerprint && typeof previous.level3Count === 'number' ? previous.level3Count : 0,
+      level3Deliveries: sameFingerprint && typeof previous.level3Deliveries === 'number' ? previous.level3Deliveries : 0,
+      suppressedChannels: sameFingerprint && Array.isArray(previous.suppressedChannels) ? previous.suppressedChannels : [],
       lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
       codes: (Array.isArray(alarm.codes) ? alarm.codes as string[] : []).join(','),
       reasons: (Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []).join(','),
@@ -9083,6 +9378,7 @@ export async function createMcpAioApp(
     let changed = false
     let level1Sent = false
     let level2Sent = false
+    let level3Sent = false
     let deliveriesDelta = 0
     const manual = options.actor !== undefined
     const actor = options.actor ?? 'scheduler'
@@ -9100,9 +9396,10 @@ export async function createMcpAioApp(
       state.deliveryRoutes = send.routes
       state.deliveries = send.deliveries
       state.routeFailures = send.failures
+      state.suppressedChannels = send.suppressed
     }
     const alreadyLevel2 = sameFingerprint && previous.level2Notified === true && (typeof previous.level2Fingerprint !== 'string' || previous.level2Fingerprint === fingerprint)
-    const level2Due = options.forceLevel2 === true || retentionAlarmLevel2Due(alarm, state, config, nowMs)
+    const level2Due = options.forceLevel2 === true || options.level === 3 || retentionAlarmLevel2Due(alarm, state, config, nowMs)
     if (level2Due && !alreadyLevel2) {
       const send2 = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 2, fingerprint)
       const eventId2 = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 2, fingerprint ?? 'none', send2, manual || options.forceLevel2 === true, actor, actorTokenId)
@@ -9117,6 +9414,26 @@ export async function createMcpAioApp(
       state.level2Deliveries = send2.deliveries
       state.deliveryRoutes = [...new Set([...(Array.isArray(state.deliveryRoutes) ? state.deliveryRoutes as string[] : []), ...send2.routes])]
       state.routeFailures = [...(Array.isArray(state.routeFailures) ? state.routeFailures as string[] : []), ...send2.failures]
+      state.suppressedChannels = [...(Array.isArray(state.suppressedChannels) ? state.suppressedChannels : []), ...send2.suppressed]
+    }
+    const alreadyLevel3 = sameFingerprint && previous.level3Notified === true && (typeof previous.level3Fingerprint !== 'string' || previous.level3Fingerprint === fingerprint)
+    const manualLevel3 = options.forceLevel3 === true || options.level === 3
+    const level3Due = manualLevel3 || (retentionAlarmLevel3Due(alarm, state, config, nowMs) && retentionEscalationWindowAllows(config, nowMs))
+    if (level3Due && !alreadyLevel3) {
+      const send3 = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 3, fingerprint)
+      const eventId3 = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 3, fingerprint ?? 'none', send3, manual || manualLevel3, actor, actorTokenId)
+      level3Sent = true
+      changed = true
+      deliveriesDelta += send3.deliveries
+      state.level3Notified = true
+      state.level3Fingerprint = fingerprint
+      state.level3At = nowIso
+      state.level3EventId = eventId3
+      state.level3Count = (typeof state.level3Count === 'number' ? state.level3Count : 0) + 1
+      state.level3Deliveries = send3.deliveries
+      state.deliveryRoutes = [...new Set([...(Array.isArray(state.deliveryRoutes) ? state.deliveryRoutes as string[] : []), ...send3.routes])]
+      state.routeFailures = [...(Array.isArray(state.routeFailures) ? state.routeFailures as string[] : []), ...send3.failures]
+      state.suppressedChannels = [...(Array.isArray(state.suppressedChannels) ? state.suppressedChannels : []), ...send3.suppressed]
     }
     if (changed) {
       await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
@@ -9124,11 +9441,16 @@ export async function createMcpAioApp(
     return {
       active: true,
       changed,
-      notified: level1Sent || level2Sent || (typeof state.notifiedAt === 'string' && state.notifiedAt.length > 0),
+      notified: level1Sent || level2Sent || level3Sent || (typeof state.notifiedAt === 'string' && state.notifiedAt.length > 0),
       level1Sent,
       level2Sent,
       level2Notified: state.level2Notified === true,
       alreadyLevel2,
+      level3Sent,
+      level3Notified: state.level3Notified === true,
+      alreadyLevel3,
+      escalationLevel: state.level3Notified === true ? 3 : state.level2Notified === true ? 2 : state.notifiedAt ? 1 : 0,
+      suppressedChannels: state.suppressedChannels,
       deliveries: deliveriesDelta,
       fingerprint,
       notifiedAt: state.notifiedAt,
@@ -9142,6 +9464,11 @@ export async function createMcpAioApp(
       level2Count: state.level2Count,
       level2Deliveries: state.level2Deliveries,
       lastLevel2Fingerprint: state.level2Fingerprint,
+      level3At: state.level3At,
+      level3EventId: state.level3EventId,
+      level3Count: state.level3Count,
+      level3Deliveries: state.level3Deliveries,
+      lastLevel3Fingerprint: state.level3Fingerprint,
     }
   }
 
@@ -9164,7 +9491,13 @@ export async function createMcpAioApp(
     alarm.level2EventId = typeof alarmState.level2EventId === 'string' ? alarmState.level2EventId : null
     alarm.level2Count = typeof alarmState.level2Count === 'number' ? alarmState.level2Count : 0
     alarm.level2Deliveries = typeof alarmState.level2Deliveries === 'number' ? alarmState.level2Deliveries : 0
-    alarm.escalationLevel = alarm.level2Notified ? 2 : alarm.notified ? 1 : 0
+    alarm.level3Notified = alarm.active === true && alarmState.active === true && alarmState.level3Notified === true && typeof alarmState.level3Fingerprint === 'string' && alarmState.level3Fingerprint === alarmFingerprint
+    alarm.level3At = typeof alarmState.level3At === 'string' ? alarmState.level3At : null
+    alarm.level3EventId = typeof alarmState.level3EventId === 'string' ? alarmState.level3EventId : null
+    alarm.level3Count = typeof alarmState.level3Count === 'number' ? alarmState.level3Count : 0
+    alarm.level3Deliveries = typeof alarmState.level3Deliveries === 'number' ? alarmState.level3Deliveries : 0
+    alarm.escalationLevel = alarm.level3Notified ? 3 : alarm.level2Notified ? 2 : alarm.notified ? 1 : 0
+    alarm.suppressedChannels = Array.isArray(alarmState.suppressedChannels) ? alarmState.suppressedChannels : []
     alarm.routeFailures = Array.isArray(alarmState.routeFailures) ? alarmState.routeFailures : []
     const lastEventId = typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null
     return {
@@ -11262,7 +11595,7 @@ export async function createMcpAioApp(
     }
   }
 
-  // R540: editable retention prune schedule configuration + audit of each change.
+  // R540-R543: editable retention prune schedule configuration + audit of each change.
   async function handleRetentionScheduleUpdate(req: Request, res: Response): Promise<void> {
     try {
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
@@ -11270,118 +11603,22 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
         return
       }
-      const hasAny = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours', 'alarmAfterIntervals', 'alertAfterIntervals', 'missedIntervalsThreshold', 'alarmIntervals', 'staleAfterIntervals', 'alarmEscalationIntervals', 'escalationIntervals', 'escalationAfterIntervals', 'alarmChannelTemplates', 'windows', 'stateLimits'].some((key) => body[key] !== undefined)
-      if (!hasAny) {
+      const fields = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours', 'alarmAfterIntervals', 'alertAfterIntervals', 'missedIntervalsThreshold', 'alarmIntervals', 'staleAfterIntervals', 'alarmEscalationIntervals', 'escalationIntervals', 'escalationAfterIntervals', 'alarmLevel3Intervals', 'alarmThirdLevelIntervals', 'level3EscalationIntervals', 'alarmLevel3AfterIntervals', 'alarmChannelTemplates', 'alarmEscalationWindows', 'alarmQuietWindows', 'alarmTemplateRules', 'alarmTemplateConditions', 'windows', 'stateLimits', 'comment']
+      if (!fields.some((key) => body[key] !== undefined)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
         return
       }
       const before = getRetentionScheduleConfig()
-      const next: RetentionScheduleConfig = { ...before }
-      if (body.enabled !== undefined) {
-        if (typeof body.enabled !== 'boolean') {
-          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ENABLED', error: 'INVALID_RETENTION_SCHEDULE_ENABLED' })
-          return
-        }
-        next.enabled = body.enabled
+      const validated = validateRetentionSchedulePatch(before, body)
+      if (!validated.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error, ...(validated.conflicts ? { conflicts: validated.conflicts } : {}) })
+        return
       }
-      if (body.dryRun !== undefined) {
-        if (typeof body.dryRun !== 'boolean') {
-          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_DRY_RUN', error: 'INVALID_RETENTION_SCHEDULE_DRY_RUN' })
-          return
-        }
-        next.dryRun = body.dryRun
-      }
-      if (body.intervalMs !== undefined || body.intervalMinutes !== undefined) {
-        let intervalMs: number | null = null
-        if (body.intervalMs !== undefined) {
-          if (typeof body.intervalMs !== 'number' || !Number.isFinite(body.intervalMs) || !Number.isInteger(body.intervalMs)) {
-            sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_INTERVAL', error: 'INVALID_RETENTION_SCHEDULE_INTERVAL' })
-            return
-          }
-          intervalMs = body.intervalMs
-        } else if (typeof body.intervalMinutes === 'number' && Number.isFinite(body.intervalMinutes)) {
-          intervalMs = Math.round(body.intervalMinutes * 60_000)
-        }
-        if (intervalMs === null || intervalMs < RETENTION_SCHEDULE_MIN_INTERVAL_MS || intervalMs > RETENTION_SCHEDULE_MAX_INTERVAL_MS) {
-          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_INTERVAL', error: 'INVALID_RETENTION_SCHEDULE_INTERVAL' })
-          return
-        }
-        next.intervalMs = intervalMs
-      }
-      if (body.orphanMaxAgeMs !== undefined || body.orphanMaxAgeHours !== undefined) {
-        let orphanMs: number | null = null
-        if (body.orphanMaxAgeMs !== undefined) {
-          if (typeof body.orphanMaxAgeMs !== 'number' || !Number.isFinite(body.orphanMaxAgeMs) || !Number.isInteger(body.orphanMaxAgeMs)) {
-            sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE', error: 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE' })
-            return
-          }
-          orphanMs = body.orphanMaxAgeMs
-        } else if (typeof body.orphanMaxAgeHours === 'number' && Number.isFinite(body.orphanMaxAgeHours)) {
-          orphanMs = Math.round(body.orphanMaxAgeHours * 3_600_000)
-        }
-        if (orphanMs === null || orphanMs < RETENTION_SCHEDULE_MIN_ORPHAN_MS || orphanMs > RETENTION_SCHEDULE_MAX_ORPHAN_MS) {
-          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE', error: 'INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE' })
-          return
-        }
-        next.orphanMaxAgeMs = orphanMs
-      }
-      const rawAlarmIntervals = body.alarmAfterIntervals ?? body.alertAfterIntervals ?? body.missedIntervalsThreshold ?? body.alarmIntervals ?? body.staleAfterIntervals
-      if (rawAlarmIntervals !== undefined) {
-        if (typeof rawAlarmIntervals !== 'number' || !Number.isFinite(rawAlarmIntervals) || !Number.isInteger(rawAlarmIntervals) ||
-          rawAlarmIntervals < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawAlarmIntervals > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) {
-          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ALARM_INTERVALS', error: 'INVALID_RETENTION_SCHEDULE_ALARM_INTERVALS' })
-          return
-        }
-        next.alarmAfterIntervals = rawAlarmIntervals
-      }
-      const rawEscalation = body.alarmEscalationIntervals ?? body.escalationIntervals ?? body.escalationAfterIntervals
-      if (rawEscalation !== undefined) {
-        if (typeof rawEscalation !== 'number' || !Number.isFinite(rawEscalation) || !Number.isInteger(rawEscalation) ||
-          rawEscalation < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawEscalation > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) {
-          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ESCALATION_INTERVALS', error: 'INVALID_RETENTION_SCHEDULE_ESCALATION_INTERVALS' })
-          return
-        }
-        next.alarmEscalationIntervals = rawEscalation
-      }
-      if (body.alarmChannelTemplates !== undefined) {
-        const rawTemplates = body.alarmChannelTemplates
-        if (!rawTemplates || typeof rawTemplates !== 'object' || Array.isArray(rawTemplates)) {
-          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES', error: 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES' })
-          return
-        }
-        const record = rawTemplates as Record<string, unknown>
-        const keys = Object.keys(record).filter((key) => record[key] !== undefined)
-        if (keys.some((key) => key !== 'webhook' && key !== 'paging') || keys.some((key) => typeof record[key] !== 'string' || (record[key] as string).length > 4000)) {
-          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES', error: 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES' })
-          return
-        }
-        next.alarmChannelTemplates = {
-          webhook: typeof record.webhook === 'string' ? record.webhook : next.alarmChannelTemplates.webhook,
-          paging: typeof record.paging === 'string' ? record.paging : next.alarmChannelTemplates.paging,
-        }
-      }
-      if (body.windows !== undefined) {
-        const normalizedWindows = normalizeRetentionScheduleWindows(body.windows)
-        if (!normalizedWindows.ok) {
-          sendRedactedJson(res, 400, { ok: false, code: normalizedWindows.code, error: normalizedWindows.code, ...(normalizedWindows.conflicts ? { conflicts: normalizedWindows.conflicts } : {}) })
-          return
-        }
-        next.windows = normalizedWindows.windows
-      }
-      if (body.stateLimits !== undefined) {
-        const normalizedLimits = normalizeRetentionStateLimits(body.stateLimits)
-        if (!normalizedLimits.ok) {
-          sendRedactedJson(res, 400, { ok: false, code: normalizedLimits.code, error: normalizedLimits.code })
-          return
-        }
-        next.stateLimits = normalizedLimits.stateLimits
-      }
-      const changed: string[] = []
+      const next = validated.next
+      const changed = validated.changed
+      const comments = typeof body.comment === 'string' ? body.comment.trim() : ''
       const beforeSnapshot = retentionScheduleConfigSnapshot(before)
       const afterSnapshot = retentionScheduleConfigSnapshot(next)
-      for (const field of Object.keys(afterSnapshot)) {
-        if (retentionCanonicalJson(beforeSnapshot[field] ?? null) !== retentionCanonicalJson(afterSnapshot[field] ?? null)) changed.push(field)
-      }
       if (body.preview === true) {
         const diff = retentionScheduleDiff(before, next, changed)
         sendRedactedJson(res, 200, {
@@ -11417,13 +11654,14 @@ export async function createMcpAioApp(
               actorTokenId,
               trigger: 'operator',
               changed: changed.join(','),
+              comment: comments || undefined,
               before: JSON.stringify(beforeSnapshot),
               after: JSON.stringify(afterSnapshot),
               ...afterSnapshot,
             },
           })
           eventId = typeof event.id === 'string' ? event.id : null
-          await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at)
+          await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at, comments)
         } catch { /* schedule change succeeds even if audit storage fails */ }
       } else {
         retentionScheduleRuntime = next
@@ -11437,6 +11675,7 @@ export async function createMcpAioApp(
         changed,
         at,
         actor,
+        comment: comments || null,
         eventId,
         event: 'observability.retention.schedule.updated',
         config: retentionScheduleConfigView(getRetentionScheduleConfig()),
@@ -11471,15 +11710,66 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
+  // R543: approval history with operator comments.
+  app.get('/api/observability/retention/schedule/approvals', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const history = await readRetentionScheduleHistory(100)
+      const approvals = history.map((entry) => ({
+        eventId: entry.eventId, name: entry.name, at: entry.ts, ts: entry.ts,
+        actor: entry.actor, actorTokenId: entry.actorTokenId,
+        comment: entry.comment ?? null, changed: entry.changed, trigger: entry.trigger,
+        approved: entry.name === 'observability.retention.schedule.bulk_approved' || entry.name === 'observability.retention.schedule.updated' || entry.name === 'observability.retention.schedule.restored',
+        restorable: entry.restorable, before: entry.before, after: entry.after,
+      }))
+      sendRedactedJson(res, 200, { ok: true, approvals, history })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R543: differential merge of per-state limits (null deletes a field).
+  app.post('/api/observability/retention/schedule/state-limits/merge', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body || body.stateLimits === undefined) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const patch = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? body.changes as Record<string, unknown> : body
+      const mergeMode = patch.stateLimitsMerge ?? patch.mergeStateLimits ?? 'merge'
+      const merged = retentionMergeStateLimits(current.stateLimits, patch.stateLimits, mergeMode)
+      if (!merged.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: merged.code, error: merged.code })
+        return
+      }
+      const before = JSON.stringify(current.stateLimits)
+      const after = JSON.stringify(merged.stateLimits)
+      const perStateDelta: Record<string, unknown> = {}
+      for (const state of RETENTION_STATE_NAMES) {
+        const a = current.stateLimits[state] ?? {}; const b = merged.stateLimits[state] ?? {}
+        const changedFields: Record<string, unknown> = {}
+        for (const field of RETENTION_STATE_LIMIT_FIELDS) {
+          if (JSON.stringify((a as Record<string, unknown>)[field] ?? null) !== JSON.stringify((b as Record<string, unknown>)[field] ?? null)) changedFields[field] = { before: (a as Record<string, unknown>)[field] ?? null, after: (b as Record<string, unknown>)[field] ?? null }
+        }
+        if (Object.keys(changedFields).length > 0) perStateDelta[state] = changedFields
+      }
+      sendRedactedJson(res, 200, {
+        ok: true, merge: true, stateLimits: merged.stateLimits, delta: perStateDelta,
+        changed: before !== after, current: current.stateLimits, effectiveLimits: retentionPolicyPreview({ ...current, stateLimits: merged.stateLimits }),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
   // R542: alarm deliveries, retries and level-2 escalation.
   app.get('/api/observability/retention/schedule/alarm/deliveries', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
-      const history = (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2').slice(-100).reverse()
+      const history = (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2' || record.event === 'retention_schedule_alarm_level3').slice(-100).reverse()
       const queue = await slaDelivery.queueStatus(200)
-      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2'
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2' || job.event === 'retention_schedule_alarm_level3'
       const queued = queue.queued.filter(isAlarm)
       const deadLetters = queue.deadLetters.filter(isAlarm)
-      const actions = queue.history.filter((entry) => entry.event === 'retention_schedule_alarm' || entry.event === 'retention_schedule_alarm_level2')
+      const actions = queue.history.filter((entry) => entry.event === 'retention_schedule_alarm' || entry.event === 'retention_schedule_alarm_level2' || entry.event === 'retention_schedule_alarm_level3')
       const alarmState = await readRetentionAlarmState()
       sendRedactedJson(res, 200, {
         ok: true,
@@ -11499,6 +11789,11 @@ export async function createMcpAioApp(
           level2At: typeof alarmState.level2At === 'string' ? alarmState.level2At : null,
           level2EventId: typeof alarmState.level2EventId === 'string' ? alarmState.level2EventId : null,
           level2Deliveries: typeof alarmState.level2Deliveries === 'number' ? alarmState.level2Deliveries : 0,
+          level3Notified: alarmState.level3Notified === true,
+          level3At: typeof alarmState.level3At === 'string' ? alarmState.level3At : null,
+          level3EventId: typeof alarmState.level3EventId === 'string' ? alarmState.level3EventId : null,
+          level3Deliveries: typeof alarmState.level3Deliveries === 'number' ? alarmState.level3Deliveries : 0,
+          escalationLevel: alarmState.level3Notified === true ? 3 : alarmState.level2Notified === true ? 2 : alarmState.notifiedAt ? 1 : 0,
         },
       })
     } catch (error) {
@@ -11510,12 +11805,12 @@ export async function createMcpAioApp(
       await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
       const schedule = await retentionPruneScheduleStatus()
       const queue = await slaDelivery.queueStatus(100)
-      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2'
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2' || job.event === 'retention_schedule_alarm_level3'
       sendRedactedJson(res, 200, {
         ok: true,
         alarm: schedule.alarm,
         config: retentionScheduleConfigView(getRetentionScheduleConfig()),
-        deliveries: (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2').slice(-50).reverse(),
+        deliveries: (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2' || record.event === 'retention_schedule_alarm_level3').slice(-50).reverse(),
         queued: queue.queued.filter(isAlarm),
         deadLetters: queue.deadLetters.filter(isAlarm),
       })
@@ -11528,7 +11823,9 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
-      const result = await syncRetentionScheduleAlarm(Date.now(), { forceLevel2: true, actor, actorTokenId })
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const requestedLevel = body.level === 3 || body.level === '3' || body.forceLevel3 === true ? 3 : 2
+      const result = await syncRetentionScheduleAlarm(Date.now(), { forceLevel2: requestedLevel >= 2, ...(requestedLevel === 3 ? { forceLevel3: true } : {}), level: requestedLevel, actor, actorTokenId })
       if (result.active !== true) {
         sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE', error: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE' })
         return
@@ -11560,7 +11857,7 @@ export async function createMcpAioApp(
     try {
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
       const queue = await slaDelivery.queueStatus(200)
-      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2'
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2' || job.event === 'retention_schedule_alarm_level3'
       const ids = typeof body.id === 'string' && body.id.trim()
         ? [body.id.trim()]
         : [...queue.deadLetters.filter(isAlarm), ...queue.queued.filter(isAlarm)].slice(0, 10).map((job) => job.id)
@@ -11587,7 +11884,13 @@ export async function createMcpAioApp(
           defaultPaging: defaultSlaTemplate('paging', 'retention_schedule_alarm'),
           defaultWebhookLevel2: defaultSlaTemplate('webhook', 'retention_schedule_alarm_level2'),
           defaultPagingLevel2: defaultSlaTemplate('paging', 'retention_schedule_alarm_level2'),
+          defaultWebhookLevel3: defaultSlaTemplate('webhook', 'retention_schedule_alarm_level3'),
+          defaultPagingLevel3: defaultSlaTemplate('paging', 'retention_schedule_alarm_level3'),
+          rules: config.alarmTemplateRules,
         },
+        quietWindows: config.alarmQuietWindows,
+        escalationWindows: config.alarmEscalationWindows,
+        level3Intervals: config.alarmLevel3Intervals,
         placeholders: ['alarmCodes', 'codes', 'alarmReasons', 'reasons', 'level', 'severity', 'lastStatus', 'lastRunAt', 'thresholdIntervals', 'missedIntervals', 'escalationIntervals', 'auditLink', 'link', 'fingerprint'],
       })
     } catch (error) {
@@ -11640,6 +11943,10 @@ export async function createMcpAioApp(
       const patchRaw = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? body.changes as Record<string, unknown>
         : body.config && typeof body.config === 'object' && !Array.isArray(body.config) ? body.config as Record<string, unknown>
           : Object.fromEntries(Object.entries(body).filter(([key]) => !['confirm', 'approved', 'previewHash', 'reject'].includes(key)))
+      if (body.comment !== undefined && (typeof body.comment !== 'string' || body.comment.length > 500 || /[\u0000-\u001f\u007f]/.test(body.comment))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_COMMENT', error: 'INVALID_RETENTION_SCHEDULE_COMMENT' })
+        return
+      }
       const validated = validateRetentionSchedulePatch(current, patchRaw)
       if (!validated.ok) {
         sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error, ...(validated.conflicts ? { conflicts: validated.conflicts } : {}) })
@@ -11657,6 +11964,7 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
+      const approvalComment = typeof patchRaw.comment === 'string' ? patchRaw.comment.trim() : typeof body.comment === 'string' ? body.comment.trim() : ''
       const at = new Date().toISOString()
       const next: RetentionScheduleConfig = { ...validated.next, updatedAt: at, updatedBy: actor }
       const beforeSnapshot = retentionScheduleConfigSnapshot(current)
@@ -11676,20 +11984,21 @@ export async function createMcpAioApp(
           name: 'observability.retention.schedule.bulk_approved', ownerId: null, ts: at,
           data: {
             actor, actorTokenId, trigger: 'operator', approved: 'true', changed: validated.changed.join(','),
+            comment: approvalComment || undefined, previewHash: currentPreviewHash, changeCount: validated.changed.length,
             before: JSON.stringify(beforeSnapshot), after: JSON.stringify(afterSnapshot),
-            ...afterSnapshot, previewHash: currentPreviewHash, changeCount: validated.changed.length,
             diff: JSON.stringify(diff.map((entry) => ({ field: entry.field, before: entry.before, after: entry.after }))),
+            ...afterSnapshot,
           },
         })
         eventId = typeof event.id === 'string' ? event.id : null
-        await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at)
+        await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at, approvalComment)
       } catch { /* approval succeeds even if audit storage fails */ }
       await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
       const schedule = await retentionPruneScheduleStatus()
       const history = await readRetentionScheduleHistory()
       sendRedactedJson(res, 200, {
         ok: true, applied: true, approved: true, changed: validated.changed, changes: diff, diff,
-        previewHash: currentPreviewHash, at, actor, eventId, event: 'observability.retention.schedule.bulk_approved',
+        previewHash: currentPreviewHash, at, actor, comment: approvalComment || null, eventId, event: 'observability.retention.schedule.bulk_approved',
         config: retentionScheduleConfigView(getRetentionScheduleConfig()), schedule, history,
       })
     } catch (error) {
@@ -11808,9 +12117,9 @@ export async function createMcpAioApp(
           ownerId: null,
           ts: at,
           data: {
-            actor, actorTokenId, trigger: 'operator', changed: changed.join(',') || 'none',
+            actor, actorTokenId, trigger: 'operator', changed: changed.join(',') || 'none', restoredFromEventId: rawEventId,
             before: JSON.stringify(beforeData), after: JSON.stringify(afterData),
-            ...afterData, restoredFromEventId: rawEventId,
+            ...afterData,
           },
         })
         updateEventId = typeof updateEvent.id === 'string' ? updateEvent.id : null
@@ -11819,9 +12128,9 @@ export async function createMcpAioApp(
           ownerId: null,
           ts: new Date().toISOString(),
           data: {
-            actor, actorTokenId, trigger: 'operator', changed: changed.join(',') || 'none',
+            actor, actorTokenId, trigger: 'operator', changed: changed.join(',') || 'none', sourceEventId: rawEventId, updateEventId: updateEventId ?? 'none',
             before: JSON.stringify(beforeData), after: JSON.stringify(afterData),
-            ...afterData, sourceEventId: rawEventId, updateEventId: updateEventId ?? 'none',
+            ...afterData,
           },
         })
         restoredEventId = typeof restoredEvent.id === 'string' ? restoredEvent.id : null
@@ -12187,6 +12496,11 @@ export async function createMcpAioApp(
     compareFrom: string | null
     compareTo: string | null
     format: string | null
+    shared?: boolean
+    sharedWith?: string[] | null
+    sharedAt?: string | null
+    sharedBy?: string | null
+    ownerTokenId?: string | null
   }
   function retentionAuditXlsxEscape(value: string): string {
     return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\u0000-\u0008\u000b\u000c\u000e-\u001f/g, '')
@@ -12209,7 +12523,8 @@ export async function createMcpAioApp(
     }
     return out
   }
-  function retentionAuditXlsxSheetXml(rows: unknown[][]): string {
+  type RetentionAuditChart = { title: string; categories: string[]; series: Array<{ name: string; values: number[] }> }
+  function retentionAuditXlsxSheetXml(rows: unknown[][], withDrawing = false): string {
     const body = rows.map((row, rowIndex) => {
       const cells = row.map((cell, colIndex) => {
         const ref = `${retentionAuditXlsxColumn(colIndex)}${rowIndex + 1}`
@@ -12221,9 +12536,22 @@ export async function createMcpAioApp(
       }).join('')
       return `<row r="${rowIndex + 1}">${cells}</row>`
     }).join('')
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`
+    const drawing = withDrawing ? '<drawing r:id="rId1"/>' : ''
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${body}</sheetData>${drawing}</worksheet>`
   }
-  function buildRetentionAuditXlsx(sheets: Array<{ name: string; rows: unknown[][] }>): Buffer {
+  function retentionAuditXlsxChartXml(sheetName: string, chart: RetentionAuditChart): string {
+    const count = chart.categories.length
+    if (count === 0) return ''
+    const quoted = `'${sheetName.replace(/'/g, "''")}'`
+    const series = chart.series.map((serie, index) => {
+      const col = retentionAuditXlsxColumn(index + 1)
+      const range = `${quoted}!$${col}$2:$${col}$${count + 1}`
+      const catRange = `${quoted}!$A$2:$A$${count + 1}`
+      return `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx><c:v>${retentionAuditXlsxEscape(serie.name)}</c:v></c:tx><c:cat><c:strRef><c:f>${retentionAuditXlsxEscape(catRange)}</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>${retentionAuditXlsxEscape(range)}</c:f></c:numRef></c:val><c:smooth val="0"/></c:ser>`
+    }).join('')
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${retentionAuditXlsxEscape(chart.title)}</a:t></a:r></a:p></c:rich></c:tx></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${series}<c:marker val="1"/><c:axId val="1"/><c:axId val="2"/></c:lineChart><c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/></c:legend><c:plotVisOnly val="1"/></c:chart></c:chartSpace>`
+  }
+  function buildRetentionAuditXlsx(sheets: Array<{ name: string; rows: unknown[][]; chart?: RetentionAuditChart }>): Buffer {
     const usedNames = new Set<string>()
     const safeSheets = sheets.slice(0, 12).map((sheet, index) => {
       let base = (sheet.name || `Sheet${index + 1}`).replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || `Sheet${index + 1}`
@@ -12231,10 +12559,12 @@ export async function createMcpAioApp(
       let suffix = 2
       while (usedNames.has(name)) { base = base.slice(0, 29); name = `${base}-${suffix}`; suffix += 1 }
       usedNames.add(name)
-      return { name, xml: retentionAuditXlsxSheetXml(sheet.rows) }
+      const hasChart = Boolean(sheet.chart && sheet.chart.categories.length > 0 && sheet.chart.series.length > 0)
+      return { name, xml: retentionAuditXlsxSheetXml(sheet.rows, hasChart), chart: hasChart ? sheet.chart! : null }
     })
+    const chartSheetIndex = safeSheets.findIndex((sheet) => sheet.chart !== null)
     const files: Array<{ path: string; content: Buffer }> = []
-    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${safeSheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${safeSheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${chartSheetIndex >= 0 ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>' : ''}</Types>`
     const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`
     const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${safeSheets.map((sheet, index) => `<sheet name="${retentionAuditXlsxEscape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join('')}</sheets></workbook>`
     const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${safeSheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join('')}<Relationship Id="rId${safeSheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`
@@ -12245,6 +12575,16 @@ export async function createMcpAioApp(
     files.push({ path: 'xl/_rels/workbook.xml.rels', content: Buffer.from(workbookRels) })
     files.push({ path: 'xl/styles.xml', content: Buffer.from(styles) })
     safeSheets.forEach((sheet, index) => files.push({ path: `xl/worksheets/sheet${index + 1}.xml`, content: Buffer.from(sheet.xml) }))
+    if (chartSheetIndex >= 0) {
+      const chartSheet = safeSheets[chartSheetIndex]!
+      const sheetRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`
+      const drawing = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>8</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>18</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Trend chart"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`
+      const drawingRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>`
+      files.push({ path: `xl/worksheets/_rels/sheet${chartSheetIndex + 1}.xml.rels`, content: Buffer.from(sheetRels) })
+      files.push({ path: 'xl/drawings/drawing1.xml', content: Buffer.from(drawing) })
+      files.push({ path: 'xl/drawings/_rels/drawing1.xml.rels', content: Buffer.from(drawingRels) })
+      files.push({ path: 'xl/charts/chart1.xml', content: Buffer.from(retentionAuditXlsxChartXml(chartSheet.name, chartSheet.chart!)) })
+    }
     const localParts: Buffer[] = []
     const centralParts: Buffer[] = []
     let offset = 0
@@ -12375,6 +12715,55 @@ export async function createMcpAioApp(
     })).sort((a, b) => Number(b.runs) - Number(a.runs) || String(a.actor).localeCompare(String(b.actor)))
   }
 
+  function retentionAuditTrendSheet(events: Array<Record<string, unknown>>): { name: string; rows: unknown[][]; chart: RetentionAuditChart } {
+    const buckets = new Map<string, { period: string; runs: number; changed: number; errors: number; changedStates: number; droppedEntries: number }>()
+    for (const event of events) {
+      const ts = String(event.ts ?? '')
+      const period = ts ? ts.slice(0, 10) : 'unknown'
+      let row = buckets.get(period)
+      if (!row) { row = { period, runs: 0, changed: 0, errors: 0, changedStates: 0, droppedEntries: 0 }; buckets.set(period, row) }
+      const counts = (event.counts ?? {}) as Record<string, number>
+      const changedStates = Array.isArray(event.changedStates) ? (event.changedStates as string[]) : []
+      const errorStates = Array.isArray(event.errorStates) ? (event.errorStates as string[]) : []
+      row.runs += 1
+      if (changedStates.length > 0 || Object.values(counts).some((value) => value > 0)) row.changed += 1
+      if (errorStates.length > 0) row.errors += 1
+      row.changedStates += changedStates.length
+      row.droppedEntries += Number(counts.droppedEntries ?? 0)
+    }
+    const list = [...buckets.values()].sort((a, b) => a.period.localeCompare(b.period))
+    const rows: unknown[][] = [['period', 'runs', 'changed', 'errors', 'changedStates', 'droppedEntries'], ...list.map((row) => [row.period, row.runs, row.changed, row.errors, row.changedStates, row.droppedEntries])]
+    return {
+      name: 'Trends', rows,
+      chart: { title: 'Retention audit trend', categories: list.map((row) => row.period), series: [
+        { name: 'Runs', values: list.map((row) => row.runs) },
+        { name: 'Changed', values: list.map((row) => row.changed) },
+        { name: 'Errors', values: list.map((row) => row.errors) },
+      ] },
+    }
+  }
+  function retentionAuditPeriodsTrendSheet(rows: Array<Record<string, unknown>>, periodLabels: string[]): { name: string; rows: unknown[][]; chart: RetentionAuditChart } {
+    const totals = periodLabels.map((label, index) => {
+      let runs = 0; let changed = 0; let errors = 0
+      for (const row of rows) {
+        const periods = Array.isArray(row.periods) ? row.periods as Array<Record<string, unknown>> : []
+        const p = periods[index]
+        if (!p) continue
+        runs += Number(p.runs ?? 0); changed += Number(p.changed ?? 0); errors += Number(p.errors ?? 0)
+      }
+      return { label, runs, changed, errors }
+    })
+    const sheetRows: unknown[][] = [['period', 'runs', 'changed', 'errors'], ...totals.map((row) => [row.label, row.runs, row.changed, row.errors])]
+    return {
+      name: 'Trends', rows: sheetRows,
+      chart: { title: 'Retention audit multi-period trend', categories: totals.map((row) => row.label), series: [
+        { name: 'Runs', values: totals.map((row) => row.runs) },
+        { name: 'Changed', values: totals.map((row) => row.changed) },
+        { name: 'Errors', values: totals.map((row) => row.errors) },
+      ] },
+    }
+  }
+
   app.get('/api/observability/retention/audit', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const fromParsed = parseRetentionTimeValue(req.query.from)
@@ -12404,12 +12793,48 @@ export async function createMcpAioApp(
       }
       const rawCompareFrom = firstQueryString('compareFrom', 'from2', 'period2From', 'secondFrom')
       const rawCompareTo = firstQueryString('compareTo', 'to2', 'period2To', 'secondTo')
+      const rawPeriodsQuery = Array.isArray(req.query.periods) ? req.query.periods.map((entry) => String(entry)).join(';') : typeof req.query.periods === 'string' ? req.query.periods.trim() : ''
+      type ParsedAuditPeriod = { label: string; fromMs: number; toMs: number; fromIso: string; toIso: string }
+      let parsedPeriods: ParsedAuditPeriod[] | null = null
+      let periodsInvalid = false
+      if (rawPeriodsQuery) {
+        try {
+          const entries: Array<Record<string, unknown>> = []
+          if (rawPeriodsQuery.startsWith('[')) {
+            const json = JSON.parse(rawPeriodsQuery) as unknown
+            if (!Array.isArray(json)) throw new Error('INVALID_RETENTION_AUDIT_PERIODS')
+            for (const entry of json) entries.push(entry && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : { from: entry })
+          } else {
+            for (const part of rawPeriodsQuery.split(/[;,]/).map((item) => item.trim()).filter(Boolean)) {
+              const [rangePart, labelPart] = part.split('|')
+              const range = rangePart!.includes('..') ? rangePart!.split('..') : rangePart!.includes('~') ? rangePart!.split('~') : rangePart!.split(':')
+              entries.push({ from: range[0], to: range[1], ...(labelPart ? { label: labelPart.trim() } : {}) })
+            }
+          }
+          if (entries.length === 0 || entries.length > 24) throw new Error('count')
+          const parsed: ParsedAuditPeriod[] = []
+          for (let index = 0; index < entries.length; index += 1) {
+            const entry = entries[index]!
+            const from = parseRetentionTimeValue(typeof entry.from === 'string' || typeof entry.from === 'number' ? String(entry.from) : undefined)
+            const to = parseRetentionTimeValue(typeof entry.to === 'string' || typeof entry.to === 'number' ? String(entry.to) : undefined)
+            if (!from.ok || !to.ok || from.ms === null || to.ms === null || from.ms > to.ms) throw new Error('range')
+            const rawLabel = typeof entry.label === 'string' ? entry.label.trim() : ''
+            const label = rawLabel.slice(0, 80) || `Period ${index + 1}`
+            parsed.push({ label, fromMs: from.ms, toMs: to.ms, fromIso: new Date(from.ms).toISOString(), toIso: new Date(to.ms).toISOString() })
+          }
+          parsedPeriods = parsed
+        } catch { periodsInvalid = true }
+      }
       const compareFlagInvalid = rawCompare !== '' && !['1', 'true', 'yes', 'on', 'periods', 'actor', 'actor-periods', 'compare', 'trigger', 'token'].includes(rawCompare)
-      const compareRequested = compareFlagInvalid || rawCompare !== '' || rawCompareFrom !== '' || rawCompareTo !== ''
+      const compareRequested = periodsInvalid || compareFlagInvalid || rawCompare !== '' || rawCompareFrom !== '' || rawCompareTo !== '' || parsedPeriods !== null
       const compareFromParsed = parseRetentionTimeValue(rawCompareFrom || undefined)
       const compareToParsed = parseRetentionTimeValue(rawCompareTo || undefined)
       if (compareFlagInvalid) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE', error: 'INVALID_RETENTION_AUDIT_COMPARE' })
+        return
+      }
+      if (periodsInvalid) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PERIODS', error: 'INVALID_RETENTION_AUDIT_PERIODS' })
         return
       }
       if (!compareFromParsed.ok || !compareToParsed.ok) {
@@ -12455,8 +12880,7 @@ export async function createMcpAioApp(
       }
       if (compareRequested) {
         const rangeInvalid = !fromParsed.ok || !toParsed.ok || fromParsed.ms === null || toParsed.ms === null ||
-          compareFromParsed.ms === null || compareToParsed.ms === null ||
-          fromParsed.ms > toParsed.ms || compareFromParsed.ms > compareToParsed.ms
+          fromParsed.ms > toParsed.ms || (!parsedPeriods && (compareFromParsed.ms === null || compareToParsed.ms === null || compareFromParsed.ms > compareToParsed.ms))
         if (rangeInvalid) {
           sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE', error: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE' })
           return
@@ -12565,10 +12989,16 @@ export async function createMcpAioApp(
         }
         cursorAnchor = parsedCursor.cursor.anchor
       }
-      const compareFromMs = compareRequested ? Number(compareFromParsed.ms) : null
-      const compareToMs = compareRequested ? Number(compareToParsed.ms) : null
+      const fallbackPeriodBFrom = parsedPeriods && parsedPeriods.length > 1 ? parsedPeriods[1]!.fromMs : parsedPeriods && parsedPeriods.length === 1 ? parsedPeriods[0]!.fromMs : Number(compareFromParsed.ms)
+      const fallbackPeriodBTo = parsedPeriods && parsedPeriods.length > 1 ? parsedPeriods[1]!.toMs : parsedPeriods && parsedPeriods.length === 1 ? parsedPeriods[0]!.toMs : Number(compareToParsed.ms)
+      const compareFromMs = compareRequested ? fallbackPeriodBFrom : null
+      const compareToMs = compareRequested ? fallbackPeriodBTo : null
+      const multiPeriods: ParsedAuditPeriod[] = parsedPeriods ?? (compareRequested ? [
+        { label: 'Period A', fromMs: Number(fromParsed.ms), toMs: Number(toParsed.ms), fromIso: new Date(Number(fromParsed.ms)).toISOString(), toIso: new Date(Number(toParsed.ms)).toISOString() },
+        { label: 'Period B', fromMs: Number(compareFromMs), toMs: Number(compareToMs), fromIso: new Date(Number(compareFromMs)).toISOString(), toIso: new Date(Number(compareToMs)).toISOString() },
+      ] : [])
       const sinceStartMs = compareRequested
-        ? Math.min(Number(fromParsed.ms), Number(compareFromMs))
+        ? Math.min(...multiPeriods.map((period) => period.fromMs), parsedPeriods ? Number.POSITIVE_INFINITY : Number(fromParsed.ms))
         : fromParsed.ms
       const sinceIso = sinceStartMs === null || sinceStartMs === undefined ? '1970-01-01T00:00:00.000Z' : new Date(Number(sinceStartMs)).toISOString()
       const collected: Array<Record<string, unknown>> = []
@@ -12595,11 +13025,13 @@ export async function createMcpAioApp(
           if (triggerFilter && eventTrigger !== triggerFilter) continue
           let inPeriodA = false
           let inPeriodB = false
+          const periodIndexes: number[] = []
           if (compareRequested) {
             if (!Number.isFinite(tsMs)) continue
+            multiPeriods.forEach((period, index) => { if (tsMs >= period.fromMs && tsMs <= period.toMs) periodIndexes.push(index) })
             inPeriodA = tsMs >= Number(fromParsed.ms) && tsMs <= Number(toParsed.ms)
             inPeriodB = tsMs >= Number(compareFromMs) && tsMs <= Number(compareToMs)
-            if (!inPeriodA && !inPeriodB) continue
+            if (periodIndexes.length === 0) continue
           } else if (toParsed.ms !== null && (!Number.isFinite(tsMs) || tsMs > toParsed.ms)) continue
           const counts: Record<string, number> = {
             droppedEntries: Number(data.droppedEntries ?? 0),
@@ -12639,7 +13071,7 @@ export async function createMcpAioApp(
               errorCodes: typeof data.archiveErrorCodes === 'string' && data.archiveErrorCodes !== 'none' ? data.archiveErrorCodes.split(',') : [],
             },
             description: event.description,
-            ...(compareRequested ? { inPeriodA, inPeriodB } : {}),
+            ...(compareRequested ? { inPeriodA, inPeriodB, inPeriods: periodIndexes.map((index) => multiPeriods[index]!.label), periodIndexes } : {}),
           })
         }
         if (!eventPage.hasMore || !eventPage.cursor || eventPage.cursor === scanCursor) break
@@ -12669,6 +13101,7 @@ export async function createMcpAioApp(
           compareGroup,
           compareFrom: new Date(Number(compareFromMs)).toISOString(),
           compareTo: new Date(Number(compareToMs)).toISOString(),
+          ...(parsedPeriods ? { periods: parsedPeriods } : {}),
         } : {}),
       }
       const generatedAt = new Date().toISOString()
@@ -12727,8 +13160,17 @@ export async function createMcpAioApp(
         }
         const periodA = new Map<string, PeriodRow>()
         const periodB = new Map<string, PeriodRow>()
+        const periodMaps: Array<Map<string, PeriodRow>> = multiPeriods.map(() => new Map())
         for (const event of collected) {
           const groupName = groupOf(event)
+          const indexes = Array.isArray(event.periodIndexes) ? event.periodIndexes as number[] : []
+          for (const index of indexes) {
+            let map = periodMaps[index]
+            if (!map) { map = new Map(); periodMaps[index] = map }
+            let row = map.get(groupName)
+            if (!row) { row = emptyRow(groupName); map.set(groupName, row) }
+            addEvent(row, event)
+          }
           if (event.inPeriodA === true) {
             let row = periodA.get(groupName)
             if (!row) { row = emptyRow(groupName); periodA.set(groupName, row) }
@@ -12740,7 +13182,7 @@ export async function createMcpAioApp(
             addEvent(row, event)
           }
         }
-        const groupNames = [...new Set([...periodA.keys(), ...periodB.keys()])].sort((a, b) => {
+        const groupNames = [...new Set([...periodA.keys(), ...periodB.keys(), ...periodMaps.flatMap((map) => [...map.keys()])])].sort((a, b) => {
           const ra = periodA.get(a)?.runs ?? 0
           const rb = periodA.get(b)?.runs ?? 0
           return rb - ra || a.localeCompare(b)
@@ -12763,13 +13205,22 @@ export async function createMcpAioApp(
           const tokens = [...new Set([...a.actorTokenIds, ...b.actorTokenIds])].sort().join(';')
           const metricOf = (row: PeriodRow, key: string): number => (key in row ? Number((row as unknown as Record<string, unknown>)[key] ?? 0) : Number(row.counts[key] ?? 0))
           const changes = metricKeys.filter((key) => metricOf(b, key) !== metricOf(a, key)).map((key) => ({ field: key, before: metricOf(a, key), after: metricOf(b, key), delta: metricOf(b, key) - metricOf(a, key) }))
+          const periods = multiPeriods.map((period, index) => {
+            const row = periodMaps[index]?.get(groupName) ?? emptyRow(groupName)
+            return { label: period.label, from: period.fromIso, to: period.toIso, ...periodObject(row) }
+          })
+          const firstPeriod = periods[0] ?? periodObject(a)
+          const lastPeriod = periods[periods.length - 1] ?? periodObject(b)
+          const multiDelta: Record<string, number> = {}
+          for (const key of metricKeys) multiDelta[key] = Math.round((Number((lastPeriod as Record<string, unknown>)[key] ?? 0) - Number((firstPeriod as Record<string, unknown>)[key] ?? 0)) * 100) / 100
           compareJsonRows.push({
             group: groupName,
             [groupedLabel]: groupName,
             actorTokenIds: tokens ? tokens.split(';') : [],
             periodA: periodObject(a),
             periodB: periodObject(b),
-            delta: Object.fromEntries(metricKeys.map((key) => [key, metricOf(b, key) - metricOf(a, key)])),
+            periods,
+            delta: multiDelta,
             changes,
           })
         }
@@ -12784,6 +13235,8 @@ export async function createMcpAioApp(
             event: 'observability.retention.pruned',
             filters: filtersPayload,
             periods: { from: fromIso, to: toIso, compareFrom: compareFromIso, compareTo: compareToIso },
+            periodList: multiPeriods.map((period) => ({ label: period.label, from: period.fromIso, to: period.toIso })),
+            multiPeriod: parsedPeriods !== null,
             total: collected.length,
             rows: compareJsonRows,
             changesByActor: changesByActorAudit,
@@ -12822,8 +13275,17 @@ export async function createMcpAioApp(
             const counts = (event.counts ?? {}) as Record<string, number>
             eventsSheet.push([event.id, event.ts, event.actor, event.actorTokenId ?? '', event.trigger, event.dryRun === true, event.inPeriodA === true, event.inPeriodB === true, Array.isArray(event.changedStates) ? (event.changedStates as string[]).join(';') : '', ...countKeys.map((key) => counts[key] ?? 0), Array.isArray(event.errorStates) ? (event.errorStates as string[]).join(';') : ''])
           }
+          const periodsSheet: unknown[][] = [['period', 'from', 'to', 'group', 'runs', 'changed', 'errors', 'dryRuns', 'applyRuns', 'changedStates', 'errorStates', 'droppedEntries']]
+          for (const row of compareJsonRows) {
+            for (const period of row.periods as Array<Record<string, unknown>>) {
+              periodsSheet.push([period.label, period.from, period.to, row.group, period.runs, period.changed, period.errors, period.dryRuns, period.applyRuns, period.changedStates, period.errorStates, period.droppedEntries])
+            }
+          }
+          const compareTrendSheet = retentionAuditPeriodsTrendSheet(compareJsonRows, multiPeriods.map((period) => period.label))
           const workbook = buildRetentionAuditXlsx([
-            { name: 'Comparison', rows: [[`Retention audit compare (${compareGroup})`, `Period A ${fromIso}..${toIso}`, `Period B ${compareFromIso}..${compareToIso}`], [], ...comparisonSheet] },
+            { name: 'Comparison', rows: [[`Retention audit compare (${compareGroup})`, `Period A ${fromIso}..${toIso}`, ...(parsedPeriods ? [`${multiPeriods.length} periods`] : [`Period B ${compareFromIso}..${compareToIso}`])], [], ...comparisonSheet] },
+            { name: 'Periods', rows: periodsSheet },
+            compareTrendSheet,
             { name: 'Changes by Group', rows: groupChangesSheet },
             { name: 'Changes by Actor', rows: actorSheet },
             { name: 'Events', rows: eventsSheet },
@@ -12835,24 +13297,27 @@ export async function createMcpAioApp(
             .send(workbook)
           return
         }
+        const csvHeader = parsedPeriods ? `${header},periods_json` : header
         const rows = compareJsonRows.map((row) => {
           const a = row.periodA as Record<string, unknown>
           const b = row.periodB as Record<string, unknown>
           const d = row.delta as Record<string, number>
           const tokens = (row.actorTokenIds as string[]).join(';')
-          return [
+          const base = [
             row.group, tokens, fromIso, toIso, compareFromIso, compareToIso,
             a.runs, a.changed, a.errors, a.dryRuns, a.applyRuns, a.droppedEntries,
             b.runs, b.changed, b.errors, b.dryRuns, b.applyRuns, b.droppedEntries,
             d.runs, d.changed, d.errors, d.dryRuns, d.applyRuns, d.droppedEntries,
             a.lastRunAt ?? '', a.lastEventId ?? '', b.lastRunAt ?? '', b.lastEventId ?? '',
-          ].map(csvCell).join(',')
+          ]
+          if (parsedPeriods) base.push(JSON.stringify(row.periods))
+          return base.map(csvCell).join(',')
         })
         res.status(200)
           .setHeader('Content-Type', 'text/csv; charset=utf-8')
           .setHeader('Content-Disposition', `attachment; filename="retention-audit-compare-${stamp}.csv"`)
           .setHeader('Cache-Control', 'no-store')
-          .send(`${[header, ...rows].join('\r\n')}\r\n`)
+          .send(`${[csvHeader, ...rows].join('\r\n')}\r\n`)
         return
       }
       if (summaryMode) {
@@ -12925,6 +13390,7 @@ export async function createMcpAioApp(
           for (const row of changesByActorAudit) actorSheet.push([row.actor, (row.actorTokenIds as string[]).join(';'), row.runs, row.changed, row.errors, row.droppedEntries])
           const workbook = buildRetentionAuditXlsx([
             { name: `Summary by ${label}`, rows: sheetRows },
+            retentionAuditTrendSheet([...collected].sort((a, b) => String(a.ts ?? '').localeCompare(String(b.ts ?? '')))),
             { name: 'Changes by Actor', rows: actorSheet },
           ])
           res.status(200)
@@ -12999,6 +13465,7 @@ export async function createMcpAioApp(
           for (const row of changesByActorAudit) actorSheet.push([row.actor, (row.actorTokenIds as string[]).join(';'), row.runs, row.changed, row.errors, row.droppedEntries])
           const workbook = buildRetentionAuditXlsx([
             { name: 'Audit Events', rows: eventsSheet },
+            retentionAuditTrendSheet([...collected].sort((a, b) => String(a.ts ?? '').localeCompare(String(b.ts ?? '')))),
             { name: 'Changes by Actor', rows: actorSheet },
             { name: 'Changes', rows: [['field', 'value'], ...changesByActorAudit.map((row) => [row.actor, JSON.stringify(row)])] },
           ])
@@ -13093,10 +13560,25 @@ export async function createMcpAioApp(
   })
 
   // R542: saved retention audit filter views.
-  app.get('/api/observability/retention/audit/views', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+  function retentionAuditViewAccess(view: RetentionAuditView, tokenId: string | null): { readOnly: boolean; canEdit: boolean; canShare: boolean; owner: boolean; shared: boolean; visible: boolean } {
+    const owner = view.ownerTokenId ? tokenId !== null && view.ownerTokenId === tokenId : true
+    const shared = view.shared === true
+    const allowed = sharedWithIncludes(view.sharedWith, tokenId)
+    const visible = owner || (shared && allowed)
+    const readOnly = !owner && shared
+    return { readOnly, canEdit: owner, canShare: owner, owner, shared, visible }
+  }
+  function sharedWithIncludes(sharedWith: string[] | null | undefined, tokenId: string | null): boolean {
+    if (!sharedWith || sharedWith.length === 0) return true
+    return tokenId !== null && sharedWith.includes(tokenId)
+  }
+  app.get('/api/observability/retention/audit/views', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const tokenId = caller?.tokenId ?? `actor:${caller?.label ?? 'operator'}`
       const data = await readRetentionAuditViews()
-      sendRedactedJson(res, 200, { ok: true, version: 1, count: data.views.length, maxViews: RETENTION_AUDIT_VIEWS_MAX, views: data.views })
+      const views = data.views.filter((view) => retentionAuditViewAccess(view, tokenId).visible).map((view) => { const access = retentionAuditViewAccess(view, tokenId); return { ...view, shared: view.shared === true, ownerTokenId: view.ownerTokenId ?? null, readOnly: access.readOnly, canEdit: access.canEdit, canShare: access.canShare } })
+      sendRedactedJson(res, 200, { ok: true, version: 1, count: views.length, maxViews: RETENTION_AUDIT_VIEWS_MAX, views, sharedOnly: false })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -13129,25 +13611,45 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
         return
       }
+      const rawSharedWith = Array.isArray(body.sharedWith) ? body.sharedWith.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0 && entry.length <= 200).map((entry) => entry.trim()) : body.sharedWith === null ? null : undefined
+      if (body.sharedWith !== undefined && rawSharedWith === undefined) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_SHARE', error: 'INVALID_RETENTION_AUDIT_VIEW_SHARE' })
+        return
+      }
       const existingIndex = requestedId ? data.views.findIndex((view) => view.id === requestedId) : data.views.findIndex((view) => view.name.toLowerCase() === rawName.toLowerCase())
       let saved: RetentionAuditView
+      let sharedChanged = false
       if (existingIndex >= 0) {
         const previous = data.views[existingIndex]!
-        saved = { ...payload.view, id: previous.id, name: rawName, createdAt: previous.createdAt, createdBy: previous.createdBy, updatedAt: at, updatedBy: actor, actorTokenId } as RetentionAuditView
+        if (previous.shared === true && previous.ownerTokenId && actorTokenId && previous.ownerTokenId !== actorTokenId) {
+          sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_AUDIT_VIEW_READ_ONLY', error: 'RETENTION_AUDIT_VIEW_READ_ONLY' })
+          return
+        }
+        const shared = body.shared === undefined ? previous.shared === true : body.shared === true
+        sharedChanged = shared !== (previous.shared === true) || JSON.stringify(rawSharedWith ?? previous.sharedWith ?? null) !== JSON.stringify(previous.sharedWith ?? null)
+        saved = { ...payload.view, id: previous.id, name: rawName, createdAt: previous.createdAt, createdBy: previous.createdBy, updatedAt: at, updatedBy: actor, actorTokenId, ownerTokenId: previous.ownerTokenId ?? previous.actorTokenId ?? actorTokenId ?? `actor:${actor}`, shared, sharedWith: rawSharedWith === undefined ? previous.sharedWith ?? null : rawSharedWith, sharedAt: shared ? (sharedChanged ? at : previous.sharedAt ?? at) : null, sharedBy: shared ? (sharedChanged ? actor : previous.sharedBy ?? actor) : null } as RetentionAuditView
         data.views[existingIndex] = saved
       } else {
         if (data.views.length >= RETENTION_AUDIT_VIEWS_MAX) {
           sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_AUDIT_VIEW_LIMIT', error: 'RETENTION_AUDIT_VIEW_LIMIT', maxViews: RETENTION_AUDIT_VIEWS_MAX })
           return
         }
-        saved = { ...payload.view, id: `view-${randomUUID().replace(/-/g, '').slice(0, 12)}`, name: rawName, createdAt: at, createdBy: actor, actorTokenId } as RetentionAuditView
+        const shared = body.shared === true
+        sharedChanged = shared
+        saved = { ...payload.view, id: `view-${randomUUID().replace(/-/g, '').slice(0, 12)}`, name: rawName, createdAt: at, createdBy: actor, actorTokenId, ownerTokenId: actorTokenId ?? `actor:${actor}`, shared, sharedWith: rawSharedWith ?? null, sharedAt: shared ? at : null, sharedBy: shared ? actor : null } as RetentionAuditView
         data.views.push(saved)
       }
       await writeRetentionAuditViews(data)
       await stores.events.record({
         name: 'observability.retention.audit.view.saved', ownerId: null, ts: at,
-        data: { actor, actorTokenId: actorTokenId ?? 'none', viewId: saved.id, name: saved.name, filters: JSON.stringify(payload.view) },
+        data: { actor, actorTokenId: actorTokenId ?? 'none', viewId: saved.id, name: saved.name, shared: saved.shared === true ? 'true' : 'false', filters: JSON.stringify(payload.view) },
       }).catch(() => null)
+      if (sharedChanged) {
+        await stores.events.record({
+          name: 'observability.retention.audit.view.shared', ownerId: null, ts: at,
+          data: { actor, actorTokenId: actorTokenId ?? 'none', viewId: saved.id, name: saved.name, ownerTokenId: saved.ownerTokenId ?? 'none', shared: saved.shared === true ? 'true' : 'false', sharedWith: (saved.sharedWith ?? []).join(',') || 'all', readonly: 'true' },
+        }).catch(() => null)
+      }
       sendRedactedJson(res, existingIndex >= 0 ? 200 : 201, { ok: true, created: existingIndex < 0, updated: existingIndex >= 0, view: saved, views: data.views })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -13172,6 +13674,11 @@ export async function createMcpAioApp(
         return
       }
       const previous = data.views[index]!
+      const putCaller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      if (previous.shared === true && previous.ownerTokenId && putCaller?.tokenId && previous.ownerTokenId !== putCaller.tokenId) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_AUDIT_VIEW_READ_ONLY', error: 'RETENTION_AUDIT_VIEW_READ_ONLY', message: 'Shared views are read-only for other operators.' })
+        return
+      }
       const rawName = body.name === undefined ? previous.name : typeof body.name === 'string' ? body.name.trim() : ''
       if (!rawName || rawName.length > 80 || /[\u0000-\u001f\u007f]/.test(rawName)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_NAME', error: 'INVALID_RETENTION_AUDIT_VIEW_NAME' })
@@ -13190,10 +13697,57 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const at = new Date().toISOString()
-      const saved = { ...payload.view, id, name: rawName, createdAt: previous.createdAt, createdBy: previous.createdBy, updatedAt: at, updatedBy: actor, actorTokenId: caller?.tokenId ?? previous.actorTokenId } as RetentionAuditView
+      const saved = { ...payload.view, id, name: rawName, createdAt: previous.createdAt, createdBy: previous.createdBy, updatedAt: at, updatedBy: actor, actorTokenId: caller?.tokenId ?? previous.actorTokenId, ownerTokenId: previous.ownerTokenId ?? previous.actorTokenId ?? null, shared: previous.shared === true, sharedWith: previous.sharedWith ?? null, sharedAt: previous.sharedAt ?? null, sharedBy: previous.sharedBy ?? null } as RetentionAuditView
       data.views[index] = saved
       await writeRetentionAuditViews(data)
       sendRedactedJson(res, 200, { ok: true, updated: true, view: saved, views: data.views })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R543: share a saved view with other operators as read-only, with audit.
+  app.post('/api/observability/retention/audit/views/:id/share', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (!id || !/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      const data = await readRetentionAuditViews()
+      const index = data.views.findIndex((view) => view.id === id)
+      if (index < 0) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const previous = data.views[index]!
+      const ownerTokenId = previous.ownerTokenId ?? previous.actorTokenId ?? actorTokenId ?? `actor:${actor}`
+      if (ownerTokenId && actorTokenId && ownerTokenId !== actorTokenId) {
+        sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_OWNER', error: 'RETENTION_AUDIT_VIEW_NOT_OWNER' })
+        return
+      }
+      const shared = body.shared === undefined ? true : body.shared === true
+      let sharedWith: string[] | null = previous.sharedWith ?? null
+      if (body.sharedWith !== undefined) {
+        if (body.sharedWith === null) sharedWith = null
+        else if (Array.isArray(body.sharedWith) && body.sharedWith.every((entry) => typeof entry === 'string' && entry.trim().length > 0 && entry.length <= 200)) sharedWith = body.sharedWith.map((entry) => (entry as string).trim())
+        else {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_SHARE', error: 'INVALID_RETENTION_AUDIT_VIEW_SHARE' })
+          return
+        }
+      }
+      const at = new Date().toISOString()
+      const saved: RetentionAuditView = { ...previous, shared, sharedWith, sharedAt: shared ? at : null, sharedBy: shared ? actor : null, ownerTokenId }
+      data.views[index] = saved
+      await writeRetentionAuditViews(data)
+      const event = await stores.events.record({
+        name: 'observability.retention.audit.view.shared', ownerId: null, ts: at,
+        data: { actor, actorTokenId: actorTokenId ?? 'none', viewId: id, name: saved.name, ownerTokenId: ownerTokenId ?? 'none', shared: shared ? 'true' : 'false', sharedWith: sharedWith && sharedWith.length > 0 ? sharedWith.join(',') : 'all', readonly: 'true' },
+      }).catch(() => null)
+      sendRedactedJson(res, 200, { ok: true, shared: true, readonly: true, view: { ...saved, readOnly: false, canEdit: true }, eventId: event?.id ?? null, audit: { event: 'observability.retention.audit.view.shared', eventId: event?.id ?? null }, views: data.views })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -13205,6 +13759,12 @@ export async function createMcpAioApp(
       const index = data.views.findIndex((view) => view.id === id)
       if (index < 0) {
         sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' })
+        return
+      }
+      const delCaller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const targetView = data.views[index]!
+      if (targetView.shared === true && targetView.ownerTokenId && delCaller?.tokenId && targetView.ownerTokenId !== delCaller.tokenId) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_AUDIT_VIEW_READ_ONLY', error: 'RETENTION_AUDIT_VIEW_READ_ONLY', message: 'Shared views are read-only for other operators.' })
         return
       }
       const [removed] = data.views.splice(index, 1)
@@ -25963,26 +26523,26 @@ export async function createMcpAioApp(
   }
 
   const RETENTION_SCHEDULE_SNAPSHOTS_FILE = 'retention-prune-schedule-snapshots.json'
-  async function readRetentionScheduleSnapshots(): Promise<Record<string, { before: Record<string, unknown>; after: Record<string, unknown>; at?: string }>> {
+  async function readRetentionScheduleSnapshots(): Promise<Record<string, { before: Record<string, unknown>; after: Record<string, unknown>; at?: string; comment?: string }>> {
     try {
       const parsed = JSON.parse(await readFile(join(stores.config.home, RETENTION_SCHEDULE_SNAPSHOTS_FILE), 'utf8')) as Record<string, unknown>
       const snapshots = parsed.snapshots && typeof parsed.snapshots === 'object' && !Array.isArray(parsed.snapshots) ? parsed.snapshots as Record<string, unknown> : {}
-      const out: Record<string, { before: Record<string, unknown>; after: Record<string, unknown>; at?: string }> = {}
+      const out: Record<string, { before: Record<string, unknown>; after: Record<string, unknown>; at?: string; comment?: string }> = {}
       for (const [id, value] of Object.entries(snapshots).slice(-100)) {
         if (!value || typeof value !== 'object' || Array.isArray(value)) continue
         const record = value as Record<string, unknown>
         const before = parseRetentionScheduleSnapshot(record.before)
         const after = parseRetentionScheduleSnapshot(record.after)
-        if (before && after) out[id] = { before, after, at: typeof record.at === 'string' ? record.at : undefined }
+        if (before && after) out[id] = { before, after, at: typeof record.at === 'string' ? record.at : undefined, ...(typeof record.comment === 'string' ? { comment: record.comment } : {}) }
       }
       return out
     } catch { return {} }
   }
-  async function saveRetentionScheduleSnapshot(id: string | null, before: Record<string, unknown>, after: Record<string, unknown>, at: string): Promise<void> {
+  async function saveRetentionScheduleSnapshot(id: string | null, before: Record<string, unknown>, after: Record<string, unknown>, at: string, comment?: string): Promise<void> {
     if (!id) return
     try {
       const existing = await readRetentionScheduleSnapshots()
-      existing[id] = { before, after, at }
+      existing[id] = { before, after, at, ...(comment !== undefined && comment.trim() ? { comment: comment.trim() } : {}) }
       const entries = Object.entries(existing).slice(-100)
       await writeFileAtomic(join(stores.config.home, RETENTION_SCHEDULE_SNAPSHOTS_FILE), `${JSON.stringify({ version: 1, snapshots: Object.fromEntries(entries) }, null, 2)}\n`, { mode: 0o600 })
     } catch { /* history snapshots are best-effort */ }
@@ -26018,6 +26578,7 @@ export async function createMcpAioApp(
           after,
           beforeJson: typeof data.before === 'string' ? data.before : before ? JSON.stringify(before) : null,
           afterJson: typeof data.after === 'string' ? data.after : after ? JSON.stringify(after) : null,
+          comment: saved?.comment ?? (typeof data.comment === 'string' ? data.comment : null),
           restorable: before !== null,
           restoredFromEventId: typeof data.sourceEventId === 'string' ? data.sourceEventId : null,
           description: event.description,
