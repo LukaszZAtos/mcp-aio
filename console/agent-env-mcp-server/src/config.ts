@@ -31,6 +31,13 @@ function boolEnv(name: string, fallback: boolean): boolean {
   return raw === '1' || raw === 'true' || raw === 'yes'
 }
 
+/** R548: off/on flag; only `on` (or 1/true) enables it. */
+function onOffEnv(name: string, fallback: boolean): boolean {
+  const raw = process.env[name]?.trim().toLowerCase()
+  if (!raw) return fallback
+  return raw === 'on' || raw === '1' || raw === 'true'
+}
+
 function parseTimeoutOverrides(raw: string | undefined): Record<string, number> {
   const text = raw?.trim()
   if (!text) return {}
@@ -105,6 +112,8 @@ export interface Config {
   inferenceTimeoutMs: number
   /** R159: allow `ai_complete` to fall back to client sampling (`sampling/createMessage`). */
   samplingEnabled?: boolean
+  /** R548: SEP-2792 per-request user language preference; MCP_USER_LANGUAGE=on. */
+  mcpUserLanguage?: boolean
   ragIndexFile: string
   testRunsDir: string
   outcomesFile: string
@@ -389,6 +398,7 @@ export const config: Config = {
   inferenceProvidersFile: resolve(process.env.AGENT_ENV_INFERENCE_FILE?.trim() || join(home, 'inference-providers.json')),
   inferenceTimeoutMs: intEnv('AGENT_ENV_INFERENCE_TIMEOUT_MS', 90_000),
   samplingEnabled: boolEnv('AGENT_ENV_SAMPLING_ENABLED', false),
+  mcpUserLanguage: onOffEnv('MCP_USER_LANGUAGE', false),
   ragIndexFile: resolve(process.env.AGENT_ENV_RAG_FILE?.trim() || join(home, 'rag-index.json')),
   testRunsDir: resolve(process.env.AGENT_ENV_TEST_RUNS_DIR?.trim() || join(home, 'test-runs')),
   outcomesFile: resolve(process.env.AGENT_ENV_OUTCOMES_FILE?.trim() || join(home, 'outcomes', 'outcomes.jsonl')),

@@ -32,6 +32,8 @@ import {
 } from './token-budget.js'
 import { runWithResilienceMeta } from './resilience.js'
 import { writeLog } from './structured-log.js'
+import { currentUserLanguage } from './request-lang.js'
+import { userLanguageTraceFields, withContentLanguage } from './user-language.js'
 import {
   childTrace,
   currentTrace,
@@ -222,6 +224,7 @@ export function wrapToolHandlerWithTracing(
       const baseMeta = (): Record<string, unknown> => ({
         ...resilienceMeta,
         ...(nested ? { dispatched: true } : {}),
+        ...userLanguageTraceFields(currentUserLanguage()),
       })
 
       // R9: pre-check the session budget before any work runs. A nested call
@@ -522,7 +525,7 @@ export function wrapToolHandlerWithTracing(
             isError,
           })
         }
-        return redactToolResultForTool(finalResult, name, extraSecrets)
+        return withContentLanguage(redactToolResultForTool(finalResult, name, extraSecrets), currentUserLanguage())
       } catch (error) {
         const durationMs = Date.now() - started
         const ended = Date.now()
@@ -688,9 +691,10 @@ export function installToolsListTracing(
   const previous = low._requestHandlers.get('tools/list')
   if (typeof previous !== 'function') return
   const handler = async (request: unknown, context: unknown): Promise<unknown> => {
-    const result = await (previous as (r: unknown, c: unknown) => Promise<unknown>)(request, context)
+    const rawResult = await (previous as (r: unknown, c: unknown) => Promise<unknown>)(request, context)
+    const result = withContentLanguage(rawResult, currentUserLanguage())
     try {
-      const text = JSON.stringify(result ?? {})
+      const text = JSON.stringify(rawResult ?? {})
       const measured = await measureListing(text)
       const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
       const currentAgent = typeof agent === 'function' ? agent() : agent
@@ -717,6 +721,7 @@ export function installToolsListTracing(
           toolsList: true,
           schemaTokens: measured.tokens,
           ...measurementFields(measured),
+          ...userLanguageTraceFields(currentUserLanguage()),
         },
       })
     } catch {

@@ -11298,5 +11298,10 @@
     "key": "learn.loops.empty",
     "pl": "Brak feedbacku pętli Osiris.",
     "en": "No Osiris loop feedback yet."
+  },
+  {
+    "key": "trace.language",
+    "pl": "Język",
+    "en": "Language"
   }
 ]

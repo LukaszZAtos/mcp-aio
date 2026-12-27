@@ -5,6 +5,8 @@
  */
 import { MCP_CLIENT_PROFILES, TOOL_GROUPS } from '../tools/env.js'
 import { CAPABILITY_STATUS_LABELS, pickProductText, type ProductLang } from './product-i18n.js'
+import { activeUserLanguage } from './request-lang.js'
+import { localizeUserText } from './user-language.js'
 
 export type CapabilityStatus = 'full' | 'partial' | 'none'
 export type CapabilityLang = ProductLang
@@ -767,7 +769,11 @@ export function lookupCapabilities(query: string, limit = 3, lang: CapabilityLan
     count: matches.length,
     matches,
     hint: matches.length === 0
-      ? 'No capability category matched the query. Try a task word such as PDF, archive, symbol, notebook, browser, memory, database, deploy or search.'
+      ? (() => {
+          const hint = 'No capability category matched the query. Try a task word such as PDF, archive, symbol, notebook, browser, memory, database, deploy or search.'
+          const active = activeUserLanguage()
+          return active && active !== 'en' ? localizeUserText(hint, active) : hint
+        })()
       : null,
   }
 }

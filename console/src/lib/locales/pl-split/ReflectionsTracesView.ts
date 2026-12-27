@@ -152,6 +152,7 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'trace-auto-optimizer-0-tok-dygvzg': 'Auto-optymalizator śladu (-{0}% tok)',
   'trace.column': 'Trace',
   'trace.filterPlaceholder': 'Filtruj po traceId',
+  'trace.language': 'Język',
   'trafien-umpabu': 'trafień',
   'tryb-ai-fallback-deterministyczny-u9p93e': 'Tryb: AI + fallback deterministyczny',
   'tryb-analizator-deterministyczny-bez-llm-7rvo6p': 'Tryb: Analizator deterministyczny (bez LLM)',

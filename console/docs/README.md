@@ -12,6 +12,7 @@ scripts and tests, with the real commands and limits.
 | [mcp-surface.md](mcp-surface.md) | R529 source-checked map of `TOOL_GROUPS` (all groups and tools) and the audited console routes with operator-only gates and strict input validation |
 | [contributing.md](contributing.md) | Add a tool or a host, change a number, frozen probes, prefix hashes, limits never to change and the local command order before a push |
 | [tool-observability.md](tool-observability.md) | R519 per-tool behaviour read model (`GET /api/observability/tools`), query parameters, row fields, ownership and alert rules, and the Call health panel |
+| [user-language.md](user-language.md) | R548 SEP-2792 per-request user language preference behind `MCP_USER_LANGUAGE` (off by default), Accept-Language/meta matching, localized human-facing text, `contentLanguage` metadata and trace language badge |
 | [osiris-loop-feedback.md](osiris-loop-feedback.md) | R547 osiris loop feedback envelope (`osiris.mcp-aio.loop-feedback/v1`) on `POST /api/observability/feedback`, ack (`osiris.mcp-aio.loop-ack/v1`), explicit bad-schema error, rejected ack, unchanged old report and the `loops` read model in Call health |
 | [proof/r530-audit.md](proof/r530-audit.md) | R530 proof: SLA queue, osiris task loop, authz scan, R529 gap closure, limits and paging |
 | [proof/r531-audit.md](proof/r531-audit.md) | R531 proof: queue metrics/history/aging/expiry/bulk requeue, osiris stalled alerts, multi-file authz scan and exemption contracts |

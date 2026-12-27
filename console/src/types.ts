@@ -577,6 +577,8 @@ export interface TraceEvent {
   tokens?: number
   /** The 32 hex trace id of the request that produced this entry (P7). */
   traceId?: string
+  /** R548: call metadata, including `language` when MCP_USER_LANGUAGE=on. */
+  meta?: Record<string, unknown>
 }
 
 export interface TraceAnalysis {

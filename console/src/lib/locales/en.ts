@@ -2263,6 +2263,7 @@ export const en: Record<keyof typeof pl, string> = {
   'learn.loops.errors': 'Errors',
   'learn.loops.received': 'Received',
   'learn.loops.empty': 'No Osiris loop feedback yet.',
+  'trace.language': 'Language',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> goal: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lines, {3} chars)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} calls, p95 {3} ms, errors {4}%',

@@ -2264,6 +2264,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'learn.loops.errors': 'Помилки',
   'learn.loops.received': 'Отримано',
   'learn.loops.empty': 'Ще немає відгуків про цикли Osiris.',
+  'trace.language': 'Мова',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> мета: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} рядків, {3} символів)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} викликів, p95 {3} мс, помилки {4}%',

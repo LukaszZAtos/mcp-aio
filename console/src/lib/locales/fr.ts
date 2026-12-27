@@ -2264,6 +2264,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'learn.loops.errors': 'Erreurs',
   'learn.loops.received': 'Reçu',
   'learn.loops.empty': 'Aucun retour de boucle Osiris pour l’instant.',
+  'trace.language': 'Langue',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objectif : {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lignes, {3} car.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} appels, p95 {3} ms, erreurs {4} %',

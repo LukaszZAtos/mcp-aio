@@ -2264,6 +2264,7 @@ export const de: Record<keyof typeof pl, string> = {
   'learn.loops.errors': 'Fehler',
   'learn.loops.received': 'Empfangen',
   'learn.loops.empty': 'Noch kein Osiris-Schleifenfeedback.',
+  'trace.language': 'Sprache',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} Zeilen, {3} Zeichen)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} Aufrufe, p95 {3} ms, Fehler {4} %',

@@ -3,6 +3,8 @@ import { MESSAGES } from './messages.js'
 import { redactMessage, redactText } from './redact.js'
 import { neutralizeDiscoveryText } from './discovery-neutralize.js'
 import { safeHead } from './text-safety.js'
+import { activeUserLanguage } from './request-lang.js'
+import { localizeUserText } from './user-language.js'
 
 export function attachStructuredContent<
   T extends {
@@ -67,7 +69,17 @@ function cleanErrorText(text: string): string {
 }
 
 function errorResult(code: string, message: string, hint: string | null): ToolTextResult {
-  const body: ToolErrorBody = { ok: false, code, message: cleanErrorText(message), hint: hint === null ? null : cleanErrorText(hint) }
+  let safeMessage = cleanErrorText(message)
+  let safeHint = hint === null ? null : cleanErrorText(hint)
+  // R548: only with MCP_USER_LANGUAGE=on does the request language localize
+  // the shared human-facing error and hint text; with the flag off this is a
+  // no-op and the result stays byte-for-byte the old one.
+  const userLang = activeUserLanguage()
+  if (userLang && userLang !== 'en') {
+    safeMessage = localizeUserText(safeMessage, userLang)
+    if (safeHint !== null) safeHint = localizeUserText(safeHint, userLang)
+  }
+  const body: ToolErrorBody = { ok: false, code, message: safeMessage, hint: safeHint }
   return {
     isError: true,
     content: [{ type: 'text', text: JSON.stringify(body, null, 2) }],

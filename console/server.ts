@@ -124,6 +124,8 @@ import {
   isOsirisLoopEnvelope,
   parseOsirisLoopFeedback,
 } from './agent-env-mcp-server/src/lib/osiris-loop.js'
+import { resolveRequestUserLanguage } from './agent-env-mcp-server/src/lib/user-language.js'
+import { writeLog as writeStructuredLog } from './agent-env-mcp-server/src/lib/structured-log.js'
 import {
   REGRESSION_TRIGGERS,
   buildTaskRegression,
@@ -3347,12 +3349,28 @@ export async function createMcpAioApp(
         current.approvalTriggered = true
         hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
       }
-      const requestLang = resolveMcpLang(req.query.lang, req.header('accept-language'))
+      // R548: SEP-2792 per-request user language, opt-in behind MCP_USER_LANGUAGE=on.
+      // With the flag off this keeps the old ?lang=/Accept-Language resolver unchanged.
+      const userLanguageOn = stores.config.mcpUserLanguage === true
+      const userLanguageResolved = resolveRequestUserLanguage({
+        enabled: userLanguageOn,
+        body: req.body,
+        acceptLanguage: req.header('accept-language'),
+      })
+      if (userLanguageOn && userLanguageResolved.warning) {
+        writeStructuredLog({ level: 'warning', msg: userLanguageResolved.warning, method: 'mcp' })
+      }
+      const requestLang = userLanguageOn
+        ? userLanguageResolved.lang
+        : resolveMcpLang(req.query.lang, req.header('accept-language'))
       const requestScopedBase = (cancelSignal?: AbortSignal) => ({
         sessionId,
         usageSessionId,
         agent: agentLabel,
         lang: requestLang,
+        ...(userLanguageOn
+          ? { userLanguage: { enabled: true, lang: userLanguageResolved.lang, requested: userLanguageResolved.requested, source: userLanguageResolved.source } }
+          : {}),
         runId: null as string | null,
         maxInlineOutputChars,
         largeResultsMode,
@@ -3794,6 +3812,10 @@ export async function createMcpAioApp(
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)
       })
+      if (userLanguageOn) {
+        res.setHeader('Content-Language', userLanguageResolved.lang)
+        res.append('Vary', 'Accept-Language')
+      }
       if (exchange.scopeChallengeHeader) {
         res.setHeader('WWW-Authenticate', exchange.scopeChallengeHeader)
       }

@@ -119,9 +119,10 @@ import {
   serverInfoMeta,
 } from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
-import { runWithRequestLang } from './lib/request-lang.js'
+import { currentUserLanguage, runWithRequestLang, runWithUserLanguage } from './lib/request-lang.js'
 import { findUnknownArgument } from './lib/strict-arguments.js'
 import type { ProductLang } from './lib/product-i18n.js'
+import { userLanguageTraceFields, type UserLanguageContext } from './lib/user-language.js'
 import { tokenBudgetFromConfig, type TokenBudgetSettings } from './lib/token-budget.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import {
@@ -389,6 +390,8 @@ export interface McpRequestState {
   agentId?: string | null
   /** Request language for localized tool output (`capability_lookup`); English when absent. */
   lang?: ProductLang
+  /** R548: SEP-2792 language context when MCP_USER_LANGUAGE=on; absent when off. */
+  userLanguage?: UserLanguageContext
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
   /** R159: modern publishes to the shared bus; legacy notifies subscribed URIs per session. */
   resourceSubscriptionMode?: 'legacy' | 'modern'
@@ -428,7 +431,7 @@ const DYNAMIC_OPTION_KEYS = new Set([
 
 /** Makes the per-request auth/session values visible to cached tool handlers. */
 export function runWithMcpRequestState<T>(state: McpRequestState, fn: () => T): T {
-  return mcpRequestStateStorage.run(state, () => runWithRequestLang(state.lang, fn))
+  return mcpRequestStateStorage.run(state, () => runWithRequestLang(state.lang, () => runWithUserLanguage(state.userLanguage, fn)))
 }
 
 interface CachedRegistration {
@@ -4269,6 +4272,7 @@ export function buildMcpServerInstance(
               tokenEstimateReason: 'call refused by per-token period budget before execution; no payload was measured',
               profile: traceProfile,
               meta: {
+                ...userLanguageTraceFields(currentUserLanguage()),
                 tokenBudget: {
                   ...snapshot,
                   result: 'denied',
@@ -4387,6 +4391,7 @@ export function buildMcpServerInstance(
           tokenEstimateReason: 'call refused by tools/call rate limit before execution; no payload was measured',
           profile: traceProfile,
           meta: {
+            ...userLanguageTraceFields(currentUserLanguage()),
             rateLimit: {
               result: 'denied',
               tool: name,
@@ -4476,6 +4481,7 @@ export function buildMcpServerInstance(
           tokenEstimateReason: 'call refused by per-token loop guard before execution; no payload was measured',
           profile: traceProfile,
           meta: {
+            ...userLanguageTraceFields(currentUserLanguage()),
             loopGuard: {
               result: 'denied',
               code: loopDecision.code,
@@ -4568,6 +4574,7 @@ export function buildMcpServerInstance(
               tokenEstimateReason: 'call refused by agent daily limit before execution; no payload was measured',
               profile: traceProfile,
               meta: {
+                ...userLanguageTraceFields(currentUserLanguage()),
                 agentLimit: {
                   result: 'denied',
                   tool: name,

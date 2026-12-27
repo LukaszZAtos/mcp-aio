@@ -145,6 +145,8 @@ export const PLAN = [
   'tsx tests/instincts.test.ts',
   'tsx tests/ci-concurrency-groups.test.ts',
   'tsx tests/osiris-loop-feedback.test.ts',
+  'tsx tests/user-language.test.ts',
+  'tsx tests/user-language-http.test.ts',
   'tsx tests/cost-forecast.test.ts',
   'tsx tests/policy-simulator.test.ts',
   'tsx tests/test-plan.test.ts',
@@ -260,6 +262,8 @@ export const SHARDS = [
     'tsx tests/catalog-snapshot.test.ts',
     'tsx tests/external-catalog.test.ts',
     'tsx tests/observability-dashboard.test.ts',
+    'tsx tests/user-language.test.ts',
+    'tsx tests/user-language-http.test.ts',
     'tsx tests/policy-simulator.test.ts',
   ],
 ]

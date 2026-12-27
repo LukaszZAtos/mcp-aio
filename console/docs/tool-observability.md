@@ -76,6 +76,11 @@ P95 regression threshold exported by `trace-anomaly` (recent P95 >= 2.5x
 baseline, at least 5 samples on both sides, recent P95 >= 500 ms) is shared
 with the task effect-watch.
 
+`GET /api/traces` events can also carry `meta.language` (and
+`meta.languageSource` / `meta.languageRequested`) when `MCP_USER_LANGUAGE=on`;
+see [user-language.md](user-language.md). With the flag off these fields are
+absent and the response is unchanged.
+
 The `loops` block is added by R547: it is the owner-scoped Osiris loop read
 model (`mcp-aio-osiris-loop-read-model-v1`, `readOnly: true`) built from
 accepted `osiris.mcp-aio.loop-feedback/v1` envelopes stored beside the feedback

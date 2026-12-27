@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ProductLang } from './product-i18n.js'
+import type { UserLanguageContext } from './user-language.js'
 
 // Keep context intact even when a host bundles the tool handlers separately.
 // Share the storage handles in this JS realm, never the active request values.
@@ -9,6 +10,7 @@ function createStorage() {
     signal: new AsyncLocalStorage<AbortSignal>(),
     meta: new AsyncLocalStorage<Record<string, unknown>>(),
     language: new AsyncLocalStorage<ProductLang>(),
+    userLanguage: new AsyncLocalStorage<UserLanguageContext>(),
   }
 }
 

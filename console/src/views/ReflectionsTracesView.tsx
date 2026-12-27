@@ -884,7 +884,18 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         </td>
                         <td className="py-2.5 px-1 xl:px-2">
                           <span className="font-semibold text-ink">{ev.tool ?? ev.kind}</span>
-                          <span className="block text-xs text-muted-ink break-all">{ev.sessionId} · {ev.agent}</span>
+                          <span className="block text-xs text-muted-ink break-all">
+                            {ev.sessionId} · {ev.agent}
+                            {typeof ev.meta?.language === 'string' && (
+                              <span
+                                data-trace-language={ev.meta.language}
+                                title={__t('trace.language')}
+                                className="ml-1 rounded border border-line px-1 font-mono text-micro text-ph"
+                              >
+                                {ev.meta.language}
+                              </span>
+                            )}
+                          </span>
                         </td>
                         <td className={`py-2.5 px-1 xl:px-2 whitespace-nowrap ${ev.status === 'error' ? 'text-danger font-semibold' : 'text-ok'}`}>
                           {ev.status}
