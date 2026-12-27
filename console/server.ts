@@ -1303,6 +1303,7 @@ export async function createMcpAioApp(
   stores.webhooks.start()
   const slaDelivery = new SlaDeliveryService(join(stores.config.home, 'sla-deliveries.json'))
   const skillSync = new SkillSyncService(stores.sources, stores.config, {
+    skills: stores.skills,
     onDiff: async (diff) => {
       await stores.events.record({
         name: 'skills.sync.diff',

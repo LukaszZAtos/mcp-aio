@@ -230,22 +230,29 @@ Signing follows Standard Webhooks:
 Delivery, retry and SSRF:
 
 - One queue per subscription, sequential delivery. The cursor advances after a
-  successful 2xx or after the final failed attempt; retries use exponential
-  backoff from `AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS` (default 500 ms, capped at
-  10 s) up to `AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS` (default 5). Timeouts use
-  `AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS` (default 5 s).
+  successful 2xx or after the final failed attempt. R545 uses the SEP-3415
+  retry queue: 5 s, 30 s, 2 min and 5 min after the first try
+  (`WEBHOOK_RETRY_DELAYS_MS`, 5 attempts total, `AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS`),
+  and every retry regenerates `webhook-timestamp` and `webhook-signature`.
+  Tests may shorten the queue with `AGENT_ENV_EVENTS_WEBHOOK_RETRY_DELAYS_MS`
+  (comma-separated ms) or the legacy `AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS`
+  test override. Timeouts use `AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS` (default 5 s).
 - Body size is capped at `AGENT_ENV_EVENTS_WEBHOOK_MAX_BODY_BYTES` (16 KiB) and
   the response body at `AGENT_ENV_EVENTS_WEBHOOK_MAX_RESPONSE_BYTES` (64 KiB).
 - Only `https://` URLs are accepted; plain `http://` is refused unless the
-  test-only switch `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1` is set. Credentials
-  in URLs are refused.
+  development-only switch `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1` is set.
+  Credentials in URLs are refused.
 - Before **every** attempt the host is checked and resolved; private, loopback,
   link-local, multicast, reserved and cloud-metadata addresses (`127.0.0.0/8`,
   `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `100.64/10`, `::1`,
   `fc00::/7`, `fe80::/10`, `::ffff:127.0.0.1`, `metadata.google.internal`,
   `169.254.169.254`, …) are refused and the connection is pinned to the
-  validated address. The test-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1`
-  switch allows loopback for local tests; never set it in production.
+  validated address. The development-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1`
+  switch allows loopback for local tests. R545 adds `trustedOrigins` as
+  `AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS` (comma-separated exact origins
+  such as `http://127.0.0.1:9000`): a matching origin skips the https and
+  private-address rules only when `NODE_ENV` is not `production`. In
+  production `trustedOrigins` and both local test switches are ignored.
 - Redirects are never followed: a 3xx answer fails the attempt. The test
   receiver in the suite runs on loopback with both test switches; all other
   tests run with the webhook disabled or the URL gates active.
@@ -369,8 +376,12 @@ draft ChatGPT/OpenAI MCP Events shape:
 
 It returns the flat result `{ resultType: "complete", id, refreshBefore,
  cursor, truncated }` and never returns a generated secret. `delivery.secret`
-must be `whsec_` plus standard base64 of a 24–64 byte key; a bad secret answers
-`-32602`, and errors never echo the secret. Only the decoded HMAC key digest is
+is the client-supplied HMAC key (`whsec_` plus standard base64 of a 24–64 byte
+key, per SEP-3415); a bad secret answers `-32602`, and errors never echo the
+secret. Repeating `events/subscribe` with the same token, name, canonical
+arguments and callback URL refreshes the TTL (`expiresAt`/`refreshBefore`) and
+keeps one subscription record; `events/unsubscribe` with `{ name, arguments?,
+ delivery: { mode: "webhook", url } }` removes it idempotently. Only the decoded HMAC key digest is
 stored in `webhooks.json`. The subscription ID is deterministic: SHA-256 of
 `(ownerId, name, canonical(arguments), url)` with a `wsub_` prefix and 32 hex
 digits. The same token, name, canonical arguments and URL get the same ID;

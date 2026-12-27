@@ -36,7 +36,10 @@ export const WEBHOOK_STATE_MAX_BYTES_DEFAULT = 4 * WEBHOOK_MAX_BYTES
 export const WEBHOOK_DEFAULT_TTL_MS = 24 * 3600_000
 export const WEBHOOK_DEFAULT_MAX_PER_TOKEN = 5
 export const WEBHOOK_DEFAULT_MAX_TOTAL = 50
-export const WEBHOOK_DEFAULT_MAX_ATTEMPTS = 5
+/** SEP-3415 webhook retry queue: 5 s, 30 s, 2 min, 5 min after the first try. */
+export const WEBHOOK_RETRY_DELAYS_MS = Object.freeze([5_000, 30_000, 120_000, 300_000] as const)
+export const WEBHOOK_DEFAULT_MAX_ATTEMPTS = 1 + WEBHOOK_RETRY_DELAYS_MS.length
+/** Legacy override base used only when AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS is set (tests). */
 export const WEBHOOK_DEFAULT_BACKOFF_MS = 500
 export const WEBHOOK_DEFAULT_TIMEOUT_MS = 5_000
 export const WEBHOOK_DEFAULT_MAX_BODY_BYTES = 16 * 1024
@@ -72,12 +75,48 @@ export function webhooksEnabled(): boolean {
   return process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED === '1'
 }
 
+function devEnvironment(): boolean {
+  return (process.env.NODE_ENV ?? '').trim().toLowerCase() !== 'production'
+}
+
+/** R545: trustedOrigins and local test URL switches work only outside production. */
+export function webhookTrustedOrigins(raw = process.env.AGENT_ENV_EVENTS_WEBHOOK_TRUSTED_ORIGINS): string[] {
+  if (!devEnvironment() || !raw) return []
+  const origins: string[] = []
+  for (const part of raw.split(',')) {
+    const entry = part.trim()
+    if (!entry) continue
+    try {
+      const parsed = new URL(entry)
+      if (parsed.origin === entry && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) origins.push(entry)
+    } catch {
+      // Ignore a malformed origin: it never grants an exception.
+    }
+  }
+  return origins
+}
+
 function allowHttp(): boolean {
-  return process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP === '1'
+  return devEnvironment() && process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP === '1'
 }
 
 function allowPrivate(): boolean {
-  return process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE === '1'
+  return devEnvironment() && process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE === '1'
+}
+
+function retryDelayMs(attempt: number): number {
+  const raw = process.env.AGENT_ENV_EVENTS_WEBHOOK_RETRY_DELAYS_MS
+  if (raw) {
+    const parsed = raw.split(',').map((part) => Number.parseInt(part.trim(), 10))
+    if (parsed.length > 0 && parsed.every((value) => Number.isFinite(value) && value >= 0)) {
+      return parsed[Math.min(attempt - 1, parsed.length - 1)] ?? 0
+    }
+  }
+  if (process.env.AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS) {
+    const base = envInt('AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', WEBHOOK_DEFAULT_BACKOFF_MS)
+    return Math.min(base * 2 ** (attempt - 1), 10_000)
+  }
+  return WEBHOOK_RETRY_DELAYS_MS[Math.min(attempt - 1, WEBHOOK_RETRY_DELAYS_MS.length - 1)] ?? 300_000
 }
 
 const blocked = new BlockList()
@@ -127,17 +166,18 @@ function isAlwaysBlockedWebhookAddress(address: string): boolean {
   return /^fe[89ab][0-9a-f]?:/.test(clean)
 }
 
-export async function validateWebhookTarget(raw: string, options?: { allowHttp?: boolean; allowPrivate?: boolean }): Promise<WebhookTarget> {
+export async function validateWebhookTarget(raw: string, options?: { allowHttp?: boolean; allowPrivate?: boolean; trustedOrigins?: readonly string[] }): Promise<WebhookTarget> {
   let url: URL
   try {
     url = new URL(raw)
   } catch {
     throw new WebhookError(-32602, 'Webhook URL is not a valid URL.', { hint: 'Use an https:// URL of your endpoint.' })
   }
-  const httpAllowed = options?.allowHttp ?? allowHttp()
-  const privateAllowed = options?.allowPrivate ?? allowPrivate()
+  const trusted = (options?.trustedOrigins ?? webhookTrustedOrigins()).includes(url.origin)
+  const httpAllowed = trusted || (options?.allowHttp ?? allowHttp())
+  const privateAllowed = trusted || (options?.allowPrivate ?? allowPrivate())
   if (url.protocol !== 'https:' && !(httpAllowed && url.protocol === 'http:')) {
-    throw new WebhookError(-32602, 'Webhook URL must use https://. Plain http is refused.', { hint: 'Use an https:// URL, or set AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1 only for local tests.' })
+    throw new WebhookError(-32602, 'Webhook URL must use https://. Plain http is refused.', { hint: 'Use an https:// URL, or set AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1 only for local tests (ignored in production).' })
   }
   if (url.username || url.password) {
     throw new WebhookError(-32602, 'Webhook URL must not contain credentials.', { hint: 'Remove the user and password from the URL.' })
@@ -1128,7 +1168,6 @@ export class WebhookService {
   private async processSubscription(sub: StoredWebhookSubscription): Promise<void> {
     if (!sub.secretDigest) return
     const maxAttempts = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS', WEBHOOK_DEFAULT_MAX_ATTEMPTS)
-    const baseBackoff = envInt('AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', WEBHOOK_DEFAULT_BACKOFF_MS)
     const page = await this.events.list({
       access: sub.operator ? { operator: true } : { ownerId: sub.ownerId },
       name: sub.name,
@@ -1155,7 +1194,7 @@ export class WebhookService {
           break
         }
         if (attempt < maxAttempts) {
-          const delay = Math.min(baseBackoff * 2 ** (attempt - 1), 10_000)
+          const delay = retryDelayMs(attempt)
           if (this.stopped) return
           await sleep(delay)
         } else {
@@ -1271,7 +1310,6 @@ export class WebhookService {
     }
     this.takeReplayBudget(sub.ownerId, targets.length)
     const maxAttempts = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS', WEBHOOK_DEFAULT_MAX_ATTEMPTS)
-    const baseBackoff = envInt('AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', WEBHOOK_DEFAULT_BACKOFF_MS)
     const records: PublicWebhookDeliveryRecord[] = []
     await this.enqueue(sub.id, async () => {
       for (const event of targets) {
@@ -1281,7 +1319,7 @@ export class WebhookService {
           records.push(result.record)
           if (result.ok) break
           if (attempt < maxAttempts) {
-            const delay = Math.min(baseBackoff * 2 ** (attempt - 1), 10_000)
+            const delay = retryDelayMs(attempt)
             if (this.stopped) return
             await sleep(delay)
           }
