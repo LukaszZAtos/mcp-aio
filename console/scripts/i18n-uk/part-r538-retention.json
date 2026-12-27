@@ -1,0 +1,6 @@
+{
+  "retention.auditExportCsv": "Експорт аудиту (CSV)",
+  "retention.auditExportJson": "Експорт аудиту (JSON)",
+  "retention.orphanPlan": "План очищення осиротілих файлів: {files} файлів, {bytes}",
+  "retention.orphanThreshold": "Поріг віку осиротілих файлів: {hours} год"
+}

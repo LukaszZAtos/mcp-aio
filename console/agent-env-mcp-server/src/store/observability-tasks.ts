@@ -596,7 +596,7 @@ export class ObservabilityTaskStore {
 
   private archivePathFor(nowMs: number): string {
     const date = new Date(nowMs).toISOString().slice(0, 10)
-    return join(this.archiveDir(), `${date}.jsonl`)
+    return join(this.archiveDir(), `${date}.jsonl.gz`)
   }
 
   /** R536/R537: append dropped task objects to a dated JSONL archive and rotate it. */

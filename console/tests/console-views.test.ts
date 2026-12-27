@@ -14,9 +14,11 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { appendFile, cp, mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
+import { appendFile, cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
@@ -1857,7 +1859,7 @@ async function main(): Promise<void> {
     const apiCall = async (
       path: string,
       options: { method?: string; token?: string | null; body?: unknown } = {},
-    ): Promise<{ status: number; text: string; json: AnyRecord | null }> => {
+    ): Promise<{ status: number; text: string; json: AnyRecord | null; headers: Headers }> => {
       const headers: Record<string, string> = {}
       if (options.token !== null) headers.Authorization = `Bearer ${options.token ?? token}`
       if (options.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -1869,7 +1871,7 @@ async function main(): Promise<void> {
       const text = await response.text()
       let json: AnyRecord | null = null
       try { json = JSON.parse(text) as AnyRecord } catch { json = null }
-      return { status: response.status, text, json }
+      return { status: response.status, text, json, headers: response.headers }
     }
 
     const osirisAdmin = await apiCall('/api/observability/osiris?windowMinutes=1440')
@@ -2833,7 +2835,8 @@ async function main(): Promise<void> {
     assert.equal((r536RealActions.tasks as AnyRecord).applied, true)
     const r536ArchiveFile = (r536RealActions.tasks as AnyRecord).archiveFile as string
     assert.ok(r536ArchiveFile && r536ArchiveFile.includes('observability-tasks-archive'), 'task archive path returned')
-    const r536ArchiveContent = await readFile(r536ArchiveFile, 'utf8')
+    assert.ok(r536ArchiveFile.endsWith('.jsonl.gz'), 'R538 task archive is gzip compressed')
+    const r536ArchiveContent = gunzipSync(await readFile(r536ArchiveFile)).toString('utf8')
     const r536ArchiveRows = r536ArchiveContent.trim().split('\n').map((line) => JSON.parse(line) as AnyRecord)
     assert.equal(r536ArchiveRows.length, 1)
     assert.equal(r536ArchiveRows[0]!.id, 'otk_r536_old')
@@ -3026,6 +3029,108 @@ async function main(): Promise<void> {
         'data-retention-archive-limits',
       ]) {
         assert.ok(r537UiSource.includes(attr), `operator panel must render ${attr}`)
+      }
+      // R538: cursor before/after with context binding, audit CSV/JSON export.
+      assert.equal(typeof (r537AuditPaged1.json!.pagination as AnyRecord).nextCursor, 'string')
+      assert.equal((r537AuditPaged1.json!.pagination as AnyRecord).prevCursor, null)
+      const r538FirstCursor = String((r537AuditPaged1.json!.pagination as AnyRecord).nextCursor)
+      const r538Before = await apiCall(`/api/observability/retention/audit?limit=1&before=${encodeURIComponent(r538FirstCursor)}`)
+      assert.equal(r538Before.status, 200, r538Before.text)
+      assert.equal((r538Before.json!.pagination as AnyRecord).mode, 'cursor')
+      assert.equal((r538Before.json!.pagination as AnyRecord).direction, 'before')
+      assert.equal((r538Before.json!.events as AnyRecord[]).length, 1)
+      assert.notEqual((r538Before.json!.events as AnyRecord[])[0]!.id, (r537AuditPaged1.json!.events as AnyRecord[])[0]!.id, 'before cursor moves to an older event')
+      const r538BeforePrev = String((r538Before.json!.pagination as AnyRecord).prevCursor)
+      const r538After = await apiCall(`/api/observability/retention/audit?limit=1&after=${encodeURIComponent(r538BeforePrev)}`)
+      assert.equal(r538After.status, 200, r538After.text)
+      assert.equal((r538After.json!.pagination as AnyRecord).mode, 'cursor')
+      assert.equal((r538After.json!.pagination as AnyRecord).direction, 'after')
+      assert.equal((r538After.json!.events as AnyRecord[])[0]!.id, (r537AuditPaged1.json!.events as AnyRecord[])[0]!.id, 'after cursor returns to the newer event')
+      assert.equal(typeof (r538After.json!.pagination as AnyRecord).nextCursor, 'string')
+      const r538Context = await apiCall(`/api/observability/retention/audit?limit=1&dryRun=false&before=${encodeURIComponent(r538FirstCursor)}`)
+      assert.equal(r538Context.status, 400, 'cursor with changed filters is rejected')
+      assert.equal(r538Context.json!.code, 'INVALID_RETENTION_AUDIT_CURSOR_CONTEXT')
+      assert.match(String(r538Context.json!.message), /filters do not match/i)
+      const r538BadCursor = await apiCall('/api/observability/retention/audit?before=not-a-cursor')
+      assert.equal(r538BadCursor.status, 400)
+      assert.equal(r538BadCursor.json!.code, 'INVALID_RETENTION_AUDIT_CURSOR')
+      for (const path of [
+        `/api/observability/retention/audit?before=${encodeURIComponent(r538FirstCursor)}&after=${encodeURIComponent(r538FirstCursor)}`,
+        `/api/observability/retention/audit?before=${encodeURIComponent(r538FirstCursor)}&page=1`,
+      ]) {
+        const badPaging = await apiCall(path)
+        assert.equal(badPaging.status, 400, `${path} must answer 400`)
+        assert.equal(badPaging.json!.code, 'INVALID_RETENTION_AUDIT_PAGING')
+      }
+      const r538Csv = await apiCall('/api/observability/retention/audit?format=csv&limit=100')
+      assert.equal(r538Csv.status, 200, r538Csv.text)
+      assert.match(String(r538Csv.headers.get('content-type')), /text\/csv/)
+      assert.match(String(r538Csv.headers.get('content-disposition')), /attachment; filename="retention-audit-\d{4}-\d{2}-\d{2}\.csv"/)
+      const r538CsvLines = r538Csv.text.trim().split('\r\n')
+      assert.ok(r538CsvLines[0]!.startsWith('id,ts,actor,actorTokenId,dryRun,changedStates,'))
+      assert.ok(r538CsvLines.length >= 4, 'CSV export includes all filtered events')
+      assert.ok(r538CsvLines.slice(1).some((line) => line.includes('observability') === false && line.includes(',true,') || line.includes(',false,')))
+      const r538Json = await apiCall('/api/observability/retention/audit?format=json&limit=100')
+      assert.equal(r538Json.status, 200, r538Json.text)
+      assert.match(String(r538Json.headers.get('content-disposition')), /attachment; filename="retention-audit-\d{4}-\d{2}-\d{2}\.json"/)
+      assert.equal(r538Json.json!.format, 'json')
+      assert.equal(typeof r538Json.json!.generatedAt, 'string')
+      assert.equal((r538Json.json!.pagination as AnyRecord).mode, 'export')
+      assert.ok((r538Json.json!.events as AnyRecord[]).length >= 3)
+      assert.equal(r538Json.json!.count, (r538Json.json!.events as AnyRecord[]).length)
+      const r538FilteredCsv = await apiCall('/api/observability/retention/audit?format=csv&dryRun=false&limit=100')
+      assert.equal(r538FilteredCsv.status, 200)
+      assert.equal(r538FilteredCsv.text.trim().split('\r\n').length - 1, r537DryEvents.length, 'CSV export respects filters')
+      const r538BadFormat = await apiCall('/api/observability/retention/audit?format=xml')
+      assert.equal(r538BadFormat.status, 400)
+      assert.equal(r538BadFormat.json!.code, 'INVALID_RETENTION_AUDIT_FORMAT')
+      for (const attr of ['data-retention-audit-export="csv"', 'data-retention-audit-export="json"', 'data-retention-orphan-plan']) {
+        assert.ok(r537UiSource.includes(attr), `R538 operator panel must render ${attr}`)
+      }
+      const r538AppSource = await readFile(join(process.cwd(), 'src', 'App.tsx'), 'utf8')
+      const r538SettingsSource = await readFile(join(process.cwd(), 'src', 'components', 'SettingsModal.tsx'), 'utf8')
+      assert.ok(r538AppSource.includes('data-language-switch'), 'language trigger has stable E2E hook')
+      assert.ok(r538SettingsSource.includes('data-lang-option={entry.id}'), 'language options have stable E2E hooks')
+
+      // R538: orphan retention threshold, dry-run plan and path containment.
+      const r538Old = new Date(Date.now() - 48 * 60 * 60_000)
+      await utimes(r537OrphanPath, r538Old, r538Old)
+      const r538Status = await apiCall('/api/observability/retention')
+      assert.equal(r538Status.status, 200, r538Status.text)
+      const r538Exports = r538Status.json!.exports as AnyRecord
+      assert.equal(r538Exports.orphanMaxAgeHours, 24, 'default orphan threshold is 24 hours')
+      assert.equal((r538Exports.orphanPlan as AnyRecord).thresholdHours, 24)
+      const r538OrphanPlan = r538Exports.orphanPlan as AnyRecord
+      assert.ok((r538OrphanPlan.filesToDelete as AnyRecord[]).some((item) => item.id === r537OrphanId && item.file === `${r537OrphanId}.json` && typeof item.sizeBytes === 'number'))
+      assert.equal(r538OrphanPlan.totalBytes, (r538OrphanPlan.filesToDelete as AnyRecord[]).reduce((sum, item) => sum + Number(item.sizeBytes), 0))
+      const r538Outside = await mkdtemp(join(tmpdir(), 'mcp-aio-r538-orphan-outside-'))
+      try {
+        const r538OutsideFile = join(r538Outside, 'keep.txt')
+        await writeFile(r538OutsideFile, 'do not delete outside exports')
+        const r538Symlink = join(r537OrphanDir, `slaexp_${'e'.repeat(16)}.json`)
+        await symlink(r538OutsideFile, r538Symlink)
+        const r538StatusWithLink = await apiCall('/api/observability/retention')
+        assert.equal(r538StatusWithLink.status, 200)
+        const r538Orphans = ((r538StatusWithLink.json!.exports as AnyRecord).orphans as AnyRecord[])
+        assert.equal(r538Orphans.some((orphan) => orphan.id === `slaexp_${'e'.repeat(16)}`), false, 'symlink outside exports is not treated as an orphan export')
+        const r538Dry = await apiCall('/api/observability/retention/prune', { method: 'POST', body: {} })
+        assert.equal(r538Dry.status, 200, r538Dry.text)
+        assert.equal(r538Dry.json!.dryRun, true)
+        const r538DryExports = (r538Dry.json!.actions as AnyRecord).exports as AnyRecord
+        assert.equal(r538DryExports.applied, false)
+        assert.ok((r538DryExports.filesToDelete as AnyRecord[]).some((item) => item.id === r537OrphanId))
+        assert.deepEqual(r538DryExports.plannedFiles, r538DryExports.filesToDelete)
+        assert.equal(r538DryExports.plannedBytes, r538DryExports.bytesToDelete)
+        assert.ok(Number(r538DryExports.plannedBytes) >= Buffer.byteLength(JSON.stringify({ id: r537OrphanId, orphan: true })))
+        assert.equal((r538Dry.json!.orphanPlan as AnyRecord).count, (r538DryExports.filesToDelete as AnyRecord[]).length)
+        assert.equal((await readdir(r537OrphanDir)).includes(`${r537OrphanId}.json`), true, 'dry-run plan does not delete orphan files')
+        const r538Real = await apiCall('/api/observability/retention/prune', { method: 'POST', body: { dryRun: false } })
+        assert.equal(r538Real.status, 200, r538Real.text)
+        assert.equal((await readdir(r537OrphanDir)).includes(`${r537OrphanId}.json`), false, 'real prune removes planned old orphan')
+        assert.equal(await readFile(r538OutsideFile, 'utf8'), 'do not delete outside exports', 'protection prevents deleting outside files')
+        await rm(r538Symlink, { force: true })
+      } finally {
+        await rm(r538Outside, { recursive: true, force: true })
       }
     } finally {
       await rm(r537OrphanPath, { force: true })

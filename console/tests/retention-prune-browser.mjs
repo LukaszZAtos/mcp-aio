@@ -1,6 +1,6 @@
-// R537: real-browser E2E for the operator retention cleanup flow:
+// R537/R538: real-browser E2E for the operator retention cleanup flow:
 // dry-run preview -> confirmation -> real prune, plus prune audit history,
-// orphan report downloads and state cleanup. Run after `npm run build`.
+// orphan/audit report downloads and six-language switching. Run after `npm run build`.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:net'
 import { chromium } from 'playwright-core'
+import { gunzipSync } from 'node:zlib'
 
 const consoleRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const TOKEN = 'r537-retention-e2e-token'
@@ -210,9 +211,15 @@ try {
   assert.ok(afterTasks.tasks.some((task) => task.id === 'otk_r537_fresh'), 'real prune keeps the fresh task')
   assert.equal(existsSync(orphanPath), false, 'real prune removes the orphan file')
   const archiveDir = join(home, 'observability-tasks-archive')
-  const archiveFiles = (await readdirSync(archiveDir)).filter((name) => name.endsWith('.jsonl'))
-  assert.equal(archiveFiles.length, 1, 'real prune writes one archive segment')
-  const archivedLines = (await readFile(join(archiveDir, archiveFiles[0]), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+  const archiveFiles = (await readdirSync(archiveDir)).filter((name) => name.endsWith('.jsonl.gz'))
+  assert.equal(archiveFiles.length, 1, 'real prune writes one gzip archive segment')
+  assert.ok(existsSync(join(archiveDir, 'archive-manifest.json')), 'real prune writes the archive manifest')
+  const manifest = JSON.parse(await readFile(join(archiveDir, 'archive-manifest.json'), 'utf8'))
+  assert.equal(manifest.version, 1)
+  assert.equal(manifest.segments.length, 1)
+  assert.equal(manifest.totals.files, 1)
+  assert.match(manifest.segments[0].sha256, /^[a-f0-9]{64}$/)
+  const archivedLines = gunzipSync(await readFile(join(archiveDir, archiveFiles[0]))).toString('utf8').trim().split('\n').map((line) => JSON.parse(line))
   assert.ok(archivedLines.some((task) => task.id === 'otk_r537_old'), 'old task is archived before deletion')
 
   // Audit history shows both dry-run and applied events; the mode filter narrows them.
@@ -228,8 +235,97 @@ try {
   }, null, { timeout: 20_000 })
   await page.locator('[data-retention-audit-action="reset"]').click()
   await page.waitForFunction(() => document.querySelectorAll('[data-retention-audit-row]').length >= 2, null, { timeout: 20_000 })
+
+  // R538: audit export buttons download authenticated CSV and JSON from the panel.
+  const auditCsvButton = page.locator('[data-retention-audit-export="csv"]').first()
+  const auditJsonButton = page.locator('[data-retention-audit-export="json"]').first()
+  await auditCsvButton.waitFor({ state: 'visible' })
+  const [auditCsvDownload] = await Promise.all([page.waitForEvent('download'), auditCsvButton.click()])
+  assert.match(auditCsvDownload.suggestedFilename(), /^retention-audit-\d{4}-\d{2}-\d{2}\.csv$/)
+  const auditCsvDownloaded = await readFile(await auditCsvDownload.path(), 'utf8')
+  assert.ok(auditCsvDownloaded.startsWith('id,ts,actor,actorTokenId,dryRun,changedStates,'), 'audit CSV has readable columns')
+  assert.ok(auditCsvDownloaded.trim().split('\r\n').length >= 3, 'audit CSV lists dry-run and applied events')
+  const [auditJsonDownload] = await Promise.all([page.waitForEvent('download'), auditJsonButton.click()])
+  assert.match(auditJsonDownload.suggestedFilename(), /^retention-audit-\d{4}-\d{2}-\d{2}\.json$/)
+  const auditJsonDownloaded = JSON.parse(await readFile(await auditJsonDownload.path(), 'utf8'))
+  assert.equal(auditJsonDownloaded.format, 'json')
+  assert.ok(auditJsonDownloaded.events.length >= 2, 'audit JSON lists both prune events')
+
+  // R538: switch through all six languages and check key retention texts.
+  const expectedTexts = {
+    en: {
+      pruneDryRun: 'Preview cleanup (dry-run)',
+      auditTitle: 'Cleanup audit history',
+      auditExportCsv: 'Export audit (CSV)',
+      auditExportJson: 'Export audit (JSON)',
+      orphansDownloadCsv: 'Download orphan report (CSV)',
+      orphansDownloadJson: 'Download orphan report (JSON)',
+    },
+    pl: {
+      pruneDryRun: 'Podgląd czyszczenia (dry-run)',
+      auditTitle: 'Historia audytu czyszczenia',
+      auditExportCsv: 'Eksport audytu (CSV)',
+      auditExportJson: 'Eksport audytu (JSON)',
+      orphansDownloadCsv: 'Pobierz raport osieroconych plików (CSV)',
+      orphansDownloadJson: 'Pobierz raport osieroconych plików (JSON)',
+    },
+    de: {
+      pruneDryRun: 'Bereinigung prüfen (Dry-Run)',
+      auditTitle: 'Bereinigungs-Auditverlauf',
+      auditExportCsv: 'Audit exportieren (CSV)',
+      auditExportJson: 'Audit exportieren (JSON)',
+      orphansDownloadCsv: 'Bericht verwaister Dateien herunterladen (CSV)',
+      orphansDownloadJson: 'Bericht verwaister Dateien herunterladen (JSON)',
+    },
+    es: {
+      pruneDryRun: 'Vista previa de limpieza (dry-run)',
+      auditTitle: 'Historial de auditoría de limpieza',
+      auditExportCsv: 'Exportar auditoría (CSV)',
+      auditExportJson: 'Exportar auditoría (JSON)',
+      orphansDownloadCsv: 'Descargar informe de archivos huérfanos (CSV)',
+      orphansDownloadJson: 'Descargar informe de archivos huérfanos (JSON)',
+    },
+    fr: {
+      pruneDryRun: 'Aperçu du nettoyage (dry-run)',
+      auditTitle: 'Historique d’audit du nettoyage',
+      auditExportCsv: 'Exporter l’audit (CSV)',
+      auditExportJson: 'Exporter l’audit (JSON)',
+      orphansDownloadCsv: 'Télécharger le rapport des fichiers orphelins (CSV)',
+      orphansDownloadJson: 'Télécharger le rapport des fichiers orphelins (JSON)',
+    },
+    uk: {
+      pruneDryRun: 'Попередній перегляд очищення (dry-run)',
+      auditTitle: 'Історія аудиту очищення',
+      auditExportCsv: 'Експорт аудиту (CSV)',
+      auditExportJson: 'Експорт аудиту (JSON)',
+      orphansDownloadCsv: 'Завантажити звіт про осиротілі файли (CSV)',
+      orphansDownloadJson: 'Завантажити звіт про осиротілі файли (JSON)',
+    },
+  }
+  const languageTrigger = page.locator('[data-language-switch]').first()
+  for (const language of ['pl', 'de', 'es', 'fr', 'uk', 'en']) {
+    await languageTrigger.waitFor({ state: 'visible' })
+    await languageTrigger.click()
+    const option = page.locator(`[data-lang-option="${language}"]`).first()
+    await option.waitFor({ state: 'visible' })
+    await option.click()
+    await page.keyboard.press('Escape')
+    await page.locator('[data-lang-option]').first().waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined)
+    const expected = expectedTexts[language]
+    await page.waitForFunction(
+      (text) => document.querySelector('[data-retention-prune="dry-run"]')?.textContent?.trim() === text,
+      expected.pruneDryRun,
+      { timeout: 10_000 },
+    )
+    assert.equal((await page.locator('[data-retention-prune="dry-run"]').first().textContent())?.trim(), expected.pruneDryRun, `${language} prune button`)
+    assert.ok((await page.locator('[data-retention-audit]').first().textContent())?.includes(expected.auditTitle), `${language} audit title`)
+    assert.equal((await page.locator('[data-retention-audit-export="csv"]').first().textContent())?.trim(), expected.auditExportCsv, `${language} audit CSV button`)
+    assert.equal((await page.locator('[data-retention-audit-export="json"]').first().textContent())?.trim(), expected.auditExportJson, `${language} audit JSON button`)
+    assert.equal((await page.locator('[data-retention-orphans-download="csv"]').first().textContent())?.trim(), expected.orphansDownloadCsv, `${language} orphan CSV link`)
+    assert.equal((await page.locator('[data-retention-orphans-download="json"]').first().textContent())?.trim(), expected.orphansDownloadJson, `${language} orphan JSON link`)
+  }
   assert.deepEqual(pageErrors, [], 'the retention panel raises no page errors')
-  console.log('PASS retention-prune browser E2E (dry-run -> confirm -> real prune, orphan reports, audit history, cleanup)')
+  console.log('PASS retention-prune browser E2E (dry-run -> confirm -> real prune, orphan/audit reports, 6-language switch, cleanup)')
 } catch (error) {
   console.error('retention-prune browser E2E failed:', error)
   if (log) console.error('--- server log tail ---\n' + log)

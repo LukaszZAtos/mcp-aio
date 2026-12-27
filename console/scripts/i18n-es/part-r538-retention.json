@@ -1,0 +1,6 @@
+{
+  "retention.auditExportCsv": "Exportar auditoría (CSV)",
+  "retention.auditExportJson": "Exportar auditoría (JSON)",
+  "retention.orphanPlan": "Plan de limpieza de huérfanos: {files} archivos, {bytes}",
+  "retention.orphanThreshold": "Umbral de antigüedad de huérfanos: {hours} h"
+}

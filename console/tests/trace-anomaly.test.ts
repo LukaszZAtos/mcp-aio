@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 
 import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { EFFECT_STATUSES, measureEffect } from '../agent-env-mcp-server/src/lib/observability-effect.js'
@@ -51,7 +52,7 @@ import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mc
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
 import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { parseSlaChainFile, verifySignedSlaVerificationReport, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
-import { appendTaskArchive, readTaskArchiveEntries } from '../agent-env-mcp-server/src/lib/task-archive.js'
+import { appendTaskArchive, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -2937,7 +2938,7 @@ try {
     assert.equal(r536Dry.dropped, 1)
     assert.equal(r536Dry.archived, 1)
     assert.equal(r536Dry.trimmed, true)
-    assert.ok(r536Dry.archiveFile && /observability-tasks-archive[\\/]\d{4}-\d{2}-\d{2}\.jsonl$/.test(r536Dry.archiveFile))
+    assert.ok(r536Dry.archiveFile && /observability-tasks-archive[\\/]\d{4}-\d{2}-\d{2}\.jsonl\.gz$/.test(r536Dry.archiveFile))
     const r536BeforeReal = JSON.parse(await readFile(r536TasksFile, 'utf8')) as { tasks: ObservabilityTask[] }
     assert.equal(r536BeforeReal.tasks.length, 2, 'dry-run does not shrink task state')
     let r536ArchiveExists = true
@@ -2947,8 +2948,17 @@ try {
     assert.equal(r536Real.dropped, 1)
     assert.equal(r536Real.archived, 1)
     assert.equal(r536Real.archiveFile, r536Dry.archiveFile)
-    const r536ArchiveRaw = await readFile(r536Real.archiveFile!, 'utf8')
+    assert.ok(r536Real.archiveFile!.endsWith('.jsonl.gz'), 'R538 archive segments are gzip compressed')
+    const r536ArchiveRaw = gunzipSync(await readFile(r536Real.archiveFile!)).toString('utf8')
     const r536ArchiveLines = r536ArchiveRaw.trim().split('\n').map((line) => JSON.parse(line) as ObservabilityTask)
+    const r536TodayDir = join(r536ArchiveDir, 'observability-tasks-archive')
+    const r536ManifestRead = await readTaskArchiveManifest(r536TodayDir)
+    assert.equal(r536ManifestRead.present, true, 'R538 manifest is written with the archive')
+    assert.equal(r536ManifestRead.manifest?.segments.length, 1)
+    assert.equal(r536ManifestRead.manifest?.segments[0]?.compression, 'gzip')
+    assert.equal(r536ManifestRead.manifest?.totals.entries, 1)
+    assert.match(String(r536ManifestRead.manifest?.segments[0]?.sha256), /^[a-f0-9]{64}$/)
+    assert.equal((await verifyTaskArchive(r536TodayDir)).ok, true)
     assert.equal(r536ArchiveLines.length, 1)
     assert.equal(r536ArchiveLines[0]!.id, r536OldTask.id)
     assert.equal(r536ArchiveLines[0]!.status, 'resolved')
@@ -2972,10 +2982,11 @@ try {
     await writeFile(r536TasksFile, JSON.stringify(r536Seeded))
     await r536ArchiveStore.accept({ ...r536Input, recommendationId: 'high_error_rate:r536_fresh_2', subject: 'r536_fresh_2' }, 'tok-owner-b', r536RealNow - 500)
     const r536ArchiveDirPath = join(r536ArchiveDir, 'observability-tasks-archive')
-    const r536ArchiveFiles = (await readdir(r536ArchiveDirPath)).filter((name) => name.endsWith('.jsonl'))
+    const r536ArchiveFiles = await listTaskArchiveFiles(r536ArchiveDirPath)
     const r536ArchiveAfterPersist: ObservabilityTask[] = []
-    for (const name of r536ArchiveFiles) {
-      const raw = await readFile(join(r536ArchiveDirPath, name), 'utf8')
+    for (const file of r536ArchiveFiles) {
+      const bytes = await readFile(file.path)
+      const raw = file.compressed ? gunzipSync(bytes).toString('utf8') : bytes.toString('utf8')
       for (const line of raw.trim().split('\n')) if (line.trim()) r536ArchiveAfterPersist.push(JSON.parse(line) as ObservabilityTask)
     }
     assert.equal(r536ArchiveAfterPersist.length, 2, 'persist archives the task it trims')
@@ -3074,16 +3085,21 @@ try {
     assert.equal(r537Real.archived, 1)
     assert.ok(r537Real.archiveRotations.length >= 1, 'real prune returns archive rotation events')
     assert.equal(r537RotationEvents.length, r537Real.archiveRotations.length, 'rotation callback receives every rotation')
-    const r537Remaining = (await readdir(r537ArchiveDir)).filter((name) => name.endsWith('.jsonl')).sort()
+    const r537Remaining = (await listTaskArchiveFiles(r537ArchiveDir)).map((file) => file.name).sort()
     assert.equal(r537Remaining.length, 2, 'maxFiles keeps the newest two files')
     assert.equal(r537Remaining.includes('2026-12-20.jsonl'), false, 'oldest archive file is removed')
     assert.ok(r537Remaining.includes('2026-12-22.jsonl'), 'newest previous archive file is kept')
-    assert.ok(r537Remaining.some((name) => name.startsWith('2026-12-27')), 'today archive file is kept')
+    assert.ok(r537Remaining.includes('2026-12-27.jsonl.gz'), 'today archive file is gzip compressed')
     const r537Removed = r537RotationEvents.flatMap((event) => event.removedFiles.map((file) => file.file))
     assert.deepEqual(r537Removed.sort(), ['2026-12-20.jsonl', '2026-12-21.jsonl'])
     assert.ok(r537RotationEvents.some((event) => event.reason === 'max_files'))
-    const r537TodayRaw = await readFile(join(r537ArchiveDir, r537Remaining.find((name) => name.startsWith('2026-12-27'))!), 'utf8')
-    assert.ok(r537TodayRaw.includes('otk_r537_old'), 'dropped task is archived in the newest file')
+    const r537TodayRaw = gunzipSync(await readFile(join(r537ArchiveDir, '2026-12-27.jsonl.gz'))).toString('utf8')
+    assert.ok(r537TodayRaw.includes('otk_r537_old'), 'dropped task is archived in the newest gzip file')
+    const r537Manifest = JSON.parse(await readFile(join(r537ArchiveDir, TASK_ARCHIVE_MANIFEST_FILE), 'utf8')) as { version: number; segments: Array<{ file: string; compression: string; sha256: string }>; totals: { files: number; entries: number } }
+    assert.equal(r537Manifest.version, 1)
+    assert.equal(r537Manifest.totals.files, 2)
+    assert.ok(r537Manifest.segments.some((segment) => segment.file === '2026-12-27.jsonl.gz' && segment.compression === 'gzip'))
+    assert.equal((await verifyTaskArchive(r537ArchiveDir)).ok, true)
     const r537Read = await readTaskArchiveEntries(r537ArchiveDir, {
       ownerTokenId: 'tok-owner-a',
       fromMs: r537Now - 205 * r537Day,
@@ -3092,6 +3108,8 @@ try {
     assert.equal(r537Read.entries.length, 1, 'owner and time filters select the archived task')
     assert.equal(r537Read.entries[0]!.task.id, 'otk_r537_old')
     assert.equal(r537Read.filesScanned, 2)
+    assert.equal(r537Read.manifestPresent, true)
+    assert.equal(r537Read.integrity.ok, true)
     const r537Recent = await readTaskArchiveEntries(r537ArchiveDir, { ownerTokenId: 'tok-owner-a', fromMs: r537Now - 10 * r537Day, toMs: r537Now + r537Day })
     assert.equal(r537Recent.entries.length, 1, 'recent range includes the newer kept archive task')
     assert.equal(r537Recent.entries[0]!.task.id, 'otk_r537_2026-12-22')
@@ -3105,20 +3123,21 @@ try {
     const r537BigB = r537Task('otk_r537_big_b', 'tok-owner-a', r537Now - 3 * r537Day)
     const r537BigLineBytes = Buffer.byteLength(`${JSON.stringify(r537BigA)}\n`, 'utf8')
     const r537Append1 = await appendTaskArchive(r537ByteDir, 'observability-tasks-archive', [r537BigA, r537BigB], r537Now - 2 * r537Day, {
-      maxBytes: Math.max(1, r537BigLineBytes),
+      maxBytes: 1,
       maxFiles: 5,
     })
     assert.ok(r537Append1.events.some((event) => event.reason === 'segment'), 'small byte limit creates a new segment')
     assert.ok(r537Append1.filesWritten.length >= 2, 'one batch splits across multiple segments')
-    assert.equal((await readdir(r537ByteDir)).filter((name) => name.endsWith('.jsonl')).length, 1, 'total byte limit keeps only the newest split segment')
+    assert.equal((await listTaskArchiveFiles(r537ByteDir)).length, 1, 'total byte limit keeps only the newest split segment')
+    assert.ok((await listTaskArchiveFiles(r537ByteDir))[0]!.compressed, 'byte-limited segments are gzip')
     const r537Append2 = await appendTaskArchive(r537ByteDir, 'observability-tasks-archive', [r537Task('otk_r537_big_c', 'tok-owner-a', r537Now - r537Day)], r537Now - r537Day, {
-      maxBytes: Math.max(1, r537BigLineBytes),
+      maxBytes: 1,
       maxFiles: 5,
     })
-    const r537ByteFiles = (await readdir(r537ByteDir)).filter((name) => name.endsWith('.jsonl')).sort()
+    const r537ByteFiles = await listTaskArchiveFiles(r537ByteDir)
     assert.equal(r537ByteFiles.length, 1, 'total byte limit keeps only the newest segment')
     assert.ok(r537Append2.events.some((event) => event.removedFiles.length > 0), 'byte rotation reports removed files')
-    const r537ByteTaskRaw = await readFile(join(r537ByteDir, r537ByteFiles[0]!), 'utf8')
+    const r537ByteTaskRaw = gunzipSync(await readFile(r537ByteFiles[0]!.path)).toString('utf8')
     assert.ok(r537ByteTaskRaw.includes('otk_r537_big_c'), 'newest byte-limited file is preserved')
     // Restore into an active store, including duplicate and invalid handling.
     const r537RestoreDry = await r537Store.restoreArchived([r537OldTask, { bad: true }], { dryRun: true })
@@ -3168,4 +3187,169 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility)')
+
+// R538: archive manifest/gzip integrity, restore after rotation, and batch signed report CLI.
+{
+  const r538Now = Date.parse('2026-12-27T12:00:00.000Z')
+  const r538Day = 24 * 60 * 60_000
+  const r538Dir = await mkdtemp(join(tmpdir(), 'mcp-aio-r538-'))
+  try {
+    const archiveDir = join(r538Dir, 'observability-tasks-archive')
+    const task = (id: string, timeMs: number) => ({ id, ownerTokenId: 'tok-owner-a', recommendationId: `high_error_rate:${id}`, status: 'resolved', createdAt: new Date(timeMs).toISOString(), updatedAt: new Date(timeMs).toISOString() })
+    const a1 = await appendTaskArchive(archiveDir, 'observability-tasks-archive', [task('otk_r538_a', r538Now - 3 * r538Day)], r538Now - 3 * r538Day, { maxFiles: 2, maxBytes: 100_000 })
+    const a2 = await appendTaskArchive(archiveDir, 'observability-tasks-archive', [task('otk_r538_b', r538Now - 2 * r538Day)], r538Now - 2 * r538Day, { maxFiles: 2, maxBytes: 100_000 })
+    const a3 = await appendTaskArchive(archiveDir, 'observability-tasks-archive', [task('otk_r538_c', r538Now - r538Day)], r538Now - r538Day, { maxFiles: 2, maxBytes: 100_000 })
+    assert.ok(a1.manifest && a2.manifest && a3.manifest, 'manifest returned from append')
+    assert.equal((await listTaskArchiveFiles(archiveDir)).length, 2, 'rotation kept two segments')
+    const manifestBefore = JSON.parse(await readFile(join(archiveDir, TASK_ARCHIVE_MANIFEST_FILE), 'utf8')) as { segments: Array<{ file: string; sha256: string; entries: number }>; totals: { files: number; entries: number } }
+    assert.equal(manifestBefore.totals.files, 2)
+    assert.equal(manifestBefore.totals.entries, 2)
+    assert.equal(manifestBefore.segments.length, 2)
+    assert.ok(manifestBefore.segments.every((segment) => /^[a-f0-9]{64}$/.test(segment.sha256)))
+    assert.equal((await verifyTaskArchive(archiveDir)).ok, true, 'manifest verifies after rotation')
+    const rotatedRead = await readTaskArchiveEntries(archiveDir)
+    assert.equal(rotatedRead.matched, 2, 'restore reads surviving gzip segments after rotation')
+    assert.deepEqual(rotatedRead.entries.map((entry) => entry.task.id).sort(), ['otk_r538_b', 'otk_r538_c'])
+    assert.equal(rotatedRead.manifestPresent, true)
+    assert.equal(rotatedRead.integrity.ok, true)
+
+    const missingDir = join(r538Dir, 'missing-segment')
+    await mkdir(missingDir)
+    const segment = manifestBefore.segments[0]!.file
+    const survivingSegment = manifestBefore.segments[1]!.file
+    await writeFile(join(missingDir, survivingSegment), await readFile(join(archiveDir, survivingSegment)))
+    await writeFile(join(missingDir, TASK_ARCHIVE_MANIFEST_FILE), await readFile(join(archiveDir, TASK_ARCHIVE_MANIFEST_FILE)))
+    const missingCheck = await verifyTaskArchive(missingDir)
+    assert.equal(missingCheck.ok, false)
+    assert.ok(missingCheck.issues.some((issue) => issue.reason === 'missing_segment' && issue.file === segment))
+    await assert.rejects(() => readTaskArchiveEntries(missingDir), (error: unknown) => error instanceof TaskArchiveIntegrityError && error.code === 'TASK_ARCHIVE_INTEGRITY_ERROR' && error.issues.some((issue) => issue.reason === 'missing_segment'))
+
+    const corruptDir = join(r538Dir, 'corrupt-segment')
+    await mkdir(corruptDir)
+    for (const seg of manifestBefore.segments) await copyFile(join(archiveDir, seg.file), join(corruptDir, seg.file))
+    await copyFile(join(archiveDir, TASK_ARCHIVE_MANIFEST_FILE), join(corruptDir, TASK_ARCHIVE_MANIFEST_FILE))
+    const corruptTarget = join(corruptDir, segment)
+    const goodBytes = await readFile(corruptTarget)
+    const brokenBytes = Buffer.from(goodBytes)
+    brokenBytes[brokenBytes.length - 1] = brokenBytes[brokenBytes.length - 1]! ^ 0xff
+    await writeFile(corruptTarget, brokenBytes)
+    const corruptCheck = await verifyTaskArchive(corruptDir)
+    assert.equal(corruptCheck.ok, false)
+    assert.ok(corruptCheck.issues.some((issue) => issue.reason === 'corrupted_segment' && issue.file === segment))
+    const r538Tsx = join(process.cwd(), 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx')
+    const restoreBad = spawnSync(r538Tsx, ['scripts/restore-tasks-archive.mts', '--dir', corruptDir, '--json'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(restoreBad.status, 2, 'restore CLI exits 2 on archive integrity errors')
+    assert.match(restoreBad.stderr, /TASK_ARCHIVE_INTEGRITY_ERROR/)
+    assert.match(restoreBad.stderr, /corrupted_segment/)
+    const restoreMissing = spawnSync(r538Tsx, ['scripts/restore-tasks-archive.mts', '--dir', missingDir, '--json'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(restoreMissing.status, 2, 'restore CLI detects missing segment')
+    assert.match(restoreMissing.stderr, /missing_segment/)
+    const restoreOk = spawnSync(r538Tsx, ['scripts/restore-tasks-archive.mts', '--dir', archiveDir, '--json'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(restoreOk.status, 0, restoreOk.stderr)
+    const restoreOkJson = JSON.parse(restoreOk.stdout) as { matched: number; manifestPresent: boolean; integrity: { ok: boolean } }
+    assert.equal(restoreOkJson.matched, 2)
+    assert.equal(restoreOkJson.manifestPresent, true)
+    assert.equal(restoreOkJson.integrity.ok, true)
+
+    const unlistedDir = join(r538Dir, 'unlisted-segment')
+    await mkdir(unlistedDir)
+    await copyFile(join(archiveDir, segment), join(unlistedDir, segment))
+    await copyFile(join(archiveDir, survivingSegment), join(unlistedDir, survivingSegment))
+    await copyFile(join(archiveDir, TASK_ARCHIVE_MANIFEST_FILE), join(unlistedDir, TASK_ARCHIVE_MANIFEST_FILE))
+    await copyFile(join(archiveDir, segment), join(unlistedDir, '2026-12-24.jsonl.gz'))
+    const unlistedCheck = await verifyTaskArchive(unlistedDir)
+    assert.ok(unlistedCheck.issues.some((issue) => issue.reason === 'unlisted_segment' && issue.file === '2026-12-24.jsonl.gz'), 'extra unlisted segment is reported')
+
+    // R538 verifier CLI: batch multiple directories, signed aggregate report, --verify-report.
+    const r538ExpA = join(r538Dir, 'exports-a')
+    const r538ExpB = join(r538Dir, 'exports-b')
+    await mkdir(r538ExpA)
+    await mkdir(r538ExpB)
+    const r538ChainFile = join(r538Dir, 'chain.json')
+    const r538Status = await new SlaDeliveryService(join(r538Dir, 'sla-deliveries.json')).queueStatus(20)
+    const r538JsonContent = renderSlaMetricsContent(r538Status, 'json').content
+    const r538Keys = generateKeyPairSync('ed25519')
+    const r538Pem = r538Keys.publicKey.export({ type: 'spki', format: 'pem' }).toString()
+    const r538Stamp = (payload: string) => ({
+      algorithm: 'Ed25519' as const,
+      keyId: 'r538-test-key',
+      publicKeyFingerprint: 'sha256:r538test',
+      publicKeyPem: r538Pem,
+      signature: cryptoSign(null, Buffer.from(payload, 'utf8'), r538Keys.privateKey).toString('base64'),
+      signedAt: '2026-12-27T12:00:00.000Z',
+    })
+    const r538Zeros = '0'.repeat(64)
+    const r538Id = `slaexp_${'a'.repeat(16)}`
+    const r538Payload = slaMetricsSigningPayload({ id: r538Id, createdAt: '2026-12-27T12:00:00.000Z', format: 'json', contentSha256: createHashHex(r538JsonContent), prevHash: r538Zeros })
+    const r538First = buildSlaMetricsExport({
+      status: r538Status, format: 'json', id: r538Id, index: 1, createdAt: '2026-12-27T12:00:00.000Z', prevHash: r538Zeros,
+      stamp: r538Stamp(r538Payload), filePath: `sla-metrics-exports/${r538Id}.json`,
+    })
+    await writeFile(join(r538ExpA, `${r538First.file.id}.json`), JSON.stringify(r538First.file))
+    await writeFile(join(r538ExpB, `${r538First.file.id}.json`), JSON.stringify(r538First.file))
+    await writeFile(r538ChainFile, JSON.stringify({ version: 1, entries: [r538First.chainEntry], trimmedStart: false, firstIndex: 1 }))
+    const r538Cli = (...cliArgs: string[]) => spawnSync(r538Tsx, ['scripts/verify-sla-export.mts', ...cliArgs], { cwd: process.cwd(), encoding: 'utf8' })
+    const r538BatchReport = join(r538Dir, 'batch-report.json')
+    const r538DirReportA = join(r538ExpA, 'sla-export-verification-report.json')
+    const r538DirReportB = join(r538ExpB, 'sla-export-verification-report.json')
+    const r538Batch = r538Cli('--dir', r538ExpA, '--dir', r538ExpB, '--chain', r538ChainFile, '--report', r538BatchReport, '--json')
+    assert.equal(r538Batch.status, 0, r538Batch.stderr || r538Batch.stdout)
+    const r538BatchJson = JSON.parse(r538Batch.stdout) as { ok: boolean; mode: string; total: number; passed: number; directories: Array<{ ok: boolean; reportFile: string }>; reportFile: string; integrity?: Record<string, unknown> }
+    assert.equal(r538BatchJson.mode, 'batch')
+    assert.equal(r538BatchJson.ok, true)
+    assert.equal(r538BatchJson.total, 2)
+    assert.equal(r538BatchJson.passed, 2)
+    assert.equal(r538BatchJson.directories.length, 2)
+    assert.equal(r538BatchJson.reportFile, r538BatchReport)
+    assert.ok(r538BatchJson.integrity, 'batch report is signed')
+    assert.equal(verifySignedSlaVerificationReport(r538BatchJson).ok, true, 'printed batch JSON verifies against its signature')
+    assert.equal(r538BatchJson.directories.every((entry) => entry.ok && entry.reportFile.endsWith('sla-export-verification-report.json')), true)
+    assert.equal(verifySignedSlaVerificationReport(JSON.parse(await readFile(r538BatchReport, 'utf8'))).ok, true, 'signed batch report verifies')
+    assert.equal(verifySignedSlaVerificationReport(JSON.parse(await readFile(r538DirReportA, 'utf8'))).ok, true)
+    assert.equal(verifySignedSlaVerificationReport(JSON.parse(await readFile(r538DirReportB, 'utf8'))).ok, true)
+    const r538Verify = r538Cli('--verify-report', r538BatchReport, '--verify-report', r538DirReportA, '--json')
+    assert.equal(r538Verify.status, 0, r538Verify.stderr || r538Verify.stdout)
+    const r538VerifyJson = JSON.parse(r538Verify.stdout) as { ok: boolean; mode: string; total: number; passed: number; results: Array<{ ok: boolean; hashValid: boolean; signatureValid: boolean }> }
+    assert.equal(r538VerifyJson.mode, 'verify-report')
+    assert.equal(r538VerifyJson.ok, true)
+    assert.equal(r538VerifyJson.total, 2)
+    assert.equal(r538VerifyJson.passed, 2)
+    assert.equal(r538VerifyJson.results.every((row) => row.ok && row.hashValid && row.signatureValid), true)
+    const r538BatchHuman = r538Cli('--dir', r538ExpA, '--dir', r538ExpB, '--chain', r538ChainFile, '--report', r538BatchReport)
+    assert.equal(r538BatchHuman.status, 0, r538BatchHuman.stderr || r538BatchHuman.stdout)
+    assert.match(r538BatchHuman.stdout, /BATCH SUMMARY: 2\/2 verified/)
+    assert.match(r538BatchHuman.stdout, /batch report integrity: sha256=/)
+    const r538TamperedPath = join(r538Dir, 'tampered-report.json')
+    const r538BatchStored = JSON.parse(await readFile(r538BatchReport, 'utf8')) as Record<string, unknown>
+    await writeFile(r538TamperedPath, JSON.stringify({ ...r538BatchStored, passed: 999 }))
+    const r538Tampered = r538Cli('--verify-report', r538TamperedPath, '--json')
+    assert.equal(r538Tampered.status, 1, 'tampered report exits 1')
+    const r538TamperedJson = JSON.parse(r538Tampered.stdout) as { ok: boolean; failed: number; results: Array<{ reason: string }> }
+    assert.equal(r538TamperedJson.ok, false)
+    assert.equal(r538TamperedJson.failed, 1)
+    assert.equal(r538TamperedJson.results[0]!.reason, 'report_hash_mismatch')
+    const r538BadJsonPath = join(r538Dir, 'bad-report.json')
+    await writeFile(r538BadJsonPath, '{not-json')
+    const r538BadJson = r538Cli('--verify-report', r538BadJsonPath)
+    assert.equal(r538BadJson.status, 2, 'unreadable/invalid report exits 2 with readable error')
+    assert.match(r538BadJson.stdout, /verify-report: .* ERROR \(invalid JSON report\)/)
+    const r538MissingReport = r538Cli('--verify-report', join(r538Dir, 'no-such-report.json'), '--json')
+    assert.equal(r538MissingReport.status, 2, 'missing report file exits 2')
+    const r538MultiHuman = r538Cli('--verify-report', r538BatchReport, '--verify-report', r538TamperedPath)
+    assert.equal(r538MultiHuman.status, 1)
+    assert.match(r538MultiHuman.stdout, /REPORT SUMMARY: 1\/2 verified, failed=1/)
+    // Combined directory verification and report check.
+    const r538Combined = r538Cli('--dir', r538ExpA, '--dir', r538ExpB, '--chain', r538ChainFile, '--verify-report', r538BatchReport, '--json')
+    assert.equal(r538Combined.status, 0, r538Combined.stderr || r538Combined.stdout)
+    const r538CombinedJson = JSON.parse(r538Combined.stdout) as { ok: boolean; reportVerification?: { ok: boolean; total: number } }
+    assert.equal(r538CombinedJson.ok, true)
+    assert.equal(r538CombinedJson.reportVerification?.ok, true)
+    assert.equal(r538CombinedJson.reportVerification?.total, 1)
+    const r538Usage = r538Cli('--dir', r538ExpA, '--dir', r538ExpB, '--report', 'not-json-path')
+    assert.equal(r538Usage.status, 2, 'bad --report extension exits 2')
+  } finally {
+    await rm(r538Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility, R538 gzip archive manifest/integrity, batch signed report CLI/--verify-report, audit cursor/export and orphan plans)')

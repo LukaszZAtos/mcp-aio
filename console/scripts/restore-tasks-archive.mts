@@ -9,7 +9,7 @@
  * Exit codes: 0 success, 2 usage, range or I/O error.
  */
 import { resolve } from 'node:path'
-import { readTaskArchiveEntries } from '../agent-env-mcp-server/src/lib/task-archive.js'
+import { readTaskArchiveEntries, TaskArchiveIntegrityError } from '../agent-env-mcp-server/src/lib/task-archive.js'
 import { ObservabilityTaskStore } from '../agent-env-mcp-server/src/store/observability-tasks.js'
 
 const USAGE = 'Usage: npm run restore:tasks-archive -- [--dir <archive-dir>] [--from <iso|ms>] [--to <iso|ms>] [--owner <tokenId>] [--limit <n>] [--offset <n>] [--json] [--restore <tasks.json>] [--dry-run] [--refresh-updated-at]'
@@ -111,13 +111,15 @@ try {
     matched: result.matched,
     filesScanned: result.filesScanned,
     skippedInvalid: result.skippedInvalid,
+    manifestPresent: result.manifestPresent,
+    integrity: result.integrity,
     entries: result.entries,
     ...(restore ? { restore: { targetFile, refreshUpdatedAt, ...restore } } : {}),
   }
   if (jsonOutput) {
     console.log(JSON.stringify(output, null, 2))
   } else {
-    console.log(`archive: ${dir} (files=${result.filesScanned}, matched=${result.matched}, returned=${result.entries.length}, invalid=${result.skippedInvalid})`)
+    console.log(`archive: ${dir} (files=${result.filesScanned}, matched=${result.matched}, returned=${result.entries.length}, invalid=${result.skippedInvalid}, manifest=${result.manifestPresent ? 'ok' : 'legacy'})`)
     for (const entry of result.entries) {
       const task = entry.task
       console.log(`task: ${String(task.id ?? '?')} owner=${String(task.ownerTokenId ?? 'unattributed')} status=${String(task.status ?? '?')} updatedAt=${String(task.updatedAt ?? '?')} file=${entry.archiveFile}`)
@@ -128,6 +130,13 @@ try {
     console.log('OK')
   }
 } catch (error) {
+  if (error instanceof TaskArchiveIntegrityError) {
+    console.error(`restore:tasks-archive: ${error.code}: ${error.message}`)
+    for (const issue of error.issues) {
+      console.error(`  - ${issue.reason}: ${issue.file}${issue.detail ? ` (${issue.detail})` : ''}`)
+    }
+    process.exit(2)
+  }
   console.error(`restore:tasks-archive: ${error instanceof Error ? error.message : String(error)}`)
   process.exit(2)
 }

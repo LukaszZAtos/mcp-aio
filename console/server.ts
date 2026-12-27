@@ -5,10 +5,10 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { appendFile, readdir, stat, unlink } from 'node:fs/promises'
+import { appendFile, lstat, readdir, realpath, stat, unlink } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { isIP } from 'node:net'
-import { basename, dirname, extname, join, resolve } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
@@ -156,7 +156,8 @@ import {
   type ToolSchemaInfo,
 } from './agent-env-mcp-server/src/lib/tool-learning.js'
 import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
-import { listTaskArchiveFiles, readTaskArchiveEntries } from './agent-env-mcp-server/src/lib/task-archive.js'
+import { listTaskArchiveFiles, readTaskArchiveEntries, TaskArchiveIntegrityError } from './agent-env-mcp-server/src/lib/task-archive.js'
+import { compareRetentionAuditNewer, encodeRetentionAuditCursor, parseRetentionAuditCursor, retentionAuditFilterContext } from './agent-env-mcp-server/src/lib/retention-audit-cursor.js'
 import {
   pruneObservabilityTasks,
   TASK_MAX_STORED,
@@ -8029,13 +8030,51 @@ export async function createMcpAioApp(
     }
   }
 
-  async function pruneSlaExportFiles(keptEntries: Array<Record<string, unknown>>, nowMs: number, options: { apply?: boolean } = {}): Promise<{
+  async function safeExportUnlink(dir: string, id: string): Promise<{ ok: boolean; blocked?: string }> {
+    if (!/^slaexp_[a-f0-9]{16}$/.test(id)) return { ok: false, blocked: 'invalid_id' }
+    const rootResolved = resolve(dir)
+    const candidate = resolve(rootResolved, `${id}.json`)
+    const rel = relative(rootResolved, candidate)
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) return { ok: false, blocked: 'outside_directory' }
+    const rootReal = await realpath(rootResolved).catch(() => rootResolved)
+    try {
+      const info = await lstat(candidate)
+      if (!info.isFile() || info.isSymbolicLink()) return { ok: false, blocked: 'not_regular_file' }
+      const realCandidate = await realpath(candidate)
+      const realRel = relative(rootReal, realCandidate)
+      if (!realRel || realRel.startsWith('..') || isAbsolute(realRel)) return { ok: false, blocked: 'outside_directory' }
+      await unlink(candidate)
+      return { ok: true }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true }
+      return { ok: false, blocked: 'unlink_failed' }
+    }
+  }
+
+  async function pruneSlaExportFiles(keptEntries: Array<Record<string, unknown>>, nowMs: number, options: { apply?: boolean; maxAgeMs?: number } = {}): Promise<{
     kept: Array<Record<string, unknown>>
     trimmed: boolean
     droppedIds: string[]
     droppedBytes: number
+    droppedFiles: number
+    filesToDelete: Array<{ id: string; file: string; sizeBytes: number; mtimeAt: string; ageMs: number }>
+    plannedFiles: Array<{ id: string; file: string; sizeBytes: number; mtimeAt: string; ageMs: number }>
+    plannedBytes: number
+    bytesToDelete: number
+    orphanPlan: {
+      thresholdMs: number
+      thresholdHours: number
+      files: Array<Record<string, unknown>>
+      filesToDelete: Array<Record<string, unknown>>
+      totalBytes: number
+      count: number
+    }
+    blockedFiles: string[]
   }> {
     const apply = options.apply !== false
+    const maxAgeMs = typeof options.maxAgeMs === 'number' && Number.isFinite(options.maxAgeMs)
+      ? Math.max(0, Math.trunc(options.maxAgeMs))
+      : stores.config.slaExportOrphanMaxAgeMs
     let files: Array<{ id: string; path: string; size: number; mtimeMs: number }> = []
     try {
       const names = await readdir(slaMetricsExportsDir)
@@ -8043,14 +8082,47 @@ export async function createMcpAioApp(
         const match = /^(slaexp_[a-f0-9]{16})\.json$/.exec(name)
         if (!match) continue
         try {
-          const info = await stat(join(slaMetricsExportsDir, name))
-          if (info.isFile()) files.push({ id: match[1], path: join(slaMetricsExportsDir, name), size: info.size, mtimeMs: info.mtimeMs })
+          const info = await lstat(join(slaMetricsExportsDir, name))
+          if (info.isFile() && !info.isSymbolicLink()) {
+            files.push({ id: match[1], path: join(slaMetricsExportsDir, name), size: info.size, mtimeMs: info.mtimeMs })
+          }
         } catch { /* file vanished */ }
       }
     } catch { /* directory missing */ }
+    const referenced = (id: string): boolean => keptEntries.some((entry) => entry.id === id)
+    const orphanPlanFiles = files
+      .filter((file) => !referenced(file.id))
+      .sort((a, b) => a.mtimeMs - b.mtimeMs || a.id.localeCompare(b.id))
+      .map((file) => {
+        const ageMs = Math.max(0, nowMs - file.mtimeMs)
+        const oldEnough = nowMs - file.mtimeMs > maxAgeMs
+        return {
+          id: file.id,
+          file: `${file.id}.json`,
+          sizeBytes: file.size,
+          mtimeMs: file.mtimeMs,
+          mtimeAt: new Date(file.mtimeMs).toISOString(),
+          ageMs,
+          olderThanOrphanMaxAge: oldEnough,
+          willDelete: oldEnough,
+        }
+      })
+    const filesToDelete = orphanPlanFiles
+      .filter((file) => file.willDelete)
+      .map((file) => ({ id: file.id, file: file.file, sizeBytes: file.sizeBytes, mtimeAt: file.mtimeAt, ageMs: file.ageMs }))
+    const bytesToDelete = filesToDelete.reduce((sum, file) => sum + file.sizeBytes, 0)
+    const orphanPlan = {
+      thresholdMs: maxAgeMs,
+      thresholdHours: Math.round((maxAgeMs / 3_600_000) * 100) / 100,
+      files: orphanPlanFiles,
+      filesToDelete,
+      totalBytes: bytesToDelete,
+      count: filesToDelete.length,
+    }
     let trimmed = false
     const droppedIds: string[] = []
     const failedDeletes = new Set<string>()
+    const blockedFiles = new Set<string>()
     const fileById = new Map(files.map((file) => [file.id, file]))
     const removedIds = new Set<string>()
     const isPresent = (file: { id: string; path: string }): boolean => apply ? existsSync(file.path) : !removedIds.has(file.id)
@@ -8065,18 +8137,24 @@ export async function createMcpAioApp(
         return true
       }
       const path = file?.path ?? join(slaMetricsExportsDir, `${id}.json`)
-      try {
-        await unlink(path)
+      const safePath = resolve(path)
+      const rootResolved = resolve(slaMetricsExportsDir)
+      const rel = relative(rootResolved, safePath)
+      if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+        blockedFiles.add(id)
+        return false
+      }
+      const result = await safeExportUnlink(slaMetricsExportsDir, id)
+      if (result.ok) {
         droppedIds.push(id)
         trimmed = true
         return true
-      } catch (error) {
-        return (error as NodeJS.ErrnoException).code === 'ENOENT'
       }
+      if (result.blocked) blockedFiles.add(id)
+      return false
     }
-    const referenced = (id: string): boolean => keptEntries.some((entry) => entry.id === id)
     for (const file of files) {
-      if (!referenced(file.id) && nowMs - file.mtimeMs > SLA_EXPORT_ORPHAN_MAX_AGE_MS) {
+      if (!referenced(file.id) && nowMs - file.mtimeMs > maxAgeMs) {
         if (!(await dropFile(file.id))) failedDeletes.add(file.id)
       }
     }
@@ -8113,7 +8191,20 @@ export async function createMcpAioApp(
       remaining = files.filter((file) => isPresent(file))
     }
     const droppedBytes = [...new Set(droppedIds)].reduce((sum, id) => sum + (fileById.get(id)?.size ?? 0), 0)
-    return { kept, trimmed, droppedIds, droppedBytes }
+    const plannedFiles = filesToDelete
+    return {
+      kept,
+      trimmed,
+      droppedIds,
+      droppedBytes,
+      droppedFiles: droppedIds.length,
+      filesToDelete,
+      plannedFiles,
+      plannedBytes: bytesToDelete,
+      bytesToDelete,
+      orphanPlan,
+      blockedFiles: [...blockedFiles],
+    }
   }
 
   async function exportSlaMetricsAudit(format: SlaMetricsFormat): Promise<{
@@ -8160,7 +8251,7 @@ export async function createMcpAioApp(
       entries = trimmed.kept as Array<Record<string, unknown>>
       for (const dropped of trimmed.dropped) {
         if (/^slaexp_[a-f0-9]{16}$/.test(dropped.id)) {
-          try { await unlink(join(slaMetricsExportsDir, `${dropped.id}.json`)) } catch { /* missing */ }
+          await safeExportUnlink(slaMetricsExportsDir, dropped.id)
         }
       }
       const dirPrune = await pruneSlaExportFiles(entries, nowMs)
@@ -8204,7 +8295,8 @@ export async function createMcpAioApp(
       slaMetricsExports: {
         maxFiles: SLA_EXPORT_FILE_MAX_COUNT,
         maxDirBytes: SLA_EXPORT_DIR_MAX_BYTES,
-        orphanMaxAgeHours: Math.round(SLA_EXPORT_ORPHAN_MAX_AGE_MS / 3_600_000),
+        orphanMaxAgeHours: Math.round((stores.config.slaExportOrphanMaxAgeMs / 3_600_000) * 100) / 100,
+        orphanMaxAgeMs: stores.config.slaExportOrphanMaxAgeMs,
       },
       osirisStallAlerts: {
         maxAlerts: OSIRIS_STALL_ALERTS_MAX,
@@ -8363,11 +8455,12 @@ export async function createMcpAioApp(
         const match = /^(slaexp_[a-f0-9]{16})\.json$/.exec(name)
         if (!match) continue
         try {
-          const info = await stat(join(slaMetricsExportsDir, name))
-          if (info.isFile()) exportFiles.push({ id: match[1], sizeBytes: info.size, mtimeMs: info.mtimeMs })
+          const info = await lstat(join(slaMetricsExportsDir, name))
+          if (info.isFile() && !info.isSymbolicLink()) exportFiles.push({ id: match[1], sizeBytes: info.size, mtimeMs: info.mtimeMs })
         } catch { /* vanished */ }
       }
     } catch { /* missing directory */ }
+    const orphanThresholdMs = stores.config.slaExportOrphanMaxAgeMs
     const orphanEntries = exportFiles
       .filter((file) => !chainIds.has(file.id))
       .sort((a, b) => a.mtimeMs - b.mtimeMs || a.id.localeCompare(b.id))
@@ -8376,7 +8469,16 @@ export async function createMcpAioApp(
         sizeBytes: file.sizeBytes,
         mtimeAt: new Date(file.mtimeMs).toISOString(),
         ageMs: Math.max(0, nowMs - file.mtimeMs),
-        olderThanOrphanMaxAge: nowMs - file.mtimeMs > SLA_EXPORT_ORPHAN_MAX_AGE_MS,
+        olderThanOrphanMaxAge: nowMs - file.mtimeMs > orphanThresholdMs,
+      }))
+    const orphanPlanEntries = orphanEntries
+      .filter((entry) => entry.olderThanOrphanMaxAge)
+      .map((entry) => ({
+        id: entry.id,
+        file: `${entry.id}.json`,
+        sizeBytes: entry.sizeBytes,
+        mtimeAt: entry.mtimeAt,
+        ageMs: entry.ageMs,
       }))
     const exports = {
       dir: 'sla-metrics-exports',
@@ -8385,6 +8487,16 @@ export async function createMcpAioApp(
       sizeBytes: exportFiles.reduce((sum, file) => sum + file.sizeBytes, 0),
       orphanFiles: orphanEntries.length,
       orphanBytes: orphanEntries.reduce((sum, file) => sum + file.sizeBytes, 0),
+      orphanMaxAgeMs: orphanThresholdMs,
+      orphanMaxAgeHours: Math.round((orphanThresholdMs / 3_600_000) * 100) / 100,
+      orphanPlan: {
+        thresholdMs: orphanThresholdMs,
+        thresholdHours: Math.round((orphanThresholdMs / 3_600_000) * 100) / 100,
+        files: orphanEntries,
+        filesToDelete: orphanPlanEntries,
+        count: orphanPlanEntries.length,
+        totalBytes: orphanPlanEntries.reduce((sum, file) => sum + file.sizeBytes, 0),
+      },
       orphans: orphanEntries,
       ...timeBounds(exportFiles.map((file) => file.mtimeMs)),
     }
@@ -10165,6 +10277,13 @@ export async function createMcpAioApp(
             droppedFiles: files.droppedIds.length,
             droppedFileIds: files.droppedIds,
             droppedBytes: files.droppedBytes,
+            droppedFilesPlan: files.filesToDelete,
+            filesToDelete: files.filesToDelete,
+            plannedFiles: files.plannedFiles,
+            plannedBytes: files.plannedBytes,
+            bytesToDelete: files.bytesToDelete,
+            orphanPlan: files.orphanPlan,
+            blockedFiles: files.blockedFiles,
             trimmedStart,
             firstIndex: firstIndex ?? null,
             trimmedAt,
@@ -10185,6 +10304,12 @@ export async function createMcpAioApp(
           droppedFiles: chainResult.droppedFiles,
           droppedFileIds: chainResult.droppedFileIds,
           droppedBytes: chainResult.droppedBytes,
+          filesToDelete: chainResult.filesToDelete,
+          plannedFiles: chainResult.plannedFiles,
+          plannedBytes: chainResult.plannedBytes,
+          bytesToDelete: chainResult.bytesToDelete,
+          orphanPlan: chainResult.orphanPlan,
+          blockedFiles: chainResult.blockedFiles,
         }
       } catch (error) {
         const message = describeError(error)
@@ -10262,6 +10387,7 @@ export async function createMcpAioApp(
         generatedAt: at,
         actor: { label: actor, tokenId: actorTokenId, role: 'admin' },
         actions,
+        orphanPlan: (actions.exports as { orphanPlan?: unknown } | undefined)?.orphanPlan ?? null,
         orphans: (status.exports as { orphans?: unknown }).orphans ?? [],
         health: status.health,
         audit: {
@@ -10347,6 +10473,10 @@ export async function createMcpAioApp(
         },
       })
     } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, issues: error.issues })
+        return
+      }
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -10401,11 +10531,17 @@ export async function createMcpAioApp(
         ...restored,
       })
     } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, issues: error.issues })
+        return
+      }
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
 
-  // R537: operator history of retention prune audit events, newest first, with filters and pages.
+  // R537/R538: operator history of retention prune audit events. Newest first;
+  // cursor `before`/`after` is bound to the normalized filter context, and
+  // `format=csv|json` exports all matching events with readable columns.
   app.get('/api/observability/retention/audit', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const fromParsed = parseRetentionTimeValue(req.query.from)
@@ -10414,12 +10550,28 @@ export async function createMcpAioApp(
       const rawDryRun = typeof req.query.dryRun === 'string' ? req.query.dryRun.trim().toLowerCase() : ''
       const rawPage = typeof req.query.page === 'string' ? req.query.page.trim() : ''
       const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : ''
+      const rawBefore = typeof req.query.before === 'string' ? req.query.before.trim() : ''
+      const rawAfter = typeof req.query.after === 'string' ? req.query.after.trim() : ''
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : ''
+      if (rawFormat && rawFormat !== 'csv' && rawFormat !== 'json') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
+        return
+      }
       if (!fromParsed.ok || !toParsed.ok || rawActor.length > 120 || (fromParsed.ms !== null && toParsed.ms !== null && fromParsed.ms > toParsed.ms)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_RANGE', error: 'INVALID_RETENTION_AUDIT_RANGE' })
         return
       }
       if (rawDryRun && rawDryRun !== 'true' && rawDryRun !== 'false' && rawDryRun !== '1' && rawDryRun !== '0') {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_DRY_RUN', error: 'INVALID_RETENTION_AUDIT_DRY_RUN' })
+        return
+      }
+      const dryRunFilter = rawDryRun === 'true' || rawDryRun === '1' ? true : rawDryRun === 'false' || rawDryRun === '0' ? false : null
+      if (rawBefore && rawAfter) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
+        return
+      }
+      if ((rawBefore || rawAfter) && rawPage) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
         return
       }
       if ((rawPage && !/^[1-9]\d*$/.test(rawPage)) || (rawLimit && !/^[1-9]\d*$/.test(rawLimit))) {
@@ -10432,16 +10584,41 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_PAGING', error: 'INVALID_RETENTION_AUDIT_PAGING' })
         return
       }
-      const dryRunFilter = rawDryRun === 'true' || rawDryRun === '1' ? true : rawDryRun === 'false' || rawDryRun === '0' ? false : null
+      const filterContext = retentionAuditFilterContext({
+        fromMs: fromParsed.ms,
+        toMs: toParsed.ms,
+        actor: rawActor || null,
+        dryRun: dryRunFilter,
+      })
+      let cursorDirection: 'before' | 'after' | null = null
+      let cursorAnchor: { ts: string; seq: number; id: string } | null = null
+      if (rawBefore || rawAfter) {
+        cursorDirection = rawBefore ? 'before' : 'after'
+        const parsedCursor = parseRetentionAuditCursor(rawBefore || rawAfter)
+        if (!parsedCursor.ok) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_CURSOR', error: 'INVALID_RETENTION_AUDIT_CURSOR', detail: parsedCursor.error })
+          return
+        }
+        if (parsedCursor.cursor.filtersHash !== filterContext.hash) {
+          sendRedactedJson(res, 400, {
+            ok: false,
+            code: 'INVALID_RETENTION_AUDIT_CURSOR_CONTEXT',
+            error: 'INVALID_RETENTION_AUDIT_CURSOR_CONTEXT',
+            message: 'Retention audit cursor filters do not match this request. Reuse the same filters or start again without before/after.',
+          })
+          return
+        }
+        cursorAnchor = parsedCursor.cursor.anchor
+      }
       const sinceIso = fromParsed.ms === null ? '1970-01-01T00:00:00.000Z' : new Date(fromParsed.ms).toISOString()
       const collected: Array<Record<string, unknown>> = []
-      let cursor: string | undefined
+      let scanCursor: string | undefined
       for (let pass = 0; pass < 20; pass += 1) {
         const eventPage = await stores.events.list({
           access: { operator: true },
           name: 'observability.retention.pruned',
           since: sinceIso,
-          cursor: pass === 0 ? undefined : cursor,
+          cursor: pass === 0 ? undefined : scanCursor,
           limit: 100,
         })
         for (const event of eventPage.events) {
@@ -10477,37 +10654,136 @@ export async function createMcpAioApp(
             description: event.description,
           })
         }
-        if (!eventPage.hasMore || !eventPage.cursor || eventPage.cursor === cursor) break
-        cursor = eventPage.cursor
+        if (!eventPage.hasMore || !eventPage.cursor || eventPage.cursor === scanCursor) break
+        scanCursor = eventPage.cursor
       }
-      collected.sort((a, b) => {
-        const ta = Date.parse(String(a.ts))
-        const tb = Date.parse(String(b.ts))
-        if (ta !== tb) return tb - ta
-        return Number(b.seq ?? 0) - Number(a.seq ?? 0)
+      const anchorOf = (row: Record<string, unknown>): { ts: string; seq: number; id: string } => ({
+        ts: String(row.ts ?? ''),
+        seq: Number(row.seq ?? 0),
+        id: String(row.id ?? ''),
       })
+      collected.sort((a, b) => compareRetentionAuditNewer(anchorOf(b), anchorOf(a)))
       const total = collected.length
+      const filtersPayload = {
+        from: fromParsed.ms === null ? null : new Date(fromParsed.ms).toISOString(),
+        to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
+        actor: rawActor || null,
+        dryRun: dryRunFilter,
+      }
+      const generatedAt = new Date().toISOString()
+      const stamp = generatedAt.slice(0, 10)
+      const csvCell = (value: unknown): string => {
+        const text = value === null || value === undefined ? '' : String(value)
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+      }
+      if (rawFormat) {
+        if (rawFormat === 'csv') {
+          const header = 'id,ts,actor,actorTokenId,dryRun,changedStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,errorStates,description'
+          const rows = collected.map((event) => {
+            const counts = (event.counts ?? {}) as Record<string, number>
+            return [
+              event.id,
+              event.ts,
+              event.actor,
+              event.actorTokenId ?? '',
+              event.dryRun === true ? 'true' : 'false',
+              Array.isArray(event.changedStates) ? event.changedStates.join(';') : '',
+              counts.droppedEntries ?? 0,
+              counts.droppedFiles ?? 0,
+              counts.droppedAlerts ?? 0,
+              counts.droppedDeliveries ?? 0,
+              counts.droppedRuns ?? 0,
+              counts.droppedTasks ?? 0,
+              counts.archivedTasks ?? 0,
+              counts.archiveRotations ?? 0,
+              counts.archiveRotatedFiles ?? 0,
+              counts.orphanFiles ?? 0,
+              Array.isArray(event.errorStates) ? event.errorStates.join(';') : '',
+              event.description ?? '',
+            ].map(csvCell).join(',')
+          })
+          res.status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.csv"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(`${[header, ...rows].join('\r\n')}\r\n`)
+          return
+        }
+        res.setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.json"`)
+        sendRedactedJson(res, 200, {
+          ok: true,
+          format: 'json',
+          generatedAt,
+          event: 'observability.retention.pruned',
+          filters: filtersPayload,
+          total,
+          count: total,
+          events: collected,
+          pagination: {
+            mode: 'export',
+            direction: null,
+            page: 1,
+            limit: total,
+            total,
+            pages: 1,
+            returned: total,
+            hasMore: false,
+            hasPrevious: false,
+            nextCursor: null,
+            prevCursor: null,
+          },
+        })
+        return
+      }
+      let slice: Array<Record<string, unknown>>
+      let sliceStart = 0
+      let hasMore = false
+      let hasPrevious = false
+      if (cursorAnchor && cursorDirection) {
+        const anchor = cursorAnchor
+        const eligible = cursorDirection === 'before'
+          ? collected.filter((event) => compareRetentionAuditNewer(anchorOf(event), anchor) < 0)
+          : collected.filter((event) => compareRetentionAuditNewer(anchorOf(event), anchor) > 0)
+        slice = eligible.slice(0, limit)
+        if (slice.length > 0) {
+          sliceStart = Math.max(0, collected.indexOf(slice[0]!))
+          const firstAnchor = anchorOf(slice[0]!)
+          const lastAnchor = anchorOf(slice[slice.length - 1]!)
+          hasMore = collected.some((event) => compareRetentionAuditNewer(lastAnchor, anchorOf(event)) > 0)
+          hasPrevious = collected.some((event) => compareRetentionAuditNewer(anchorOf(event), firstAnchor) > 0)
+        }
+      } else {
+        sliceStart = (page - 1) * limit
+        slice = collected.slice(sliceStart, sliceStart + limit)
+        hasMore = sliceStart + slice.length < total
+        hasPrevious = page > 1
+      }
       const pages = Math.max(1, Math.ceil(total / limit))
-      const slice = collected.slice((page - 1) * limit, page * limit)
+      const currentPage = cursorAnchor ? Math.floor(sliceStart / limit) + 1 : page
+      const nextCursor = slice.length > 0 && hasMore
+        ? encodeRetentionAuditCursor(filterContext.hash, anchorOf(slice[slice.length - 1]!))
+        : null
+      const prevCursor = slice.length > 0 && hasPrevious
+        ? encodeRetentionAuditCursor(filterContext.hash, anchorOf(slice[0]!))
+        : null
       sendRedactedJson(res, 200, {
         ok: true,
-        generatedAt: new Date().toISOString(),
+        generatedAt,
         event: 'observability.retention.pruned',
-        filters: {
-          from: fromParsed.ms === null ? null : new Date(fromParsed.ms).toISOString(),
-          to: toParsed.ms === null ? null : new Date(toParsed.ms).toISOString(),
-          actor: rawActor || null,
-          dryRun: dryRunFilter,
-        },
+        filters: filtersPayload,
         events: slice,
         pagination: {
-          page,
+          mode: cursorAnchor ? 'cursor' : 'page',
+          direction: cursorDirection,
+          page: currentPage,
           limit,
           total,
           pages,
           returned: slice.length,
-          hasMore: page < pages,
-          hasPrevious: page > 1,
+          hasMore,
+          hasPrevious,
+          nextCursor,
+          prevCursor,
         },
       })
     } catch (error) {

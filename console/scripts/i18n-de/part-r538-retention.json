@@ -1,0 +1,6 @@
+{
+  "retention.auditExportCsv": "Audit exportieren (CSV)",
+  "retention.auditExportJson": "Audit exportieren (JSON)",
+  "retention.orphanPlan": "Plan zur Bereinigung verwaister Dateien: {files} Dateien, {bytes}",
+  "retention.orphanThreshold": "Altersschwelle für verwaiste Dateien: {hours} h"
+}

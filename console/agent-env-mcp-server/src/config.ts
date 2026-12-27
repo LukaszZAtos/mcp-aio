@@ -3,6 +3,7 @@ import { delimiter, join, resolve } from 'node:path'
 
 import { readProductVersion, SERVER_CARD_NAME } from './lib/server-identity.js'
 import { parseSlaRoutes, type SlaRouteMap } from './lib/sla-routing.js'
+import { SLA_EXPORT_ORPHAN_MAX_AGE_MS } from './lib/sla-metrics-export.js'
 
 function intEnv(name: string, fallback: number): number {
   const raw = process.env[name]?.trim()
@@ -273,6 +274,8 @@ export interface Config {
   skillSyncBackoffMs: number
   /** R527: SLA watch interval for breach events and snooze reminders. */
   slaWatchIntervalMs: number
+  /** R538: configurable orphan export retention threshold (default 24 hours). */
+  slaExportOrphanMaxAgeMs: number
   /** R528: SLA routing by team/on-call, second-level delay and daily digest hour. */
   slaRoutes: SlaRouteMap
   slaSecondLevelMinutes: number
@@ -559,6 +562,13 @@ export const config: Config = {
   skillSyncMaxSources: intEnv('AGENT_ENV_SKILL_SYNC_MAX_SOURCES', 12),
   skillSyncBackoffMs: intEnv('AGENT_ENV_SKILL_SYNC_BACKOFF_MS', 15 * 60_000),
   slaWatchIntervalMs: intEnv('AGENT_ENV_SLA_WATCH_INTERVAL_MS', 60_000),
+  slaExportOrphanMaxAgeMs: (() => {
+    const msRaw = process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_MS?.trim()
+    if (msRaw && /^\d+$/.test(msRaw)) return Math.max(60_000, Math.min(365 * 24 * 60 * 60_000, Number(msRaw)))
+    const hoursRaw = process.env.AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_HOURS?.trim()
+    const hours = hoursRaw && /^\d+$/.test(hoursRaw) ? Math.max(1, Math.min(8760, Number(hoursRaw))) : Math.round(SLA_EXPORT_ORPHAN_MAX_AGE_MS / 3_600_000)
+    return hours * 3_600_000
+  })(),
   slaRoutes: parseSlaRoutes(process.env.AGENT_ENV_SLA_ROUTES),
   slaSecondLevelMinutes: intEnv('AGENT_ENV_SLA_SECOND_LEVEL_MINUTES', 30),
   slaDigestHourUtc: boundedIntEnv('AGENT_ENV_SLA_DIGEST_HOUR_UTC', 8, 0, 23),

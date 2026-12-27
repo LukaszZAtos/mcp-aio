@@ -10663,5 +10663,25 @@
     "key": "retention.auditNext",
     "pl": "Następna",
     "en": "Next"
+  },
+  {
+    "key": "retention.auditExportCsv",
+    "pl": "Eksport audytu (CSV)",
+    "en": "Export audit (CSV)"
+  },
+  {
+    "key": "retention.auditExportJson",
+    "pl": "Eksport audytu (JSON)",
+    "en": "Export audit (JSON)"
+  },
+  {
+    "key": "retention.orphanPlan",
+    "pl": "Plan usunięcia orphanów: {files} plików, {bytes}",
+    "en": "Orphan cleanup plan: {files} files, {bytes}"
+  },
+  {
+    "key": "retention.orphanThreshold",
+    "pl": "Próg wieku orphanów: {hours} h",
+    "en": "Orphan age threshold: {hours} h"
   }
 ]

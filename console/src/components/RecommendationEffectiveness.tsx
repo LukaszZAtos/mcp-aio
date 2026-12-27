@@ -180,7 +180,7 @@ interface RetentionAuditEvent {
 }
 interface RetentionAuditData {
   events?: RetentionAuditEvent[]
-  pagination?: { page?: number; limit?: number; total?: number; pages?: number; returned?: number; hasMore?: boolean; hasPrevious?: boolean }
+  pagination?: { mode?: string; direction?: 'before' | 'after' | null; page?: number; limit?: number; total?: number; pages?: number; returned?: number; hasMore?: boolean; hasPrevious?: boolean; nextCursor?: string | null; prevCursor?: string | null }
 }
 interface RetentionPruneResult {
   ok: boolean
@@ -188,6 +188,7 @@ interface RetentionPruneResult {
   generatedAt?: string
   actor?: { label?: string; tokenId?: string | null; role?: string }
   actions?: Record<string, Record<string, unknown>>
+  orphanPlan?: { thresholdMs?: number; thresholdHours?: number; count?: number; totalBytes?: number; filesToDelete?: Array<{ id: string; file: string; sizeBytes: number; mtimeAt: string; ageMs: number }> } | null
   orphans?: RetentionOrphan[]
   health?: RetentionHealth
   audit?: { recorded?: boolean; eventId?: string | null; event?: string; at?: string; actor?: string; dryRun?: boolean; changedStates?: string[] }
@@ -205,6 +206,9 @@ interface RetentionStatus {
     orphanFiles?: number
     orphanBytes?: number
     orphans?: RetentionOrphan[]
+    orphanMaxAgeHours?: number
+    orphanMaxAgeMs?: number
+    orphanPlan?: { thresholdMs?: number; thresholdHours?: number; filesToDelete?: Array<{ id: string; file: string; sizeBytes: number; mtimeAt: string; ageMs: number }>; count?: number; totalBytes?: number }
     oldestAt?: string | null
     newestAt?: string | null
   }
@@ -291,6 +295,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [auditFrom, setAuditFrom] = useState('')
   const [auditTo, setAuditTo] = useState('')
   const [auditPage, setAuditPage] = useState(1)
+  const [auditCursor, setAuditCursor] = useState<{ direction: 'before' | 'after'; token: string } | null>(null)
   const RETENTION_AUDIT_PAGE_SIZE = 5
 
   const loadSlaExports = async (): Promise<void> => {
@@ -306,10 +311,18 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const loadRetentionAudit = async (
     page = auditPage,
     filters?: { actor?: string; dryRun?: string; from?: string; to?: string },
+    cursor: { direction: 'before' | 'after'; token: string } | null = auditCursor,
   ): Promise<void> => {
     setRetentionAuditLoading(true)
     try {
-      const params = new URLSearchParams({ page: String(Math.max(1, page)), limit: String(RETENTION_AUDIT_PAGE_SIZE) })
+      const params = new URLSearchParams()
+      if (cursor?.token) {
+        params.set(cursor.direction, cursor.token)
+        params.set('limit', String(RETENTION_AUDIT_PAGE_SIZE))
+      } else {
+        params.set('page', String(Math.max(1, page)))
+        params.set('limit', String(RETENTION_AUDIT_PAGE_SIZE))
+      }
       const actor = (filters?.actor ?? auditActor).trim()
       const dryRun = filters?.dryRun ?? auditDryRun
       const from = (filters?.from ?? auditFrom).trim()
@@ -330,8 +343,9 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   }
 
   const applyRetentionAuditFilters = (): void => {
+    setAuditCursor(null)
     setAuditPage(1)
-    void loadRetentionAudit(1)
+    void loadRetentionAudit(1, undefined, null)
   }
 
   const resetRetentionAuditFilters = (): void => {
@@ -339,8 +353,42 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     setAuditDryRun('all')
     setAuditFrom('')
     setAuditTo('')
+    setAuditCursor(null)
     setAuditPage(1)
-    void loadRetentionAudit(1, { actor: '', dryRun: 'all', from: '', to: '' })
+    void loadRetentionAudit(1, { actor: '', dryRun: 'all', from: '', to: '' }, null)
+  }
+
+  const downloadRetentionAudit = async (format: 'csv' | 'json'): Promise<void> => {
+    try {
+      const token = getMemoryBearerToken()
+      const params = new URLSearchParams({ format })
+      const actor = auditActor.trim()
+      const dryRun = auditDryRun
+      const from = auditFrom.trim()
+      const to = auditTo.trim()
+      if (actor) params.set('actor', actor)
+      if (dryRun === 'true') params.set('dryRun', 'true')
+      else if (dryRun === 'false') params.set('dryRun', 'false')
+      if (from) params.set('from', from)
+      if (to) params.set('to', to)
+      const response = await fetch(`/api/observability/retention/audit?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `retention-audit.${format}`
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 0)
+    } catch {
+      setRetentionAuditError(__t('retention.auditError'))
+    }
   }
 
   const downloadRetentionOrphans = async (format: 'csv' | 'json'): Promise<void> => {
@@ -383,9 +431,10 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
         archived: formatNumber(num(actions.tasks?.archived)),
       }
       setRetentionPruneMessage(dryRun ? __t('retention.prunePreview', params) : __t('retention.pruneDone', params))
+      setAuditCursor(null)
       setAuditPage(1)
       await loadSlaExports()
-      await loadRetentionAudit(1)
+      await loadRetentionAudit(1, undefined, null)
     } catch {
       setRetentionPruneError(__t('retention.pruneError'))
     } finally {
@@ -1043,6 +1092,14 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                       })}
                     </div>
                   )}
+                  {retentionPrune?.orphanPlan && typeof retentionPrune.orphanPlan === 'object' && (
+                    <div data-retention-orphan-plan className="font-mono text-micro text-muted-ink">
+                      {__t('retention.orphanPlan', {
+                        files: formatNumber(Number((retentionPrune.orphanPlan as { count?: number }).count ?? 0)),
+                        bytes: formatBytes(Number((retentionPrune.orphanPlan as { totalBytes?: number }).totalBytes ?? 0)),
+                      })}
+                    </div>
+                  )}
                   {retentionPruneError && <p role="alert" className="text-danger">{retentionPruneError}</p>}
                   <div data-retention-audit className="space-y-1 border-t border-line pt-2 font-mono text-micro text-muted-ink">
                     <div className="uppercase text-ph">{__t('retention.auditTitle')}</div>
@@ -1103,6 +1160,24 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                       >
                         {__t('retention.auditFilterReset')}
                       </button>
+                      <button
+                        type="button"
+                        data-retention-audit-export="csv"
+                        disabled={retentionAuditLoading}
+                        onClick={() => void downloadRetentionAudit('csv')}
+                        className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                      >
+                        {__t('retention.auditExportCsv')}
+                      </button>
+                      <button
+                        type="button"
+                        data-retention-audit-export="json"
+                        disabled={retentionAuditLoading}
+                        onClick={() => void downloadRetentionAudit('json')}
+                        className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                      >
+                        {__t('retention.auditExportJson')}
+                      </button>
                     </div>
                     {retentionAuditLoading && <div data-retention-audit-loading>{__t('retention.auditLoading')}</div>}
                     {retentionAuditError && <p role="alert" className="text-danger">{retentionAuditError}</p>}
@@ -1137,9 +1212,18 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                           data-retention-audit-nav="prev"
                           disabled={!retentionAudit.pagination.hasPrevious || retentionAuditLoading}
                           onClick={() => {
-                            const next = Math.max(1, auditPage - 1)
-                            setAuditPage(next)
-                            void loadRetentionAudit(next)
+                            const next = Math.max(1, (retentionAudit.pagination?.page ?? auditPage) - 1)
+                            const token = retentionAudit.pagination?.prevCursor
+                            if (token) {
+                              const cursor = { direction: 'after' as const, token }
+                              setAuditCursor(cursor)
+                              setAuditPage(next)
+                              void loadRetentionAudit(next, undefined, cursor)
+                            } else {
+                              setAuditCursor(null)
+                              setAuditPage(next)
+                              void loadRetentionAudit(next, undefined, null)
+                            }
                           }}
                           className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-40"
                         >
@@ -1150,9 +1234,18 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                           data-retention-audit-nav="next"
                           disabled={!retentionAudit.pagination.hasMore || retentionAuditLoading}
                           onClick={() => {
-                            const next = auditPage + 1
-                            setAuditPage(next)
-                            void loadRetentionAudit(next)
+                            const next = (retentionAudit.pagination?.page ?? auditPage) + 1
+                            const token = retentionAudit.pagination?.nextCursor
+                            if (token) {
+                              const cursor = { direction: 'before' as const, token }
+                              setAuditCursor(cursor)
+                              setAuditPage(next)
+                              void loadRetentionAudit(next, undefined, cursor)
+                            } else {
+                              setAuditCursor(null)
+                              setAuditPage(next)
+                              void loadRetentionAudit(next, undefined, null)
+                            }
                           }}
                           className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-40"
                         >

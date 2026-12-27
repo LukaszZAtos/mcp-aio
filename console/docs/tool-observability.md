@@ -476,3 +476,35 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   `[data-retention-audit]` with filter inputs `actor|dryRun|from|to`, actions
   `apply|reset`, rows `[data-retention-audit-row]` (with
   `data-retention-audit-dry-run`) and paging buttons `prev|next`.
+
+## R538 audit cursor/export, gzip archive manifest and orphan plan
+
+`GET /api/observability/retention/audit` keeps page/limit compatibility and
+adds `before`/`after` cursor tokens `{ v: 1, filtersHash, anchor: { ts, seq, id } }`.
+`filtersHash` binds `from`, `to`, `actor` and `dryRun`; reusing a token with
+different filters returns 400 `INVALID_RETENTION_AUDIT_CURSOR_CONTEXT` with a
+message telling the operator to reuse filters or start again. Invalid tokens
+return `INVALID_RETENTION_AUDIT_CURSOR`; `before`+`after` or cursor+`page`
+return `INVALID_RETENTION_AUDIT_PAGING`. Pagination returns `mode` (`page` or
+`cursor`), `direction`, `page`, `pages`, `total`, `hasMore`, `hasPrevious`,
+`nextCursor` and `prevCursor`. `format=csv|json` exports every filtered event
+with `Content-Disposition`; invalid format returns `INVALID_RETENTION_AUDIT_FORMAT`.
+The operator panel uses `prevCursor`/`nextCursor` and offers CSV/JSON export
+buttons.
+
+Task archives are gzip segments (`YYYY-MM-DD.jsonl.gz`,
+`YYYY-MM-DD.partN.jsonl.gz`) with `archive-manifest.json` containing version,
+totals and per-segment `{ file, date, part, compression, entries, bytes,
+rawBytes, sha256, updatedAt }`. Archive read and restore verify hashes, counts
+and gzip data before returning entries. Missing, corrupted, unlisted or
+malformed manifest issues raise `TaskArchiveIntegrityError` (409
+`TASK_ARCHIVE_INTEGRITY_ERROR` with `issues`; CLI exit 2 with readable issues).
+Legacy plain `.jsonl` archives without a manifest stay readable.
+
+Orphan retention threshold is configurable with
+`AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_HOURS` (1–8760, default 24) or
+`AGENT_ENV_SLA_EXPORT_ORPHAN_MAX_AGE_MS`. `GET /api/observability/retention`
+returns `orphanMaxAgeHours` and an `orphanPlan`; dry-run prune returns
+`filesToDelete`/`plannedFiles` with file names, sizes, ages and
+`plannedBytes`/`bytesToDelete`. Scan ignores symlinks and delete checks regular
+file type plus `realpath` containment in the exports directory.

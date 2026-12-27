@@ -203,3 +203,22 @@ Retention prune and archive (R536):
   output verifies with the same routine as the artifact. CLI text output adds
   `scannedFiles`, `passed`, `failed`, `skipped`, `recursive`,
   `includeNonstandard` and report integrity status.
+
+## R538 batch directories, signed aggregate report and `--verify-report`
+
+`npm run verify:sla-export` accepts `--dir` more than once. Each directory is
+verified with the same `--recursive`/`--include-nonstandard` options and gets
+its own signed report artifact (`<dir>/sla-export-verification-report.json`).
+With several directories and `--report <batch.json>`, the CLI writes a signed
+aggregate report with `mode: "batch"`, `directories[]`, `reportFiles[]`,
+totals and `artifactErrors`; without `--report` it prints the batch summary and
+per-directory report paths.
+
+`--verify-report <file>` verifies one or more signed directory or batch reports
+(repeat the flag), checking the report hash and Ed25519 signature with
+`verifySignedSlaVerificationReport`. It can run alone or together with `--dir`
+(combined JSON adds `reportVerification`). Output lists
+`verify-report: <file> OK|FAIL|ERROR (...)` and `REPORT SUMMARY: passed/total`.
+Exit codes are 0 when all directories and reports verify, 1 for a verification
+failure or tampered report, and 2 for usage, missing/unreadable files, invalid
+JSON or a report artifact write error.
