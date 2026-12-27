@@ -62,6 +62,10 @@ export const EVENT_NAMES = [
   'observability.retention.schedule.updated',
   'observability.retention.schedule.restored',
   'observability.retention.schedule.alarm',
+  // R542: bulk schedule approval and saved retention audit filter views.
+  'observability.retention.schedule.bulk_approved',
+  'observability.retention.audit.view.saved',
+  'observability.retention.audit.view.deleted',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -419,7 +423,13 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
     case 'observability.retention.schedule.restored':
       return `Retention prune schedule restored by ${text('actor') || 'operator'} from audit event ${text('sourceEventId') || 'unknown'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
     case 'observability.retention.schedule.alarm':
-      return `Retention prune schedule alarm (${text('severity') || 'warn'}): ${text('codes') || 'RETENTION_SCHEDULE_ALARM'} (${text('reasons') || 'unknown'}), last status ${text('lastStatus') || 'never'}; delivered ${typeof data.deliveries === 'number' ? data.deliveries : 0} notification(s)${text('routes') ? ` via ${text('routes')}` : ''}.`
+      return `Retention prune schedule alarm level ${typeof data.level === 'number' ? data.level : 1} (${text('severity') || 'warn'}): ${text('codes') || 'RETENTION_SCHEDULE_ALARM'} (${text('reasons') || 'unknown'}), last status ${text('lastStatus') || 'never'}; delivered ${typeof data.deliveries === 'number' ? data.deliveries : 0} notification(s)${text('routes') ? ` via ${text('routes')}` : ''}${text('routeFailures') && text('routeFailures') !== 'none' ? `, failures ${text('routeFailures')}` : ''}.`
+    case 'observability.retention.schedule.bulk_approved':
+      return `Retention prune schedule bulk changes approved by ${text('actor') || 'operator'}: ${typeof data.changeCount === 'number' ? data.changeCount : 0} field(s) changed (${text('changed') || 'none'}), preview ${text('previewHash') || 'none'}.`
+    case 'observability.retention.audit.view.saved':
+      return `Retention audit filter view ${text('viewId') || 'unknown'} (${text('name') || 'unnamed'}) saved by ${text('actor') || 'operator'}.`
+    case 'observability.retention.audit.view.deleted':
+      return `Retention audit filter view ${text('viewId') || 'unknown'} deleted by ${text('actor') || 'operator'}.`
     case 'observability.retention.schedule.updated':
       return `Retention prune schedule updated by ${text('actor') || 'operator'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
     case 'observability.retention.archive.rotated':

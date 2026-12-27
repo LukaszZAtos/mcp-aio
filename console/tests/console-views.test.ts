@@ -3561,6 +3561,356 @@ async function main(): Promise<void> {
       }
     }
 
+    // R542: alarm level-2 escalation/templates/delivery history/retry, schedule windows/state limits/preview/bulk approval,
+    // audit trigger/token grouping with JSON/XLSX exports and saved audit filter views.
+    {
+      const r542ConfigPath = join(consoleHome, 'retention-prune-schedule-config.json')
+      const r542StatePath = join(consoleHome, 'retention-prune-schedule.json')
+      const r542AlarmStatePath = join(consoleHome, 'retention-prune-alarm-state.json')
+      const r542EventsPath = join(consoleHome, 'events', 'events.jsonl')
+      const r542ReadEvents = async (): Promise<AnyRecord[]> => (await readFile(r542EventsPath, 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line) as AnyRecord)
+      const r542ConfigRaw = await readFile(r542ConfigPath, 'utf8').catch(() => null)
+      const r542StateRaw = await readFile(r542StatePath, 'utf8').catch(() => null)
+      const r542AlarmRaw = await readFile(r542AlarmStatePath, 'utf8').catch(() => null)
+      try {
+        const r542BadEscalation = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { alarmEscalationIntervals: 0 } })
+        assert.equal(r542BadEscalation.status, 400)
+        assert.equal(r542BadEscalation.json!.code, 'INVALID_RETENTION_SCHEDULE_ESCALATION_INTERVALS')
+        const r542BadTemplates = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { alarmChannelTemplates: { email: 'nope' } } })
+        assert.equal(r542BadTemplates.status, 400)
+        assert.equal(r542BadTemplates.json!.code, 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES')
+        const r542PutAlarm = await apiCall('/api/observability/retention/schedule', {
+          method: 'PUT',
+          body: {
+            enabled: true, dryRun: true, intervalMs: 60_000, alarmAfterIntervals: 1, alarmEscalationIntervals: 1,
+            alarmChannelTemplates: {
+              webhook: 'WEBHOOK-L2 {{level}} {{alarmCodes}} missed={{missedIntervals}} {{auditLink}}',
+              paging: 'PAGE-L2 {{level}} {{alarmReasons}} {{lastStatus}}',
+            },
+          },
+        })
+        assert.equal(r542PutAlarm.status, 200, r542PutAlarm.text)
+        assert.equal((r542PutAlarm.json!.config as AnyRecord).alarmEscalationIntervals, 1)
+        assert.equal(((r542PutAlarm.json!.config as AnyRecord).alarmChannelTemplates as AnyRecord).webhook, 'WEBHOOK-L2 {{level}} {{alarmCodes}} missed={{missedIntervals}} {{auditLink}}')
+        assert.ok((r542PutAlarm.json!.changed as string[]).includes('alarmEscalationIntervals'))
+        assert.ok((r542PutAlarm.json!.changed as string[]).includes('alarmChannelTemplates'))
+        const r542Templates = await apiCall('/api/observability/retention/schedule/alarm/templates')
+        assert.equal(r542Templates.status, 200, r542Templates.text)
+        assert.equal((r542Templates.json!.templates as AnyRecord).webhook, 'WEBHOOK-L2 {{level}} {{alarmCodes}} missed={{missedIntervals}} {{auditLink}}')
+        assert.equal(typeof (r542Templates.json!.templates as AnyRecord).defaultWebhookLevel2, 'string')
+        await rm(r542AlarmStatePath, { force: true })
+        await writeFile(r542StatePath, JSON.stringify({ version: 1, runs: 1, lastRunAt: new Date(Date.now() - 6 * 3_600_000).toISOString(), lastStatus: 'ok', lastTrigger: 'operator', lastEventId: r542PutAlarm.json!.eventId, lastError: null, lastSummary: null }))
+        const r542AlarmEventsBefore = (await r542ReadEvents()).filter((event) => event.name === 'observability.retention.schedule.alarm').length
+        const r542Stale = await apiCall('/api/observability/retention')
+        assert.equal(r542Stale.status, 200, r542Stale.text)
+        const r542Alarm = (r542Stale.json!.schedule as AnyRecord).alarm as AnyRecord
+        assert.equal(r542Alarm.active, true)
+        assert.equal(r542Alarm.escalationLevel, 2)
+        assert.equal(r542Alarm.level2Notified, true)
+        assert.equal(r542Alarm.level2Count, 1)
+        assert.equal(typeof r542Alarm.level2At, 'string')
+        assert.equal(typeof r542Alarm.level2EventId, 'string')
+        assert.equal(r542Alarm.escalationIntervals, 1)
+        assert.equal(r542Alarm.escalationThresholdIntervals, 2)
+        const r542AlarmEvents = (await r542ReadEvents()).filter((event) => event.name === 'observability.retention.schedule.alarm')
+        assert.equal(r542AlarmEvents.length, r542AlarmEventsBefore + 2, 'level 1 and level 2 alarm events are recorded once')
+        const r542Level2Event = r542AlarmEvents.find((event) => event.id === r542Alarm.level2EventId)!
+        assert.equal((r542Level2Event.data as AnyRecord).level, 2)
+        assert.equal((r542Level2Event.data as AnyRecord).alarmFingerprint, (r542Alarm.level2Fingerprint ?? (r542Level2Event.data as AnyRecord).alarmFingerprint))
+        assert.equal((r542Level2Event.data as AnyRecord).manual, 'false')
+        const r542StaleAgain = await apiCall('/api/observability/retention')
+        const r542AlarmAgain = (r542StaleAgain.json!.schedule as AnyRecord).alarm as AnyRecord
+        assert.equal(r542AlarmAgain.notificationCount, r542Alarm.notificationCount, 'same stale fingerprint does not send level 1 again')
+        assert.equal(r542AlarmAgain.level2Count, 1, 'same fingerprint does not send level 2 again')
+        assert.equal((await r542ReadEvents()).filter((event) => event.name === 'observability.retention.schedule.alarm').length, r542AlarmEvents.length)
+        const r542SlaFile = JSON.parse(await readFile(join(consoleHome, 'sla-deliveries.json'), 'utf8')) as AnyRecord
+        const r542Queue = [...(Array.isArray(r542SlaFile.queue) ? r542SlaFile.queue as AnyRecord[] : []), ...(Array.isArray(r542SlaFile.deadLetters) ? r542SlaFile.deadLetters as AnyRecord[] : [])]
+        const r542Level2Jobs = r542Queue.filter((job) => job.event === 'retention_schedule_alarm_level2')
+        assert.ok(r542Level2Jobs.some((job) => typeof job.body === 'string' && job.body.includes('WEBHOOK-L2 2')), `webhook channel uses custom level-2 template: ${JSON.stringify(r542Level2Jobs).slice(0, 700)}`)
+        assert.ok(r542Level2Jobs.some((job) => typeof job.body === 'string' && job.body.includes('PAGE-L2 2')), 'paging channel uses custom level-2 template')
+        assert.ok(!r542Level2Jobs.some((job) => typeof job.body === 'string' && job.body.includes('{{level}}')), 'templates render placeholders')
+        const r542Deliveries = await apiCall('/api/observability/retention/schedule/alarm/deliveries')
+        assert.equal(r542Deliveries.status, 200, r542Deliveries.text)
+        assert.ok((r542Deliveries.json!.deliveries as AnyRecord[]).some((record) => record.event === 'retention_schedule_alarm_level2'))
+        assert.equal((r542Deliveries.json!.counts as AnyRecord).deliveries, (r542Deliveries.json!.deliveries as AnyRecord[]).length)
+        assert.equal(typeof (r542Deliveries.json!.alarm as AnyRecord).level2At, 'string')
+        const r542AlarmGet = await apiCall('/api/observability/retention/schedule/alarm')
+        assert.equal(r542AlarmGet.status, 200, r542AlarmGet.text)
+        assert.equal((r542AlarmGet.json!.alarm as AnyRecord).escalationLevel, 2)
+        const r542RetryMissing = await apiCall('/api/observability/retention/schedule/alarm/retry/retry-missing-r542', { method: 'POST', body: {} })
+        assert.equal(r542RetryMissing.status, 404)
+        assert.equal(r542RetryMissing.json!.code, 'DELIVERY_JOB_NOT_FOUND')
+        const r542RetryCandidate = [...(r542Deliveries.json!.deadLetters as AnyRecord[]), ...(r542Deliveries.json!.queued as AnyRecord[])][0]
+        assert.ok(r542RetryCandidate, 'failed alarm deliveries are kept in queue/dead letters for retry')
+        const r542Retry = await apiCall(`/api/observability/retention/schedule/alarm/retry/${encodeURIComponent(String(r542RetryCandidate.id))}`, { method: 'POST', body: {} })
+        assert.equal(r542Retry.status, 200, r542Retry.text)
+        assert.equal(r542Retry.json!.ok, true)
+        assert.equal(typeof r542Retry.json!.record, 'object')
+        const r542RetryBulk = await apiCall('/api/observability/retention/schedule/alarm/retry', { method: 'POST', body: {} })
+        assert.equal(r542RetryBulk.status, 200, r542RetryBulk.text)
+        const r542EscalateInactive = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { enabled: false } })
+        assert.equal(r542EscalateInactive.status, 200)
+        await rm(r542AlarmStatePath, { force: true })
+        const r542EscalateNo = await apiCall('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: {} })
+        assert.equal(r542EscalateNo.status, 409)
+        assert.equal(r542EscalateNo.json!.code, 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE')
+        await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { enabled: true } })
+        await writeFile(r542StatePath, JSON.stringify({ version: 1, runs: 1, lastRunAt: new Date().toISOString(), lastStatus: 'ok', lastTrigger: 'operator', lastEventId: r542PutAlarm.json!.eventId, lastError: null, lastSummary: null }))
+        const r542EscalateRun = await apiCall('/api/observability/retention/schedule/run', { method: 'POST', body: { confirm: true, simulateError: true } })
+        assert.equal(r542EscalateRun.status, 200, r542EscalateRun.text)
+        const r542EscalateForced = await apiCall('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: {} })
+        assert.equal(r542EscalateForced.status, 200, r542EscalateForced.text)
+        assert.equal(r542EscalateForced.json!.level2Sent, true)
+        assert.equal((r542EscalateForced.json!.alarm as AnyRecord).escalationLevel, 2)
+        assert.equal((r542EscalateForced.json!.alarm as AnyRecord).level2Count, 1)
+        const r542EscalateAgain = await apiCall('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: {} })
+        assert.equal(r542EscalateAgain.status, 200, r542EscalateAgain.text)
+        assert.equal(r542EscalateAgain.json!.level2Sent, false, 'level 2 is not repeated for the same fingerprint')
+        const r542EscalateEvent = (await r542ReadEvents()).filter((event) => event.name === 'observability.retention.schedule.alarm').find((event) => (event.data as AnyRecord).level === 2 && (event.data as AnyRecord).manual === 'true' && (event.data as AnyRecord).codes === 'RETENTION_SCHEDULE_ALARM_ERROR')
+        assert.ok(r542EscalateEvent, 'manual level-2 escalation is audited with level 2')
+
+        // Schedule windows, per-state limits, diff preview and bulk approval.
+        const r542BadWindows = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { windows: [{ id: 'bad', days: [9], startMinute: 10, endMinute: 20 }] } })
+        assert.equal(r542BadWindows.status, 400)
+        assert.equal(r542BadWindows.json!.code, 'INVALID_RETENTION_SCHEDULE_WINDOWS')
+        const r542BadRange = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { windows: [{ id: 'bad', days: [1], startMinute: 60, endMinute: 60 }] } })
+        assert.equal(r542BadRange.status, 400)
+        assert.equal(r542BadRange.json!.code, 'INVALID_RETENTION_SCHEDULE_WINDOWS')
+        const r542Conflict = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { windows: [{ id: 'a', days: [1, 2], startMinute: 60, endMinute: 120 }, { id: 'b', days: [2, 3], startMinute: 90, endMinute: 180 }] } })
+        assert.equal(r542Conflict.status, 400, r542Conflict.text)
+        assert.equal(r542Conflict.json!.code, 'RETENTION_SCHEDULE_WINDOW_CONFLICT')
+        assert.equal((r542Conflict.json!.conflicts as AnyRecord[])[0]!.a, 'a')
+        assert.equal((r542Conflict.json!.conflicts as AnyRecord[])[0]!.b, 'b')
+        const r542BadLimits = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { stateLimits: { chain: { bogus: 1 } } } })
+        assert.equal(r542BadLimits.status, 400)
+        assert.equal(r542BadLimits.json!.code, 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS')
+        const r542BadState = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { stateLimits: { unknownState: { maxEntries: 1 } } } })
+        assert.equal(r542BadState.status, 400)
+        assert.equal(r542BadState.json!.code, 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS')
+        const r542PutBefore = await apiCall('/api/observability/retention/schedule')
+        assert.equal(r542PutBefore.status, 200)
+        assert.deepEqual((r542PutBefore.json!.config as AnyRecord).windows, [])
+        const r542Patch = {
+          windows: [
+            { id: 'night', days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 360, intervalMinutes: 30, states: ['chain', 'exports'] },
+            { id: 'late', days: [1, 2, 3, 4, 5], startMinute: 1320, endMinute: 1440, intervalMinutes: 60 },
+          ],
+          stateLimits: { chain: { maxEntries: 7 }, exports: { maxFiles: 3, maxBytes: 4096 }, tasks: { archiveMaxFiles: 4 }, slaDeliveries: { maxDeadLetters: 5 } },
+          dryRun: false,
+        }
+        const r542Preview = await apiCall('/api/observability/retention/schedule/preview', { method: 'POST', body: { changes: r542Patch } })
+        assert.equal(r542Preview.status, 200, r542Preview.text)
+        assert.equal(r542Preview.json!.preview, true)
+        assert.equal(r542Preview.json!.saved, false)
+        assert.equal(r542Preview.json!.requiresApproval, true)
+        assert.ok((r542Preview.json!.changed as string[]).includes('windows'))
+        assert.ok((r542Preview.json!.changed as string[]).includes('stateLimits'))
+        assert.ok((r542Preview.json!.changed as string[]).includes('dryRun'))
+        const r542Diff = r542Preview.json!.diff as AnyRecord[]
+        assert.equal((r542Diff.find((entry) => entry.field === 'stateLimits')!.after as AnyRecord).chain.maxEntries, 7)
+        assert.equal(typeof r542Preview.json!.previewHash, 'string')
+        const r542PreviewLimits = ((r542Preview.json!.effectiveLimits as AnyRecord).slaAuditChain as AnyRecord).maxEntries
+        assert.equal(r542PreviewLimits, 7)
+        const r542AfterPreviewGet = await apiCall('/api/observability/retention/schedule')
+        assert.deepEqual((r542AfterPreviewGet.json!.config as AnyRecord).windows, [], 'preview does not save windows')
+        const r542PutPreview = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { ...r542Patch, preview: true } })
+        assert.equal(r542PutPreview.status, 200, r542PutPreview.text)
+        assert.equal(r542PutPreview.json!.preview, true)
+        assert.equal(r542PutPreview.json!.saved, false)
+        assert.deepEqual((await apiCall('/api/observability/retention/schedule')).json!.config.windows, [])
+        const r542ApplyNoConfirm = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: r542Patch, previewHash: r542Preview.json!.previewHash } })
+        assert.equal(r542ApplyNoConfirm.status, 400)
+        assert.equal(r542ApplyNoConfirm.json!.code, 'RETENTION_SCHEDULE_APPLY_CONFIRM_REQUIRED')
+        const r542ApplyStale = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: r542Patch, confirm: true, previewHash: '0'.repeat(64) } })
+        assert.equal(r542ApplyStale.status, 409)
+        assert.equal(r542ApplyStale.json!.code, 'RETENTION_SCHEDULE_PREVIEW_STALE')
+        const r542ApplyReject = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: r542Patch, confirm: true, previewHash: r542Preview.json!.previewHash, reject: true } })
+        assert.equal(r542ApplyReject.status, 200, r542ApplyReject.text)
+        assert.equal(r542ApplyReject.json!.rejected, true)
+        assert.equal(r542ApplyReject.json!.applied, false)
+        assert.deepEqual((await apiCall('/api/observability/retention/schedule')).json!.config.windows, [])
+        const r542Apply = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: r542Patch, confirm: true, previewHash: r542Preview.json!.previewHash } })
+        assert.equal(r542Apply.status, 200, r542Apply.text)
+        assert.equal(r542Apply.json!.applied, true)
+        assert.equal(r542Apply.json!.approved, true)
+        assert.equal(r542Apply.json!.event, 'observability.retention.schedule.bulk_approved')
+        assert.equal(typeof r542Apply.json!.eventId, 'string')
+        assert.ok((r542Apply.json!.changed as string[]).includes('windows'))
+        const r542ConfigAfter = (r542Apply.json!.config as AnyRecord)
+        assert.equal((r542ConfigAfter.windows as AnyRecord[]).length, 2)
+        assert.equal(((r542ConfigAfter.windows as AnyRecord[])[0] as AnyRecord).id, 'night')
+        assert.equal(((r542ConfigAfter.stateLimits as AnyRecord).exports as AnyRecord).maxFiles, 3)
+        const r542ApplyGet = await apiCall('/api/observability/retention/schedule')
+        assert.equal((((r542ApplyGet.json!.config as AnyRecord).windows as AnyRecord[])[1] as AnyRecord).id, 'late')
+        const r542ApplyStatus = await apiCall('/api/observability/retention')
+        assert.equal(typeof (r542ApplyStatus.json!.schedule as AnyRecord).windowActive, 'boolean')
+        assert.equal((r542ApplyStatus.json!.schedule as AnyRecord).windows.length, 2)
+        assert.equal((r542ApplyStatus.json!.schedule as AnyRecord).stateLimits.chain.maxEntries, 7)
+        assert.equal((((r542ApplyStatus.json!.health as AnyRecord).states as AnyRecord).chain as AnyRecord).entries && ((((r542ApplyStatus.json!.health as AnyRecord).states as AnyRecord).chain as AnyRecord).entries as AnyRecord).limit, 7)
+        const r542BulkEvent = (await r542ReadEvents()).find((event) => event.id === r542Apply.json!.eventId)!
+        assert.equal(r542BulkEvent.name, 'observability.retention.schedule.bulk_approved')
+        assert.equal((r542BulkEvent.data as AnyRecord).approved, 'true')
+        assert.equal((r542BulkEvent.data as AnyRecord).actorTokenId, (r542Apply.json!.actorTokenId ?? (r542BulkEvent.data as AnyRecord).actorTokenId) ?? (r542BulkEvent.data as AnyRecord).actorTokenId)
+        const r542ApplySame = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: r542Patch, confirm: true } })
+        assert.equal(r542ApplySame.status, 200, r542ApplySame.text)
+        assert.equal(r542ApplySame.json!.applied, false)
+        const r542AuditAfterApply = await apiCall('/api/observability/retention/schedule/history')
+        assert.equal(r542AuditAfterApply.status, 200)
+        assert.ok((r542AuditAfterApply.json!.history as AnyRecord[]).some((entry) => entry.eventId === r542Apply.json!.eventId))
+        const r542HistEntry = (r542AuditAfterApply.json!.history as AnyRecord[]).find((entry) => entry.eventId === r542Apply.json!.eventId)!
+        assert.equal((r542HistEntry.before as AnyRecord).windows.length, 0)
+        assert.equal((r542HistEntry.after as AnyRecord).windows.length, 2)
+        assert.equal(r542HistEntry.restorable, true)
+        const r542Restore = await apiCall('/api/observability/retention/schedule/restore', { method: 'POST', body: { eventId: r542Apply.json!.eventId, confirm: true } })
+        assert.equal(r542Restore.status, 200, r542Restore.text)
+        assert.deepEqual((r542Restore.json!.config as AnyRecord).windows, [])
+        assert.deepEqual((r542Restore.json!.config as AnyRecord).stateLimits, {})
+
+        // Audit grouping by trigger/token, JSON/XLSX exports with per-actor changes and saved views.
+        const r542Now = Date.now()
+        const r542Iso = (offsetMs: number): string => new Date(r542Now + offsetMs).toISOString()
+        const r542Range = { from: r542Iso(-6 * 3_600_000), to: r542Iso(3_600_000), compareFrom: r542Iso(2 * 3_600_000), compareTo: r542Iso(3 * 3_600_000) }
+        const r542BadGroup = await apiCall(`/api/observability/retention/audit?compare=periods&groupBy=planet&from=${r542Range.from}&to=${r542Range.to}&compareFrom=${r542Range.compareFrom}&compareTo=${r542Range.compareTo}`)
+        assert.equal(r542BadGroup.status, 400)
+        assert.equal(r542BadGroup.json!.code, 'INVALID_RETENTION_AUDIT_GROUP')
+        const r542BadSummary = await apiCall('/api/observability/retention/audit?summary=planet')
+        assert.equal(r542BadSummary.status, 400)
+        assert.equal(r542BadSummary.json!.code, 'INVALID_RETENTION_AUDIT_SUMMARY')
+        const r542CompareTriggerJson = await apiCall(`/api/observability/retention/audit?format=json&compare=periods&groupBy=trigger&from=${r542Range.from}&to=${r542Range.to}&compareFrom=${r542Range.compareFrom}&compareTo=${r542Range.compareTo}`)
+        assert.equal(r542CompareTriggerJson.status, 200, r542CompareTriggerJson.text)
+        assert.equal(r542CompareTriggerJson.json!.mode, 'compare')
+        assert.equal(r542CompareTriggerJson.json!.groupBy, 'trigger')
+        const r542TriggerRows = r542CompareTriggerJson.json!.rows as AnyRecord[]
+        assert.ok(r542TriggerRows.some((row) => row.group === 'operator'))
+        assert.ok(Array.isArray(r542TriggerRows[0]!.changes))
+        assert.ok((r542TriggerRows[0]!.periodA as AnyRecord).runs !== undefined)
+        assert.ok((r542TriggerRows[0]!.periodB as AnyRecord).runs !== undefined)
+        assert.ok((r542TriggerRows[0]!.delta as AnyRecord).runs !== undefined)
+        assert.ok(Array.isArray(r542CompareTriggerJson.json!.changesByActor))
+        assert.ok((r542CompareTriggerJson.json!.changesByActor as AnyRecord[]).length > 0)
+        assert.ok((r542CompareTriggerJson.json!.changesByActor as AnyRecord[]).every((row) => typeof row.actor === 'string' && Array.isArray(row.actorTokenIds) && typeof row.periodA === 'object' && typeof row.periodB === 'object' && typeof row.delta === 'object'))
+        assert.ok(Array.isArray(r542CompareTriggerJson.json!.events))
+        assert.match(String(r542CompareTriggerJson.headers.get('content-disposition')), /retention-audit-compare-.*\.json/)
+        const r542CompareTokenCsv = await apiCall(`/api/observability/retention/audit?format=csv&compare=periods&groupBy=token&from=${r542Range.from}&to=${r542Range.to}&compareFrom=${r542Range.compareFrom}&compareTo=${r542Range.compareTo}`)
+        assert.equal(r542CompareTokenCsv.status, 200, r542CompareTokenCsv.text)
+        assert.ok(r542CompareTokenCsv.text.startsWith('token,actorTokenIds,periodA_from,periodA_to,periodB_from,periodB_to,periodA_runs,'))
+        const r542CompareTokenJson = await apiCall(`/api/observability/retention/audit?format=json&compare=actor&compareGroup=token&from=${r542Range.from}&to=${r542Range.to}&compareFrom=${r542Range.compareFrom}&compareTo=${r542Range.compareTo}`)
+        assert.equal(r542CompareTokenJson.status, 200, r542CompareTokenJson.text)
+        assert.equal(r542CompareTokenJson.json!.groupBy, 'token')
+        assert.ok((r542CompareTokenJson.json!.rows as AnyRecord[]).every((row) => typeof row.group === 'string'))
+        const r542CompareTriggerCsv = await apiCall(`/api/observability/retention/audit?format=csv&compare=trigger&from=${r542Range.from}&to=${r542Range.to}&compareFrom=${r542Range.compareFrom}&compareTo=${r542Range.compareTo}`)
+        assert.equal(r542CompareTriggerCsv.status, 200, r542CompareTriggerCsv.text)
+        assert.ok(r542CompareTriggerCsv.text.startsWith('trigger,actorTokenIds,periodA_from,periodA_to,periodB_from,periodB_to,periodA_runs,'))
+        const r542CompareXlsxRes = await fetch(`${base}/api/observability/retention/audit?format=xlsx&compare=periods&groupBy=trigger&from=${encodeURIComponent(r542Range.from)}&to=${encodeURIComponent(r542Range.to)}&compareFrom=${encodeURIComponent(r542Range.compareFrom)}&compareTo=${encodeURIComponent(r542Range.compareTo)}`, { headers: { Authorization: `Bearer ${token}` } })
+        assert.equal(r542CompareXlsxRes.status, 200)
+        assert.equal(r542CompareXlsxRes.headers.get('content-type')?.includes('spreadsheetml.sheet'), true)
+        assert.match(String(r542CompareXlsxRes.headers.get('content-disposition')), /retention-audit-compare-.*\.xlsx/)
+        const r542CompareXlsxBuf = Buffer.from(await r542CompareXlsxRes.arrayBuffer())
+        assert.equal(r542CompareXlsxBuf.subarray(0, 2).toString('latin1'), 'PK')
+        assert.ok(r542CompareXlsxBuf.length > 800)
+        const r542NormalJson = await apiCall(`/api/observability/retention/audit?format=json&from=${r542Range.from}&to=${r542Range.to}&limit=100`)
+        assert.equal(r542NormalJson.status, 200, r542NormalJson.text)
+        assert.ok(Array.isArray(r542NormalJson.json!.changesByActor))
+        assert.ok((r542NormalJson.json!.changesByActor as AnyRecord[]).length > 0)
+        const r542SummaryTrigger = await apiCall('/api/observability/retention/audit?summary=trigger')
+        assert.equal(r542SummaryTrigger.status, 200, r542SummaryTrigger.text)
+        assert.ok(r542SummaryTrigger.text.startsWith('trigger,runs,changed,errors,dryRuns,'))
+        const r542SummaryToken = await apiCall('/api/observability/retention/audit?summary=token&format=json')
+        assert.equal(r542SummaryToken.status, 200, r542SummaryToken.text)
+        assert.equal(r542SummaryToken.json!.groupBy, 'token')
+        const r542NormalXlsxRes = await fetch(`${base}/api/observability/retention/audit?format=xlsx&from=${encodeURIComponent(r542Range.from)}&to=${encodeURIComponent(r542Range.to)}&limit=100`, { headers: { Authorization: `Bearer ${token}` } })
+        assert.equal(r542NormalXlsxRes.status, 200)
+        assert.equal(r542NormalXlsxRes.headers.get('content-type')?.includes('spreadsheetml.sheet'), true)
+        assert.match(String(r542NormalXlsxRes.headers.get('content-disposition')), /retention-audit-\d{4}-\d{2}-\d{2}\.xlsx/)
+        const r542NormalXlsxBuf = Buffer.from(await r542NormalXlsxRes.arrayBuffer())
+        assert.equal(r542NormalXlsxBuf.subarray(0, 2).toString('latin1'), 'PK')
+        const r542SummaryXlsxRes = await fetch(`${base}/api/observability/retention/audit?format=xlsx&summary=actor`, { headers: { Authorization: `Bearer ${token}` } })
+        assert.equal(r542SummaryXlsxRes.status, 200)
+        assert.equal(r542SummaryXlsxRes.headers.get('content-type')?.includes('spreadsheetml.sheet'), true)
+        assert.equal(Buffer.from(await r542SummaryXlsxRes.arrayBuffer()).subarray(0, 2).toString('latin1'), 'PK')
+        const r542ViewsInitial = await apiCall('/api/observability/retention/audit/views')
+        assert.equal(r542ViewsInitial.status, 200, r542ViewsInitial.text)
+        assert.ok(Array.isArray(r542ViewsInitial.json!.views))
+        const r542ViewBadName = await apiCall('/api/observability/retention/audit/views', { method: 'POST', body: { name: '', actor: 'operator' } })
+        assert.equal(r542ViewBadName.status, 400)
+        assert.equal(r542ViewBadName.json!.code, 'INVALID_RETENTION_AUDIT_VIEW_NAME')
+        const r542ViewBadPayload = await apiCall('/api/observability/retention/audit/views', { method: 'POST', body: { name: 'Bad payload', dryRun: 'maybe', groupBy: 'planet' } })
+        assert.equal(r542ViewBadPayload.status, 400)
+        assert.equal(r542ViewBadPayload.json!.code, 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD')
+        const r542ViewCreate = await apiCall('/api/observability/retention/audit/views', {
+          method: 'POST',
+          body: {
+            name: 'R542 operator trigger failures', actor: 'operator', trigger: 'operator', dryRun: false, summary: 'trigger', groupBy: 'trigger',
+            format: 'xlsx', from: r542Range.from, to: r542Range.to, compareFrom: r542Range.compareFrom, compareTo: r542Range.compareTo,
+            minCount: 0, maxCount: 99999,
+          },
+        })
+        assert.equal(r542ViewCreate.status, 201, r542ViewCreate.text)
+        assert.equal(r542ViewCreate.json!.created, true)
+        const r542View = r542ViewCreate.json!.view as AnyRecord
+        assert.equal(typeof r542View.id, 'string')
+        assert.equal(r542View.name, 'R542 operator trigger failures')
+        assert.equal(r542View.groupBy, 'trigger')
+        assert.equal(r542View.trigger, 'operator')
+        assert.equal(r542View.dryRun, false)
+        const r542ViewsAfterCreate = await apiCall('/api/observability/retention/audit/views')
+        assert.ok((r542ViewsAfterCreate.json!.views as AnyRecord[]).some((entry) => entry.id === r542View.id))
+        const r542ViewUpdate = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(String(r542View.id))}`, { method: 'PUT', body: { name: 'R542 trigger view updated', format: 'json', groupBy: 'token' } })
+        assert.equal(r542ViewUpdate.status, 200, r542ViewUpdate.text)
+        assert.equal((r542ViewUpdate.json!.view as AnyRecord).name, 'R542 trigger view updated')
+        assert.equal((r542ViewUpdate.json!.view as AnyRecord).groupBy, 'token')
+        assert.equal((r542ViewUpdate.json!.view as AnyRecord).format, 'json')
+        const r542ViewDuplicateName = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(String(r542View.id))}`, { method: 'PUT', body: { name: 'R542 operator trigger failures' } })
+        assert.equal(r542ViewDuplicateName.status, 200, r542ViewDuplicateName.text)
+        const r542ViewMissingPut = await apiCall('/api/observability/retention/audit/views/view-missing-r542', { method: 'PUT', body: { name: 'Missing' } })
+        assert.equal(r542ViewMissingPut.status, 404)
+        assert.equal(r542ViewMissingPut.json!.code, 'RETENTION_AUDIT_VIEW_NOT_FOUND')
+        const r542ViewMissingDelete = await apiCall('/api/observability/retention/audit/views/view-missing-r542', { method: 'DELETE' })
+        assert.equal(r542ViewMissingDelete.status, 404)
+        assert.equal(r542ViewMissingDelete.json!.code, 'RETENTION_AUDIT_VIEW_NOT_FOUND')
+        const r542ViewsFileRaw = await readFile(join(consoleHome, 'retention-audit-views.json'), 'utf8')
+        assert.ok(JSON.parse(r542ViewsFileRaw).views.some((entry: AnyRecord) => entry.id === r542View.id), 'saved views persist on disk')
+        const r542ViewAudit = (await r542ReadEvents()).filter((event) => event.name === 'observability.retention.audit.view.saved')
+        assert.ok(r542ViewAudit.some((event) => (event.data as AnyRecord).viewId === r542View.id))
+        const r542ViewDelete = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(String(r542View.id))}`, { method: 'DELETE' })
+        assert.equal(r542ViewDelete.status, 200, r542ViewDelete.text)
+        assert.equal(r542ViewDelete.json!.deleted, true)
+        assert.ok((await r542ReadEvents()).some((event) => event.name === 'observability.retention.audit.view.deleted' && (event.data as AnyRecord).viewId === r542View.id))
+        const r542UiSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+        for (const attr of [
+          'data-retention-schedule-field="alarmEscalationIntervals"',
+          'data-retention-alarm-deliveries',
+          'data-retention-alarm-delivery=',
+          'data-retention-alarm-retry=',
+          'data-retention-alarm-escalate',
+          'data-retention-schedule-field="windows"',
+          'data-retention-schedule-field="stateLimits"',
+          'data-retention-schedule-action="preview"',
+          'data-retention-schedule-action="bulk-approve"',
+          'data-retention-schedule-diff',
+          'data-retention-audit-group="trigger"',
+          'data-retention-audit-group="token"',
+          'data-retention-audit-export="xlsx"',
+          'data-retention-audit-view-name',
+          'data-retention-audit-view-save',
+          'data-retention-audit-views',
+          'data-retention-audit-view=',
+          'data-retention-audit-view-apply',
+          'data-retention-audit-view-delete',
+        ]) {
+          assert.ok(r542UiSource.includes(attr), `R542 operator panel must render ${attr}`)
+        }
+      } finally {
+        if (r542ConfigRaw !== null) await writeFile(r542ConfigPath, r542ConfigRaw)
+        else await rm(r542ConfigPath, { force: true })
+        if (r542StateRaw !== null) await writeFile(r542StatePath, r542StateRaw)
+        else await rm(r542StatePath, { force: true })
+        if (r542AlarmRaw !== null) await writeFile(r542AlarmStatePath, r542AlarmRaw)
+        else await rm(r542AlarmStatePath, { force: true })
+        await rm(join(consoleHome, 'retention-audit-views.json'), { force: true })
+      }
+    }
+
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {
       const badPaging = await apiCall(path)

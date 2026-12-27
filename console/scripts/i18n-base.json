@@ -10978,5 +10978,185 @@
     "key": "retention.archiveResignError",
     "pl": "Nie udało się ponownie podpisać manifestu archiwum.",
     "en": "Could not re-sign the archive manifest."
+  },
+  {
+    "key": "retention.scheduleEscalationLabel",
+    "pl": "Interwał eskalacji",
+    "en": "Escalation interval"
+  },
+  {
+    "key": "retention.scheduleWebhookTemplateLabel",
+    "pl": "Szablon webhook",
+    "en": "Webhook template"
+  },
+  {
+    "key": "retention.schedulePagingTemplateLabel",
+    "pl": "Szablon paging",
+    "en": "Paging template"
+  },
+  {
+    "key": "retention.scheduleWindowsLabel",
+    "pl": "Okna (JSON)",
+    "en": "Windows (JSON)"
+  },
+  {
+    "key": "retention.scheduleStateLimitsLabel",
+    "pl": "Limity stanów (JSON)",
+    "en": "State limits (JSON)"
+  },
+  {
+    "key": "retention.schedulePreview",
+    "pl": "Podgląd zmian",
+    "en": "Preview changes"
+  },
+  {
+    "key": "retention.scheduleApprove",
+    "pl": "Zatwierdź zmiany",
+    "en": "Approve changes"
+  },
+  {
+    "key": "retention.scheduleApproveConfirm",
+    "pl": "Zatwierdzić wszystkie zmiany zbiorczo?",
+    "en": "Approve all changes as one batch?"
+  },
+  {
+    "key": "retention.schedulePreviewTitle",
+    "pl": "Podgląd różnic",
+    "en": "Diff preview"
+  },
+  {
+    "key": "retention.schedulePreviewReady",
+    "pl": "Podgląd gotowy; zmiany: {changed}",
+    "en": "Preview ready; changes: {changed}"
+  },
+  {
+    "key": "retention.schedulePreviewError",
+    "pl": "Nie udało się przygotować podglądu zmian.",
+    "en": "Could not prepare the change preview."
+  },
+  {
+    "key": "retention.scheduleBulkDone",
+    "pl": "Zmiany zbiorcze zatwierdzone i zapisane.",
+    "en": "Bulk changes approved and saved."
+  },
+  {
+    "key": "retention.scheduleBulkError",
+    "pl": "Nie udało się zatwierdzić zmian zbiorczych.",
+    "en": "Could not approve bulk changes."
+  },
+  {
+    "key": "retention.scheduleJsonError",
+    "pl": "Okna i limity muszą być poprawnym JSON.",
+    "en": "Windows and limits must be valid JSON."
+  },
+  {
+    "key": "retention.alarmDeliveriesTitle",
+    "pl": "Dostawy alarmów i ponowienia",
+    "en": "Alarm deliveries and retries"
+  },
+  {
+    "key": "retention.alarmDeliveriesEmpty",
+    "pl": "Brak dostaw alarmów.",
+    "en": "No alarm deliveries."
+  },
+  {
+    "key": "retention.alarmDeliveriesRefresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "retention.alarmDeliveriesEscalate",
+    "pl": "Eskaluj do poziomu 2",
+    "en": "Escalate to level 2"
+  },
+  {
+    "key": "retention.alarmDeliveriesEscalated",
+    "pl": "Eskalacja poziomu 2 wysłana: {sent}",
+    "en": "Level 2 escalation sent: {sent}"
+  },
+  {
+    "key": "retention.alarmDeliveriesRetry",
+    "pl": "Ponów",
+    "en": "Retry"
+  },
+  {
+    "key": "retention.alarmDeliveriesRetried",
+    "pl": "Ponowienie wysłane.",
+    "en": "Retry sent."
+  },
+  {
+    "key": "retention.alarmDeliveriesError",
+    "pl": "Błąd operacji na dostawach alarmów.",
+    "en": "Alarm delivery operation failed."
+  },
+  {
+    "key": "retention.auditGroupActor",
+    "pl": "Aktor",
+    "en": "Actor"
+  },
+  {
+    "key": "retention.auditGroupTrigger",
+    "pl": "Trigger",
+    "en": "Trigger"
+  },
+  {
+    "key": "retention.auditGroupToken",
+    "pl": "Token",
+    "en": "Token"
+  },
+  {
+    "key": "retention.auditExportXlsx",
+    "pl": "XLSX",
+    "en": "XLSX"
+  },
+  {
+    "key": "retention.auditExportCompareXlsx",
+    "pl": "XLSX porównanie",
+    "en": "XLSX compare"
+  },
+  {
+    "key": "retention.auditExportCompareJson",
+    "pl": "JSON porównanie",
+    "en": "JSON compare"
+  },
+  {
+    "key": "retention.auditViewNamePlaceholder",
+    "pl": "Nazwa widoku",
+    "en": "View name"
+  },
+  {
+    "key": "retention.auditViewSave",
+    "pl": "Zapisz widok",
+    "en": "Save view"
+  },
+  {
+    "key": "retention.auditViewsTitle",
+    "pl": "Zapisane widoki filtrów",
+    "en": "Saved filter views"
+  },
+  {
+    "key": "retention.auditViewsEmpty",
+    "pl": "Brak zapisanych widoków.",
+    "en": "No saved views."
+  },
+  {
+    "key": "retention.auditViewApply",
+    "pl": "Zastosuj",
+    "en": "Apply"
+  },
+  {
+    "key": "retention.auditViewDelete",
+    "pl": "Usuń",
+    "en": "Delete"
+  },
+  {
+    "key": "retention.auditViewSaved",
+    "pl": "Widok zapisany.",
+    "en": "View saved."
+  },
+  {
+    "key": "retention.auditViewError",
+    "pl": "Błąd zapisu widoku.",
+    "en": "View save failed."
   }
 ]

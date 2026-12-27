@@ -3,15 +3,15 @@ import { ComparisonRunNotFoundError } from './agent-env-mcp-server/src/store/doj
 import { isLegacySwarmSimulation } from './agent-env-mcp-server/src/store/runs.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { appendFile, lstat, readdir, realpath, stat, unlink } from 'node:fs/promises'
+import { appendFile, lstat, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { isIP } from 'node:net'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
-import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
+import { createBrotliDecompress, createGunzip, createInflate, deflateRawSync, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
 import { workspaceProbe } from './src/server/workspace-probe.js'
 import {
@@ -111,7 +111,7 @@ import { evaluateSecurityPosture } from './agent-env-mcp-server/src/lib/security
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
-import { SlaDeliveryService, SLA_DELIVERY_MAX_RECORDS, SLA_QUEUE_HISTORY_MAX, SLA_DELIVERY_RECORD_MAX_AGE_MS, SLA_QUEUE_HISTORY_MAX_AGE_MS, SLA_QUEUE_MAX_JOBS, SLA_DEAD_LETTER_MAX, SLA_DEAD_LETTER_MAX_AGE_MS, SLA_DELIVERY_DEDUPE_TTL_MS } from './agent-env-mcp-server/src/lib/sla-delivery.js'
+import { SlaDeliveryService, SLA_DELIVERY_MAX_RECORDS, SLA_QUEUE_HISTORY_MAX, SLA_DELIVERY_RECORD_MAX_AGE_MS, SLA_QUEUE_HISTORY_MAX_AGE_MS, SLA_QUEUE_MAX_JOBS, SLA_DEAD_LETTER_MAX, SLA_DEAD_LETTER_MAX_AGE_MS, SLA_DELIVERY_DEDUPE_TTL_MS, defaultSlaTemplate } from './agent-env-mcp-server/src/lib/sla-delivery.js'
 import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport, SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_FILE_MAX_COUNT, SLA_EXPORT_ORPHAN_MAX_AGE_MS, type SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
@@ -8288,49 +8288,55 @@ export async function createMcpAioApp(
   const SKILL_SYNC_RUN_MAX_AGE_DAYS = 30
   const SKILL_SYNC_BACKOFF_MAX_AGE_DAYS = 7
 
-  function retentionPolicyPreview(): Record<string, unknown> {
+  function retentionPolicyPreview(policyConfig: RetentionScheduleConfig = getRetentionScheduleConfig()): Record<string, unknown> {
+    const limits = policyConfig.stateLimits
+    const lim = (state: RetentionStateName, field: typeof RETENTION_STATE_LIMIT_FIELDS[number], fallback: number): number => {
+      const value = limits[state]?.[field]
+      return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+    }
     return {
       version: 1,
+      scheduleLimitsApplied: limits,
       slaAuditChain: {
-        maxEntries: SLA_EXPORT_CHAIN_MAX_ENTRIES,
+        maxEntries: lim('chain', 'maxEntries', SLA_EXPORT_CHAIN_MAX_ENTRIES),
         maxAgeDays: Math.round(SLA_EXPORT_CHAIN_MAX_AGE_MS / 86_400_000),
         maxFileBytes: MAX_HISTORY_FILE_BYTES,
       },
       slaMetricsExports: {
-        maxFiles: SLA_EXPORT_FILE_MAX_COUNT,
-        maxDirBytes: SLA_EXPORT_DIR_MAX_BYTES,
+        maxFiles: lim('exports', 'maxFiles', SLA_EXPORT_FILE_MAX_COUNT),
+        maxDirBytes: lim('exports', 'maxBytes', SLA_EXPORT_DIR_MAX_BYTES),
         orphanMaxAgeHours: Math.round((stores.config.slaExportOrphanMaxAgeMs / 3_600_000) * 100) / 100,
         orphanMaxAgeMs: stores.config.slaExportOrphanMaxAgeMs,
       },
       osirisStallAlerts: {
-        maxAlerts: OSIRIS_STALL_ALERTS_MAX,
-        maxAlertAgeDays: OSIRIS_STALL_ALERT_MAX_AGE_DAYS,
-        maxKeys: 500,
-        maxTasks: 200,
+        maxAlerts: lim('osirisStallAlerts', 'maxAlerts', OSIRIS_STALL_ALERTS_MAX),
+        maxAlertAgeDays: lim('osirisStallAlerts', 'maxAgeDays', OSIRIS_STALL_ALERT_MAX_AGE_DAYS),
+        maxKeys: lim('osirisStallAlerts', 'maxKeys', 500),
+        maxTasks: lim('osirisStallAlerts', 'maxTasks', 200),
         dailyKeyMaxAgeDays: OSIRIS_STALL_DAILY_KEY_MAX_AGE_DAYS,
         watchLimit: OSIRIS_STALL_WATCH_MAX_TASKS,
       },
       slaDeliveries: {
-        maxRecords: SLA_DELIVERY_MAX_RECORDS,
-        maxHistory: SLA_QUEUE_HISTORY_MAX,
-        maxAgeDays: SLA_DELIVERY_MAX_AGE_DAYS,
-        maxJobs: SLA_QUEUE_MAX_JOBS,
-        maxDeadLetters: SLA_DEAD_LETTER_MAX,
+        maxRecords: lim('slaDeliveries', 'maxRecords', SLA_DELIVERY_MAX_RECORDS),
+        maxHistory: lim('slaDeliveries', 'maxHistory', SLA_QUEUE_HISTORY_MAX),
+        maxAgeDays: lim('slaDeliveries', 'maxAgeDays', SLA_DELIVERY_MAX_AGE_DAYS),
+        maxJobs: lim('slaDeliveries', 'maxJobs', SLA_QUEUE_MAX_JOBS),
+        maxDeadLetters: lim('slaDeliveries', 'maxDeadLetters', SLA_DEAD_LETTER_MAX),
         deadLetterMaxAgeDays: Math.round(SLA_DEAD_LETTER_MAX_AGE_MS / 86_400_000),
         dedupeTtlHours: Math.round(SLA_DELIVERY_DEDUPE_TTL_MS / 3_600_000),
       },
       skillSyncState: {
-        maxRuns: SKILL_SYNC_MAX_RUNS,
+        maxRuns: lim('skillSyncState', 'maxRuns', SKILL_SYNC_MAX_RUNS),
         maxRunAgeDays: SKILL_SYNC_RUN_MAX_AGE_DAYS,
-        maxBackoffs: SKILL_SYNC_MAX_BACKOFFS,
+        maxBackoffs: lim('skillSyncState', 'maxBackoffs', SKILL_SYNC_MAX_BACKOFFS),
         maxBackoffAgeDays: SKILL_SYNC_BACKOFF_MAX_AGE_DAYS,
         maxBytes: SKILL_SYNC_MAX_STATE_BYTES,
       },
       tasks: {
-        maxEntries: TASK_MAX_STORED,
+        maxEntries: lim('tasks', 'maxEntries', TASK_MAX_STORED),
         maxAgeDays: TASK_MAX_AGE_DAYS,
-        archiveMaxBytes: stores.config.observabilityTaskArchiveMaxBytes,
-        archiveMaxFiles: stores.config.observabilityTaskArchiveMaxFiles,
+        archiveMaxBytes: lim('tasks', 'archiveMaxBytes', stores.config.observabilityTaskArchiveMaxBytes),
+        archiveMaxFiles: lim('tasks', 'archiveMaxFiles', stores.config.observabilityTaskArchiveMaxFiles),
       },
     }
   }
@@ -8446,12 +8452,251 @@ export async function createMcpAioApp(
   const RETENTION_SCHEDULE_MIN_ORPHAN_MS = 60_000
   const RETENTION_SCHEDULE_MAX_ORPHAN_MS = 365 * 24 * 60 * 60_000
 
+  type RetentionStateName = 'chain' | 'exports' | 'osirisStallAlerts' | 'slaDeliveries' | 'skillSyncState' | 'tasks'
+  const RETENTION_STATE_NAMES: RetentionStateName[] = ['chain', 'exports', 'osirisStallAlerts', 'slaDeliveries', 'skillSyncState', 'tasks']
+  const RETENTION_STATE_LIMIT_FIELDS = ['maxEntries', 'maxFiles', 'maxBytes', 'maxAlerts', 'maxKeys', 'maxTasks', 'maxRuns', 'maxBackoffs', 'maxJobs', 'maxDeadLetters', 'maxRecords', 'maxHistory', 'maxAgeDays', 'archiveMaxBytes', 'archiveMaxFiles'] as const
+
+  interface RetentionScheduleWindow {
+    id: string
+    days: number[]
+    startMinute: number
+    endMinute: number
+    intervalMs?: number
+    states?: RetentionStateName[]
+  }
+  type RetentionStateLimits = Partial<Record<RetentionStateName, Partial<Record<typeof RETENTION_STATE_LIMIT_FIELDS[number], number>>>>
+
+  function retentionCanonicalJson(value: unknown): string {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+    if (Array.isArray(value)) return `[${value.map((entry) => retentionCanonicalJson(entry)).join(',')}]`
+    const record = value as Record<string, unknown>
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${retentionCanonicalJson(record[key])}`).join(',')}}`
+  }
+
+  function normalizeRetentionScheduleWindows(raw: unknown): { ok: true; windows: RetentionScheduleWindow[] } | { ok: false; code: string; error: string; conflicts?: Array<Record<string, unknown>> } {
+    if (!Array.isArray(raw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+    if (raw.length > 24) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+    const windows: RetentionScheduleWindow[] = []
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+      const value = item as Record<string, unknown>
+      const idRaw = typeof value.id === 'string' ? value.id.trim() : ''
+      const id = idRaw || `window-${windows.length + 1}`
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || seen.has(id)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+      seen.add(id)
+      let days: number[] = [0, 1, 2, 3, 4, 5, 6]
+      if (value.days !== undefined) {
+        if (!Array.isArray(value.days) || value.days.length === 0 || value.days.length > 7) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        const parsedDays: number[] = []
+        for (const day of value.days) {
+          if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+          if (!parsedDays.includes(day)) parsedDays.push(day)
+        }
+        days = parsedDays.sort((a, b) => a - b)
+      }
+      const startMinute = value.startMinute
+      const endMinute = value.endMinute
+      if (typeof startMinute !== 'number' || !Number.isInteger(startMinute) || startMinute < 0 || startMinute > 1439 ||
+        typeof endMinute !== 'number' || !Number.isInteger(endMinute) || endMinute < 1 || endMinute > 1440 || startMinute >= endMinute) {
+        return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+      }
+      let intervalMs: number | undefined
+      if (value.intervalMs !== undefined || value.intervalMinutes !== undefined) {
+        let candidate: number | null = null
+        if (value.intervalMs !== undefined) {
+          if (typeof value.intervalMs !== 'number' || !Number.isInteger(value.intervalMs)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+          candidate = value.intervalMs
+        } else if (typeof value.intervalMinutes === 'number' && Number.isFinite(value.intervalMinutes)) {
+          candidate = Math.round(value.intervalMinutes * 60_000)
+        }
+        if (candidate === null || candidate < RETENTION_SCHEDULE_MIN_INTERVAL_MS || candidate > RETENTION_SCHEDULE_MAX_INTERVAL_MS) {
+          return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        }
+        intervalMs = candidate
+      }
+      let states: RetentionStateName[] | undefined
+      if (value.states !== undefined) {
+        if (!Array.isArray(value.states) || value.states.length === 0) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        const parsedStates: RetentionStateName[] = []
+        for (const state of value.states) {
+          if (typeof state !== 'string' || !(RETENTION_STATE_NAMES as string[]).includes(state)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+          if (!parsedStates.includes(state as RetentionStateName)) parsedStates.push(state as RetentionStateName)
+        }
+        states = parsedStates
+      }
+      windows.push({ id, days, startMinute, endMinute, ...(intervalMs !== undefined ? { intervalMs } : {}), ...(states ? { states } : {}) })
+    }
+    windows.sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute || a.id.localeCompare(b.id))
+    const conflicts: Array<Record<string, unknown>> = []
+    for (let i = 0; i < windows.length; i += 1) {
+      for (let j = i + 1; j < windows.length; j += 1) {
+        const a = windows[i]!
+        const b = windows[j]!
+        const sharedDays = a.days.filter((day) => b.days.includes(day))
+        if (sharedDays.length === 0) continue
+        const overlapStart = Math.max(a.startMinute, b.startMinute)
+        const overlapEnd = Math.min(a.endMinute, b.endMinute)
+        if (overlapStart < overlapEnd) conflicts.push({ a: a.id, b: b.id, days: sharedDays, overlapStart, overlapEnd })
+      }
+    }
+    if (conflicts.length > 0) return { ok: false, code: 'RETENTION_SCHEDULE_WINDOW_CONFLICT', error: 'RETENTION_SCHEDULE_WINDOW_CONFLICT', conflicts }
+    return { ok: true, windows }
+  }
+
+  function normalizeRetentionStateLimits(raw: unknown): { ok: true; stateLimits: RetentionStateLimits } | { ok: false; code: string; error: string } {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+    const out: RetentionStateLimits = {}
+    for (const [state, limitsRaw] of Object.entries(raw as Record<string, unknown>)) {
+      if (!(RETENTION_STATE_NAMES as string[]).includes(state)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+      if (!limitsRaw || typeof limitsRaw !== 'object' || Array.isArray(limitsRaw)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+      const limits: Partial<Record<typeof RETENTION_STATE_LIMIT_FIELDS[number], number>> = {}
+      for (const [field, value] of Object.entries(limitsRaw as Record<string, unknown>)) {
+        if (!(RETENTION_STATE_LIMIT_FIELDS as readonly string[]).includes(field)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+        if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || (field !== 'maxAgeDays' && !Number.isInteger(value))) {
+          return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+        }
+        if (field === 'maxAgeDays' && value > 3650) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS', error: 'INVALID_RETENTION_SCHEDULE_STATE_LIMITS' }
+        limits[field as typeof RETENTION_STATE_LIMIT_FIELDS[number]] = field === 'maxAgeDays' ? Math.round(value * 100) / 100 : Math.trunc(value)
+      }
+      out[state as RetentionStateName] = limits
+    }
+    return { ok: true, stateLimits: out }
+  }
+
+  function retentionCurrentWindow(config: RetentionScheduleConfig, nowMs: number): RetentionScheduleWindow | null {
+    if (config.windows.length === 0) return null
+    const now = new Date(nowMs)
+    const day = now.getUTCDay()
+    const minute = now.getUTCHours() * 60 + now.getUTCMinutes()
+    return config.windows.find((window) => window.days.includes(day) && minute >= window.startMinute && minute < window.endMinute) ?? null
+  }
+
+  function retentionScheduleWindowAllows(config: RetentionScheduleConfig, nowMs: number): boolean {
+    if (config.windows.length === 0) return true
+    return retentionCurrentWindow(config, nowMs) !== null
+  }
+
+  function nextRetentionWindowStart(config: RetentionScheduleConfig, nowMs: number): string | null {
+    if (config.windows.length === 0) return null
+    const now = new Date(nowMs)
+    const baseDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    let best: number | null = null
+    for (let offset = 0; offset <= 7; offset += 1) {
+      const dayMs = baseDay + offset * 86_400_000
+      const day = new Date(dayMs).getUTCDay()
+      for (const window of config.windows) {
+        if (!window.days.includes(day)) continue
+        const startMs = dayMs + window.startMinute * 60_000
+        if (startMs > nowMs && (best === null || startMs < best)) best = startMs
+      }
+    }
+    return best === null ? null : new Date(best).toISOString()
+  }
+
+  function retentionScheduleConfigSnapshot(config: RetentionScheduleConfig): Record<string, unknown> {
+    return {
+      enabled: config.enabled,
+      dryRun: config.dryRun,
+      intervalMs: config.intervalMs,
+      orphanMaxAgeMs: config.orphanMaxAgeMs,
+      alarmAfterIntervals: config.alarmAfterIntervals,
+      alarmEscalationIntervals: config.alarmEscalationIntervals,
+      alarmChannelTemplates: { ...config.alarmChannelTemplates },
+      windows: config.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })),
+      stateLimits: config.stateLimits,
+    }
+  }
+
+  function retentionScheduleDiff(before: RetentionScheduleConfig, after: RetentionScheduleConfig, changed: string[]): Array<Record<string, unknown>> {
+    const beforeSnap = retentionScheduleConfigSnapshot(before)
+    const afterSnap = retentionScheduleConfigSnapshot(after)
+    return changed.map((field) => ({ field, before: beforeSnap[field] ?? null, after: afterSnap[field] ?? null }))
+  }
+
+  function retentionSchedulePreviewHash(before: RetentionScheduleConfig, after: RetentionScheduleConfig): string {
+    return createHash('sha256').update(retentionCanonicalJson({ current: retentionScheduleConfigSnapshot(before), next: retentionScheduleConfigSnapshot(after) })).digest('hex')
+  }
+
+  function validateRetentionSchedulePatch(current: RetentionScheduleConfig, body: Record<string, unknown>): { ok: true; next: RetentionScheduleConfig; changed: string[] } | { ok: false; code: string; error: string; conflicts?: Array<Record<string, unknown>> } {
+    const next: RetentionScheduleConfig = { ...current, alarmChannelTemplates: { ...current.alarmChannelTemplates }, windows: current.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })), stateLimits: current.stateLimits }
+    const fail = (code: string, conflicts?: Array<Record<string, unknown>>) => ({ ok: false as const, code, error: code, ...(conflicts ? { conflicts } : {}) })
+    if (body.enabled !== undefined) {
+      if (typeof body.enabled !== 'boolean') return fail('INVALID_RETENTION_SCHEDULE_ENABLED')
+      next.enabled = body.enabled
+    }
+    if (body.dryRun !== undefined) {
+      if (typeof body.dryRun !== 'boolean') return fail('INVALID_RETENTION_SCHEDULE_DRY_RUN')
+      next.dryRun = body.dryRun
+    }
+    if (body.intervalMs !== undefined || body.intervalMinutes !== undefined) {
+      let intervalMs: number | null = null
+      if (body.intervalMs !== undefined) {
+        if (typeof body.intervalMs !== 'number' || !Number.isFinite(body.intervalMs) || !Number.isInteger(body.intervalMs)) return fail('INVALID_RETENTION_SCHEDULE_INTERVAL')
+        intervalMs = body.intervalMs
+      } else if (typeof body.intervalMinutes === 'number' && Number.isFinite(body.intervalMinutes)) intervalMs = Math.round(body.intervalMinutes * 60_000)
+      if (intervalMs === null || intervalMs < RETENTION_SCHEDULE_MIN_INTERVAL_MS || intervalMs > RETENTION_SCHEDULE_MAX_INTERVAL_MS) return fail('INVALID_RETENTION_SCHEDULE_INTERVAL')
+      next.intervalMs = intervalMs
+    }
+    if (body.orphanMaxAgeMs !== undefined || body.orphanMaxAgeHours !== undefined) {
+      let orphanMs: number | null = null
+      if (body.orphanMaxAgeMs !== undefined) {
+        if (typeof body.orphanMaxAgeMs !== 'number' || !Number.isFinite(body.orphanMaxAgeMs) || !Number.isInteger(body.orphanMaxAgeMs)) return fail('INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE')
+        orphanMs = body.orphanMaxAgeMs
+      } else if (typeof body.orphanMaxAgeHours === 'number' && Number.isFinite(body.orphanMaxAgeHours)) orphanMs = Math.round(body.orphanMaxAgeHours * 3_600_000)
+      if (orphanMs === null || orphanMs < RETENTION_SCHEDULE_MIN_ORPHAN_MS || orphanMs > RETENTION_SCHEDULE_MAX_ORPHAN_MS) return fail('INVALID_RETENTION_SCHEDULE_ORPHAN_MAX_AGE')
+      next.orphanMaxAgeMs = orphanMs
+    }
+    const rawAlarmIntervals = body.alarmAfterIntervals ?? body.alertAfterIntervals ?? body.missedIntervalsThreshold ?? body.alarmIntervals ?? body.staleAfterIntervals
+    if (rawAlarmIntervals !== undefined) {
+      if (typeof rawAlarmIntervals !== 'number' || !Number.isFinite(rawAlarmIntervals) || !Number.isInteger(rawAlarmIntervals) ||
+        rawAlarmIntervals < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawAlarmIntervals > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) return fail('INVALID_RETENTION_SCHEDULE_ALARM_INTERVALS')
+      next.alarmAfterIntervals = rawAlarmIntervals
+    }
+    const rawEscalation = body.alarmEscalationIntervals ?? body.escalationIntervals ?? body.escalationAfterIntervals
+    if (rawEscalation !== undefined) {
+      if (typeof rawEscalation !== 'number' || !Number.isFinite(rawEscalation) || !Number.isInteger(rawEscalation) ||
+        rawEscalation < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawEscalation > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) return fail('INVALID_RETENTION_SCHEDULE_ESCALATION_INTERVALS')
+      next.alarmEscalationIntervals = rawEscalation
+    }
+    if (body.alarmChannelTemplates !== undefined) {
+      if (!body.alarmChannelTemplates || typeof body.alarmChannelTemplates !== 'object' || Array.isArray(body.alarmChannelTemplates)) return fail('INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES')
+      const record = body.alarmChannelTemplates as Record<string, unknown>
+      if (Object.keys(record).some((key) => key !== 'webhook' && key !== 'paging') || Object.values(record).some((value) => value !== undefined && (typeof value !== 'string' || value.length > 4000))) return fail('INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES')
+      next.alarmChannelTemplates = {
+        webhook: typeof record.webhook === 'string' ? record.webhook : next.alarmChannelTemplates.webhook,
+        paging: typeof record.paging === 'string' ? record.paging : next.alarmChannelTemplates.paging,
+      }
+    }
+    if (body.windows !== undefined) {
+      const normalized = normalizeRetentionScheduleWindows(body.windows)
+      if (!normalized.ok) return fail(normalized.code, normalized.conflicts)
+      next.windows = normalized.windows
+    }
+    if (body.stateLimits !== undefined) {
+      const normalized = normalizeRetentionStateLimits(body.stateLimits)
+      if (!normalized.ok) return fail(normalized.code)
+      next.stateLimits = normalized.stateLimits
+    }
+    const changed: string[] = []
+    const beforeSnap = retentionScheduleConfigSnapshot(current)
+    const afterSnap = retentionScheduleConfigSnapshot(next)
+    for (const field of Object.keys(afterSnap)) {
+      if (retentionCanonicalJson(beforeSnap[field] ?? null) !== retentionCanonicalJson(afterSnap[field] ?? null)) changed.push(field)
+    }
+    return { ok: true, next, changed }
+  }
+
   interface RetentionScheduleConfig {
     enabled: boolean
     intervalMs: number
     orphanMaxAgeMs: number
     dryRun: boolean
     alarmAfterIntervals: number
+    alarmEscalationIntervals: number
+    alarmChannelTemplates: { webhook: string; paging: string }
+    windows: RetentionScheduleWindow[]
+    stateLimits: RetentionStateLimits
     updatedAt: string | null
     updatedBy: string | null
   }
@@ -8463,6 +8708,10 @@ export async function createMcpAioApp(
       orphanMaxAgeMs: Math.min(RETENTION_SCHEDULE_MAX_ORPHAN_MS, Math.max(0, stores.config.retentionPruneOrphanMaxAgeMs)),
       dryRun: stores.config.retentionPruneDryRun,
       alarmAfterIntervals: 2,
+      alarmEscalationIntervals: 2,
+      alarmChannelTemplates: { webhook: '', paging: '' },
+      windows: [],
+      stateLimits: {},
       updatedAt: null,
       updatedBy: null,
     }
@@ -8486,12 +8735,28 @@ export async function createMcpAioApp(
       const alarmAfterIntervals = typeof rawAlarmIntervals === 'number' && Number.isInteger(rawAlarmIntervals) &&
         rawAlarmIntervals >= RETENTION_SCHEDULE_MIN_ALARM_INTERVALS && rawAlarmIntervals <= RETENTION_SCHEDULE_MAX_ALARM_INTERVALS
         ? rawAlarmIntervals : defaults.alarmAfterIntervals
+      const rawEscalation = parsed.alarmEscalationIntervals ?? parsed.escalationIntervals ?? parsed.escalationAfterIntervals
+      const alarmEscalationIntervals = typeof rawEscalation === 'number' && Number.isInteger(rawEscalation) &&
+        rawEscalation >= RETENTION_SCHEDULE_MIN_ALARM_INTERVALS && rawEscalation <= RETENTION_SCHEDULE_MAX_ALARM_INTERVALS
+        ? rawEscalation : defaults.alarmEscalationIntervals
+      const rawTemplates = parsed.alarmChannelTemplates && typeof parsed.alarmChannelTemplates === 'object' && !Array.isArray(parsed.alarmChannelTemplates)
+        ? parsed.alarmChannelTemplates as Record<string, unknown> : null
+      const templateValue = (kind: 'webhook' | 'paging'): string => {
+        const value = rawTemplates?.[kind]
+        return typeof value === 'string' && value.length <= 4000 ? value : ''
+      }
+      const parsedWindows = parsed.windows !== undefined ? normalizeRetentionScheduleWindows(parsed.windows) : null
+      const parsedLimits = parsed.stateLimits !== undefined ? normalizeRetentionStateLimits(parsed.stateLimits) : null
       retentionScheduleRuntime = {
         enabled,
         intervalMs,
         orphanMaxAgeMs,
         dryRun,
         alarmAfterIntervals,
+        alarmEscalationIntervals,
+        alarmChannelTemplates: { webhook: templateValue('webhook'), paging: templateValue('paging') },
+        windows: parsedWindows && parsedWindows.ok ? parsedWindows.windows : defaults.windows,
+        stateLimits: parsedLimits && parsedLimits.ok ? parsedLimits.stateLimits : defaults.stateLimits,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : null,
       }
@@ -8513,6 +8778,16 @@ export async function createMcpAioApp(
       alertAfterIntervals: config.alarmAfterIntervals,
       missedIntervalsThreshold: config.alarmAfterIntervals,
       alarmThresholdMs: config.intervalMs * config.alarmAfterIntervals,
+      alarmEscalationIntervals: config.alarmEscalationIntervals,
+      escalationIntervals: config.alarmEscalationIntervals,
+      escalationAfterIntervals: config.alarmEscalationIntervals,
+      alarmEscalationThresholdMs: config.intervalMs * config.alarmEscalationIntervals,
+      alarmChannelTemplates: { webhook: config.alarmChannelTemplates.webhook, paging: config.alarmChannelTemplates.paging },
+      windows: config.windows,
+      stateLimits: config.stateLimits,
+      windowActive: retentionScheduleWindowAllows(config, Date.now()),
+      currentWindow: retentionCurrentWindow(config, Date.now()),
+      nextWindowAt: nextRetentionWindowStart(config, Date.now()),
       updatedAt: config.updatedAt,
       updatedBy: config.updatedBy,
     }
@@ -8566,6 +8841,10 @@ export async function createMcpAioApp(
       thresholdMs,
       thresholdIntervals,
       alertAfterIntervals: thresholdIntervals,
+      escalationIntervals: config.alarmEscalationIntervals,
+      escalationThresholdIntervals: thresholdIntervals + config.alarmEscalationIntervals,
+      escalationThresholdMs: config.intervalMs * (thresholdIntervals + config.alarmEscalationIntervals),
+      escalationAfterMs: config.intervalMs * config.alarmEscalationIntervals,
       lastRunAt,
       lastStatus,
       lastError: typeof persisted.lastError === 'string' ? persisted.lastError : null,
@@ -8599,13 +8878,144 @@ export async function createMcpAioApp(
     }
   }
 
-  async function syncRetentionScheduleAlarm(nowMs: number = Date.now()): Promise<Record<string, unknown>> {
+  function retentionAlarmLevel2Due(alarm: Record<string, unknown>, state: Record<string, unknown>, config: RetentionScheduleConfig, nowMs: number): boolean {
+    if (alarm.active !== true) return false
+    const thresholdIntervals = typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals
+    const escalationIntervals = config.alarmEscalationIntervals
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const missedIntervals = typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0
+    if (codes.includes('RETENTION_SCHEDULE_ALARM_STALE') && missedIntervals >= thresholdIntervals + escalationIntervals) return true
+    if (codes.includes('RETENTION_SCHEDULE_ALARM_ERROR')) {
+      const firstNotifiedAt = typeof state.firstNotifiedAt === 'string' ? Date.parse(state.firstNotifiedAt) : Number.NaN
+      const escalationMs = Math.max(1000, config.intervalMs * escalationIntervals)
+      if (Number.isFinite(firstNotifiedAt) && nowMs - firstNotifiedAt >= escalationMs) return true
+    }
+    return false
+  }
+
+  async function deliverRetentionAlarmNotifications(
+    alarm: Record<string, unknown>,
+    config: RetentionScheduleConfig,
+    nowMs: number,
+    level: 1 | 2,
+    fingerprint: string | null,
+  ): Promise<{ routes: string[]; deliveries: number; failures: string[]; records: Array<Record<string, unknown>> }> {
+    const nowIso = new Date(nowMs).toISOString()
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const reasons = Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []
+    const auditEventId = typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : undefined
+    const auditLink = `/api/observability/retention/audit${auditEventId ? `?eventId=${encodeURIComponent(auditEventId)}` : ''}`
+    const eventName = level === 2 ? 'retention_schedule_alarm_level2' as const : 'retention_schedule_alarm' as const
+    const alarmData = {
+      event: eventName,
+      taskId: `retention-schedule:${codes.join('+') || 'alarm'}:l${level}:${fingerprint ?? 'none'}`,
+      subject: `Retention prune schedule alarm level ${level}: ${codes.join('+') || 'unknown'}`,
+      alarmFingerprint: fingerprint ?? undefined,
+      fingerprint: fingerprint ?? 'none',
+      alarmCodes: codes.join(',') || 'RETENTION_SCHEDULE_ALARM',
+      codes: codes.join(',') || 'RETENTION_SCHEDULE_ALARM',
+      alarmReasons: reasons.join(',') || 'unknown',
+      reasons: reasons.join(',') || 'unknown',
+      level,
+      escalationLevel: level,
+      severity: typeof alarm.severity === 'string' ? alarm.severity : 'warn',
+      lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
+      lastRunAt: typeof alarm.lastRunAt === 'string' ? alarm.lastRunAt : 'never',
+      lastError: typeof alarm.lastError === 'string' ? alarm.lastError : undefined,
+      thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
+      thresholdMs: typeof alarm.thresholdMs === 'number' ? alarm.thresholdMs : config.intervalMs * config.alarmAfterIntervals,
+      missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
+      escalationIntervals: config.alarmEscalationIntervals,
+      escalationThresholdIntervals: typeof alarm.escalationThresholdIntervals === 'number' ? alarm.escalationThresholdIntervals : config.alarmAfterIntervals + config.alarmEscalationIntervals,
+      auditEventId: auditEventId ?? 'none',
+      auditLink,
+      link: auditLink,
+      sentAt: nowIso,
+      date: nowIso.slice(0, 10),
+    }
+    const routes: string[] = []
+    const failures: string[] = []
+    const records: Array<Record<string, unknown>> = []
+    let deliveries = 0
+    for (const [routeKey, route] of Object.entries(stores.config.slaRoutes)) {
+      if (!route || !Array.isArray(route.channels) || route.channels.length === 0) continue
+      routes.push(routeKey)
+      const channels = route.channels.map((channel) => {
+        const template = channel.template || config.alarmChannelTemplates[channel.type] || undefined
+        return template ? { ...channel, template } : channel
+      })
+      const deliveryRoute = { ...route, channels }
+      try {
+        const outcome = await slaDelivery.deliver(routeKey, deliveryRoute, eventName, alarmData, nowMs)
+        deliveries += outcome.filter((record) => record.outcome === 'delivered').length
+        records.push({
+          routeKey,
+          records: outcome.map((record) => ({ outcome: record.outcome, type: record.type, httpStatus: record.httpStatus, error: record.error })),
+        })
+      } catch (error) {
+        failures.push(`${routeKey}:${describeError(error)}`)
+      }
+    }
+    return { routes, deliveries, failures, records }
+  }
+
+  async function recordRetentionAlarmAudit(
+    alarm: Record<string, unknown>,
+    config: RetentionScheduleConfig,
+    persisted: Record<string, unknown>,
+    nowMs: number,
+    level: 1 | 2,
+    fingerprint: string,
+    send: { routes: string[]; deliveries: number; failures: string[] },
+    manual: boolean,
+    actor: string,
+    actorTokenId: string | null,
+  ): Promise<string | null> {
+    const nowIso = new Date(nowMs).toISOString()
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const reasons = Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []
+    try {
+      const event = await stores.events.record({
+        name: 'observability.retention.schedule.alarm',
+        ownerId: null,
+        ts: nowIso,
+        data: {
+          actor: manual ? actor : 'scheduler',
+          actorTokenId: manual ? actorTokenId : null,
+          trigger: manual ? 'operator' : persisted.lastTrigger === 'operator' ? 'operator' : 'schedule',
+          level,
+          manual: manual ? 'true' : 'false',
+          alarmFingerprint: fingerprint,
+          active: 'true',
+          severity: typeof alarm.severity === 'string' ? alarm.severity : 'warn',
+          codes: codes.join(','),
+          reasons: reasons.join(','),
+          lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
+          lastRunAt: typeof alarm.lastRunAt === 'string' ? alarm.lastRunAt : 'none',
+          lastRunAuditEventId: typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : 'none',
+          thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
+          escalationIntervals: config.alarmEscalationIntervals,
+          missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
+          routes: send.routes.join(','),
+          deliveries: send.deliveries,
+          routeFailures: send.failures.join(';') || 'none',
+        },
+      })
+      return typeof event.id === 'string' ? event.id : null
+    } catch { return null }
+  }
+
+  async function syncRetentionScheduleAlarm(
+    nowMs: number = Date.now(),
+    options: { forceLevel2?: boolean; actor?: string; actorTokenId?: string | null } = {},
+  ): Promise<Record<string, unknown>> {
     const config = getRetentionScheduleConfig()
     const persisted = await readRetentionPruneScheduleState()
     const alarm = buildRetentionScheduleAlarm(persisted, config, nowMs)
     const fingerprint = retentionScheduleAlarmFingerprint(alarm)
     const previous = await readRetentionAlarmState()
     const nowIso = new Date(nowMs).toISOString()
+    const previousCount = typeof previous.notificationCount === 'number' ? previous.notificationCount : 0
     if (!alarm.active) {
       if (previous.active === true) {
         const recovered = {
@@ -8616,111 +9026,123 @@ export async function createMcpAioApp(
           firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
           notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
           lastRecoveredAt: nowIso,
-          notificationCount: typeof previous.notificationCount === 'number' ? previous.notificationCount : 0,
+          notificationCount: previousCount,
           lastNotificationEventId: typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
           deliveryRoutes: Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+          level2Notified: false,
+          level2Fingerprint: null,
+          level2At: typeof previous.level2At === 'string' ? previous.level2At : null,
+          level2EventId: typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
+          level2Count: typeof previous.level2Count === 'number' ? previous.level2Count : 0,
+          level2Deliveries: typeof previous.level2Deliveries === 'number' ? previous.level2Deliveries : 0,
+          deliveries: typeof previous.deliveries === 'number' ? previous.deliveries : 0,
+          routeFailures: Array.isArray(previous.routeFailures) ? previous.routeFailures : [],
         }
         await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(recovered, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
-        return { active: false, changed: true, notified: false, deliveries: 0, fingerprint: null, notifiedAt: recovered.notifiedAt, notificationCount: recovered.notificationCount, firstNotifiedAt: recovered.firstNotifiedAt, lastNotificationEventId: recovered.lastNotificationEventId, deliveryRoutes: recovered.deliveryRoutes }
+        return {
+          active: false, changed: true, notified: false, level2Sent: false, level2Notified: false, deliveries: 0, fingerprint: null,
+          notifiedAt: recovered.notifiedAt, notificationCount: recovered.notificationCount, firstNotifiedAt: recovered.firstNotifiedAt,
+          lastNotificationEventId: recovered.lastNotificationEventId, deliveryRoutes: recovered.deliveryRoutes,
+          level2At: recovered.level2At, level2EventId: recovered.level2EventId, level2Count: recovered.level2Count,
+        }
       }
       return {
-        active: false, changed: false, notified: false, deliveries: 0, fingerprint: null,
+        active: false, changed: false, notified: false, level2Sent: false, level2Notified: false, deliveries: 0, fingerprint: null,
         notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
-        notificationCount: typeof previous.notificationCount === 'number' ? previous.notificationCount : 0,
+        notificationCount: previousCount,
         firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
         lastNotificationEventId: typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
         deliveryRoutes: Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+        level2At: typeof previous.level2At === 'string' ? previous.level2At : null,
+        level2EventId: typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
+        level2Count: typeof previous.level2Count === 'number' ? previous.level2Count : 0,
       }
     }
-    if (previous.active === true && typeof previous.fingerprint === 'string' && previous.fingerprint === fingerprint) {
-      return {
-        active: true, changed: false, notified: false, deliveries: 0, fingerprint,
-        notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
-        notificationCount: typeof previous.notificationCount === 'number' ? previous.notificationCount : 0,
-        firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
-        lastNotificationEventId: typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
-        deliveryRoutes: Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
-      }
-    }
-    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
-    const reasons = Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []
-    const routes: string[] = []
-    let deliveries = 0
-    const routeFailures: string[] = []
-    const alarmData = {
-      event: 'retention_schedule_alarm' as const,
-      taskId: `retention-schedule:${codes.join('+') || 'alarm'}`,
-      subject: `Retention prune schedule alarm: ${codes.join('+') || 'unknown'}`,
-      alarmFingerprint: fingerprint ?? undefined,
-      alarmCodes: codes.join(',') || 'RETENTION_SCHEDULE_ALARM',
-      alarmReasons: reasons.join(',') || 'unknown',
-      severity: typeof alarm.severity === 'string' ? alarm.severity : 'warn',
-      lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
-      lastRunAt: typeof alarm.lastRunAt === 'string' ? alarm.lastRunAt : 'never',
-      lastError: typeof alarm.lastError === 'string' ? alarm.lastError : undefined,
-      thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
-      missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
-      auditEventId: typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : undefined,
-      link: `/api/observability/retention/audit${typeof alarm.lastAuditEventId === 'string' ? `?eventId=${encodeURIComponent(alarm.lastAuditEventId)}` : ''}`,
-      date: nowIso.slice(0, 10),
-    }
-    for (const [routeKey, route] of Object.entries(stores.config.slaRoutes)) {
-      if (!route || !Array.isArray(route.channels) || route.channels.length === 0) continue
-      routes.push(routeKey)
-      try {
-        const records = await slaDelivery.deliver(routeKey, route, 'retention_schedule_alarm', alarmData, nowMs)
-        deliveries += records.filter((record) => record.outcome === 'delivered').length
-      } catch (error) {
-        routeFailures.push(`${routeKey}:${describeError(error)}`)
-      }
-    }
-    const notificationCount = (typeof previous.notificationCount === 'number' ? previous.notificationCount : 0) + 1
-    const firstNotifiedAt = typeof previous.firstNotifiedAt === 'string' && previous.active === true ? previous.firstNotifiedAt : nowIso
-    let notificationEventId: string | null = null
-    try {
-      const event = await stores.events.record({
-        name: 'observability.retention.schedule.alarm',
-        ownerId: null,
-        ts: nowIso,
-        data: {
-          actor: 'scheduler',
-          actorTokenId: null,
-          trigger: persisted.lastTrigger === 'operator' ? 'operator' : 'schedule',
-          alarmFingerprint: fingerprint ?? 'none',
-          active: 'true',
-          severity: typeof alarm.severity === 'string' ? alarm.severity : 'warn',
-          codes: codes.join(','),
-          reasons: reasons.join(','),
-          lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
-          lastRunAt: typeof alarm.lastRunAt === 'string' ? alarm.lastRunAt : 'none',
-          lastRunAuditEventId: typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : 'none',
-          thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
-          missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
-          routes: routes.join(','),
-          deliveries,
-          routeFailures: routeFailures.join(';') || 'none',
-          notificationCount,
-        },
-      })
-      notificationEventId = typeof event.id === 'string' ? event.id : null
-    } catch { /* notification audit failure must not block the alarm */ }
-    const nextState = {
+    const sameFingerprint = previous.active === true && typeof previous.fingerprint === 'string' && previous.fingerprint === fingerprint
+    const state: Record<string, unknown> = {
       version: 1,
       active: true,
       fingerprint,
-      firstNotifiedAt,
-      notifiedAt: nowIso,
-      notificationCount,
-      lastNotificationEventId: notificationEventId,
+      firstNotifiedAt: sameFingerprint && typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : nowIso,
+      notifiedAt: sameFingerprint && typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
+      notificationCount: previousCount,
+      lastNotificationEventId: sameFingerprint && typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
+      deliveryRoutes: sameFingerprint && Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+      deliveries: sameFingerprint && typeof previous.deliveries === 'number' ? previous.deliveries : 0,
+      routeFailures: sameFingerprint && Array.isArray(previous.routeFailures) ? previous.routeFailures : [],
+      level2Notified: sameFingerprint && previous.level2Notified === true && (typeof previous.level2Fingerprint !== 'string' || previous.level2Fingerprint === fingerprint),
+      level2Fingerprint: sameFingerprint && typeof previous.level2Fingerprint === 'string' ? previous.level2Fingerprint : null,
+      level2At: sameFingerprint && typeof previous.level2At === 'string' ? previous.level2At : null,
+      level2EventId: sameFingerprint && typeof previous.level2EventId === 'string' ? previous.level2EventId : null,
+      level2Count: sameFingerprint && typeof previous.level2Count === 'number' ? previous.level2Count : 0,
+      level2Deliveries: sameFingerprint && typeof previous.level2Deliveries === 'number' ? previous.level2Deliveries : 0,
       lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
-      codes: codes.join(','),
-      reasons: reasons.join(','),
-      deliveryRoutes: routes,
-      deliveries,
-      routeFailures,
+      codes: (Array.isArray(alarm.codes) ? alarm.codes as string[] : []).join(','),
+      reasons: (Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []).join(','),
     }
-    await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(nextState, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
-    return { active: true, changed: true, notified: true, deliveries, fingerprint, notifiedAt: nowIso, firstNotifiedAt, notificationCount, lastNotificationEventId: notificationEventId, deliveryRoutes: routes, routeFailures }
+    let changed = false
+    let level1Sent = false
+    let level2Sent = false
+    let deliveriesDelta = 0
+    const manual = options.actor !== undefined
+    const actor = options.actor ?? 'scheduler'
+    const actorTokenId = options.actorTokenId ?? null
+    if (!sameFingerprint) {
+      const send = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 1, fingerprint)
+      const eventId = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 1, fingerprint ?? 'none', send, manual, actor, actorTokenId)
+      level1Sent = true
+      changed = true
+      deliveriesDelta += send.deliveries
+      state.firstNotifiedAt = nowIso
+      state.notifiedAt = nowIso
+      state.notificationCount = previousCount + 1
+      state.lastNotificationEventId = eventId
+      state.deliveryRoutes = send.routes
+      state.deliveries = send.deliveries
+      state.routeFailures = send.failures
+    }
+    const alreadyLevel2 = sameFingerprint && previous.level2Notified === true && (typeof previous.level2Fingerprint !== 'string' || previous.level2Fingerprint === fingerprint)
+    const level2Due = options.forceLevel2 === true || retentionAlarmLevel2Due(alarm, state, config, nowMs)
+    if (level2Due && !alreadyLevel2) {
+      const send2 = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 2, fingerprint)
+      const eventId2 = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 2, fingerprint ?? 'none', send2, manual || options.forceLevel2 === true, actor, actorTokenId)
+      level2Sent = true
+      changed = true
+      deliveriesDelta += send2.deliveries
+      state.level2Notified = true
+      state.level2Fingerprint = fingerprint
+      state.level2At = nowIso
+      state.level2EventId = eventId2
+      state.level2Count = (typeof state.level2Count === 'number' ? state.level2Count : 0) + 1
+      state.level2Deliveries = send2.deliveries
+      state.deliveryRoutes = [...new Set([...(Array.isArray(state.deliveryRoutes) ? state.deliveryRoutes as string[] : []), ...send2.routes])]
+      state.routeFailures = [...(Array.isArray(state.routeFailures) ? state.routeFailures as string[] : []), ...send2.failures]
+    }
+    if (changed) {
+      await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
+    }
+    return {
+      active: true,
+      changed,
+      notified: level1Sent || level2Sent || (typeof state.notifiedAt === 'string' && state.notifiedAt.length > 0),
+      level1Sent,
+      level2Sent,
+      level2Notified: state.level2Notified === true,
+      alreadyLevel2,
+      deliveries: deliveriesDelta,
+      fingerprint,
+      notifiedAt: state.notifiedAt,
+      firstNotifiedAt: state.firstNotifiedAt,
+      notificationCount: state.notificationCount,
+      lastNotificationEventId: state.lastNotificationEventId,
+      deliveryRoutes: state.deliveryRoutes,
+      routeFailures: state.routeFailures,
+      level2At: state.level2At,
+      level2EventId: state.level2EventId,
+      level2Count: state.level2Count,
+      level2Deliveries: state.level2Deliveries,
+      lastLevel2Fingerprint: state.level2Fingerprint,
+    }
   }
 
   async function retentionPruneScheduleStatus(nowMs: number = Date.now()): Promise<Record<string, unknown>> {
@@ -8737,6 +9159,13 @@ export async function createMcpAioApp(
     alarm.lastNotificationEventId = typeof alarmState.lastNotificationEventId === 'string' ? alarmState.lastNotificationEventId : null
     alarm.deliveryRoutes = Array.isArray(alarmState.deliveryRoutes) ? alarmState.deliveryRoutes : []
     alarm.lastDeliveries = typeof alarmState.deliveries === 'number' ? alarmState.deliveries : 0
+    alarm.level2Notified = alarm.active === true && alarmState.active === true && alarmState.level2Notified === true && typeof alarmState.level2Fingerprint === 'string' && alarmState.level2Fingerprint === alarmFingerprint
+    alarm.level2At = typeof alarmState.level2At === 'string' ? alarmState.level2At : null
+    alarm.level2EventId = typeof alarmState.level2EventId === 'string' ? alarmState.level2EventId : null
+    alarm.level2Count = typeof alarmState.level2Count === 'number' ? alarmState.level2Count : 0
+    alarm.level2Deliveries = typeof alarmState.level2Deliveries === 'number' ? alarmState.level2Deliveries : 0
+    alarm.escalationLevel = alarm.level2Notified ? 2 : alarm.notified ? 1 : 0
+    alarm.routeFailures = Array.isArray(alarmState.routeFailures) ? alarmState.routeFailures : []
     const lastEventId = typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null
     return {
       file: RETENTION_PRUNE_SCHEDULE_FILE,
@@ -8753,6 +9182,13 @@ export async function createMcpAioApp(
       configUpdatedAt: config.updatedAt,
       configUpdatedBy: config.updatedBy,
       config: retentionScheduleConfigView(config),
+      windows: config.windows,
+      stateLimits: config.stateLimits,
+      windowActive: retentionScheduleWindowAllows(config, nowMs),
+      currentWindow: retentionCurrentWindow(config, nowMs),
+      nextWindowAt: nextRetentionWindowStart(config, nowMs),
+      alarmEscalationIntervals: config.alarmEscalationIntervals,
+      alarmChannelTemplates: config.alarmChannelTemplates,
       runs: typeof persisted.runs === 'number' && Number.isFinite(persisted.runs) ? persisted.runs : 0,
       lastRunAt: typeof persisted.lastRunAt === 'string' ? persisted.lastRunAt : null,
       lastFinishedAt: typeof persisted.lastFinishedAt === 'string' ? persisted.lastFinishedAt : null,
@@ -10834,7 +11270,7 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
         return
       }
-      const hasAny = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours', 'alarmAfterIntervals', 'alertAfterIntervals', 'missedIntervalsThreshold', 'alarmIntervals', 'staleAfterIntervals'].some((key) => body[key] !== undefined)
+      const hasAny = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours', 'alarmAfterIntervals', 'alertAfterIntervals', 'missedIntervalsThreshold', 'alarmIntervals', 'staleAfterIntervals', 'alarmEscalationIntervals', 'escalationIntervals', 'escalationAfterIntervals', 'alarmChannelTemplates', 'windows', 'stateLimits'].some((key) => body[key] !== undefined)
       if (!hasAny) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
         return
@@ -10898,9 +11334,62 @@ export async function createMcpAioApp(
         }
         next.alarmAfterIntervals = rawAlarmIntervals
       }
+      const rawEscalation = body.alarmEscalationIntervals ?? body.escalationIntervals ?? body.escalationAfterIntervals
+      if (rawEscalation !== undefined) {
+        if (typeof rawEscalation !== 'number' || !Number.isFinite(rawEscalation) || !Number.isInteger(rawEscalation) ||
+          rawEscalation < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawEscalation > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ESCALATION_INTERVALS', error: 'INVALID_RETENTION_SCHEDULE_ESCALATION_INTERVALS' })
+          return
+        }
+        next.alarmEscalationIntervals = rawEscalation
+      }
+      if (body.alarmChannelTemplates !== undefined) {
+        const rawTemplates = body.alarmChannelTemplates
+        if (!rawTemplates || typeof rawTemplates !== 'object' || Array.isArray(rawTemplates)) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES', error: 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES' })
+          return
+        }
+        const record = rawTemplates as Record<string, unknown>
+        const keys = Object.keys(record).filter((key) => record[key] !== undefined)
+        if (keys.some((key) => key !== 'webhook' && key !== 'paging') || keys.some((key) => typeof record[key] !== 'string' || (record[key] as string).length > 4000)) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES', error: 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATES' })
+          return
+        }
+        next.alarmChannelTemplates = {
+          webhook: typeof record.webhook === 'string' ? record.webhook : next.alarmChannelTemplates.webhook,
+          paging: typeof record.paging === 'string' ? record.paging : next.alarmChannelTemplates.paging,
+        }
+      }
+      if (body.windows !== undefined) {
+        const normalizedWindows = normalizeRetentionScheduleWindows(body.windows)
+        if (!normalizedWindows.ok) {
+          sendRedactedJson(res, 400, { ok: false, code: normalizedWindows.code, error: normalizedWindows.code, ...(normalizedWindows.conflicts ? { conflicts: normalizedWindows.conflicts } : {}) })
+          return
+        }
+        next.windows = normalizedWindows.windows
+      }
+      if (body.stateLimits !== undefined) {
+        const normalizedLimits = normalizeRetentionStateLimits(body.stateLimits)
+        if (!normalizedLimits.ok) {
+          sendRedactedJson(res, 400, { ok: false, code: normalizedLimits.code, error: normalizedLimits.code })
+          return
+        }
+        next.stateLimits = normalizedLimits.stateLimits
+      }
       const changed: string[] = []
-      for (const key of ['enabled', 'dryRun', 'intervalMs', 'orphanMaxAgeMs', 'alarmAfterIntervals'] as const) {
-        if (before[key] !== next[key]) changed.push(key)
+      const beforeSnapshot = retentionScheduleConfigSnapshot(before)
+      const afterSnapshot = retentionScheduleConfigSnapshot(next)
+      for (const field of Object.keys(afterSnapshot)) {
+        if (retentionCanonicalJson(beforeSnapshot[field] ?? null) !== retentionCanonicalJson(afterSnapshot[field] ?? null)) changed.push(field)
+      }
+      if (body.preview === true) {
+        const diff = retentionScheduleDiff(before, next, changed)
+        sendRedactedJson(res, 200, {
+          ok: true, preview: true, saved: false, previewHash: retentionSchedulePreviewHash(before, next),
+          changed, changes: diff, diff, requiresApproval: true,
+          current: retentionScheduleConfigView(before), next: retentionScheduleConfigView(next),
+        })
+        return
       }
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
@@ -10928,16 +11417,13 @@ export async function createMcpAioApp(
               actorTokenId,
               trigger: 'operator',
               changed: changed.join(','),
-              before: JSON.stringify({ enabled: before.enabled, dryRun: before.dryRun, intervalMs: before.intervalMs, orphanMaxAgeMs: before.orphanMaxAgeMs, alarmAfterIntervals: before.alarmAfterIntervals }),
-              after: JSON.stringify({ enabled: next.enabled, dryRun: next.dryRun, intervalMs: next.intervalMs, orphanMaxAgeMs: next.orphanMaxAgeMs, alarmAfterIntervals: next.alarmAfterIntervals }),
-              enabled: next.enabled,
-              dryRun: next.dryRun,
-              intervalMs: next.intervalMs,
-              orphanMaxAgeMs: next.orphanMaxAgeMs,
-              alarmAfterIntervals: next.alarmAfterIntervals,
+              before: JSON.stringify(beforeSnapshot),
+              after: JSON.stringify(afterSnapshot),
+              ...afterSnapshot,
             },
           })
           eventId = typeof event.id === 'string' ? event.id : null
+          await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at)
         } catch { /* schedule change succeeds even if audit storage fails */ }
       } else {
         retentionScheduleRuntime = next
@@ -10985,6 +11471,231 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
+  // R542: alarm deliveries, retries and level-2 escalation.
+  app.get('/api/observability/retention/schedule/alarm/deliveries', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const history = (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2').slice(-100).reverse()
+      const queue = await slaDelivery.queueStatus(200)
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2'
+      const queued = queue.queued.filter(isAlarm)
+      const deadLetters = queue.deadLetters.filter(isAlarm)
+      const actions = queue.history.filter((entry) => entry.event === 'retention_schedule_alarm' || entry.event === 'retention_schedule_alarm_level2')
+      const alarmState = await readRetentionAlarmState()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        deliveries: history,
+        queued,
+        deadLetters,
+        actions,
+        counts: { deliveries: history.length, queued: queued.length, deadLetters: deadLetters.length, retries: queue.metrics.manualRetries, attempts: queue.metrics.attempts, delivered: queue.metrics.delivered, deadLettered: queue.metrics.deadLettered },
+        metrics: queue.metrics,
+        limits: queue.limits,
+        alarm: {
+          active: alarmState.active === true,
+          fingerprint: typeof alarmState.fingerprint === 'string' ? alarmState.fingerprint : null,
+          notifiedAt: typeof alarmState.notifiedAt === 'string' ? alarmState.notifiedAt : null,
+          level2Notified: alarmState.level2Notified === true,
+          level2At: typeof alarmState.level2At === 'string' ? alarmState.level2At : null,
+          level2EventId: typeof alarmState.level2EventId === 'string' ? alarmState.level2EventId : null,
+          level2Deliveries: typeof alarmState.level2Deliveries === 'number' ? alarmState.level2Deliveries : 0,
+        },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.get('/api/observability/retention/schedule/alarm', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const queue = await slaDelivery.queueStatus(100)
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2'
+      sendRedactedJson(res, 200, {
+        ok: true,
+        alarm: schedule.alarm,
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()),
+        deliveries: (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2').slice(-50).reverse(),
+        queued: queue.queued.filter(isAlarm),
+        deadLetters: queue.deadLetters.filter(isAlarm),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/alarm/escalate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const result = await syncRetentionScheduleAlarm(Date.now(), { forceLevel2: true, actor, actorTokenId })
+      if (result.active !== true) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE', error: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE' })
+        return
+      }
+      const schedule = await retentionPruneScheduleStatus()
+      sendRedactedJson(res, 200, { ok: true, ...result, alarm: schedule.alarm })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/alarm/retry/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      if (!id || !/^[A-Za-z0-9_.:-]{1,200}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_JOB_ID', error: 'INVALID_DELIVERY_JOB_ID' })
+        return
+      }
+      const result = await slaDelivery.retry(id)
+      if (!result.ok) {
+        sendRedactedJson(res, 404, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, id, record: result.record, job: result.job, queue: { counts: result.queue.counts } })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/alarm/retry', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const queue = await slaDelivery.queueStatus(200)
+      const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2'
+      const ids = typeof body.id === 'string' && body.id.trim()
+        ? [body.id.trim()]
+        : [...queue.deadLetters.filter(isAlarm), ...queue.queued.filter(isAlarm)].slice(0, 10).map((job) => job.id)
+      const retried: Array<Record<string, unknown>> = []
+      for (const id of ids) {
+        if (!/^[A-Za-z0-9_.:-]{1,200}$/.test(id)) continue
+        const result = await slaDelivery.retry(id)
+        retried.push(result.ok ? { id, ok: true, outcome: result.record.outcome, jobStatus: result.job.status, attempts: result.job.attempts } : { id, ok: false, code: result.code })
+      }
+      sendRedactedJson(res, 200, { ok: true, requested: ids.length, retried })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.get('/api/observability/retention/schedule/alarm/templates', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const config = getRetentionScheduleConfig()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        templates: {
+          webhook: config.alarmChannelTemplates.webhook || null,
+          paging: config.alarmChannelTemplates.paging || null,
+          defaultWebhook: defaultSlaTemplate('webhook', 'retention_schedule_alarm'),
+          defaultPaging: defaultSlaTemplate('paging', 'retention_schedule_alarm'),
+          defaultWebhookLevel2: defaultSlaTemplate('webhook', 'retention_schedule_alarm_level2'),
+          defaultPagingLevel2: defaultSlaTemplate('paging', 'retention_schedule_alarm_level2'),
+        },
+        placeholders: ['alarmCodes', 'codes', 'alarmReasons', 'reasons', 'level', 'severity', 'lastStatus', 'lastRunAt', 'thresholdIntervals', 'missedIntervals', 'escalationIntervals', 'auditLink', 'link', 'fingerprint'],
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  // R542: schedule diff preview and bulk approval (multiple changes applied atomically).
+  app.post('/api/observability/retention/schedule/preview', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const patch = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? body.changes as Record<string, unknown> : body
+      const validated = validateRetentionSchedulePatch(current, patch)
+      if (!validated.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error, ...(validated.conflicts ? { conflicts: validated.conflicts } : {}) })
+        return
+      }
+      const diff = retentionScheduleDiff(current, validated.next, validated.changed)
+      sendRedactedJson(res, 200, {
+        ok: true, preview: true, saved: false, changed: validated.changed, changes: diff, diff,
+        previewHash: retentionSchedulePreviewHash(current, validated.next), requiresApproval: true,
+        current: retentionScheduleConfigView(current), next: retentionScheduleConfigView(validated.next),
+        windows: validated.next.windows, stateLimits: validated.next.stateLimits,
+        effectiveLimits: retentionPolicyPreview(validated.next),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/apply', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
+        return
+      }
+      if (body.reject === true) {
+        sendRedactedJson(res, 200, { ok: true, rejected: true, applied: false, approval: false })
+        return
+      }
+      if (body.confirm !== true || body.approved === false) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_APPLY_CONFIRM_REQUIRED', error: 'RETENTION_SCHEDULE_APPLY_CONFIRM_REQUIRED' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const patchRaw = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? body.changes as Record<string, unknown>
+        : body.config && typeof body.config === 'object' && !Array.isArray(body.config) ? body.config as Record<string, unknown>
+          : Object.fromEntries(Object.entries(body).filter(([key]) => !['confirm', 'approved', 'previewHash', 'reject'].includes(key)))
+      const validated = validateRetentionSchedulePatch(current, patchRaw)
+      if (!validated.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error, ...(validated.conflicts ? { conflicts: validated.conflicts } : {}) })
+        return
+      }
+      const currentPreviewHash = retentionSchedulePreviewHash(current, validated.next)
+      if (typeof body.previewHash === 'string' && body.previewHash.trim() && body.previewHash.trim() !== currentPreviewHash) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_PREVIEW_STALE', error: 'RETENTION_SCHEDULE_PREVIEW_STALE', previewHash: currentPreviewHash })
+        return
+      }
+      if (validated.changed.length === 0) {
+        sendRedactedJson(res, 200, { ok: true, applied: false, approved: true, changed: [], changes: [], previewHash: currentPreviewHash, config: retentionScheduleConfigView(current), schedule: await retentionPruneScheduleStatus() })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const next: RetentionScheduleConfig = { ...validated.next, updatedAt: at, updatedBy: actor }
+      const beforeSnapshot = retentionScheduleConfigSnapshot(current)
+      const afterSnapshot = retentionScheduleConfigSnapshot(next)
+      const diff = retentionScheduleDiff(current, next, validated.changed)
+      retentionScheduleRuntime = next
+      try {
+        await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+      } catch (error) {
+        retentionScheduleRuntime = current
+        throw error
+      }
+      if (validated.changed.includes('enabled') || validated.changed.includes('intervalMs')) startRetentionPruneSchedule()
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.schedule.bulk_approved', ownerId: null, ts: at,
+          data: {
+            actor, actorTokenId, trigger: 'operator', approved: 'true', changed: validated.changed.join(','),
+            before: JSON.stringify(beforeSnapshot), after: JSON.stringify(afterSnapshot),
+            ...afterSnapshot, previewHash: currentPreviewHash, changeCount: validated.changed.length,
+            diff: JSON.stringify(diff.map((entry) => ({ field: entry.field, before: entry.before, after: entry.after }))),
+          },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+        await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at)
+      } catch { /* approval succeeds even if audit storage fails */ }
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const history = await readRetentionScheduleHistory()
+      sendRedactedJson(res, 200, {
+        ok: true, applied: true, approved: true, changed: validated.changed, changes: diff, diff,
+        previewHash: currentPreviewHash, at, actor, eventId, event: 'observability.retention.schedule.bulk_approved',
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()), schedule, history,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
   app.put('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
   app.patch('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
   app.post('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
@@ -11004,7 +11715,7 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED', error: 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED' })
         return
       }
-      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored'] as const
+      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored', 'observability.retention.schedule.bulk_approved'] as const
       let source: { id: string; data: Record<string, unknown>; ts?: string } | null = null
       for (const name of names) {
         let scanCursor: string | undefined
@@ -11027,7 +11738,8 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_SCHEDULE_EVENT_NOT_FOUND', error: 'RETENTION_SCHEDULE_EVENT_NOT_FOUND' })
         return
       }
-      const beforeSnapshot = parseRetentionScheduleSnapshot(source.data.before)
+      const sidecarSnapshots = await readRetentionScheduleSnapshots()
+      const beforeSnapshot = sidecarSnapshots[source.id]?.before ?? parseRetentionScheduleSnapshot(source.data.before)
       if (!beforeSnapshot) {
         sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE', error: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE' })
         return
@@ -11038,11 +11750,19 @@ export async function createMcpAioApp(
       const snapInterval = beforeSnapshot.intervalMs
       const snapOrphan = beforeSnapshot.orphanMaxAgeMs
       const snapAlarmRaw = beforeSnapshot.alarmAfterIntervals ?? beforeSnapshot.alertAfterIntervals
-      if (typeof snapEnabled !== 'boolean' || typeof snapDryRun !== 'boolean' ||
+      const snapEscalationRaw = beforeSnapshot.alarmEscalationIntervals ?? beforeSnapshot.escalationIntervals ?? beforeSnapshot.escalationAfterIntervals
+      const snapTemplatesRaw = beforeSnapshot.alarmChannelTemplates && typeof beforeSnapshot.alarmChannelTemplates === 'object' && !Array.isArray(beforeSnapshot.alarmChannelTemplates)
+        ? beforeSnapshot.alarmChannelTemplates as Record<string, unknown> : null
+      const snapWindows = beforeSnapshot.windows !== undefined ? normalizeRetentionScheduleWindows(beforeSnapshot.windows) : null
+      const snapLimits = beforeSnapshot.stateLimits !== undefined ? normalizeRetentionStateLimits(beforeSnapshot.stateLimits) : null
+      if ((snapWindows && !snapWindows.ok) || (snapLimits && !snapLimits.ok) || typeof snapEnabled !== 'boolean' || typeof snapDryRun !== 'boolean' ||
         typeof snapInterval !== 'number' || !Number.isInteger(snapInterval) || snapInterval < RETENTION_SCHEDULE_MIN_INTERVAL_MS || snapInterval > RETENTION_SCHEDULE_MAX_INTERVAL_MS ||
         typeof snapOrphan !== 'number' || !Number.isInteger(snapOrphan) || snapOrphan < RETENTION_SCHEDULE_MIN_ORPHAN_MS || snapOrphan > RETENTION_SCHEDULE_MAX_ORPHAN_MS ||
         (snapAlarmRaw !== undefined && (typeof snapAlarmRaw !== 'number' || !Number.isInteger(snapAlarmRaw) ||
-          snapAlarmRaw < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || snapAlarmRaw > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS))) {
+          snapAlarmRaw < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || snapAlarmRaw > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS)) ||
+        (snapEscalationRaw !== undefined && (typeof snapEscalationRaw !== 'number' || !Number.isInteger(snapEscalationRaw) ||
+          snapEscalationRaw < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || snapEscalationRaw > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS)) ||
+        (snapTemplatesRaw !== null && Object.keys(snapTemplatesRaw).some((key) => key !== 'webhook' && key !== 'paging'))) {
         sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE', error: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE' })
         return
       }
@@ -11057,13 +11777,19 @@ export async function createMcpAioApp(
         intervalMs: snapInterval,
         orphanMaxAgeMs: snapOrphan,
         alarmAfterIntervals: typeof snapAlarmRaw === 'number' ? snapAlarmRaw : current.alarmAfterIntervals,
+        alarmEscalationIntervals: typeof snapEscalationRaw === 'number' ? snapEscalationRaw : current.alarmEscalationIntervals,
+        alarmChannelTemplates: snapTemplatesRaw ? {
+          webhook: typeof snapTemplatesRaw.webhook === 'string' ? snapTemplatesRaw.webhook : current.alarmChannelTemplates.webhook,
+          paging: typeof snapTemplatesRaw.paging === 'string' ? snapTemplatesRaw.paging : current.alarmChannelTemplates.paging,
+        } : current.alarmChannelTemplates,
+        windows: snapWindows && snapWindows.ok ? snapWindows.windows : current.windows,
+        stateLimits: snapLimits && snapLimits.ok ? snapLimits.stateLimits : current.stateLimits,
         updatedAt: at,
         updatedBy: actor,
       }
-      const changed: string[] = []
-      for (const key of ['enabled', 'dryRun', 'intervalMs', 'orphanMaxAgeMs', 'alarmAfterIntervals'] as const) {
-        if (current[key] !== next[key]) changed.push(key)
-      }
+      const beforeSnap = retentionScheduleConfigSnapshot(current)
+      const afterSnap = retentionScheduleConfigSnapshot(next)
+      const changed: string[] = Object.keys(afterSnap).filter((field) => retentionCanonicalJson(beforeSnap[field] ?? null) !== retentionCanonicalJson(afterSnap[field] ?? null))
       retentionScheduleRuntime = next
       try {
         await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
@@ -11072,8 +11798,8 @@ export async function createMcpAioApp(
         throw error
       }
       if (changed.includes('enabled') || changed.includes('intervalMs')) startRetentionPruneSchedule()
-      const beforeData = { enabled: current.enabled, dryRun: current.dryRun, intervalMs: current.intervalMs, orphanMaxAgeMs: current.orphanMaxAgeMs, alarmAfterIntervals: current.alarmAfterIntervals }
-      const afterData = { enabled: next.enabled, dryRun: next.dryRun, intervalMs: next.intervalMs, orphanMaxAgeMs: next.orphanMaxAgeMs, alarmAfterIntervals: next.alarmAfterIntervals }
+      const beforeData = retentionScheduleConfigSnapshot(current)
+      const afterData = retentionScheduleConfigSnapshot(next)
       let updateEventId: string | null = null
       let restoredEventId: string | null = null
       try {
@@ -11099,6 +11825,8 @@ export async function createMcpAioApp(
           },
         })
         restoredEventId = typeof restoredEvent.id === 'string' ? restoredEvent.id : null
+        await saveRetentionScheduleSnapshot(updateEventId, beforeData, afterData, at)
+        await saveRetentionScheduleSnapshot(restoredEventId, beforeData, afterData, at)
       } catch { /* restore succeeds even if audit storage fails */ }
       await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
       const schedule = await retentionPruneScheduleStatus()
@@ -11436,6 +12164,217 @@ export async function createMcpAioApp(
   // R537/R538: operator history of retention prune audit events. Newest first;
   // cursor `before`/`after` is bound to the normalized filter context, and
   // `format=csv|json` exports all matching events with readable columns.
+  // R542: audit compare grouping, XLSX/JSON exports with per-actor changes and saved filter views.
+  const RETENTION_AUDIT_VIEWS_FILE = 'retention-audit-views.json'
+  const RETENTION_AUDIT_VIEWS_MAX = 50
+  type RetentionAuditGroup = 'actor' | 'trigger' | 'token'
+  interface RetentionAuditView {
+    id: string
+    name: string
+    createdAt: string
+    createdBy: string
+    actorTokenId: string | null
+    actor: string | null
+    dryRun: boolean | null
+    from: string | null
+    to: string | null
+    eventId: string | null
+    minCount: number | null
+    maxCount: number | null
+    trigger: 'operator' | 'schedule' | null
+    summary: string | null
+    groupBy: RetentionAuditGroup | null
+    compareFrom: string | null
+    compareTo: string | null
+    format: string | null
+  }
+  function retentionAuditXlsxEscape(value: string): string {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\u0000-\u0008\u000b\u000c\u000e-\u001f/g, '')
+  }
+  function retentionAuditCrc32(input: Buffer): number {
+    let crc = 0xffffffff
+    for (let i = 0; i < input.length; i += 1) {
+      crc ^= input[i]!
+      for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
+    }
+    return (crc ^ 0xffffffff) >>> 0
+  }
+  function retentionAuditXlsxColumn(index: number): string {
+    let value = index + 1
+    let out = ''
+    while (value > 0) {
+      const rem = (value - 1) % 26
+      out = String.fromCharCode(65 + rem) + out
+      value = Math.floor((value - 1) / 26)
+    }
+    return out
+  }
+  function retentionAuditXlsxSheetXml(rows: unknown[][]): string {
+    const body = rows.map((row, rowIndex) => {
+      const cells = row.map((cell, colIndex) => {
+        const ref = `${retentionAuditXlsxColumn(colIndex)}${rowIndex + 1}`
+        if (typeof cell === 'number' && Number.isFinite(cell)) return `<c r="${ref}"><v>${cell}</v></c>`
+        if (typeof cell === 'boolean') return `<c r="${ref}" t="b"><v>${cell ? 1 : 0}</v></c>`
+        if (cell === null || cell === undefined) return ''
+        const text = retentionAuditXlsxEscape(typeof cell === 'object' ? JSON.stringify(cell) : String(cell))
+        return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`
+      }).join('')
+      return `<row r="${rowIndex + 1}">${cells}</row>`
+    }).join('')
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`
+  }
+  function buildRetentionAuditXlsx(sheets: Array<{ name: string; rows: unknown[][] }>): Buffer {
+    const usedNames = new Set<string>()
+    const safeSheets = sheets.slice(0, 12).map((sheet, index) => {
+      let base = (sheet.name || `Sheet${index + 1}`).replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || `Sheet${index + 1}`
+      let name = base
+      let suffix = 2
+      while (usedNames.has(name)) { base = base.slice(0, 29); name = `${base}-${suffix}`; suffix += 1 }
+      usedNames.add(name)
+      return { name, xml: retentionAuditXlsxSheetXml(sheet.rows) }
+    })
+    const files: Array<{ path: string; content: Buffer }> = []
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${safeSheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`
+    const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`
+    const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${safeSheets.map((sheet, index) => `<sheet name="${retentionAuditXlsxEscape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join('')}</sheets></workbook>`
+    const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${safeSheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join('')}<Relationship Id="rId${safeSheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>`
+    files.push({ path: '[Content_Types].xml', content: Buffer.from(contentTypes) })
+    files.push({ path: '_rels/.rels', content: Buffer.from(rels) })
+    files.push({ path: 'xl/workbook.xml', content: Buffer.from(workbook) })
+    files.push({ path: 'xl/_rels/workbook.xml.rels', content: Buffer.from(workbookRels) })
+    files.push({ path: 'xl/styles.xml', content: Buffer.from(styles) })
+    safeSheets.forEach((sheet, index) => files.push({ path: `xl/worksheets/sheet${index + 1}.xml`, content: Buffer.from(sheet.xml) }))
+    const localParts: Buffer[] = []
+    const centralParts: Buffer[] = []
+    let offset = 0
+    const dosTime = 0
+    const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1
+    files.forEach((file) => {
+      const name = Buffer.from(file.path)
+      const raw = file.content
+      const compressed = deflateRawSync(raw)
+      const crc = retentionAuditCrc32(raw)
+      const local = Buffer.alloc(30)
+      local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6); local.writeUInt16LE(8, 8)
+      local.writeUInt16LE(dosTime, 10); local.writeUInt16LE(dosDate, 12); local.writeUInt32LE(crc, 14)
+      local.writeUInt32LE(compressed.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(name.length, 26); local.writeUInt16LE(0, 28)
+      localParts.push(local, name, compressed)
+      const central = Buffer.alloc(46)
+      central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0x0800, 8); central.writeUInt16LE(8, 10)
+      central.writeUInt16LE(dosTime, 12); central.writeUInt16LE(dosDate, 14); central.writeUInt32LE(crc, 16)
+      central.writeUInt32LE(compressed.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(name.length, 28)
+      central.writeUInt16LE(0, 30); central.writeUInt16LE(0, 32); central.writeUInt16LE(0, 34); central.writeUInt16LE(0, 36); central.writeUInt32LE(0, 38); central.writeUInt32LE(offset, 42)
+      centralParts.push(central, name)
+      offset += local.length + name.length + compressed.length
+    })
+    const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0)
+    const eocd = Buffer.alloc(22)
+    eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(0, 4); eocd.writeUInt16LE(0, 6)
+    eocd.writeUInt16LE(files.length, 8); eocd.writeUInt16LE(files.length, 10); eocd.writeUInt32LE(centralSize, 12); eocd.writeUInt32LE(offset, 16); eocd.writeUInt16LE(0, 20)
+    return Buffer.concat([...localParts, ...centralParts, eocd])
+  }
+  function retentionAuditViewPayload(raw: Record<string, unknown>): { ok: true; view: Omit<RetentionAuditView, 'id' | 'name' | 'createdAt' | 'createdBy'> } | { ok: false; code: string } {
+    const fail = { ok: false as const, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' }
+    const textOrNull = (key: string, max: number, pattern?: RegExp): string | null | 'invalid' => {
+      const value = raw[key]
+      if (value === undefined || value === null || value === '') return null
+      if (typeof value !== 'string') return 'invalid'
+      const trimmed = value.trim()
+      if (!trimmed) return null
+      if (trimmed.length > max || /[\u0000-\u001f\u007f]/.test(trimmed)) return 'invalid'
+      if (pattern && !pattern.test(trimmed)) return 'invalid'
+      return trimmed
+    }
+    const actor = textOrNull('actor', 120)
+    const actorTokenId = textOrNull('actorTokenId', 200)
+    const eventId = textOrNull('eventId', 200, /^[A-Za-z0-9_.:-]{1,200}$/)
+    const from = textOrNull('from', 80)
+    const to = textOrNull('to', 80)
+    const compareFrom = textOrNull('compareFrom', 80)
+    const compareTo = textOrNull('compareTo', 80)
+    if ([actor, actorTokenId, eventId, from, to, compareFrom, compareTo].includes('invalid')) return fail
+    for (const timeValue of [from, to, compareFrom, compareTo]) {
+      if (typeof timeValue === 'string') {
+        const parsedTime = parseRetentionTimeValue(timeValue)
+        if (!parsedTime.ok) return fail
+      }
+    }
+    const dryRun = raw.dryRun === undefined || raw.dryRun === null || raw.dryRun === '' ? null : raw.dryRun
+    if (dryRun !== null && typeof dryRun !== 'boolean') return fail
+    const rawTrigger = textOrNull('trigger', 20)
+    if (rawTrigger === 'invalid' || (rawTrigger !== null && rawTrigger !== 'operator' && rawTrigger !== 'schedule' && rawTrigger !== 'all')) return fail
+    const rawSummary = textOrNull('summary', 20)
+    const rawGroup = textOrNull('groupBy', 20) ?? textOrNull('group', 20)
+    if (rawSummary === 'invalid' || rawGroup === 'invalid') return fail
+    if (rawSummary !== null && !['actor', 'trigger', 'token', 'none'].includes(rawSummary)) return fail
+    if (rawGroup !== null && !['actor', 'trigger', 'token'].includes(rawGroup)) return fail
+    const rawFormat = textOrNull('format', 20)
+    if (rawFormat === 'invalid' || (rawFormat !== null && !['csv', 'json', 'xlsx', 'ndjson'].includes(rawFormat))) return fail
+    const parseBound = (value: unknown): number | null | 'invalid' => {
+      if (value === undefined || value === null || value === '') return null
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value
+      if (typeof value === 'string' && /^(0|[1-9]\d{0,8})$/.test(value.trim())) return Number(value.trim())
+      return 'invalid'
+    }
+    const minCount = parseBound(raw.minCount)
+    const maxCount = parseBound(raw.maxCount)
+    if (minCount === 'invalid' || maxCount === 'invalid' || (minCount !== null && maxCount !== null && minCount > maxCount)) return fail
+    return {
+      ok: true,
+      view: {
+        actorTokenId, actor, dryRun, from, to, eventId, minCount, maxCount,
+        trigger: rawTrigger === 'operator' || rawTrigger === 'schedule' ? rawTrigger : null,
+        summary: rawSummary, groupBy: (rawGroup as RetentionAuditGroup | null) ?? null,
+        compareFrom, compareTo, format: rawFormat,
+      },
+    }
+  }
+  async function readRetentionAuditViews(): Promise<{ version: number; views: RetentionAuditView[] }> {
+    try {
+      const raw = JSON.parse(await readFile(join(stores.config.home, RETENTION_AUDIT_VIEWS_FILE), 'utf8')) as Record<string, unknown>
+      const views = Array.isArray(raw.views) ? raw.views.filter((view): view is RetentionAuditView => Boolean(view && typeof view === 'object' && typeof (view as Record<string, unknown>).id === 'string' && typeof (view as Record<string, unknown>).name === 'string')).slice(0, RETENTION_AUDIT_VIEWS_MAX) : []
+      return { version: 1, views }
+    } catch { return { version: 1, views: [] } }
+  }
+  async function writeRetentionAuditViews(data: { version: number; views: RetentionAuditView[] }): Promise<void> {
+    await writeFileAtomic(join(stores.config.home, RETENTION_AUDIT_VIEWS_FILE), `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 })
+  }
+  function retentionAuditChangesByActor(events: Array<Record<string, unknown>>, compare: boolean): Array<Record<string, unknown>> {
+    const map = new Map<string, { actor: string; runsA: number; changedA: number; errorsA: number; runsB: number; changedB: number; errorsB: number; runs: number; changed: number; errors: number; droppedEntries: number; actorTokenIds: Set<string> }>()
+    for (const event of events) {
+      const actor = String(event.actor ?? 'operator')
+      let row = map.get(actor)
+      if (!row) { row = { actor, runsA: 0, changedA: 0, errorsA: 0, runsB: 0, changedB: 0, errorsB: 0, runs: 0, changed: 0, errors: 0, droppedEntries: 0, actorTokenIds: new Set() }; map.set(actor, row) }
+      if (typeof event.actorTokenId === 'string' && event.actorTokenId) row.actorTokenIds.add(event.actorTokenId)
+      const changedStates = Array.isArray(event.changedStates) ? event.changedStates as string[] : []
+      const errorStates = Array.isArray(event.errorStates) ? event.errorStates as string[] : []
+      const counts = (event.counts ?? {}) as Record<string, number>
+      const changed = changedStates.length > 0 || Object.values(counts).some((value) => value > 0) ? 1 : 0
+      const errors = errorStates.length > 0 ? 1 : 0
+      const dropped = Number(counts.droppedEntries ?? 0)
+      if (compare) {
+        if (event.inPeriodA === true) { row.runsA += 1; row.changedA += changed; row.errorsA += errors }
+        if (event.inPeriodB === true) { row.runsB += 1; row.changedB += changed; row.errorsB += errors }
+      } else {
+        row.runs += 1; row.changed += changed; row.errors += errors; row.droppedEntries += dropped
+      }
+    }
+    return [...map.values()].map((row) => ({
+      actor: row.actor,
+      actorTokenIds: [...row.actorTokenIds].sort(),
+      runs: compare ? row.runsA + row.runsB : row.runs,
+      changed: compare ? row.changedA + row.changedB : row.changed,
+      errors: compare ? row.errorsA + row.errorsB : row.errors,
+      droppedEntries: row.droppedEntries,
+      ...(compare ? {
+        periodA: { runs: row.runsA, changed: row.changedA, errors: row.errorsA },
+        periodB: { runs: row.runsB, changed: row.changedB, errors: row.errorsB },
+        delta: { runs: row.runsB - row.runsA, changed: row.changedB - row.changedA, errors: row.errorsB - row.errorsA },
+      } : {}),
+    })).sort((a, b) => Number(b.runs) - Number(a.runs) || String(a.actor).localeCompare(String(b.actor)))
+  }
+
   app.get('/api/observability/retention/audit', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const fromParsed = parseRetentionTimeValue(req.query.from)
@@ -11451,7 +12390,9 @@ export async function createMcpAioApp(
       const rawTrigger = typeof req.query.trigger === 'string' ? req.query.trigger.trim().toLowerCase() : ''
       const rawSummaryRaw = typeof req.query.summary === 'string' ? req.query.summary.trim().toLowerCase()
         : typeof req.query.groupBy === 'string' ? req.query.groupBy.trim().toLowerCase()
-          : typeof req.query.aggregate === 'string' ? req.query.aggregate.trim().toLowerCase() : ''
+          : typeof req.query.group === 'string' ? req.query.group.trim().toLowerCase()
+            : typeof req.query.compareGroup === 'string' ? req.query.compareGroup.trim().toLowerCase()
+              : typeof req.query.aggregate === 'string' ? req.query.aggregate.trim().toLowerCase() : ''
       const rawActorTokenId = typeof req.query.actorTokenId === 'string' ? req.query.actorTokenId.trim()
         : typeof req.query.actorToken === 'string' ? req.query.actorToken.trim() : ''
       const rawCompare = typeof req.query.compare === 'string' ? req.query.compare.trim().toLowerCase() : ''
@@ -11463,7 +12404,7 @@ export async function createMcpAioApp(
       }
       const rawCompareFrom = firstQueryString('compareFrom', 'from2', 'period2From', 'secondFrom')
       const rawCompareTo = firstQueryString('compareTo', 'to2', 'period2To', 'secondTo')
-      const compareFlagInvalid = rawCompare !== '' && !['1', 'true', 'yes', 'on', 'periods', 'actor', 'actor-periods', 'compare'].includes(rawCompare)
+      const compareFlagInvalid = rawCompare !== '' && !['1', 'true', 'yes', 'on', 'periods', 'actor', 'actor-periods', 'compare', 'trigger', 'token'].includes(rawCompare)
       const compareRequested = compareFlagInvalid || rawCompare !== '' || rawCompareFrom !== '' || rawCompareTo !== ''
       const compareFromParsed = parseRetentionTimeValue(rawCompareFrom || undefined)
       const compareToParsed = parseRetentionTimeValue(rawCompareTo || undefined)
@@ -11484,17 +12425,31 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_TRIGGER', error: 'INVALID_RETENTION_AUDIT_TRIGGER' })
         return
       }
-      if (rawSummaryRaw && rawSummaryRaw !== 'actor' && rawSummaryRaw !== 'none') {
+      const compareGroupFlag = typeof req.query.compare === 'string' && ['trigger', 'token'].includes(req.query.compare.trim().toLowerCase())
+        ? req.query.compare.trim().toLowerCase() as RetentionAuditGroup : null
+      const rawGroupExplicit = firstQueryString('groupBy', 'group', 'compareGroup').toLowerCase()
+      if (rawGroupExplicit && !['actor', 'trigger', 'token'].includes(rawGroupExplicit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_GROUP', error: 'INVALID_RETENTION_AUDIT_GROUP' })
+        return
+      }
+      if (rawSummaryRaw && !['actor', 'trigger', 'token', 'none'].includes(rawSummaryRaw)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SUMMARY', error: 'INVALID_RETENTION_AUDIT_SUMMARY' })
         return
       }
+      const compareGroup: RetentionAuditGroup = (rawGroupExplicit || compareGroupFlag || 'actor') as RetentionAuditGroup
+      const summaryMode: 'actor' | 'trigger' | 'token' | null = rawSummaryRaw && rawSummaryRaw !== 'none' ? rawSummaryRaw as 'actor' | 'trigger' | 'token' : null
       const triggerFilter: 'operator' | 'schedule' | null = rawTrigger === 'operator' || rawTrigger === 'schedule' ? rawTrigger : null
-      const summaryByActor = rawSummaryRaw === 'actor' || compareRequested
-      if ((summaryByActor || compareRequested) && rawFormat && rawFormat !== 'csv') {
+      const summaryByActor = summaryMode === 'actor' || (compareRequested && compareGroup === 'actor')
+      const groupedRequested = Boolean(summaryMode) || compareRequested
+      if ((groupedRequested) && rawFormat && !['csv', 'json', 'xlsx'].includes(rawFormat)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
         return
       }
-      if (rawFormat && rawFormat !== 'csv' && rawFormat !== 'json' && rawFormat !== 'ndjson') {
+      if (compareRequested && compareGroup === 'actor' && !summaryMode && rawFormat === 'json' && ['1', 'true', 'yes', 'on'].includes(rawCompare)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
+        return
+      }
+      if (rawFormat && rawFormat !== 'csv' && rawFormat !== 'json' && rawFormat !== 'ndjson' && rawFormat !== 'xlsx') {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
         return
       }
@@ -11708,9 +12663,10 @@ export async function createMcpAioApp(
         countFilters: namedCountRanges,
         trigger: triggerFilter,
         actorTokenId: actorTokenIdFilter,
-        summary: summaryByActor ? 'actor' : null,
+        summary: summaryMode ?? (compareRequested ? compareGroup : null),
         ...(compareRequested ? {
-          compare: 'actor-periods',
+          compare: `${compareGroup}-periods`,
+          compareGroup,
           compareFrom: new Date(Number(compareFromMs)).toISOString(),
           compareTo: new Date(Number(compareToMs)).toISOString(),
         } : {}),
@@ -11721,9 +12677,13 @@ export async function createMcpAioApp(
         const text = value === null || value === undefined ? '' : String(value)
         return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
       }
+      const countKeysAudit = ['droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles']
+      const compareJsonRows: Array<Record<string, unknown>> = []
+      const changesByActorAudit = retentionAuditChangesByActor(collected, compareRequested)
       if (compareRequested) {
         type PeriodRow = {
-          actor: string
+          group: string
+          groupKey: string
           actorTokenIds: Set<string>
           runs: number
           changed: number
@@ -11736,9 +12696,9 @@ export async function createMcpAioApp(
           lastRunAt: string
           lastEventId: string
         }
-        const countKeys = ['droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles']
-        const emptyRow = (actor: string): PeriodRow => ({
-          actor, actorTokenIds: new Set<string>(), runs: 0, changed: 0, errors: 0, dryRuns: 0, applyRuns: 0, changedStates: 0, errorStates: 0,
+        const countKeys = countKeysAudit
+        const emptyRow = (group: string): PeriodRow => ({
+          group, groupKey: group, actorTokenIds: new Set<string>(), runs: 0, changed: 0, errors: 0, dryRuns: 0, applyRuns: 0, changedStates: 0, errorStates: 0,
           counts: Object.fromEntries(countKeys.map((key) => [key, 0])), lastRunAt: '', lastEventId: '',
         })
         const addEvent = (row: PeriodRow, event: Record<string, unknown>): void => {
@@ -11760,64 +12720,132 @@ export async function createMcpAioApp(
             row.lastEventId = String(event.id ?? '')
           }
         }
+        const groupOf = (event: Record<string, unknown>): string => {
+          if (compareGroup === 'trigger') return String(event.trigger ?? 'operator')
+          if (compareGroup === 'token') return typeof event.actorTokenId === 'string' && event.actorTokenId ? event.actorTokenId : 'anonymous'
+          return String(event.actor ?? 'operator')
+        }
         const periodA = new Map<string, PeriodRow>()
         const periodB = new Map<string, PeriodRow>()
         for (const event of collected) {
-          const actorName = String(event.actor ?? 'operator')
+          const groupName = groupOf(event)
           if (event.inPeriodA === true) {
-            let row = periodA.get(actorName)
-            if (!row) { row = emptyRow(actorName); periodA.set(actorName, row) }
+            let row = periodA.get(groupName)
+            if (!row) { row = emptyRow(groupName); periodA.set(groupName, row) }
             addEvent(row, event)
           }
           if (event.inPeriodB === true) {
-            let row = periodB.get(actorName)
-            if (!row) { row = emptyRow(actorName); periodB.set(actorName, row) }
+            let row = periodB.get(groupName)
+            if (!row) { row = emptyRow(groupName); periodB.set(groupName, row) }
             addEvent(row, event)
           }
         }
-        const actorNames = [...new Set([...periodA.keys(), ...periodB.keys()])].sort((a, b) => {
+        const groupNames = [...new Set([...periodA.keys(), ...periodB.keys()])].sort((a, b) => {
           const ra = periodA.get(a)?.runs ?? 0
           const rb = periodA.get(b)?.runs ?? 0
           return rb - ra || a.localeCompare(b)
         })
-        const header = 'actor,actorTokenIds,periodA_from,periodA_to,periodB_from,periodB_to,periodA_runs,periodA_changed,periodA_errors,periodA_dryRuns,periodA_applyRuns,periodA_droppedEntries,periodB_runs,periodB_changed,periodB_errors,periodB_dryRuns,periodB_applyRuns,periodB_droppedEntries,delta_runs,delta_changed,delta_errors,delta_dryRuns,delta_applyRuns,delta_droppedEntries,periodA_lastRunAt,periodA_lastEventId,periodB_lastRunAt,periodB_lastEventId'
+        const metricKeys = ['runs', 'changed', 'errors', 'dryRuns', 'applyRuns', 'changedStates', 'errorStates', ...countKeys] as const
+        const periodObject = (row: PeriodRow): Record<string, unknown> => ({
+          runs: row.runs, changed: row.changed, errors: row.errors, dryRuns: row.dryRuns, applyRuns: row.applyRuns,
+          changedStates: row.changedStates, errorStates: row.errorStates, ...row.counts,
+          lastRunAt: row.lastRunAt || null, lastEventId: row.lastEventId || null,
+        })
         const fromIso = new Date(Number(fromParsed.ms)).toISOString()
         const toIso = new Date(Number(toParsed.ms)).toISOString()
         const compareFromIso = new Date(Number(compareFromMs)).toISOString()
         const compareToIso = new Date(Number(compareToMs)).toISOString()
-        const rows = actorNames.map((actorName) => {
-          const a = periodA.get(actorName) ?? emptyRow(actorName)
-          const b = periodB.get(actorName) ?? emptyRow(actorName)
+        const groupedLabel = compareGroup === 'actor' ? 'actor' : compareGroup
+        const header = `${groupedLabel},actorTokenIds,periodA_from,periodA_to,periodB_from,periodB_to,periodA_runs,periodA_changed,periodA_errors,periodA_dryRuns,periodA_applyRuns,periodA_droppedEntries,periodB_runs,periodB_changed,periodB_errors,periodB_dryRuns,periodB_applyRuns,periodB_droppedEntries,delta_runs,delta_changed,delta_errors,delta_dryRuns,delta_applyRuns,delta_droppedEntries,periodA_lastRunAt,periodA_lastEventId,periodB_lastRunAt,periodB_lastEventId`
+        for (const groupName of groupNames) {
+          const a = periodA.get(groupName) ?? emptyRow(groupName)
+          const b = periodB.get(groupName) ?? emptyRow(groupName)
           const tokens = [...new Set([...a.actorTokenIds, ...b.actorTokenIds])].sort().join(';')
+          const metricOf = (row: PeriodRow, key: string): number => (key in row ? Number((row as unknown as Record<string, unknown>)[key] ?? 0) : Number(row.counts[key] ?? 0))
+          const changes = metricKeys.filter((key) => metricOf(b, key) !== metricOf(a, key)).map((key) => ({ field: key, before: metricOf(a, key), after: metricOf(b, key), delta: metricOf(b, key) - metricOf(a, key) }))
+          compareJsonRows.push({
+            group: groupName,
+            [groupedLabel]: groupName,
+            actorTokenIds: tokens ? tokens.split(';') : [],
+            periodA: periodObject(a),
+            periodB: periodObject(b),
+            delta: Object.fromEntries(metricKeys.map((key) => [key, metricOf(b, key) - metricOf(a, key)])),
+            changes,
+          })
+        }
+        if (rawFormat === 'json') {
+          res.setHeader('Content-Disposition', `attachment; filename="retention-audit-compare-${stamp}.json"`)
+          sendRedactedJson(res, 200, {
+            ok: true,
+            format: 'json',
+            mode: 'compare',
+            groupBy: compareGroup,
+            generatedAt,
+            event: 'observability.retention.pruned',
+            filters: filtersPayload,
+            periods: { from: fromIso, to: toIso, compareFrom: compareFromIso, compareTo: compareToIso },
+            total: collected.length,
+            rows: compareJsonRows,
+            changesByActor: changesByActorAudit,
+            events: collected,
+          })
+          return
+        }
+        if (rawFormat === 'xlsx') {
+          const comparisonSheet: unknown[][] = [[header]]
+          const groupChangesSheet: unknown[][] = [['group', 'groupBy', 'actorTokenIds', 'field', 'periodA', 'periodB', 'delta']]
+          for (const row of compareJsonRows) {
+            const a = row.periodA as Record<string, unknown>
+            const b = row.periodB as Record<string, unknown>
+            const d = row.delta as Record<string, number>
+            const tokens = (row.actorTokenIds as string[]).join(';')
+            comparisonSheet.push([
+              row.group, tokens, fromIso, toIso, compareFromIso, compareToIso,
+              a.runs, a.changed, a.errors, a.dryRuns, a.applyRuns, a.droppedEntries,
+              b.runs, b.changed, b.errors, b.dryRuns, b.applyRuns, b.droppedEntries,
+              d.runs, d.changed, d.errors, d.dryRuns, d.applyRuns, d.droppedEntries,
+              a.lastRunAt ?? '', a.lastEventId ?? '', b.lastRunAt ?? '', b.lastEventId ?? '',
+            ])
+            for (const change of row.changes as Array<Record<string, unknown>>) {
+              groupChangesSheet.push([row.group, compareGroup, tokens, change.field, change.before, change.after, change.delta])
+            }
+          }
+          const actorSheet: unknown[][] = [['actor', 'actorTokenIds', 'runs', 'changed', 'errors', 'droppedEntries', 'periodA_runs', 'periodA_changed', 'periodA_errors', 'periodB_runs', 'periodB_changed', 'periodB_errors', 'delta_runs', 'delta_changed', 'delta_errors']]
+          for (const row of changesByActorAudit) {
+            const pa = row.periodA as Record<string, unknown>
+            const pb = row.periodB as Record<string, unknown>
+            const dl = row.delta as Record<string, unknown>
+            actorSheet.push([row.actor, (row.actorTokenIds as string[]).join(';'), row.runs, row.changed, row.errors, row.droppedEntries, pa.runs, pa.changed, pa.errors, pb.runs, pb.changed, pb.errors, dl.runs, dl.changed, dl.errors])
+          }
+          const eventsSheet: unknown[][] = [['id', 'ts', 'actor', 'actorTokenId', 'trigger', 'dryRun', 'periodA', 'periodB', 'changedStates', 'droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles', 'errorStates']]
+          for (const event of collected) {
+            const counts = (event.counts ?? {}) as Record<string, number>
+            eventsSheet.push([event.id, event.ts, event.actor, event.actorTokenId ?? '', event.trigger, event.dryRun === true, event.inPeriodA === true, event.inPeriodB === true, Array.isArray(event.changedStates) ? (event.changedStates as string[]).join(';') : '', ...countKeys.map((key) => counts[key] ?? 0), Array.isArray(event.errorStates) ? (event.errorStates as string[]).join(';') : ''])
+          }
+          const workbook = buildRetentionAuditXlsx([
+            { name: 'Comparison', rows: [[`Retention audit compare (${compareGroup})`, `Period A ${fromIso}..${toIso}`, `Period B ${compareFromIso}..${compareToIso}`], [], ...comparisonSheet] },
+            { name: 'Changes by Group', rows: groupChangesSheet },
+            { name: 'Changes by Actor', rows: actorSheet },
+            { name: 'Events', rows: eventsSheet },
+          ])
+          res.status(200)
+            .setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-compare-${stamp}.xlsx"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(workbook)
+          return
+        }
+        const rows = compareJsonRows.map((row) => {
+          const a = row.periodA as Record<string, unknown>
+          const b = row.periodB as Record<string, unknown>
+          const d = row.delta as Record<string, number>
+          const tokens = (row.actorTokenIds as string[]).join(';')
           return [
-            actorName,
-            tokens,
-            fromIso,
-            toIso,
-            compareFromIso,
-            compareToIso,
-            a.runs,
-            a.changed,
-            a.errors,
-            a.dryRuns,
-            a.applyRuns,
-            a.counts.droppedEntries ?? 0,
-            b.runs,
-            b.changed,
-            b.errors,
-            b.dryRuns,
-            b.applyRuns,
-            b.counts.droppedEntries ?? 0,
-            b.runs - a.runs,
-            b.changed - a.changed,
-            b.errors - a.errors,
-            b.dryRuns - a.dryRuns,
-            b.applyRuns - a.applyRuns,
-            (b.counts.droppedEntries ?? 0) - (a.counts.droppedEntries ?? 0),
-            a.lastRunAt,
-            a.lastEventId,
-            b.lastRunAt,
-            b.lastEventId,
+            row.group, tokens, fromIso, toIso, compareFromIso, compareToIso,
+            a.runs, a.changed, a.errors, a.dryRuns, a.applyRuns, a.droppedEntries,
+            b.runs, b.changed, b.errors, b.dryRuns, b.applyRuns, b.droppedEntries,
+            d.runs, d.changed, d.errors, d.dryRuns, d.applyRuns, d.droppedEntries,
+            a.lastRunAt ?? '', a.lastEventId ?? '', b.lastRunAt ?? '', b.lastEventId ?? '',
           ].map(csvCell).join(',')
         })
         res.status(200)
@@ -11827,8 +12855,9 @@ export async function createMcpAioApp(
           .send(`${[header, ...rows].join('\r\n')}\r\n`)
         return
       }
-      if (summaryByActor) {
-        const byActor = new Map<string, {
+      if (summaryMode) {
+        const byGroup = new Map<string, {
+          group: string
           actor: string
           runs: number
           changed: number
@@ -11841,16 +12870,18 @@ export async function createMcpAioApp(
           lastRunAt: string
           lastEventId: string
         }>()
-        const countKeys = ['droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles']
+        const countKeys = countKeysAudit
         for (const event of collected) {
-          const actorName = String(event.actor ?? 'operator')
-          let row = byActor.get(actorName)
+          const groupName = summaryMode === 'trigger' ? String(event.trigger ?? 'operator')
+            : summaryMode === 'token' ? (typeof event.actorTokenId === 'string' && event.actorTokenId ? event.actorTokenId : 'anonymous')
+              : String(event.actor ?? 'operator')
+          let row = byGroup.get(groupName)
           if (!row) {
             row = {
-              actor: actorName, runs: 0, changed: 0, errors: 0, dryRuns: 0, applyRuns: 0, changedStates: 0, errorStates: 0,
+              group: groupName, actor: groupName, runs: 0, changed: 0, errors: 0, dryRuns: 0, applyRuns: 0, changedStates: 0, errorStates: 0,
               counts: Object.fromEntries(countKeys.map((key) => [key, 0])), lastRunAt: '', lastEventId: '',
             }
-            byActor.set(actorName, row)
+            byGroup.set(groupName, row)
           }
           const changedStates = Array.isArray(event.changedStates) ? event.changedStates as string[] : []
           const errorStates = Array.isArray(event.errorStates) ? event.errorStates as string[] : []
@@ -11869,16 +12900,49 @@ export async function createMcpAioApp(
             row.lastEventId = String(event.id ?? '')
           }
         }
-        const actorRows = [...byActor.values()].sort((a, b) => b.runs - a.runs || a.actor.localeCompare(b.actor))
-        const header = 'actor,runs,changed,errors,dryRuns,applyRuns,changedStates,errorStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,lastRunAt,lastEventId'
-        const rows = actorRows.map((row) => [
-          row.actor, row.runs, row.changed, row.errors, row.dryRuns, row.applyRuns, row.changedStates, row.errorStates,
+        const groupRows = [...byGroup.values()].sort((a, b) => b.runs - a.runs || a.group.localeCompare(b.group))
+        const label = summaryMode === 'actor' ? 'actor' : summaryMode
+        if (rawFormat === 'json') {
+          res.setHeader('Content-Disposition', `attachment; filename="retention-audit-${label}-${stamp}.json"`)
+          sendRedactedJson(res, 200, {
+            ok: true, format: 'json', mode: 'summary', groupBy: summaryMode, generatedAt, event: 'observability.retention.pruned', filters: filtersPayload,
+            total: collected.length,
+            rows: groupRows.map((row) => ({
+              group: row.group, actor: row.actor, runs: row.runs, changed: row.changed, errors: row.errors, dryRuns: row.dryRuns, applyRuns: row.applyRuns,
+              changedStates: row.changedStates, errorStates: row.errorStates, ...row.counts, lastRunAt: row.lastRunAt || null, lastEventId: row.lastEventId || null,
+              changes: Object.entries(row.counts).filter(([, value]) => value > 0).map(([field, value]) => ({ field, value })),
+            })),
+            changesByActor: changesByActorAudit,
+            events: collected,
+          })
+          return
+        }
+        if (rawFormat === 'xlsx') {
+          const header = `${label},runs,changed,errors,dryRuns,applyRuns,changedStates,errorStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,lastRunAt,lastEventId`
+          const sheetRows: unknown[][] = [[header]]
+          for (const row of groupRows) sheetRows.push([row.group, row.runs, row.changed, row.errors, row.dryRuns, row.applyRuns, row.changedStates, row.errorStates, ...countKeys.map((key) => row.counts[key] ?? 0), row.lastRunAt, row.lastEventId])
+          const actorSheet: unknown[][] = [['actor', 'actorTokenIds', 'runs', 'changed', 'errors', 'droppedEntries']]
+          for (const row of changesByActorAudit) actorSheet.push([row.actor, (row.actorTokenIds as string[]).join(';'), row.runs, row.changed, row.errors, row.droppedEntries])
+          const workbook = buildRetentionAuditXlsx([
+            { name: `Summary by ${label}`, rows: sheetRows },
+            { name: 'Changes by Actor', rows: actorSheet },
+          ])
+          res.status(200)
+            .setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-${label}-${stamp}.xlsx"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(workbook)
+          return
+        }
+        const header = `${label},runs,changed,errors,dryRuns,applyRuns,changedStates,errorStates,droppedEntries,droppedFiles,droppedAlerts,droppedDeliveries,droppedRuns,droppedTasks,archivedTasks,archiveRotations,archiveRotatedFiles,orphanFiles,lastRunAt,lastEventId`
+        const rows = groupRows.map((row) => [
+          row.group, row.runs, row.changed, row.errors, row.dryRuns, row.applyRuns, row.changedStates, row.errorStates,
           ...countKeys.map((key) => row.counts[key] ?? 0),
           row.lastRunAt, row.lastEventId,
         ].map(csvCell).join(','))
         res.status(200)
           .setHeader('Content-Type', 'text/csv; charset=utf-8')
-          .setHeader('Content-Disposition', `attachment; filename="retention-audit-actors-${stamp}.csv"`)
+          .setHeader('Content-Disposition', `attachment; filename="retention-audit-${label}s-${stamp}.csv"`)
           .setHeader('Cache-Control', 'no-store')
           .send(`${[header, ...rows].join('\r\n')}\r\n`)
         return
@@ -11925,6 +12989,26 @@ export async function createMcpAioApp(
             .send(`${[header, ...rows].join('\r\n')}\r\n`)
           return
         }
+        if (rawFormat === 'xlsx') {
+          const eventsSheet: unknown[][] = [['id', 'ts', 'actor', 'actorTokenId', 'trigger', 'dryRun', 'changedStates', 'droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles', 'errorStates', 'description']]
+          for (const event of collected) {
+            const counts = (event.counts ?? {}) as Record<string, number>
+            eventsSheet.push([event.id, event.ts, event.actor, event.actorTokenId ?? '', event.trigger, event.dryRun === true, Array.isArray(event.changedStates) ? (event.changedStates as string[]).join(';') : '', ...countKeysAudit.map((key) => counts[key] ?? 0), Array.isArray(event.errorStates) ? (event.errorStates as string[]).join(';') : '', event.description ?? ''])
+          }
+          const actorSheet: unknown[][] = [['actor', 'actorTokenIds', 'runs', 'changed', 'errors', 'droppedEntries']]
+          for (const row of changesByActorAudit) actorSheet.push([row.actor, (row.actorTokenIds as string[]).join(';'), row.runs, row.changed, row.errors, row.droppedEntries])
+          const workbook = buildRetentionAuditXlsx([
+            { name: 'Audit Events', rows: eventsSheet },
+            { name: 'Changes by Actor', rows: actorSheet },
+            { name: 'Changes', rows: [['field', 'value'], ...changesByActorAudit.map((row) => [row.actor, JSON.stringify(row)])] },
+          ])
+          res.status(200)
+            .setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.xlsx"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(workbook)
+          return
+        }
         res.setHeader('Content-Disposition', `attachment; filename="retention-audit-${stamp}.json"`)
         sendRedactedJson(res, 200, {
           ok: true,
@@ -11934,6 +13018,7 @@ export async function createMcpAioApp(
           filters: filtersPayload,
           total,
           count: total,
+          changesByActor: changesByActorAudit,
           events: collected,
           pagination: {
             mode: 'export',
@@ -12002,6 +13087,134 @@ export async function createMcpAioApp(
           prevCursor,
         },
       })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R542: saved retention audit filter views.
+  app.get('/api/observability/retention/audit/views', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const data = await readRetentionAuditViews()
+      sendRedactedJson(res, 200, { ok: true, version: 1, count: data.views.length, maxViews: RETENTION_AUDIT_VIEWS_MAX, views: data.views })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/audit/views', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      const rawName = typeof body.name === 'string' ? body.name.trim() : ''
+      if (!rawName || rawName.length > 80 || /[\u0000-\u001f\u007f]/.test(rawName)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_NAME', error: 'INVALID_RETENTION_AUDIT_VIEW_NAME' })
+        return
+      }
+      const payloadSource = body.filters && typeof body.filters === 'object' && !Array.isArray(body.filters) ? { ...body.filters as Record<string, unknown>, ...body } : body
+      const payload = retentionAuditViewPayload(payloadSource)
+      if (!payload.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: payload.code, error: payload.code })
+        return
+      }
+      const data = await readRetentionAuditViews()
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const requestedId = typeof body.id === 'string' ? body.id.trim() : ''
+      if (requestedId && !/^[A-Za-z0-9_.:-]{1,80}$/.test(requestedId)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      const existingIndex = requestedId ? data.views.findIndex((view) => view.id === requestedId) : data.views.findIndex((view) => view.name.toLowerCase() === rawName.toLowerCase())
+      let saved: RetentionAuditView
+      if (existingIndex >= 0) {
+        const previous = data.views[existingIndex]!
+        saved = { ...payload.view, id: previous.id, name: rawName, createdAt: previous.createdAt, createdBy: previous.createdBy, updatedAt: at, updatedBy: actor, actorTokenId } as RetentionAuditView
+        data.views[existingIndex] = saved
+      } else {
+        if (data.views.length >= RETENTION_AUDIT_VIEWS_MAX) {
+          sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_AUDIT_VIEW_LIMIT', error: 'RETENTION_AUDIT_VIEW_LIMIT', maxViews: RETENTION_AUDIT_VIEWS_MAX })
+          return
+        }
+        saved = { ...payload.view, id: `view-${randomUUID().replace(/-/g, '').slice(0, 12)}`, name: rawName, createdAt: at, createdBy: actor, actorTokenId } as RetentionAuditView
+        data.views.push(saved)
+      }
+      await writeRetentionAuditViews(data)
+      await stores.events.record({
+        name: 'observability.retention.audit.view.saved', ownerId: null, ts: at,
+        data: { actor, actorTokenId: actorTokenId ?? 'none', viewId: saved.id, name: saved.name, filters: JSON.stringify(payload.view) },
+      }).catch(() => null)
+      sendRedactedJson(res, existingIndex >= 0 ? 200 : 201, { ok: true, created: existingIndex < 0, updated: existingIndex >= 0, view: saved, views: data.views })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.put('/api/observability/retention/audit/views/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      if (!id || !/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      if (!body) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD', error: 'INVALID_RETENTION_AUDIT_VIEW_PAYLOAD' })
+        return
+      }
+      const data = await readRetentionAuditViews()
+      const index = data.views.findIndex((view) => view.id === id)
+      if (index < 0) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' })
+        return
+      }
+      const previous = data.views[index]!
+      const rawName = body.name === undefined ? previous.name : typeof body.name === 'string' ? body.name.trim() : ''
+      if (!rawName || rawName.length > 80 || /[\u0000-\u001f\u007f]/.test(rawName)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_VIEW_NAME', error: 'INVALID_RETENTION_AUDIT_VIEW_NAME' })
+        return
+      }
+      if (data.views.some((view, idx) => idx !== index && view.name.toLowerCase() === rawName.toLowerCase())) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_AUDIT_VIEW_NAME_CONFLICT', error: 'RETENTION_AUDIT_VIEW_NAME_CONFLICT' })
+        return
+      }
+      const mergedSource = body.filters && typeof body.filters === 'object' && !Array.isArray(body.filters) ? { ...body.filters as Record<string, unknown>, ...body } : { ...previous, ...body }
+      const payload = retentionAuditViewPayload(mergedSource)
+      if (!payload.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: payload.code, error: payload.code })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const at = new Date().toISOString()
+      const saved = { ...payload.view, id, name: rawName, createdAt: previous.createdAt, createdBy: previous.createdBy, updatedAt: at, updatedBy: actor, actorTokenId: caller?.tokenId ?? previous.actorTokenId } as RetentionAuditView
+      data.views[index] = saved
+      await writeRetentionAuditViews(data)
+      sendRedactedJson(res, 200, { ok: true, updated: true, view: saved, views: data.views })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.delete('/api/observability/retention/audit/views/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const data = await readRetentionAuditViews()
+      const index = data.views.findIndex((view) => view.id === id)
+      if (index < 0) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' })
+        return
+      }
+      const [removed] = data.views.splice(index, 1)
+      await writeRetentionAuditViews(data)
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      await stores.events.record({
+        name: 'observability.retention.audit.view.deleted', ownerId: null, ts: new Date().toISOString(),
+        data: { actor: caller?.label ?? 'operator', actorTokenId: caller?.tokenId ?? 'none', viewId: id, name: removed?.name ?? '' },
+      }).catch(() => null)
+      sendRedactedJson(res, 200, { ok: true, deleted: true, id, views: data.views })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -24733,6 +25946,8 @@ export async function createMcpAioApp(
   }
 
   const runScheduledRetentionPrune = async (): Promise<void> => {
+    const config = getRetentionScheduleConfig()
+    if (!retentionScheduleWindowAllows(config, Date.now())) return
     await executeRetentionPruneRun({ actor: 'scheduler', actorTokenId: null, trigger: 'schedule' })
   }
 
@@ -24747,9 +25962,35 @@ export async function createMcpAioApp(
     }
   }
 
+  const RETENTION_SCHEDULE_SNAPSHOTS_FILE = 'retention-prune-schedule-snapshots.json'
+  async function readRetentionScheduleSnapshots(): Promise<Record<string, { before: Record<string, unknown>; after: Record<string, unknown>; at?: string }>> {
+    try {
+      const parsed = JSON.parse(await readFile(join(stores.config.home, RETENTION_SCHEDULE_SNAPSHOTS_FILE), 'utf8')) as Record<string, unknown>
+      const snapshots = parsed.snapshots && typeof parsed.snapshots === 'object' && !Array.isArray(parsed.snapshots) ? parsed.snapshots as Record<string, unknown> : {}
+      const out: Record<string, { before: Record<string, unknown>; after: Record<string, unknown>; at?: string }> = {}
+      for (const [id, value] of Object.entries(snapshots).slice(-100)) {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+        const record = value as Record<string, unknown>
+        const before = parseRetentionScheduleSnapshot(record.before)
+        const after = parseRetentionScheduleSnapshot(record.after)
+        if (before && after) out[id] = { before, after, at: typeof record.at === 'string' ? record.at : undefined }
+      }
+      return out
+    } catch { return {} }
+  }
+  async function saveRetentionScheduleSnapshot(id: string | null, before: Record<string, unknown>, after: Record<string, unknown>, at: string): Promise<void> {
+    if (!id) return
+    try {
+      const existing = await readRetentionScheduleSnapshots()
+      existing[id] = { before, after, at }
+      const entries = Object.entries(existing).slice(-100)
+      await writeFileAtomic(join(stores.config.home, RETENTION_SCHEDULE_SNAPSHOTS_FILE), `${JSON.stringify({ version: 1, snapshots: Object.fromEntries(entries) }, null, 2)}\n`, { mode: 0o600 })
+    } catch { /* history snapshots are best-effort */ }
+  }
+
   async function readRetentionScheduleHistory(limit = 20): Promise<Array<Record<string, unknown>>> {
     try {
-      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored'] as const
+      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored', 'observability.retention.schedule.bulk_approved'] as const
       const pages = await Promise.all(names.map((name) => stores.events.list({
         access: { operator: true },
         name,
@@ -24759,10 +26000,12 @@ export async function createMcpAioApp(
       const merged = pages.flatMap((page) => page.events)
         .sort((a, b) => (Date.parse(b.ts) - Date.parse(a.ts)) || ((Number(b.seq ?? 0)) - (Number(a.seq ?? 0))))
         .slice(0, limit)
+      const sidecar = await readRetentionScheduleSnapshots()
       return merged.map((event) => {
         const data = event.data
-        const before = parseRetentionScheduleSnapshot(data.before)
-        const after = parseRetentionScheduleSnapshot(data.after)
+        const saved = sidecar[event.id]
+        const before = saved?.before ?? parseRetentionScheduleSnapshot(data.before)
+        const after = saved?.after ?? parseRetentionScheduleSnapshot(data.after)
         return {
           eventId: event.id,
           name: event.name,

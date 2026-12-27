@@ -44,7 +44,10 @@
     "memory:vector-check": "tsx scripts/rag-vector-status.mts --check --embedder=local",
     "restore:tasks-archive": "tsx scripts/restore-tasks-archive.mts",
     "rotate:task-archive-key": "tsx scripts/rotate-task-archive-key.mts",
-    "package:task-archive": "tsx scripts/task-archive-package.mts"
+    "package:task-archive": "tsx scripts/task-archive-package.mts",
+    "export:task-archive-stream": "tsx scripts/task-archive-stream.mts",
+    "import:task-archive-stream": "tsx scripts/task-archive-stream.mts",
+    "verify:task-archive-stream": "tsx scripts/task-archive-stream.mts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

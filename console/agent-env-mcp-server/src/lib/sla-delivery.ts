@@ -53,6 +53,7 @@ export type SlaDeliveryEvent =
   | 'osiris_stalled_reminder'
   | 'osiris_stalled_level2'
   | 'retention_schedule_alarm'
+  | 'retention_schedule_alarm_level2'
 
 export interface SlaTemplateData {
   event: SlaDeliveryEvent
@@ -248,8 +249,10 @@ export function defaultSlaTemplate(type: SlaChannel['type'], event: SlaDeliveryE
   if (event === 'osiris_stalled_level2') {
     return `${kind} Level 2 osiris stall escalation for {{taskId}} ({{subject}}) to {{target}} after {{ageMinutes}} min; second-level target {{secondLevelTarget}}. ${'{{link}}'}`
   }
-  if (event === 'retention_schedule_alarm') {
-    return `${kind} Retention prune schedule alarm ({{alarmCodes}}; {{alarmReasons}}): last status {{lastStatus}}, last run {{lastRunAt}}, threshold {{thresholdIntervals}} interval(s); audit {{link}}`
+  if (event === 'retention_schedule_alarm' || event === 'retention_schedule_alarm_level2') {
+    const level = event === 'retention_schedule_alarm_level2' ? 'LEVEL 2 ' : ''
+    const channelKind = type === 'paging' ? '[MCP-AIO][PAGE]' : '[MCP-AIO][WEBHOOK]'
+    return `${channelKind} ${level}Retention prune schedule alarm ({{alarmCodes}}; {{alarmReasons}}): last status {{lastStatus}}, last run {{lastRunAt}}, threshold {{thresholdIntervals}} interval(s), missed {{missedIntervals}}; audit {{auditLink}}`
   }
   return `${kind} SLA breached for {{taskId}} ({{subject}}) after {{ageMinutes}} min (target {{targetMinutes}} min); on-call {{onCall}}, team {{team}}, target {{target}}. {{link}}`
 }
@@ -294,14 +297,17 @@ export function slaDedupeKey(event: SlaDeliveryEvent, routeKey: string, data: Sl
     : event === 'osiris_stalled_reminder'
       ? `${data.taskId ?? 'unknown'}:${data.date ?? 'today'}`
       : (data.taskId ?? 'unknown')
-  const level = event === 'escalated_level2' || event === 'osiris_stalled_level2'
+  const level = event === 'escalated_level2' || event === 'osiris_stalled_level2' || event === 'retention_schedule_alarm_level2'
     ? 'level2'
-    : event === 'sla_breached' || event === 'osiris_stalled'
+    : event === 'sla_breached' || event === 'osiris_stalled' || event === 'retention_schedule_alarm'
       ? 'level1'
       : event === 'osiris_stalled_reminder'
         ? 'reminder'
         : 'digest'
-  return `${event}:${level}:${routeKey}:${subject}:${channel.type}:${urlHash(channel.url)}`
+  const alarmPart = event === 'retention_schedule_alarm' || event === 'retention_schedule_alarm_level2'
+    ? `:${String((data as unknown as Record<string, unknown>).alarmFingerprint ?? '')}`
+    : ''
+  return `${event}:${level}:${routeKey}:${subject}${alarmPart}:${channel.type}:${urlHash(channel.url)}`
 }
 
 export function slaRetryDelayMs(attempt: number, baseMs = SLA_RETRY_BASE_MS, maxMs = SLA_RETRY_MAX_MS): number {

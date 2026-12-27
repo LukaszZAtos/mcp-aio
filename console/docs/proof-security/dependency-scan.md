@@ -153,7 +153,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | plain-http-url | `scripts/ui-density.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts (matches: 1, f2f779c200651ea1)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `server.ts (matches: 1, 0e99e68132f436ac)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `server.ts (matches: 11, b5686ce904c58e5a)` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts (matches: 4, ebb3adce049f8f12)` | node:vm context is used for the JavaScript sandbox. |
 | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts (matches: 2, 18b60b9bd5a1ac05)` | node:vm context is used for the JavaScript sandbox. |
 
