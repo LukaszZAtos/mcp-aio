@@ -1,0 +1,26 @@
+name: r530-hero
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  hero:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: cd console && npm ci
+      - run: cd console && npx playwright@1.56.1 install --with-deps chromium
+      - run: node scripts/capture-hero.mjs
+      - run: node scripts/check-screenshots.mjs --check
+      - run: node scripts/build-id.mjs --write && node scripts/build-id.mjs --check
+      - name: commit hero captures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/images/hero src/hero.generated.json src/build-id.ts
+          git commit -m "chore(site): refresh six localized hero captures for R530"
+          git push origin HEAD:main
