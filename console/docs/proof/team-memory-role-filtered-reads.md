@@ -47,7 +47,7 @@ security; it also scans `server.ts` for the role-filtered route calls.
 
 ## 4. Limits
 
-HTTP API reads are filtered; the MCP memory tools registered in
-`agent-env-mcp-server` still use the shared `MemoryStore` directly and do not
-have a team role in `AgentContext` yet. That is a separate integration change.
+HTTP API reads and the MCP memory read tools are filtered; MCP write paths
+(`memory_set`/`memory_delete`) remain a separate write-path decision. See
+`console/docs/proof/mcp-memory-role-reads.md` for the MCP read integration.
 No thresholds, tool counts, profiles, suites or version changed.

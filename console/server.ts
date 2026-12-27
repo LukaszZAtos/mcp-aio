@@ -3393,6 +3393,7 @@ export async function createMcpAioApp(
           maxInlineOutputChars,
           largeResultsMode,
           artifactOperator,
+          teamMemoryRole: caller.scopes.includes('admin') ? 'admin' : caller.scopes.includes('memory:write') ? 'contributor' : 'viewer',
           enforcePolicyGates: true,
           // Roadmap P4: the confirmation state names the profile and the
           // token, so an approval for one caller never authorizes another.
@@ -16439,7 +16440,7 @@ export async function createMcpAioApp(
   })
 
   // --- Team Memory Governance (E3) ---
-  const teamMemoryGovernanceStore = new TeamMemoryGovernanceStore(stores.config.home)
+  const teamMemoryGovernanceStore = stores.teamMemoryGovernanceStore
 
   app.get('/api/memory/governance', requireScope('memory:read'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')

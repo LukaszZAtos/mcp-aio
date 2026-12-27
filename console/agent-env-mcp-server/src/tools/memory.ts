@@ -29,6 +29,12 @@ import {
   MEMORY_CONSOLIDATE_DEFAULT_STALE_DAYS,
 } from '../lib/memory-consolidate.js'
 import { memoryProfileForKey, type MemoryRecord, type MemoryStore } from '../store/memory.js'
+import {
+  filterVisibleMemoryRecords,
+  resolveRuleForKey,
+  type TeamMemoryGovernanceStore,
+  type TeamMemoryRole,
+} from '../lib/team-memory-policy.js'
 
 function publicRecord(record: MemoryRecord): Omit<MemoryRecord, 'pathRefs'> {
   const { pathRefs: _internalPathRefs, ...rest } = record
@@ -53,9 +59,25 @@ export function registerMemoryTools(
   memory: MemoryStore,
   config: Config,
   context: AgentContext,
-  options: { onMemoryChanged?: (event: MemoryChangedEvent) => Promise<void> | void } = {},
+  options: {
+    onMemoryChanged?: (event: MemoryChangedEvent) => Promise<void> | void
+    governance?: Pick<TeamMemoryGovernanceStore, 'getRules'>
+    teamMemoryRole?: TeamMemoryRole | null
+  } = {},
 ): void {
   const workspaceDir = config?.workspaceDir?.trim() || undefined
+  const teamMemoryRole = options.teamMemoryRole ?? null
+  const governance = options.governance
+  const canReadKey = async (key: string): Promise<boolean> => {
+    if (!teamMemoryRole || !governance) return true
+    const rules = await governance.getRules()
+    return resolveRuleForKey(key, rules).readableRoles.includes(teamMemoryRole)
+  }
+  const filterVisible = async <T extends { key: string }>(records: readonly T[]): Promise<T[]> => {
+    if (!teamMemoryRole || !governance) return [...records]
+    const rules = await governance.getRules()
+    return filterVisibleMemoryRecords(records, teamMemoryRole, rules)
+  }
   server.registerTool(
     'memory_set',
     {
@@ -124,6 +146,9 @@ export function registerMemoryTools(
     },
     async (args) => {
       try {
+        if (!(await canReadKey(args.key))) {
+          return fail(`Memory key "${args.key}" is not readable for role "${teamMemoryRole}".`)
+        }
         const record = await memory.get(args.key)
         if (!record) {
           const corrupt = memory.corruption()
@@ -179,7 +204,8 @@ export function registerMemoryTools(
           limit: 1_000_000,
           offset: 0,
         })
-        const page = paginateItems(res.hits, pageArgs.window)
+        const visibleHits = await filterVisible(res.hits)
+        const page = paginateItems(visibleHits, pageArgs.window)
         const analyses = workspaceDir
           ? await Promise.all(
               page.items.map(async (hit) => {
@@ -240,7 +266,7 @@ export function registerMemoryTools(
         )
         if (pageArgs.error) return pageArgs.error
         const detail = resolveDetail(args.detail)
-        const items = await memory.list(args)
+        const items = await filterVisible(await memory.list(args))
         const page = paginateItems(items, pageArgs.window)
         const rows =
           detail === 'full'
