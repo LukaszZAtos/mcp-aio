@@ -5,9 +5,10 @@
  *
  *   npm run rotate:task-archive-key -- [--dir <archive-dir>] [--json]
  */
-import { resolve } from 'node:path'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 
-import { rotateTaskArchiveSigningKey } from '../agent-env-mcp-server/src/lib/task-archive.js'
+import { rotateTaskArchiveSigningKey, resignTaskArchiveManifest } from '../agent-env-mcp-server/src/lib/task-archive.js'
 
 const args = process.argv.slice(2)
 let dir = ''
@@ -35,11 +36,35 @@ const home = envHome ? resolve(envHome) : resolve(workspaceDir, '.agent-env')
 const archiveDir = dir ? resolve(dir) : resolve(home, 'observability-tasks-archive')
 try {
   const result = await rotateTaskArchiveSigningKey(archiveDir)
-  const output = { ok: true, dir: archiveDir, ...result }
+  const resign = await resignTaskArchiveManifest(archiveDir)
+  const at = new Date().toISOString()
+  const state = {
+    version: 1,
+    status: resign.resigned ? 'resigned' : resign.skipped === 'no_manifest' ? 'idle' : 'skipped',
+    resigned: resign.resigned,
+    skipped: resign.skipped,
+    lastAttemptAt: at,
+    lastResignAt: resign.resigned ? at : null,
+    previousKeyId: resign.previousKeyId,
+    activeKeyId: resign.activeKeyId,
+    manifestHashBefore: resign.manifestHashBefore,
+    manifestHashAfter: resign.manifestHashAfter,
+    backupFile: resign.backupFile,
+    signedAt: resign.signedAt,
+    keyId: resign.keyId,
+    lastEventId: null,
+    lastError: null,
+  }
+  try {
+    await mkdir(dirname(archiveDir), { recursive: true })
+    await writeFile(resolve(dirname(archiveDir), 'task-archive-resign-state.json'), `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 })
+  } catch { /* state file is best effort outside the server home */ }
+  const output = { ok: true, dir: archiveDir, ...result, resign, resigned: resign.resigned }
   if (jsonOutput) console.log(JSON.stringify(output, null, 2))
   else {
     console.log(`rotated: ${result.previousKeyId ?? 'none'} -> ${result.activeKeyId} at ${result.rotatedAt}`)
     console.log(`keys: ${result.keys.map((key) => `${key.keyId}(${key.validFrom}..${key.validUntil ?? 'active'})`).join(', ')}`)
+    console.log(`resign: ${resign.status}${resign.skipped ? ` (${resign.skipped})` : ''} hash=${resign.manifestHashBefore ?? 'none'} -> ${resign.manifestHashAfter ?? 'none'} backup=${resign.backupFile ?? 'none'}`)
     console.log('OK')
   }
 } catch (error) {

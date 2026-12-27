@@ -86,6 +86,8 @@ function printVerification(result: Awaited<ReturnType<typeof verifyTaskArchivePa
     return
   }
   console.log(`package: ${result.package ?? ''} mode=${result.mode} manifest=${result.manifestHash ?? 'none'} signed=${result.signed} key=${result.keyId ?? 'none'} keyStatus=${result.keyStatus ?? 'none'}`)
+  console.log(`packageSignature: present=${result.packageSignature?.present ?? false} valid=${result.packageSignatureValid} key=${result.packageSignature?.keyId ?? 'none'}${result.packageSignature?.reason ? ` reason=${result.packageSignature.reason}` : ''}`)
+  console.log(`keyChain: valid=${result.keyChain?.valid ?? false} keys=${result.keyChain?.keyCount ?? 0} active=${result.keyChain?.activeKeyId ?? 'none'} issues=${(result.keyChain?.issues ?? []).join('; ') || 'none'}`)
   if (result.keyNotice) console.log(`warning: ${result.keyNotice}`)
   for (const warning of result.warnings) if (warning !== result.keyNotice) console.log(`warning: ${warning}`)
   console.log(`segments: listed=${result.segments.listed} packaged=${result.segments.packaged} present=${result.segments.present} missing=${result.segments.missing.length} corrupted=${result.segments.corrupted.length} unlisted=${result.segments.unlisted.length} bytes=${result.segments.bytes}`)

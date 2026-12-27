@@ -2,17 +2,19 @@
  * R540: portable task archive package (manifest + Ed25519 signature + segments
  * + anchor/key history) with offline verification and import.
  */
-import { createHash } from 'node:crypto'
+import { createHash, createPrivateKey, createPublicKey, sign as cryptoSign, verify as cryptoVerify } from 'node:crypto'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
 import { gunzipSync } from 'node:zlib'
 
+import { canonicalJson, sha256Hex } from './canonical.js'
 import { ensureDir } from './fsx.js'
 import {
   readTaskArchiveAnchorFile,
   readTaskArchiveKeyRing,
+  ensureTaskArchiveSigningKey,
   taskArchiveManifestHash,
   taskArchivePublicKeyIdentity,
   taskArchiveTrustPaths,
@@ -27,6 +29,16 @@ import {
 
 export const TASK_ARCHIVE_PACKAGE_VERSION = 1
 export const TASK_ARCHIVE_PACKAGE_KIND = 'mcp-aio.task-archive-package'
+export const TASK_ARCHIVE_PACKAGE_SIGNING_DOMAIN = 'mcp-aio.task-archive-package.v1'
+
+export interface TaskArchivePackageSignature {
+  algorithm: 'Ed25519'
+  keyId: string
+  publicKeyFingerprint: string
+  publicKeyPem: string
+  signature: string
+  signedAt: string
+}
 
 export interface TaskArchivePackageSegment {
   file: string
@@ -46,6 +58,8 @@ export interface TaskArchivePackage {
   anchor: TaskArchiveManifestAnchor | null
   keys: TaskArchiveKeyRecord[]
   segments: TaskArchivePackageSegment[]
+  /** R541: second-level Ed25519 signature over the package envelope. */
+  packageSignature?: TaskArchivePackageSignature
 }
 
 export interface TaskArchivePackageVerifyOptions {
@@ -72,6 +86,24 @@ export interface TaskArchivePackageVerifyResult {
   warnings: string[]
   trustedKeyIds: string[]
   anchorPresent: boolean
+  packageSigned: boolean
+  packageSignatureValid: boolean
+  packageSignature: {
+    present: boolean
+    valid: boolean
+    keyId: string | null
+    publicKeyFingerprint: string | null
+    signedAt: string | null
+    contentHash: string | null
+    reason: string | null
+  }
+  keyChain: {
+    valid: boolean
+    activeKeyId: string | null
+    keyCount: number
+    keys: Array<{ keyId: string; publicKeyFingerprint: string; validFrom: string; validUntil: string | null; status: 'active' | 'retired' | 'expired' }>
+    issues: string[]
+  }
   segments: {
     listed: number
     packaged: number
@@ -141,6 +173,131 @@ function isPackageShaped(value: unknown): value is TaskArchivePackage {
   return pkg.version === TASK_ARCHIVE_PACKAGE_VERSION && pkg.kind === TASK_ARCHIVE_PACKAGE_KIND && !!pkg.manifest && typeof pkg.manifest === 'object' && Array.isArray(pkg.segments)
 }
 
+export function taskArchivePackageContentHash(pkg: Pick<TaskArchivePackage, 'version' | 'kind' | 'createdAt' | 'archiveName' | 'manifest' | 'manifestHash' | 'anchor' | 'keys' | 'segments'> & { packageSignature?: unknown }): string {
+  const { packageSignature: _packageSignature, ...base } = pkg
+  return sha256Hex(canonicalJson(base))
+}
+
+export function taskArchivePackageSigningPayload(contentHash: string, keyId: string, signedAt: string): string {
+  return `${TASK_ARCHIVE_PACKAGE_SIGNING_DOMAIN}\n${contentHash}\n${keyId}\n${signedAt}`
+}
+
+export interface TaskArchiveKeyChainValidation {
+  valid: boolean
+  activeKeyId: string | null
+  keys: Array<{ keyId: string; publicKeyFingerprint: string; validFrom: string; validUntil: string | null; status: 'active' | 'retired' | 'expired' }>
+  issues: Array<{ code: string; detail: string; message: string }>
+}
+
+/** R541: verify the offline key rotation chain and validity periods in a package. */
+export function validateTaskArchiveKeyChain(
+  rawKeys: unknown,
+  context: { manifestSignerKeyId?: string | null; manifestSignedAt?: string | null; packageSignerKeyId?: string | null; packageSignedAt?: string | null; nowMs?: number } = {},
+): TaskArchiveKeyChainValidation {
+  const issues: Array<{ code: string; detail: string; message: string }> = []
+  const add = (code: string, detail: string, message: string): void => { issues.push({ code, detail, message }) }
+  const records: TaskArchiveKeyRecord[] = []
+  const seen = new Set<string>()
+  if (Array.isArray(rawKeys)) {
+    for (const item of rawKeys) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'invalid_key_record', 'Key chain entry is not an object.')
+        continue
+      }
+      const record = item as Partial<TaskArchiveKeyRecord>
+      if (record.algorithm !== 'Ed25519' || typeof record.keyId !== 'string' || typeof record.publicKeyFingerprint !== 'string' ||
+        typeof record.publicKeyPem !== 'string' || typeof record.validFrom !== 'string' ||
+        !Number.isFinite(Date.parse(record.validFrom)) || (record.validUntil !== null && (typeof record.validUntil !== 'string' || !Number.isFinite(Date.parse(record.validUntil))))) {
+        add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'invalid_key_record', `Key chain entry ${String(record.keyId ?? '?')} has an invalid shape or validity period.`)
+        continue
+      }
+      try {
+        const identity = taskArchivePublicKeyIdentity(record.publicKeyPem)
+        if (identity.keyId !== record.keyId || identity.publicKeyFingerprint !== record.publicKeyFingerprint) {
+          add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'identity_mismatch', `Key chain entry ${record.keyId} identity does not match its public key.`)
+          continue
+        }
+      } catch {
+        add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'invalid_public_key', `Key chain entry ${record.keyId} public key is invalid.`)
+        continue
+      }
+      if (record.validUntil !== null && Date.parse(record.validUntil) < Date.parse(record.validFrom)) {
+        add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'validity_inverted', `Key ${record.keyId} ends before it starts.`)
+      }
+      if (seen.has(record.keyId)) {
+        add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'duplicate_key', `Key ${record.keyId} appears more than once in the chain.`)
+        continue
+      }
+      seen.add(record.keyId)
+      records.push({
+        algorithm: 'Ed25519',
+        keyId: record.keyId,
+        publicKeyFingerprint: record.publicKeyFingerprint,
+        publicKeyPem: record.publicKeyPem,
+        validFrom: record.validFrom,
+        validUntil: record.validUntil as string | null,
+        ...(typeof record.retiredAt === 'string' ? { retiredAt: record.retiredAt } : {}),
+      })
+    }
+  }
+  const sorted = [...records].sort((a, b) => Date.parse(a.validFrom) - Date.parse(b.validFrom) || a.keyId.localeCompare(b.keyId))
+  const activeKeys = sorted.filter((key) => key.validUntil === null)
+  if (sorted.length === 0) {
+    add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'empty_key_history', 'Package has no key history to verify offline.')
+  } else if (activeKeys.length === 0) {
+    add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'no_active_key', 'Key history has no active key with an open validity period.')
+  } else if (activeKeys.length > 1) {
+    add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'multiple_active_keys', 'Key history has more than one active key.')
+  }
+  for (let i = 0; i < sorted.length - 1; i += 1) {
+    const previous = sorted[i]!
+    const next = sorted[i + 1]!
+    if (previous.validUntil === null) {
+      add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'active_key_not_last', `Active key ${previous.keyId} is followed by ${next.keyId}.`)
+      continue
+    }
+    const previousEnd = Date.parse(previous.validUntil)
+    const nextStart = Date.parse(next.validFrom)
+    if (previousEnd > nextStart) {
+      add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'overlap', `Key ${previous.keyId} validity overlaps key ${next.keyId}.`)
+    } else if (previousEnd < nextStart) {
+      add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'gap', `Key history has a gap between ${previous.keyId} and ${next.keyId}.`)
+    }
+  }
+  if (context.manifestSignerKeyId) {
+    const record = sorted.find((key) => key.keyId === context.manifestSignerKeyId)
+    if (!record) {
+      add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'manifest_signer_missing', `Manifest signer key ${context.manifestSignerKeyId} is not present in the key chain.`)
+    } else if (record.validUntil !== null && context.manifestSignedAt && Number.isFinite(Date.parse(context.manifestSignedAt)) &&
+      Date.parse(context.manifestSignedAt) > Date.parse(record.validUntil)) {
+      add('TASK_ARCHIVE_MANIFEST_KEY_EXPIRED', 'signed_after_key_validity', `Manifest was signed after key ${record.keyId} stopped being valid.`)
+    }
+  }
+  if (context.packageSignerKeyId) {
+    const record = sorted.find((key) => key.keyId === context.packageSignerKeyId)
+    if (!record) {
+      add('TASK_ARCHIVE_KEY_CHAIN_INVALID', 'package_signer_missing', `Package signer key ${context.packageSignerKeyId} is not present in the key chain.`)
+    } else if (record.validUntil !== null && context.packageSignedAt && Number.isFinite(Date.parse(context.packageSignedAt)) &&
+      Date.parse(context.packageSignedAt) > Date.parse(record.validUntil)) {
+      add('TASK_ARCHIVE_PACKAGE_KEY_EXPIRED', 'package_signed_after_key_validity', `Package was signed after key ${record.keyId} stopped being valid.`)
+    }
+  }
+  const nowMs = typeof context.nowMs === 'number' && Number.isFinite(context.nowMs) ? context.nowMs : null
+  const keys = sorted.map((key) => ({
+    keyId: key.keyId,
+    publicKeyFingerprint: key.publicKeyFingerprint,
+    validFrom: key.validFrom,
+    validUntil: key.validUntil,
+    status: key.validUntil === null ? 'active' as const : nowMs !== null && Date.parse(key.validUntil) < nowMs ? 'expired' as const : 'retired' as const,
+  }))
+  return {
+    valid: issues.length === 0,
+    activeKeyId: activeKeys.length === 1 ? activeKeys[0]!.keyId : null,
+    keys,
+    issues,
+  }
+}
+
 export async function buildTaskArchivePackage(
   archiveDir: string,
   options: TaskArchiveTrustOptions & { createdAt?: string } = {},
@@ -171,16 +328,32 @@ export async function buildTaskArchivePackage(
   const paths = taskArchiveTrustPaths(resolvedDir, options)
   const anchorRead = await readTaskArchiveAnchorFile(paths.anchorFile)
   const ring = await readTaskArchiveKeyRing(resolvedDir, options)
-  return {
+  const createdAt = options.createdAt ?? new Date().toISOString()
+  const base: TaskArchivePackage = {
     version: 1,
     kind: TASK_ARCHIVE_PACKAGE_KIND,
-    createdAt: options.createdAt ?? new Date().toISOString(),
+    createdAt,
     archiveName: basename(resolvedDir),
     manifest,
     manifestHash,
     anchor: anchorRead.anchor,
     keys: ring.keys,
     segments,
+  }
+  const signingKey = await ensureTaskArchiveSigningKey(paths.keyFile)
+  const contentHash = taskArchivePackageContentHash(base)
+  const payload = taskArchivePackageSigningPayload(contentHash, signingKey.keyId, createdAt)
+  const signature = cryptoSign(null, Buffer.from(payload, 'utf8'), createPrivateKey(signingKey.privateKeyPem)).toString('base64')
+  return {
+    ...base,
+    packageSignature: {
+      algorithm: 'Ed25519',
+      keyId: signingKey.keyId,
+      publicKeyFingerprint: signingKey.publicKeyFingerprint,
+      publicKeyPem: signingKey.publicKeyPem,
+      signature,
+      signedAt: createdAt,
+    },
   }
 }
 
@@ -218,6 +391,10 @@ export async function verifyTaskArchivePackage(
     warnings: [],
     trustedKeyIds: [],
     anchorPresent: false,
+    packageSigned: false,
+    packageSignatureValid: false,
+    packageSignature: { present: false, valid: false, keyId: null, publicKeyFingerprint: null, signedAt: null, contentHash: null, reason: null },
+    keyChain: { valid: false, activeKeyId: null, keyCount: 0, keys: [], issues: [] },
     segments: { listed: 0, packaged: 0, present: 0, missing: [], unlisted: [], corrupted: [], bytes: 0 },
     issues,
     errorCodes: [],
@@ -387,6 +564,91 @@ export async function verifyTaskArchivePackage(
         })
       }
     }
+    // R541: second-level package signature and offline key rotation chain checks.
+    let packageSigned = false
+    let packageSignatureValid = false
+    let packageSignatureInfo: TaskArchivePackageVerifyResult['packageSignature'] = {
+      present: false, valid: false, keyId: null, publicKeyFingerprint: null, signedAt: null, contentHash: null, reason: null,
+    }
+    const manifestSignature = verified.manifest?.signature ?? null
+    let packageSignerKeyId: string | null = null
+    let packageSignedAt: string | null = null
+    const pkgSignature = pkg.packageSignature
+    if (!pkgSignature || typeof pkgSignature !== 'object' || Array.isArray(pkgSignature)) {
+      addIssue({
+        file: 'archive-package.json',
+        reason: 'package_signature_missing',
+        code: 'TASK_ARCHIVE_PACKAGE_SIGNATURE_MISSING',
+        detail: 'package_signature_missing',
+        message: 'Archive package has no second-level Ed25519 signature.',
+      })
+    } else {
+      packageSigned = true
+      packageSignerKeyId = typeof pkgSignature.keyId === 'string' ? pkgSignature.keyId : null
+      packageSignedAt = typeof pkgSignature.signedAt === 'string' ? pkgSignature.signedAt : null
+      try {
+        const contentHash = taskArchivePackageContentHash(pkg)
+        packageSignatureInfo = {
+          present: true, valid: false,
+          keyId: packageSignerKeyId,
+          publicKeyFingerprint: typeof pkgSignature.publicKeyFingerprint === 'string' ? pkgSignature.publicKeyFingerprint : null,
+          signedAt: packageSignedAt,
+          contentHash,
+          reason: null,
+        }
+        if (pkgSignature.algorithm !== 'Ed25519' || !packageSignerKeyId || !packageSignedAt ||
+          typeof pkgSignature.signature !== 'string' || typeof pkgSignature.publicKeyPem !== 'string') {
+          packageSignatureInfo.reason = 'invalid_package_signature_shape'
+        } else {
+          const identity = taskArchivePublicKeyIdentity(pkgSignature.publicKeyPem)
+          if (identity.keyId !== pkgSignature.keyId || identity.publicKeyFingerprint !== pkgSignature.publicKeyFingerprint) {
+            packageSignatureInfo.reason = 'package_signature_identity_mismatch'
+          } else if (!cryptoVerify(
+            null,
+            Buffer.from(taskArchivePackageSigningPayload(contentHash, pkgSignature.keyId, pkgSignature.signedAt), 'utf8'),
+            createPublicKey(pkgSignature.publicKeyPem),
+            Buffer.from(pkgSignature.signature, 'base64'),
+          )) {
+            packageSignatureInfo.reason = 'package_signature_mismatch'
+          } else if (manifestSignature && manifestSignature.keyId !== pkgSignature.keyId) {
+            packageSignatureInfo.reason = 'package_signature_signer_key_mismatch'
+          } else {
+            packageSignatureValid = true
+          }
+        }
+      } catch {
+        packageSignatureInfo.reason = 'package_signature_invalid'
+      }
+      if (!packageSignatureValid) {
+        addIssue({
+          file: 'archive-package.json',
+          reason: 'package_signature_invalid',
+          code: 'TASK_ARCHIVE_PACKAGE_SIGNATURE_INVALID',
+          detail: packageSignatureInfo.reason ?? 'package_signature_invalid',
+          message: 'Archive package second-level Ed25519 signature is invalid; the package was changed or replaced.',
+        })
+      }
+    }
+    const chainKeys = Array.isArray(pkg.keys) ? pkg.keys : []
+    const keyChain = validateTaskArchiveKeyChain(chainKeys, {
+      manifestSignerKeyId: manifestSignature?.keyId ?? null,
+      manifestSignedAt: manifestSignature?.signedAt ?? null,
+      packageSignerKeyId,
+      packageSignedAt,
+      ...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {}),
+    })
+    for (const chainIssue of keyChain.issues) {
+      const reason = chainIssue.code === 'TASK_ARCHIVE_PACKAGE_KEY_EXPIRED' ? 'package_key_expired'
+        : chainIssue.code === 'TASK_ARCHIVE_MANIFEST_KEY_EXPIRED' ? 'manifest_key_expired' : 'key_chain_invalid'
+      if (issues.some((existing) => existing.code === chainIssue.code && existing.detail === chainIssue.detail)) continue
+      addIssue({
+        file: 'archive-package.json',
+        reason,
+        code: chainIssue.code,
+        detail: chainIssue.detail,
+        message: chainIssue.message,
+      })
+    }
     const warnings = [...verified.warnings]
     return {
       ok: issues.length === 0,
@@ -402,6 +664,16 @@ export async function verifyTaskArchivePackage(
       warnings,
       trustedKeyIds: verified.trustedKeyIds,
       anchorPresent: !!pkg.anchor,
+      packageSigned,
+      packageSignatureValid,
+      packageSignature: packageSignatureInfo,
+      keyChain: {
+        valid: keyChain.valid,
+        activeKeyId: keyChain.activeKeyId,
+        keyCount: keyChain.keys.length,
+        keys: keyChain.keys,
+        issues: keyChain.issues.map((issue) => `${issue.code}:${issue.detail}`),
+      },
       segments: {
         listed: manifestFiles.length,
         packaged: pkgSegments.length,

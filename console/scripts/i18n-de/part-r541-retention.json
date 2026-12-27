@@ -1,0 +1,22 @@
+{
+  "retention.scheduleAlarmIntervalsLabel": "Intervalle bis Alarm",
+  "retention.scheduleAlarmNotifyStatus": "Alarm benachrichtigt: {notified} (gesendet {count}, Kanäle: {routes})",
+  "retention.scheduleHistoryTitle": "Verlauf der Zeitplan-Konfiguration",
+  "retention.scheduleHistoryEmpty": "Noch kein Verlauf der Zeitplan-Konfiguration.",
+  "retention.scheduleHistoryRow": "{at} · {actor} · geändert: {changed} · vorher: {before} · nachher: {after} · Eintrag {eventId}",
+  "retention.scheduleRestore": "Diese Konfiguration wiederherstellen",
+  "retention.scheduleRestoreConfirm": "Konfiguration aus diesem Eintrag wiederherstellen? Ein neuer Audit-Eintrag wird geschrieben.",
+  "retention.scheduleRestoreConfirmAction": "Wiederherstellen bestätigen",
+  "retention.scheduleRestoreCancel": "Abbrechen",
+  "retention.scheduleRestoreDone": "Zeitplan-Konfiguration wiederhergestellt (Audit {eventId}).",
+  "retention.scheduleRestoreError": "Zeitplan-Konfiguration konnte nicht wiederhergestellt werden.",
+  "retention.auditFilterActorTokenId": "Akteur-Token-ID",
+  "retention.auditFilterCompareFrom": "Vergleich: von",
+  "retention.auditFilterCompareTo": "Vergleich: bis",
+  "retention.auditExportCompare": "CSV Zeitraumvergleich pro Akteur",
+  "retention.archiveResignTitle": "Archiv neu signieren",
+  "retention.archiveResignStatus": "Status: {status} · Schlüssel: {key} · Hash {before} → {after} · Sicherung des alten Manifests: {backup}",
+  "retention.archiveResignAction": "Manifest neu signieren",
+  "retention.archiveResignDone": "Archiv-Manifest neu signiert (Audit {eventId}).",
+  "retention.archiveResignError": "Archiv-Manifest konnte nicht neu signiert werden."
+}

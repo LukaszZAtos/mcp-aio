@@ -10878,5 +10878,105 @@
     "key": "retention.auditExportActorSummary",
     "pl": "Eksport CSV per aktor",
     "en": "Export CSV per actor"
+  },
+  {
+    "key": "retention.scheduleAlarmIntervalsLabel",
+    "pl": "Interwały do alarmu",
+    "en": "Alarm after intervals"
+  },
+  {
+    "key": "retention.scheduleAlarmNotifyStatus",
+    "pl": "Powiadomienie alarmu: {notified} (wysłano {count}, kanały: {routes})",
+    "en": "Alarm notified: {notified} (sent {count}, channels: {routes})"
+  },
+  {
+    "key": "retention.scheduleHistoryTitle",
+    "pl": "Historia konfiguracji harmonogramu",
+    "en": "Schedule configuration history"
+  },
+  {
+    "key": "retention.scheduleHistoryEmpty",
+    "pl": "Brak historii zmian konfiguracji.",
+    "en": "No schedule configuration history yet."
+  },
+  {
+    "key": "retention.scheduleHistoryRow",
+    "pl": "{at} · {actor} · zmieniono: {changed} · przed: {before} · po: {after} · wpis {eventId}",
+    "en": "{at} · {actor} · changed: {changed} · before: {before} · after: {after} · event {eventId}"
+  },
+  {
+    "key": "retention.scheduleRestore",
+    "pl": "Przywróć tę konfigurację",
+    "en": "Restore this configuration"
+  },
+  {
+    "key": "retention.scheduleRestoreConfirm",
+    "pl": "Przywrócić konfigurację z tego wpisu? Zostanie zapisany nowy wpis audytu.",
+    "en": "Restore the configuration from this entry? A new audit entry will be written."
+  },
+  {
+    "key": "retention.scheduleRestoreConfirmAction",
+    "pl": "Potwierdź przywrócenie",
+    "en": "Confirm restore"
+  },
+  {
+    "key": "retention.scheduleRestoreCancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "retention.scheduleRestoreDone",
+    "pl": "Przywrócono konfigurację harmonogramu (audyt {eventId}).",
+    "en": "Schedule configuration restored (audit {eventId})."
+  },
+  {
+    "key": "retention.scheduleRestoreError",
+    "pl": "Nie udało się przywrócić konfiguracji harmonogramu.",
+    "en": "Could not restore the schedule configuration."
+  },
+  {
+    "key": "retention.auditFilterActorTokenId",
+    "pl": "Identyfikator tokenu aktora",
+    "en": "Actor token id"
+  },
+  {
+    "key": "retention.auditFilterCompareFrom",
+    "pl": "Porównanie: od",
+    "en": "Compare: from"
+  },
+  {
+    "key": "retention.auditFilterCompareTo",
+    "pl": "Porównanie: do",
+    "en": "Compare: to"
+  },
+  {
+    "key": "retention.auditExportCompare",
+    "pl": "CSV porównania okresów per aktor",
+    "en": "Per-actor period comparison CSV"
+  },
+  {
+    "key": "retention.archiveResignTitle",
+    "pl": "Ponowne podpisanie archiwum",
+    "en": "Archive re-sign"
+  },
+  {
+    "key": "retention.archiveResignStatus",
+    "pl": "Status: {status} · klucz: {key} · hash {before} → {after} · kopia starego manifestu: {backup}",
+    "en": "Status: {status} · key: {key} · hash {before} → {after} · old manifest backup: {backup}"
+  },
+  {
+    "key": "retention.archiveResignAction",
+    "pl": "Podpisz manifest ponownie",
+    "en": "Re-sign manifest now"
+  },
+  {
+    "key": "retention.archiveResignDone",
+    "pl": "Manifest archiwum podpisany ponownie (audyt {eventId}).",
+    "en": "Archive manifest re-signed (audit {eventId})."
+  },
+  {
+    "key": "retention.archiveResignError",
+    "pl": "Nie udało się ponownie podpisać manifestu archiwum.",
+    "en": "Could not re-sign the archive manifest."
   }
 ]

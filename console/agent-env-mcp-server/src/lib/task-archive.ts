@@ -16,6 +16,7 @@ export const TASK_ARCHIVE_DIR_NAME = 'observability-tasks-archive'
 export const TASK_ARCHIVE_MANIFEST_FILE = 'archive-manifest.json'
 export const TASK_ARCHIVE_SIGNING_KEY_FILE = 'task-archive-signing.key'
 export const TASK_ARCHIVE_MANIFEST_ANCHOR_FILE = 'task-archive-manifest-anchor.json'
+export const TASK_ARCHIVE_MANIFEST_BACKUP_FILE = 'archive-manifest.previous.json'
 export const TASK_ARCHIVE_MANIFEST_SIGNING_DOMAIN = 'mcp-aio.task-archive-manifest.v1'
 export const DEFAULT_TASK_ARCHIVE_MAX_BYTES = 20 * 1024 * 1024
 export const DEFAULT_TASK_ARCHIVE_MAX_FILES = 90
@@ -99,6 +100,8 @@ export interface TaskArchiveManifestAnchor {
 }
 
 export interface TaskArchiveTrustOptions {
+  /** R541: rotateTaskArchiveSigningKey immediately re-signs the current manifest when true. */
+  resign?: boolean
   /** Ed25519 private/public key file; default is next to the archive directory (not inside it). */
   signingKeyFile?: string
   /** Anchor file pinning the last signed manifest hash; default is next to the archive directory. */
@@ -121,7 +124,7 @@ export interface TaskArchiveTrustOptions {
 
 export interface TaskArchiveIntegrityIssue {
   file: string
-  reason: 'missing_segment' | 'corrupted_segment' | 'unlisted_segment' | 'manifest_invalid' | 'manifest_unsigned' | 'manifest_signature_invalid' | 'manifest_key_mismatch' | 'manifest_key_missing' | 'manifest_key_expired' | 'manifest_replaced' | 'manifest_anchor_invalid'
+  reason: 'missing_segment' | 'corrupted_segment' | 'unlisted_segment' | 'manifest_invalid' | 'manifest_unsigned' | 'manifest_signature_invalid' | 'manifest_key_mismatch' | 'manifest_key_missing' | 'manifest_key_expired' | 'manifest_replaced' | 'manifest_anchor_invalid' | 'package_signature_missing' | 'package_signature_invalid' | 'package_key_expired' | 'key_chain_invalid'
   code: string
   detail: string
   message: string
@@ -694,6 +697,7 @@ export async function rotateTaskArchiveSigningKey(
   activeKeyId: string
   keys: TaskArchiveKeyRecord[]
   anchorUpdated: boolean
+  resign?: TaskArchiveResignResult
 }> {
   const paths = taskArchiveTrustPaths(archiveDir, options)
   const existing = await ensureTaskArchiveSigningKey(paths.keyFile)
@@ -757,13 +761,110 @@ export async function rotateTaskArchiveSigningKey(
     await writeTextAtomic(paths.anchorFile, `${JSON.stringify(anchor, null, 2)}\n`)
     anchorUpdated = true
   }
-  return {
+  const rotatedBase = {
     rotatedAt,
     previousKeyId: existing.keyId,
     activeKeyId: fresh.keyId,
     keys: mergeKeyRecords(nextKey.keys),
     anchorUpdated,
   }
+  if (options.resign === true) {
+    const resign = await resignTaskArchiveManifest(archiveDir, {
+      ...(options.signingKeyFile ? { signingKeyFile: options.signingKeyFile } : {}),
+      ...(options.anchorFile ? { anchorFile: options.anchorFile } : {}),
+      ...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {}),
+      force: true,
+    })
+    return { ...rotatedBase, resign }
+  }
+  return rotatedBase
+}
+
+export interface TaskArchiveResignResult {
+  resigned: boolean
+  status: 'resigned' | 'skipped'
+  skipped: 'already_active' | 'no_manifest' | null
+  previousKeyId: string | null
+  activeKeyId: string
+  manifestHashBefore: string | null
+  manifestHashAfter: string | null
+  backupFile: string | null
+  backupPath: string | null
+  keyId: string | null
+  signedAt: string | null
+  manifest: TaskArchiveManifest | null
+}
+
+/** R541: re-sign the current manifest with the active key, keeping the old manifest as a copy. */
+export async function resignTaskArchiveManifest(
+  archiveDir: string,
+  options: TaskArchiveTrustOptions & { nowMs?: number; force?: boolean } = {},
+): Promise<TaskArchiveResignResult> {
+  const resolvedDir = resolve(archiveDir)
+  const paths = taskArchiveTrustPaths(resolvedDir, options)
+  const trustBase: TaskArchiveTrustOptions = {
+    ...(options.signingKeyFile ? { signingKeyFile: options.signingKeyFile } : {}),
+    ...(options.anchorFile ? { anchorFile: options.anchorFile } : {}),
+  }
+  const key = await ensureTaskArchiveSigningKey(paths.keyFile)
+  const currentRead = await readTaskArchiveManifest(resolvedDir)
+  if (!currentRead.manifest) {
+    return {
+      resigned: false, status: 'skipped', skipped: 'no_manifest', previousKeyId: null,
+      activeKeyId: key.keyId, manifestHashBefore: null, manifestHashAfter: null,
+      backupFile: null, backupPath: null, keyId: null, signedAt: null, manifest: null,
+    }
+  }
+  const current = currentRead.manifest
+  const manifestHashBefore = taskArchiveManifestHash(current)
+  const previousKeyId = current.signature?.keyId ?? null
+  if (
+    options.force !== true && current.signature?.keyId === key.keyId &&
+    current.signature.publicKeyFingerprint === key.publicKeyFingerprint
+  ) {
+    return {
+      resigned: false, status: 'skipped', skipped: 'already_active', previousKeyId, activeKeyId: key.keyId,
+      manifestHashBefore, manifestHashAfter: manifestHashBefore,
+      backupFile: null, backupPath: null, keyId: key.keyId, signedAt: current.signature.signedAt, manifest: current,
+    }
+  }
+  const beforeIntegrity = await verifyTaskArchive(resolvedDir, trustBase)
+  if (!beforeIntegrity.ok) throw new TaskArchiveIntegrityError(beforeIntegrity.issues)
+  const oldRaw = await readFile(join(resolvedDir, TASK_ARCHIVE_MANIFEST_FILE), 'utf8')
+  const backupPath = join(resolvedDir, TASK_ARCHIVE_MANIFEST_BACKUP_FILE)
+  await writeTextAtomic(backupPath, oldRaw)
+  const nowIso = new Date(options.nowMs ?? Date.now()).toISOString()
+  const manifest = await writeTaskArchiveManifest(resolvedDir, basename(resolvedDir), nowIso, trustBase)
+  const afterIntegrity = await verifyTaskArchive(resolvedDir, trustBase)
+  if (!afterIntegrity.ok) throw new TaskArchiveIntegrityError(afterIntegrity.issues)
+  return {
+    resigned: true,
+    status: 'resigned',
+    skipped: null,
+    previousKeyId,
+    activeKeyId: key.keyId,
+    manifestHashBefore,
+    manifestHashAfter: taskArchiveManifestHash(manifest),
+    backupFile: TASK_ARCHIVE_MANIFEST_BACKUP_FILE,
+    backupPath,
+    keyId: manifest.signature?.keyId ?? null,
+    signedAt: manifest.signature?.signedAt ?? null,
+    manifest,
+  }
+}
+
+export async function rotateAndResignTaskArchive(
+  archiveDir: string,
+  options: TaskArchiveTrustOptions & { nowMs?: number; forceResign?: boolean } = {},
+): Promise<ReturnType<typeof rotateTaskArchiveSigningKey> extends Promise<infer T> ? T & { resign: TaskArchiveResignResult } : never> {
+  const rotated = await rotateTaskArchiveSigningKey(archiveDir, options)
+  const resign = await resignTaskArchiveManifest(archiveDir, {
+    ...(options.signingKeyFile ? { signingKeyFile: options.signingKeyFile } : {}),
+    ...(options.anchorFile ? { anchorFile: options.anchorFile } : {}),
+    ...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {}),
+    ...(options.forceResign ? { force: true } : {}),
+  })
+  return { ...rotated, resign }
 }
 
 /** Build the current manifest from archive files, sign it with Ed25519 and persist it with its anchor. */

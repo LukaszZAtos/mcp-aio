@@ -156,7 +156,7 @@ import {
   type ToolSchemaInfo,
 } from './agent-env-mcp-server/src/lib/tool-learning.js'
 import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
-import { listTaskArchiveFiles, readTaskArchiveEntries, rotateTaskArchiveSigningKey, TaskArchiveIntegrityError } from './agent-env-mcp-server/src/lib/task-archive.js'
+import { listTaskArchiveFiles, readTaskArchiveAnchorFile, readTaskArchiveKeyRing, readTaskArchiveEntries, rotateTaskArchiveSigningKey, resignTaskArchiveManifest, TaskArchiveIntegrityError } from './agent-env-mcp-server/src/lib/task-archive.js'
 import { compareRetentionAuditNewer, encodeRetentionAuditCursor, parseRetentionAuditCursor, retentionAuditFilterContext } from './agent-env-mcp-server/src/lib/retention-audit-cursor.js'
 import {
   pruneObservabilityTasks,
@@ -8437,6 +8437,10 @@ export async function createMcpAioApp(
 
   const RETENTION_PRUNE_SCHEDULE_FILE = 'retention-prune-schedule.json'
   const RETENTION_PRUNE_SCHEDULE_CONFIG_FILE = 'retention-prune-schedule-config.json'
+  const RETENTION_PRUNE_ALARM_STATE_FILE = 'retention-prune-alarm-state.json'
+  const TASK_ARCHIVE_RESIGN_STATE_FILE = 'task-archive-resign-state.json'
+  const RETENTION_SCHEDULE_MIN_ALARM_INTERVALS = 1
+  const RETENTION_SCHEDULE_MAX_ALARM_INTERVALS = 100
   const RETENTION_SCHEDULE_MIN_INTERVAL_MS = 100
   const RETENTION_SCHEDULE_MAX_INTERVAL_MS = 7 * 24 * 60 * 60_000
   const RETENTION_SCHEDULE_MIN_ORPHAN_MS = 60_000
@@ -8447,6 +8451,7 @@ export async function createMcpAioApp(
     intervalMs: number
     orphanMaxAgeMs: number
     dryRun: boolean
+    alarmAfterIntervals: number
     updatedAt: string | null
     updatedBy: string | null
   }
@@ -8457,6 +8462,7 @@ export async function createMcpAioApp(
       intervalMs: Math.min(RETENTION_SCHEDULE_MAX_INTERVAL_MS, Math.max(RETENTION_SCHEDULE_MIN_INTERVAL_MS, stores.config.retentionPruneIntervalMs)),
       orphanMaxAgeMs: Math.min(RETENTION_SCHEDULE_MAX_ORPHAN_MS, Math.max(0, stores.config.retentionPruneOrphanMaxAgeMs)),
       dryRun: stores.config.retentionPruneDryRun,
+      alarmAfterIntervals: 2,
       updatedAt: null,
       updatedBy: null,
     }
@@ -8476,11 +8482,16 @@ export async function createMcpAioApp(
         parsed.orphanMaxAgeMs >= RETENTION_SCHEDULE_MIN_ORPHAN_MS && parsed.orphanMaxAgeMs <= RETENTION_SCHEDULE_MAX_ORPHAN_MS
         ? Math.trunc(parsed.orphanMaxAgeMs) : defaults.orphanMaxAgeMs
       const dryRun = typeof parsed.dryRun === 'boolean' ? parsed.dryRun : defaults.dryRun
+      const rawAlarmIntervals = parsed.alarmAfterIntervals ?? parsed.alertAfterIntervals ?? parsed.missedIntervalsThreshold ?? parsed.alarmIntervals ?? parsed.staleAfterIntervals
+      const alarmAfterIntervals = typeof rawAlarmIntervals === 'number' && Number.isInteger(rawAlarmIntervals) &&
+        rawAlarmIntervals >= RETENTION_SCHEDULE_MIN_ALARM_INTERVALS && rawAlarmIntervals <= RETENTION_SCHEDULE_MAX_ALARM_INTERVALS
+        ? rawAlarmIntervals : defaults.alarmAfterIntervals
       retentionScheduleRuntime = {
         enabled,
         intervalMs,
         orphanMaxAgeMs,
         dryRun,
+        alarmAfterIntervals,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : null,
       }
@@ -8498,6 +8509,10 @@ export async function createMcpAioApp(
       orphanMaxAgeMs: config.orphanMaxAgeMs,
       orphanMaxAgeHours: Math.round((config.orphanMaxAgeMs / 3_600_000) * 100) / 100,
       dryRun: config.dryRun,
+      alarmAfterIntervals: config.alarmAfterIntervals,
+      alertAfterIntervals: config.alarmAfterIntervals,
+      missedIntervalsThreshold: config.alarmAfterIntervals,
+      alarmThresholdMs: config.intervalMs * config.alarmAfterIntervals,
       updatedAt: config.updatedAt,
       updatedBy: config.updatedBy,
     }
@@ -8528,14 +8543,16 @@ export async function createMcpAioApp(
     const referenceRaw = lastRunAt ?? (typeof persisted.startedAt === 'string' ? persisted.startedAt : null) ??
       (retentionScheduleStartedAt ? new Date(retentionScheduleStartedAt).toISOString() : null)
     const referenceMs = referenceRaw ? Date.parse(referenceRaw) : Number.NaN
-    const thresholdMs = config.intervalMs * 2
+    const thresholdIntervals = config.alarmAfterIntervals
+    const thresholdMs = config.intervalMs * thresholdIntervals
     if (config.enabled) {
       if (lastStatus === 'error') {
         reasons.push('last_run_error')
         codes.push('RETENTION_SCHEDULE_ALARM_ERROR')
       }
       if (Number.isFinite(referenceMs) && nowMs - referenceMs > thresholdMs) {
-        reasons.push('missed_two_intervals')
+        reasons.push('missed_intervals')
+        if (thresholdIntervals === 2) reasons.push('missed_two_intervals')
         codes.push('RETENTION_SCHEDULE_ALARM_STALE')
         missedIntervals = Math.floor((nowMs - referenceMs) / Math.max(1, config.intervalMs))
       }
@@ -8547,6 +8564,8 @@ export async function createMcpAioApp(
       codes,
       missedIntervals,
       thresholdMs,
+      thresholdIntervals,
+      alertAfterIntervals: thresholdIntervals,
       lastRunAt,
       lastStatus,
       lastError: typeof persisted.lastError === 'string' ? persisted.lastError : null,
@@ -8557,10 +8576,167 @@ export async function createMcpAioApp(
     }
   }
 
+  function retentionForcedErrorEnv(): boolean {
+    return ['AGENT_ENV_RETENTION_PRUNE_FORCE_ERROR', 'AGENT_ENV_RETENTION_SCHEDULE_FORCE_ERROR', 'AGENT_ENV_RETENTION_PRUNE_SIMULATE_ERROR', 'AGENT_ENV_RETENTION_SCHEDULE_SIMULATE_ERROR', 'AGENT_ENV_RETENTION_FORCE_ERROR']
+      .some((name) => process.env[name] === '1' || process.env[name] === 'true')
+  }
+
+  function retentionScheduleAlarmFingerprint(alarm: Record<string, unknown>): string | null {
+    if (alarm.active !== true) return null
+    const codes = Array.isArray(alarm.codes) ? alarm.codes.join('+') : ''
+    const reasons = Array.isArray(alarm.reasons) ? alarm.reasons.join('+') : ''
+    return [codes, reasons, String(alarm.lastStatus ?? 'never'), String(alarm.thresholdIntervals ?? '')].join('|')
+  }
+
+  async function readRetentionAlarmState(): Promise<Record<string, unknown>> {
+    try {
+      const raw = await readTextFile(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE))
+      if (!raw) return {}
+      const parsed = JSON.parse(raw) as unknown
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+    } catch {
+      return {}
+    }
+  }
+
+  async function syncRetentionScheduleAlarm(nowMs: number = Date.now()): Promise<Record<string, unknown>> {
+    const config = getRetentionScheduleConfig()
+    const persisted = await readRetentionPruneScheduleState()
+    const alarm = buildRetentionScheduleAlarm(persisted, config, nowMs)
+    const fingerprint = retentionScheduleAlarmFingerprint(alarm)
+    const previous = await readRetentionAlarmState()
+    const nowIso = new Date(nowMs).toISOString()
+    if (!alarm.active) {
+      if (previous.active === true) {
+        const recovered = {
+          version: 1,
+          active: false,
+          fingerprint: null,
+          previousFingerprint: typeof previous.fingerprint === 'string' ? previous.fingerprint : null,
+          firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
+          notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
+          lastRecoveredAt: nowIso,
+          notificationCount: typeof previous.notificationCount === 'number' ? previous.notificationCount : 0,
+          lastNotificationEventId: typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
+          deliveryRoutes: Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+        }
+        await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(recovered, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
+        return { active: false, changed: true, notified: false, deliveries: 0, fingerprint: null, notifiedAt: recovered.notifiedAt, notificationCount: recovered.notificationCount, firstNotifiedAt: recovered.firstNotifiedAt, lastNotificationEventId: recovered.lastNotificationEventId, deliveryRoutes: recovered.deliveryRoutes }
+      }
+      return {
+        active: false, changed: false, notified: false, deliveries: 0, fingerprint: null,
+        notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
+        notificationCount: typeof previous.notificationCount === 'number' ? previous.notificationCount : 0,
+        firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
+        lastNotificationEventId: typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
+        deliveryRoutes: Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+      }
+    }
+    if (previous.active === true && typeof previous.fingerprint === 'string' && previous.fingerprint === fingerprint) {
+      return {
+        active: true, changed: false, notified: false, deliveries: 0, fingerprint,
+        notifiedAt: typeof previous.notifiedAt === 'string' ? previous.notifiedAt : null,
+        notificationCount: typeof previous.notificationCount === 'number' ? previous.notificationCount : 0,
+        firstNotifiedAt: typeof previous.firstNotifiedAt === 'string' ? previous.firstNotifiedAt : null,
+        lastNotificationEventId: typeof previous.lastNotificationEventId === 'string' ? previous.lastNotificationEventId : null,
+        deliveryRoutes: Array.isArray(previous.deliveryRoutes) ? previous.deliveryRoutes : [],
+      }
+    }
+    const codes = Array.isArray(alarm.codes) ? alarm.codes as string[] : []
+    const reasons = Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []
+    const routes: string[] = []
+    let deliveries = 0
+    const routeFailures: string[] = []
+    const alarmData = {
+      event: 'retention_schedule_alarm' as const,
+      taskId: `retention-schedule:${codes.join('+') || 'alarm'}`,
+      subject: `Retention prune schedule alarm: ${codes.join('+') || 'unknown'}`,
+      alarmFingerprint: fingerprint ?? undefined,
+      alarmCodes: codes.join(',') || 'RETENTION_SCHEDULE_ALARM',
+      alarmReasons: reasons.join(',') || 'unknown',
+      severity: typeof alarm.severity === 'string' ? alarm.severity : 'warn',
+      lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
+      lastRunAt: typeof alarm.lastRunAt === 'string' ? alarm.lastRunAt : 'never',
+      lastError: typeof alarm.lastError === 'string' ? alarm.lastError : undefined,
+      thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
+      missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
+      auditEventId: typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : undefined,
+      link: `/api/observability/retention/audit${typeof alarm.lastAuditEventId === 'string' ? `?eventId=${encodeURIComponent(alarm.lastAuditEventId)}` : ''}`,
+      date: nowIso.slice(0, 10),
+    }
+    for (const [routeKey, route] of Object.entries(stores.config.slaRoutes)) {
+      if (!route || !Array.isArray(route.channels) || route.channels.length === 0) continue
+      routes.push(routeKey)
+      try {
+        const records = await slaDelivery.deliver(routeKey, route, 'retention_schedule_alarm', alarmData, nowMs)
+        deliveries += records.filter((record) => record.outcome === 'delivered').length
+      } catch (error) {
+        routeFailures.push(`${routeKey}:${describeError(error)}`)
+      }
+    }
+    const notificationCount = (typeof previous.notificationCount === 'number' ? previous.notificationCount : 0) + 1
+    const firstNotifiedAt = typeof previous.firstNotifiedAt === 'string' && previous.active === true ? previous.firstNotifiedAt : nowIso
+    let notificationEventId: string | null = null
+    try {
+      const event = await stores.events.record({
+        name: 'observability.retention.schedule.alarm',
+        ownerId: null,
+        ts: nowIso,
+        data: {
+          actor: 'scheduler',
+          actorTokenId: null,
+          trigger: persisted.lastTrigger === 'operator' ? 'operator' : 'schedule',
+          alarmFingerprint: fingerprint ?? 'none',
+          active: 'true',
+          severity: typeof alarm.severity === 'string' ? alarm.severity : 'warn',
+          codes: codes.join(','),
+          reasons: reasons.join(','),
+          lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
+          lastRunAt: typeof alarm.lastRunAt === 'string' ? alarm.lastRunAt : 'none',
+          lastRunAuditEventId: typeof alarm.lastAuditEventId === 'string' ? alarm.lastAuditEventId : 'none',
+          thresholdIntervals: typeof alarm.thresholdIntervals === 'number' ? alarm.thresholdIntervals : config.alarmAfterIntervals,
+          missedIntervals: typeof alarm.missedIntervals === 'number' ? alarm.missedIntervals : 0,
+          routes: routes.join(','),
+          deliveries,
+          routeFailures: routeFailures.join(';') || 'none',
+          notificationCount,
+        },
+      })
+      notificationEventId = typeof event.id === 'string' ? event.id : null
+    } catch { /* notification audit failure must not block the alarm */ }
+    const nextState = {
+      version: 1,
+      active: true,
+      fingerprint,
+      firstNotifiedAt,
+      notifiedAt: nowIso,
+      notificationCount,
+      lastNotificationEventId: notificationEventId,
+      lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
+      codes: codes.join(','),
+      reasons: reasons.join(','),
+      deliveryRoutes: routes,
+      deliveries,
+      routeFailures,
+    }
+    await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(nextState, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
+    return { active: true, changed: true, notified: true, deliveries, fingerprint, notifiedAt: nowIso, firstNotifiedAt, notificationCount, lastNotificationEventId: notificationEventId, deliveryRoutes: routes, routeFailures }
+  }
+
   async function retentionPruneScheduleStatus(nowMs: number = Date.now()): Promise<Record<string, unknown>> {
     const config = getRetentionScheduleConfig()
     const persisted = await readRetentionPruneScheduleState()
     const alarm = buildRetentionScheduleAlarm(persisted, config, nowMs)
+    const alarmState = await readRetentionAlarmState()
+    const alarmFingerprint = retentionScheduleAlarmFingerprint(alarm)
+    alarm.notified = alarm.active === true && alarmState.active === true && alarmState.fingerprint === alarmFingerprint && typeof alarmState.notifiedAt === 'string'
+    alarm.notifiedAt = typeof alarmState.notifiedAt === 'string' ? alarmState.notifiedAt : null
+    alarm.firstNotifiedAt = typeof alarmState.firstNotifiedAt === 'string' ? alarmState.firstNotifiedAt : null
+    alarm.notificationFingerprint = alarm.active === true && alarmState.active === true ? (typeof alarmState.fingerprint === 'string' ? alarmState.fingerprint : null) : null
+    alarm.notificationCount = typeof alarmState.notificationCount === 'number' ? alarmState.notificationCount : 0
+    alarm.lastNotificationEventId = typeof alarmState.lastNotificationEventId === 'string' ? alarmState.lastNotificationEventId : null
+    alarm.deliveryRoutes = Array.isArray(alarmState.deliveryRoutes) ? alarmState.deliveryRoutes : []
+    alarm.lastDeliveries = typeof alarmState.deliveries === 'number' ? alarmState.deliveries : 0
     const lastEventId = typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null
     return {
       file: RETENTION_PRUNE_SCHEDULE_FILE,
@@ -8738,10 +8914,32 @@ export async function createMcpAioApp(
       byOwner[owner] = (byOwner[owner] ?? 0) + 1
     }
     const archiveDir = join(stores.config.home, 'observability-tasks-archive')
-    const archive = await readTasksArchiveStatus(archiveDir, {
+    const archiveBase = await readTasksArchiveStatus(archiveDir, {
       maxBytes: stores.config.observabilityTaskArchiveMaxBytes,
       maxFiles: stores.config.observabilityTaskArchiveMaxFiles,
     })
+    let archiveSigning: Record<string, unknown> = { anchorPresent: false, keyCount: 0, activeKeyId: null, activeKeyFingerprint: null, keys: [] }
+    try {
+      const anchorRead = await readTaskArchiveAnchorFile(join(archiveDir, 'task-archive-manifest-anchor.json'))
+      const ring = await readTaskArchiveKeyRing(archiveDir)
+      const activeKey = ring.keys.find((key) => key.validUntil === null) ?? null
+      archiveSigning = {
+        anchorPresent: Boolean(anchorRead.anchor),
+        keyCount: ring.keys.length,
+        activeKeyId: activeKey?.keyId ?? null,
+        activeKeyFingerprint: activeKey?.publicKeyFingerprint ?? null,
+        keys: ring.keys.map((key) => ({
+          keyId: key.keyId,
+          publicKeyFingerprint: key.publicKeyFingerprint,
+          validFrom: key.validFrom,
+          validUntil: key.validUntil,
+          retiredAt: key.retiredAt ?? null,
+          status: key.validUntil === null ? 'active' : 'retired',
+        })),
+      }
+    } catch { /* archive not initialised yet */ }
+    const resignState = await readTaskArchiveResignState()
+    const archive = { ...archiveBase, signing: archiveSigning, resign: resignState }
     const tasks = {
       file: 'observability-tasks.json',
       exists: tasksStat.exists,
@@ -8815,6 +9013,7 @@ export async function createMcpAioApp(
       .map((entry) => `${entry.label}:${entry.metric.percent}%`)
     if (healthStates.exports.orphans.old > 0) warnings.push(`exports:orphans:${exports.orphanFiles}`)
     if (chainState.error) warnings.push(`chain:error:${chainState.error}`)
+    await syncRetentionScheduleAlarm(nowMs).catch(() => null)
     const scheduleStatus = await retentionPruneScheduleStatus(nowMs)
     const scheduleAlarm = scheduleStatus.alarm as { active?: boolean; severity?: string; reasons?: string[] } | undefined
     if (scheduleAlarm?.active) warnings.push(`schedule:alarm:${(scheduleAlarm.reasons ?? []).join('+') || 'unknown'}`)
@@ -10635,7 +10834,7 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
         return
       }
-      const hasAny = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours'].some((key) => body[key] !== undefined)
+      const hasAny = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours', 'alarmAfterIntervals', 'alertAfterIntervals', 'missedIntervalsThreshold', 'alarmIntervals', 'staleAfterIntervals'].some((key) => body[key] !== undefined)
       if (!hasAny) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
         return
@@ -10690,8 +10889,17 @@ export async function createMcpAioApp(
         }
         next.orphanMaxAgeMs = orphanMs
       }
+      const rawAlarmIntervals = body.alarmAfterIntervals ?? body.alertAfterIntervals ?? body.missedIntervalsThreshold ?? body.alarmIntervals ?? body.staleAfterIntervals
+      if (rawAlarmIntervals !== undefined) {
+        if (typeof rawAlarmIntervals !== 'number' || !Number.isFinite(rawAlarmIntervals) || !Number.isInteger(rawAlarmIntervals) ||
+          rawAlarmIntervals < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || rawAlarmIntervals > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ALARM_INTERVALS', error: 'INVALID_RETENTION_SCHEDULE_ALARM_INTERVALS' })
+          return
+        }
+        next.alarmAfterIntervals = rawAlarmIntervals
+      }
       const changed: string[] = []
-      for (const key of ['enabled', 'dryRun', 'intervalMs', 'orphanMaxAgeMs'] as const) {
+      for (const key of ['enabled', 'dryRun', 'intervalMs', 'orphanMaxAgeMs', 'alarmAfterIntervals'] as const) {
         if (before[key] !== next[key]) changed.push(key)
       }
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
@@ -10720,12 +10928,13 @@ export async function createMcpAioApp(
               actorTokenId,
               trigger: 'operator',
               changed: changed.join(','),
-              before: JSON.stringify({ enabled: before.enabled, dryRun: before.dryRun, intervalMs: before.intervalMs, orphanMaxAgeMs: before.orphanMaxAgeMs }),
-              after: JSON.stringify({ enabled: next.enabled, dryRun: next.dryRun, intervalMs: next.intervalMs, orphanMaxAgeMs: next.orphanMaxAgeMs }),
+              before: JSON.stringify({ enabled: before.enabled, dryRun: before.dryRun, intervalMs: before.intervalMs, orphanMaxAgeMs: before.orphanMaxAgeMs, alarmAfterIntervals: before.alarmAfterIntervals }),
+              after: JSON.stringify({ enabled: next.enabled, dryRun: next.dryRun, intervalMs: next.intervalMs, orphanMaxAgeMs: next.orphanMaxAgeMs, alarmAfterIntervals: next.alarmAfterIntervals }),
               enabled: next.enabled,
               dryRun: next.dryRun,
               intervalMs: next.intervalMs,
               orphanMaxAgeMs: next.orphanMaxAgeMs,
+              alarmAfterIntervals: next.alarmAfterIntervals,
             },
           })
           eventId = typeof event.id === 'string' ? event.id : null
@@ -10733,6 +10942,7 @@ export async function createMcpAioApp(
       } else {
         retentionScheduleRuntime = next
       }
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
       const schedule = await retentionPruneScheduleStatus()
       const history = await readRetentionScheduleHistory()
       sendRedactedJson(res, 200, {
@@ -10754,6 +10964,7 @@ export async function createMcpAioApp(
 
   app.get('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
       const schedule = await retentionPruneScheduleStatus()
       sendRedactedJson(res, 200, {
         ok: true,
@@ -10766,11 +10977,154 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
+  app.get('/api/observability/retention/schedule/history', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const history = await readRetentionScheduleHistory(50)
+      sendRedactedJson(res, 200, { ok: true, history })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
   app.put('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
   app.patch('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
   app.post('/api/observability/retention/schedule', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
   app.put('/api/observability/retention/schedule/config', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
   app.patch('/api/observability/retention/schedule/config', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleUpdate)
+
+  // R541: restore a previous schedule configuration from the audit history (one click, confirmed, audited).
+  const handleRetentionScheduleRestore = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const rawEventId = typeof body.eventId === 'string' ? body.eventId.trim() : ''
+      if (!rawEventId || !/^[A-Za-z0-9_.:-]{1,200}$/.test(rawEventId)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_EVENT_ID', error: 'INVALID_RETENTION_SCHEDULE_EVENT_ID' })
+        return
+      }
+      if (body.confirm !== true) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED', error: 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED' })
+        return
+      }
+      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored'] as const
+      let source: { id: string; data: Record<string, unknown>; ts?: string } | null = null
+      for (const name of names) {
+        let scanCursor: string | undefined
+        for (let pass = 0; pass < 20 && !source; pass += 1) {
+          const page = await stores.events.list({
+            access: { operator: true },
+            name,
+            since: '1970-01-01T00:00:00.000Z',
+            cursor: pass === 0 ? undefined : scanCursor,
+            limit: 100,
+          })
+          const found = page.events.find((event) => event.id === rawEventId)
+          if (found) source = { id: found.id, data: found.data as Record<string, unknown>, ts: found.ts }
+          if (!page.hasMore || !page.cursor || page.cursor === scanCursor) break
+          scanCursor = page.cursor
+        }
+        if (source) break
+      }
+      if (!source) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_SCHEDULE_EVENT_NOT_FOUND', error: 'RETENTION_SCHEDULE_EVENT_NOT_FOUND' })
+        return
+      }
+      const beforeSnapshot = parseRetentionScheduleSnapshot(source.data.before)
+      if (!beforeSnapshot) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE', error: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const snapEnabled = beforeSnapshot.enabled
+      const snapDryRun = beforeSnapshot.dryRun
+      const snapInterval = beforeSnapshot.intervalMs
+      const snapOrphan = beforeSnapshot.orphanMaxAgeMs
+      const snapAlarmRaw = beforeSnapshot.alarmAfterIntervals ?? beforeSnapshot.alertAfterIntervals
+      if (typeof snapEnabled !== 'boolean' || typeof snapDryRun !== 'boolean' ||
+        typeof snapInterval !== 'number' || !Number.isInteger(snapInterval) || snapInterval < RETENTION_SCHEDULE_MIN_INTERVAL_MS || snapInterval > RETENTION_SCHEDULE_MAX_INTERVAL_MS ||
+        typeof snapOrphan !== 'number' || !Number.isInteger(snapOrphan) || snapOrphan < RETENTION_SCHEDULE_MIN_ORPHAN_MS || snapOrphan > RETENTION_SCHEDULE_MAX_ORPHAN_MS ||
+        (snapAlarmRaw !== undefined && (typeof snapAlarmRaw !== 'number' || !Number.isInteger(snapAlarmRaw) ||
+          snapAlarmRaw < RETENTION_SCHEDULE_MIN_ALARM_INTERVALS || snapAlarmRaw > RETENTION_SCHEDULE_MAX_ALARM_INTERVALS))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE', error: 'RETENTION_SCHEDULE_HISTORY_UNAVAILABLE' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const next: RetentionScheduleConfig = {
+        ...current,
+        enabled: snapEnabled,
+        dryRun: snapDryRun,
+        intervalMs: snapInterval,
+        orphanMaxAgeMs: snapOrphan,
+        alarmAfterIntervals: typeof snapAlarmRaw === 'number' ? snapAlarmRaw : current.alarmAfterIntervals,
+        updatedAt: at,
+        updatedBy: actor,
+      }
+      const changed: string[] = []
+      for (const key of ['enabled', 'dryRun', 'intervalMs', 'orphanMaxAgeMs', 'alarmAfterIntervals'] as const) {
+        if (current[key] !== next[key]) changed.push(key)
+      }
+      retentionScheduleRuntime = next
+      try {
+        await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+      } catch (error) {
+        retentionScheduleRuntime = current
+        throw error
+      }
+      if (changed.includes('enabled') || changed.includes('intervalMs')) startRetentionPruneSchedule()
+      const beforeData = { enabled: current.enabled, dryRun: current.dryRun, intervalMs: current.intervalMs, orphanMaxAgeMs: current.orphanMaxAgeMs, alarmAfterIntervals: current.alarmAfterIntervals }
+      const afterData = { enabled: next.enabled, dryRun: next.dryRun, intervalMs: next.intervalMs, orphanMaxAgeMs: next.orphanMaxAgeMs, alarmAfterIntervals: next.alarmAfterIntervals }
+      let updateEventId: string | null = null
+      let restoredEventId: string | null = null
+      try {
+        const updateEvent = await stores.events.record({
+          name: 'observability.retention.schedule.updated',
+          ownerId: null,
+          ts: at,
+          data: {
+            actor, actorTokenId, trigger: 'operator', changed: changed.join(',') || 'none',
+            before: JSON.stringify(beforeData), after: JSON.stringify(afterData),
+            ...afterData, restoredFromEventId: rawEventId,
+          },
+        })
+        updateEventId = typeof updateEvent.id === 'string' ? updateEvent.id : null
+        const restoredEvent = await stores.events.record({
+          name: 'observability.retention.schedule.restored',
+          ownerId: null,
+          ts: new Date().toISOString(),
+          data: {
+            actor, actorTokenId, trigger: 'operator', changed: changed.join(',') || 'none',
+            before: JSON.stringify(beforeData), after: JSON.stringify(afterData),
+            ...afterData, sourceEventId: rawEventId, updateEventId: updateEventId ?? 'none',
+          },
+        })
+        restoredEventId = typeof restoredEvent.id === 'string' ? restoredEvent.id : null
+      } catch { /* restore succeeds even if audit storage fails */ }
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const history = await readRetentionScheduleHistory()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        restored: true,
+        restoredChanged: changed.length > 0,
+        changed,
+        at,
+        actor,
+        eventId: restoredEventId ?? updateEventId,
+        restoredEventId,
+        updateEventId,
+        sourceEventId: rawEventId,
+        event: 'observability.retention.schedule.restored',
+        config: retentionScheduleConfigView(getRetentionScheduleConfig()),
+        schedule,
+        history,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  }
+  app.post('/api/observability/retention/schedule/restore', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleRestore)
+  app.post('/api/observability/retention/schedule/history/restore', requireScope('traces:read'), requireOperatorRole, handleRetentionScheduleRestore)
 
   // R540: manual schedule run with confirmation; uses the schedule's dry-run/orphan settings.
   app.post('/api/observability/retention/schedule/run', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
@@ -10784,6 +11138,14 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_PRUNE_DRY_RUN', error: 'INVALID_RETENTION_PRUNE_DRY_RUN' })
         return
       }
+      if ((body.simulateError !== undefined && typeof body.simulateError !== 'boolean') ||
+        (body.forceError !== undefined && typeof body.forceError !== 'boolean') ||
+        (body.simulateFailure !== undefined && typeof body.simulateFailure !== 'boolean') ||
+        (body.fail !== undefined && typeof body.fail !== 'boolean')) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_SIMULATE_ERROR', error: 'INVALID_RETENTION_SCHEDULE_SIMULATE_ERROR' })
+        return
+      }
+      const simulateError = body.simulateError === true || body.forceError === true || body.simulateFailure === true || body.fail === true
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
@@ -10792,6 +11154,7 @@ export async function createMcpAioApp(
         actorTokenId,
         trigger: 'operator',
         manual: true,
+        simulateError,
         ...(body.dryRun !== undefined ? { dryRunOverride: body.dryRun as boolean } : {}),
       })
       sendRedactedJson(res, 200, {
@@ -10804,7 +11167,9 @@ export async function createMcpAioApp(
     }
   })
 
-  // R540: rotate the archive signing key; old keys stay in the key ring and anchor history.
+  // R540/R541: rotate the archive signing key; old keys stay in the key ring and
+  // anchor history. The current manifest is re-signed immediately with the new
+  // key, keeping the old manifest as archive-manifest.previous.json.
   app.post('/api/observability/retention/tasks-archive/rotate-key', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const archiveDir = join(stores.config.home, 'observability-tasks-archive')
@@ -10831,6 +11196,9 @@ export async function createMcpAioApp(
         })
         eventId = typeof event.id === 'string' ? event.id : null
       } catch { /* rotation succeeds even if audit storage fails */ }
+      const resignResult = await performTaskArchiveResign({
+        actor, actorTokenId, trigger: 'rotation', manual: true, rotationEventId: eventId,
+      })
       sendRedactedJson(res, 200, {
         ok: true,
         at,
@@ -10838,10 +11206,77 @@ export async function createMcpAioApp(
         eventId,
         event: 'observability.retention.archive.key.rotated',
         ...rotated,
+        resign: resignResult,
+        resigned: resignResult.resigned === true,
+        resignEventId: resignResult.eventId ?? null,
       })
     } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
+        return
+      }
       const code = error instanceof Error && error.message.startsWith('TASK_ARCHIVE_SIGNING_KEY_INVALID') ? error.message.split(':')[0] : null
       sendRedactedJson(res, code ? 409 : 500, { ok: false, ...(code ? { code, error: code } : { error: describeError(error) }) })
+    }
+  })
+
+  // R541: explicit re-sign task and read-only re-sign status.
+  app.get('/api/observability/retention/tasks-archive/resign', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const state = await readTaskArchiveResignState()
+      const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+      let anchorPresent = false
+      let keyCount = 0
+      let activeKeyId: string | null = null
+      try {
+        const anchorRead = await readTaskArchiveAnchorFile(join(archiveDir, 'task-archive-manifest-anchor.json'))
+        const ring = await readTaskArchiveKeyRing(archiveDir)
+        anchorPresent = Boolean(anchorRead.anchor)
+        keyCount = ring.keys.length
+        activeKeyId = ring.keys.find((key) => key.validUntil === null)?.keyId ?? null
+      } catch { /* archive not initialised */ }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        archiveDir: 'observability-tasks-archive',
+        state,
+        status: state.status,
+        resigned: state.resigned === true,
+        skipped: state.skipped ?? null,
+        backupFile: state.backupFile ?? null,
+        manifestHashBefore: state.manifestHashBefore ?? null,
+        manifestHashAfter: state.manifestHashAfter ?? null,
+        activeKeyId: activeKeyId ?? state.activeKeyId ?? null,
+        signing: { anchorPresent, keyCount, activeKeyId },
+        lastEventId: state.lastEventId ?? null,
+        auditLink: typeof state.lastEventId === 'string' ? `/api/observability/retention/audit?eventId=${encodeURIComponent(state.lastEventId)}` : null,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/retention/tasks-archive/resign', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      if (body.force !== undefined && typeof body.force !== 'boolean') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_RESIGN_FORCE', error: 'INVALID_TASK_ARCHIVE_RESIGN_FORCE' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const result = await performTaskArchiveResign({
+        actor, actorTokenId, trigger: 'operator', manual: true, force: body.force === true,
+      })
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      if (error instanceof TaskArchiveIntegrityError) {
+        sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
+        return
+      }
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
 
@@ -11017,6 +11452,34 @@ export async function createMcpAioApp(
       const rawSummaryRaw = typeof req.query.summary === 'string' ? req.query.summary.trim().toLowerCase()
         : typeof req.query.groupBy === 'string' ? req.query.groupBy.trim().toLowerCase()
           : typeof req.query.aggregate === 'string' ? req.query.aggregate.trim().toLowerCase() : ''
+      const rawActorTokenId = typeof req.query.actorTokenId === 'string' ? req.query.actorTokenId.trim()
+        : typeof req.query.actorToken === 'string' ? req.query.actorToken.trim() : ''
+      const rawCompare = typeof req.query.compare === 'string' ? req.query.compare.trim().toLowerCase() : ''
+      const firstQueryString = (...keys: string[]): string => {
+        for (const key of keys) {
+          if (typeof req.query[key] === 'string' && String(req.query[key]).trim()) return String(req.query[key]).trim()
+        }
+        return ''
+      }
+      const rawCompareFrom = firstQueryString('compareFrom', 'from2', 'period2From', 'secondFrom')
+      const rawCompareTo = firstQueryString('compareTo', 'to2', 'period2To', 'secondTo')
+      const compareFlagInvalid = rawCompare !== '' && !['1', 'true', 'yes', 'on', 'periods', 'actor', 'actor-periods', 'compare'].includes(rawCompare)
+      const compareRequested = compareFlagInvalid || rawCompare !== '' || rawCompareFrom !== '' || rawCompareTo !== ''
+      const compareFromParsed = parseRetentionTimeValue(rawCompareFrom || undefined)
+      const compareToParsed = parseRetentionTimeValue(rawCompareTo || undefined)
+      if (compareFlagInvalid) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE', error: 'INVALID_RETENTION_AUDIT_COMPARE' })
+        return
+      }
+      if (!compareFromParsed.ok || !compareToParsed.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE', error: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE' })
+        return
+      }
+      if (rawActorTokenId.length > 200 || /[\u0000-\u001f\u007f]/.test(rawActorTokenId)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ACTOR_TOKEN_ID', error: 'INVALID_RETENTION_AUDIT_ACTOR_TOKEN_ID' })
+        return
+      }
+      const actorTokenIdFilter = rawActorTokenId || null
       if (rawTrigger && rawTrigger !== 'operator' && rawTrigger !== 'schedule' && rawTrigger !== 'all') {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_TRIGGER', error: 'INVALID_RETENTION_AUDIT_TRIGGER' })
         return
@@ -11026,14 +11489,27 @@ export async function createMcpAioApp(
         return
       }
       const triggerFilter: 'operator' | 'schedule' | null = rawTrigger === 'operator' || rawTrigger === 'schedule' ? rawTrigger : null
-      const summaryByActor = rawSummaryRaw === 'actor'
-      if (summaryByActor && rawFormat && rawFormat !== 'csv') {
+      const summaryByActor = rawSummaryRaw === 'actor' || compareRequested
+      if ((summaryByActor || compareRequested) && rawFormat && rawFormat !== 'csv') {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
         return
       }
       if (rawFormat && rawFormat !== 'csv' && rawFormat !== 'json' && rawFormat !== 'ndjson') {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_FORMAT', error: 'INVALID_RETENTION_AUDIT_FORMAT' })
         return
+      }
+      if (compareRequested) {
+        const rangeInvalid = !fromParsed.ok || !toParsed.ok || fromParsed.ms === null || toParsed.ms === null ||
+          compareFromParsed.ms === null || compareToParsed.ms === null ||
+          fromParsed.ms > toParsed.ms || compareFromParsed.ms > compareToParsed.ms
+        if (rangeInvalid) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE', error: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE' })
+          return
+        }
+        if (rawBefore || rawAfter) {
+          sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE', error: 'INVALID_RETENTION_AUDIT_COMPARE_RANGE' })
+          return
+        }
       }
       if (rawEventId && !/^[A-Za-z0-9_.:-]{1,200}$/.test(rawEventId)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_EVENT_ID', error: 'INVALID_RETENTION_AUDIT_EVENT_ID' })
@@ -11111,6 +11587,7 @@ export async function createMcpAioApp(
         dryRun: dryRunFilter,
         eventId: eventIdFilter,
         trigger: triggerFilter,
+        actorTokenId: actorTokenIdFilter,
         countFilters: countRanges,
       })
       let cursorDirection: 'before' | 'after' | null = null
@@ -11133,7 +11610,12 @@ export async function createMcpAioApp(
         }
         cursorAnchor = parsedCursor.cursor.anchor
       }
-      const sinceIso = fromParsed.ms === null ? '1970-01-01T00:00:00.000Z' : new Date(fromParsed.ms).toISOString()
+      const compareFromMs = compareRequested ? Number(compareFromParsed.ms) : null
+      const compareToMs = compareRequested ? Number(compareToParsed.ms) : null
+      const sinceStartMs = compareRequested
+        ? Math.min(Number(fromParsed.ms), Number(compareFromMs))
+        : fromParsed.ms
+      const sinceIso = sinceStartMs === null || sinceStartMs === undefined ? '1970-01-01T00:00:00.000Z' : new Date(Number(sinceStartMs)).toISOString()
       const collected: Array<Record<string, unknown>> = []
       let scanCursor: string | undefined
       for (let pass = 0; pass < 20; pass += 1) {
@@ -11151,10 +11633,19 @@ export async function createMcpAioApp(
           const tsMs = Date.parse(event.ts)
           const eventTrigger = typeof data.trigger === 'string' ? data.trigger : 'operator'
           if (rawActor && actor !== rawActor) continue
+          const eventActorTokenId = typeof data.actorTokenId === 'string' && data.actorTokenId.trim() ? data.actorTokenId.trim() : null
+          if (actorTokenIdFilter && eventActorTokenId !== actorTokenIdFilter) continue
           if (dryRunFilter !== null && eventDryRun !== dryRunFilter) continue
           if (eventIdFilter && event.id !== eventIdFilter) continue
           if (triggerFilter && eventTrigger !== triggerFilter) continue
-          if (toParsed.ms !== null && (!Number.isFinite(tsMs) || tsMs > toParsed.ms)) continue
+          let inPeriodA = false
+          let inPeriodB = false
+          if (compareRequested) {
+            if (!Number.isFinite(tsMs)) continue
+            inPeriodA = tsMs >= Number(fromParsed.ms) && tsMs <= Number(toParsed.ms)
+            inPeriodB = tsMs >= Number(compareFromMs) && tsMs <= Number(compareToMs)
+            if (!inPeriodA && !inPeriodB) continue
+          } else if (toParsed.ms !== null && (!Number.isFinite(tsMs) || tsMs > toParsed.ms)) continue
           const counts: Record<string, number> = {
             droppedEntries: Number(data.droppedEntries ?? 0),
             droppedFiles: Number(data.droppedFiles ?? 0),
@@ -11193,6 +11684,7 @@ export async function createMcpAioApp(
               errorCodes: typeof data.archiveErrorCodes === 'string' && data.archiveErrorCodes !== 'none' ? data.archiveErrorCodes.split(',') : [],
             },
             description: event.description,
+            ...(compareRequested ? { inPeriodA, inPeriodB } : {}),
           })
         }
         if (!eventPage.hasMore || !eventPage.cursor || eventPage.cursor === scanCursor) break
@@ -11215,13 +11707,125 @@ export async function createMcpAioApp(
         maxCount: totalCountRange.max,
         countFilters: namedCountRanges,
         trigger: triggerFilter,
+        actorTokenId: actorTokenIdFilter,
         summary: summaryByActor ? 'actor' : null,
+        ...(compareRequested ? {
+          compare: 'actor-periods',
+          compareFrom: new Date(Number(compareFromMs)).toISOString(),
+          compareTo: new Date(Number(compareToMs)).toISOString(),
+        } : {}),
       }
       const generatedAt = new Date().toISOString()
       const stamp = generatedAt.slice(0, 10)
       const csvCell = (value: unknown): string => {
         const text = value === null || value === undefined ? '' : String(value)
         return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+      }
+      if (compareRequested) {
+        type PeriodRow = {
+          actor: string
+          actorTokenIds: Set<string>
+          runs: number
+          changed: number
+          errors: number
+          dryRuns: number
+          applyRuns: number
+          changedStates: number
+          errorStates: number
+          counts: Record<string, number>
+          lastRunAt: string
+          lastEventId: string
+        }
+        const countKeys = ['droppedEntries', 'droppedFiles', 'droppedAlerts', 'droppedDeliveries', 'droppedRuns', 'droppedTasks', 'archivedTasks', 'archiveRotations', 'archiveRotatedFiles', 'orphanFiles']
+        const emptyRow = (actor: string): PeriodRow => ({
+          actor, actorTokenIds: new Set<string>(), runs: 0, changed: 0, errors: 0, dryRuns: 0, applyRuns: 0, changedStates: 0, errorStates: 0,
+          counts: Object.fromEntries(countKeys.map((key) => [key, 0])), lastRunAt: '', lastEventId: '',
+        })
+        const addEvent = (row: PeriodRow, event: Record<string, unknown>): void => {
+          const changedStates = Array.isArray(event.changedStates) ? event.changedStates as string[] : []
+          const errorStates = Array.isArray(event.errorStates) ? event.errorStates as string[] : []
+          const counts = (event.counts ?? {}) as Record<string, number>
+          row.runs += 1
+          if (changedStates.length > 0 || countKeys.some((key) => (counts[key] ?? 0) > 0)) row.changed += 1
+          if (errorStates.length > 0) row.errors += 1
+          if (event.dryRun === true) row.dryRuns += 1
+          else row.applyRuns += 1
+          row.changedStates += changedStates.length
+          row.errorStates += errorStates.length
+          for (const key of countKeys) row.counts[key] = (row.counts[key] ?? 0) + (counts[key] ?? 0)
+          if (typeof event.actorTokenId === 'string' && event.actorTokenId) row.actorTokenIds.add(event.actorTokenId)
+          const ts = String(event.ts ?? '')
+          if (!row.lastRunAt || ts > row.lastRunAt) {
+            row.lastRunAt = ts
+            row.lastEventId = String(event.id ?? '')
+          }
+        }
+        const periodA = new Map<string, PeriodRow>()
+        const periodB = new Map<string, PeriodRow>()
+        for (const event of collected) {
+          const actorName = String(event.actor ?? 'operator')
+          if (event.inPeriodA === true) {
+            let row = periodA.get(actorName)
+            if (!row) { row = emptyRow(actorName); periodA.set(actorName, row) }
+            addEvent(row, event)
+          }
+          if (event.inPeriodB === true) {
+            let row = periodB.get(actorName)
+            if (!row) { row = emptyRow(actorName); periodB.set(actorName, row) }
+            addEvent(row, event)
+          }
+        }
+        const actorNames = [...new Set([...periodA.keys(), ...periodB.keys()])].sort((a, b) => {
+          const ra = periodA.get(a)?.runs ?? 0
+          const rb = periodA.get(b)?.runs ?? 0
+          return rb - ra || a.localeCompare(b)
+        })
+        const header = 'actor,actorTokenIds,periodA_from,periodA_to,periodB_from,periodB_to,periodA_runs,periodA_changed,periodA_errors,periodA_dryRuns,periodA_applyRuns,periodA_droppedEntries,periodB_runs,periodB_changed,periodB_errors,periodB_dryRuns,periodB_applyRuns,periodB_droppedEntries,delta_runs,delta_changed,delta_errors,delta_dryRuns,delta_applyRuns,delta_droppedEntries,periodA_lastRunAt,periodA_lastEventId,periodB_lastRunAt,periodB_lastEventId'
+        const fromIso = new Date(Number(fromParsed.ms)).toISOString()
+        const toIso = new Date(Number(toParsed.ms)).toISOString()
+        const compareFromIso = new Date(Number(compareFromMs)).toISOString()
+        const compareToIso = new Date(Number(compareToMs)).toISOString()
+        const rows = actorNames.map((actorName) => {
+          const a = periodA.get(actorName) ?? emptyRow(actorName)
+          const b = periodB.get(actorName) ?? emptyRow(actorName)
+          const tokens = [...new Set([...a.actorTokenIds, ...b.actorTokenIds])].sort().join(';')
+          return [
+            actorName,
+            tokens,
+            fromIso,
+            toIso,
+            compareFromIso,
+            compareToIso,
+            a.runs,
+            a.changed,
+            a.errors,
+            a.dryRuns,
+            a.applyRuns,
+            a.counts.droppedEntries ?? 0,
+            b.runs,
+            b.changed,
+            b.errors,
+            b.dryRuns,
+            b.applyRuns,
+            b.counts.droppedEntries ?? 0,
+            b.runs - a.runs,
+            b.changed - a.changed,
+            b.errors - a.errors,
+            b.dryRuns - a.dryRuns,
+            b.applyRuns - a.applyRuns,
+            (b.counts.droppedEntries ?? 0) - (a.counts.droppedEntries ?? 0),
+            a.lastRunAt,
+            a.lastEventId,
+            b.lastRunAt,
+            b.lastEventId,
+          ].map(csvCell).join(',')
+        })
+        res.status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', `attachment; filename="retention-audit-compare-${stamp}.csv"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(`${[header, ...rows].join('\r\n')}\r\n`)
+        return
       }
       if (summaryByActor) {
         const byActor = new Map<string, {
@@ -23999,6 +24603,7 @@ export async function createMcpAioApp(
     trigger: 'operator' | 'schedule'
     manual?: boolean
     dryRunOverride?: boolean
+    simulateError?: boolean
   }): Promise<Record<string, unknown>> => {
     const config = getRetentionScheduleConfig()
     const startedMs = Date.now()
@@ -24015,6 +24620,8 @@ export async function createMcpAioApp(
     let eventId: string | null = null
     let outcome: 'ok' | 'warning' | 'error' = 'ok'
     try {
+      const forcedError = input.simulateError === true || retentionForcedErrorEnv()
+      if (forcedError) throw new Error('RETENTION_SCHEDULE_FORCED_ERROR')
       const payload = await performRetentionPrune({
         dryRun,
         actor: input.actor,
@@ -24101,8 +24708,16 @@ export async function createMcpAioApp(
     } catch (error) {
       logSafeError('[retention-schedule] failed to persist schedule state', error)
     }
+    let alarmSync: Record<string, unknown> | null = null
+    try {
+      alarmSync = await syncRetentionScheduleAlarm(Date.now())
+    } catch (error) {
+      logSafeError('[retention-schedule] failed to notify schedule alarm', error)
+    }
     return {
       ok: outcome !== 'error',
+      forcedError: input.simulateError === true || retentionForcedErrorEnv(),
+      alarm: alarmSync,
       at: startedAt,
       actor: input.actor,
       dryRun,
@@ -24121,28 +24736,159 @@ export async function createMcpAioApp(
     await executeRetentionPruneRun({ actor: 'scheduler', actorTokenId: null, trigger: 'schedule' })
   }
 
+  function parseRetentionScheduleSnapshot(raw: unknown): Record<string, unknown> | null {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>
+    if (typeof raw !== 'string' || !raw.trim()) return null
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null
+    } catch {
+      return null
+    }
+  }
+
   async function readRetentionScheduleHistory(limit = 20): Promise<Array<Record<string, unknown>>> {
     try {
-      const page = await stores.events.list({
+      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored'] as const
+      const pages = await Promise.all(names.map((name) => stores.events.list({
         access: { operator: true },
-        name: 'observability.retention.schedule.updated',
+        name,
         since: '1970-01-01T00:00:00.000Z',
-        limit,
-      })
-      return page.events.map((event) => {
+        limit: Math.min(100, Math.max(limit, 20)),
+      }).catch(() => ({ events: [] as Array<{ id: string; seq?: number; ts: string; name: string; data: Record<string, unknown>; description?: string }> }))))
+      const merged = pages.flatMap((page) => page.events)
+        .sort((a, b) => (Date.parse(b.ts) - Date.parse(a.ts)) || ((Number(b.seq ?? 0)) - (Number(a.seq ?? 0))))
+        .slice(0, limit)
+      return merged.map((event) => {
         const data = event.data
+        const before = parseRetentionScheduleSnapshot(data.before)
+        const after = parseRetentionScheduleSnapshot(data.after)
         return {
           eventId: event.id,
+          name: event.name,
           ts: event.ts,
           actor: typeof data.actor === 'string' ? data.actor : 'operator',
           actorTokenId: typeof data.actorTokenId === 'string' ? data.actorTokenId : null,
           changed: typeof data.changed === 'string' && data.changed !== 'none' ? data.changed.split(',') : [],
           trigger: typeof data.trigger === 'string' ? data.trigger : 'operator',
+          before,
+          after,
+          beforeJson: typeof data.before === 'string' ? data.before : before ? JSON.stringify(before) : null,
+          afterJson: typeof data.after === 'string' ? data.after : after ? JSON.stringify(after) : null,
+          restorable: before !== null,
+          restoredFromEventId: typeof data.sourceEventId === 'string' ? data.sourceEventId : null,
           description: event.description,
         }
       })
     } catch {
       return []
+    }
+  }
+
+  async function readTaskArchiveResignState(): Promise<Record<string, unknown>> {
+    try {
+      const raw = await readTextFile(join(stores.config.home, TASK_ARCHIVE_RESIGN_STATE_FILE))
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const record = parsed as Record<string, unknown>
+          return {
+            ...record,
+            status: typeof record.status === 'string' ? record.status : record.resigned === true ? 'resigned' : 'idle',
+            resigned: record.resigned === true,
+            skipped: typeof record.skipped === 'string' ? record.skipped : null,
+          }
+        }
+      }
+    } catch { /* state file missing or corrupt */ }
+    return {
+      version: 1,
+      status: 'idle',
+      resigned: false,
+      skipped: null,
+      lastAttemptAt: null,
+      lastResignAt: null,
+      previousKeyId: null,
+      activeKeyId: null,
+      manifestHashBefore: null,
+      manifestHashAfter: null,
+      backupFile: null,
+      signedAt: null,
+      lastEventId: null,
+      lastError: null,
+    }
+  }
+
+  async function performTaskArchiveResign(input: {
+    actor: string
+    actorTokenId: string | null
+    trigger: 'operator' | 'schedule' | 'rotation'
+    manual?: boolean
+    force?: boolean
+    rotationEventId?: string | null
+  }): Promise<Record<string, unknown>> {
+    const archiveDir = join(stores.config.home, 'observability-tasks-archive')
+    const at = new Date().toISOString()
+    const previousState = await readTaskArchiveResignState()
+    const resign = await resignTaskArchiveManifest(archiveDir, input.force === true ? { force: true } : {})
+    let eventId: string | null = null
+    if (resign.resigned) {
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.archive.resigned',
+          ownerId: null,
+          ts: new Date().toISOString(),
+          data: {
+            actor: input.actor,
+            actorTokenId: input.actorTokenId,
+            trigger: input.trigger,
+            manual: input.manual === true ? 'true' : 'false',
+            previousKeyId: resign.previousKeyId ?? 'none',
+            activeKeyId: resign.activeKeyId,
+            manifestHashBefore: resign.manifestHashBefore ?? 'none',
+            manifestHashAfter: resign.manifestHashAfter ?? 'none',
+            backupFile: resign.backupFile ?? 'none',
+            backupPath: resign.backupFile ?? 'none',
+            keyId: resign.keyId ?? 'none',
+            signedAt: resign.signedAt ?? 'none',
+            rotationEventId: input.rotationEventId ?? 'none',
+            integrity: 'ok',
+          },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* re-sign succeeds even if audit storage fails */ }
+    }
+    const state = {
+      version: 1,
+      status: resign.resigned ? 'resigned' : resign.skipped === 'no_manifest' ? 'idle' : 'skipped',
+      resigned: resign.resigned,
+      skipped: resign.skipped,
+      lastAttemptAt: at,
+      lastResignAt: resign.resigned ? at : (typeof previousState.lastResignAt === 'string' ? previousState.lastResignAt : null),
+      previousKeyId: resign.previousKeyId,
+      activeKeyId: resign.activeKeyId,
+      manifestHashBefore: resign.manifestHashBefore,
+      manifestHashAfter: resign.manifestHashAfter,
+      backupFile: resign.backupFile,
+      signedAt: resign.signedAt,
+      keyId: resign.keyId,
+      lastEventId: eventId ?? (typeof previousState.lastEventId === 'string' ? previousState.lastEventId : null),
+      lastError: null,
+    }
+    try {
+      await writeFileAtomic(join(stores.config.home, TASK_ARCHIVE_RESIGN_STATE_FILE), `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 })
+    } catch (error) {
+      logSafeError('[task-archive] failed to persist resign state', error)
+    }
+    return {
+      ok: true,
+      at,
+      actor: input.actor,
+      eventId,
+      event: 'observability.retention.archive.resigned',
+      rotated: false,
+      ...resign,
+      state,
     }
   }
 

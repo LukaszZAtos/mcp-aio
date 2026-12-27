@@ -3399,6 +3399,168 @@ async function main(): Promise<void> {
       }
     }
 
+    // R541: schedule history restore, alarm threshold/notifications/dedupe, forced schedule error, actorTokenId filter and period comparison.
+    {
+      const r541BadAlarm = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { alarmAfterIntervals: 0 } })
+      assert.equal(r541BadAlarm.status, 400)
+      assert.equal(r541BadAlarm.json!.code, 'INVALID_RETENTION_SCHEDULE_ALARM_INTERVALS')
+      const r541Put = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { intervalMinutes: 120, orphanMaxAgeHours: 12, dryRun: true, enabled: true, alarmAfterIntervals: 3 } })
+      assert.equal(r541Put.status, 200, r541Put.text)
+      assert.ok((r541Put.json!.changed as string[]).includes('alarmAfterIntervals'))
+      assert.equal((r541Put.json!.config as AnyRecord).alarmAfterIntervals, 3)
+      assert.equal(((r541Put.json!.schedule as AnyRecord).alarm as AnyRecord).thresholdIntervals, 3)
+      const r541PutEventId = String(r541Put.json!.eventId)
+      const r541History = r541Put.json!.history as AnyRecord[]
+      const r541Entry = r541History.find((entry) => entry.eventId === r541PutEventId)!
+      assert.ok(r541Entry, 'history contains the update event')
+      assert.equal((r541Entry.before as AnyRecord).alarmAfterIntervals, 2)
+      assert.equal((r541Entry.after as AnyRecord).alarmAfterIntervals, 3)
+      assert.equal(r541Entry.restorable, true)
+      const r541RestoreNoConfirm = await apiCall('/api/observability/retention/schedule/restore', { method: 'POST', body: { eventId: r541PutEventId } })
+      assert.equal(r541RestoreNoConfirm.status, 400)
+      assert.equal(r541RestoreNoConfirm.json!.code, 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED')
+      const r541RestoreMissing = await apiCall('/api/observability/retention/schedule/restore', { method: 'POST', body: { eventId: 'evt_missing_r541', confirm: true } })
+      assert.equal(r541RestoreMissing.status, 404)
+      assert.equal(r541RestoreMissing.json!.code, 'RETENTION_SCHEDULE_EVENT_NOT_FOUND')
+      const r541Restore = await apiCall('/api/observability/retention/schedule/restore', { method: 'POST', body: { eventId: r541PutEventId, confirm: true } })
+      assert.equal(r541Restore.status, 200, r541Restore.text)
+      assert.equal(r541Restore.json!.restored, true)
+      assert.equal(r541Restore.json!.sourceEventId, r541PutEventId)
+      assert.equal((r541Restore.json!.config as AnyRecord).alarmAfterIntervals, 2)
+      assert.equal(typeof r541Restore.json!.restoredEventId, 'string')
+      const r541HistoryAfterRestore = r541Restore.json!.history as AnyRecord[]
+      assert.equal(r541HistoryAfterRestore[0]!.name, 'observability.retention.schedule.restored')
+      assert.equal(r541HistoryAfterRestore[0]!.restoredFromEventId, r541PutEventId)
+      assert.ok((r541HistoryAfterRestore[0]!.before as AnyRecord).alarmAfterIntervals === 3)
+      assert.ok((r541HistoryAfterRestore[0]!.after as AnyRecord).alarmAfterIntervals === 2)
+      const r541EventsPath = join(consoleHome, 'events', 'events.jsonl')
+      const r541ReadEvents = async (): Promise<AnyRecord[]> => (await readFile(r541EventsPath, 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line) as AnyRecord)
+      const r541RestoredEvents = (await r541ReadEvents()).filter((event) => event.name === 'observability.retention.schedule.restored')
+      assert.ok(r541RestoredEvents.some((event) => (event.data as AnyRecord).sourceEventId === r541PutEventId && (event.data as AnyRecord).actorTokenId !== undefined), 'restore is audited with source event')
+      const r541StatePath = join(consoleHome, 'retention-prune-schedule.json')
+      const r541AlarmStatePath = join(consoleHome, 'retention-prune-alarm-state.json')
+      const r541StateRaw = await readFile(r541StatePath, 'utf8').catch(() => null)
+      const r541AlarmStateRaw = await readFile(r541AlarmStatePath, 'utf8').catch(() => null)
+      try {
+        await rm(r541AlarmStatePath, { force: true })
+        const r541AlarmEventsBefore = (await r541ReadEvents()).filter((event) => event.name === 'observability.retention.schedule.alarm').length
+        await writeFile(r541StatePath, JSON.stringify({ version: 1, runs: 1, lastRunAt: new Date(Date.now() - 6 * 3_600_000).toISOString(), lastStatus: 'ok', lastTrigger: 'operator', lastEventId: r541PutEventId, lastError: null, lastSummary: null }))
+        const r541Stale1 = await apiCall('/api/observability/retention')
+        assert.equal(r541Stale1.status, 200, r541Stale1.text)
+        const r541Alarm1 = (r541Stale1.json!.schedule as AnyRecord).alarm as AnyRecord
+        assert.equal(r541Alarm1.active, true)
+        assert.ok((r541Alarm1.reasons as string[]).includes('missed_intervals'))
+        assert.equal(r541Alarm1.thresholdIntervals, 2)
+        assert.equal(r541Alarm1.notified, true)
+        assert.equal(typeof r541Alarm1.notifiedAt, 'string')
+        assert.equal(r541Alarm1.notificationCount, 1)
+        assert.equal(typeof r541Alarm1.lastNotificationEventId, 'string')
+        const r541Stale2 = await apiCall('/api/observability/retention')
+        const r541Alarm2 = (r541Stale2.json!.schedule as AnyRecord).alarm as AnyRecord
+        assert.equal(r541Alarm2.notified, true)
+        assert.equal(r541Alarm2.notificationCount, 1, 'same alarm is not notified again')
+        assert.equal(r541Alarm2.notifiedAt, r541Alarm1.notifiedAt)
+        const r541AlarmEvents1 = (await r541ReadEvents()).filter((event) => event.name === 'observability.retention.schedule.alarm')
+        assert.equal(r541AlarmEvents1.length, r541AlarmEventsBefore + 1, 'one alarm notification event per alarm fingerprint')
+        const r541Forced = await apiCall('/api/observability/retention/schedule/run', { method: 'POST', body: { confirm: true, simulateError: true } })
+        assert.equal(r541Forced.status, 200, r541Forced.text)
+        assert.equal(r541Forced.json!.ok, false)
+        assert.equal(r541Forced.json!.status, 'error')
+        assert.equal(r541Forced.json!.forcedError, true)
+        assert.equal(typeof r541Forced.json!.eventId, 'string')
+        assert.equal((r541Forced.json!.schedule as AnyRecord).lastStatus, 'error')
+        const r541ForcedAlarm = (r541Forced.json!.schedule as AnyRecord).alarm as AnyRecord
+        assert.equal(r541ForcedAlarm.active, true)
+        assert.equal(r541ForcedAlarm.severity, 'critical')
+        assert.ok((r541ForcedAlarm.reasons as string[]).includes('last_run_error'))
+        assert.equal(r541ForcedAlarm.notificationCount, 2, 'changed alarm is notified once')
+        const r541ForcedGet = await apiCall('/api/observability/retention')
+        assert.equal((((r541ForcedGet.json!.schedule as AnyRecord).alarm as AnyRecord).notificationCount), 2, 'error alarm is not repeated')
+        assert.equal((r541ForcedGet.json!.health as AnyRecord).status, 'critical')
+        const r541AuditForced = await apiCall('/api/observability/retention/audit?trigger=operator&limit=100')
+        assert.equal(r541AuditForced.status, 200)
+        const r541ForcedEvent = (r541AuditForced.json!.events as AnyRecord[]).find((event) => event.id === r541Forced.json!.eventId)
+        assert.ok(r541ForcedEvent, 'forced failure is in prune audit')
+        assert.ok((r541ForcedEvent!.errorStates as string[]).includes('schedule'))
+      } finally {
+        if (r541StateRaw !== null) await writeFile(r541StatePath, r541StateRaw)
+        else await rm(r541StatePath, { force: true })
+        if (r541AlarmStateRaw !== null) await writeFile(r541AlarmStatePath, r541AlarmStateRaw)
+        else await rm(r541AlarmStatePath, { force: true })
+      }
+      const r541BadTokenId = await apiCall(`/api/observability/retention/audit?actorTokenId=${'a'.repeat(201)}`)
+      assert.equal(r541BadTokenId.status, 400)
+      assert.equal(r541BadTokenId.json!.code, 'INVALID_RETENTION_AUDIT_ACTOR_TOKEN_ID')
+      const r541AuditAll = await apiCall('/api/observability/retention/audit?trigger=operator&limit=100')
+      assert.equal(r541AuditAll.status, 200)
+      const r541EventsAll = r541AuditAll.json!.events as AnyRecord[]
+      const r541TokenEvent = r541EventsAll.find((event) => typeof event.actorTokenId === 'string' && event.actorTokenId.length > 0)
+      if (r541TokenEvent) {
+        const r541ByToken = await apiCall(`/api/observability/retention/audit?actorTokenId=${encodeURIComponent(String(r541TokenEvent.actorTokenId))}&limit=100`)
+        assert.equal(r541ByToken.status, 200, r541ByToken.text)
+        assert.ok((r541ByToken.json!.events as AnyRecord[]).length > 0)
+        assert.ok((r541ByToken.json!.events as AnyRecord[]).every((event) => event.actorTokenId === r541TokenEvent.actorTokenId))
+        assert.equal((r541ByToken.json!.filters as AnyRecord).actorTokenId, r541TokenEvent.actorTokenId)
+      } else {
+        const r541NoToken = await apiCall('/api/observability/retention/audit?actorTokenId=no-such-token')
+        assert.equal(r541NoToken.status, 200)
+        assert.equal((r541NoToken.json!.events as AnyRecord[]).length, 0)
+      }
+      const r541BadCompare = await apiCall('/api/observability/retention/audit?compare=1')
+      assert.equal(r541BadCompare.status, 400)
+      assert.equal(r541BadCompare.json!.code, 'INVALID_RETENTION_AUDIT_COMPARE_RANGE')
+      const r541BadCompareFormat = await apiCall('/api/observability/retention/audit?compare=1&format=json&from=2020-01-01&to=2020-01-02&compareFrom=2020-01-03&compareTo=2020-01-04')
+      assert.equal(r541BadCompareFormat.status, 400)
+      assert.equal(r541BadCompareFormat.json!.code, 'INVALID_RETENTION_AUDIT_FORMAT')
+      const r541Now = Date.now()
+      const r541Iso = (offsetMs: number): string => new Date(r541Now + offsetMs).toISOString()
+      const r541CompareQuery = new URLSearchParams({
+        format: 'csv', summary: 'actor', compare: 'periods',
+        from: r541Iso(-6 * 3_600_000), to: r541Iso(3_600_000),
+        compareFrom: r541Iso(2 * 3_600_000), compareTo: r541Iso(3 * 3_600_000),
+      })
+      const r541Compare = await apiCall(`/api/observability/retention/audit?${r541CompareQuery.toString()}`)
+      assert.equal(r541Compare.status, 200, r541Compare.text)
+      assert.match(String(r541Compare.headers.get('content-disposition')), /retention-audit-compare-/)
+      const r541CompareLines = r541Compare.text.trim().split(/\r?\n/)
+      assert.ok(r541CompareLines[0]!.startsWith('actor,actorTokenIds,periodA_from,periodA_to,periodB_from,periodB_to,periodA_runs,periodA_changed,periodA_errors,'))
+      assert.ok(r541CompareLines[0]!.includes('periodB_runs,periodB_changed,periodB_errors,'))
+      assert.ok(r541CompareLines[0]!.includes('delta_runs,delta_changed,delta_errors,'))
+      const r541CompareHeader = r541CompareLines[0]!.split(',')
+      const r541CompareRow = r541CompareLines.slice(1).map((line) => line.split(',')).find((cols) => Number(cols[r541CompareHeader.indexOf('periodA_runs')]) > 0)
+      assert.ok(r541CompareRow, 'comparison CSV has a period A row')
+      const col = (name: string): number => Number(r541CompareRow![r541CompareHeader.indexOf(name)])
+      assert.equal(col('delta_runs'), col('periodB_runs') - col('periodA_runs'))
+      assert.equal(col('delta_changed'), col('periodB_changed') - col('periodA_changed'))
+      assert.equal(col('delta_errors'), col('periodB_errors') - col('periodA_errors'))
+      const r541ResignGet = await apiCall('/api/observability/retention/tasks-archive/resign')
+      assert.equal(r541ResignGet.status, 200, r541ResignGet.text)
+      assert.equal(typeof r541ResignGet.json!.state, 'object')
+      const r541RotateResign = await apiCall('/api/observability/retention/tasks-archive/rotate-key', { method: 'POST', body: {} })
+      assert.equal(r541RotateResign.status, 200, r541RotateResign.text)
+      assert.equal(typeof r541RotateResign.json!.resign, 'object')
+      assert.equal(typeof r541RotateResign.json!.resigned, 'boolean')
+      const r541StatusResign = await apiCall('/api/observability/retention')
+      assert.equal(r541StatusResign.status, 200)
+      assert.ok((((r541StatusResign.json!.tasks as AnyRecord).archive as AnyRecord).resign) as AnyRecord, 'retention status exposes archive resign state')
+      const r541UiSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+      for (const attr of [
+        'data-retention-schedule-field="alarmAfterIntervals"',
+        'data-retention-schedule-history',
+        'data-retention-schedule-history-restore',
+        'data-retention-schedule-action="restore-confirm"',
+        'data-retention-schedule-action="restore-cancel"',
+        'data-retention-archive-resign',
+        'data-retention-archive-resign-action="resign"',
+        'data-retention-audit-filter="actorTokenId"',
+        'data-retention-audit-filter="compareFrom"',
+        'data-retention-audit-filter="compareTo"',
+        'data-retention-audit-export="actor-compare"',
+      ]) {
+        assert.ok(r541UiSource.includes(attr), `R541 operator panel must render ${attr}`)
+      }
+    }
+
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {
       const badPaging = await apiCall(path)

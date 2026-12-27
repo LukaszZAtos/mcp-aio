@@ -1,0 +1,22 @@
+{
+  "retention.scheduleAlarmIntervalsLabel": "Intervalos hasta alarma",
+  "retention.scheduleAlarmNotifyStatus": "Alarma notificada: {notified} (enviados {count}, canales: {routes})",
+  "retention.scheduleHistoryTitle": "Historial de configuración del horario",
+  "retention.scheduleHistoryEmpty": "Aún no hay historial de configuración del horario.",
+  "retention.scheduleHistoryRow": "{at} · {actor} · cambiado: {changed} · antes: {before} · después: {after} · evento {eventId}",
+  "retention.scheduleRestore": "Restaurar esta configuración",
+  "retention.scheduleRestoreConfirm": "¿Restaurar la configuración de esta entrada? Se escribirá una nueva entrada de auditoría.",
+  "retention.scheduleRestoreConfirmAction": "Confirmar restauración",
+  "retention.scheduleRestoreCancel": "Cancelar",
+  "retention.scheduleRestoreDone": "Configuración del horario restaurada (auditoría {eventId}).",
+  "retention.scheduleRestoreError": "No se pudo restaurar la configuración del horario.",
+  "retention.auditFilterActorTokenId": "ID de token de actor",
+  "retention.auditFilterCompareFrom": "Comparar: desde",
+  "retention.auditFilterCompareTo": "Comparar: hasta",
+  "retention.auditExportCompare": "CSV comparación de periodos por actor",
+  "retention.archiveResignTitle": "Refirma del archivo",
+  "retention.archiveResignStatus": "Estado: {status} · clave: {key} · hash {before} → {after} · copia del manifiesto anterior: {backup}",
+  "retention.archiveResignAction": "Refirmar manifiesto",
+  "retention.archiveResignDone": "Manifiesto del archivo refirmado (auditoría {eventId}).",
+  "retention.archiveResignError": "No se pudo refirmar el manifiesto del archivo."
+}

@@ -58,7 +58,10 @@ export const EVENT_NAMES = [
   'observability.retention.archive.integrity',
   // R540: signing key rotation and schedule configuration changes.
   'observability.retention.archive.key.rotated',
+  'observability.retention.archive.resigned',
   'observability.retention.schedule.updated',
+  'observability.retention.schedule.restored',
+  'observability.retention.schedule.alarm',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -411,6 +414,12 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Task archive integrity check failed (${text('codes') || 'TASK_ARCHIVE_MANIFEST_REPLACED'}): ${text('message') || 'manifest verification failed'}${text('trigger') ? ` [${text('trigger')}]` : ''}.`
     case 'observability.retention.archive.key.rotated':
       return `Task archive signing key rotated: ${text('previousKeyId') || 'none'} -> ${text('activeKeyId') || 'unknown'} (${typeof data.keyCount === 'number' ? data.keyCount : 0} key(s) in ring) by ${text('actor') || 'operator'}.`
+    case 'observability.retention.archive.resigned':
+      return `Task archive manifest re-signed by ${text('actor') || 'system'}: ${text('previousKeyId') || 'none'} -> ${text('activeKeyId') || 'unknown'}, hash ${text('manifestHashBefore') || 'none'} -> ${text('manifestHashAfter') || 'none'}, previous manifest kept as ${text('backupFile') || 'none'}.`
+    case 'observability.retention.schedule.restored':
+      return `Retention prune schedule restored by ${text('actor') || 'operator'} from audit event ${text('sourceEventId') || 'unknown'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
+    case 'observability.retention.schedule.alarm':
+      return `Retention prune schedule alarm (${text('severity') || 'warn'}): ${text('codes') || 'RETENTION_SCHEDULE_ALARM'} (${text('reasons') || 'unknown'}), last status ${text('lastStatus') || 'never'}; delivered ${typeof data.deliveries === 'number' ? data.deliveries : 0} notification(s)${text('routes') ? ` via ${text('routes')}` : ''}.`
     case 'observability.retention.schedule.updated':
       return `Retention prune schedule updated by ${text('actor') || 'operator'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
     case 'observability.retention.archive.rotated':

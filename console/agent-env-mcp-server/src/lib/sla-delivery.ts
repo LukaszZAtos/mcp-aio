@@ -52,6 +52,7 @@ export type SlaDeliveryEvent =
   | 'osiris_stalled'
   | 'osiris_stalled_reminder'
   | 'osiris_stalled_level2'
+  | 'retention_schedule_alarm'
 
 export interface SlaTemplateData {
   event: SlaDeliveryEvent
@@ -246,6 +247,9 @@ export function defaultSlaTemplate(type: SlaChannel['type'], event: SlaDeliveryE
   }
   if (event === 'osiris_stalled_level2') {
     return `${kind} Level 2 osiris stall escalation for {{taskId}} ({{subject}}) to {{target}} after {{ageMinutes}} min; second-level target {{secondLevelTarget}}. ${'{{link}}'}`
+  }
+  if (event === 'retention_schedule_alarm') {
+    return `${kind} Retention prune schedule alarm ({{alarmCodes}}; {{alarmReasons}}): last status {{lastStatus}}, last run {{lastRunAt}}, threshold {{thresholdIntervals}} interval(s); audit {{link}}`
   }
   return `${kind} SLA breached for {{taskId}} ({{subject}}) after {{ageMinutes}} min (target {{targetMinutes}} min); on-call {{onCall}}, team {{team}}, target {{target}}. {{link}}`
 }

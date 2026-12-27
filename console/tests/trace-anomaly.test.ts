@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
+import { createHash, createPrivateKey, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -52,8 +52,8 @@ import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mc
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
 import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { parseSlaChainFile, signSlaVerificationReport, slaVerificationReportKeyIdentity, verifySignedSlaVerificationReport, verifySlaExportArtifact, verifySlaExportBatchFiles, verifySlaExportDirectory } from '../agent-env-mcp-server/src/lib/sla-export-verifier.js'
-import { appendTaskArchive, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, rotateTaskArchiveSigningKey, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE, TASK_ARCHIVE_MANIFEST_FILE, TASK_ARCHIVE_SIGNING_KEY_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
-import { buildTaskArchivePackage, importTaskArchivePackage, serializeTaskArchivePackage, verifyTaskArchivePackage } from '../agent-env-mcp-server/src/lib/task-archive-package.js'
+import { appendTaskArchive, ensureTaskArchiveSigningKey, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, resignTaskArchiveManifest, rotateAndResignTaskArchive, rotateTaskArchiveSigningKey, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE, TASK_ARCHIVE_MANIFEST_BACKUP_FILE, TASK_ARCHIVE_MANIFEST_FILE, TASK_ARCHIVE_SIGNING_KEY_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
+import { buildTaskArchivePackage, importTaskArchivePackage, serializeTaskArchivePackage, taskArchivePackageContentHash, taskArchivePackageSigningPayload, validateTaskArchiveKeyChain, verifyTaskArchivePackage } from '../agent-env-mcp-server/src/lib/task-archive-package.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -3601,6 +3601,109 @@ try {
     assert.equal(r540ImportedVerify.keyId, r540Rotated.activeKeyId)
     const r540ImportedEntries = await readTaskArchiveEntries(r540ImportDir, {}, {})
     assert.ok(r540ImportedEntries.entries.some((entry) => String(entry.task.id) === 'otk_r540_b'))
+
+    // R541: automatic re-sign after rotation, old manifest backup, package signature and offline key chain.
+    const r541KeyBefore = await ensureTaskArchiveSigningKey(join(r540Dir, TASK_ARCHIVE_SIGNING_KEY_FILE))
+    const r541OldManifestRaw = await readFile(join(r540Archive, TASK_ARCHIVE_MANIFEST_FILE), 'utf8')
+    const r541RotatedAgain = await rotateTaskArchiveSigningKey(r540Archive, { nowMs: r539Now + 2000 })
+    assert.notEqual(r541RotatedAgain.activeKeyId, r540Rotated.activeKeyId)
+    const r541RetiredManifest = await verifyTaskArchive(r540Archive)
+    assert.equal(r541RetiredManifest.ok, true)
+    assert.equal(r541RetiredManifest.keyStatus, 'retired')
+    const r541Resign = await resignTaskArchiveManifest(r540Archive, { nowMs: r539Now + 3000 })
+    assert.equal(r541Resign.resigned, true)
+    assert.equal(r541Resign.status, 'resigned')
+    assert.equal(r541Resign.previousKeyId, r541RotatedAgain.previousKeyId)
+    assert.equal(r541Resign.activeKeyId, r541RotatedAgain.activeKeyId)
+    assert.notEqual(r541Resign.manifestHashBefore, r541Resign.manifestHashAfter)
+    assert.equal(r541Resign.backupFile, TASK_ARCHIVE_MANIFEST_BACKUP_FILE)
+    assert.equal(await readFile(join(r540Archive, TASK_ARCHIVE_MANIFEST_BACKUP_FILE), 'utf8'), r541OldManifestRaw, 'old manifest kept as a copy')
+    const r541ResignedVerify = await verifyTaskArchive(r540Archive)
+    assert.equal(r541ResignedVerify.ok, true, JSON.stringify(r541ResignedVerify.issues))
+    assert.equal(r541ResignedVerify.keyStatus, 'active')
+    assert.equal(r541ResignedVerify.keyId, r541RotatedAgain.activeKeyId)
+    assert.equal(r541ResignedVerify.warnings.length, 0)
+    const r541ResignAgain = await resignTaskArchiveManifest(r540Archive)
+    assert.equal(r541ResignAgain.resigned, false)
+    assert.equal(r541ResignAgain.skipped, 'already_active')
+    const r541RotateResign = await rotateAndResignTaskArchive(r540Archive, { nowMs: r539Now + 4000 })
+    assert.equal(r541RotateResign.resign.resigned, true)
+    assert.equal(r541RotateResign.resign.activeKeyId, r541RotateResign.activeKeyId)
+    assert.equal(r541RotateResign.resign.backupFile, TASK_ARCHIVE_MANIFEST_BACKUP_FILE)
+    const r541ActiveVerify = await verifyTaskArchive(r540Archive)
+    assert.equal(r541ActiveVerify.ok, true)
+    assert.equal(r541ActiveVerify.keyId, r541RotateResign.activeKeyId)
+    const r541Package = await buildTaskArchivePackage(r540Archive)
+    assert.ok(r541Package.packageSignature && r541Package.packageSignature.algorithm === 'Ed25519')
+    const r541PkgBytes = serializeTaskArchivePackage(r541Package)
+    const r541Verify = await verifyTaskArchivePackage(r541PkgBytes)
+    assert.equal(r541Verify.ok, true, JSON.stringify(r541Verify.issues))
+    assert.equal(r541Verify.packageSigned, true)
+    assert.equal(r541Verify.packageSignatureValid, true)
+    assert.equal(r541Verify.packageSignature.keyId, r541RotateResign.activeKeyId)
+    assert.equal(r541Verify.keyChain.valid, true, JSON.stringify(r541Verify.keyChain.issues))
+    assert.equal(r541Verify.keyChain.keyCount, 4)
+    assert.equal(r541Verify.keyChain.activeKeyId, r541RotateResign.activeKeyId)
+    assert.equal(r541Verify.keyChain.keys.filter((key) => key.status === 'active').length, 1)
+    // Swapping the package content after signing must fail the second-level signature.
+    const r541Swapped = JSON.parse(r541PkgBytes.toString('utf8')) as Record<string, unknown>
+    r541Swapped.archiveName = 'other-archive'
+    const r541SwappedVerify = await verifyTaskArchivePackage(JSON.stringify(r541Swapped))
+    assert.equal(r541SwappedVerify.ok, false)
+    assert.ok(r541SwappedVerify.errorCodes.includes('TASK_ARCHIVE_PACKAGE_SIGNATURE_INVALID'))
+    // Replacing the whole package with another validly signed package is caught by expected fingerprint/hash.
+    const r541OtherDir = join(r540Dir, 'r541-other', 'observability-tasks-archive')
+    await appendTaskArchive(r541OtherDir, 'observability-tasks-archive', [task('otk_r541_other', r539Now - r539Day)], r539Now - r539Day)
+    const r541OtherPkg = serializeTaskArchivePackage(await buildTaskArchivePackage(r541OtherDir))
+    const r541Replaced = await verifyTaskArchivePackage(r541OtherPkg, {
+      expectedKeyFingerprint: String(r541Package.packageSignature?.publicKeyFingerprint ?? ''),
+      expectedManifestHash: r541Verify.manifestHash ?? undefined,
+    })
+    assert.equal(r541Replaced.ok, false)
+    assert.ok(r541Replaced.errorCodes.includes('TASK_ARCHIVE_MANIFEST_KEY_MISMATCH') || r541Replaced.errorCodes.includes('TASK_ARCHIVE_MANIFEST_HASH_MISMATCH'))
+    // Removing the package signature must be rejected.
+    const r541Unsigned = JSON.parse(r541PkgBytes.toString('utf8')) as Record<string, unknown>
+    delete r541Unsigned.packageSignature
+    const r541UnsignedVerify = await verifyTaskArchivePackage(JSON.stringify(r541Unsigned))
+    assert.equal(r541UnsignedVerify.ok, false)
+    assert.ok(r541UnsignedVerify.errorCodes.includes('TASK_ARCHIVE_PACKAGE_SIGNATURE_MISSING'))
+    // Expired key: package signed by the retired key after its validity ended.
+    const r541KeyFile = await ensureTaskArchiveSigningKey(join(r540Dir, TASK_ARCHIVE_SIGNING_KEY_FILE))
+    const r541OldRecord = (r541KeyFile.keys ?? []).find((entry) => entry.keyId === r541RotatedAgain.previousKeyId)
+    assert.ok(r541OldRecord && typeof r541OldRecord.validUntil === 'string')
+    const r541ExpiredPkg = JSON.parse(r541PkgBytes.toString('utf8')) as {
+      packageSignature: { algorithm: 'Ed25519'; keyId: string; publicKeyFingerprint: string; publicKeyPem: string; signature: string; signedAt: string }
+      keys: unknown[]
+    }
+    const r541ExpiredSignedAt = new Date(Date.parse(r541OldRecord!.validUntil!) + 60_000).toISOString()
+    const r541ExpiredSigBase = {
+      ...r541ExpiredPkg,
+      packageSignature: {
+        ...r541ExpiredPkg.packageSignature,
+        keyId: r541OldRecord!.keyId,
+        publicKeyFingerprint: r541OldRecord!.publicKeyFingerprint,
+        publicKeyPem: r541OldRecord!.publicKeyPem,
+        signedAt: r541ExpiredSignedAt,
+      },
+    }
+    const r541ContentHash = taskArchivePackageContentHash(r541ExpiredSigBase as Parameters<typeof taskArchivePackageContentHash>[0])
+    const r541ExpiredSignature = cryptoSign(
+      null,
+      Buffer.from(taskArchivePackageSigningPayload(r541ContentHash, r541OldRecord!.keyId, r541ExpiredSignedAt), 'utf8'),
+      createPrivateKey(r541OldRecord!.privateKeyPem),
+    ).toString('base64')
+    r541ExpiredSigBase.packageSignature.signature = r541ExpiredSignature
+    const r541ExpiredVerify = await verifyTaskArchivePackage(JSON.stringify(r541ExpiredSigBase))
+    assert.equal(r541ExpiredVerify.ok, false)
+    assert.ok(r541ExpiredVerify.errorCodes.includes('TASK_ARCHIVE_PACKAGE_KEY_EXPIRED'), `expected expired key code, got ${r541ExpiredVerify.errorCodes.join(',')}`)
+    const r541Chain = validateTaskArchiveKeyChain(r541Package.keys, {
+      manifestSignerKeyId: r541RotateResign.activeKeyId,
+      manifestSignedAt: r541Package.manifest.signature?.signedAt ?? null,
+      packageSignerKeyId: r541OldRecord!.keyId,
+      packageSignedAt: r541ExpiredSignedAt,
+    })
+    assert.equal(r541Chain.valid, false)
+    assert.ok(r541Chain.issues.some((issue) => issue.code === 'TASK_ARCHIVE_PACKAGE_KEY_EXPIRED'))
   } finally {
     await rm(r539Dir, { recursive: true, force: true })
   }

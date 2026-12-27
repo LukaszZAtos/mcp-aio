@@ -40,12 +40,15 @@ export function retentionAuditFilterContext(input: {
   dryRun?: boolean | null
   eventId?: string | null
   trigger?: 'operator' | 'schedule' | null
+  actorTokenId?: string | null
   countFilters?: Record<string, RetentionAuditCountRange> | null
 } = {}): RetentionAuditFilterContext {
   const fromMs = typeof input.fromMs === 'number' && Number.isFinite(input.fromMs) ? Math.trunc(input.fromMs) : null
   const toMs = typeof input.toMs === 'number' && Number.isFinite(input.toMs) ? Math.trunc(input.toMs) : null
   const actorRaw = typeof input.actor === 'string' ? input.actor.trim() : ''
   const actor = actorRaw ? actorRaw.slice(0, 120) : null
+  const actorTokenIdRaw = typeof input.actorTokenId === 'string' ? input.actorTokenId.trim() : ''
+  const actorTokenId = actorTokenIdRaw ? actorTokenIdRaw.slice(0, 200) : null
   const dryRun = input.dryRun === true ? true : input.dryRun === false ? false : null
   const eventIdRaw = typeof input.eventId === 'string' ? input.eventId.trim() : ''
   const eventId = eventIdRaw ? eventIdRaw : null
@@ -61,7 +64,7 @@ export function retentionAuditFilterContext(input: {
       countFilters[key] = { min, max }
     }
   }
-  const hash = createHash('sha256').update(JSON.stringify({
+  const hashInput: Record<string, unknown> = {
     v: RETENTION_AUDIT_CURSOR_VERSION,
     fromMs,
     toMs,
@@ -70,8 +73,10 @@ export function retentionAuditFilterContext(input: {
     eventId,
     trigger,
     countFilters,
-  }), 'utf8').digest('hex')
-  return { fromMs, toMs, actor, dryRun, hash }
+  }
+  if (actorTokenId !== null) hashInput.actorTokenId = actorTokenId
+  const hash = createHash('sha256').update(JSON.stringify(hashInput), 'utf8').digest('hex')
+  return { fromMs, toMs, actor, dryRun, hash, ...(actorTokenId !== null ? { actorTokenId } : {}) }
 }
 
 export function encodeRetentionAuditCursor(filtersHash: string, anchor: RetentionAuditCursorAnchor): string {
