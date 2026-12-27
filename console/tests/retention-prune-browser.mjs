@@ -162,21 +162,26 @@ try {
   assert.equal(await csvLink.getAttribute('href'), '/api/observability/retention/orphans?format=csv')
   assert.equal(await jsonLink.getAttribute('href'), '/api/observability/retention/orphans?format=json')
 
-  const csvReport = await page.evaluate(async () => {
-    const response = await fetch('/api/observability/retention/orphans?format=csv')
-    return { status: response.status, type: response.headers.get('content-type'), disposition: response.headers.get('content-disposition'), text: await response.text() }
-  })
-  assert.equal(csvReport.status, 200)
-  assert.match(String(csvReport.type), /text\/csv/)
-  assert.match(String(csvReport.disposition), /attachment; filename="retention-orphans-/)
-  assert.ok(csvReport.text.startsWith('file,sizeBytes,mtimeAt,ageHours,olderThanOrphanMaxAge\r\n'))
-  assert.ok(csvReport.text.includes(orphanId), 'CSV report lists the orphan file')
-  const jsonReport = await page.evaluate(async () => {
-    const response = await fetch('/api/observability/retention/orphans?format=json')
-    return { status: response.status, body: await response.json() }
-  })
-  assert.equal(jsonReport.status, 200)
-  assert.ok(jsonReport.body.orphans.some((row) => row.id === orphanId), 'JSON report lists the orphan file')
+  const csvResponse = await fetch(`${base}/api/observability/retention/orphans?format=csv`, { headers: { Authorization: `Bearer ${TOKEN}` } })
+  assert.equal(csvResponse.status, 200)
+  assert.match(String(csvResponse.headers.get('content-type')), /text\/csv/)
+  assert.match(String(csvResponse.headers.get('content-disposition')), /attachment; filename="retention-orphans-/)
+  const csvText = await csvResponse.text()
+  assert.ok(csvText.startsWith('file,sizeBytes,mtimeAt,ageHours,olderThanOrphanMaxAge\r\n'))
+  assert.ok(csvText.includes(orphanId), 'CSV report lists the orphan file')
+  const jsonResponse = await fetch(`${base}/api/observability/retention/orphans?format=json`, { headers: { Authorization: `Bearer ${TOKEN}` } })
+  assert.equal(jsonResponse.status, 200)
+  const jsonReport = await jsonResponse.json()
+  assert.ok(jsonReport.orphans.some((row) => row.id === orphanId), 'JSON report lists the orphan file')
+  // The panel links must download with the in-memory bearer token, not a bare 401 URL.
+  const [csvDownload] = await Promise.all([page.waitForEvent('download'), csvLink.click()])
+  assert.match(csvDownload.suggestedFilename(), /^retention-orphans-.*\.csv$/)
+  const csvDownloaded = await readFile(await csvDownload.path(), 'utf8')
+  assert.ok(csvDownloaded.includes(orphanId), 'downloaded CSV from the panel lists the orphan file')
+  const [jsonDownload] = await Promise.all([page.waitForEvent('download'), jsonLink.click()])
+  assert.match(jsonDownload.suggestedFilename(), /^retention-orphans-.*\.json$/)
+  const jsonDownloaded = JSON.parse(await readFile(await jsonDownload.path(), 'utf8'))
+  assert.ok(jsonDownloaded.orphans.some((row) => row.id === orphanId), 'downloaded JSON from the panel lists the orphan file')
 
   // Dry-run: preview appears, confirm button appears, but disk state is untouched.
   await dryRunButton.click()

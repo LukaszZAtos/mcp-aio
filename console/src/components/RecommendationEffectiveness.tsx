@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiRequest } from '../lib/api'
+import { apiRequest, getMemoryBearerToken } from '../lib/api'
 import { __t, formatNumber } from '../lib/i18n'
 
 interface EffectivenessBucket {
@@ -341,6 +341,29 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     setAuditTo('')
     setAuditPage(1)
     void loadRetentionAudit(1, { actor: '', dryRun: 'all', from: '', to: '' })
+  }
+
+  const downloadRetentionOrphans = async (format: 'csv' | 'json'): Promise<void> => {
+    try {
+      const token = getMemoryBearerToken()
+      const response = await fetch(`/api/observability/retention/orphans?format=${format}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `retention-orphans.${format}`
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 0)
+    } catch {
+      setRetentionPruneError(__t('retention.auditError'))
+    }
   }
 
   const runRetentionPrune = async (dryRun: boolean): Promise<void> => {
@@ -953,10 +976,22 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                       </div>
                     ))}
                     <div data-retention-orphans-downloads className="flex flex-wrap items-center gap-2 pt-1">
-                      <a data-retention-orphans-download="csv" className="text-ph underline" href="/api/observability/retention/orphans?format=csv" download>
+                      <a
+                        data-retention-orphans-download="csv"
+                        className="text-ph underline"
+                        href="/api/observability/retention/orphans?format=csv"
+                        download
+                        onClick={(event) => { event.preventDefault(); void downloadRetentionOrphans('csv') }}
+                      >
                         {__t('retention.orphansDownloadCsv')}
                       </a>
-                      <a data-retention-orphans-download="json" className="text-ph underline" href="/api/observability/retention/orphans?format=json" download>
+                      <a
+                        data-retention-orphans-download="json"
+                        className="text-ph underline"
+                        href="/api/observability/retention/orphans?format=json"
+                        download
+                        onClick={(event) => { event.preventDefault(); void downloadRetentionOrphans('json') }}
+                      >
                         {__t('retention.orphansDownloadJson')}
                       </a>
                     </div>

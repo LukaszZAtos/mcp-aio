@@ -17,7 +17,10 @@ Errors fixed while testing: the verifier stdout JSON previously added
 `reportFile` after signing, so the printed report failed its own hash check;
 `reportFile` is now signed with the report. Export validation order was
 restored so `page` + `after` reports `INVALID_RECOMMENDATION_PAGING` before
-v3 page-size context checks.
+v3 page-size context checks. The browser E2E exposed that orphan download
+anchors used a bare URL without the in-memory bearer token (401); the panel
+now downloads CSV/JSON through an authenticated fetch + blob and the E2E
+clicks both links and validates the downloaded files.
 
 ## 2. Limits
 
@@ -45,7 +48,7 @@ v3 page-size context checks.
   exemptions with 74 contracts); `mcp-surface-docs.test.ts` PASS;
   `tool-descriptions-scan.test.ts` PASS (397 tools, 0 findings).
 - Console/root `tsc --noEmit` PASS; console `npm run build` PASS and chunk
-  budget 53/53 PASS (call-health 138,056 B <= 139,799 B; default overview
+  budget 53/53 PASS (call-health 138,044 B <= 139,799 B; default overview
   130,656 B <= 333,587 B).
 - `i18n:gate` PASS; `i18n-build.mts --check` PASS (8,362 keys, 0 gaps);
   `security:scan` PASS (high=0, surface pin/manifest match); `check:facts` PASS
