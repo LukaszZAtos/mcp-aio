@@ -109,6 +109,8 @@ import {
   inspectToolOutput,
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
 import { evaluateSecurityPosture } from './agent-env-mcp-server/src/lib/security-posture.js'
+import { simulatePolicyImpact } from './agent-env-mcp-server/src/lib/policy-simulator.js'
+import { buildCostForecastReport, type CostForecastBudgetInput } from './agent-env-mcp-server/src/lib/cost-forecast.js'
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
@@ -26484,6 +26486,89 @@ export async function createMcpAioApp(
         enabled: gatewayCachePolicy.enabled,
         maxEntries: gatewayCachePolicy.maxEntries,
       },
+    })
+    sendRedactedJson(res, 200, { ok: true, report })
+  })
+
+  app.post('/api/operator/policy-simulate', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      allowedTools: z.array(z.string().min(1).max(160)).max(500).nullable().optional(),
+      deniedTools: z.array(z.string().min(1).max(160)).max(500).optional(),
+      readOnlyOnly: z.boolean().optional(),
+      maxCallsPerTokenWindow: z
+        .object({
+          maxCalls: z.number().int().min(1).max(10_000),
+          windowMs: z.number().int().min(1000).max(86_400_000),
+        })
+        .nullable()
+        .optional(),
+      loopGuard: z
+        .object({
+          windowMs: z.number().int().min(1000).max(3_600_000),
+          maxIdenticalCallsInWindow: z.number().int().min(1).max(500),
+          maxConsecutiveErrors: z.number().int().min(1).max(200),
+        })
+        .nullable()
+        .optional(),
+      maxOutputChars: z.number().int().min(100).max(2_000_000).nullable().optional(),
+      tokenId: z.string().min(1).max(160).nullable().optional(),
+      limit: z.number().int().min(50).max(5000).optional().default(2000),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-policy-simulate-request' })
+      return
+    }
+    const { limit, ...candidate } = parsed.data
+    const events = await stores.traces.read({ limit })
+    const report = simulatePolicyImpact(events, candidate)
+    sendRedactedJson(res, 200, { ok: true, report })
+  })
+
+  app.get('/api/operator/cost-forecast', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const numParam = (raw: unknown, fallback: number, min: number, max: number): number => {
+      if (typeof raw !== 'string' || !raw.trim()) return fallback
+      const n = Number(raw)
+      if (!Number.isFinite(n)) return fallback
+      return Math.max(min, Math.min(max, n))
+    }
+    const lookbackMinutes = Math.round(numParam(req.query.lookbackMinutes, 60, 5, 1440))
+    const limit = Math.round(numParam(req.query.limit, 2000, 50, 5000))
+    const defaultUsdPerMillionTokens = numParam(req.query.usdPerMillionTokens, 3.0, 0.01, 500)
+    const [events, rows] = await Promise.all([
+      stores.traces.read({ limit }),
+      stores.tokens.listWithBudgets(),
+    ])
+    const budgets: CostForecastBudgetInput[] = []
+    for (const row of rows) {
+      if (!row.budget) continue
+      try {
+        const snapshot = (await stores.tokenBudgets.inspect(row.record.id, row.budget)).snapshot
+        budgets.push({
+          tokenId: row.record.id,
+          label: row.record.label,
+          profile: row.record.mcpProfile ?? null,
+          period: snapshot.period,
+          mode: snapshot.mode,
+          limitTokens: snapshot.limitTokens,
+          limitUsd: snapshot.limitUsd,
+          usedTokens: snapshot.usedTokens,
+          usedUsd: snapshot.usedUsd,
+          warningPct: snapshot.warningPct,
+          windowStartMs: Date.parse(snapshot.windowStart),
+          windowEndMs: Date.parse(snapshot.windowEnd),
+        })
+      } catch {
+        // Skip unreadable counter records without failing the whole forecast.
+      }
+    }
+    const report = buildCostForecastReport({
+      events,
+      budgets,
+      lookbackMinutes,
+      defaultUsdPerMillionTokens,
     })
     sendRedactedJson(res, 200, { ok: true, report })
   })

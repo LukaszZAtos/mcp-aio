@@ -5,6 +5,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add predictive token and cost burn-rate forecaster (27 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/cost-forecast.ts` combining recent trace token velocity with configured period budgets to project window-end exhaustion, hours-to-limit, `exceeded`/`critical`/`warning`/`healthy` risk tiers, top cost-driver tools, and concrete rightsizing recommendations (pure ASCII English, zero external dependencies).
+- Mount `GET /api/operator/cost-forecast` (`traces:read` + admin) in `console/server.ts` and add `console/tests/cost-forecast.test.ts`.
+
+### Add policy simulation and shadow-mode impact replay engine (27 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/policy-simulator.ts` replaying historical tool-call traces against candidate allow/deny globs, read-only restrictions, sliding-window rate limits, loop-guard settings, and output-size caps without blocking live traffic or exposing raw argument secrets.
+- Mount `POST /api/operator/policy-simulate` (`traces:read` + admin) in `console/server.ts` and add `console/tests/policy-simulator.test.ts`.
+
+### Fix five gateway-cache and runtime invalidation/isolation bugs (27 December 2026)
+
+- `gateway-cache.ts`: treat `code_mode_exec` as a wildcard mutation purging all cached domains, export `resolveMutationTargetTool()` for `tool_dispatch` target extraction, and add a 2-second TTL on the in-memory `policyCache` so cross-process policy updates take effect cleanly.
+- `runtime.ts`: resolve `tool_dispatch` mutation targets (avoiding spurious invalidations on read-only dispatches), include sorted `clientRoots`, `maxInlineOutputChars`, and `largeResultsMode` in the cache isolation key, and record `tokenLoopGuard` success on cache hits so error streaks reset properly.
+- Extended regression coverage in `console/tests/gateway-cache.test.ts`.
+
 ### R544 envelope archive encryption, alarm ack/maintenance/L3 routes, dual schedule approval and audit annotations/anomalies/share links (27 December 2026)
 
 - Archive envelope encryption and rotation: trust-store recipients (`recipients`/`recipientKeys`/`envelopeRecipients`) produce an AES-256-GCM data key wrapped for each recipient (`envelope` header, AAD `mcp-aio.task-archive-stream.v1:envelope:v1`), every recipient unwraps with its own key, and unauthorized recipients fail with `TASK_ARCHIVE_ENVELOPE_RECIPIENT_UNAUTHORIZED` (`envelope_recipient_unauthorized`); missing recipients fail with `TASK_ARCHIVE_ENVELOPE_RECIPIENTS_MISSING`. `autoRotateTaskArchiveTrustStoreKey` rotates the trust-store key only when the schedule is due, keeps `rotationHistory`, emits `observability.task-archive.trust-store.auto_rotated` with trigger, and `POST /api/observability/retention/tasks-archive/trust-store/auto-rotate` persists and audits it. `TaskArchiveStreamImportResult.progress` (offset, bytesRead, streamBytes, percent, segmentsCompleted, segmentsTotal) is exposed by `GET /api/observability/retention/tasks-archive/import-progress` and the panel. CLI adds `--envelope` and `--auto-rotate-trust-store <file> --out <file>`.
