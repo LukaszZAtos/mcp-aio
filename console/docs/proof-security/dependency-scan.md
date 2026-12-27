@@ -11,7 +11,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 123 |
+| Medium findings | 124 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
@@ -19,7 +19,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | `server.registerTool(` source matches | 432 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
-| Files importing `node:child_process` | 58 |
+| Files importing `node:child_process` | 59 |
 
 ## High findings
 
@@ -86,6 +86,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | child-process-use | `scripts/real-model-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/sweep-identity-preflight.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/task-cost-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/test-plan.mjs (matches: 1, cb293e1e3981a0e5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/trace-ui-proof.mts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/ui-density.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/verify-generated.mts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
