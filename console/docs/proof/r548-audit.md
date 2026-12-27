@@ -134,8 +134,11 @@ also carries the refreshed `src/build-id.ts` (`fc5e66f69f797643`).
   other gates). `Root site` was still in progress after 12 minutes with its
   checkout step hung in "Fetching the repository" (the same GitHub checkout
   stall seen in R547); it had no timeout and the job had not run any project
-  step. The final docs commit on `main` starts a fresh CI run; its result is
-  in the R548 report.
+  step.
+- Second run on `af00faca`: 39 of 40 checks passed; `Console widths (2/4)`
+  hung in its checkout step for more than 11 minutes without running a project
+  step (the same GitHub runner stall). Another docs commit on `main` starts a
+  fresh CI run; its result is in the R548 report.
 
 ## 6. Blockers and follow-ups
 
