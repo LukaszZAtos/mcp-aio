@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api'
-import { __t } from '../lib/i18n'
+import { __t, formatNumber } from '../lib/i18n'
 
 interface EffectivenessBucket {
   date: string
@@ -61,17 +61,99 @@ interface OsirisRecommendation {
   action: string
 }
 
+interface OsirisTaskLoop {
+  format: string
+  totals: {
+    total: number
+    open: number
+    accepted: number
+    resolved: number
+    verified: number
+    dismissed: number
+    effective: number
+    regressed: number
+    evidenceBacked: number
+    effectiveRatePct: number
+    resolutionRatePct: number
+  }
+}
+
 interface OsirisTimeline {
   summary: { calls: number; errors: number; errorRate: number; tokens: number; costUsd: number; tools: number }
   tools: OsirisToolRow[]
   recommendations: OsirisRecommendation[]
+  loop?: OsirisTaskLoop
 }
 
-export default function RecommendationEffectiveness() {
+interface SlaQueueJob {
+  id: string
+  event: string
+  routeKey: string
+  type: string
+  status: string
+  attempts: number
+  maxAttempts: number
+  nextAttemptAt: string
+  lastOutcome: string | null
+  lastError: string | null
+}
+
+interface SlaQueueData {
+  counts: { queued: number; deadLetters: number; due: number }
+  limits: { maxJobs: number; maxDeadLetters: number; maxAttempts: number; batchLimit: number }
+  queued: SlaQueueJob[]
+  deadLetters: SlaQueueJob[]
+}
+
+interface RecommendationEffectivenessProps {
+  taskPaging?: {
+    offset: number
+    returned: number
+    total: number
+    hasMore: boolean
+    nextOffset: number | null
+    loading: boolean
+  } | null
+  onTasksPrev?: () => void
+  onTasksNext?: (nextOffset: number | null) => void
+}
+
+export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, onTasksNext }: RecommendationEffectivenessProps = {}) {
   const [data, setData] = useState<EffectivenessTimeline | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [osiris, setOsiris] = useState<OsirisTimeline | null>(null)
   const [osirisError, setOsirisError] = useState<string | null>(null)
+  const [slaQueue, setSlaQueue] = useState<SlaQueueData | null>(null)
+  const [slaQueueError, setSlaQueueError] = useState<string | null>(null)
+  const [retryBusy, setRetryBusy] = useState<string | null>(null)
+  const [retryMessage, setRetryMessage] = useState<string | null>(null)
+
+  const loadSlaQueue = async (): Promise<void> => {
+    try {
+      const result = await apiRequest<SlaQueueData>('/api/observability/sla/queue?limit=20')
+      setSlaQueue(result)
+      setSlaQueueError(null)
+    } catch {
+      setSlaQueueError(__t('slaQueue.loadError'))
+    }
+  }
+
+  const retryJob = async (id: string): Promise<void> => {
+    setRetryBusy(id)
+    try {
+      const result = await apiRequest<{ record: { outcome: string } }>(`/api/observability/sla/queue/${encodeURIComponent(id)}/retry`, {
+        method: 'POST',
+        body: {},
+      })
+      setRetryMessage(__t('slaQueue.retried', { outcome: result.record?.outcome ?? 'unknown' }))
+      setSlaQueueError(null)
+      await loadSlaQueue()
+    } catch {
+      setSlaQueueError(__t('slaQueue.retryError'))
+    } finally {
+      setRetryBusy(null)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -89,6 +171,7 @@ export default function RecommendationEffectiveness() {
       .catch(() => {
         if (!cancelled) setOsirisError(__t('osiris.loadError'))
       })
+    void loadSlaQueue()
     return () => {
       cancelled = true
     }
@@ -206,6 +289,19 @@ export default function RecommendationEffectiveness() {
                 tools: osiris.summary.tools,
               })}
             </p>
+            {osiris.loop && (
+              <div data-osiris-loop data-osiris-loop-rate={osiris.loop.totals.effectiveRatePct} className="mt-1 border border-line bg-raised px-2 py-1">
+                <p className="font-mono text-ink">
+                  {__t('osiris.loopSummary', {
+                    total: osiris.loop.totals.total,
+                    resolved: osiris.loop.totals.resolved,
+                    verified: osiris.loop.totals.verified,
+                    effective: osiris.loop.totals.effective,
+                    rate: osiris.loop.totals.effectiveRatePct,
+                  })}
+                </p>
+              </div>
+            )}
             {osiris.tools.length === 0 ? (
               <p className="mt-1 text-muted-ink">{__t('osiris.empty')}</p>
             ) : (
@@ -234,6 +330,100 @@ export default function RecommendationEffectiveness() {
           </>
         )}
       </div>
+
+      <div data-sla-queue className="mt-2 border-t border-line pt-2 text-micro">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="font-mono uppercase text-ph">{__t('slaQueue.title')}</span>
+        </div>
+        {slaQueueError && <p role="alert" className="mt-1 text-danger">{slaQueueError}</p>}
+        {retryMessage && <p data-sla-queue-retry-message className="mt-1 text-ok">{retryMessage}</p>}
+        {slaQueue && (
+          <>
+            <p className="mt-1 font-mono text-ink">
+              {__t('slaQueue.summary', {
+                queued: slaQueue.counts.queued,
+                due: slaQueue.counts.due,
+                dead: slaQueue.counts.deadLetters,
+              })}
+            </p>
+            {slaQueue.queued.length > 0 && (
+              <div className="mt-1 space-y-0.5 font-mono">
+                {slaQueue.queued.map((job) => (
+                  <div key={job.id} data-sla-job={job.id} className="text-ink">
+                    {__t('slaQueue.queuedRow', {
+                      id: job.id,
+                      event: job.event,
+                      route: job.routeKey,
+                      type: job.type,
+                      attempts: job.attempts,
+                      max: job.maxAttempts,
+                      next: job.nextAttemptAt,
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
+            {slaQueue.deadLetters.length > 0 && (
+              <div className="mt-1 space-y-1 font-mono">
+                {slaQueue.deadLetters.map((job) => (
+                  <div key={job.id} data-sla-dead-letter={job.id} className="flex flex-wrap items-center gap-2 text-danger">
+                    <span>
+                      {__t('slaQueue.deadRow', {
+                        id: job.id,
+                        event: job.event,
+                        route: job.routeKey,
+                        type: job.type,
+                        attempts: job.attempts,
+                        max: job.maxAttempts,
+                        error: job.lastError ?? job.lastOutcome ?? 'unknown',
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      data-sla-retry={job.id}
+                      disabled={retryBusy === job.id}
+                      onClick={() => void retryJob(job.id)}
+                      className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+                    >
+                      {__t('slaQueue.retry')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {taskPaging && (
+        <div data-tasks-paging className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-micro text-muted-ink">
+          <span>
+            {__t('toolObs.paging', {
+              from: formatNumber(taskPaging.total === 0 ? 0 : taskPaging.offset + 1),
+              to: formatNumber(taskPaging.offset + taskPaging.returned),
+              total: formatNumber(taskPaging.total),
+            })}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={taskPaging.offset <= 0 || taskPaging.loading}
+              onClick={() => onTasksPrev?.()}
+              className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+            >
+              {__t('toolObs.prev')}
+            </button>
+            <button
+              type="button"
+              disabled={!taskPaging.hasMore || taskPaging.loading}
+              onClick={() => onTasksNext?.(taskPaging.nextOffset)}
+              className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+            >
+              {__t('toolObs.next')}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

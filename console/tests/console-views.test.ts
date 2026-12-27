@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
+import { concreteAuditPath, scanMutatingRoutes } from '../agent-env-mcp-server/src/lib/route-authz-scan.js'
 
 function relativeLuminance(hex: string): number {
   const value = hex.replace('#', '')
@@ -291,6 +292,11 @@ async function main(): Promise<void> {
       label: 'obs-write-agent',
       role: 'agent',
       scopes: ['traces:read', 'traces:write'],
+    })
+    const routeAuditAgentToken = await stores.tokens.create({
+      label: 'route-audit-agent',
+      role: 'agent',
+      scopes: ['admin'],
     })
     const obsAt = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * 60_000).toISOString()
     const addObsEvent = (
@@ -954,7 +960,7 @@ async function main(): Promise<void> {
     assert.equal(tasksAdmin.status, 200)
     assert.ok((tasksAdmin.body.tasks as AnyRecord[]).some((task) => task.id === operatorTask.id))
     assert.ok((tasksAdmin.body.tasks as AnyRecord[]).some((task) => task.id === taskA.id))
-    assert.equal((tasksAdmin.body.summary as AnyRecord).accepted, 2)
+    assert.ok(Number((tasksAdmin.body.summary as AnyRecord).accepted) >= 2, 'operator sees manual and automatic osiris tasks')
     const tasksA = await taskRequest('GET', '/api/observability/tasks', undefined, obsReaderAToken.token)
     assert.deepEqual((tasksA.body.tasks as AnyRecord[]).map((task) => task.id), [taskA.id], 'token A sees only its own task')
     const tasksB = await taskRequest('GET', '/api/observability/tasks', undefined, obsReaderBToken.token)
@@ -1571,18 +1577,20 @@ async function main(): Promise<void> {
     assert.ok((r527Sources.sources as AnyRecord[]).every((source) => source.schedule === 'disabled' || source.schedule === 'registry'))
 
     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
-    assert.ok(callHealthSource.includes('learn.col.effect'))
-    assert.ok(callHealthSource.includes('learn.tasks.title'))
-    assert.ok(callHealthSource.includes('/api/observability/tasks'))
-    assert.ok(callHealthSource.includes('learn.tasks.col.trend'))
-    assert.ok(callHealthSource.includes('learn.trend.regressed'))
-    assert.ok(callHealthSource.includes('learn.regressions.title'))
-    assert.ok(callHealthSource.includes('/api/observability/tasks?status=open&regressed=1'))
-    assert.ok(callHealthSource.includes('learn.tasks.status.verified'))
-    assert.ok(callHealthSource.includes('open_regressions'))
+    const callHealthTasksSource = await readFile(join(process.cwd(), 'src', 'components', 'CallHealthTasksTable.tsx'), 'utf8')
+    const callHealthUiSource = callHealthSource + callHealthTasksSource
+    assert.ok(callHealthUiSource.includes('learn.col.effect'))
+    assert.ok(callHealthUiSource.includes('learn.tasks.title'))
+    assert.ok(callHealthUiSource.includes('/api/observability/tasks'))
+    assert.ok(callHealthUiSource.includes('learn.tasks.col.trend'))
+    assert.ok(callHealthUiSource.includes('learn.trend.regressed'))
+    assert.ok(callHealthUiSource.includes('learn.regressions.title'))
+    assert.ok(callHealthUiSource.includes('/api/observability/tasks?status=open&regressed=1'))
+    assert.ok(callHealthUiSource.includes('learn.tasks.status.verified'))
+    assert.ok(callHealthUiSource.includes('open_regressions'))
     const callHealthQueueSource = await readFile(join(process.cwd(), 'src', 'components', 'CallHealthQueueActions.tsx'), 'utf8')
-    assert.ok((callHealthSource + callHealthQueueSource).includes('/report'))
-    assert.ok((callHealthSource + callHealthQueueSource).includes('/queue'))
+    assert.ok((callHealthUiSource + callHealthQueueSource).includes('/report'))
+    assert.ok((callHealthUiSource + callHealthQueueSource).includes('/queue'))
     assert.ok(callHealthQueueSource.includes('learn.tasks.sla'))
     assert.ok(callHealthQueueSource.includes('learn.tasks.assignTeam'))
     assert.ok(callHealthQueueSource.includes('learn.tasks.assignOnCall'))
@@ -1592,6 +1600,8 @@ async function main(): Promise<void> {
     assert.ok(r527EffectivenessSource.includes('data-effectiveness-alert'))
     assert.ok(r527EffectivenessSource.includes('data-effectiveness-kind'))
     assert.ok(callHealthSource.includes("import('../components/RecommendationEffectiveness')"), 'effectiveness panel is lazy-loaded once from Call health')
+    assert.ok(callHealthSource.includes("import('../components/CallHealthTasksTable')"), 'tasks table is lazy-loaded from Call health')
+    assert.ok(callHealthTasksSource.includes('data-task-number'), 'tasks table numbers rows across pages')
     assert.ok(callHealthSource.includes('raw: item'), 'Call health parser keeps the raw task fields for owner labels')
     assert.ok(callHealthQueueSource.includes('raw.assignee'), 'queue row reads assignee from raw task')
     assert.ok(callHealthQueueSource.includes('raw.team'), 'queue row reads team from raw task')
@@ -1853,6 +1863,79 @@ async function main(): Promise<void> {
     assert.equal(osirisOwner.json!.summary.errors, 1, 'agent token does not see operator osiris errors')
     assert.equal((await apiCall('/api/observability/osiris?windowMinutes=10abc')).status, 400, 'osiris window rejects non-digits')
     assert.equal((await apiCall('/api/observability/osiris', { token: obsNoScopeToken.token })).status, 403, 'osiris endpoint requires traces:read')
+
+    // R530: automatic osiris_* task loop and its effectiveness metric.
+    assert.equal(osirisAdmin.json!.loop.format, 'mcp-aio-osiris-task-loop-v1')
+    const r530LoopInitial = osirisAdmin.json!.loop as AnyRecord
+    const r530LoopTotals = r530LoopInitial.totals as AnyRecord
+    assert.ok(Number(r530LoopTotals.total) >= 2, 'SLA watch auto-creates MCP tasks for osiris_* recommendations')
+    assert.ok(Number((r530LoopInitial.byKind as AnyRecord).osiris_error_pattern) >= 1)
+    assert.equal(osirisOwner.json!.loop.totals.total, 0, 'agent token sees only its own osiris tasks')
+    const r530LoopTask = (r530LoopInitial.tasks as AnyRecord[])[0]!
+    assert.ok(String(r530LoopTask.id).startsWith('otk_'))
+    assert.ok(String(r530LoopTask.link).includes('/report'))
+    const r530Resolved = await apiCall(`/api/observability/recommendations/${encodeURIComponent(String(r530LoopTask.recommendationId))}/resolve`, {
+      method: 'POST', token, body: { description: 'R530 auto task evidence', commit: 'abc5301' },
+    })
+    assert.equal(r530Resolved.status, 200, r530Resolved.text)
+    const osirisAfterResolve = await apiCall('/api/observability/osiris?windowMinutes=1440')
+    const r530ResolvedLoop = osirisAfterResolve.json!.loop as AnyRecord
+    assert.ok(Number((r530ResolvedLoop.totals as AnyRecord).resolved) >= 1, 'resolved evidence shows in the loop metric')
+    assert.ok(Number((r530ResolvedLoop.totals as AnyRecord).evidenceBacked) >= 1)
+    const r530ResolvedRow = (r530ResolvedLoop.tasks as AnyRecord[]).find((row) => row.id === r530LoopTask.id)!
+    assert.equal(r530ResolvedRow.status, 'resolved')
+    assert.equal((r530ResolvedRow.evidence as AnyRecord).commit, 'abc5301')
+    const r530WatchAgain = await apiCall('/api/observability/sla/evaluate', { method: 'POST', token, body: {} })
+    assert.equal(r530WatchAgain.status, 200, r530WatchAgain.text)
+    assert.equal(typeof (r530WatchAgain.json!.osirisTasks as AnyRecord).created, 'number')
+    const osirisAfterWatchAgain = await apiCall('/api/observability/osiris?windowMinutes=1440')
+    assert.equal((osirisAfterWatchAgain.json!.loop.totals as AnyRecord).total, r530LoopTotals.total, 'the watch never recreates an existing osiris task')
+
+    // R530: SLA queue preview/manual retry are operator-only and validate inputs.
+    const r530Queue = await apiCall('/api/observability/sla/queue?limit=20')
+    assert.equal(r530Queue.status, 200, r530Queue.text)
+    assert.equal(typeof (r530Queue.json!.counts as AnyRecord).queued, 'number')
+    assert.equal(typeof (r530Queue.json!.counts as AnyRecord).deadLetters, 'number')
+    assert.equal(Number((r530Queue.json!.limits as AnyRecord).maxJobs), 200)
+    assert.equal(Number((r530Queue.json!.limits as AnyRecord).maxAttempts), 5)
+    assert.equal((await apiCall('/api/observability/sla/queue', { token: obsWriteAgentToken.token })).status, 403, 'queue preview is operator-only')
+    assert.equal((await apiCall('/api/observability/sla/queue?limit=2x', { token: obsWriteAgentToken.token })).status, 403)
+    assert.equal((await apiCall('/api/observability/sla/queue?limit=2x')).json!.code, 'INVALID_QUEUE_LIMIT')
+    const r530RetryNonOp = await apiCall('/api/observability/sla/queue/sla_deadbeef0001/retry', { method: 'POST', token: obsWriteAgentToken.token, body: {} })
+    assert.equal(r530RetryNonOp.status, 403, 'manual retry is operator-only')
+    assert.equal((await apiCall('/api/observability/sla/queue/bad%20id/retry', { method: 'POST', token, body: {} })).json!.code, 'INVALID_DELIVERY_JOB_ID')
+    const r530RetryMissing = await apiCall('/api/observability/sla/queue/sla_deadbeef0001/retry', { method: 'POST', token, body: {} })
+    assert.equal(r530RetryMissing.status, 404)
+    assert.equal(r530RetryMissing.json!.code, 'DELIVERY_JOB_NOT_FOUND')
+
+    // R530: task list paging numbers are strict digits and expose paging metadata.
+    for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {
+      const badPaging = await apiCall(path)
+      assert.equal(badPaging.status, 400, `${path} must answer 400`)
+      assert.equal(badPaging.json!.code, 'TASK_PAGING_INVALID')
+    }
+    const pagedTasks = await apiCall('/api/observability/tasks?limit=1&offset=0')
+    assert.equal(pagedTasks.status, 200, pagedTasks.text)
+    assert.equal((pagedTasks.json!.paging as AnyRecord).limit, 1)
+    assert.equal((pagedTasks.json!.paging as AnyRecord).offset, 0)
+    assert.equal((pagedTasks.json!.tasks as AnyRecord[]).length, 1)
+
+    // A1 + R530: every mutating route without a policy exemption rejects an
+    // agent token that has the admin scope but not the operator role.
+    const serverSource = await readFile(new URL('../server.ts', import.meta.url), 'utf8')
+    const scannedRoutes = scanMutatingRoutes(serverSource)
+    const gatedRoutes = scannedRoutes.filter((route) => !route.exempt)
+    assert.ok(gatedRoutes.length >= 250, `expected at least 250 operator-gated mutating routes, found ${gatedRoutes.length}`)
+    const ungated: string[] = []
+    for (const route of gatedRoutes) {
+      const response = await apiCall(concreteAuditPath(route.path), {
+        method: route.method,
+        token: routeAuditAgentToken.token,
+        body: {},
+      })
+      if (response.status !== 403) ungated.push(`${route.method} ${route.path} -> ${response.status}`)
+    }
+    assert.deepEqual(ungated, [], 'every operator-gated mutating route must reject an agent token with 403')
 
     // A1: every mutating fleet route and feedback review rejects a non-operator agent token.
     for (const path of [

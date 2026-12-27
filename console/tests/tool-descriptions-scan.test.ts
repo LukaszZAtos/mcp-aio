@@ -68,6 +68,12 @@ interface ListedTool {
   name: string
   title?: string
   description?: string
+  annotations?: {
+    readOnlyHint?: boolean
+    destructiveHint?: boolean
+    idempotentHint?: boolean
+    openWorldHint?: boolean
+  }
 }
 
 function testConfig(home: string): Config {
@@ -266,6 +272,29 @@ async function main(): Promise<void> {
       if (otherCalls.length > 0) note(label, `instructs calling other tools: ${otherCalls.join(', ')}`)
       for (const { label: patternLabel, re } of SECRET_PATTERNS) {
         if (re.test(text)) note(label, `secret pattern: ${patternLabel}`)
+      }
+      // R530: description side-effect and retry-safety claims must match the
+      // runtime annotations that MCP clients use to decide whether to retry.
+      const annotations = tool.annotations ?? {}
+      const readOnly = annotations.readOnlyHint === true
+      const destructive = annotations.destructiveHint === true && !readOnly
+      const expectedSide = readOnly
+        ? 'Side effects: read-only'
+        : destructive
+          ? 'Side effects: destructive write'
+          : annotations.openWorldHint === true
+            ? 'Side effects: write or external call'
+            : 'Side effects: write; changes state'
+      if (!description.includes(expectedSide)) {
+        note(label, `description side effects do not match annotations (expected ${expectedSide})`)
+      }
+      const expectedRetry = readOnly
+        ? 'Retry safety: safe_read_only'
+        : annotations.idempotentHint === true
+          ? 'Retry safety: safe_idempotent'
+          : 'Retry safety: never_retry'
+      if (!description.includes(expectedRetry)) {
+        note(label, `description retry safety does not match annotations (expected ${expectedRetry})`)
       }
     }
 

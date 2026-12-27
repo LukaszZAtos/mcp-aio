@@ -38,7 +38,7 @@ import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { describeEvent, eventArgumentsFilter } from '../agent-env-mcp-server/src/store/events.js'
 import { parseSlaRoutes, resolveSlaRoute, isSlaQuietHour } from '../agent-env-mcp-server/src/lib/sla-routing.js'
 import { SlaDeliveryService, renderSlaTemplate, buildSlaDeliveryPayload } from '../agent-env-mcp-server/src/lib/sla-delivery.js'
-import { buildOsirisFeedbackReadModel } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
+import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
 
 const nowMs = Date.parse('2026-12-26T12:00:00.000Z')
@@ -1865,4 +1865,179 @@ try {
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event)')
+// R530: SLA delivery queue with retry/backoff/dead-letter/manual retry and
+// backpressure caps, plus the osiris_* task loop effectiveness metric.
+{
+  const r530Dir = await mkdtemp(join(tmpdir(), 'r530-queue-'))
+  try {
+    const routeOf = (urls: string[]) => ({
+      level1: 'oncall', level2: 'lead',
+      channels: urls.map((url) => ({ type: 'webhook' as const, url })),
+      quietHours: null,
+    })
+    const publicHost = async () => [{ address: '93.184.216.34', family: 4 as const }]
+    let clock = Date.UTC(2026, 2, 21, 12, 0, 0)
+
+    // Exponential backoff: 1s then 2s, then delivered; duplicate deduped.
+    let mode: 'fail' | 'ok' = 'fail'
+    const sends: string[] = []
+    const backoff = new SlaDeliveryService(join(r530Dir, 'backoff.json'), {
+      ssrf: {
+        resolveHost: publicHost,
+        transport: async (url, _pinned, init) => {
+          sends.push(String(url))
+          if (init.body) JSON.parse(String(init.body))
+          const status = mode === 'fail' ? 503 : 204
+          return { status, statusText: status === 503 ? 'Unavailable' : 'No Content', headers: {}, body: Buffer.alloc(0) }
+        },
+      },
+      retryBaseMs: 1000, retryMaxMs: 8000, maxAttempts: 3, batchLimit: 5,
+    })
+    const backoffRoute = routeOf(['https://hooks.example.test/backoff'])
+    const queued = await backoff.enqueue('platform', backoffRoute, 'sla_breached', { event: 'sla_breached', taskId: 'otk_backoff', ageMinutes: 61 }, clock)
+    assert.equal(queued.enqueued.length, 1)
+    assert.equal(queued.records.length, 0, 'queueing does not send synchronously')
+    assert.equal(sends.length, 0)
+    const firstFail = await backoff.processQueue(clock)
+    assert.equal(firstFail.length, 1)
+    assert.equal(firstFail[0]!.outcome, 'http_error')
+    let deb = await backoff.queueStatus()
+    assert.equal(deb.counts.queued, 1)
+    assert.equal(deb.queued[0]!.attempts, 1)
+    assert.equal(Date.parse(deb.queued[0]!.nextAttemptAt), clock + 1000, 'first retry waits one base interval')
+    assert.equal(deb.deadLetters.length, 0)
+    assert.deepEqual(await backoff.processQueue(clock + 999), [], 'backoff delays the next attempt')
+    const secondFail = await backoff.processQueue(clock + 1000)
+    assert.equal(secondFail[0]!.outcome, 'http_error')
+    deb = await backoff.queueStatus()
+    assert.equal(deb.queued[0]!.attempts, 2)
+    assert.equal(Date.parse(deb.queued[0]!.nextAttemptAt), clock + 1000 + 2000, 'second retry doubles the delay')
+    mode = 'ok'
+    assert.deepEqual(await backoff.processQueue(clock + 2999), [])
+    const delivered = await backoff.processQueue(clock + 3000)
+    assert.equal(delivered[0]!.outcome, 'delivered')
+    deb = await backoff.queueStatus()
+    assert.equal(deb.counts.queued, 0, 'delivered job leaves the queue')
+    assert.equal(deb.deadLetters.length, 0)
+    const dupAfter = await backoff.enqueue('platform', backoffRoute, 'sla_breached', { event: 'sla_breached', taskId: 'otk_backoff', ageMinutes: 61 }, clock + 3100)
+    assert.equal(dupAfter.records[0]!.outcome, 'duplicate')
+    assert.equal(dupAfter.enqueued.length, 0)
+
+    // Exhausted attempts move to dead letters; manual retry resets and delivers.
+    mode = 'fail'
+    const dead = new SlaDeliveryService(join(r530Dir, 'dead.json'), {
+      ssrf: {
+        resolveHost: publicHost,
+        transport: async () => {
+          const status = mode === 'fail' ? 500 : 204
+          return { status, statusText: 'x', headers: {}, body: Buffer.alloc(0) }
+        },
+      },
+      retryBaseMs: 1000, maxAttempts: 2, batchLimit: 5,
+    })
+    const deadRoute = routeOf(['https://hooks.example.test/dead'])
+    await dead.enqueue('platform', deadRoute, 'escalated_level2', { event: 'escalated_level2', taskId: 'otk_dead', ageMinutes: 95 }, clock)
+    assert.equal((await dead.processQueue(clock))[0]!.outcome, 'http_error')
+    const exhausted = await dead.processQueue(clock + 1000)
+    assert.equal(exhausted[0]!.outcome, 'http_error')
+    let deadStatus = await dead.queueStatus()
+    assert.equal(deadStatus.counts.queued, 0)
+    assert.equal(deadStatus.counts.deadLetters, 1)
+    assert.equal(deadStatus.deadLetters[0]!.attempts, 2)
+    assert.equal(typeof deadStatus.deadLetters[0]!.lastError, 'string')
+    assert.equal('url' in deadStatus.deadLetters[0]!, false, 'public queue views never expose channel URLs')
+    assert.equal(JSON.stringify(deadStatus).includes('hooks.example.test'), false)
+    mode = 'ok'
+    const retried = await dead.retry(deadStatus.deadLetters[0]!.id, clock + 2000)
+    assert.equal(retried.ok, true)
+    if (retried.ok) {
+      assert.equal(retried.record.outcome, 'delivered')
+      assert.equal(retried.job.status, 'delivered')
+      assert.equal(retried.job.attempts, 1, 'manual retry resets attempts')
+      assert.equal(retried.queue.counts.deadLetters, 0)
+    }
+    assert.deepEqual(await dead.retry('sla_missing_0001', clock + 2001), { ok: false, code: 'DELIVERY_JOB_NOT_FOUND' })
+
+    // Permanent SSRF block is dead-lettered after one attempt (no retry loop).
+    const blocked = new SlaDeliveryService(join(r530Dir, 'blocked.json'), {
+      ssrf: { resolveHost: async () => [{ address: '10.0.0.8', family: 4 }] },
+      retryBaseMs: 1000, maxAttempts: 5, batchLimit: 5,
+    })
+    await blocked.enqueue('platform', deadRoute, 'sla_digest', { event: 'sla_digest', date: '2026-03-21' }, clock)
+    const blockedRecords = await blocked.processQueue(clock)
+    assert.equal(blockedRecords[0]!.outcome, 'blocked')
+    const blockedStatus = await blocked.queueStatus()
+    assert.equal(blockedStatus.counts.deadLetters, 1)
+    assert.equal(blockedStatus.deadLetters[0]!.attempts, 1, 'blocked delivery is permanent')
+    assert.equal(blockedStatus.deadLetters[0]!.lastOutcome, 'blocked')
+
+    // Backpressure: active queue caps at maxJobs and batch processing is bounded.
+    let batchSends = 0
+    const capped = new SlaDeliveryService(join(r530Dir, 'capped.json'), {
+      ssrf: {
+        resolveHost: publicHost,
+        transport: async () => {
+          batchSends += 1
+          return { status: 204, statusText: 'No Content', headers: {}, body: Buffer.alloc(0) }
+        },
+      },
+      maxJobs: 2, batchLimit: 1, maxAttempts: 3,
+    })
+    const cappedRoute = routeOf([
+      'https://hooks.example.test/c1',
+      'https://hooks.example.test/c2',
+      'https://hooks.example.test/c3',
+    ])
+    const cappedEnqueue = await capped.enqueue('platform', cappedRoute, 'sla_breached', { event: 'sla_breached', taskId: 'otk_cap', ageMinutes: 61 }, clock)
+    assert.equal(cappedEnqueue.enqueued.length, 2, 'queue accepts only maxJobs')
+    assert.equal(cappedEnqueue.records.filter((r) => r.outcome === 'queue_full').length, 1, 'overflow is recorded as queue_full')
+    assert.equal((await capped.queueStatus()).counts.queued, 2)
+    const batchOne = await capped.processQueue(clock)
+    assert.equal(batchOne.length, 1, 'processQueue handles at most batchLimit jobs per call')
+    assert.equal(batchSends, 1)
+    assert.equal((await capped.queueStatus()).counts.queued, 1)
+    const batchTwo = await capped.processQueue(clock)
+    assert.equal(batchTwo.length, 1)
+    assert.equal((await capped.queueStatus()).counts.queued, 0)
+
+    // osiris task loop metric covers accepted -> evidence -> verification -> regression.
+    const loopNow = Date.UTC(2026, 2, 21, 12, 0, 0)
+    const baseTask = {
+      id: 'otk_1', recommendationId: 'osiris_error_pattern:osiris_query', kind: 'osiris_error_pattern', subject: 'osiris_query',
+      severity: 'medium', status: 'accepted', createdAt: new Date(loopNow - 5000).toISOString(),
+      updatedAt: new Date(loopNow - 4000).toISOString(), resolvedAt: null, verifiedAt: null, verified: false,
+      regressed: false, regressionCount: 0, verifyMeasurementId: null, evidence: null,
+    }
+    const loopTasks = [
+      baseTask,
+      { ...baseTask, id: 'otk_2', status: 'resolved', updatedAt: new Date(loopNow - 3000).toISOString(), resolvedAt: new Date(loopNow - 3000).toISOString(), evidence: { description: 'Fixed mapping', commit: 'abc5301', recordedAt: new Date(loopNow - 3000).toISOString() } },
+      { ...baseTask, id: 'otk_3', recommendationId: 'osiris_cost_hotspot:osiris_query', kind: 'osiris_cost_hotspot', status: 'verified', updatedAt: new Date(loopNow - 2000).toISOString(), verified: true, verifiedAt: new Date(loopNow - 2000).toISOString(), verifyMeasurementId: 'm1' },
+      { ...baseTask, id: 'otk_4', status: 'dismissed', updatedAt: new Date(loopNow - 1000).toISOString() },
+      { ...baseTask, id: 'otk_5', recommendationId: 'tool_error_rate:fs_read', kind: 'tool_error_rate', status: 'verified', updatedAt: new Date(loopNow - 500).toISOString(), verified: true },
+    ]
+    const loop = buildOsirisTaskLoop(loopTasks as never, { nowMs: loopNow })
+    assert.equal(loop.format, 'mcp-aio-osiris-task-loop-v1')
+    assert.equal(loop.totals.total, 4, 'non-osiris tasks are excluded')
+    assert.equal(loop.totals.accepted, 1)
+    assert.equal(loop.totals.resolved, 1)
+    assert.equal(loop.totals.verified, 1)
+    assert.equal(loop.totals.dismissed, 1)
+    assert.equal(loop.totals.effective, 1)
+    assert.equal(loop.totals.evidenceBacked, 1)
+    assert.equal(loop.totals.effectiveRatePct, 25)
+    assert.equal(loop.totals.resolutionRatePct, 50)
+    assert.equal(loop.byKind.osiris_error_pattern, 3)
+    assert.equal(loop.byKind.osiris_cost_hotspot, 1)
+    const resolvedRow = loop.tasks.find((row) => row.id === 'otk_2')!
+    assert.equal(resolvedRow.evidence!.commit, 'abc5301')
+    assert.ok(resolvedRow.link.includes('/api/observability/tasks/otk_2/report'))
+    const regressedLoop = buildOsirisTaskLoop([...loopTasks, { ...baseTask, id: 'otk_6', status: 'verified', verified: true, regressed: true }] as never, { nowMs: loopNow })
+    assert.equal(regressedLoop.totals.regressed, 1)
+    assert.equal(regressedLoop.totals.effective, 1, 'a regressed verification is not effective')
+    assert.equal(regressedLoop.totals.effectiveRatePct, 20)
+  } finally {
+    await rm(r530Dir, { recursive: true, force: true })
+  }
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric)')

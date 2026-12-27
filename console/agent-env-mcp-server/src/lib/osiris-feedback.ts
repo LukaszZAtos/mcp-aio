@@ -10,6 +10,7 @@
  */
 import type { TraceEvent } from '../store/traces.js'
 import type { ObservabilityFeedbackCall, ObservabilityFeedbackReport } from '../store/observability-feedback.js'
+import type { ObservabilityTask } from '../store/observability-tasks.js'
 import { redactText } from './redact.js'
 
 export const OSIRIS_FEEDBACK_FORMAT = 'mcp-aio-osiris-feedback-v1' as const
@@ -279,5 +280,109 @@ export function buildOsirisFeedbackReadModel(
     },
     tools: tools.slice(0, 100),
     recommendations: recommendations.slice(0, 50),
+  }
+}
+
+// R530: effectiveness metric for the automatic osiris_* task loop:
+// recommendation accepted -> task created -> evidence recorded -> verified
+// (or regressed). The read model is derived only from stored tasks.
+export const OSIRIS_TASK_LOOP_FORMAT = 'mcp-aio-osiris-task-loop-v1' as const
+
+export interface OsirisTaskLoopRow {
+  id: string
+  recommendationId: string
+  kind: string
+  subject: string
+  severity: string
+  status: string
+  createdAt: string
+  resolvedAt: string | null
+  verifiedAt: string | null
+  evidence: { commit: string | null; sha: string | null; description: string | null; recordedAt: string | null } | null
+  verificationMeasurementId: string | null
+  regressionCount: number
+  regressed: boolean
+  effective: boolean
+  link: string
+}
+
+export interface OsirisTaskLoop {
+  format: typeof OSIRIS_TASK_LOOP_FORMAT
+  generatedAt: string
+  totals: {
+    total: number
+    open: number
+    accepted: number
+    resolved: number
+    verified: number
+    dismissed: number
+    effective: number
+    regressed: number
+    evidenceBacked: number
+    effectiveRatePct: number
+    resolutionRatePct: number
+  }
+  byKind: Record<string, number>
+  tasks: OsirisTaskLoopRow[]
+}
+
+export function buildOsirisTaskLoop(
+  tasks: readonly ObservabilityTask[],
+  options: { nowMs?: number } = {},
+): OsirisTaskLoop {
+  const nowMs = options.nowMs ?? Date.now()
+  const relevant = tasks.filter((task) => isOsirisToolName(task.kind) || isOsirisToolName(task.recommendationId.split(':')[0]))
+  const totals = { total: relevant.length, open: 0, accepted: 0, resolved: 0, verified: 0, dismissed: 0, effective: 0, regressed: 0, evidenceBacked: 0 }
+  const byKind: Record<string, number> = {}
+  for (const task of relevant) {
+    byKind[task.kind] = (byKind[task.kind] ?? 0) + 1
+    if (task.status === 'open') totals.open += 1
+    else if (task.status === 'accepted') totals.accepted += 1
+    else if (task.status === 'resolved') totals.resolved += 1
+    else if (task.status === 'verified') totals.verified += 1
+    else if (task.status === 'dismissed') totals.dismissed += 1
+    if (task.evidence) totals.evidenceBacked += 1
+    if (task.regressed) totals.regressed += 1
+    if (task.verified && !task.regressed) totals.effective += 1
+  }
+  const pct = (part: number): number => totals.total > 0 ? Math.round((part / totals.total) * 1000) / 10 : 0
+  const rows: OsirisTaskLoopRow[] = relevant
+    .slice()
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id))
+    .slice(0, 50)
+    .map((task) => ({
+      id: task.id,
+      recommendationId: task.recommendationId,
+      kind: task.kind,
+      subject: task.subject,
+      severity: task.severity,
+      status: task.status,
+      createdAt: task.createdAt,
+      resolvedAt: task.resolvedAt,
+      verifiedAt: task.verifiedAt,
+      evidence: task.evidence
+        ? {
+          commit: task.evidence.commit ? redactText(task.evidence.commit).slice(0, 120) : null,
+          sha: task.evidence.sha ? redactText(task.evidence.sha).slice(0, 120) : null,
+          description: task.evidence.description ? redactText(task.evidence.description).replace(/\s+/g, ' ').trim().slice(0, 240) : null,
+          recordedAt: task.evidence.recordedAt ?? null,
+        }
+        : null,
+      verificationMeasurementId: task.verifyMeasurementId,
+      regressionCount: task.regressionCount,
+      regressed: task.regressed,
+      effective: task.verified && !task.regressed,
+      link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+    }))
+  return {
+    format: OSIRIS_TASK_LOOP_FORMAT,
+    generatedAt: new Date(nowMs).toISOString(),
+    totals: {
+      ...totals,
+      effectiveRatePct: pct(totals.effective),
+      resolutionRatePct: pct(totals.resolved + totals.verified),
+    },
+    byKind,
+    tasks: rows,
   }
 }

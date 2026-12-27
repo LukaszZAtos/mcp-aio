@@ -1,0 +1,11 @@
+{
+  "slaQueue.title": "Cola de entrega SLA",
+  "slaQueue.summary": "{queued} en cola, {due} vencidos, {dead} en carta muerta",
+  "slaQueue.queuedRow": "{id}: {event} → {route} ({type}), intentos {attempts}/{max}, siguiente {next}",
+  "slaQueue.deadRow": "{id}: {event} → {route} ({type}), intentos {attempts}/{max}, error: {error}",
+  "slaQueue.retry": "Reintentar",
+  "slaQueue.retried": "Reintentado: {outcome}",
+  "slaQueue.retryError": "No se pudo reintentar la entrega.",
+  "slaQueue.loadError": "No se pudo cargar la cola de entrega SLA.",
+  "osiris.loopSummary": "{total} tareas, {resolved} resueltas, {verified} verificadas, {effective} efectivas ({rate}%)"
+}

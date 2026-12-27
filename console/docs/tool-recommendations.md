@@ -571,3 +571,23 @@ Existing suites only:
   both kinds, `costUsd` validation and MCP wording;
   `console/tests/console-views.test.ts` checks HTTP auth, owner scoping,
   validation and that real seeded `osiris_*` rows produce the recommendations.
+
+## R530 automatic osiris task loop
+
+- `POST /api/observability/sla/evaluate` and the background SLA watch call
+  `syncOsirisTasks`: current `osiris_error_pattern` and `osiris_cost_hotspot`
+  recommendations automatically call `observabilityTasks.accept` as operator
+  tasks (`ownerTokenId=null`, `group=osiris`, `subjectType=tool`). A task
+  already existing for the same `recommendationId` is never recreated, even
+  after resolve, verify or dismiss; the normal evidence resolve and verification
+  loop then applies.
+- `buildOsirisTaskLoop(tasks, {nowMs})` returns `mcp-aio-osiris-task-loop-v1`
+  with `totals` (`total`, `open`, `accepted`, `resolved`, `verified`,
+  `dismissed`, `effective`, `regressed`, `evidenceBacked`, `effectiveRatePct`,
+  `resolutionRatePct`), `byKind` and up to 50 redacted task rows with evidence,
+  verification measurement and report link. `GET /api/observability/osiris`
+  includes it as `loop` (owner-scoped); Call health shows the summary as
+  `[data-osiris-loop]`.
+- Tests: `trace-anomaly.test.ts` checks loop totals/rates/regression exclusion;
+  `console-views.test.ts` checks automatic creation, idempotence, resolve with
+  evidence and loop visibility for operator vs agent tokens.

@@ -113,7 +113,7 @@ import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from 
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
 import { SlaDeliveryService } from './agent-env-mcp-server/src/lib/sla-delivery.js'
 import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
-import { buildOsirisFeedbackReadModel } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
+import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
   REGRESSION_TRIGGERS,
   buildTaskRegression,
@@ -4429,7 +4429,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/runs', requireScope('admin'), async (req, res) => {
+  app.post('/api/runs', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       accountingAgentId: z.string().regex(AGENT_ID_PATTERNS.agent).optional(),
       idempotencyKey: z.string().max(120).optional(),
@@ -4484,7 +4484,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/runs/:id/cancel', requireScope('admin'), async (req, res) => {
+  app.post('/api/runs/:id/cancel', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const updated = await runner.requestCancel(req.params.id!)
       sendRedactedJson(res, 200, { run: updated })
@@ -4514,7 +4514,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/batches/resource-governor/config', requireScope('admin'), async (req, res) => {
+  app.patch('/api/batches/resource-governor/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoThrottleEnabled: z.boolean().optional(),
       autoScaleConcurrencyEnabled: z.boolean().optional(),
@@ -4567,7 +4567,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/dojo/auto-scale', requireScope('admin'), async (req, res) => {
+  app.patch('/api/dojo/auto-scale', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoScaleConcurrencyEnabled: z.boolean().optional(),
       autoThrottleEnabled: z.boolean().optional(),
@@ -4706,7 +4706,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, detail)
   })
 
-  app.post('/api/batches', requireScope('admin'), async (req, res) => {
+  app.post('/api/batches', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const taskSchema = z.object({
       key: z.string().min(1).max(40),
       title: z.string().min(1).max(160),
@@ -4748,7 +4748,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/batches/:id/start', requireScope('admin'), async (req, res) => {
+  app.post('/api/batches/:id/start', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const batch = await batchRunner.startBatch(req.params.id!)
       sendRedactedJson(res, 200, { batch })
@@ -4757,7 +4757,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/batches/:id/cancel', requireScope('admin'), async (req, res) => {
+  app.post('/api/batches/:id/cancel', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const batch = await batchRunner.cancelBatch(req.params.id!)
       sendRedactedJson(res, 200, { batch })
@@ -4766,7 +4766,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/batches/:id/retry', requireScope('admin'), async (req, res) => {
+  app.post('/api/batches/:id/retry', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const batch = await batchRunner.retryFailed(req.params.id!)
       sendRedactedJson(res, 200, { batch })
@@ -4775,7 +4775,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/batches/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/batches/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await batchRunner.deleteBatch(req.params.id!)
       if (!deleted) {
@@ -4788,7 +4788,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/tools/invoke', requireScope('admin'), async (req, res) => {
+  app.post('/api/tools/invoke', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       tool: z.string().min(1).max(80),
       args: z.record(z.string(), z.unknown()).default({}),
@@ -5131,7 +5131,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/mcp/guards/config', requireScope('admin'), async (req, res) => {
+  app.patch('/api/mcp/guards/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       spillEnabled: z.boolean().optional(),
@@ -5157,7 +5157,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/guards/reset', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp/guards/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sessionId: z.string().min(1).max(120).optional(),
     })
@@ -5235,7 +5235,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/artifacts/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/artifacts/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const removed = await stores.artifacts.remove(req.params.id!)
       if (removed) hub.publish('context_guard_updated', { action: 'artifact_deleted', artifactId: req.params.id })
@@ -5306,7 +5306,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/optimization-journal/analyze', requireScope('admin'), async (_req, res) => {
+  app.post('/api/optimization-journal/analyze', requireScope('admin'), requireOperatorRole, async (_req, res) => {
     try {
       const findings = await stores.optimizationJournal.analyzeTracesAndGenerateInsights(stores.traces)
       hub.publish('optimization_journal_updated', { action: 'analyzed', findingsCount: findings.length })
@@ -5367,7 +5367,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/continuous-improvement/cycle', requireScope('admin'), async (req, res) => {
+  app.post('/api/continuous-improvement/cycle', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const parsed = z.object({ limit: z.number().int().min(1).max(3).optional() }).safeParse(req.body ?? {})
       if (!parsed.success) {
@@ -5392,7 +5392,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/pattern-analyzer/macros', requireScope('admin'), async (req, res) => {
+  app.post('/api/pattern-analyzer/macros', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       patternId: z.string().max(80).nullable().optional(),
       macroName: z.string().trim().min(3).max(80).optional(),
@@ -5499,7 +5499,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/pattern-analyzer/macros/:id/execute', requireScope('admin'), async (req, res) => {
+  app.post('/api/pattern-analyzer/macros/:id/execute', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       args: z.record(z.string(), z.unknown()).optional().default({}),
       sessionId: z.string().max(120).optional(),
@@ -5554,7 +5554,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/pattern-analyzer/macros/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/pattern-analyzer/macros/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const removed = await stores.patternAnalyzer.deleteMacro(req.params.id!)
       if (removed) notifyToolsListChanged()
@@ -5581,7 +5581,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/roi/config', requireScope('admin'), async (req, res) => {
+  app.patch('/api/roi/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       teamSizeSeats: z.number().int().min(1).max(500).optional(),
       engineerHourlyRateUsd: z.number().int().min(15).max(500).optional(),
@@ -5611,7 +5611,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/roi/cache/store', requireScope('admin'), async (req, res) => {
+  app.post('/api/roi/cache/store', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolName: z.string().trim().min(1).max(80),
       args: z.record(z.string(), z.unknown()).optional().default({}),
@@ -5664,7 +5664,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/roi/cache', requireScope('admin'), async (req, res) => {
+  app.delete('/api/roi/cache', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const id = typeof req.query.id === 'string' ? req.query.id : undefined
     const toolName = typeof req.query.toolName === 'string' ? req.query.toolName : undefined
     const tag = typeof req.query.tag === 'string' ? req.query.tag : undefined
@@ -5726,7 +5726,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/consents/oob/:id/decide', requireScope('admin'), async (req, res) => {
+  app.post('/api/consents/oob/:id/decide', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       decision: z.enum(['approved', 'rejected']),
       note: z.string().max(500).optional(),
@@ -5783,7 +5783,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, localizeSeed({ rules, approvals }, lang))
   })
 
-  app.put('/api/policies/:id', requireScope('admin'), async (req, res) => {
+  app.put('/api/policies/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolPattern: z.string().min(1).max(300),
       riskLevel: z.enum(['low', 'medium', 'high']),
@@ -5855,7 +5855,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { rule: updated, stateSyncEvent: syncOutcome?.event ?? null })
   })
 
-  app.post('/api/approvals/:id/decide', requireScope('admin'), async (req, res) => {
+  app.post('/api/approvals/:id/decide', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       decision: z.enum(['approved', 'rejected']),
       note: z.string().max(500).optional(),
@@ -5962,7 +5962,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skills/reindex-vectors', requireScope('admin'), async (_req, res) => {
+  app.post('/api/skills/reindex-vectors', requireScope('admin'), requireOperatorRole, async (_req, res) => {
     try {
       const result = await reindexAllSkillVectors(stores)
       sendRedactedJson(res, 200, result)
@@ -5991,7 +5991,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skills/pruning/consolidate', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/pruning/consolidate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       clusterId: z.string().max(80).optional(),
       targetName: z.string().trim().min(2).max(120),
@@ -6039,7 +6039,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/profiler/apply', requireScope('admin'), async (req, res) => {
+  app.post('/api/profiler/apply', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       kind: z.enum(['extract_skill', 'refactor_skill', 'cache_memory_rule', 'retry_guard']),
       targetName: z.string().trim().min(1).max(160),
@@ -6180,7 +6180,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { session, approvals })
   })
 
-  app.post('/api/collaborations', requireScope('admin'), async (req, res) => {
+  app.post('/api/collaborations', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const agentSpecSchema = z.object({
       name: z.string().trim().min(2).max(60),
       role: z.string().trim().min(2).max(100),
@@ -6215,7 +6215,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/collaborations/:id/message', requireScope('admin'), async (req, res) => {
+  app.post('/api/collaborations/:id/message', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       message: z.string().trim().min(2).max(2000),
     })
@@ -6247,7 +6247,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/collaborations/:id/cancel', requireScope('admin'), async (req, res) => {
+  app.post('/api/collaborations/:id/cancel', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const session = await collabRunner.requestCancel(req.params.id!)
       sendRedactedJson(res, 200, { session })
@@ -6322,7 +6322,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo-scheduler/tasks', requireScope('admin'), async (req, res) => {
+  app.post('/api/dojo-scheduler/tasks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().trim().min(2).max(120),
       description: z.string().max(500).optional().nullable(),
@@ -6367,7 +6367,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/dojo-scheduler/tasks/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/dojo-scheduler/tasks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       cronExpr: z.string().max(60).optional().nullable(),
@@ -6391,7 +6391,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo-scheduler/tasks/:id/trigger', requireScope('admin'), async (req, res) => {
+  app.post('/api/dojo-scheduler/tasks/:id/trigger', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await dojoSchedulerService.triggerTaskNow(req.params.id!, 'manual_ui')
       sendRedactedJson(res, 200, outcome)
@@ -6400,7 +6400,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo-scheduler/tick', requireScope('admin'), async (_req, res) => {
+  app.post('/api/dojo-scheduler/tick', requireScope('admin'), requireOperatorRole, async (_req, res) => {
     try {
       const outcome = await dojoSchedulerService.tickDueTasks(Date.now(), 'cron_tick')
       sendRedactedJson(res, 200, outcome)
@@ -6409,7 +6409,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/dojo-scheduler/tasks/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/dojo-scheduler/tasks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.dojoScheduler.deleteTask(req.params.id!)
       hub.publish('dojo_schedule_updated', { action: 'task_deleted', taskId: outcome.id })
@@ -6433,7 +6433,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skills/skill-builder/validate-sandbox', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/skill-builder/validate-sandbox', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const paramSchema = z.object({
       name: z.string().min(1).max(80),
       type: z.enum(['string', 'number', 'boolean', 'path_in_sandbox', 'json_object', 'enum']),
@@ -6655,7 +6655,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...report })
   })
 
-  app.post('/api/skills/repo-apply', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/repo-apply', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       candidate: z.object({
@@ -6694,7 +6694,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, result.dryRun ? 200 : 201, result)
   })
 
-  app.post('/api/skills/repo-preview/fetch', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/repo-preview/fetch', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       repo: z.string().min(1).max(500),
@@ -6735,7 +6735,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, total: items.length, items })
   })
 
-  app.post('/api/skills/private-repo/check', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/private-repo/check', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       url: z.string().min(1).max(1000),
@@ -6805,7 +6805,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, trustedKeys, pins, drift })
   })
 
-  app.post('/api/skills/provenance/keys', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/provenance/keys', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       label: z.string().min(1).max(120),
@@ -6829,7 +6829,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/skills/provenance/keys/:keyId', requireScope('admin'), async (req, res) => {
+  app.delete('/api/skills/provenance/keys/:keyId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const revoked = await skillProvenanceStore.revokeTrustedKey(req.params.keyId!)
     if (!revoked) {
@@ -6866,7 +6866,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, verification })
   })
 
-  app.post('/api/skills/provenance/install', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/provenance/install', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       manifest: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -6926,7 +6926,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { skill, versions, suites, results })
   })
 
-  app.post('/api/skills', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(80),
       description: z.string().min(1).max(500),
@@ -6995,7 +6995,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/skills/:slug', requireScope('admin'), async (req, res) => {
+  app.delete('/api/skills/:slug', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const deleted = await stores.skills.delete(req.params.slug!)
     if (!deleted) {
       sendRedactedJson(res, 404, { error: 'Skill nie istnieje.' })
@@ -7042,7 +7042,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { diff })
   })
 
-  app.post('/api/skills/:slug/rollback', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/:slug/rollback', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ targetVersion: z.string().min(1).max(20) })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -7099,7 +7099,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/skills/offline-bundle/import', requireScope('admin'), async (req, res) => {
+  app.post('/api/skills/offline-bundle/import', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       bundle: z.unknown(),
@@ -7173,7 +7173,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, localizeSeed({ suites, results }, lang))
   })
 
-  app.post('/api/evals/suites', requireScope('admin'), async (req, res) => {
+  app.post('/api/evals/suites', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       id: z.string().max(80).optional(),
       name: z.string().min(2).max(120),
@@ -7212,12 +7212,12 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { suite })
   })
 
-  app.delete('/api/evals/suites/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/evals/suites/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const deleted = await stores.evals.deleteSuite(req.params.id!)
     sendRedactedJson(res, deleted ? 200 : 404, { deleted })
   })
 
-  app.post('/api/evals/suites/:id/run', requireScope('admin'), async (req, res) => {
+  app.post('/api/evals/suites/:id/run', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       trainingId: z.string().trim().min(1).max(100).optional(),
       skillVersion: z.string().max(20).optional(),
@@ -7518,10 +7518,10 @@ export async function createMcpAioApp(
 
   // R527/R528/R529: automatic SLA escalation, snooze reminders, second-level
   // escalation, daily digest, channel delivery and skill catalog diff events.
-  async function maybeEmitSlaDigest(nowMs: number): Promise<{ emitted: boolean; digest: ReturnType<typeof buildSlaDigest> | null; deliveries: number }> {
+  async function maybeEmitSlaDigest(nowMs: number): Promise<{ emitted: boolean; digest: ReturnType<typeof buildSlaDigest> | null; deliveries: number; queued: number }> {
     const now = new Date(nowMs)
     const hour = Math.max(0, Math.min(23, stores.config.slaDigestHourUtc))
-    if (now.getUTCHours() < hour) return { emitted: false, digest: null, deliveries: 0 }
+    if (now.getUTCHours() < hour) return { emitted: false, digest: null, deliveries: 0, queued: 0 }
     const date = now.toISOString().slice(0, 10)
     const stateFile = join(stores.config.home, 'sla-digest-state.json')
     return withLock(join(stores.config.home, '.locks'), 'sla-digest', async () => {
@@ -7535,7 +7535,7 @@ export async function createMcpAioApp(
       } catch {
         lastDate = null
       }
-      if (lastDate === date) return { emitted: false, digest: null, deliveries: 0 }
+      if (lastDate === date) return { emitted: false, digest: null, deliveries: 0, queued: 0 }
       const tasks = await stores.observabilityTasks.list()
       const digest = buildSlaDigest(tasks, {
         nowMs,
@@ -7570,13 +7570,13 @@ export async function createMcpAioApp(
           },
         }).catch(() => undefined)
       }
-      let deliveredCount = 0
+      let queuedCount = 0
       if (digest.openRegressions > 0) {
         for (const group of digest.groups.slice(0, 20)) {
           const resolution = resolveSlaRoute({ team: group.team, onCall: group.onCall }, stores.config.slaRoutes)
           const route = resolution.routeKey ? stores.config.slaRoutes[resolution.routeKey] : null
           if (!resolution.routeKey || !route || route.channels.length === 0) continue
-          const records = await slaDelivery.deliver(resolution.routeKey, route, 'sla_digest', {
+          const queued = await slaDelivery.enqueue(resolution.routeKey, route, 'sla_digest', {
             event: 'sla_digest',
             date: digest.date,
             team: group.team ?? undefined,
@@ -7588,16 +7588,68 @@ export async function createMcpAioApp(
             secondLevelTarget: group.level2Target,
             link: `/api/observability/sla/digests/${digest.date}?format=md`,
           }, nowMs)
-          deliveredCount += records.filter((record) => record.outcome === 'delivered').length
+          queuedCount += queued.enqueued.length
         }
-        await saveSlaDigestHistory(digest, nowMs, deliveredCount)
+        const processed = await slaDelivery.processQueue(nowMs, { limit: 10 })
+        const digestDelivered = processed.filter((record) => record.event === 'sla_digest' && record.outcome === 'delivered').length
+        await saveSlaDigestHistory(digest, nowMs, digestDelivered)
+        await writeFileAtomic(stateFile, `${JSON.stringify({ version: 1, lastDigestDate: date })}\n`, { mode: 0o600 })
+        return { emitted: true, digest, deliveries: processed.filter((record) => record.outcome === 'delivered').length, queued: queuedCount }
       }
       await writeFileAtomic(stateFile, `${JSON.stringify({ version: 1, lastDigestDate: date })}\n`, { mode: 0o600 })
-      return { emitted: digest.openRegressions > 0, digest, deliveries: deliveredCount }
+      return { emitted: false, digest, deliveries: 0, queued: 0 }
     })
   }
 
-  async function evaluateTaskSlaWatch(nowMs = Date.now()): Promise<Record<string, unknown>> {
+  // R530: turn current osiris_* development recommendations into real MCP
+  // tasks automatically. Existing tasks for the same recommendation (any
+  // status) are kept, so the watch never recreates a dismissed or verified
+  // task; accept -> resolve(evidence) -> verify then runs through the normal
+  // task loop.
+  async function syncOsirisTasks(nowMs: number): Promise<{ created: number; total: number; recommendations: number }> {
+    const operatorAccess = { operator: true, ownerId: null }
+    const events = await stores.traces.read({ limit: 5000, access: operatorAccess })
+    const reports = await stores.observabilityFeedback.list(operatorAccess)
+    const model = buildOsirisFeedbackReadModel(events, reports, {
+      nowMs,
+      windowMinutes: 1440,
+      costPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
+    })
+    const existing = await stores.observabilityTasks.list(operatorAccess)
+    const existingIds = new Set(existing.map((task) => task.recommendationId))
+    const surfacePin = await currentTaskSurfacePin(nowMs)
+    let created = 0
+    for (const recommendation of model.recommendations) {
+      if (existingIds.has(recommendation.id)) continue
+      const task = await stores.observabilityTasks.accept({
+        recommendationId: recommendation.id,
+        kind: recommendation.kind,
+        severity: recommendation.severity,
+        subjectType: 'tool',
+        subject: recommendation.subject,
+        group: 'osiris',
+        reason: recommendation.reason,
+        numbers: { ...recommendation.numbers },
+        action: recommendation.action,
+        windowMinutes: 1440,
+        afterMinutes: 60,
+        surfacePin,
+      }, null, nowMs)
+      created += 1
+      existingIds.add(recommendation.id)
+      emitTaskOtel({
+        name: 'mcp.observability.task',
+        action: 'accepted',
+        status: task.status,
+        effectStatus: 'osiris_auto',
+        surfaceDigest: surfacePin?.toolDescriptionsDigest,
+        atMs: nowMs,
+      }, task)
+    }
+    return { created, total: existing.length + created, recommendations: model.recommendations.length }
+  }
+
+  async function evaluateTaskSlaWatchUnlocked(nowMs = Date.now()): Promise<Record<string, unknown>> {
     const changes = await stores.observabilityTasks.evaluateSla(nowMs, 60, {
       routes: stores.config.slaRoutes,
       secondLevelMinutes: stores.config.slaSecondLevelMinutes,
@@ -7605,7 +7657,7 @@ export async function createMcpAioApp(
     let breached = 0
     let reminded = 0
     let escalatedLevel2 = 0
-    let delivered = 0
+    let queued = 0
     for (const change of changes) {
       const task = change.task
       if (change.action === 'sla_breached') {
@@ -7637,7 +7689,7 @@ export async function createMcpAioApp(
         const routeResolution = resolveSlaRoute(task, stores.config.slaRoutes)
         const route = routeResolution.routeKey ? stores.config.slaRoutes[routeResolution.routeKey] : null
         if (routeResolution.routeKey && route && route.channels.length > 0) {
-          const records = await slaDelivery.deliver(routeResolution.routeKey, route, 'sla_breached', {
+          const enqueued = await slaDelivery.enqueue(routeResolution.routeKey, route, 'sla_breached', {
             event: 'sla_breached',
             taskId: task.id,
             subject: task.subject,
@@ -7653,7 +7705,7 @@ export async function createMcpAioApp(
             dueAt: change.sla?.dueAt ?? undefined,
             link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
           }, nowMs)
-          delivered += records.filter((record) => record.outcome === 'delivered').length
+          queued += enqueued.enqueued.length
         }
         emitTaskOtel({
           name: 'mcp.observability.task',
@@ -7690,7 +7742,7 @@ export async function createMcpAioApp(
         const routeResolution = resolveSlaRoute(task, stores.config.slaRoutes)
         const route = routeResolution.routeKey ? stores.config.slaRoutes[routeResolution.routeKey] : null
         if (routeResolution.routeKey && route && route.channels.length > 0) {
-          const records = await slaDelivery.deliver(routeResolution.routeKey, route, 'escalated_level2', {
+          const enqueued = await slaDelivery.enqueue(routeResolution.routeKey, route, 'escalated_level2', {
             event: 'escalated_level2',
             taskId: task.id,
             subject: task.subject,
@@ -7706,7 +7758,7 @@ export async function createMcpAioApp(
             dueAt: change.sla?.dueAt ?? undefined,
             link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
           }, nowMs)
-          delivered += records.filter((record) => record.outcome === 'delivered').length
+          queued += enqueued.enqueued.length
         }
         emitTaskOtel({
           name: 'mcp.observability.task',
@@ -7728,13 +7780,25 @@ export async function createMcpAioApp(
     }
     const digest = await maybeEmitSlaDigest(nowMs)
     const effectiveness = await maybeEmitEffectivenessAlert(nowMs)
+    const osirisTasks = await syncOsirisTasks(nowMs)
+    const processed = await slaDelivery.processQueue(nowMs, { limit: 10 })
+    const processedDelivered = processed.filter((record) => record.outcome === 'delivered').length
+    const queue = await slaDelivery.queueStatus(20)
     return {
       ok: true,
       generatedAt: new Date(nowMs).toISOString(),
       breached,
       reminded,
       escalatedLevel2,
-      deliveries: delivered + digest.deliveries,
+      deliveries: processedDelivered + digest.deliveries,
+      queued: queued + digest.queued,
+      queue: {
+        counts: queue.counts,
+        limits: queue.limits,
+        oldestQueuedAt: queue.queued[0]?.createdAt ?? null,
+        deadLetters: queue.deadLetters.slice(0, 10),
+      },
+      osirisTasks,
       digestEmitted: digest.emitted,
       digest: digest.digest,
       effectivenessAlert: {
@@ -7759,6 +7823,23 @@ export async function createMcpAioApp(
         secondLevelTarget: change.escalation?.level2 ?? change.task.secondLevelTarget,
         routedBy: change.escalation?.routedBy ?? null,
       })),
+    }
+  }
+
+  let slaWatchRunning = false
+
+  // R530: backpressure for the long-running SLA watch. A second manual or
+  // timer call while a watch is still running gets SLA_WATCH_BUSY (HTTP 409)
+  // instead of stacking delivery, digest and task-sync work in parallel.
+  async function evaluateTaskSlaWatch(nowMs = Date.now()): Promise<Record<string, unknown>> {
+    if (slaWatchRunning) {
+      return { ok: false, busy: true, code: 'SLA_WATCH_BUSY', generatedAt: new Date(nowMs).toISOString() }
+    }
+    slaWatchRunning = true
+    try {
+      return await evaluateTaskSlaWatchUnlocked(nowMs)
+    } finally {
+      slaWatchRunning = false
     }
   }
 
@@ -8413,10 +8494,14 @@ export async function createMcpAioApp(
         if (triggerFilter && (!task.regressed || (task.lastRegression?.trigger ?? '') !== triggerFilter)) return false
         return true
       })
-      const parsedLimit = Number.parseInt(String(req.query.limit ?? '25'), 10)
-      const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
-      const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25
-      const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '25'
+      const rawOffset = typeof req.query.offset === 'string' ? req.query.offset.trim() : '0'
+      if (!/^\d+$/.test(rawLimit) || !/^\d+$/.test(rawOffset)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'TASK_PAGING_INVALID', error: 'TASK_PAGING_INVALID' })
+        return
+      }
+      const limit = Math.max(1, Math.min(100, Number.parseInt(rawLimit, 10)))
+      const offset = Math.max(0, Number.parseInt(rawOffset, 10))
       const regressionOrder = regressedFilter === true || statusFilter === 'open'
       const ordered = regressionOrder ? sortTasksByRegression(filtered) : filtered
       const paged = ordered.slice(offset, offset + limit)
@@ -8621,7 +8706,57 @@ export async function createMcpAioApp(
   // The watch mutates every owner's task and emits system events, so it is operator-only.
   app.post('/api/observability/sla/evaluate', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
-      sendRedactedJson(res, 200, await evaluateTaskSlaWatch(Date.now()))
+      const result = await evaluateTaskSlaWatch(Date.now())
+      if (result.busy === true) {
+        sendRedactedJson(res, 409, result)
+        return
+      }
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R530: SLA delivery queue preview and manual retry (operator only). The
+  // preview never exposes channel URLs or payload bodies, only hashes and
+  // redacted error text.
+  app.get('/api/observability/sla/queue', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? req.query.limit.trim() : '50'
+      if (!/^\d+$/.test(rawLimit)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_QUEUE_LIMIT', error: 'INVALID_QUEUE_LIMIT' })
+        return
+      }
+      const limit = Math.max(1, Math.min(200, Number.parseInt(rawLimit, 10)))
+      const status = await slaDelivery.queueStatus(limit)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: status.generatedAt,
+        counts: status.counts,
+        limits: status.limits,
+        paging: { limit, queued: status.queued.length, deadLetters: status.deadLetters.length },
+        queued: status.queued.slice(0, limit),
+        deadLetters: status.deadLetters.slice(0, limit),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/sla/queue/:id/retry', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = String(req.params.id ?? '').trim()
+      if (!/^[A-Za-z0-9_-]{6,120}$/.test(id)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_JOB_ID', error: 'INVALID_DELIVERY_JOB_ID' })
+        return
+      }
+      const result = await slaDelivery.retry(id)
+      if (!result.ok) {
+        const status = result.code === 'DELIVERY_JOB_NOT_FOUND' ? 404 : 409
+        sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, result)
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -8637,7 +8772,7 @@ export async function createMcpAioApp(
       }
       const limit = Math.max(1, Math.min(200, Number.parseInt(rawLimit, 10)))
       const rawOutcome = typeof req.query.outcome === 'string' ? req.query.outcome.trim().toLowerCase() : ''
-      const outcomes = ['delivered', 'http_error', 'suppressed_quiet_hours', 'duplicate', 'blocked', 'network_error', 'too_large'] as const
+      const outcomes = ['delivered', 'http_error', 'suppressed_quiet_hours', 'duplicate', 'blocked', 'network_error', 'too_large', 'queue_full'] as const
       if (rawOutcome && !(outcomes as readonly string[]).includes(rawOutcome)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DELIVERY_OUTCOME', error: 'INVALID_DELIVERY_OUTCOME' })
         return
@@ -8766,14 +8901,16 @@ export async function createMcpAioApp(
       }
       const windowMinutes = Math.max(1, Math.min(43_200, Number.parseInt(rawWindow, 10)))
       const access = ownerAccessFor(req)
+      const nowMs = Date.now()
       const events = await stores.traces.read({ limit: 5000, access })
       const reports = await stores.observabilityFeedback.list(access)
       const model = buildOsirisFeedbackReadModel(events, reports, {
-        nowMs: Date.now(),
+        nowMs,
         windowMinutes,
         costPerMillionTokensUsd: stores.config.osirisCostPerMillionTokensUsd,
       })
-      sendRedactedJson(res, 200, { ok: true, ...model })
+      const loop = buildOsirisTaskLoop(await stores.observabilityTasks.list(access), { nowMs })
+      sendRedactedJson(res, 200, { ok: true, ...model, loop })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -9355,13 +9492,13 @@ export async function createMcpAioApp(
     }
   }
 
-  app.put('/api/token-budgets/:tokenId', requireScope('admin'), async (req, res) => {
+  app.put('/api/token-budgets/:tokenId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     await applyTokenBudget(req, res, req.params.tokenId!)
   })
-  app.put('/api/tokens/:id/budget', requireScope('admin'), async (req, res) => {
+  app.put('/api/tokens/:id/budget', requireScope('admin'), requireOperatorRole, async (req, res) => {
     await applyTokenBudget(req, res, req.params.id!)
   })
-  app.delete('/api/tokens/:id/budget', requireScope('admin'), async (req, res) => {
+  app.delete('/api/tokens/:id/budget', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const updated = await stores.tokens.setBudget(req.params.id!, null)
     if (updated === null) {
       sendRedactedJson(res, 404, { ok: false, error: 'Nie znaleziono tokenu.' })
@@ -9618,7 +9755,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/events/replay', requireScope('admin'), async (req, res) => {
+  app.post('/api/events/replay', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const parsed = parseReplayBody(req.body)
       if (!parsed.ok) {
@@ -9769,7 +9906,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.put('/api/snapshots/config', requireScope('admin'), async (req, res) => {
+  app.put('/api/snapshots/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       triggers: z
@@ -9797,7 +9934,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/snapshots', requireScope('admin'), async (req, res) => {
+  app.post('/api/snapshots', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       label: z.string().trim().min(2, 'Podaj nazwę punktu kontrolnego (min. 2 znaki).').max(200),
     })
@@ -9867,7 +10004,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/snapshots/:id/restore', requireScope('admin'), async (req, res) => {
+  app.post('/api/snapshots/:id/restore', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.snapshots.restoreSnapshot(
@@ -9886,7 +10023,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/snapshots/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/snapshots/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.snapshots.delete(req.params.id!)
       sendRedactedJson(res, deleted ? 200 : 404, { deleted })
@@ -9902,7 +10039,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, localizeSeed({ reports }, lang))
   })
 
-  app.post('/api/reflections/generate', requireScope('admin'), async (req, res) => {
+  app.post('/api/reflections/generate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sessionId: z.string().min(1).max(120),
       providerId: z.string().max(80).nullable().optional(),
@@ -9928,7 +10065,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/reflections/:id/proposals/:proposalId/decide', requireScope('admin'), async (req, res) => {
+  app.post('/api/reflections/:id/proposals/:proposalId/decide', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ decision: z.enum(['apply', 'reject']) })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -10056,7 +10193,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, snapshot)
   })
 
-  app.post('/api/graph/edges', requireScope('admin'), async (req, res) => {
+  app.post('/api/graph/edges', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       fromKind: z.enum(['memory', 'skill', 'task', 'trace', 'session', 'handover', 'reflection', 'eval', 'run']),
       fromId: z.string().min(1).max(200),
@@ -10092,7 +10229,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { edge })
   })
 
-  app.delete('/api/graph/edges/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/graph/edges/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const removed = await stores.graph.removeEdge(req.params.id!)
     sendRedactedJson(res, removed ? 200 : 404, { removed })
   })
@@ -10206,7 +10343,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
-  app.post('/api/instincts/toggle', requireScope('admin'), async (req, res) => {
+  app.post('/api/instincts/toggle', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({ projectId: instinctProjectSchema, enabled: z.boolean() })
     const parsed = schema.safeParse(req.body)
@@ -10288,7 +10425,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, role: effectiveRole, ...snap })
   })
 
-  app.put('/api/memory/governance/rules', requireScope('admin'), async (req, res) => {
+  app.put('/api/memory/governance/rules', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const roleEnum = z.enum(['viewer', 'contributor', 'maintainer', 'admin'])
     const schema = z.object({
@@ -10373,7 +10510,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, result.statusCode, result)
   })
 
-  app.post('/api/memory/governance/proposals/:id/review', requireScope('admin'), async (req, res) => {
+  app.post('/api/memory/governance/proposals/:id/review', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       decision: z.enum(['approve', 'reject']),
@@ -10416,7 +10553,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, localizeSeed({ items }, lang))
   })
 
-  app.post('/api/memory', requireScope('admin'), async (req, res) => {
+  app.post('/api/memory', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       key: z.string().min(1).max(200),
       value: z.string().min(1).max(100_000),
@@ -10474,7 +10611,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { record, stateSyncEvent: syncOutcome?.event ?? null })
   })
 
-  app.delete('/api/memory', requireScope('admin'), async (req, res) => {
+  app.delete('/api/memory', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const key = typeof req.query.key === 'string' ? req.query.key : ''
     if (!key) {
       sendRedactedJson(res, 400, { error: 'Brak klucza notatki.' })
@@ -10556,7 +10693,7 @@ export async function createMcpAioApp(
     )
   })
 
-  app.post('/api/tasks', requireScope('admin'), async (req, res) => {
+  app.post('/api/tasks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().trim().min(1).max(240),
       note: z.string().max(2000).optional(),
@@ -10577,7 +10714,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { task })
   })
 
-  app.patch('/api/tasks/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/tasks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       status: z.enum(TASK_STATUSES).optional(),
       expectedUpdatedAt: z.string().datetime().optional(),
@@ -10605,7 +10742,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { task: updated.task, before: updated.before })
   })
 
-  app.delete('/api/tasks/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/tasks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const revision = z.string().datetime().optional().safeParse(req.query.expectedUpdatedAt)
     if (!revision.success) {
       sendRedactedJson(res, 400, { error: 'Nieprawidłowa aktualizacja zadania.' })
@@ -10644,7 +10781,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/goals', requireScope('admin'), async (req, res) => {
+  app.post('/api/goals', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(160),
       objective: z.string().min(4).max(4000),
@@ -10712,7 +10849,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { goal })
   })
 
-  app.patch('/api/goals/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/goals/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(160).optional(),
       objective: z.string().min(4).max(4000).optional(),
@@ -10761,7 +10898,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/goals/:id/verify', requireScope('admin'), async (req, res) => {
+  app.post('/api/goals/:id/verify', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.goals.verify(req.params.id!, goalVerifyDeps, caller.label)
@@ -10776,7 +10913,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/goals/:id/checkpoints', requireScope('admin'), async (req, res) => {
+  app.post('/api/goals/:id/checkpoints', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       kind: z.enum(['progress', 'decision', 'blocker']).default('progress'),
       summary: z.string().min(2).max(2000),
@@ -10821,7 +10958,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/goals/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/goals/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const removed = await stores.goals.remove(req.params.id!)
     if (removed) hub.publish('goals_updated', { action: 'deleted', goalId: req.params.id })
     sendRedactedJson(res, removed ? 200 : 404, { removed })
@@ -11023,7 +11160,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sources/:id/import', requireScope('admin'), async (req, res) => {
+  app.post('/api/sources/:id/import', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(120),
       path: z.string().max(512).optional(),
@@ -11082,7 +11219,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/tokens', requireScope('admin'), async (req, res) => {
+  app.post('/api/tokens', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       label: z.string().min(1).max(80),
       role: z.enum(['admin', 'agent']).default('agent'),
@@ -11114,7 +11251,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/tokens/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/tokens/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const revoked = await stores.tokens.revoke(req.params.id!)
     if (!revoked) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono tokenu.' })
@@ -11124,7 +11261,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { token: revoked })
   })
 
-  app.post('/api/secrets', requireScope('admin'), async (req, res) => {
+  app.post('/api/secrets', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(80),
       value: z.string().min(1).max(16_000),
@@ -11154,7 +11291,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/secrets/:name', requireScope('admin'), async (req, res) => {
+  app.delete('/api/secrets/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const removed = await stores.secrets.remove(req.params.name!)
     sendRedactedJson(res, removed ? 200 : 404, { removed })
   })
@@ -11408,7 +11545,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(80),
       role: z.string().min(2).max(120),
@@ -11494,7 +11631,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/agents/:id', requireScope('agents:write'), async (req, res) => {
+  app.patch('/api/agents/:id', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(80).optional(),
       role: z.string().min(2).max(120).optional(),
@@ -11521,7 +11658,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/disable', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents/:id/disable', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     const args = { agentId: req.params.id!, reason: typeof req.body?.reason === 'string' ? req.body.reason : '' }
     if (!(await requireAgentConsent(req, res, 'agent_disable', args))) return
     try {
@@ -11534,7 +11671,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/enable', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents/:id/enable', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const agent = await stores.agentControl.setEnabled(req.params.id!, true, caller.label)
@@ -11545,7 +11682,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/token/rotate', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents/:id/token/rotate', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     if (!(await requireAgentConsent(req, res, 'agent_token_rotate', { agentId: req.params.id! }))) return
     try {
       const agent = await stores.agentControl.getAgent(req.params.id!)
@@ -11572,7 +11709,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/token/revoke', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/agents/:id/token/revoke', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     if (!(await requireAgentConsent(req, res, 'agent_revoke_token', { agentId: req.params.id! }))) return
     try {
       const agent = await stores.agentControl.getAgent(req.params.id!)
@@ -11606,7 +11743,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agents/:id/commands', requireScope('agents:command'), async (req, res) => {
+  app.post('/api/agents/:id/commands', requireScope('agents:command'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       text: z.string().min(3).max(4000),
       priority: z.enum(['low', 'normal', 'high']).optional().default('normal'),
@@ -11683,7 +11820,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/swarms', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/swarms', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(80),
       task: z.string().min(3).max(4000),
@@ -11719,7 +11856,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/swarms/:id/run', requireScope('agents:write'), async (req, res) => {
+  app.post('/api/swarms/:id/run', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     try {
       const existing = await stores.agentControl.getSwarm(req.params.id!)
       if (!existing) {
@@ -11795,7 +11932,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/cloudflare/projects', requireScope('admin'), async (req, res) => {
+  app.post('/api/cloudflare/projects', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectName: z.string().min(1).max(58),
       productionBranch: z.string().min(1).max(100).default('main'),
@@ -11823,7 +11960,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/cloudflare/deploy', requireScope('admin'), async (req, res) => {
+  app.post('/api/cloudflare/deploy', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectName: z.string().min(1).max(58),
       sourcePath: z.string().max(400).default('.'),
@@ -11891,7 +12028,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/cloudflare/projects/:name/deployments/:deploymentId', requireScope('admin'), async (req, res) => {
+  app.delete('/api/cloudflare/projects/:name/deployments/:deploymentId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.pages.deleteDeployment(req.params.name!, req.params.deploymentId!)
       hub.publish('cloudflare_updated', {
@@ -11905,7 +12042,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/cloudflare/projects/:name', requireScope('admin'), async (req, res) => {
+  app.delete('/api/cloudflare/projects/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.pages.deleteProject(req.params.name!)
       hub.publish('cloudflare_updated', {
@@ -11944,7 +12081,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/git/init', requireScope('admin'), async (req, res) => {
+  app.post('/api/git/init', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ defaultBranch: z.string().min(1).max(80).default('main') })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -11960,7 +12097,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/git/branch', requireScope('admin'), async (req, res) => {
+  app.post('/api/git/branch', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z.enum(['create', 'checkout', 'delete']),
       name: z.string().min(1).max(80),
@@ -11981,7 +12118,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/git/commit', requireScope('admin'), async (req, res) => {
+  app.post('/api/git/commit', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       message: z.string().min(1).max(500),
       files: z.array(z.string().min(1).max(400)).max(100).optional(),
@@ -12015,7 +12152,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sqlite/databases', requireScope('admin'), async (req, res) => {
+  app.post('/api/sqlite/databases', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ name: z.string().min(1).max(60) })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -12031,7 +12168,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/sqlite/databases/:name', requireScope('admin'), async (req, res) => {
+  app.delete('/api/sqlite/databases/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.sqlite.deleteDatabase(req.params.name!)
       hub.publish('database_updated', { action: 'deleted', database: outcome.name })
@@ -12069,7 +12206,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sqlite/databases/:name/execute', requireScope('admin'), async (req, res) => {
+  app.post('/api/sqlite/databases/:name/execute', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sql: z.string().min(1).max(20_000),
       params: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).max(100).optional(),
@@ -12259,7 +12396,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ops: DEV_TOOLKIT_OPS })
   })
 
-  app.post('/api/utils/run', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/utils/run', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
       ? (req.body as Record<string, unknown>)
       : {}
@@ -12343,7 +12480,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/mcp-bridge/servers', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(80),
       transport: z.enum(['streamable-http', 'sse', 'stdio']).default('streamable-http'),
@@ -12385,7 +12522,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/mcp-bridge/servers/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/mcp-bridge/servers/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z
       .object({
         enabled: z.boolean().optional(),
@@ -12411,7 +12548,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-bridge/servers/:id/sync', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/sync', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const serverRecord = await stores.bridge.sync(req.params.id!)
       hub.publish('mcp_bridge_updated', {
@@ -12430,7 +12567,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-bridge/servers/:id/repin', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/repin', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const serverRecord = await stores.bridge.repin(req.params.id!)
       hub.publish('mcp_bridge_updated', {
@@ -12472,7 +12609,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy, circuit })
   })
 
-  app.put('/api/mcp-bridge/servers/:id/policy', requireScope('admin'), async (req, res) => {
+  app.put('/api/mcp-bridge/servers/:id/policy', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const srv = await stores.bridge.get(req.params.id!)
     if (!srv) {
@@ -12503,7 +12640,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
-  app.post('/api/mcp-bridge/servers/:id/policy/evaluate', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/policy/evaluate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const srv = await stores.bridge.get(req.params.id!)
     if (!srv) {
@@ -12528,7 +12665,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, evaluation })
   })
 
-  app.post('/api/mcp-bridge/servers/:id/circuit/reset', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/circuit/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const srv = await stores.bridge.get(req.params.id!)
     if (!srv) {
@@ -12539,7 +12676,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, circuit })
   })
 
-  app.post('/api/mcp-bridge/servers/:id/call', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-bridge/servers/:id/call', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolName: z.string().min(1).max(160),
       arguments: z.record(z.string(), z.unknown()).default({}),
@@ -12704,7 +12841,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/mcp-bridge/servers/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/mcp-bridge/servers/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.bridge.remove(req.params.id!)
       hub.publish('mcp_bridge_updated', { action: 'removed', serverId: outcome.id })
@@ -12759,7 +12896,7 @@ export async function createMcpAioApp(
     return auditDegraded
   }
 
-  app.post('/upstream', requireScope('admin'), async (req, res) => {
+  app.post('/upstream', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const result = await stores.upstreams.upsert(req.body)
       const upstream = publicUpstreamRecord(result.record)
@@ -12775,7 +12912,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/probe', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/probe', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const body = req.body ?? {}
       if (typeof body !== 'object' || Array.isArray(body) ||
@@ -12792,7 +12929,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/suspect', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/suspect', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const upstream = await stores.upstreams.markSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'suspect', upstream)
@@ -12802,7 +12939,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/quarantine', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/quarantine', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const upstream = await stores.upstreams.markSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'quarantine', upstream)
@@ -12812,7 +12949,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/approve', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/approve', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const upstream = await stores.upstreams.approveSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'approve', upstream)
@@ -12822,7 +12959,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/upstream/:id/pin', requireScope('admin'), async (req, res) => {
+  app.post('/upstream/:id/pin', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const upstream = await stores.upstreams.pin(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'pin', upstream, upstream.pin ?? null)
@@ -12854,7 +12991,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/upstream/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/upstream/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const previous = await stores.upstreams.get(req.params.id!)
       const outcome = await stores.upstreams.remove(req.params.id!)
@@ -13108,7 +13245,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/automations/cron', requireScope('admin'), async (req, res) => {
+  app.post('/api/automations/cron', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(100),
       intervalMinutes: z.number().int().min(1).max(10_080).default(60),
@@ -13135,7 +13272,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/automations/cron/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/automations/cron/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({ enabled: z.boolean() })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -13151,7 +13288,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/automations/cron/:id/run', requireScope('admin'), async (req, res) => {
+  app.post('/api/automations/cron/:id/run', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const job = await stores.automations.getCronJob(req.params.id!)
     if (!job) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono zadania cron.' })
@@ -13161,7 +13298,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, result)
   })
 
-  app.delete('/api/automations/cron/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/automations/cron/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.automations.deleteCronJob(req.params.id!)
       hub.publish('automation_triggered', { action: 'cron_deleted', sourceId: outcome.id })
@@ -13171,7 +13308,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/automations/webhooks', requireScope('admin'), async (req, res) => {
+  app.post('/api/automations/webhooks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(100),
       slug: z.string().min(2).max(49),
@@ -13201,7 +13338,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/automations/webhooks/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/automations/webhooks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.automations.deleteWebhook(req.params.id!)
       hub.publish('automation_triggered', { action: 'webhook_deleted', sourceId: outcome.id })
@@ -13291,7 +13428,7 @@ export async function createMcpAioApp(
     })
   })
 
-  app.post('/api/browser/sessions', requireScope('admin'), async (req, res) => {
+  app.post('/api/browser/sessions', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       url: z.string().min(1).max(2000),
       width: z.number().int().min(320).max(1920).default(1280),
@@ -13311,7 +13448,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/browser/sessions/:id/action', requireScope('admin'), async (req, res) => {
+  app.post('/api/browser/sessions/:id/action', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z.enum(['navigate', 'click', 'type', 'inspect']),
       url: z.string().max(2000).optional(),
@@ -13351,7 +13488,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/browser/sessions/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/browser/sessions/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const outcome = await stores.browserSessions.closeSession(req.params.id!)
     sendRedactedJson(res, 200, outcome)
   })
@@ -13362,7 +13499,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, await stores.inference.listForAdmin())
   })
 
-  app.post('/api/inference/providers', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/providers', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       presetId: z.string().max(40).nullable().optional(),
       name: z.string().min(1).max(80),
@@ -13418,7 +13555,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/inference/providers/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/inference/providers/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(80).optional(),
       baseUrl: z.string().min(8).max(400).optional(),
@@ -13475,7 +13612,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/inference/providers/:id/default', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/providers/:id/default', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const provider = await stores.inference.setDefault(req.params.id!)
       hub.publish('inference_updated', { action: 'default_changed', providerId: provider.id })
@@ -13498,7 +13635,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/inference/providers/:id/test', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/providers/:id/test', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const prov = await stores.inference.get(req.params.id!)
       const result = await testInferenceProvider(
@@ -13528,7 +13665,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/inference/complete', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/complete', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       providerId: z.string().max(80).nullable().optional(),
       model: z.string().max(160).nullable().optional(),
@@ -13593,7 +13730,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/inference/latency-monitor/probe', requireScope('admin'), async (req, res) => {
+  app.post('/api/inference/latency-monitor/probe', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       providerId: z.string().max(80).nullable().optional(),
       model: z.string().max(160).nullable().optional(),
@@ -13613,7 +13750,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/inference/providers/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/inference/providers/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.inference.remove(req.params.id!)
       hub.publish('inference_updated', { action: 'removed', providerId: outcome.id })
@@ -13633,7 +13770,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/rag/ingest', requireScope('admin'), async (req, res) => {
+  app.post('/api/rag/ingest', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(1).max(180),
       content: z.string().min(1).max(500_000),
@@ -13655,7 +13792,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/rag/index-workspace', requireScope('admin'), async (req, res) => {
+  app.post('/api/rag/index-workspace', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       path: z.string().max(300).default('.'),
       collection: z.string().max(48).default('workspace'),
@@ -13695,13 +13832,13 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/rag/documents/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/rag/documents/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const deleted = await stores.rag.deleteDocument(req.params.id!)
     if (deleted) hub.publish('rag_updated', { action: 'doc_deleted', docId: req.params.id! })
     sendRedactedJson(res, deleted ? 200 : 404, { deleted })
   })
 
-  app.delete('/api/rag/collections/:name', requireScope('admin'), async (req, res) => {
+  app.delete('/api/rag/collections/:name', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const removedCount = await stores.rag.deleteCollection(req.params.name!)
       if (removedCount > 0) hub.publish('rag_updated', { action: 'collection_deleted', collection: req.params.name! })
@@ -13721,7 +13858,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { workflows, runs })
   })
 
-  app.post('/api/workflows', requireScope('admin'), async (req, res) => {
+  app.post('/api/workflows', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const stepSchema = z.object({
       id: z.string().min(1).max(48),
       title: z.string().min(1).max(120),
@@ -13760,7 +13897,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workflows/:id/run', requireScope('admin'), async (req, res) => {
+  app.post('/api/workflows/:id/run', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const wf = await stores.workflows.get(req.params.id!)
     if (!wf) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono workflow.' })
@@ -13831,7 +13968,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/workflows/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/workflows/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const deleted = await stores.workflows.delete(req.params.id!)
     if (deleted) hub.publish('workflows_updated', { action: 'deleted', workflowId: req.params.id! })
     sendRedactedJson(res, deleted ? 200 : 404, { deleted })
@@ -13875,7 +14012,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/prompts', requireScope('admin'), async (req, res) => {
+  app.post('/api/prompts', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(64),
       title: z.string().min(1).max(120),
@@ -13926,7 +14063,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { slug: item.slug, title: item.title, ...result })
   })
 
-  app.delete('/api/prompts/:slug', requireScope('admin'), async (req, res) => {
+  app.delete('/api/prompts/:slug', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.prompts.delete(req.params.slug!)
       if (deleted) hub.publish('prompts_updated', { action: 'deleted', slug: req.params.slug! })
@@ -13941,7 +14078,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { processes: stores.processes.list() })
   })
 
-  app.post('/api/processes/start', requireScope('admin'), async (req, res) => {
+  app.post('/api/processes/start', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().max(80).optional(),
       command: z.string().min(1).max(4000),
@@ -13974,7 +14111,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/processes/:id/stop', requireScope('admin'), async (req, res) => {
+  app.post('/api/processes/:id/stop', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const proc = await stores.processes.stop(req.params.id!)
       hub.publish('processes_updated', { action: 'stopped', processId: proc.id })
@@ -14001,7 +14138,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sandboxes', requireScope('admin'), async (req, res) => {
+  app.post('/api/sandboxes', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(80),
       description: z.string().max(300).optional(),
@@ -14051,7 +14188,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sandboxes/:id/run', requireScope('admin'), async (req, res) => {
+  app.post('/api/sandboxes/:id/run', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       mode: z.enum(['program-args', 'js-vm', 'guarded-shell']).default('program-args'),
       program: z.string().max(80).optional(),
@@ -14087,7 +14224,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sandboxes/:id/files', requireScope('admin'), async (req, res) => {
+  app.post('/api/sandboxes/:id/files', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       path: z.string().min(1).max(240),
       content: z.string().max(500_000),
@@ -14121,7 +14258,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/sandboxes/:id/reset', requireScope('admin'), async (req, res) => {
+  app.post('/api/sandboxes/:id/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const sandbox = await stores.sandboxes.resetSandbox(req.params.id!)
       const files = await stores.sandboxes.listFiles(sandbox.id)
@@ -14132,7 +14269,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/sandboxes/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/sandboxes/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       if (req.params.id === 'sbx-default-strict') {
         const sandbox = await stores.sandboxes.resetSandbox(req.params.id)
@@ -14174,7 +14311,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/training/checkpoints', requireScope('admin'), async (req, res) => {
+  app.post('/api/training/checkpoints', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const paramConfigSchema = z.object({
       skillSlug: z.string().min(1).max(100),
       skillVersion: z.string().min(1).max(32).default('v1'),
@@ -14266,7 +14403,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skill-matrix/requirements', requireScope('admin'), async (req, res) => {
+  app.post('/api/skill-matrix/requirements', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectTitle: z.string().trim().min(2).max(160),
       requirementTitle: z.string().trim().min(2).max(240),
@@ -14297,7 +14434,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/skill-matrix/auto-assign-training', requireScope('admin'), async (req, res) => {
+  app.post('/api/skill-matrix/auto-assign-training', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       agentId: z.string().trim().min(2).max(80),
       skillSlug: z.string().trim().min(2).max(120),
@@ -14353,7 +14490,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/heal-docstring', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/heal-docstring', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       toolName: z.string().trim().min(1).max(80),
       group: z.string().trim().max(40).optional(),
@@ -14405,7 +14542,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/transactions/begin', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/transactions/begin', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       label: z.string().trim().min(2).max(160),
       paths: z.array(z.string().trim().min(1).max(240)).min(1).max(25),
@@ -14434,7 +14571,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/transactions/:id/commit', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/transactions/:id/commit', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const transaction = await stores.mcpValueBooster.commitWorkspaceTransaction(
         req.params.id!,
@@ -14447,7 +14584,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/transactions/:id/rollback', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/transactions/:id/rollback', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.mcpValueBooster.rollbackWorkspaceTransaction(
         req.params.id!,
@@ -14484,7 +14621,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/batch-pipeline', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/batch-pipeline', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().trim().min(2).max(160),
       sessionId: z.string().trim().max(80).optional(),
@@ -14642,7 +14779,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp-booster/watchdog-scan', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-booster/watchdog-scan', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoHeal: z.boolean().optional().default(true),
     })
@@ -14697,7 +14834,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/timeline/sessions/:id/replay', requireScope('admin'), async (req, res) => {
+  app.post('/api/timeline/sessions/:id/replay', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       forkFrameIndex: z.number().int().min(0).max(500),
       branchTitle: z.string().max(180).optional(),
@@ -14750,7 +14887,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/memory-fusion/cross-pollinate', requireScope('admin'), async (req, res) => {
+  app.post('/api/memory-fusion/cross-pollinate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sourceKey: z.string().trim().min(2).max(200),
       targetNamespace: z.string().trim().min(2).max(80),
@@ -14783,7 +14920,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/memory-fusion/auto-fuse', requireScope('admin'), async (req, res) => {
+  app.post('/api/memory-fusion/auto-fuse', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await memoryFusionStore.autoFuseHighValueMemories(stores, caller.label)
@@ -14851,7 +14988,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const workstreamInputSchema = z.object({
       agentId: z.string().trim().min(1).max(80),
       agentName: z.string().trim().min(1).max(120),
@@ -14903,7 +15040,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/orchestrator/projects/:id', requireScope('admin'), async (req, res) => {
+  app.patch('/api/orchestrator/projects/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().trim().min(2).max(160).optional(),
       goal: z.string().trim().min(4).max(3000).optional(),
@@ -14929,7 +15066,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/orchestrator/projects/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/orchestrator/projects/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const removed = await stores.orchestrator.deleteProject(req.params.id!)
       if (!removed) {
@@ -14943,7 +15080,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/workstreams', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/workstreams', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       workstreamId: z.string().max(80).optional(),
       agentId: z.string().trim().min(1).max(80),
@@ -14980,7 +15117,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/orchestrator/projects/:id/workstreams/:wsId', requireScope('admin'), async (req, res) => {
+  app.delete('/api/orchestrator/projects/:id/workstreams/:wsId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const project = await stores.orchestrator.removeWorkstream(req.params.id!, req.params.wsId!)
       if (!project) {
@@ -14994,7 +15131,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/auto-partition', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/auto-partition', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const out = await stores.orchestrator.autoPartitionPaths(req.params.id!)
       if (!out) {
@@ -15008,7 +15145,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/contracts', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/contracts', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().trim().min(2).max(160),
       kind: z.enum(['api_schema', 'types_interface', 'file_ready', 'test_gate', 'constraint']).optional(),
@@ -15046,7 +15183,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/messages', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/messages', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       fromAgent: z.string().trim().min(1).max(80).optional(),
       toAgent: z.string().trim().max(80).optional(),
@@ -15075,7 +15212,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/messages/:msgId/resolve', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/messages/:msgId/resolve', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       grantAccess: z.boolean().optional(),
       note: z.string().max(400).optional(),
@@ -15199,7 +15336,7 @@ export async function createMcpAioApp(
     },
   )
 
-  app.post('/api/orchestrator/projects/:id/workstreams/:wsId/launch-dojo', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/workstreams/:wsId/launch-dojo', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       maxSteps: z.number().int().min(1).max(20).optional().default(8),
       maxTokenBudget: z.number().int().min(1000).max(150_000).optional().default(32_000),
@@ -15333,7 +15470,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/orchestrator/projects/:id/governor', requireScope('admin'), async (req, res) => {
+  app.patch('/api/orchestrator/projects/:id/governor', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       maxTokenBudget: z.number().int().min(1000).max(2_000_000).optional(),
       maxMemoryBytes: z.number().int().min(1024).max(50 * 1024 * 1024).optional(),
@@ -15374,7 +15511,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/governor/enforce', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/governor/enforce', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       force: z.boolean().optional().default(true),
     })
@@ -15394,7 +15531,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/governor/restore', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/governor/restore', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const preReport = await resourceGovernor.computeReport(req.params.id!)
       const preSnap = preReport.projects[0]
@@ -15419,7 +15556,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/trigger-scheduled', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/trigger-scheduled', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       onlyDue: z.boolean().optional().default(false),
     })
@@ -15507,7 +15644,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/cost-attribution/budgets', requireScope('admin'), async (req, res) => {
+  app.patch('/api/cost-attribution/budgets', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       targetType: z.enum(['agent', 'project']),
       targetId: z.string().min(2).max(80),
@@ -15542,7 +15679,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/cost-attribution/predictor/tasks', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/cost-attribution/predictor/tasks', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectId: z.string().min(2).max(80),
       projectName: z.string().min(2).max(160).optional(),
@@ -15599,7 +15736,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/cost-attribution/predictor/thresholds', requireScope('admin'), async (req, res) => {
+  app.patch('/api/cost-attribution/predictor/thresholds', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectId: z.string().min(2).max(80),
       definedLimitUsd: z.number().min(0.05).max(10_000),
@@ -15643,7 +15780,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/cost-attribution/predictor/alerts/:id/acknowledge', requireScope('admin'), async (req, res) => {
+  app.post('/api/cost-attribution/predictor/alerts/:id/acknowledge', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const alertId = req.params.id!
       const ackResult = await stores.costAttribution.acknowledgeBudgetAlert(alertId)
@@ -15763,7 +15900,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/knowledge-vault/commit', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/knowledge-vault/commit', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100).optional(),
       title: z.string().min(2).max(200),
@@ -15815,7 +15952,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/knowledge-vault/promote-memory', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/knowledge-vault/promote-memory', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       memoryKey: z.string().min(1).max(200),
       slug: z.string().min(2).max(100).optional(),
@@ -15863,7 +16000,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/knowledge-vault/verify', requireScope('memory:read'), async (_req, res) => {
+  app.post('/api/knowledge-vault/verify', requireScope('memory:read'), requireOperatorRole, async (_req, res) => {
     try {
       const integrity = await stores.knowledgeVault.verifyIntegrity()
       sendRedactedJson(res, 200, integrity)
@@ -15889,7 +16026,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/resource-notifications/config', requireScope('admin'), async (req, res) => {
+  app.patch('/api/resource-notifications/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       thresholdPct: z.number().min(50).max(99).optional(),
       pollingIntervalMs: z.number().int().min(2000).max(60_000).optional(),
@@ -15925,7 +16062,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/resource-notifications/simulate', requireScope('admin'), async (req, res) => {
+  app.post('/api/resource-notifications/simulate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       agentId: z.string().min(2).max(80),
       agentName: z.string().min(2).max(120).optional(),
@@ -15975,7 +16112,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/resource-notifications/:id/pause-task', requireScope('admin'), async (req, res) => {
+  app.post('/api/resource-notifications/:id/pause-task', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.resourceNotifications.pauseTaskFromNotification(
@@ -16069,7 +16206,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/agent-setup/apply', requireScope('admin'), async (req, res) => {
+  app.post('/api/agent-setup/apply', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       profileId: z.string().max(80).optional(),
       agentId: z.string().min(2).max(64),
@@ -16182,7 +16319,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/templates', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/templates', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       id: z.string().max(80).optional(),
       slug: z.string().max(80).optional(),
@@ -16258,7 +16395,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/templates/import', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/templates/import', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const payload = req.body?.templateJson ?? req.body?.template ?? req.body
       const template = await stores.dojoTemplates.importTemplateJson(payload)
@@ -16273,7 +16410,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/templates/:id/deploy', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/templates/:id/deploy', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const deployed = await stores.dojoTemplates.deployTemplate(req.params.id!)
       const autoStart = Boolean(req.body?.autoStart)
@@ -16307,7 +16444,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/dojo/templates/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/dojo/templates/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.dojoTemplates.deleteTemplate(req.params.id!)
       if (!deleted) {
@@ -16827,7 +16964,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/multimodal-intake', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/multimodal-intake', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(200),
       modality: z.enum(['image', 'pdf', 'code_snippet']),
@@ -16864,7 +17001,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/multimodal-intake/:id/toggle-pin', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/multimodal-intake/:id/toggle-pin', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       pinned: z.boolean().optional(),
     })
@@ -16885,7 +17022,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/dojo/multimodal-intake/:id', requireScope('traces:write'), async (req, res) => {
+  app.delete('/api/dojo/multimodal-intake/:id', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.dojoMultimodalDrift.deleteGrounder(req.params.id!)
       hub.publish('dojo_multimodal_drift_updated', {
@@ -16898,7 +17035,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/multimodal-intake/inject-prompt', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/dojo/multimodal-intake/inject-prompt', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       basePrompt: z.string().min(1).max(16_000),
       grounderIds: z.array(z.string().max(120)).optional(),
@@ -16925,7 +17062,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/drift-detector/analyze', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/drift-detector/analyze', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       runId: z.string().max(120).optional().nullable(),
       initialSystemInstructions: z.string().max(12_000).optional(),
@@ -16965,7 +17102,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/drift-detector/:id/reanchor', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/drift-detector/:id/reanchor', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       reanchoredRunId: z.string().max(120).optional().nullable(),
     })
@@ -17004,7 +17141,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workspace/memory-sweeper/sweep', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/workspace/memory-sweeper/sweep', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       mode: z.enum(['idle_auto_sweep', 'manual_sweep', 'dry_run_scan']).optional(),
       targetMemoryKeys: z.array(z.string().min(1).max(200)).max(50).optional(),
@@ -17048,7 +17185,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workspace/memory-sweeper/restore/:archiveId', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/workspace/memory-sweeper/restore/:archiveId', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     try {
       const restored = await stores.sweeperPrioritizer.restoreArchivedNode(
         {
@@ -17075,7 +17212,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workspace/memory-sweeper/toggle-pin', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/workspace/memory-sweeper/toggle-pin', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       memoryKey: z.string().min(1).max(200),
     })
@@ -17104,7 +17241,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/workspace/memory-sweeper/config', requireScope('memory:write'), async (req, res) => {
+  app.patch('/api/workspace/memory-sweeper/config', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoSweepOnIdleEnabled: z.boolean().optional(),
       utilityThreshold: z.number().int().min(10).max(85).optional(),
@@ -17154,7 +17291,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/task-prioritizer/apply', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/orchestrator/task-prioritizer/apply', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       projectId: z.string().max(120).optional(),
     })
@@ -17183,7 +17320,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/task-prioritizer/rl-feedback', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/orchestrator/task-prioritizer/rl-feedback', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       runId: z.string().max(120).optional(),
       projectId: z.string().max(120).optional().nullable(),
@@ -17234,7 +17371,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/compliance-auditor/scan', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/compliance-auditor/scan', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       trigger: z.enum(['manual_scan', 'background_daemon', 'policy_change']).optional(),
     })
@@ -17263,7 +17400,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/compliance-auditor/findings/:id/remediate', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/compliance-auditor/findings/:id/remediate', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       note: z.string().max(500).optional(),
     })
@@ -17292,7 +17429,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/dojo/compliance-auditor/config', requireScope('traces:write'), async (req, res) => {
+  app.patch('/api/dojo/compliance-auditor/config', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       intervalSeconds: z.number().int().min(10).max(3600).optional(),
@@ -17330,7 +17467,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(180),
       description: z.string().max(600).optional(),
@@ -17350,7 +17487,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.put('/api/brainstorming/boards/:id', requireScope('traces:write'), async (req, res) => {
+  app.put('/api/brainstorming/boards/:id', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       name: z.string().min(2).max(180),
       description: z.string().max(600).optional(),
@@ -17373,7 +17510,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/brainstorming/boards/:id', requireScope('traces:write'), async (req, res) => {
+  app.delete('/api/brainstorming/boards/:id', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.complianceBrainstorming.deleteBoard(req.params.id!)
       if (!deleted) {
@@ -17387,7 +17524,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards/:id/notes', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards/:id/notes', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(180),
       objective: z.string().max(1000).optional(),
@@ -17419,7 +17556,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/brainstorming/boards/:id/notes/:noteId', requireScope('traces:write'), async (req, res) => {
+  app.patch('/api/brainstorming/boards/:id/notes/:noteId', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(2).max(180).optional(),
       objective: z.string().max(1000).optional(),
@@ -17451,7 +17588,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/brainstorming/boards/:id/notes/:noteId', requireScope('traces:write'), async (req, res) => {
+  app.delete('/api/brainstorming/boards/:id/notes/:noteId', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const board = await stores.complianceBrainstorming.deleteStickyNote(req.params.id!, req.params.noteId!)
       hub.publish('brainstorming_updated', { action: 'note_deleted', boardId: req.params.id!, noteId: req.params.noteId! })
@@ -17461,7 +17598,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards/:id/arrows', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards/:id/arrows', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       fromNoteId: z.string().min(2).max(120),
       toNoteId: z.string().min(2).max(120),
@@ -17483,7 +17620,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/brainstorming/boards/:id/arrows/:arrowId', requireScope('traces:write'), async (req, res) => {
+  app.delete('/api/brainstorming/boards/:id/arrows/:arrowId', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const board = await stores.complianceBrainstorming.deleteArrow(req.params.id!, req.params.arrowId!)
       hub.publish('brainstorming_updated', { action: 'arrow_deleted', boardId: req.params.id!, arrowId: req.params.arrowId! })
@@ -17493,7 +17630,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards/:id/serialize', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards/:id/serialize', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       targetProjectId: z.string().max(120).nullable().optional(),
       projectName: z.string().max(180).optional(),
@@ -17544,7 +17681,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/blackboard', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/blackboard', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       key: z.string().min(2).max(160),
       namespace: z.string().min(2).max(80).optional(),
@@ -17576,7 +17713,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/locks/acquire', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/locks/acquire', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       resourceKey: z.string().min(2).max(240),
       resourceKind: z.enum(['api_contract', 'db_schema', 'code_symbol', 'shared_skill', 'deployment_slot']).optional(),
@@ -17604,7 +17741,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/locks/release', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/locks/release', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       lockIdOrKey: z.string().min(2).max(240),
       agentId: z.string().min(2).max(80).optional(),
@@ -17627,7 +17764,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/consensus/propose', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/consensus/propose', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       title: z.string().min(3).max(220),
       category: z
@@ -17667,7 +17804,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/consensus/vote', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/consensus/vote', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       proposalId: z.string().min(2).max(120),
       agentId: z.string().min(2).max(80),
@@ -17696,7 +17833,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/bundles/assemble', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/bundles/assemble', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().max(100).optional(),
       name: z.string().min(2).max(160),
@@ -17748,7 +17885,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/presence', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/presence', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       agentId: z.string().min(2).max(80),
       agentName: z.string().max(120).optional(),
@@ -17778,7 +17915,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/auction', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/auction', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       taskTitle: z.string().min(3).max(200),
       taskObjective: z.string().min(4).max(1200),
@@ -17815,7 +17952,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/playbooks', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/playbooks', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().max(100).optional(),
       name: z.string().min(2).max(180),
@@ -17856,7 +17993,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/handoff-capsules', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/handoff-capsules', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       fromAgentId: z.string().min(2).max(80),
       fromAgentRole: z.string().max(120).optional(),
@@ -17894,7 +18031,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/env-doctor', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/env-doctor', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoProvisionMissing: z.boolean().optional(),
     })
@@ -17943,7 +18080,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/register', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/register', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().max(100).optional(),
       name: z.string().min(2).max(160),
@@ -17991,7 +18128,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/resolve-deps', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/resolve-deps', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
       autoInstallToSkillStore: z.boolean().optional(),
@@ -18020,7 +18157,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/record-usage', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/record-usage', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
       succeeded: z.boolean(),
@@ -18048,7 +18185,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/pull', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/pull', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
       targetAgentId: z.string().min(2).max(80),
@@ -18079,7 +18216,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/universal-registry/verify', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/universal-registry/verify', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
       verifierAgentId: z.string().trim().min(2).max(80).optional(),
@@ -18118,7 +18255,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/env-packs/assemble', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/env-packs/assemble', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       slug: z.string().max(100).optional(),
       title: z.string().min(3).max(180),
@@ -18158,7 +18295,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/federate-toolbelt', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/federate-toolbelt', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       initiatorAgentId: z.string().max(80).optional(),
       targetAgentIds: z.array(z.string().max(80)).max(25).optional(),
@@ -18193,7 +18330,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/skill-suggestions', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/dojo/skill-suggestions', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       taskDescription: z.string().min(2).max(8000),
       agentId: z.string().max(80).optional(),
@@ -18225,7 +18362,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/skill-suggestions/apply', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/skill-suggestions/apply', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       taskDescription: z.string().min(2).max(8000),
       targetAgentId: z.string().max(80).optional(),
@@ -18262,7 +18399,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/swarm-help', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/swarm-help', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       requesterAgentId: z.string().min(2).max(80),
       requesterRole: z.string().max(120).optional(),
@@ -18296,7 +18433,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/swarm-help/:id/resolve', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/swarm-help/:id/resolve', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       resolvedByAgentId: z.string().min(2).max(80),
       resolutionSummary: z.string().min(4).max(2000),
@@ -18328,7 +18465,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/sync-checkpoints', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/coordination-hub/sync-checkpoints', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       label: z.string().min(2).max(180),
       authorAgentId: z.string().min(2).max(80).optional(),
@@ -18387,7 +18524,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/state-sync/broadcast', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/state-sync/broadcast', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       domain: z.enum([
         'policy',
@@ -18437,7 +18574,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/state-sync/sessions/sync', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/state-sync/sessions/sync', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       sessionId: z.string().min(2).max(120),
       agentId: z.string().max(80).optional(),
@@ -18501,7 +18638,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/personas', requireScope('admin'), async (req, res) => {
+  app.post('/api/dojo/personas', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       yamlTemplate: z.string().min(20).max(20_000),
       slug: z.string().max(120).optional(),
@@ -18529,7 +18666,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/dojo/personas/:slug/auto-inject', requireScope('admin'), async (req, res) => {
+  app.patch('/api/dojo/personas/:slug/auto-inject', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       autoInjectInDojo: z.boolean(),
       exclusiveDefault: z.boolean().optional().default(true),
@@ -18557,7 +18694,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/dojo/personas/:slug', requireScope('admin'), async (req, res) => {
+  app.delete('/api/dojo/personas/:slug', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const deleted = await stores.coordinationHub.deletePersonaArchetype(req.params.slug!)
       if (!deleted) {
@@ -18616,7 +18753,7 @@ export async function createMcpAioApp(
     tools: z.array(pluginToolSpecSchema).max(20).optional(),
   })
 
-  app.post('/api/mcp/plugin-scaffolder/generate', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/mcp/plugin-scaffolder/generate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const parsed = pluginScaffoldRequestSchema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, {
@@ -18632,7 +18769,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/mcp/plugin-scaffolder/materialize', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp/plugin-scaffolder/materialize', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const parsed = pluginScaffoldRequestSchema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, {
@@ -19012,7 +19149,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/workflows/routing-flowchart/step-trace', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/workflows/routing-flowchart/step-trace', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z.enum(['start_live_dojo_trace', 'advance_step', 'jump_to_step', 'reset_trace']),
       workflowId: z.string().max(120).nullable().optional(),
@@ -19072,7 +19209,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/orchestrator/projects/:id/autonomous-swarm/execute', requireScope('admin'), async (req, res) => {
+  app.post('/api/orchestrator/projects/:id/autonomous-swarm/execute', requireScope('admin'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z
         .enum(['run_autonomous_cycle', 'toggle_autonomous_mode', 'renegotiate_distribution'])
@@ -19141,7 +19278,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/brainstorming/boards/:id/routing-telemetry/pulse', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/brainstorming/boards/:id/routing-telemetry/pulse', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       action: z
         .enum(['step_next_hop', 'broadcast_full_wave', 'connect_and_route', 'reset_routing'])
@@ -19237,7 +19374,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/evals/benchmarks/run', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/evals/benchmarks/run', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       datasetId: z.string().max(120).optional(),
       agentIds: z.array(z.string().max(80)).max(25).optional(),
@@ -19475,7 +19612,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/behavior-audit/scan', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/behavior-audit/scan', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       trigger: z
         .enum(['periodic_daemon', 'manual_scan', 'policy_or_prompt_hook'])
@@ -19508,7 +19645,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/behavior-audit/findings/:id/remediate', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/behavior-audit/findings/:id/remediate', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const outcome = await stores.coordinationHub.remediateAgentBehaviorAuditFinding(
         {
@@ -19530,7 +19667,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.patch('/api/behavior-audit/config', requireScope('traces:write'), async (req, res) => {
+  app.patch('/api/behavior-audit/config', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
       intervalSeconds: z.number().int().min(5).max(3600).optional(),
@@ -19709,7 +19846,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, count: operations.length, operations })
   })
 
-  app.post('/api/host/cli-ops/plan', requireScope('admin'), async (req, res) => {
+  app.post('/api/host/cli-ops/plan', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       tool: z.string().min(1).max(32),
@@ -19976,7 +20113,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/operator/schema-contract/diff', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+  app.post('/api/operator/schema-contract/diff', requireScope('traces:read'), requireAdminScope, requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       baseline: z.object({
@@ -20088,7 +20225,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, status })
   })
 
-  app.put('/api/operator/loop-guard/:tokenId', requireScope('admin'), async (req, res) => {
+  app.put('/api/operator/loop-guard/:tokenId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       enabled: z.boolean().optional(),
@@ -20106,7 +20243,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
-  app.post('/api/operator/loop-guard/:tokenId/evaluate', requireScope('admin'), async (req, res) => {
+  app.post('/api/operator/loop-guard/:tokenId/evaluate', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       tool: z.string().min(1).max(160),
@@ -20140,7 +20277,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...(await outputGuardrailStore.snapshot()) })
   })
 
-  app.put('/api/operator/output-guardrail', requireScope('admin'), async (req, res) => {
+  app.put('/api/operator/output-guardrail', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       enabled: z.boolean().optional(),
@@ -20162,7 +20299,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
-  app.post('/api/operator/output-guardrail/inspect', requireScope('admin'), async (req, res) => {
+  app.post('/api/operator/output-guardrail/inspect', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       text: z.string().max(250_000),
@@ -20223,7 +20360,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...(await stores.gatewayCache.snapshot()) })
   })
 
-  app.put('/api/operator/gateway-cache', requireScope('admin'), async (req, res) => {
+  app.put('/api/operator/gateway-cache', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       enabled: z.boolean().optional(),
@@ -20241,7 +20378,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
-  app.post('/api/operator/gateway-cache/purge', requireScope('admin'), async (req, res) => {
+  app.post('/api/operator/gateway-cache/purge', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       domain: z.string().max(80).nullable().optional(),
@@ -20322,7 +20459,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, report })
   })
 
-  app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), async (req, res) => {
+  app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const status = await tokenLoopGuard.resetToken(req.params.tokenId!)
     sendRedactedJson(res, 200, { ok: true, status })
@@ -20334,7 +20471,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, count: rules.length, rules })
   })
 
-  app.put('/api/hooks', requireScope('admin'), async (req, res) => {
+  app.put('/api/hooks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       id: z.string().min(1).max(80).optional(),
@@ -20362,7 +20499,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.delete('/api/hooks/:id', requireScope('admin'), async (req, res) => {
+  app.delete('/api/hooks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const removed = await toolHookStore.remove(req.params.id!)
     sendRedactedJson(res, removed ? 200 : 404, { ok: removed, removed })
@@ -20376,7 +20513,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...(await fleetCoordinatorStore.snapshot()) })
   })
 
-  app.post('/api/fleet/coordinator/machines', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/machines', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       machineId: z.string().min(1).max(80),
@@ -20394,7 +20531,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 201, { ok: true, machine })
   })
 
-  app.post('/api/fleet/coordinator/machines/:machineId/heartbeat', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/machines/:machineId/heartbeat', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       load: z.number().finite().min(0).max(1000).nullable().optional(),
@@ -20415,7 +20552,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, machine })
   })
 
-  app.post('/api/fleet/coordinator/tasks', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/tasks', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       id: z.string().min(1).max(80).optional(),
@@ -20438,7 +20575,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/fleet/coordinator/tasks/claim', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/tasks/claim', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       machineId: z.string().min(1).max(80),
@@ -20453,7 +20590,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, result.statusCode, result)
   })
 
-  app.post('/api/fleet/coordinator/tasks/:taskId/complete', requireScope('admin'), async (req, res) => {
+  app.post('/api/fleet/coordinator/tasks/:taskId/complete', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       machineId: z.string().min(1).max(80),
@@ -20490,7 +20627,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, report })
   })
 
-  app.post('/api/benchmarks/models/runs', requireScope('admin'), async (req, res) => {
+  app.post('/api/benchmarks/models/runs', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
@@ -20601,7 +20738,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/evaluations/:runId/receipt', requireScope('memory:write'), async (req, res) => {
+  app.post('/api/evaluations/:runId/receipt', requireScope('memory:write'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const runId = req.params.runId!
     const existing = await evalReceiptStore.get(runId)
@@ -20732,7 +20869,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, preset, secretStatus })
   })
 
-  app.post('/api/mcp-catalog/:presetId/install', requireScope('admin'), async (req, res) => {
+  app.post('/api/mcp-catalog/:presetId/install', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       name: z.string().min(1).max(80).optional(),

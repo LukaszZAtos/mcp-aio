@@ -1,0 +1,11 @@
+{
+  "slaQueue.title": "SLA-Zustellwarteschlange",
+  "slaQueue.summary": "{queued} in der Warteschlange, {due} fällig, {dead} im Dead-Letter",
+  "slaQueue.queuedRow": "{id}: {event} → {route} ({type}), Versuche {attempts}/{max}, nächster {next}",
+  "slaQueue.deadRow": "{id}: {event} → {route} ({type}), Versuche {attempts}/{max}, Fehler: {error}",
+  "slaQueue.retry": "Erneut versuchen",
+  "slaQueue.retried": "Erneut versucht: {outcome}",
+  "slaQueue.retryError": "Die Zustellung konnte nicht erneut versucht werden.",
+  "slaQueue.loadError": "Die SLA-Zustellwarteschlange konnte nicht geladen werden.",
+  "osiris.loopSummary": "{total} Aufgaben, {resolved} gelöst, {verified} verifiziert, {effective} wirksam ({rate}%)"
+}

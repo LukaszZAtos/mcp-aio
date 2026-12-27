@@ -237,7 +237,7 @@ interface ToolObsData {
   feedback: { sources: FeedbackSourceRow[] }
 }
 
-type EffectStatus = 'IMPROVED' | 'UNCHANGED' | 'WORSE' | 'INSUFFICIENT_DATA'
+export type EffectStatus = 'IMPROVED' | 'UNCHANGED' | 'WORSE' | 'INSUFFICIENT_DATA'
 
 interface EffectWindowStats {
   calls: number
@@ -276,7 +276,7 @@ interface RecommendationData {
   recommendations: RecommendationRow[]
 }
 
-type TaskStatus = 'open' | 'accepted' | 'resolved' | 'verified' | 'dismissed'
+export type TaskStatus = 'open' | 'accepted' | 'resolved' | 'verified' | 'dismissed'
 
 interface TaskEvidence {
   commit: string | null
@@ -321,8 +321,9 @@ interface RecommendationTaskRow {
 
 const QueueActions = lazy(() => import('../components/CallHealthQueueActions'))
 const RecommendationEffectiveness = lazy(() => import('../components/RecommendationEffectiveness'))
+const TasksTable = lazy(() => import('../components/CallHealthTasksTable'))
 
-interface RecommendationTasksData {
+export interface RecommendationTasksData {
   tasks: RecommendationTaskRow[]
   summary: { total: number; open: number; accepted: number; resolved: number; verified: number; dismissed: number }
   regressionSummary: RegressionSummary
@@ -818,6 +819,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const [tasks, setTasks] = useState<RecommendationTasksData | null>(null)
   const [tasksLoading, setTasksLoading] = useState(true)
   const [tasksError, setTasksError] = useState<string | null>(null)
+  const [tasksOffset, setTasksOffset] = useState(0)
 
   const previousRef = useRef<CallHealthTotals | null>(null)
   const inFlightRef = useRef(false)
@@ -866,7 +868,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const loadTasks = useCallback(async () => {
     setTasksLoading(true)
     try {
-      const raw = await apiRequest<unknown>('/api/observability/tasks?limit=10')
+      const raw = await apiRequest<unknown>(`/api/observability/tasks?limit=10&offset=${tasksOffset}`)
       setTasks(parseRecommendationTasks(raw))
       setTasksError(null)
     } catch (err) {
@@ -874,7 +876,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     } finally {
       setTasksLoading(false)
     }
-  }, [])
+  }, [tasksOffset])
 
   useEffect(() => {
     void loadObs()
@@ -1290,7 +1292,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 onClick={() =>
                   setObsFilters((current) => ({ ...current, offset: Math.max(0, current.offset - OBS_LIMIT) }))
                 }
-                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+                className="border border-ph-faint px-2 py-1 text-micro text-ph disabled:opacity-40"
               >
                 {__t('toolObs.prev')}
               </button>
@@ -1300,7 +1302,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 onClick={() =>
                   setObsFilters((current) => ({ ...current, offset: obs.paging.nextOffset ?? current.offset }))
                 }
-                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+                className="border border-ph-faint px-2 py-1 text-micro text-ph disabled:opacity-40"
               >
                 {__t('toolObs.next')}
               </button>
@@ -1423,7 +1425,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 type="button"
                 disabled={recs.paging.offset <= 0}
                 onClick={() => setRecFilters((current) => ({ ...current, offset: Math.max(0, current.offset - REC_LIMIT) }))}
-                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+                className="border border-ph-faint px-2 py-1 text-micro text-ph disabled:opacity-40"
               >
                 {__t('toolObs.prev')}
               </button>
@@ -1431,7 +1433,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 type="button"
                 disabled={!recs.paging.hasMore}
                 onClick={() => setRecFilters((current) => ({ ...current, offset: recs.paging.nextOffset ?? current.offset }))}
-                className="inline-flex min-h-8 cursor-pointer items-center border border-ph-faint px-2 py-1 text-micro text-ph hover:bg-ph/15 disabled:cursor-default disabled:opacity-40"
+                className="border border-ph-faint px-2 py-1 text-micro text-ph disabled:opacity-40"
               >
                 {__t('toolObs.next')}
               </button>
@@ -1504,7 +1506,18 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
             </a>
           </div>
           <Suspense fallback={null}>
-            <RecommendationEffectiveness />
+            <RecommendationEffectiveness
+              taskPaging={tasks ? {
+                offset: tasks.paging.offset,
+                returned: tasks.paging.returned,
+                total: tasks.paging.total,
+                hasMore: tasks.paging.hasMore,
+                nextOffset: tasks.paging.nextOffset,
+                loading: tasksLoading,
+              } : null}
+              onTasksPrev={() => setTasksOffset((current) => Math.max(0, current - 10))}
+              onTasksNext={(next) => setTasksOffset((current) => next ?? current + 10)}
+            />
           </Suspense>
           {tasksError && (
             <ListState
@@ -1513,96 +1526,9 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
               onAction={() => void loadTasks()}
             />
           )}
-          <div className="overflow-x-auto border border-line">
-            <table className="w-full border-collapse text-left text-micro">
-              <thead>
-                <tr className="border-b border-line text-muted-ink">
-                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.status')}</th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.recommendation')}</th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.evidence')}</th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.trend')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.tasks.col.age')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tasksLoading && !tasks && (
-                  <tr>
-                    <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.tasks.loading')}</td>
-                  </tr>
-                )}
-                {tasks && tasks.tasks.length === 0 && !tasksLoading && (
-                  <tr>
-                    <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.tasks.empty')}</td>
-                  </tr>
-                )}
-                {(tasks?.tasks ?? []).map((task) => {
-                  const evidenceParts = task.evidence
-                    ? [
-                        task.evidence.commit ? `commit ${task.evidence.commit}` : null,
-                        task.evidence.sha ? `sha ${task.evidence.sha}` : null,
-                        task.evidence.description ? task.evidence.description : null,
-                      ].filter((part): part is string => Boolean(part))
-                    : []
-                  return (
-                    <tr key={task.id} className="border-b border-line align-top">
-                      <td className="px-2 py-1.5">
-                        <span className="inline-flex border border-line bg-raised px-1 font-mono text-micro uppercase text-ink">
-                          {__t(TASK_STATUS_LABEL[task.status])}
-                        </span>
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <div className="break-words font-mono text-ink">{task.subject}</div>
-                        <div className="text-micro text-muted-ink">
-                          {REC_KIND_LABEL[task.kind] ? __t(REC_KIND_LABEL[task.kind]!) : task.kind}
-                        </div>
-                        <div className="break-words text-micro text-muted-ink">{task.action}</div>
-                      </td>
-                      <td className="px-2 py-1.5 text-ink">
-                        {evidenceParts.length > 0 ? evidenceParts.join(' · ') : __t('learn.tasks.noEvidence')}
-                      </td>
-                      <td className="px-2 py-1.5 align-top">
-                        {task.trend ? (
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className={`inline-flex border px-1 font-mono text-micro uppercase ${EFFECT_BOX[task.trend.verdict]}`}>
-                                {__t(EFFECT_LABEL[task.trend.verdict])}
-                              </span>
-                              {task.regressed && (
-                                <span className="inline-flex border border-danger/70 bg-danger/20 px-1 font-mono text-micro uppercase text-danger">
-                                  {__t('learn.trend.regressed')}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                              {task.trend.windows.map((window) => (
-                                <span
-                                  key={window.label}
-                                  className={`inline-flex border px-1 font-mono text-micro ${EFFECT_BOX[window.status]}`}
-                                >
-                                  {window.label} {window.status === 'IMPROVED' ? '\u2191' : window.status === 'WORSE' ? '\u2193' : window.status === 'UNCHANGED' ? '=' : '\u00b7'}
-                                </span>
-                              ))}
-                            </div>
-                            {task.trend.verdictSentence && (
-                              <div className="break-words text-micro text-muted-ink">{task.trend.verdictSentence}</div>
-                            )}
-                            <Suspense fallback={null}>
-                              <QueueActions task={task} onChanged={loadTasks} />
-                            </Suspense>
-                          </div>
-                        ) : (
-                          <span className="text-micro text-muted-ink">{__t('learn.trend.noData')}</span>
-                        )}
-                      </td>
-                      <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
-                        {__t('learn.tasks.ageMinutes', { minutes: formatNumber(task.ageMinutes) })}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <Suspense fallback={null}>
+            <TasksTable tasks={tasks} loading={tasksLoading} onChanged={loadTasks} />
+          </Suspense>
         </div>
       </section>
 

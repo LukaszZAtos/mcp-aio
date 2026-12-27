@@ -274,8 +274,37 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   (mode 0600). `GET /api/observability/effectiveness/alerts?limit` is
   operator-only; the event uses existing webhook signing, retries, delivery
   log and replay. Event type count is 20.
-- **Conscious limits**: delivery is attempted during the watch (or on
-  `POST /api/observability/sla/evaluate`), not by a separate queue; a failed
-  delivery is recorded but not retried beyond the Events webhook path;
-  accepted dedupe keys survive 24 h only. History and alert files are local to
-  one `$AGENT_ENV_HOME`. Quiet hours apply to webhook channels, never paging.
+- **R530 SLA queue and backpressure**: the watch calls `enqueue` instead of a
+  one-shot HTTP attempt. Active jobs are capped at 200 (`queue_full` record on
+  overflow), dead letters at 50, attempts at 5 with exponential backoff
+  (1m, 2m, 4m, 8m, 16m; max 1h) for `network_error`, HTTP 429 and 5xx;
+  SSRF blocks, response-too-large and other 4xx are permanent dead letters.
+  Each watch processes at most 10 due jobs; an overlapping watch answers 409
+  `SLA_WATCH_BUSY`. Operator endpoints: `GET /api/observability/sla/queue?limit`
+  (redacted views, no URLs/bodies) and `POST /api/observability/sla/queue/:id/retry`
+  (resets attempts and attempts now; 404 `DELIVERY_JOB_NOT_FOUND`, 409
+  `DELIVERY_QUEUE_FULL`). Call health lazy component shows queue counts, limits,
+  dead letters and a Retry button; all queue UI strings exist in six languages.
+- **Conscious limits**: retry processing happens on the watch interval (plus
+  the bounded process inside digest) or manual retry, not in a separate daemon;
+  accepted dedupe keys survive 24 h only. History, queue and alert files are
+  local to one `$AGENT_ENV_HOME`. Quiet hours apply to webhook channels, never
+  paging.
+
+## R530 limits, authz audit and paging
+
+- **Long-job limits and backpressure**: `SlaDeliveryService` enforces the 200
+  job / 50 dead-letter caps, bounded batch processing (10), exponential backoff
+  and attempt cap; the server's `slaWatchRunning` guard rejects a second watch
+  with 409 `SLA_WATCH_BUSY`. State remains mode 0600 and redacted.
+- **Tool description consistency**: `tool-descriptions-scan.test.ts` now
+  checks every live tool description against runtime annotations: side-effect
+  wording (`read-only`, `destructive write`, `write; changes state`, `write or
+  external call`) and retry-safety label must match `readOnlyHint`,
+  `destructiveHint`, `idempotentHint` and `openWorldHint`. All 397 tools pass;
+  no drift was found.
+- **Pagination and numbering**: `GET /api/observability/tasks` validates
+  `limit`/`offset` as digits only (400 `TASK_PAGING_INVALID`); Call health
+  sends `limit=10&offset`, shows a row-number column (`data-task-number`) and
+  previous/next paging controls (`data-tasks-paging`). Real-browser E2E checks
+  both in six languages.

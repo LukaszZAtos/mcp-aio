@@ -150,6 +150,30 @@ let log = ''
 try {
   await mkdir(home, { recursive: true })
   await writeFile(join(home, 'observability-tasks.json'), `${JSON.stringify(seedTask())}\n`)
+  const r530Old = new Date(Date.now() - 30 * 60_000).toISOString()
+  const r530DeadJob = {
+    id: 'sla_r530_dead',
+    createdAt: r530Old,
+    event: 'sla_breached',
+    routeKey: 'platform',
+    type: 'webhook',
+    urlHash: '0000000000000000',
+    dedupeKey: 'sla_breached:level1:platform:otk_r528_e2e:webhook:0000000000000000',
+    status: 'dead_letter',
+    attempts: 5,
+    maxAttempts: 5,
+    nextAttemptAt: r530Old,
+    lastAttemptAt: r530Old,
+    lastHttpStatus: null,
+    lastOutcome: 'blocked',
+    lastError: 'blocked private target',
+    taskId: 'otk_r528_e2e',
+    date: null,
+    url: 'http://127.0.0.1:9/dead',
+    body: '{}',
+    deadLetteredAt: r530Old,
+  }
+  await writeFile(join(home, 'sla-deliveries.json'), `${JSON.stringify({ version: 1, deliveries: [], dedupe: {}, queue: [], deadLetters: [r530DeadJob] })}\n`)
   const tsx = process.platform === 'win32' ? 'tsx.cmd' : 'tsx'
   server = spawn(join(consoleRoot, 'node_modules', '.bin', tsx), ['server.ts'], {
     cwd: consoleRoot,
@@ -214,6 +238,23 @@ try {
     const osiris = page.locator('[data-osiris]').first()
     await osiris.waitFor({ state: 'visible' })
     assert.ok((await osiris.innerText()).length > 0, `${lang}: osiris-lite loop panel is rendered`)
+    const osirisLoop = page.locator('[data-osiris-loop]').first()
+    await osirisLoop.waitFor({ state: 'visible' })
+    assert.equal(await osirisLoop.getAttribute('data-osiris-loop-rate'), '0', `${lang}: osiris task loop metric is rendered`)
+    const queuePanel = page.locator('[data-sla-queue]').first()
+    await queuePanel.waitFor({ state: 'visible' })
+    const deadLetter = page.locator('[data-sla-dead-letter="sla_r530_dead"]').first()
+    await deadLetter.waitFor({ state: 'visible' })
+    await page.locator('[data-sla-retry="sla_r530_dead"]').first().click()
+    const retryMessage = page.locator('[data-sla-queue-retry-message]').first()
+    await retryMessage.waitFor({ state: 'visible' })
+    assert.ok((await retryMessage.innerText()).includes('blocked'), `${lang}: manual retry reports the outcome`)
+    await deadLetter.waitFor({ state: 'visible' })
+    const taskNumber = page.locator('[data-task-number]').first()
+    await taskNumber.waitFor({ state: 'visible' })
+    assert.equal((await taskNumber.innerText()).trim(), '1', `${lang}: task rows are numbered`)
+    const tasksPaging = page.locator('[data-tasks-paging]').first()
+    await tasksPaging.waitFor({ state: 'visible' })
     assert.deepEqual(errors, [], `${lang}: no page errors`)
     await context.close()
     console.log(`PASS Call health queue, SLA and effectiveness in ${lang}`)

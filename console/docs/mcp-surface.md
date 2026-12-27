@@ -92,6 +92,11 @@ listed values only and answer `400` with an `INVALID_*` code.
 | `GET /api/observability/sla/digests/:date` | `traces:read` + operator role | R529 stored digest; date and format validated |
 | `GET /api/observability/effectiveness/alerts` | `traces:read` + operator role | R529 alert history |
 | `GET /api/observability/osiris` | `traces:read` | R529 owner-scoped osiris loop; `windowMinutes` digits-only |
+| `GET /api/observability/sla/queue` | `traces:read` + operator role | R530 queue preview (no URLs/bodies); strict `limit` |
+| `POST /api/observability/sla/queue/:id/retry` | `traces:read` + operator role | R530 manual retry of a queued or dead-letter job; 404/409/400 |
+| `POST /api/observability/sla/evaluate` | `traces:read` + operator role | R530 watch enqueues deliveries, processes a bounded batch, syncs osiris tasks; 409 `SLA_WATCH_BUSY` when already running |
+| `GET /api/observability/tasks` | `traces:read` | R530 strict digits-only `limit`/`offset` (400 `TASK_PAGING_INVALID`); paging metadata and row numbering in Call health |
+| `GET /api/observability/osiris` | `traces:read` | R529/R530 owner-scoped osiris loop plus `loop` task effectiveness metric |
 
 ## Limits
 
@@ -100,6 +105,20 @@ listed values only and answer `400` with an `INVALID_*` code.
   provider fetches, `maxRedirects: 0` for guarded fetches).
 - Request bodies use the global console JSON limit; no route accepts an
   unbounded body.
-- This table does not list public auth routes (`/api/auth/*`, `/oauth/*`,
-  `/token`) or read-only POST helpers such as search, preview, simulate,
-  verify and score. Those carry their own scope and never write operator state.
+- This table does not list every mutating route; the complete policy is
+  `console/agent-env-mcp-server/src/lib/route-authz-policy.ts`. All 361
+  mutating routes are checked: 287 gated routes carry `requireOperatorRole`
+  and 74 explicit exemptions are classified as `public_auth`, `self_service`
+  or `read_only` (each with a reason). Static test
+  `console/tests/route-authz-audit.test.ts` fails when a new POST/PATCH/PUT/DELETE
+  route lacks the role and lacks an exemption; the dynamic test in
+  `console/tests/console-views.test.ts` sends an agent token with the admin
+  scope to every gated route and expects 403.
+- SLA queue limits: 200 active jobs, 50 dead letters, 5 attempts, exponential
+  backoff from 1 min to 16 min, batch of 10 jobs per watch; a full queue records
+  `queue_full` without sending. A running SLA watch rejects an overlapping
+  manual or timer run with `SLA_WATCH_BUSY` (409).
+- Call health task paging sends `limit=10&offset` and renders row numbers plus
+  `toolObs.paging` previous/next controls. Tool description side effects and
+  retry labels are checked against runtime annotations in
+  `console/tests/tool-descriptions-scan.test.ts`.
