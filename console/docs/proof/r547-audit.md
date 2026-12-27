@@ -149,8 +149,10 @@ carries the refreshed `src/build-id.ts` (`ec5efcc4769e4bea`).
 
 - Run `52154296880` on `4a6f6589`: `Documentation claims` and the Node jobs
   failed because this proof cited the osiris-lite validator as a local path
-  (`src/mcpAioLoopFeedback.ts`). The reference was corrected to a file name in
-  `955903ee`; `verify-docs` passes locally on the corrected proof.
+  (file name `mcpAioLoopFeedback.ts` under `src`). The reference was corrected
+  to a plain file name in `955903ee`; `verify-docs` passes locally on the
+  corrected proof. The CI note below repeated the path once; that line is fixed
+  in the next docs commit.
 - Run `52155183712` on `955903ee`: 38 of 39 checks passed, including
   `Console container image` (the arm64 QEMU smoke reported healthy),
   `Console chunk budget`, `Operator console suites (1/4..4/4)`,
