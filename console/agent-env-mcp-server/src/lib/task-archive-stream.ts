@@ -76,6 +76,8 @@ export interface TaskArchiveStreamExportResult {
   format: string
   encrypted?: boolean
   encryptionKeyId?: string | null
+  envelope?: boolean
+  envelopeRecipients?: string[]
   rotationPolicy?: TaskArchiveTrustRotationPolicy | null
   outPath: string
   archiveName: string
@@ -103,8 +105,15 @@ export interface TaskArchiveTrustRotationPolicy {
   rotateAfterDays?: number
   graceDays?: number
   requireRotation?: boolean
+  autoRotate?: boolean
   rotatedAt?: string | null
   nextRotationAt?: string | null
+}
+export interface TaskArchiveEnvelopeRecipient {
+  id: string
+  algorithm: 'AES-256-GCM'
+  encryptedKey: string
+  keyFingerprint?: string
 }
 export interface TaskArchiveTrustStore {
   version: 1
@@ -114,6 +123,8 @@ export interface TaskArchiveTrustStore {
   source: string | null
   encryptionKeyId?: string | null
   encryptionKeys?: TaskArchiveEncryptionKey[]
+  recipients?: TaskArchiveEncryptionKey[]
+  rotationHistory?: Array<{ at: string; previousKeyId: string | null; activeKeyId: string; trigger: string; nextRotationAt: string | null }>
   rotationPolicy?: TaskArchiveTrustRotationPolicy | null
 }
 
@@ -152,6 +163,8 @@ export interface TaskArchiveStreamVerifyResult {
   imported: { imported: boolean; targetDir: string | null; files: number; bytes: number } | null
   encrypted?: boolean
   encryptionKeyId?: string | null
+  envelope?: boolean
+  envelopeRecipients?: string[]
   issues: TaskArchiveIntegrityIssue[]
   errorCodes: string[]
 }
@@ -199,6 +212,10 @@ function parseRotationPolicy(raw: unknown): { ok: true; policy: TaskArchiveTrust
   if (value.requireRotation !== undefined) {
     if (typeof value.requireRotation !== 'boolean') return { ok: false, error: 'trust_store_rotation_policy_invalid' }
     policy.requireRotation = value.requireRotation
+  }
+  if (value.autoRotate !== undefined) {
+    if (typeof value.autoRotate !== 'boolean') return { ok: false, error: 'trust_store_rotation_policy_invalid' }
+    policy.autoRotate = value.autoRotate
   }
   for (const field of ['rotatedAt', 'nextRotationAt'] as const) {
     const v = value[field]
@@ -289,6 +306,28 @@ function normalizeTrustStoreInternal(input: unknown, source: string | null): { o
       if (!addEncryptionKey(entry, fallbackId, field === 'previousEncryptionKeys' ? 'previous' : field === 'encryptionKey' ? 'active' : undefined)) return { ok: false, error: 'trust_store_encryption_key_invalid' }
     }
   }
+  // R544: envelope recipients (each recipient key can unwrap the stream data key).
+  const recipientIds = new Set<string>()
+  for (const field of ['recipients', 'recipientKeys', 'envelopeRecipients'] as const) {
+    const value = record[field]
+    if (value === undefined) continue
+    if (!Array.isArray(value)) return { ok: false, error: 'trust_store_recipients_invalid' }
+    for (const entry of value) {
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const row = entry as Record<string, unknown>
+        const rid = typeof row.id === 'string' && row.id.trim() ? row.id.trim() : typeof row.keyId === 'string' && row.keyId.trim() ? row.keyId.trim() : null
+        const existing = rid ? encryptionKeys.find((key) => key.id === rid) : undefined
+        if (existing) {
+          const rawKey = row.key ?? row.material ?? row.encryptionKey
+          const normalizedKey = typeof rawKey === 'string' ? normalizeTaskArchiveEncryptionKeyMaterial(rawKey) : null
+          if (normalizedKey && existing.key === normalizedKey) { recipientIds.add(rid!); continue }
+        }
+      }
+      const beforeCount = encryptionKeys.length
+      if (!addEncryptionKey(entry, null, 'active')) return { ok: false, error: 'trust_store_recipients_invalid' }
+      if (encryptionKeys.length > beforeCount) recipientIds.add(encryptionKeys[encryptionKeys.length - 1]!.id)
+    }
+  }
   const policyParsed = parseRotationPolicy(record.rotationPolicy ?? record.keyRotationPolicy)
   if (!policyParsed.ok) return { ok: false, error: policyParsed.error }
   const rotationPolicy = policyParsed.policy
@@ -298,7 +337,16 @@ function normalizeTrustStoreInternal(input: unknown, source: string | null): { o
   for (const pem of publicKeys) {
     try { taskArchivePublicKeyIdentity(pem) } catch { return { ok: false, error: 'trust_store_public_key_invalid' } }
   }
-  return { ok: true, store: { version: 1, fingerprints: [...fingerprints], keyIds: [...keyIds], publicKeys: [...publicKeys], source, ...(resolvedActiveKeyId ? { encryptionKeyId: resolvedActiveKeyId } : {}), ...(encryptionKeys.length > 0 ? { encryptionKeys } : {}), ...(rotationPolicy ? { rotationPolicy } : {}) } }
+  const rawRecipients = Array.isArray(record.recipients) || Array.isArray(record.recipientKeys) || Array.isArray(record.envelopeRecipients)
+  const recipients = rawRecipients ? encryptionKeys.filter((key) => recipientIds.has(key.id) && key.status !== 'previous' && key.status !== 'retired').map((key) => ({ ...key })) : undefined
+  const rotationHistory = Array.isArray(record.rotationHistory)
+    ? record.rotationHistory.filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry)).slice(-50).map((entry) => ({
+      at: typeof entry.at === 'string' ? entry.at : '', previousKeyId: typeof entry.previousKeyId === 'string' ? entry.previousKeyId : null,
+      activeKeyId: typeof entry.activeKeyId === 'string' ? entry.activeKeyId : '', trigger: typeof entry.trigger === 'string' ? entry.trigger : 'manual',
+      nextRotationAt: typeof entry.nextRotationAt === 'string' ? entry.nextRotationAt : null,
+    })).filter((entry) => entry.at && entry.activeKeyId)
+    : undefined
+  return { ok: true, store: { version: 1, fingerprints: [...fingerprints], keyIds: [...keyIds], publicKeys: [...publicKeys], source, ...(resolvedActiveKeyId ? { encryptionKeyId: resolvedActiveKeyId } : {}), ...(encryptionKeys.length > 0 ? { encryptionKeys } : {}), ...(recipients && recipients.length > 0 ? { recipients } : {}), ...(rotationHistory && rotationHistory.length > 0 ? { rotationHistory } : {}), ...(rotationPolicy ? { rotationPolicy } : {}) } }
 }
 
 export function resolveTaskArchiveTrustStoreEncryptionKey(store: TaskArchiveTrustStore, options: { keyId?: string | null; nowMs?: number; purpose?: 'encrypt' | 'decrypt' } = {}): { ok: true; keyId: string; key: Buffer } | { ok: false; code: string; reason: string } {
@@ -337,7 +385,7 @@ export function checkTaskArchiveTrustStoreRotation(store: TaskArchiveTrustStore,
   return { ok: !error, due, code: error ? 'TASK_ARCHIVE_TRUST_STORE_ROTATION_REQUIRED' : null, activeKeyId: keyId, ageDays, nextRotationAt, reason: error ? 'rotation_required' : due ? 'rotation_due' : null }
 }
 
-export function rotateTaskArchiveTrustStoreKey(input: unknown, options: { nowMs?: number; newKeyId?: string; newKey?: string } = {}): { ok: true; store: TaskArchiveTrustStore; rotatedAt: string; previousKeyId: string | null; activeKeyId: string; nextRotationAt: string | null } | { ok: false; error: string } {
+export function rotateTaskArchiveTrustStoreKey(input: unknown, options: { nowMs?: number; newKeyId?: string; newKey?: string; trigger?: string } = {}): { ok: true; store: TaskArchiveTrustStore; rotatedAt: string; previousKeyId: string | null; activeKeyId: string; nextRotationAt: string | null } | { ok: false; error: string } {
   const normalized = normalizeTrustStoreInternal(input, (input as { source?: string } | null)?.source ?? null)
   if (!normalized.ok) return normalized
   const store = normalized.store
@@ -357,8 +405,80 @@ export function rotateTaskArchiveTrustStoreKey(input: unknown, options: { nowMs?
   const nextRotationAt = maxAgeDays ? new Date(nowMs + maxAgeDays * 86_400_000).toISOString() : null
   const rotationPolicy: TaskArchiveTrustRotationPolicy | null = policy || nextRotationAt ? { ...(policy ?? {}), rotatedAt, ...(nextRotationAt ? { nextRotationAt } : {}) } : null
   const { source: _source, ...persistBase } = store as TaskArchiveTrustStore & Record<string, unknown>
-  const out: TaskArchiveTrustStore = { ...persistBase, version: 1, fingerprints: store.fingerprints, keyIds: store.keyIds, publicKeys: store.publicKeys, source: store.source, encryptionKeyId: newKeyId, encryptionKeys: keys, ...(rotationPolicy ? { rotationPolicy } : {}) }
+  const rotationHistory = [...(store.rotationHistory ?? []), { at: rotatedAt, previousKeyId: activeId, activeKeyId: newKeyId, trigger: options.trigger ?? 'manual', nextRotationAt }].slice(-50)
+  const recipients = store.recipients && store.recipients.length > 0 ? keys.filter((key) => key.status !== 'previous' && key.status !== 'retired') : undefined
+  const out: TaskArchiveTrustStore = { ...persistBase, version: 1, fingerprints: store.fingerprints, keyIds: store.keyIds, publicKeys: store.publicKeys, source: store.source, encryptionKeyId: newKeyId, encryptionKeys: keys, ...(recipients && recipients.length > 0 ? { recipients } : {}), rotationHistory, ...(rotationPolicy ? { rotationPolicy } : {}) }
   return { ok: true, store: out, rotatedAt, previousKeyId: activeId, activeKeyId: newKeyId, nextRotationAt }
+}
+
+// R544: envelope encryption helpers (data key wrapped for each recipient) and scheduled rotation.
+export function wrapTaskArchiveEnvelopeDataKey(dataKey: Buffer, recipientKey: Buffer, recipientId: string): TaskArchiveEnvelopeRecipient {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', recipientKey, iv)
+  cipher.setAAD(Buffer.from(`${TASK_ARCHIVE_STREAM_KIND}:envelope:v1`))
+  const ciphertext = Buffer.concat([cipher.update(dataKey), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return { id: recipientId, algorithm: 'AES-256-GCM', encryptedKey: Buffer.concat([iv, tag, ciphertext]).toString('base64'), keyFingerprint: createHash('sha256').update(recipientKey).digest('hex').slice(0, 16) }
+}
+
+export function unwrapTaskArchiveEnvelopeDataKey(encryptedKey: string, recipientKey: Buffer): Buffer | null {
+  try {
+    const raw = Buffer.from(encryptedKey, 'base64')
+    if (raw.length !== 12 + 16 + 32) return null
+    const decipher = createDecipheriv('aes-256-gcm', recipientKey, raw.subarray(0, 12))
+    decipher.setAAD(Buffer.from(`${TASK_ARCHIVE_STREAM_KIND}:envelope:v1`))
+    decipher.setAuthTag(raw.subarray(12, 28))
+    const dataKey = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()])
+    return dataKey.length === 32 ? dataKey : null
+  } catch { return null }
+}
+
+export function resolveTaskArchiveEnvelopeKey(header: Record<string, unknown>, trustStore: TaskArchiveTrustStore | null, options: { keyId?: string | null; externalKey?: Buffer | null } = {}): { ok: true; keyId: string; recipientId: string; key: Buffer } | { ok: false; code: string; reason: string } {
+  const envelope = header.envelope && typeof header.envelope === 'object' && !Array.isArray(header.envelope) ? header.envelope as Record<string, unknown> : null
+  if (!envelope || envelope.cipher !== 'AES-256-GCM' || !Array.isArray(envelope.recipients)) return { ok: false, code: 'TASK_ARCHIVE_STREAM_CORRUPTED', reason: 'invalid_envelope_header' }
+  const recipients = envelope.recipients.filter((entry): entry is TaskArchiveEnvelopeRecipient => Boolean(entry) && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string' && typeof (entry as Record<string, unknown>).encryptedKey === 'string')
+  if (recipients.length === 0) return { ok: false, code: 'TASK_ARCHIVE_STREAM_CORRUPTED', reason: 'invalid_envelope_header' }
+  const stored = [...(trustStore?.recipients ?? []), ...(trustStore?.encryptionKeys ?? [])]
+  const seen = new Set<string>()
+  const candidates: Array<{ id: string; key: Buffer }> = []
+  for (const entry of stored) {
+    if (seen.has(entry.id)) continue
+    seen.add(entry.id)
+    candidates.push({ id: entry.id, key: Buffer.from(entry.key, 'base64') })
+  }
+  const requested = options.keyId?.trim() || null
+  if (options.externalKey) candidates.unshift({ id: requested ?? 'inline', key: options.externalKey })
+  const ordered = requested ? [...candidates.filter((entry) => entry.id === requested), ...candidates.filter((entry) => entry.id !== requested)] : candidates
+  if (ordered.length === 0) return { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_ENCRYPTION_KEY_MISSING', reason: 'encryption_key_missing' }
+  for (const candidate of ordered) {
+    for (const recipient of recipients) {
+      const dataKey = unwrapTaskArchiveEnvelopeDataKey(recipient.encryptedKey, candidate.key)
+      if (dataKey) return { ok: true, keyId: requested ?? 'envelope', recipientId: candidate.id, key: dataKey }
+    }
+  }
+  return { ok: false, code: 'TASK_ARCHIVE_ENVELOPE_RECIPIENT_UNAUTHORIZED', reason: 'envelope_recipient_unauthorized' }
+}
+
+export async function autoRotateTaskArchiveTrustStoreKey(input: unknown, options: { nowMs?: number; force?: boolean; newKeyId?: string; newKey?: string } = {}): Promise<{ ok: true; rotated: boolean; store: TaskArchiveTrustStore; rotatedAt: string | null; previousKeyId: string | null; activeKeyId: string | null; nextRotationAt: string | null; check: ReturnType<typeof checkTaskArchiveTrustStoreRotation>; audit: { event: string; trigger: string; previousKeyId: string | null; activeKeyId: string | null; rotatedAt: string | null; nextRotationAt: string | null } | null } | { ok: false; error: string }> {
+  const normalized = normalizeTrustStoreInternal(input, (input as { source?: string } | null)?.source ?? null)
+  if (!normalized.ok) return normalized
+  const store = normalized.store
+  const nowMs = options.nowMs ?? Date.now()
+  const check = checkTaskArchiveTrustStoreRotation(store, nowMs)
+  const policy = store.rotationPolicy ?? null
+  const autoEnabled = policy?.autoRotate !== false
+  const hasSchedule = Boolean(policy?.maxAgeDays ?? policy?.rotateAfterDays ?? policy?.nextRotationAt)
+  const due = check.due || (policy?.nextRotationAt ? Date.parse(policy.nextRotationAt) <= nowMs : false)
+  if (!options.force && !(autoEnabled && hasSchedule && due)) {
+    return { ok: true, rotated: false, store, rotatedAt: policy?.rotatedAt ?? null, previousKeyId: null, activeKeyId: check.activeKeyId, nextRotationAt: check.nextRotationAt, check, audit: null }
+  }
+  if (!options.force && !autoEnabled) {
+    return { ok: true, rotated: false, store, rotatedAt: policy?.rotatedAt ?? null, previousKeyId: null, activeKeyId: check.activeKeyId, nextRotationAt: check.nextRotationAt, check, audit: null }
+  }
+  const rotated = rotateTaskArchiveTrustStoreKey(store, { nowMs, ...(options.newKeyId ? { newKeyId: options.newKeyId } : {}), ...(options.newKey ? { newKey: options.newKey } : {}), trigger: 'schedule' })
+  if (!rotated.ok) return rotated
+  const audit = { event: 'observability.task-archive.trust-store.auto_rotated', trigger: options.force ? 'manual' : 'schedule', previousKeyId: rotated.previousKeyId, activeKeyId: rotated.activeKeyId, rotatedAt: rotated.rotatedAt, nextRotationAt: rotated.nextRotationAt }
+  return { ok: true, rotated: true, store: rotated.store, rotatedAt: rotated.rotatedAt, previousKeyId: rotated.previousKeyId, activeKeyId: rotated.activeKeyId, nextRotationAt: rotated.nextRotationAt, check, audit }
 }
 
 export async function loadTaskArchiveTrustStore(storePath: string): Promise<{ ok: true; store: TaskArchiveTrustStore } | { ok: false; error: string }> {
@@ -399,6 +519,7 @@ export async function exportTaskArchiveStream(
     nowMs?: number
     chunkBytes?: number
     encrypt?: boolean
+    envelope?: boolean
     encryptionKeyId?: string
     encryptionKey?: string
     trustStore?: TaskArchiveTrustStore | string | null
@@ -431,8 +552,20 @@ export async function exportTaskArchiveStream(
       loadedTrustStore = normalized.store
     }
   }
-  const wantEncrypt = options.encrypt === true || (options.encrypt !== false && options.trustStore !== undefined && options.trustStore !== null && Boolean(loadedTrustStore?.encryptionKeys?.length))
-  if (wantEncrypt) {
+  const envelopeKeys = loadedTrustStore?.recipients && loadedTrustStore.recipients.length > 0 ? loadedTrustStore.recipients : null
+  const wantEnvelope = options.envelope === true || (options.envelope !== false && envelopeKeys !== null)
+  const wantEncrypt = wantEnvelope || options.encrypt === true || (options.encrypt !== false && options.trustStore !== undefined && options.trustStore !== null && Boolean(loadedTrustStore?.encryptionKeys?.length))
+  let envelopeHeader: { cipher: 'AES-256-GCM'; keyId: 'envelope'; recipients: TaskArchiveEnvelopeRecipient[] } | null = null
+  let envelopeRecipientIds: string[] | undefined
+  if (wantEnvelope) {
+    if (!envelopeKeys || envelopeKeys.length === 0) throw new TaskArchiveIntegrityError([issue('TASK_ARCHIVE_ENVELOPE_RECIPIENTS_MISSING', 'key_chain_invalid', 'envelope_recipients_missing', 'Envelope encryption requires at least one recipient key in the trust store.')])
+    const dataKey = randomBytes(32)
+    const recipients = envelopeKeys.filter((key) => key.status !== 'previous' && key.status !== 'retired' && !key.retiredAt).map((key) => wrapTaskArchiveEnvelopeDataKey(dataKey, Buffer.from(key.key, 'base64'), key.id))
+    if (recipients.length === 0) throw new TaskArchiveIntegrityError([issue('TASK_ARCHIVE_ENVELOPE_RECIPIENTS_MISSING', 'key_chain_invalid', 'envelope_recipients_missing', 'Envelope encryption requires at least one active recipient key in the trust store.')])
+    envelopeHeader = { cipher: 'AES-256-GCM', keyId: 'envelope', recipients }
+    envelopeRecipientIds = recipients.map((entry) => entry.id)
+    encryption = { keyId: 'envelope', key: dataKey }
+  } else if (wantEncrypt) {
     let resolved: ReturnType<typeof resolveTaskArchiveTrustStoreEncryptionKey> | null = null
     if (options.encryptionKey) {
       const material = normalizeTaskArchiveEncryptionKeyMaterial(options.encryptionKey)
@@ -484,7 +617,7 @@ export async function exportTaskArchiveStream(
     streamBytes += magic.length
     const header = Buffer.from(JSON.stringify({
       type: 'header', version: TASK_ARCHIVE_STREAM_VERSION, kind: TASK_ARCHIVE_STREAM_KIND, archiveName: basename(resolvedDir), createdAt,
-      ...(encryption ? { encrypted: true, cipher: 'AES-256-GCM', encryptionKeyId: encryption.keyId, rotationPolicy: loadedTrustStore?.rotationPolicy ?? null } : {}),
+      ...(encryption ? { encrypted: true, cipher: 'AES-256-GCM', encryptionKeyId: encryption.keyId, rotationPolicy: loadedTrustStore?.rotationPolicy ?? null, ...(envelopeHeader ? { envelope: envelopeHeader } : {}) } : {}),
     }), 'utf8')
     await writeTracked('J', header)
     let totalBytes = 0
@@ -581,6 +714,7 @@ export async function exportTaskArchiveStream(
       signature: packageSignature,
       segments,
       encrypted: encryption !== null,
+      ...(envelopeRecipientIds ? { envelope: true, envelopeRecipients: envelopeRecipientIds } : {}),
       encryptionKeyId: encryption?.keyId ?? null,
       rotationPolicy: loadedTrustStore?.rotationPolicy ?? null,
     }
@@ -777,17 +911,33 @@ export async function verifyTaskArchiveStream(
                   issues.push(issue('TASK_ARCHIVE_TRUST_STORE_ENCRYPTION_KEY_MISSING', 'key_chain_invalid', 'encryption_key_missing', 'Encrypted stream requires a trust store with an AES-256-GCM encryption key.'))
                   break
                 }
-                const resolved = resolveTaskArchiveTrustStoreEncryptionKey(trustStore, { keyId, nowMs: options.nowMs ?? Date.now(), purpose: 'decrypt' })
-                if (!resolved.ok) {
-                  issues.push(issue(resolved.code, 'key_chain_invalid', resolved.reason, 'Trust store encryption key cannot decrypt this stream.'))
-                  break
+                if (obj.envelope && typeof obj.envelope === 'object' && !Array.isArray(obj.envelope)) {
+                  const resolvedEnvelope = resolveTaskArchiveEnvelopeKey(obj, trustStore, { keyId })
+                  if (!resolvedEnvelope.ok) {
+                    issues.push(issue(resolvedEnvelope.code, 'key_chain_invalid', resolvedEnvelope.reason, 'Trust store recipient key cannot unwrap the envelope data key.'))
+                    break
+                  }
+                  const rotation = checkTaskArchiveTrustStoreRotation(trustStore, options.nowMs ?? Date.now())
+                  if (trustStore.rotationPolicy?.requireRotation === true && rotation.due) {
+                    issues.push(issue('TASK_ARCHIVE_TRUST_STORE_ROTATION_REQUIRED', 'key_chain_invalid', 'rotation_required', 'Trust store encryption key rotation is required by policy.'))
+                    break
+                  }
+                  result.envelope = true
+                  result.envelopeRecipients = (obj.envelope as { recipients?: Array<{ id?: string }> }).recipients?.map((entry) => String(entry.id ?? '')) ?? []
+                  streamEncryption = { keyId: resolvedEnvelope.keyId, key: resolvedEnvelope.key }
+                } else {
+                  const resolved = resolveTaskArchiveTrustStoreEncryptionKey(trustStore, { keyId, nowMs: options.nowMs ?? Date.now(), purpose: 'decrypt' })
+                  if (!resolved.ok) {
+                    issues.push(issue(resolved.code, 'key_chain_invalid', resolved.reason, 'Trust store encryption key cannot decrypt this stream.'))
+                    break
+                  }
+                  const rotation = checkTaskArchiveTrustStoreRotation(trustStore, options.nowMs ?? Date.now())
+                  if (trustStore.rotationPolicy?.requireRotation === true && rotation.due) {
+                    issues.push(issue('TASK_ARCHIVE_TRUST_STORE_ROTATION_REQUIRED', 'key_chain_invalid', 'rotation_required', 'Trust store encryption key rotation is required by policy.'))
+                    break
+                  }
+                  streamEncryption = { keyId: resolved.keyId, key: resolved.key }
                 }
-                const rotation = checkTaskArchiveTrustStoreRotation(trustStore, options.nowMs ?? Date.now())
-                if (trustStore.rotationPolicy?.requireRotation === true && rotation.due) {
-                  issues.push(issue('TASK_ARCHIVE_TRUST_STORE_ROTATION_REQUIRED', 'key_chain_invalid', 'rotation_required', 'Trust store encryption key rotation is required by policy.'))
-                  break
-                }
-                streamEncryption = { keyId: resolved.keyId, key: resolved.key }
               }
             } else if (!header) {
               issues.push(issue('TASK_ARCHIVE_STREAM_CORRUPTED', 'corrupted_segment', 'missing_header', 'Stream does not start with a header record.'))
@@ -1167,6 +1317,7 @@ export interface TaskArchiveStreamImportResult extends TaskArchiveStreamVerifyRe
   bytesReadFromStream: number
   interrupted?: boolean
   checkpointFile?: string | null
+  progress?: { offset: number; bytesRead: number; streamBytes: number; percent: number; segmentsCompleted: number; segmentsTotal: number }
 }
 
 interface ResumeCheckpoint {
@@ -1310,6 +1461,20 @@ export async function importTaskArchiveStreamResumable(
           issues.push(issue('TASK_ARCHIVE_STREAM_CORRUPTED', 'corrupted_segment', 'invalid_encryption_header', 'Stream encryption header is invalid or unsupported.'))
         } else if (!trustStore) {
           issues.push(issue('TASK_ARCHIVE_TRUST_STORE_ENCRYPTION_KEY_MISSING', 'key_chain_invalid', 'encryption_key_missing', 'Encrypted stream requires a trust store with an AES-256-GCM encryption key.'))
+        } else if (header.envelope && typeof header.envelope === 'object' && !Array.isArray(header.envelope)) {
+          const resolvedEnvelope = resolveTaskArchiveEnvelopeKey(header, trustStore, { keyId: encryptionKeyId })
+          if (!resolvedEnvelope.ok) {
+            issues.push(issue(resolvedEnvelope.code, 'key_chain_invalid', resolvedEnvelope.reason, 'Trust store recipient key cannot unwrap the envelope data key.'))
+          } else {
+            const rotation = checkTaskArchiveTrustStoreRotation(trustStore, nowMs)
+            if (trustStore.rotationPolicy?.requireRotation === true && rotation.due) {
+              issues.push(issue('TASK_ARCHIVE_TRUST_STORE_ROTATION_REQUIRED', 'key_chain_invalid', 'rotation_required', 'Trust store encryption key rotation is required by policy.'))
+            } else {
+              encryption = { keyId: resolvedEnvelope.keyId, key: resolvedEnvelope.key }
+              result.envelope = true
+              result.envelopeRecipients = (header.envelope as { recipients?: Array<{ id?: string }> }).recipients?.map((entry) => String(entry.id ?? '')) ?? []
+            }
+          }
         } else {
           const resolvedKey = resolveTaskArchiveTrustStoreEncryptionKey(trustStore, { keyId: encryptionKeyId, nowMs, purpose: 'decrypt' })
           if (!resolvedKey.ok) {
@@ -1349,6 +1514,7 @@ export async function importTaskArchiveStreamResumable(
         const temp = `${checkpointPath}.tmp-${randomBytes(4).toString('hex')}`
         await writeFile(temp, `${JSON.stringify(payload)}\n`, { mode: 0o600 })
         await rename(temp, checkpointPath)
+        result.progress = { offset, bytesRead: bytesReadFromStream, streamBytes: stat.size, percent: stat.size > 0 ? Math.round(Math.min(1, offset / stat.size) * 10000) / 100 : 0, segmentsCompleted: completed.length, segmentsTotal: 0 }
       }
       const finishSegment = async (): Promise<void> => {
         if (!currentSegment) return
@@ -1577,5 +1743,7 @@ export async function importTaskArchiveStreamResumable(
   }
   result.ok = issues.length === 0 && result.imported?.imported === true
   result.errorCodes = [...new Set(issues.map((entry) => entry.code))]
+  const progressOffset = result.nextOffset || (result.interrupted ? result.resumedFromOffset : result.streamBytes)
+  result.progress = { offset: progressOffset, bytesRead: result.bytesReadFromStream, streamBytes: result.streamBytes, percent: result.streamBytes > 0 ? Math.round(Math.min(1, progressOffset / result.streamBytes) * 10000) / 100 : 0, segmentsCompleted: result.segments.length, segmentsTotal: result.files || result.segments.length }
   return result
 }

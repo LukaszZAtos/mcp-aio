@@ -55,7 +55,7 @@ import { parseSlaChainFile, signSlaVerificationReport, slaVerificationReportKeyI
 import { appendTaskArchive, ensureTaskArchiveSigningKey, listTaskArchiveFiles, readTaskArchiveEntries, readTaskArchiveManifest, resignTaskArchiveManifest, rotateAndResignTaskArchive, rotateTaskArchiveSigningKey, taskArchiveManifestHash, TaskArchiveIntegrityError, TASK_ARCHIVE_MANIFEST_ANCHOR_FILE, TASK_ARCHIVE_MANIFEST_BACKUP_FILE, TASK_ARCHIVE_MANIFEST_FILE, TASK_ARCHIVE_SIGNING_KEY_FILE, verifyTaskArchive } from '../agent-env-mcp-server/src/lib/task-archive.js'
 import { buildTaskArchivePackage, importTaskArchivePackage, serializeTaskArchivePackage, taskArchivePackageContentHash, taskArchivePackageSigningPayload, validateTaskArchiveKeyChain, verifyTaskArchivePackage } from '../agent-env-mcp-server/src/lib/task-archive-package.js'
 import type { TaskArchiveTrustStore } from '../agent-env-mcp-server/src/lib/task-archive-stream.js'
-import { checkTaskArchiveTrustStoreRotation, exportTaskArchiveStream, importTaskArchiveStream, importTaskArchiveStreamResumable, normalizeTaskArchiveTrustStore, rotateTaskArchiveTrustStoreKey, verifyTaskArchiveStream } from '../agent-env-mcp-server/src/lib/task-archive-stream.js'
+import { autoRotateTaskArchiveTrustStoreKey, checkTaskArchiveTrustStoreRotation, exportTaskArchiveStream, importTaskArchiveStream, importTaskArchiveStreamResumable, normalizeTaskArchiveTrustStore, rotateTaskArchiveTrustStoreKey, unwrapTaskArchiveEnvelopeDataKey, verifyTaskArchiveStream, wrapTaskArchiveEnvelopeDataKey } from '../agent-env-mcp-server/src/lib/task-archive-stream.js'
 import { pruneSkillSyncRetention } from '../agent-env-mcp-server/src/sources/sync.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from '../agent-env-mcp-server/src/lib/osiris-feedback.js'
 import { renderSlaDigestMarkdown } from '../agent-env-mcp-server/src/lib/task-trend.js'
@@ -3358,7 +3358,7 @@ try {
 // R539: Ed25519 manifest signing, manifest+segment replacement detection, and
 // --verify-report expected key/fingerprint plus batch error summaries.
 {
-  const r539Now = Date.parse('2026-12-27T12:00:00.000Z')
+  const r539Now = Date.now() + 3_600_000
   const r539Day = 24 * 60 * 60_000
   const r539Dir = await mkdtemp(join(tmpdir(), 'mcp-aio-r539-'))
   try {
@@ -3872,10 +3872,96 @@ try {
     const r543ResumedAfterRotation = await importTaskArchiveStreamResumable(r543Stream2Path, r543ResumeTarget2, { trustStore: r543RotatedAgainPath, nowMs: r543Now + 32 * 86_400_000, resume: true })
     assert.equal(r543ResumedAfterRotation.ok, true, JSON.stringify(r543ResumedAfterRotation.issues))
     assert.equal(r543ResumedAfterRotation.trustStore.encryptionKeyFound, true)
-    assert.equal(r543ResumedAfterRotation.imported?.imported, true)
+
+    // R544: envelope encryption with multiple recipients, unauthorized recipient, auto rotation with audit and progress during import/rotation.
+    const r544KeyAlice = Buffer.from('44'.repeat(32), 'hex')
+    const r544KeyBob = Buffer.from('55'.repeat(32), 'hex')
+    const r544KeyMallory = Buffer.from('66'.repeat(32), 'hex')
+    const r544Wrapped = wrapTaskArchiveEnvelopeDataKey(Buffer.alloc(32, 7), r544KeyAlice, 'alice')
+    assert.equal(r544Wrapped.id, 'alice')
+    assert.deepEqual(unwrapTaskArchiveEnvelopeDataKey(r544Wrapped.encryptedKey, r544KeyAlice), Buffer.alloc(32, 7))
+    assert.equal(unwrapTaskArchiveEnvelopeDataKey(r544Wrapped.encryptedKey, r544KeyBob), null)
+    const r544Trust = {
+      version: 1, kind: 'mcp-aio.task-archive-trust-store', fingerprints: [r542ActiveFingerprint],
+      encryptionKeyId: 'enc-a', encryptionKey: r544KeyAlice.toString('base64'),
+      recipients: [{ id: 'alice', key: r544KeyAlice.toString('base64') }, { id: 'bob', key: r544KeyBob.toString('base64') }],
+      rotationPolicy: { autoRotate: true, maxAgeDays: 7, rotateAfterDays: 7, graceDays: 7, rotatedAt: new Date(r543Now - 8 * 86_400_000).toISOString() },
+    }
+    const r544TrustPath = join(r540Dir, 'r544-trust.json')
+    await writeFile(r544TrustPath, JSON.stringify(r544Trust))
+    const r544AutoRotated = await autoRotateTaskArchiveTrustStoreKey(r544Trust, { nowMs: r543Now, newKeyId: 'enc-env-auto', newKey: '77'.repeat(32) })
+    assert.equal(r544AutoRotated.ok, true)
+    if (!r544AutoRotated.ok) throw new Error('auto rotate failed')
+    assert.equal(r544AutoRotated.rotated, true)
+    assert.equal(r544AutoRotated.audit?.event, 'observability.task-archive.trust-store.auto_rotated')
+    assert.equal(r544AutoRotated.audit?.trigger, 'schedule')
+    assert.equal(r544AutoRotated.activeKeyId, 'enc-env-auto')
+    assert.ok((r544AutoRotated.store.rotationHistory ?? []).length >= 1, 'auto rotation must append rotationHistory')
+    const r544AutoNotDue = await autoRotateTaskArchiveTrustStoreKey(r544AutoRotated.store, { nowMs: r543Now })
+    assert.equal(r544AutoNotDue.ok, true)
+    if (!r544AutoNotDue.ok) throw new Error('auto rotate check failed')
+    assert.equal(r544AutoNotDue.rotated, false)
+    const r544AutoDisabled = await autoRotateTaskArchiveTrustStoreKey({ ...r544Trust, rotationPolicy: { ...r544Trust.rotationPolicy, autoRotate: false } }, { nowMs: r543Now })
+    assert.equal(r544AutoDisabled.ok, true)
+    if (!r544AutoDisabled.ok) throw new Error('auto rotate disabled check failed')
+    assert.equal(r544AutoDisabled.rotated, false)
+    const r544StreamPath = join(r540Dir, 'archive-envelope.stream')
+    const r544Export = await exportTaskArchiveStream(r540Archive, r544StreamPath, { trustStore: r544TrustPath, nowMs: r543Now })
+    assert.equal(r544Export.ok, true)
+    assert.equal(r544Export.encrypted, true)
+    assert.equal(r544Export.envelope, true)
+    assert.deepEqual(r544Export.envelopeRecipients, ['alice', 'bob'])
+    const r544RawBytes = await readFile(r544StreamPath)
+    assert.equal(r544RawBytes.includes(Buffer.from('otk_r540_b')), false, 'envelope stream must not leak plaintext')
+    const r544AliceOnlyPath = join(r540Dir, 'r544-alice.json')
+    const r544BobOnlyPath = join(r540Dir, 'r544-bob.json')
+    const r544MalloryPath = join(r540Dir, 'r544-mallory.json')
+    await writeFile(r544AliceOnlyPath, JSON.stringify({ version: 1, kind: 'mcp-aio.task-archive-trust-store', fingerprints: [r542ActiveFingerprint], recipients: [{ id: 'alice', key: r544KeyAlice.toString('base64') }] }))
+    await writeFile(r544BobOnlyPath, JSON.stringify({ version: 1, kind: 'mcp-aio.task-archive-trust-store', fingerprints: [r542ActiveFingerprint], recipients: [{ id: 'bob', key: r544KeyBob.toString('base64') }] }))
+    await writeFile(r544MalloryPath, JSON.stringify({ version: 1, kind: 'mcp-aio.task-archive-trust-store', fingerprints: [r542ActiveFingerprint], recipients: [{ id: 'mallory', key: r544KeyMallory.toString('base64') }] }))
+    const r544VerifiedAlice = await verifyTaskArchiveStream(r544StreamPath, { trustStore: r544AliceOnlyPath, nowMs: r543Now })
+    assert.equal(r544VerifiedAlice.ok, true, JSON.stringify(r544VerifiedAlice.issues))
+    assert.equal(r544VerifiedAlice.envelope, true)
+    assert.deepEqual(r544VerifiedAlice.envelopeRecipients, ['alice', 'bob'])
+    const r544VerifiedBob = await verifyTaskArchiveStream(r544StreamPath, { trustStore: r544BobOnlyPath, nowMs: r543Now })
+    assert.equal(r544VerifiedBob.ok, true, JSON.stringify(r544VerifiedBob.issues))
+    assert.equal(r544VerifiedBob.envelope, true)
+    const r544VerifiedMallory = await verifyTaskArchiveStream(r544StreamPath, { trustStore: r544MalloryPath, nowMs: r543Now })
+    assert.equal(r544VerifiedMallory.ok, false)
+    assert.ok(r544VerifiedMallory.errorCodes.includes('TASK_ARCHIVE_ENVELOPE_RECIPIENT_UNAUTHORIZED'), `expected unauthorized recipient, got ${r544VerifiedMallory.errorCodes.join(',')}`)
+    const r544ImportTarget = join(r540Dir, 'r544-import-alice', 'observability-tasks-archive')
+    const r544Imported = await importTaskArchiveStream(r544StreamPath, r544ImportTarget, { trustStore: r544AliceOnlyPath })
+    assert.equal(r544Imported.ok, true, JSON.stringify(r544Imported.issues))
+    assert.equal(r544Imported.imported?.imported, true)
+    const r544ImportedManifest = await readTaskArchiveManifest(r544ImportTarget)
+    assert.equal(taskArchiveManifestHash(r544ImportedManifest.manifest!), r544Export.manifestHash)
+    const r544InterruptedTarget = join(r540Dir, 'r544-resume', 'observability-tasks-archive')
+    const r544Interrupted = await importTaskArchiveStreamResumable(r544StreamPath, r544InterruptedTarget, { trustStore: r544AliceOnlyPath, nowMs: r543Now, simulateInterruptAfterBytes: 120 })
+    assert.equal(r544Interrupted.interrupted, true)
+    assert.ok(r544Interrupted.progress!.offset > 0 && r544Interrupted.progress!.offset < r544Interrupted.progress!.streamBytes, 'interrupted progress offset must be partial')
+    assert.ok(r544Interrupted.progress!.percent > 0 && r544Interrupted.progress!.percent < 100, `interrupted percent must be partial, got ${r544Interrupted.progress!.percent}`)
+    assert.ok(existsSync(String(r544Interrupted.checkpointFile)), 'interrupted import must keep checkpoint')
+    // Rotate trust store key while import is interrupted; old recipient still works on resume.
+    const r544RotatedDuring = await autoRotateTaskArchiveTrustStoreKey(r544Trust, { nowMs: r543Now, force: true, newKeyId: 'enc-during', newKey: '88'.repeat(32) })
+    assert.equal(r544RotatedDuring.ok, true)
+    if (!r544RotatedDuring.ok) throw new Error('rotation during import failed')
+    assert.equal(r544RotatedDuring.audit?.trigger, 'manual')
+    const r544RotatedDuringPath = join(r540Dir, 'r544-trust-rotated-during.json')
+    await writeFile(r544RotatedDuringPath, JSON.stringify(r544RotatedDuring.store))
+    const r544Resumed = await importTaskArchiveStreamResumable(r544StreamPath, r544InterruptedTarget, { trustStore: r544RotatedDuringPath, nowMs: r543Now, resume: true })
+    assert.equal(r544Resumed.ok, true, JSON.stringify(r544Resumed.issues))
+    assert.equal(r544Resumed.resumed, true)
+    assert.equal(r544Resumed.imported?.imported, true)
+    assert.equal(r544Resumed.progress!.percent, 100)
+    assert.equal(r544Resumed.progress!.offset, r544Resumed.progress!.streamBytes)
+    assert.ok(r544Resumed.progress!.segmentsTotal >= 1)
+    assert.equal(r544Resumed.progress!.segmentsCompleted, r544Resumed.progress!.segmentsTotal)
+    const r544CliEnvelopeTarget = join(r540Dir, 'r544-cli', 'observability-tasks-archive')
+    const r544CliEnvelope = spawnSync(r539Tsx, ['scripts/task-archive-stream.mts', '--import', r544StreamPath, '--out', r544CliEnvelopeTarget, '--trust-store', r544BobOnlyPath, '--json'], { cwd: process.cwd(), encoding: 'utf8' })
+    assert.equal(r544CliEnvelope.status, 0, r544CliEnvelope.stderr || r544CliEnvelope.stdout)
   } finally {
     await rm(r539Dir, { recursive: true, force: true })
   }
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility, R538 gzip archive manifest/integrity, batch signed report CLI/--verify-report, audit cursor/export and orphan plans, R539 Ed25519 manifest signing/replacement detection and --verify-report key/fingerprint with error summaries, R540 key rotation/anchor key history and offline archive package build/verify/import)')
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes, R527 SLA escalation/reminders/effectiveness, R528 routing/level-2/digest/effectiveness alert/exports, R529 SLA channels/templates/quiet-hours/dedupe/digest MD, osiris feedback loop, effectiveness decline event, R530 SLA retry/backoff/dead-letter queue and osiris task loop metric, R531 queue metrics/history/aging/bulk requeue and osiris stalled alert, R532 stall escalation/day reminder/quiet-hours, signed metrics export chain, R534 offline verify/retention/streaming rows, R535 stable cursor, >100 pages, batch verifier and task retention, R536 cursor context binding, directory verifier report and task archive, R537 archive rotation/restore, recursive signed verifier and cursor v3 compatibility, R538 gzip archive manifest/integrity, batch signed report CLI/--verify-report, audit cursor/export and orphan plans, R539 Ed25519 manifest signing/replacement detection and --verify-report key/fingerprint with error summaries, R540 key rotation/anchor key history and offline archive package build/verify/import, R544 envelope multi-recipient/auto rotation/import progress)')

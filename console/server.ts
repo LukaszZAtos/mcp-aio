@@ -3,7 +3,7 @@ import { ComparisonRunNotFoundError } from './agent-env-mcp-server/src/store/doj
 import { isLegacySwarmSimulation } from './agent-env-mcp-server/src/store/runs.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
-import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { appendFile, lstat, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
@@ -13,6 +13,7 @@ import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, deflateRawSync, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
+import { autoRotateTaskArchiveTrustStoreKey, loadTaskArchiveTrustStore } from './agent-env-mcp-server/src/lib/task-archive-stream.js'
 import { workspaceProbe } from './src/server/workspace-probe.js'
 import {
   diagnoseProjectBinding,
@@ -8464,6 +8465,16 @@ export async function createMcpAioApp(
     timezone?: string
     intervalMs?: number
     states?: RetentionStateName[]
+    label?: string
+    mode?: 'open' | 'closed'
+  }
+  interface RetentionScheduleMaintenanceWindow {
+    id: string
+    days: number[]
+    startMinute: number
+    endMinute: number
+    timezone?: string
+    reason?: string
   }
   interface RetentionScheduleQuietWindow {
     id: string
@@ -8569,6 +8580,57 @@ export async function createMcpAioApp(
       windows.push({ id, channel: channelRaw, ...(routeKey ? { routeKey } : {}), days, startMinute, endMinute, ...(timezone ? { timezone } : {}) })
     }
     return { ok: true, windows }
+  }
+  function normalizeRetentionMaintenanceWindows(raw: unknown): { ok: true; windows: RetentionScheduleMaintenanceWindow[] } | { ok: false; code: string } {
+    const code = 'INVALID_RETENTION_SCHEDULE_MAINTENANCE_WINDOWS'
+    if (raw === null) return { ok: true, windows: [] }
+    if (!Array.isArray(raw) || raw.length > 48) return { ok: false, code }
+    const windows: RetentionScheduleMaintenanceWindow[] = []
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, code }
+      const value = item as Record<string, unknown>
+      const id = typeof value.id === 'string' && value.id.trim() ? value.id.trim() : `maintenance-${windows.length + 1}`
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || seen.has(id)) return { ok: false, code }
+      seen.add(id)
+      let days: number[] = [0, 1, 2, 3, 4, 5, 6]
+      if (value.days !== undefined) {
+        if (!Array.isArray(value.days) || value.days.length === 0 || value.days.length > 7) return { ok: false, code }
+        const out: number[] = []
+        for (const day of value.days) {
+          if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) return { ok: false, code }
+          if (!out.includes(day)) out.push(day)
+        }
+        days = out.sort((a, b) => a - b)
+      }
+      const startMinute = value.startMinute
+      const endMinute = value.endMinute
+      if (typeof startMinute !== 'number' || !Number.isInteger(startMinute) || startMinute < 0 || startMinute > 1439 ||
+        typeof endMinute !== 'number' || !Number.isInteger(endMinute) || endMinute < 1 || endMinute > 1440 || startMinute >= endMinute) return { ok: false, code }
+      let timezone: string | undefined
+      if (value.timezone !== undefined && value.timezone !== null && value.timezone !== '') {
+        if (typeof value.timezone !== 'string' || !retentionTimezoneValid(value.timezone)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_TIMEZONE' }
+        timezone = value.timezone
+      }
+      let reason: string | undefined
+      if (value.reason !== undefined && value.reason !== null && value.reason !== '') {
+        if (typeof value.reason !== 'string' || value.reason.length > 200 || /[\u0000-\u001f\u007f]/.test(value.reason)) return { ok: false, code }
+        reason = value.reason.trim() || undefined
+      }
+      windows.push({ id, days, startMinute, endMinute, ...(timezone ? { timezone } : {}), ...(reason ? { reason } : {}) })
+    }
+    return { ok: true, windows }
+  }
+  function normalizeRetentionLevel3Routes(raw: unknown): { ok: true; routes: string[] } | { ok: false; code: string } {
+    const code = 'INVALID_RETENTION_SCHEDULE_LEVEL3_ROUTES'
+    if (raw === null) return { ok: true, routes: [] }
+    if (!Array.isArray(raw) || raw.length > 24) return { ok: false, code }
+    const routes: string[] = []
+    for (const entry of raw) {
+      if (typeof entry !== 'string' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(entry.trim())) return { ok: false, code }
+      if (!routes.includes(entry.trim())) routes.push(entry.trim())
+    }
+    return { ok: true, routes }
   }
   function normalizeRetentionTemplateRules(raw: unknown): { ok: true; rules: RetentionScheduleTemplateRule[] } | { ok: false; code: string } {
     const code = 'INVALID_RETENTION_SCHEDULE_ALARM_TEMPLATE_RULES'
@@ -8677,7 +8739,22 @@ export async function createMcpAioApp(
         if (typeof value.timezone !== 'string' || !retentionTimezoneValid(value.timezone)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_TIMEZONE', error: 'INVALID_RETENTION_SCHEDULE_TIMEZONE' }
         timezone = value.timezone
       }
-      windows.push({ id, days, startMinute, endMinute, ...(timezone ? { timezone } : {}), ...(intervalMs !== undefined ? { intervalMs } : {}), ...(states ? { states } : {}) })
+      let label: string | undefined
+      if (value.label !== undefined || value.name !== undefined) {
+        const rawLabel = value.label ?? value.name
+        if (typeof rawLabel !== 'string' || rawLabel.length > 80 || /[\u0000-\u001f\u007f]/.test(rawLabel)) return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        if (rawLabel.trim()) label = rawLabel.trim()
+      }
+      let mode: 'open' | 'closed' | undefined
+      if (value.mode !== undefined) {
+        if (value.mode !== 'open' && value.mode !== 'closed') return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        mode = value.mode
+      }
+      if (value.open !== undefined) {
+        if (typeof value.open !== 'boolean') return { ok: false, code: 'INVALID_RETENTION_SCHEDULE_WINDOWS', error: 'INVALID_RETENTION_SCHEDULE_WINDOWS' }
+        mode = value.open ? 'open' : 'closed'
+      }
+      windows.push({ id, days, startMinute, endMinute, ...(timezone ? { timezone } : {}), ...(intervalMs !== undefined ? { intervalMs } : {}), ...(states ? { states } : {}), ...(label ? { label } : {}), ...(mode ? { mode } : {}) })
     }
     windows.sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute || a.id.localeCompare(b.id))
     const conflicts: Array<Record<string, unknown>> = []
@@ -8725,7 +8802,12 @@ export async function createMcpAioApp(
     return { ok: true, stateLimits: out }
   }
 
+  function retentionExceptionWindowAt(config: RetentionScheduleConfig, nowMs: number): RetentionScheduleWindow | null {
+    return config.exceptionWindows.find((window) => retentionWindowAt(window, nowMs)) ?? null
+  }
   function retentionCurrentWindow(config: RetentionScheduleConfig, nowMs: number): RetentionScheduleWindow | null {
+    const exception = retentionExceptionWindowAt(config, nowMs)
+    if (exception) return exception.mode === 'open' ? exception : null
     if (config.windows.length === 0) return null
     const matching = config.windows.filter((window) => retentionWindowAt(window, nowMs))
     if (matching.length === 0) return null
@@ -8733,12 +8815,14 @@ export async function createMcpAioApp(
   }
 
   function retentionScheduleWindowAllows(config: RetentionScheduleConfig, nowMs: number): boolean {
+    const exception = retentionExceptionWindowAt(config, nowMs)
+    if (exception) return exception.mode === 'open'
     if (config.windows.length === 0) return true
     return retentionCurrentWindow(config, nowMs) !== null
   }
 
   function nextRetentionWindowStart(config: RetentionScheduleConfig, nowMs: number): string | null {
-    if (config.windows.length === 0) return null
+    if (config.windows.length === 0 && config.exceptionWindows.length === 0) return null
     let best: number | null = null
     for (const window of config.windows) {
       for (const occurrence of retentionWindowOccurrences(window, nowMs, 9)) {
@@ -8746,6 +8830,9 @@ export async function createMcpAioApp(
       }
     }
     return best === null ? null : new Date(best).toISOString()
+  }
+  function retentionMaintenanceWindowAt(config: RetentionScheduleConfig, nowMs: number): RetentionScheduleMaintenanceWindow | null {
+    return config.alarmMaintenanceWindows.find((window) => retentionWindowAt(window, nowMs)) ?? null
   }
   function retentionEscalationWindowAllows(config: RetentionScheduleConfig, nowMs: number): boolean {
     if (config.alarmEscalationWindows.length === 0) return true
@@ -8793,6 +8880,10 @@ export async function createMcpAioApp(
       alarmQuietWindows: config.alarmQuietWindows.map((window) => ({ ...window, days: [...window.days] })),
       alarmTemplateRules: config.alarmTemplateRules.map((rule) => ({ ...rule, ...(rule.severity ? { severity: [...rule.severity] } : {}), ...(rule.routeKeys ? { routeKeys: [...rule.routeKeys] } : {}) })),
       windows: config.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })),
+      exceptionWindows: config.exceptionWindows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })),
+      scheduleDualApproval: config.scheduleDualApproval,
+      alarmMaintenanceWindows: config.alarmMaintenanceWindows.map((window) => ({ ...window, days: [...window.days] })),
+      alarmLevel3ExtraRoutes: [...config.alarmLevel3ExtraRoutes],
       stateLimits: config.stateLimits,
     }
   }
@@ -8808,7 +8899,7 @@ export async function createMcpAioApp(
   }
 
   function validateRetentionSchedulePatch(current: RetentionScheduleConfig, body: Record<string, unknown>): { ok: true; next: RetentionScheduleConfig; changed: string[] } | { ok: false; code: string; error: string; conflicts?: Array<Record<string, unknown>> } {
-    const next: RetentionScheduleConfig = { ...current, alarmChannelTemplates: { ...current.alarmChannelTemplates }, alarmEscalationWindows: current.alarmEscalationWindows.map((window) => ({ ...window, days: [...window.days] })), alarmQuietWindows: current.alarmQuietWindows.map((window) => ({ ...window, days: [...window.days] })), alarmTemplateRules: current.alarmTemplateRules.map((rule) => ({ ...rule })), windows: current.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })), stateLimits: current.stateLimits }
+    const next: RetentionScheduleConfig = { ...current, alarmChannelTemplates: { ...current.alarmChannelTemplates }, alarmEscalationWindows: current.alarmEscalationWindows.map((window) => ({ ...window, days: [...window.days] })), alarmQuietWindows: current.alarmQuietWindows.map((window) => ({ ...window, days: [...window.days] })), alarmMaintenanceWindows: current.alarmMaintenanceWindows.map((window) => ({ ...window, days: [...window.days] })), alarmLevel3ExtraRoutes: [...current.alarmLevel3ExtraRoutes], alarmTemplateRules: current.alarmTemplateRules.map((rule) => ({ ...rule })), windows: current.windows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })), exceptionWindows: current.exceptionWindows.map((window) => ({ ...window, days: [...window.days], ...(window.states ? { states: [...window.states] } : {}) })), stateLimits: current.stateLimits }
     const fail = (code: string, conflicts?: Array<Record<string, unknown>>) => ({ ok: false as const, code, error: code, ...(conflicts ? { conflicts } : {}) })
     if (body.enabled !== undefined) {
       if (typeof body.enabled !== 'boolean') return fail('INVALID_RETENTION_SCHEDULE_ENABLED')
@@ -8890,6 +8981,26 @@ export async function createMcpAioApp(
       if (!normalized.ok) return fail(normalized.code)
       next.stateLimits = normalized.stateLimits
     }
+    if (body.exceptionWindows !== undefined || body.holidayWindows !== undefined) {
+      const normalized = normalizeRetentionScheduleWindows(body.exceptionWindows ?? body.holidayWindows, { checkConflicts: false })
+      if (!normalized.ok) return fail(normalized.code === 'INVALID_RETENTION_SCHEDULE_WINDOWS' ? 'INVALID_RETENTION_SCHEDULE_EXCEPTION_WINDOWS' : normalized.code, normalized.conflicts)
+      next.exceptionWindows = normalized.windows
+    }
+    if (body.scheduleDualApproval !== undefined || body.dualApproval !== undefined || body.requireDualApproval !== undefined || body.dualApprovalRequired !== undefined) {
+      const rawDual = body.scheduleDualApproval ?? body.dualApproval ?? body.requireDualApproval ?? body.dualApprovalRequired
+      if (typeof rawDual !== 'boolean') return fail('INVALID_RETENTION_SCHEDULE_DUAL_APPROVAL')
+      next.scheduleDualApproval = rawDual
+    }
+    if (body.alarmMaintenanceWindows !== undefined) {
+      const normalized = normalizeRetentionMaintenanceWindows(body.alarmMaintenanceWindows)
+      if (!normalized.ok) return fail(normalized.code)
+      next.alarmMaintenanceWindows = normalized.windows
+    }
+    if (body.alarmLevel3ExtraRoutes !== undefined || body.alarmLevel3Routes !== undefined) {
+      const normalized = normalizeRetentionLevel3Routes(body.alarmLevel3ExtraRoutes ?? body.alarmLevel3Routes)
+      if (!normalized.ok) return fail(normalized.code)
+      next.alarmLevel3ExtraRoutes = normalized.routes
+    }
     if (body.comment !== undefined && (typeof body.comment !== 'string' || body.comment.length > 500 || /[\u0000-\u001f\u007f]/.test(body.comment))) return fail('INVALID_RETENTION_SCHEDULE_COMMENT')
     const changed: string[] = []
     const beforeSnap = retentionScheduleConfigSnapshot(current)
@@ -8912,7 +9023,11 @@ export async function createMcpAioApp(
     alarmEscalationWindows: RetentionScheduleWindow[]
     alarmQuietWindows: RetentionScheduleQuietWindow[]
     alarmTemplateRules: RetentionScheduleTemplateRule[]
+    alarmMaintenanceWindows: RetentionScheduleMaintenanceWindow[]
+    alarmLevel3ExtraRoutes: string[]
     windows: RetentionScheduleWindow[]
+    exceptionWindows: RetentionScheduleWindow[]
+    scheduleDualApproval: boolean
     stateLimits: RetentionStateLimits
     updatedAt: string | null
     updatedBy: string | null
@@ -8931,7 +9046,11 @@ export async function createMcpAioApp(
       alarmEscalationWindows: [],
       alarmQuietWindows: [],
       alarmTemplateRules: [],
+      alarmMaintenanceWindows: [],
+      alarmLevel3ExtraRoutes: [],
       windows: [],
+      exceptionWindows: [],
+      scheduleDualApproval: false,
       stateLimits: {},
       updatedAt: null,
       updatedBy: null,
@@ -8967,6 +9086,10 @@ export async function createMcpAioApp(
       const rawEscalationWindows = parsed.alarmEscalationWindows !== undefined ? normalizeRetentionScheduleWindows(parsed.alarmEscalationWindows, { checkConflicts: false }) : null
       const rawQuietWindows = parsed.alarmQuietWindows !== undefined ? normalizeRetentionQuietWindows(parsed.alarmQuietWindows) : null
       const rawTemplateRules = parsed.alarmTemplateRules !== undefined || parsed.alarmTemplateConditions !== undefined ? normalizeRetentionTemplateRules(parsed.alarmTemplateRules ?? parsed.alarmTemplateConditions) : null
+      const rawMaintenance = parsed.alarmMaintenanceWindows !== undefined ? normalizeRetentionMaintenanceWindows(parsed.alarmMaintenanceWindows) : null
+      const rawLevel3Routes = parsed.alarmLevel3ExtraRoutes !== undefined || parsed.alarmLevel3Routes !== undefined ? normalizeRetentionLevel3Routes(parsed.alarmLevel3ExtraRoutes ?? parsed.alarmLevel3Routes) : null
+      const rawException = parsed.exceptionWindows !== undefined || parsed.holidayWindows !== undefined ? normalizeRetentionScheduleWindows(parsed.exceptionWindows ?? parsed.holidayWindows, { checkConflicts: false }) : null
+      const rawDual = parsed.scheduleDualApproval ?? parsed.dualApproval ?? parsed.requireDualApproval ?? parsed.dualApprovalRequired
       const rawTemplates = parsed.alarmChannelTemplates && typeof parsed.alarmChannelTemplates === 'object' && !Array.isArray(parsed.alarmChannelTemplates)
         ? parsed.alarmChannelTemplates as Record<string, unknown> : null
       const templateValue = (kind: 'webhook' | 'paging'): string => {
@@ -8987,7 +9110,11 @@ export async function createMcpAioApp(
         alarmEscalationWindows: rawEscalationWindows && rawEscalationWindows.ok ? rawEscalationWindows.windows : defaults.alarmEscalationWindows,
         alarmQuietWindows: rawQuietWindows && rawQuietWindows.ok ? rawQuietWindows.windows : defaults.alarmQuietWindows,
         alarmTemplateRules: rawTemplateRules && rawTemplateRules.ok ? rawTemplateRules.rules : defaults.alarmTemplateRules,
+        alarmMaintenanceWindows: rawMaintenance && rawMaintenance.ok ? rawMaintenance.windows : defaults.alarmMaintenanceWindows,
+        alarmLevel3ExtraRoutes: rawLevel3Routes && rawLevel3Routes.ok ? rawLevel3Routes.routes : defaults.alarmLevel3ExtraRoutes,
         windows: parsedWindows && parsedWindows.ok ? parsedWindows.windows : defaults.windows,
+        exceptionWindows: rawException && rawException.ok ? rawException.windows : defaults.exceptionWindows,
+        scheduleDualApproval: typeof rawDual === 'boolean' ? rawDual : defaults.scheduleDualApproval,
         stateLimits: parsedLimits && parsedLimits.ok ? parsedLimits.stateLimits : defaults.stateLimits,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : null,
@@ -9022,7 +9149,14 @@ export async function createMcpAioApp(
       alarmQuietWindows: config.alarmQuietWindows,
       alarmTemplateRules: config.alarmTemplateRules,
       escalationWindowActive: retentionEscalationWindowAllows(config, Date.now()),
+      alarmMaintenanceWindows: config.alarmMaintenanceWindows,
+      alarmMaintenanceActive: retentionMaintenanceWindowAt(config, Date.now()) !== null,
+      alarmLevel3ExtraRoutes: config.alarmLevel3ExtraRoutes,
       windows: config.windows,
+      exceptionWindows: config.exceptionWindows,
+      activeExceptionWindow: retentionExceptionWindowAt(config, Date.now()),
+      scheduleDualApproval: config.scheduleDualApproval,
+      dualApprovalRequired: config.scheduleDualApproval,
       stateLimits: config.stateLimits,
       windowActive: retentionScheduleWindowAllows(config, Date.now()),
       currentWindow: retentionCurrentWindow(config, Date.now()),
@@ -9200,14 +9334,20 @@ export async function createMcpAioApp(
     const records: Array<Record<string, unknown>> = []
     const suppressed: Array<Record<string, unknown>> = []
     let deliveries = 0
+    const maintenance = retentionMaintenanceWindowAt(config, nowMs)
     for (const [routeKey, route] of Object.entries(stores.config.slaRoutes)) {
       if (!route || !Array.isArray(route.channels) || route.channels.length === 0) continue
+      if (level < 3 && config.alarmLevel3ExtraRoutes.includes(routeKey)) continue
       routes.push(routeKey)
       const activeChannels: Array<(typeof route.channels)[number]> = []
       for (const channel of route.channels) {
+        if (maintenance) {
+          suppressed.push({ routeKey, type: channel.type, quietWindowId: maintenance.id, quietEndMinute: maintenance.endMinute, kind: 'maintenance', ...(maintenance.reason ? { reason: maintenance.reason } : {}) })
+          continue
+        }
         const quiet = retentionChannelQuiet(config, channel.type, routeKey, nowMs)
         if (quiet) {
-          suppressed.push({ routeKey, type: channel.type, quietWindowId: quiet.id, quietEndMinute: quiet.endMinute })
+          suppressed.push({ routeKey, type: channel.type, quietWindowId: quiet.id, quietEndMinute: quiet.endMinute, kind: 'quiet' })
           continue
         }
         const template = retentionTemplateFor(config, channel.type, routeKey, alarm, level) || channel.template || undefined
@@ -9321,6 +9461,13 @@ export async function createMcpAioApp(
           deliveries: typeof previous.deliveries === 'number' ? previous.deliveries : 0,
           routeFailures: Array.isArray(previous.routeFailures) ? previous.routeFailures : [],
           suppressedChannels: Array.isArray(previous.suppressedChannels) ? previous.suppressedChannels : [],
+          acknowledged: false,
+          ackFingerprint: null,
+          ackedAt: null,
+          ackedBy: null,
+          ackedByTokenId: null,
+          ackNote: null,
+          ackedEventId: null,
         }
         await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(recovered, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
         return {
@@ -9371,6 +9518,13 @@ export async function createMcpAioApp(
       level3Count: sameFingerprint && typeof previous.level3Count === 'number' ? previous.level3Count : 0,
       level3Deliveries: sameFingerprint && typeof previous.level3Deliveries === 'number' ? previous.level3Deliveries : 0,
       suppressedChannels: sameFingerprint && Array.isArray(previous.suppressedChannels) ? previous.suppressedChannels : [],
+      acknowledged: sameFingerprint && previous.acknowledged === true && typeof previous.ackFingerprint === 'string' && previous.ackFingerprint === fingerprint,
+      ackFingerprint: sameFingerprint && typeof previous.ackFingerprint === 'string' ? previous.ackFingerprint : null,
+      ackedAt: sameFingerprint && typeof previous.ackedAt === 'string' ? previous.ackedAt : null,
+      ackedBy: sameFingerprint && typeof previous.ackedBy === 'string' ? previous.ackedBy : null,
+      ackedByTokenId: sameFingerprint && typeof previous.ackedByTokenId === 'string' ? previous.ackedByTokenId : null,
+      ackNote: sameFingerprint && typeof previous.ackNote === 'string' ? previous.ackNote : null,
+      ackedEventId: sameFingerprint && typeof previous.ackedEventId === 'string' ? previous.ackedEventId : null,
       lastStatus: typeof alarm.lastStatus === 'string' ? alarm.lastStatus : 'never',
       codes: (Array.isArray(alarm.codes) ? alarm.codes as string[] : []).join(','),
       reasons: (Array.isArray(alarm.reasons) ? alarm.reasons as string[] : []).join(','),
@@ -9399,7 +9553,8 @@ export async function createMcpAioApp(
       state.suppressedChannels = send.suppressed
     }
     const alreadyLevel2 = sameFingerprint && previous.level2Notified === true && (typeof previous.level2Fingerprint !== 'string' || previous.level2Fingerprint === fingerprint)
-    const level2Due = options.forceLevel2 === true || options.level === 3 || retentionAlarmLevel2Due(alarm, state, config, nowMs)
+    const acknowledged = state.acknowledged === true
+    const level2Due = options.forceLevel2 === true || options.level === 3 || (!acknowledged && retentionAlarmLevel2Due(alarm, state, config, nowMs))
     if (level2Due && !alreadyLevel2) {
       const send2 = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 2, fingerprint)
       const eventId2 = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 2, fingerprint ?? 'none', send2, manual || options.forceLevel2 === true, actor, actorTokenId)
@@ -9418,7 +9573,7 @@ export async function createMcpAioApp(
     }
     const alreadyLevel3 = sameFingerprint && previous.level3Notified === true && (typeof previous.level3Fingerprint !== 'string' || previous.level3Fingerprint === fingerprint)
     const manualLevel3 = options.forceLevel3 === true || options.level === 3
-    const level3Due = manualLevel3 || (retentionAlarmLevel3Due(alarm, state, config, nowMs) && retentionEscalationWindowAllows(config, nowMs))
+    const level3Due = manualLevel3 || (!acknowledged && retentionAlarmLevel3Due(alarm, state, config, nowMs) && retentionEscalationWindowAllows(config, nowMs))
     if (level3Due && !alreadyLevel3) {
       const send3 = await deliverRetentionAlarmNotifications(alarm, config, nowMs, 3, fingerprint)
       const eventId3 = await recordRetentionAlarmAudit(alarm, config, persisted, nowMs, 3, fingerprint ?? 'none', send3, manual || manualLevel3, actor, actorTokenId)
@@ -9459,6 +9614,12 @@ export async function createMcpAioApp(
       lastNotificationEventId: state.lastNotificationEventId,
       deliveryRoutes: state.deliveryRoutes,
       routeFailures: state.routeFailures,
+      acknowledged: state.acknowledged === true,
+      ackedAt: state.ackedAt,
+      ackedBy: state.ackedBy,
+      ackedByTokenId: state.ackedByTokenId,
+      ackNote: state.ackNote,
+      ackedEventId: state.ackedEventId,
       level2At: state.level2At,
       level2EventId: state.level2EventId,
       level2Count: state.level2Count,
@@ -9497,6 +9658,14 @@ export async function createMcpAioApp(
     alarm.level3Count = typeof alarmState.level3Count === 'number' ? alarmState.level3Count : 0
     alarm.level3Deliveries = typeof alarmState.level3Deliveries === 'number' ? alarmState.level3Deliveries : 0
     alarm.escalationLevel = alarm.level3Notified ? 3 : alarm.level2Notified ? 2 : alarm.notified ? 1 : 0
+    alarm.acknowledged = alarm.active === true && alarmState.active === true && alarmState.acknowledged === true && typeof alarmState.ackFingerprint === 'string' && alarmState.ackFingerprint === alarmFingerprint
+    alarm.ackedAt = typeof alarmState.ackedAt === 'string' ? alarmState.ackedAt : null
+    alarm.ackedBy = typeof alarmState.ackedBy === 'string' ? alarmState.ackedBy : null
+    alarm.ackedByTokenId = typeof alarmState.ackedByTokenId === 'string' ? alarmState.ackedByTokenId : null
+    alarm.ackNote = typeof alarmState.ackNote === 'string' ? alarmState.ackNote : null
+    alarm.ackedEventId = typeof alarmState.ackedEventId === 'string' ? alarmState.ackedEventId : null
+    alarm.maintenanceActive = retentionMaintenanceWindowAt(config, nowMs) !== null
+    alarm.maintenanceWindow = retentionMaintenanceWindowAt(config, nowMs)
     alarm.suppressedChannels = Array.isArray(alarmState.suppressedChannels) ? alarmState.suppressedChannels : []
     alarm.routeFailures = Array.isArray(alarmState.routeFailures) ? alarmState.routeFailures : []
     const lastEventId = typeof persisted.lastEventId === 'string' ? persisted.lastEventId : null
@@ -11603,7 +11772,7 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
         return
       }
-      const fields = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours', 'alarmAfterIntervals', 'alertAfterIntervals', 'missedIntervalsThreshold', 'alarmIntervals', 'staleAfterIntervals', 'alarmEscalationIntervals', 'escalationIntervals', 'escalationAfterIntervals', 'alarmLevel3Intervals', 'alarmThirdLevelIntervals', 'level3EscalationIntervals', 'alarmLevel3AfterIntervals', 'alarmChannelTemplates', 'alarmEscalationWindows', 'alarmQuietWindows', 'alarmTemplateRules', 'alarmTemplateConditions', 'windows', 'stateLimits', 'comment']
+      const fields = ['enabled', 'dryRun', 'intervalMs', 'intervalMinutes', 'orphanMaxAgeMs', 'orphanMaxAgeHours', 'alarmAfterIntervals', 'alertAfterIntervals', 'missedIntervalsThreshold', 'alarmIntervals', 'staleAfterIntervals', 'alarmEscalationIntervals', 'escalationIntervals', 'escalationAfterIntervals', 'alarmLevel3Intervals', 'alarmThirdLevelIntervals', 'level3EscalationIntervals', 'alarmLevel3AfterIntervals', 'alarmChannelTemplates', 'alarmEscalationWindows', 'alarmQuietWindows', 'alarmTemplateRules', 'alarmTemplateConditions', 'alarmMaintenanceWindows', 'alarmLevel3ExtraRoutes', 'alarmLevel3Routes', 'windows', 'exceptionWindows', 'holidayWindows', 'scheduleDualApproval', 'dualApproval', 'requireDualApproval', 'dualApprovalRequired', 'stateLimits', 'comment']
       if (!fields.some((key) => body[key] !== undefined)) {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_PAYLOAD', error: 'INVALID_RETENTION_SCHEDULE_PAYLOAD' })
         return
@@ -11836,6 +12005,55 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
+  // R544: operator alarm acknowledgement (audited, no duplicate ack for the same fingerprint).
+  app.post('/api/observability/retention/schedule/alarm/ack', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const noteRaw = body.note ?? body.comment
+      if (noteRaw !== undefined && (typeof noteRaw !== 'string' || noteRaw.length > 300 || /[\u0000-\u001f\u007f]/.test(noteRaw))) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_ACK_NOTE', error: 'INVALID_RETENTION_SCHEDULE_ACK_NOTE' })
+        return
+      }
+      const note = typeof noteRaw === 'string' ? noteRaw.trim() : ''
+      const nowMs = Date.now()
+      const config = getRetentionScheduleConfig()
+      const persisted = await readRetentionPruneScheduleState()
+      const alarm = buildRetentionScheduleAlarm(persisted, config, nowMs)
+      if (alarm.active !== true) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE', error: 'RETENTION_SCHEDULE_ALARM_NOT_ACTIVE' })
+        return
+      }
+      const fingerprint = retentionScheduleAlarmFingerprint(alarm)
+      const previous = await readRetentionAlarmState()
+      if (previous.active === true && previous.acknowledged === true && previous.ackFingerprint === fingerprint) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_ALARM_ALREADY_ACKNOWLEDGED', error: 'RETENTION_SCHEDULE_ALARM_ALREADY_ACKNOWLEDGED', acknowledgedAt: previous.ackedAt ?? null, acknowledgedBy: previous.ackedBy ?? null })
+        return
+      }
+      const at = new Date(nowMs).toISOString()
+      const escalationLevel = previous.level3Notified === true && previous.level3Fingerprint === fingerprint ? 3 : previous.level2Notified === true && previous.level2Fingerprint === fingerprint ? 2 : previous.notifiedAt ? 1 : 0
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.schedule.alarm.acked', ownerId: null, ts: at,
+          data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', fingerprint: fingerprint ?? 'none', escalationLevel, level3Notified: previous.level3Notified === true ? 'true' : 'false', note: note.slice(0, 200), codes: (Array.isArray(alarm.codes) ? alarm.codes as string[] : []).join(',') },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* ack succeeds even if audit storage fails */ }
+      const nextState: Record<string, unknown> = {
+        ...previous, version: 1, active: true, fingerprint,
+        acknowledged: true, ackFingerprint: fingerprint, ackedAt: at, ackedBy: actor, ackedByTokenId: actorTokenId, ackNote: note || null, ackedEventId: eventId,
+        escalationLevel,
+      }
+      await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(nextState, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
+      const schedule = await retentionPruneScheduleStatus()
+      sendRedactedJson(res, 200, { ok: true, acknowledged: true, acknowledgedAt: at, acknowledgedBy: actor, acknowledgedByTokenId: actorTokenId, note: note || null, escalationLevel, fingerprint, eventId, event: 'observability.retention.schedule.alarm.acked', alarm: schedule.alarm, schedule })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
   app.post('/api/observability/retention/schedule/alarm/retry/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
@@ -11924,6 +12142,19 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
+  // R544: two-person schedule approval requests (persisted, expiring, audited).
+  const RETENTION_SCHEDULE_PENDING_FILE = 'retention-schedule-pending-approvals.json'
+  interface RetentionSchedulePendingApproval { id: string; actor: string; actorTokenId: string | null; authorIdentity: string; patch: Record<string, unknown>; comment: string; previewHash: string; changed: string[]; createdAt: string; expiresAt: string; status: 'pending' | 'approved' | 'rejected'; }
+  async function readRetentionSchedulePending(): Promise<{ version: number; requests: RetentionSchedulePendingApproval[] }> {
+    try {
+      const raw = JSON.parse(await readFile(join(stores.config.home, RETENTION_SCHEDULE_PENDING_FILE), 'utf8')) as Record<string, unknown>
+      const requests = Array.isArray(raw.requests) ? raw.requests.filter((entry): entry is RetentionSchedulePendingApproval => Boolean(entry) && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string') : []
+      return { version: 1, requests }
+    } catch { return { version: 1, requests: [] } }
+  }
+  async function writeRetentionSchedulePending(data: { version: number; requests: RetentionSchedulePendingApproval[] }): Promise<void> {
+    await writeFileAtomic(join(stores.config.home, RETENTION_SCHEDULE_PENDING_FILE), `${JSON.stringify({ version: 1, requests: data.requests.slice(-100) }, null, 2)}\n`, { mode: 0o600 })
+  }
   app.post('/api/observability/retention/schedule/apply', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
@@ -11964,7 +12195,43 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
+      const authorIdentity = actorTokenId ?? `actor:${actor}`
       const approvalComment = typeof patchRaw.comment === 'string' ? patchRaw.comment.trim() : typeof body.comment === 'string' ? body.comment.trim() : ''
+      const dualRequired = body.dualApproval === false ? false : body.dualApproval === true || body.requireSecondApprover === true || current.scheduleDualApproval === true
+      let secondApprover: { actor: string; actorTokenId: string | null } | null = null
+      if (dualRequired) {
+        if (typeof body.approverToken === 'string' && body.approverToken.trim()) {
+          const approverRecord = await stores.tokens.verify(body.approverToken.trim())
+          if (!approverRecord) {
+            sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_SCHEDULE_APPROVER_TOKEN', error: 'INVALID_RETENTION_SCHEDULE_APPROVER_TOKEN' })
+            return
+          }
+          if (approverRecord.id === authorIdentity) {
+            sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR' })
+            return
+          }
+          secondApprover = { actor: approverRecord.label, actorTokenId: approverRecord.id }
+        } else {
+          const atRequest = new Date()
+          const requestId = `dual-${randomUUID().replace(/-/g, '').slice(0, 12)}`
+          const expiresAt = new Date(atRequest.getTime() + 24 * 3600_000).toISOString()
+          const pendingData = await readRetentionSchedulePending()
+          const request: RetentionSchedulePendingApproval = { id: requestId, actor, actorTokenId, authorIdentity, patch: { ...patchRaw, ...(approvalComment ? { comment: approvalComment } : {}) }, comment: approvalComment, previewHash: currentPreviewHash, changed: validated.changed, createdAt: atRequest.toISOString(), expiresAt, status: 'pending' }
+          pendingData.requests.push(request)
+          await writeRetentionSchedulePending(pendingData)
+          let requestEventId: string | null = null
+          try {
+            const event = await stores.events.record({
+              name: 'observability.retention.schedule.dual_approval_requested', ownerId: null, ts: atRequest.toISOString(),
+              data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', requestId, changed: validated.changed.join(','), previewHash: currentPreviewHash, expiresAt, comment: approvalComment || undefined },
+            })
+            requestEventId = typeof event.id === 'string' ? event.id : null
+          } catch { /* request still recorded */ }
+          const schedulePending = await retentionPruneScheduleStatus()
+          sendRedactedJson(res, 202, { ok: true, pending: true, applied: false, approvalRequired: true, requestId, id: requestId, author: actor, authorTokenId: actorTokenId, changed: validated.changed, previewHash: currentPreviewHash, expiresAt, eventId: requestEventId, event: 'observability.retention.schedule.dual_approval_requested', config: retentionScheduleConfigView(current), schedule: schedulePending })
+          return
+        }
+      }
       const at = new Date().toISOString()
       const next: RetentionScheduleConfig = { ...validated.next, updatedAt: at, updatedBy: actor }
       const beforeSnapshot = retentionScheduleConfigSnapshot(current)
@@ -11983,7 +12250,8 @@ export async function createMcpAioApp(
         const event = await stores.events.record({
           name: 'observability.retention.schedule.bulk_approved', ownerId: null, ts: at,
           data: {
-            actor, actorTokenId, trigger: 'operator', approved: 'true', changed: validated.changed.join(','),
+            actor: secondApprover?.actor ?? actor, actorTokenId: secondApprover?.actorTokenId ?? actorTokenId, trigger: 'operator', approved: 'true', changed: validated.changed.join(','),
+            requestedBy: secondApprover ? actor : undefined, dualApproval: secondApprover ? 'true' : 'false',
             comment: approvalComment || undefined, previewHash: currentPreviewHash, changeCount: validated.changed.length,
             before: JSON.stringify(beforeSnapshot), after: JSON.stringify(afterSnapshot),
             diff: JSON.stringify(diff.map((entry) => ({ field: entry.field, before: entry.before, after: entry.after }))),
@@ -11998,9 +12266,134 @@ export async function createMcpAioApp(
       const history = await readRetentionScheduleHistory()
       sendRedactedJson(res, 200, {
         ok: true, applied: true, approved: true, changed: validated.changed, changes: diff, diff,
-        previewHash: currentPreviewHash, at, actor, comment: approvalComment || null, eventId, event: 'observability.retention.schedule.bulk_approved',
+        previewHash: currentPreviewHash, at, actor: secondApprover?.actor ?? actor, requestedBy: secondApprover ? actor : null, secondApprover: secondApprover?.actor ?? null, comment: approvalComment || null, eventId, event: 'observability.retention.schedule.bulk_approved',
         config: retentionScheduleConfigView(getRetentionScheduleConfig()), schedule, history,
       })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.get('/api/observability/retention/schedule/approvals/pending', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const data = await readRetentionSchedulePending()
+      const now = Date.now()
+      const requests = data.requests.filter((entry) => entry.status === 'pending').map((entry) => ({ ...entry, expired: Date.parse(entry.expiresAt) <= now }))
+      sendRedactedJson(res, 200, { ok: true, count: requests.length, requests })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/apply/:requestId/approve', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const requestId = typeof req.params.requestId === 'string' ? req.params.requestId.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const data = await readRetentionSchedulePending()
+      const request = data.requests.find((entry) => entry.id === requestId)
+      if (!request) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_NOT_FOUND', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_NOT_FOUND' })
+        return
+      }
+      if (request.status !== 'pending') {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED' })
+        return
+      }
+      const nowMs = Date.now()
+      if (Date.parse(request.expiresAt) <= nowMs) {
+        sendRedactedJson(res, 410, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_EXPIRED', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_EXPIRED' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const identity = actorTokenId ?? `actor:${actor}`
+      if (identity === request.authorIdentity || identity === request.actor) {
+        sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR' })
+        return
+      }
+      if (body.reject === true) {
+        request.status = 'rejected'
+        await writeRetentionSchedulePending(data)
+        let eventId: string | null = null
+        try {
+          const event = await stores.events.record({ name: 'observability.retention.schedule.dual_rejected', ownerId: null, ts: new Date(nowMs).toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', requestId, requestedBy: request.actor, note: typeof body.comment === 'string' ? body.comment.slice(0, 200) : undefined } })
+          eventId = typeof event.id === 'string' ? event.id : null
+        } catch { /* reject succeeds even if audit storage fails */ }
+        sendRedactedJson(res, 200, { ok: true, rejected: true, applied: false, requestId, actor, eventId, event: 'observability.retention.schedule.dual_rejected' })
+        return
+      }
+      const current = getRetentionScheduleConfig()
+      const validated = validateRetentionSchedulePatch(current, request.patch)
+      if (!validated.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validated.code, error: validated.error })
+        return
+      }
+      const currentPreviewHash = retentionSchedulePreviewHash(current, validated.next)
+      if (currentPreviewHash !== request.previewHash) {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_PREVIEW_STALE', error: 'RETENTION_SCHEDULE_PREVIEW_STALE', previewHash: currentPreviewHash })
+        return
+      }
+      const at = new Date(nowMs).toISOString()
+      const next: RetentionScheduleConfig = { ...validated.next, updatedAt: at, updatedBy: actor }
+      const beforeSnapshot = retentionScheduleConfigSnapshot(current)
+      const afterSnapshot = retentionScheduleConfigSnapshot(next)
+      const diff = retentionScheduleDiff(current, next, validated.changed)
+      retentionScheduleRuntime = next
+      try {
+        await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_SCHEDULE_CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+      } catch (error) { retentionScheduleRuntime = current; throw error }
+      if (validated.changed.includes('enabled') || validated.changed.includes('intervalMs')) startRetentionPruneSchedule()
+      let eventId: string | null = null
+      let dualEventId: string | null = null
+      try {
+        const event = await stores.events.record({
+          name: 'observability.retention.schedule.bulk_approved', ownerId: null, ts: at,
+          data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', approved: 'true', changed: validated.changed.join(','), requestedBy: request.actor, dualApproval: 'true', comment: request.comment || undefined, previewHash: currentPreviewHash, changeCount: validated.changed.length, before: JSON.stringify(beforeSnapshot), after: JSON.stringify(afterSnapshot), diff: JSON.stringify(diff.map((entry) => ({ field: entry.field, before: entry.before, after: entry.after }))), ...afterSnapshot },
+        })
+        eventId = typeof event.id === 'string' ? event.id : null
+        const dualEvent = await stores.events.record({ name: 'observability.retention.schedule.dual_approved', ownerId: null, ts: at, data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', requestId, requestedBy: request.actor, changed: validated.changed.join(','), previewHash: currentPreviewHash } })
+        dualEventId = typeof dualEvent.id === 'string' ? dualEvent.id : null
+        await saveRetentionScheduleSnapshot(eventId, beforeSnapshot, afterSnapshot, at, request.comment)
+      } catch { /* approval succeeds even if audit storage fails */ }
+      request.status = 'approved'
+      await writeRetentionSchedulePending(data)
+      await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
+      const schedule = await retentionPruneScheduleStatus()
+      const history = await readRetentionScheduleHistory()
+      sendRedactedJson(res, 200, { ok: true, applied: true, approved: true, dualApproved: true, requestId, requestedBy: request.actor, approver: actor, changed: validated.changed, changes: diff, diff, previewHash: currentPreviewHash, at, actor, comment: request.comment || null, eventId, dualEventId, event: 'observability.retention.schedule.dual_approved', config: retentionScheduleConfigView(getRetentionScheduleConfig()), schedule, history })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.post('/api/observability/retention/schedule/apply/:requestId/reject', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const requestId = typeof req.params.requestId === 'string' ? req.params.requestId.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const data = await readRetentionSchedulePending()
+      const request = data.requests.find((entry) => entry.id === requestId)
+      if (!request) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_NOT_FOUND', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_NOT_FOUND' })
+        return
+      }
+      if (request.status !== 'pending') {
+        sendRedactedJson(res, 409, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const identity = actorTokenId ?? `actor:${actor}`
+      if (identity === request.authorIdentity || identity === request.actor) {
+        sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR', error: 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR' })
+        return
+      }
+      request.status = 'rejected'
+      await writeRetentionSchedulePending(data)
+      let eventId: string | null = null
+      try {
+        const event = await stores.events.record({ name: 'observability.retention.schedule.dual_rejected', ownerId: null, ts: new Date().toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', requestId, requestedBy: request.actor, note: typeof body.comment === 'string' ? body.comment.slice(0, 200) : undefined } })
+        eventId = typeof event.id === 'string' ? event.id : null
+      } catch { /* reject succeeds even if audit storage fails */ }
+      sendRedactedJson(res, 200, { ok: true, rejected: true, applied: false, requestId, actor, eventId, event: 'observability.retention.schedule.dual_rejected' })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -12024,7 +12417,7 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED', error: 'RETENTION_SCHEDULE_RESTORE_CONFIRM_REQUIRED' })
         return
       }
-      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored', 'observability.retention.schedule.bulk_approved'] as const
+      const names = ['observability.retention.schedule.updated', 'observability.retention.schedule.restored', 'observability.retention.schedule.bulk_approved', 'observability.retention.schedule.dual_approved'] as const
       let source: { id: string; data: Record<string, unknown>; ts?: string } | null = null
       for (const name of names) {
         let scanCursor: string | undefined
@@ -12202,6 +12595,81 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
+  })
+
+  // R544: scheduled auto-rotation of the archive encryption trust store (with audit) and import progress inspection.
+  const TASK_ARCHIVE_TRUST_STORE_FILE = 'task-archive-trust-store.json'
+  function parseRetentionImportCheckpointProgress(raw: Record<string, unknown>, streamBytes: number, segmentsTotal = 0): Record<string, unknown> {
+    const offset = Number(raw.offset ?? raw.bytesRead ?? 0)
+    const safeOffset = Number.isFinite(offset) && offset >= 0 ? Math.trunc(offset) : 0
+    const bytesRead = Number(raw.bytesRead ?? safeOffset)
+    const totalBytes = Number.isFinite(streamBytes) && streamBytes > 0 ? streamBytes : safeOffset
+    const percent = totalBytes > 0 ? Math.min(100, Math.round((Math.min(safeOffset, totalBytes) / totalBytes) * 10000) / 100) : 0
+    const completed = Array.isArray(raw.completedSegments) ? raw.completedSegments.length : Number(raw.segmentsCompleted ?? 0)
+    const segmentsCompleted = Number.isFinite(completed) ? completed : 0
+    const total = segmentsTotal > 0 ? segmentsTotal : Number(raw.segmentsTotal ?? 0) || segmentsCompleted
+    return { offset: safeOffset, bytesRead: Number.isFinite(bytesRead) ? Math.trunc(bytesRead) : safeOffset, streamBytes: totalBytes, percent, segmentsCompleted, segmentsTotal: total }
+  }
+  app.get('/api/observability/retention/tasks-archive/trust-store', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
+    try {
+      const storePath = join(stores.config.home, TASK_ARCHIVE_TRUST_STORE_FILE)
+      const loaded = await loadTaskArchiveTrustStore(storePath)
+      if (!loaded.ok) { sendRedactedJson(res, 404, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND', error: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND' }); return }
+      sendRedactedJson(res, 200, { ok: true, path: storePath, store: loaded.store })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.post('/api/observability/retention/tasks-archive/trust-store/auto-rotate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const storePath = join(stores.config.home, TASK_ARCHIVE_TRUST_STORE_FILE)
+      let rawStore: unknown
+      try { rawStore = JSON.parse(await readFile(storePath, 'utf8')) } catch { sendRedactedJson(res, 404, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND', error: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND' }); return }
+      const nowMs = typeof body.nowMs === 'number' && Number.isFinite(body.nowMs) ? body.nowMs : Date.now()
+      const result = await autoRotateTaskArchiveTrustStoreKey(rawStore, { nowMs, force: body.force === true, newKeyId: typeof body.newKeyId === 'string' ? body.newKeyId : undefined, newKey: typeof body.newKey === 'string' ? body.newKey : undefined })
+      if (!result.ok) { sendRedactedJson(res, 400, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_AUTO_ROTATE_FAILED', error: 'TASK_ARCHIVE_TRUST_STORE_AUTO_ROTATE_FAILED', detail: result.error }); return }
+      if (result.rotated) await writeFileAtomic(storePath, `${JSON.stringify(result.store, null, 2)}\n`, { mode: 0o600 })
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      let eventId: string | null = null
+      if (result.rotated && result.audit) {
+        const event = await stores.events.record({ name: 'observability.task-archive.trust-store.auto_rotated', ownerId: null, ts: new Date(nowMs).toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: result.audit.trigger, previousKeyId: result.audit.previousKeyId ?? 'none', activeKeyId: result.audit.activeKeyId ?? 'unknown', rotatedAt: result.audit.rotatedAt ?? 'unknown', nextRotationAt: result.audit.nextRotationAt ?? 'none', schedule: 'trust-store-rotation', source: 'operator' } }).catch(() => null)
+        eventId = event?.id ?? null
+      }
+      sendRedactedJson(res, 200, { ok: true, rotated: result.rotated, activeKeyId: result.activeKeyId, previousKeyId: result.previousKeyId, rotatedAt: result.rotatedAt, nextRotationAt: result.nextRotationAt, check: result.check, store: result.store, audit: result.audit ? { ...result.audit, eventId } : null, eventId })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.get('/api/observability/retention/tasks-archive/import-progress', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const checkpointQuery = typeof req.query.checkpoint === 'string' ? req.query.checkpoint.trim() : ''
+      const roots = new Set<string>([stores.config.home, dirname(stores.config.home), join(stores.config.home, 'observability-tasks-archive')])
+      const checkpoints: Array<{ checkpointPath: string; dirName: string; progress: Record<string, unknown>; checkpoint: Record<string, unknown> }> = []
+      const readCheckpoint = async (checkpointPath: string): Promise<void> => {
+        try {
+          const raw = JSON.parse(await readFile(checkpointPath, 'utf8')) as Record<string, unknown>
+          let streamBytes = Number(raw.streamBytes ?? raw.totalBytes ?? 0)
+          if ((!Number.isFinite(streamBytes) || streamBytes <= 0) && typeof raw.streamPath === 'string') {
+            try { streamBytes = (await stat(raw.streamPath)).size } catch { /* keep zero */ }
+          }
+          checkpoints.push({ checkpointPath, dirName: basename(dirname(checkpointPath)), checkpoint: raw, progress: parseRetentionImportCheckpointProgress(raw, streamBytes) })
+        } catch { /* ignore unreadable checkpoint */ }
+      }
+      if (checkpointQuery) {
+        if (isAbsolute(checkpointQuery) && checkpointQuery.startsWith(stores.config.home)) await readCheckpoint(checkpointQuery)
+      } else {
+        for (const root of roots) {
+          let entries: Array<{ name: string; isDirectory: () => boolean }> = []
+          try { entries = await readdir(root, { withFileTypes: true }) } catch { continue }
+          for (const entry of entries) {
+            if (!entry.isDirectory() || !entry.name.startsWith('.stream-import-resume-')) continue
+            await readCheckpoint(join(root, entry.name, 'checkpoint.json'))
+          }
+        }
+      }
+      checkpoints.sort((a, b) => String(b.checkpoint.updatedAt ?? '').localeCompare(String(a.checkpoint.updatedAt ?? '')))
+      const latest = checkpoints[0] ?? null
+      sendRedactedJson(res, 200, { ok: true, count: checkpoints.length, latest: latest ? { ...latest.progress, checkpointPath: latest.checkpointPath, streamPath: latest.checkpoint.streamPath ?? null } : null, progresses: checkpoints.map((entry) => ({ ...entry.progress, checkpointPath: entry.checkpointPath, streamPath: entry.checkpoint.streamPath ?? null })) })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
 
   // R540/R541: rotate the archive signing key; old keys stay in the key ring and
@@ -13778,6 +14246,269 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
+  })
+
+  // R544: operator annotations on audit events (CRUD, audited), per-actor trend anomalies and signed read-only share links.
+  const RETENTION_AUDIT_ANNOTATIONS_FILE = 'retention-audit-annotations.json'
+  const RETENTION_AUDIT_SHARE_LINKS_FILE = 'retention-audit-share-links.json'
+  interface RetentionAuditAnnotation { id: string; eventId: string; note: string; actor: string; actorTokenId: string | null; createdAt: string; updatedAt: string; updatedBy: string; updatedByTokenId: string | null }
+  async function readRetentionAuditAnnotations(): Promise<{ version: number; annotations: RetentionAuditAnnotation[] }> {
+    try {
+      const raw = JSON.parse(await readFile(join(stores.config.home, RETENTION_AUDIT_ANNOTATIONS_FILE), 'utf8')) as Record<string, unknown>
+      const annotations = Array.isArray(raw.annotations) ? raw.annotations.filter((entry): entry is RetentionAuditAnnotation => Boolean(entry) && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string' && typeof (entry as Record<string, unknown>).eventId === 'string' && typeof (entry as Record<string, unknown>).note === 'string') : []
+      return { version: 1, annotations }
+    } catch { return { version: 1, annotations: [] } }
+  }
+  async function writeRetentionAuditAnnotations(data: { version: number; annotations: RetentionAuditAnnotation[] }): Promise<void> {
+    await writeFileAtomic(join(stores.config.home, RETENTION_AUDIT_ANNOTATIONS_FILE), `${JSON.stringify({ version: 1, annotations: data.annotations.slice(-500) }, null, 2)}\n`, { mode: 0o600 })
+  }
+  interface RetentionAuditShareLink { token: string; viewId: string; user: string; userTokenId: string | null; createdAt: string; expiresAt: string; revoked: boolean }
+  async function readRetentionAuditShareLinks(): Promise<{ version: number; links: RetentionAuditShareLink[] }> {
+    try {
+      const raw = JSON.parse(await readFile(join(stores.config.home, RETENTION_AUDIT_SHARE_LINKS_FILE), 'utf8')) as Record<string, unknown>
+      const links = Array.isArray(raw.links) ? raw.links.filter((entry): entry is RetentionAuditShareLink => Boolean(entry) && typeof entry === 'object' && typeof (entry as Record<string, unknown>).token === 'string') : []
+      return { version: 1, links }
+    } catch { return { version: 1, links: [] } }
+  }
+  async function writeRetentionAuditShareLinks(data: { version: number; links: RetentionAuditShareLink[] }): Promise<void> {
+    await writeFileAtomic(join(stores.config.home, RETENTION_AUDIT_SHARE_LINKS_FILE), `${JSON.stringify({ version: 1, links: data.links.slice(-500) }, null, 2)}\n`, { mode: 0o600 })
+  }
+  function retentionAuditShareSecret(): Buffer {
+    return createHash('sha256').update(`mcp-aio-retention-audit-share:${stores.config.uiToken ?? 'local'}:${stores.config.home}`).digest()
+  }
+  function retentionAuditShareToken(payload: Record<string, unknown>): string {
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
+    const sig = createHmac('sha256', retentionAuditShareSecret()).update(body).digest('base64url')
+    return `${body}.${sig}`
+  }
+  function verifyRetentionAuditShareToken(token: string): { ok: true; payload: Record<string, unknown> } | { ok: false; code: string } {
+    const parts = token.split('.')
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TOKEN' }
+    const expected = createHmac('sha256', retentionAuditShareSecret()).update(parts[0]).digest('base64url')
+    const left = Buffer.from(parts[1], 'utf8'); const right = Buffer.from(expected, 'utf8')
+    if (left.length !== right.length || !timingSafeEqual(left, right)) return { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TOKEN' }
+    try {
+      const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as Record<string, unknown>
+      if (!payload || typeof payload !== 'object' || typeof payload.viewId !== 'string' || typeof payload.exp !== 'number') return { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TOKEN' }
+      return { ok: true, payload }
+    } catch { return { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TOKEN' } }
+  }
+  function retentionAuditAnomaliesFromEvents(events: Array<{ ts: string; data: Record<string, unknown> }>, options: { fromMs: number; toMs: number; actorFilter?: string | null; windowHours?: number; minCount?: number }): Record<string, unknown> {
+    const windowHours = Math.max(1, Math.min(168, Math.trunc(options.windowHours ?? 24)))
+    const bucketMs = 3_600_000
+    const endBucket = Math.floor(options.toMs / bucketMs) * bucketMs
+    const startBucket = endBucket - (windowHours - 1) * bucketMs
+    const buckets = new Map<string, Map<number, number>>()
+    for (const event of events) {
+      const ts = Date.parse(event.ts)
+      if (!Number.isFinite(ts) || ts < options.fromMs || ts > options.toMs) continue
+      const actor = typeof event.data.actor === 'string' && event.data.actor.trim() ? event.data.actor.trim() : 'operator'
+      if (options.actorFilter && actor !== options.actorFilter) continue
+      const bucket = Math.floor(ts / bucketMs) * bucketMs
+      if (bucket < startBucket || bucket > endBucket) continue
+      let series = buckets.get(actor)
+      if (!series) { series = new Map(); buckets.set(actor, series) }
+      series.set(bucket, (series.get(bucket) ?? 0) + 1)
+    }
+    const minCount = Math.max(1, Math.trunc(options.minCount ?? 3))
+    const actors: Array<Record<string, unknown>> = []
+    const anomalies: Array<Record<string, unknown>> = []
+    for (const [actor, series] of buckets) {
+      const counts: number[] = []
+      let total = 0
+      for (let bucket = startBucket; bucket <= endBucket; bucket += bucketMs) {
+        const count = series.get(bucket) ?? 0
+        counts.push(count); total += count
+      }
+      const mean = counts.length > 0 ? total / counts.length : 0
+      const variance = counts.length > 0 ? counts.reduce((sum, value) => sum + (value - mean) ** 2, 0) / counts.length : 0
+      const std = Math.sqrt(variance)
+      const latestCount = counts[counts.length - 1] ?? 0
+      const baselineCounts = counts.slice(0, -1)
+      const baselineMean = baselineCounts.length > 0 ? baselineCounts.reduce((sum, value) => sum + value, 0) / baselineCounts.length : 0
+      const baselineStd = baselineCounts.length > 0 ? Math.sqrt(baselineCounts.reduce((sum, value) => sum + (value - baselineMean) ** 2, 0) / baselineCounts.length) : 0
+      const zScore = baselineStd > 0 ? (latestCount - baselineMean) / baselineStd : latestCount > baselineMean ? latestCount : 0
+      const isAnomaly = latestCount >= minCount && latestCount > baselineMean * 2 + 1 && (zScore >= 2 || baselineStd === 0)
+      const row = { actor, total, mean: Math.round(mean * 100) / 100, std: Math.round(std * 100) / 100, baselineMean: Math.round(baselineMean * 100) / 100, baselineStd: Math.round(baselineStd * 100) / 100, latestCount, latestBucketAt: new Date(endBucket).toISOString(), bucketHours: 1, windowHours, zScore: Math.round(zScore * 100) / 100, anomaly: isAnomaly, direction: latestCount > baselineMean ? 'spike' : latestCount < baselineMean ? 'drop' : 'flat' }
+      actors.push(row)
+      if (isAnomaly) anomalies.push(row)
+    }
+    actors.sort((a, b) => Number(b.latestCount) - Number(a.latestCount) || String(a.actor).localeCompare(String(b.actor)))
+    anomalies.sort((a, b) => Number(b.zScore) - Number(a.zScore) || String(a.actor).localeCompare(String(b.actor)))
+    return { ok: true, bucket: 'hour', windowHours, from: new Date(startBucket).toISOString(), to: new Date(endBucket + bucketMs - 1).toISOString(), actorCount: actors.length, actors, anomalies, count: anomalies.length }
+  }
+  app.get('/api/observability/retention/audit/annotations', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : ''
+      const data = await readRetentionAuditAnnotations()
+      const annotations = eventId ? data.annotations.filter((entry) => entry.eventId === eventId) : data.annotations
+      sendRedactedJson(res, 200, { ok: true, count: annotations.length, annotations })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.post('/api/observability/retention/audit/annotations', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      const eventId = typeof body?.eventId === 'string' ? body.eventId.trim() : ''
+      const note = typeof body?.note === 'string' ? body.note.trim() : ''
+      if (!body || !/^[A-Za-z0-9_.:-]{1,200}$/.test(eventId) || !note || note.length > 1000 || /[\u0000-\u001f\u007f]/.test(note)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ANNOTATION', error: 'INVALID_RETENTION_AUDIT_ANNOTATION' })
+        return
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const data = await readRetentionAuditAnnotations()
+      if (data.annotations.length >= 500) {
+        sendRedactedJson(res, 400, { ok: false, code: 'RETENTION_AUDIT_ANNOTATION_LIMIT', error: 'RETENTION_AUDIT_ANNOTATION_LIMIT', max: 500 })
+        return
+      }
+      const annotation: RetentionAuditAnnotation = { id: `ann-${randomUUID().replace(/-/g, '').slice(0, 12)}`, eventId, note, actor, actorTokenId, createdAt: at, updatedAt: at, updatedBy: actor, updatedByTokenId: actorTokenId }
+      data.annotations.push(annotation)
+      await writeRetentionAuditAnnotations(data)
+      const event = await stores.events.record({ name: 'observability.retention.audit.annotation.created', ownerId: null, ts: at, data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: annotation.id, eventId, note: note.slice(0, 200) } }).catch(() => null)
+      sendRedactedJson(res, 201, { ok: true, created: true, annotation, eventId: event?.id ?? null })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.put('/api/observability/retention/audit/annotations/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null
+      const note = typeof body?.note === 'string' ? body.note.trim() : ''
+      if (!id || !/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) { sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ANNOTATION_ID', error: 'INVALID_RETENTION_AUDIT_ANNOTATION_ID' }); return }
+      if (!note || note.length > 1000 || /[\u0000-\u001f\u007f]/.test(note)) {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ANNOTATION', error: 'INVALID_RETENTION_AUDIT_ANNOTATION' })
+        return
+      }
+      const data = await readRetentionAuditAnnotations()
+      const index = data.annotations.findIndex((entry) => entry.id === id)
+      if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND', error: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND' }); return }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const at = new Date().toISOString()
+      const previous = data.annotations[index]!
+      const annotation: RetentionAuditAnnotation = { ...previous, note, updatedAt: at, updatedBy: actor, updatedByTokenId: actorTokenId }
+      data.annotations[index] = annotation
+      await writeRetentionAuditAnnotations(data)
+      const event = await stores.events.record({ name: 'observability.retention.audit.annotation.updated', ownerId: null, ts: at, data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: id, eventId: annotation.eventId, note: note.slice(0, 200) } }).catch(() => null)
+      sendRedactedJson(res, 200, { ok: true, updated: true, annotation, eventId: event?.id ?? null })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.delete('/api/observability/retention/audit/annotations/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const data = await readRetentionAuditAnnotations()
+      const index = data.annotations.findIndex((entry) => entry.id === id)
+      if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND', error: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND' }); return }
+      const [removed] = data.annotations.splice(index, 1)
+      await writeRetentionAuditAnnotations(data)
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const event = await stores.events.record({ name: 'observability.retention.audit.annotation.deleted', ownerId: null, ts: new Date().toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: id, eventId: removed?.eventId ?? 'unknown' } }).catch(() => null)
+      sendRedactedJson(res, 200, { ok: true, deleted: true, id, eventId: event?.id ?? null })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.get('/api/observability/retention/audit/anomalies', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const toParsed = parseRetentionTimeValue(req.query.to)
+      const fromParsed = parseRetentionTimeValue(req.query.from)
+      const nowMs = Date.now()
+      const toMs = toParsed.ok && toParsed.ms !== null ? toParsed.ms : nowMs
+      const windowHoursRaw = typeof req.query.windowHours === 'string' ? Number(req.query.windowHours) : 24
+      const windowHours = Number.isFinite(windowHoursRaw) && windowHoursRaw > 0 && windowHoursRaw <= 168 ? Math.trunc(windowHoursRaw) : 24
+      const fromMs = fromParsed.ok && fromParsed.ms !== null ? fromParsed.ms : toMs - windowHours * 3_600_000
+      const minRaw = typeof req.query.minCount === 'string' ? Number(req.query.minCount) : 3
+      const minCount = Number.isFinite(minRaw) && minRaw >= 1 && minRaw <= 1000 ? Math.trunc(minRaw) : 3
+      const actorFilter = typeof req.query.actor === 'string' && req.query.actor.trim() ? req.query.actor.trim() : null
+      const events: Array<{ ts: string; data: Record<string, unknown> }> = []
+      let cursor: string | undefined
+      for (let pass = 0; pass < 20; pass += 1) {
+        const page = await stores.events.list({ access: { operator: true }, name: 'observability.retention.pruned', since: new Date(Math.min(fromMs, toMs - windowHours * 3_600_000)).toISOString(), cursor: pass === 0 ? undefined : cursor, limit: 100 })
+        for (const event of page.events) events.push({ ts: event.ts, data: event.data })
+        cursor = page.hasMore ? page.cursor : undefined
+        if (!cursor) break
+      }
+      const result = retentionAuditAnomaliesFromEvents(events, { fromMs, toMs, actorFilter, windowHours, minCount })
+      sendRedactedJson(res, 200, { ...result, eventsScanned: events.length, minCount, actor: actorFilter })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.post('/api/observability/retention/audit/views/:id/share-link', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+      const data = await readRetentionAuditViews()
+      const index = data.views.findIndex((view) => view.id === id)
+      if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' }); return }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const actor = caller?.label ?? 'operator'
+      const actorTokenId = caller?.tokenId ?? null
+      const view = data.views[index]!
+      const ownerTokenId = view.ownerTokenId ?? view.actorTokenId ?? actorTokenId ?? `actor:${actor}`
+      if (ownerTokenId && actorTokenId && ownerTokenId !== actorTokenId) {
+        sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_OWNER', error: 'RETENTION_AUDIT_VIEW_NOT_OWNER' })
+        return
+      }
+      if (view.shared !== true) {
+        const at = new Date().toISOString()
+        data.views[index] = { ...view, shared: true, sharedWith: view.sharedWith ?? null, sharedAt: at, sharedBy: actor, ownerTokenId }
+        await writeRetentionAuditViews(data)
+      }
+      const ttlRaw = body.ttlSeconds ?? body.expiresInSeconds ?? (typeof body.expiresInMinutes === 'number' ? body.expiresInMinutes * 60 : undefined)
+      let expiresMs: number
+      if (typeof body.expiresAt === 'string' && body.expiresAt.trim()) {
+        const parsed = Date.parse(body.expiresAt)
+        if (!Number.isFinite(parsed)) { sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TTL', error: 'INVALID_RETENTION_AUDIT_SHARE_TTL' }); return }
+        expiresMs = parsed
+      } else {
+        const ttlSeconds = ttlRaw === undefined ? 3600 : typeof ttlRaw === 'number' && Number.isFinite(ttlRaw) ? Math.trunc(ttlRaw) : -1
+        if (ttlSeconds < 60 || ttlSeconds > 7 * 86_400) { sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TTL', error: 'INVALID_RETENTION_AUDIT_SHARE_TTL' }); return }
+        expiresMs = Date.now() + ttlSeconds * 1000
+      }
+      if (expiresMs <= Date.now()) { sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_SHARE_TTL', error: 'INVALID_RETENTION_AUDIT_SHARE_TTL' }); return }
+      const expiresAt = new Date(expiresMs).toISOString()
+      const nonce = randomBytes(12).toString('hex')
+      const token = retentionAuditShareToken({ v: 1, viewId: id, exp: expiresMs, iat: Date.now(), nonce, by: actor })
+      const links = await readRetentionAuditShareLinks()
+      links.links.push({ token, viewId: id, user: actor, userTokenId: actorTokenId, createdAt: new Date().toISOString(), expiresAt, revoked: false })
+      await writeRetentionAuditShareLinks(links)
+      const event = await stores.events.record({ name: 'observability.retention.audit.view.link_created', ownerId: null, ts: new Date().toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', viewId: id, name: data.views[index]!.name, expiresAt, readonly: 'true' } }).catch(() => null)
+      const url = `/api/observability/retention/audit/shared/${token}`
+      sendRedactedJson(res, 201, { ok: true, readonly: true, viewId: id, token, shareToken: token, url, link: url, expiresAt, ttlSeconds: Math.round((expiresMs - Date.now()) / 1000), view: { ...data.views[index]!, readOnly: true, canEdit: false }, eventId: event?.id ?? null, event: 'observability.retention.audit.view.link_created' })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.get('/api/observability/retention/audit/shared/:token', async (req, res) => {
+    try {
+      const token = typeof req.params.token === 'string' ? req.params.token.trim() : ''
+      const verified = verifyRetentionAuditShareToken(token)
+      if (!verified.ok) { sendRedactedJson(res, 403, { ok: false, code: verified.code, error: verified.code }); return }
+      const expiresMs = Number(verified.payload.exp)
+      const links = await readRetentionAuditShareLinks()
+      const link = links.links.find((entry) => entry.token === token)
+      if (link?.revoked === true) { sendRedactedJson(res, 410, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_REVOKED', error: 'RETENTION_AUDIT_SHARE_LINK_REVOKED' }); return }
+      if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
+        sendRedactedJson(res, 410, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_EXPIRED', error: 'RETENTION_AUDIT_SHARE_LINK_EXPIRED', expiresAt: Number.isFinite(expiresMs) ? new Date(expiresMs).toISOString() : null })
+        return
+      }
+      const viewId = String(verified.payload.viewId)
+      const data = await readRetentionAuditViews()
+      const view = data.views.find((entry) => entry.id === viewId)
+      if (!view) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' }); return }
+      if (view.shared !== true) { sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_REVOKED', error: 'RETENTION_AUDIT_SHARE_LINK_REVOKED' }); return }
+      sendRedactedJson(res, 200, { ok: true, readonly: true, readOnly: true, viewId, expiresAt: new Date(expiresMs).toISOString(), view: { ...view, readOnly: true, canEdit: false }, filters: retentionAuditViewPayload(view as unknown as Record<string, unknown>) })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+  })
+  app.delete('/api/observability/retention/audit/share-links/:token', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
+    try {
+      const token = typeof req.params.token === 'string' ? req.params.token.trim() : ''
+      const links = await readRetentionAuditShareLinks()
+      const link = links.links.find((entry) => entry.token === token)
+      if (!link) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_NOT_FOUND', error: 'RETENTION_AUDIT_SHARE_LINK_NOT_FOUND' }); return }
+      link.revoked = true
+      await writeRetentionAuditShareLinks(links)
+      sendRedactedJson(res, 200, { ok: true, revoked: true, token, viewId: link.viewId })
+    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
 
   // R537: downloadable orphan-export report in CSV or JSON form (operator only).

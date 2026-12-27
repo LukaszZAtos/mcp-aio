@@ -264,6 +264,13 @@ interface RetentionStatus {
       level2At?: string | null
       level2EventId?: string | null
       level2Count?: number
+      level3Notified?: boolean
+      level3Count?: number
+      acknowledged?: boolean
+      ackedAt?: string | null
+      ackedBy?: string | null
+      ackNote?: string | null
+      maintenanceActive?: boolean
       lastRunAt?: string | null
       lastStatus?: string
       lastError?: string | null
@@ -359,6 +366,12 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
   const [auditPage, setAuditPage] = useState(1)
   const [scheduleEdit, setScheduleEdit] = useState<{ intervalMinutes: string; orphanMaxAgeHours: string; dryRun: boolean; enabled: boolean; alarmAfterIntervals: string; alarmEscalationIntervals: string; alarmWebhookTemplate: string; alarmPagingTemplate: string; windowsJson: string; stateLimitsJson: string } | null>(null)
   const [r543Form, setR543Form] = useState({ level3: '4', quiet: '[]', rules: '[]', merge: false, comment: '' })
+  const [r544Form, setR544Form] = useState({ exceptionWindows: '[]', maintenanceWindows: '[]', l3Routes: '', dualApproval: false })
+  const [r544Progress, setR544Progress] = useState<{ offset: number; segmentsCompleted: number; segmentsTotal: number; percent: number } | null>(null)
+  const [r544Pending, setR544Pending] = useState<Array<Record<string, unknown>>>([])
+  const [r544Ack, setR544Ack] = useState<string | null>(null)
+  const [r544AuditExtra, setR544AuditExtra] = useState<{ annotations: Array<Record<string, unknown>>; anomalies: Array<Record<string, unknown>> }>({ annotations: [], anomalies: [] })
+  const [r544ShareLink, setR544ShareLink] = useState('')
   const [auditPeriods, setAuditPeriods] = useState('')
   const [scheduleBusy, setScheduleBusy] = useState(false)
   const [scheduleMessage, setScheduleMessage] = useState<string | null>(null)
@@ -595,14 +608,19 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     let stateLimits: unknown
     let quiet: unknown
     let rules: unknown
+    let exceptionWindows: unknown
+    let maintenanceWindows: unknown
     const r543Level3 = Number(r543Form.level3)
     if (!Number.isInteger(r543Level3) || r543Level3 < 1 || r543Level3 > 100) return { ok: false }
+    const l3Routes = r544Form.l3Routes.split(',').map((entry) => entry.trim()).filter(Boolean)
     try {
       windows = JSON.parse(form.windowsJson || '[]')
       stateLimits = JSON.parse(form.stateLimitsJson || '{}')
       quiet = JSON.parse(r543Form.quiet || '[]')
       rules = JSON.parse(r543Form.rules || '[]')
-      if (!Array.isArray(windows) || !stateLimits || typeof stateLimits !== 'object' || Array.isArray(stateLimits) || !Array.isArray(quiet) || !Array.isArray(rules)) return { ok: false }
+      exceptionWindows = JSON.parse(r544Form.exceptionWindows || '[]')
+      maintenanceWindows = JSON.parse(r544Form.maintenanceWindows || '[]')
+      if (!Array.isArray(windows) || !stateLimits || typeof stateLimits !== 'object' || Array.isArray(stateLimits) || !Array.isArray(quiet) || !Array.isArray(rules) || !Array.isArray(exceptionWindows) || !Array.isArray(maintenanceWindows)) return { ok: false }
     } catch { return { ok: false } }
     return {
       ok: true,
@@ -610,6 +628,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
         intervalMinutes, orphanMaxAgeHours, dryRun: form.dryRun, enabled: form.enabled, alarmAfterIntervals, alarmEscalationIntervals,
         alarmChannelTemplates: { webhook: form.alarmWebhookTemplate, paging: form.alarmPagingTemplate },
         alarmLevel3Intervals: r543Level3, alarmQuietWindows: quiet, alarmTemplateRules: rules, stateLimitsMerge: r543Form.merge,
+        exceptionWindows, alarmMaintenanceWindows: maintenanceWindows, alarmLevel3ExtraRoutes: l3Routes, scheduleDualApproval: r544Form.dualApproval,
         windows, stateLimits,
       },
     }
@@ -812,6 +831,54 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
     } catch { setAlarmMessage(__t('retention.alarmDeliveriesError')) } finally { setAlarmBusy(false) }
   }
 
+  const loadArchiveImportProgress = async (): Promise<void> => {
+    try {
+      const result = await apiRequest<{ latest?: { offset?: number; segmentsCompleted?: number; segmentsTotal?: number; percent?: number } | null }>('/api/observability/retention/tasks-archive/import-progress')
+      const latest = result.latest ?? null
+      setR544Progress({ offset: Number(latest?.offset ?? 0), segmentsCompleted: Number(latest?.segmentsCompleted ?? 0), segmentsTotal: Number(latest?.segmentsTotal ?? 0), percent: Number(latest?.percent ?? 0) })
+    } catch { setR544Progress({ offset: 0, segmentsCompleted: 0, segmentsTotal: 0, percent: 0 }) }
+  }
+  const ackRetentionAlarm = async (): Promise<void> => {
+    try {
+      const result = await apiRequest<{ alarm?: Record<string, unknown>; schedule?: NonNullable<RetentionStatus['schedule']> }>('/api/observability/retention/schedule/alarm/ack', { method: 'POST', body: { note: r543Form.comment } })
+      setSlaExports((prev) => prev?.retention ? { ...prev, retention: { ...prev.retention, schedule: result.schedule ?? prev.retention.schedule } } : prev)
+      setR544Ack(__t('retention.alarmAckDone'))
+    } catch { setR544Ack(__t('retention.alarmDeliveriesError')) }
+  }
+  const loadSchedulePending = async (): Promise<void> => {
+    try {
+      const result = await apiRequest<{ requests?: Array<Record<string, unknown>> }>('/api/observability/retention/schedule/approvals/pending')
+      setR544Pending(Array.isArray(result.requests) ? result.requests : [])
+    } catch { setR544Pending([]) }
+  }
+  const approvePendingSchedule = async (id: string): Promise<void> => {
+    try {
+      await apiRequest(`/api/observability/retention/schedule/apply/${encodeURIComponent(id)}/approve`, { method: 'POST', body: {} })
+      await loadSchedulePending()
+    } catch { setScheduleError(__t('retention.scheduleBulkError')) }
+  }
+  const loadR544AuditExtra = async (): Promise<void> => {
+    try {
+      const [annotations, anomalies] = await Promise.all([
+        apiRequest<{ annotations?: Array<Record<string, unknown>> }>('/api/observability/retention/audit/annotations'),
+        apiRequest<{ anomalies?: Array<Record<string, unknown>> }>('/api/observability/retention/audit/anomalies'),
+      ])
+      setR544AuditExtra({ annotations: annotations.annotations ?? [], anomalies: anomalies.anomalies ?? [] })
+    } catch { setR544AuditExtra({ annotations: [], anomalies: [] }) }
+  }
+  const annotateAuditEvent = async (eventId: string): Promise<void> => {
+    try {
+      await apiRequest('/api/observability/retention/audit/annotations', { method: 'POST', body: { eventId, note: r543Form.comment || __t('retention.auditAnnotate') } })
+      await loadR544AuditExtra()
+    } catch { setR544Ack(__t('retention.auditViewError')) }
+  }
+  const shareAuditViewLink = async (viewId: string): Promise<void> => {
+    try {
+      const result = await apiRequest<{ url?: string }>(`/api/observability/retention/audit/views/${encodeURIComponent(viewId)}/share-link`, { method: 'POST', body: { ttlSeconds: 3600 } })
+      setR544ShareLink(result.url ?? '')
+      await loadR544AuditExtra()
+    } catch { setR544Ack(__t('retention.auditViewError')) }
+  }
   const previewScheduleConfig = async (): Promise<void> => {
     setScheduleBusy(true)
     setScheduleError(null)
@@ -1471,6 +1538,10 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                           })}
                         </div>
                       )}
+                      <div data-retention-archive-import-progress={r544Progress ? `${r544Progress.percent}%` : 'idle'} data-retention-archive-offset={formatNumber(r544Progress?.offset ?? 0)} data-retention-archive-segments={`${formatNumber(r544Progress?.segmentsCompleted ?? 0)}/${formatNumber(r544Progress?.segmentsTotal ?? 0)}`} data-retention-archive-percent={String(r544Progress?.percent ?? 0)} className="flex flex-wrap items-center gap-2 text-micro">
+                        <button type="button" data-retention-archive-progress-refresh onClick={() => void loadArchiveImportProgress()} className="border border-line px-1 text-ink hover:bg-bg">{__t('retention.archiveProgressRefresh')}</button>
+                        <span>{__t('retention.archiveProgress', { offset: formatNumber(r544Progress?.offset ?? 0), segments: `${formatNumber(r544Progress?.segmentsCompleted ?? 0)}/${formatNumber(r544Progress?.segmentsTotal ?? 0)}`, percent: String(r544Progress?.percent ?? 0) })}</span>
+                      </div>
                     </div>
                   )}
                   {slaExports.retention.health && (
@@ -1706,6 +1777,13 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                                 <input data-retention-schedule-field="stateLimitsMerge" type="checkbox" checked={r543Form.merge} onChange={(event) => { setR543Form({ ...r543Form, merge: event.target.checked }); setSchedulePreview(null) }} />
                                 <span>{__t('retention.scheduleMergeLimits')}</span>
                               </label>
+                              <textarea data-retention-schedule-field="exceptionWindows" rows={2} value={r544Form.exceptionWindows} onChange={(event) => { setR544Form({ ...r544Form, exceptionWindows: event.target.value }); setSchedulePreview(null) }} className="w-56 border border-line bg-bg px-1 py-0.5 font-mono text-micro text-ink" />
+                              <textarea data-retention-schedule-field="alarmMaintenanceWindows" rows={2} value={r544Form.maintenanceWindows} onChange={(event) => { setR544Form({ ...r544Form, maintenanceWindows: event.target.value }); setSchedulePreview(null) }} className="w-56 border border-line bg-bg px-1 py-0.5 font-mono text-micro text-ink" />
+                              <input data-retention-schedule-field="alarmLevel3ExtraRoutes" type="text" value={r544Form.l3Routes} onChange={(event) => { setR544Form({ ...r544Form, l3Routes: event.target.value }); setSchedulePreview(null) }} className="min-w-24 border border-line bg-bg px-1 py-0.5 font-mono text-micro text-ink" />
+                              <label className="flex items-center gap-1 text-micro">
+                                <input data-retention-schedule-field="scheduleDualApproval" type="checkbox" checked={r544Form.dualApproval} onChange={(event) => { setR544Form({ ...r544Form, dualApproval: event.target.checked }); setSchedulePreview(null) }} />
+                                <span>{__t('retention.scheduleFieldDualApproval')}</span>
+                              </label>
                               <input data-retention-schedule-approval-comment type="text" value={r543Form.comment} onChange={(event) => setR543Form({ ...r543Form, comment: event.target.value })} placeholder={__t('retention.scheduleApprovalComment')} aria-label={__t('retention.scheduleApprovalComment')} className="min-w-40 border border-line bg-bg px-1 py-0.5 text-micro text-ink" />
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
@@ -1809,6 +1887,15 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                                 <div key={`approval-${entry.eventId}`}>{entry.actor ?? '-'} / {entry.comment} / {(entry.changed ?? []).join(',')}</div>
                               ))}
                             </div>
+                            <div data-retention-schedule-pending className="space-y-0.5 text-micro">
+                              <button type="button" data-retention-schedule-pending-refresh onClick={() => void loadSchedulePending()} className="border border-line px-1 text-micro text-ink hover:bg-bg">{__t('retention.alarmDeliveriesRefresh')}</button>
+                              {r544Pending.filter((entry) => entry.status === 'pending').map((entry) => (
+                                <div key={`pending-${String(entry.id)}`} data-retention-schedule-pending-row={String(entry.id)}>
+                                  {String(entry.actor ?? '-')} / {String(entry.comment ?? '')}
+                                  <button type="button" data-retention-schedule-pending-approve={String(entry.id)} onClick={() => void approvePendingSchedule(String(entry.id))} className="ml-1 border border-line px-1 text-micro text-ink hover:bg-bg">{__t('retention.scheduleDualApprove')}</button>
+                                </div>
+                              ))}
+                            </div>
                             {scheduleMessage && <div data-retention-schedule-message>{scheduleMessage}</div>}
                             {scheduleError && <p role="alert" data-retention-schedule-config-error className="text-danger">{scheduleError}</p>}
                           </div>
@@ -1851,6 +1938,18 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                               >
                                 {__t('retention.alarmDeliveriesEscalate')} L3
                               </button>
+                              <button
+                                type="button"
+                                data-retention-alarm-ack
+                                data-retention-alarm-acknowledged={slaExports.retention.schedule.alarm?.acknowledged ? 'true' : 'false'}
+                                disabled={alarmBusy || slaExports.retention.schedule.alarm?.active !== true || slaExports.retention.schedule.alarm?.acknowledged === true}
+                                onClick={() => void ackRetentionAlarm()}
+                                className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg disabled:opacity-50"
+                              >
+                                {slaExports.retention.schedule.alarm?.acknowledged ? __t('retention.alarmAckDone') : __t('retention.alarmAck')}
+                              </button>
+                              <span data-retention-alarm-acked-by={String(slaExports.retention.schedule.alarm?.ackedBy ?? '')}>{String(slaExports.retention.schedule.alarm?.ackNote ?? '')}</span>
+                              {r544Ack && <span data-retention-alarm-ack-message>{r544Ack}</span>}
                               <span data-retention-alarm-level2={slaExports.retention.schedule.alarm?.level2Notified ? 'notified' : 'pending'}>
                                 {__t('retention.scheduleAlarmNotifyStatus', {
                                   notified: slaExports.retention.schedule.alarm?.level2Notified ? __t('retention.yes') : __t('retention.no'),
@@ -2336,6 +2435,14 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                             )}
                             <button
                               type="button"
+                              data-retention-audit-view-share-link={id}
+                              onClick={() => void shareAuditViewLink(id)}
+                              className="border border-line px-2 py-0.5 text-micro text-ink hover:bg-bg"
+                            >
+                              {__t('retention.auditViewShareLink')}
+                            </button>
+                            <button
+                              type="button"
                               data-retention-audit-view-delete={id}
                               onClick={() => void deleteRetentionAuditView(id)}
                               className="border border-line px-2 py-0.5 text-micro text-muted-ink hover:bg-bg"
@@ -2345,6 +2452,13 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                           </div>
                         )
                       })}
+                    </div>
+                    <div data-retention-audit-extras className="space-y-0.5 text-micro">
+                      <button type="button" data-retention-audit-extras-refresh onClick={() => void loadR544AuditExtra()} className="border border-line px-1 text-ink hover:bg-bg">{__t('retention.auditExtrasRefresh')}</button>
+                      <span data-retention-audit-annotations-count={String(r544AuditExtra.annotations.length)}>{String(r544AuditExtra.annotations.length)}</span>
+                      <span data-retention-audit-anomalies-count={String(r544AuditExtra.anomalies.length)}>{String(r544AuditExtra.anomalies.length)}</span>
+                      {r544AuditExtra.anomalies.map((entry) => <div key={`anomaly-${String(entry.actor)}`} data-retention-audit-anomaly={String(entry.actor)}>{String(entry.actor)} z={String(entry.zScore)}</div>)}
+                      {r544ShareLink && <div data-retention-audit-share-link={r544ShareLink}>{r544ShareLink}</div>}
                     </div>
                     {retentionAuditLoading && <div data-retention-audit-loading>{__t('retention.auditLoading')}</div>}
                     {retentionAuditError && <p role="alert" className="text-danger">{retentionAuditError}</p>}
@@ -2363,6 +2477,7 @@ export default function RecommendationEffectiveness({ taskPaging, onTasksPrev, o
                           tasks: formatNumber(event.counts?.droppedTasks ?? 0),
                           rotations: formatNumber(event.counts?.archiveRotations ?? 0),
                         })}
+                        <button type="button" data-retention-audit-annotate={event.id} onClick={() => void annotateAuditEvent(event.id)} className="ml-1 border border-line px-1 text-micro text-ink hover:bg-bg">{__t('retention.auditAnnotate')}</button>
                       </div>
                     ))}
                     {retentionAudit?.pagination && (

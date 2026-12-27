@@ -1,0 +1,11 @@
+{
+  "retention.alarmAck": "Confirmar alarma",
+  "retention.alarmAckDone": "Alarma confirmada",
+  "retention.scheduleFieldDualApproval": "Requerir doble aprobación",
+  "retention.scheduleDualApprove": "Aprobar",
+  "retention.archiveProgressRefresh": "Actualizar progreso",
+  "retention.archiveProgress": "Desplazamiento: {offset} B, segmentos: {segments}, progreso: {percent} %",
+  "retention.auditExtrasRefresh": "Actualizar anotaciones y anomalías",
+  "retention.auditAnnotate": "Añadir anotación",
+  "retention.auditViewShareLink": "Enlace de solo lectura"
+}

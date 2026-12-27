@@ -279,3 +279,9 @@ Schedule alarms use the SLA delivery service: when `schedule.alarm.active` is tr
 - `--encrypt` writes AES-256-GCM data chunks using `--encryption-key-id` from the trust store; verify fails with a key mismatch under a wrong key. `--rotate-trust-store` rotates the key with a grace window for the previous key, and `--resume`/`--checkpoint`/`--simulate-interrupt-bytes` continue an interrupted import from the last committed offset.
 - Alarm deliveries honour `alarmQuietWindows` per channel (suppressed deliveries are audited), level 3 uses `retention_schedule_alarm_level3`, and conditional `alarmTemplateRules` select templates by severity/route; automatic level 3 is sent only inside `alarmEscalationWindows` when configured.
 - Schedule windows carry IANA timezones (DST-aware), state limits merge per state with delta patches, and approvals keep the operator comment. Audit XLSX exports embed a trend chart; multi-period audit returns one column per period; shared views are read-only for other operators and share/unshare is audited.
+
+## R544 envelope stream, auto-rotation and signed audit share links
+
+- Trust-store recipients enable envelope encryption (`--envelope`); every recipient can verify/import with its own key, while a non-recipient key fails with `TASK_ARCHIVE_ENVELOPE_RECIPIENT_UNAUTHORIZED`. `--auto-rotate-trust-store <file> --out <file>` rotates on schedule with `rotationHistory` and audit descriptor; interrupted imports expose progress (offset, segments, percent) and resume after trust-store rotation.
+- Schedule alarm ack is audited and duplicate-blocked, maintenance windows mute all channels, L3 extra routes receive only level 3, schedule changes can require two-person approval, and exception windows override standard windows.
+- Audit annotations are CRUD with audit; anomaly detection reports per-actor trend spikes; shared views export as signed read-only links with expiry, tamper rejection and revocation.

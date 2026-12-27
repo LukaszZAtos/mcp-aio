@@ -67,6 +67,16 @@ export const EVENT_NAMES = [
   'observability.retention.audit.view.saved',
   'observability.retention.audit.view.deleted',
   'observability.retention.audit.view.shared',
+  // R544: alarm acknowledgement, dual approval, annotations and signed share links.
+  'observability.retention.schedule.alarm.acked',
+  'observability.retention.schedule.dual_approval_requested',
+  'observability.retention.schedule.dual_approved',
+  'observability.retention.schedule.dual_rejected',
+  'observability.retention.audit.annotation.created',
+  'observability.retention.audit.annotation.updated',
+  'observability.retention.audit.annotation.deleted',
+  'observability.retention.audit.view.link_created',
+  'observability.task-archive.trust-store.auto_rotated',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -433,6 +443,24 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Retention audit filter view ${text('viewId') || 'unknown'} deleted by ${text('actor') || 'operator'}.`
     case 'observability.retention.audit.view.shared':
       return `Retention audit filter view ${text('viewId') || 'unknown'} (${text('name') || 'unnamed'}) ${data.shared === 'true' ? 'shared read-only' : 'unshared'} by ${text('actor') || 'operator'} (with ${text('sharedWith') || 'all'}).`
+    case 'observability.retention.schedule.alarm.acked':
+      return `Retention prune schedule alarm acknowledged by ${text('actor') || 'operator'} at escalation level ${typeof data.escalationLevel === 'number' ? data.escalationLevel : 0} (fingerprint ${text('fingerprint') || 'none'}).`
+    case 'observability.retention.schedule.dual_approval_requested':
+      return `Retention prune schedule change requested by ${text('actor') || 'operator'} for dual approval (request ${text('requestId') || 'unknown'}, changed ${text('changed') || 'none'}).`
+    case 'observability.retention.schedule.dual_approved':
+      return `Retention prune schedule change approved by ${text('actor') || 'operator'} as second approver (request ${text('requestId') || 'unknown'}, author ${text('requestedBy') || 'unknown'}, changed ${text('changed') || 'none'}).`
+    case 'observability.retention.schedule.dual_rejected':
+      return `Retention prune schedule change rejected by ${text('actor') || 'operator'} (request ${text('requestId') || 'unknown'}).`
+    case 'observability.retention.audit.annotation.created':
+      return `Retention audit annotation ${text('annotationId') || 'unknown'} added by ${text('actor') || 'operator'} to event ${text('eventId') || 'unknown'}.`
+    case 'observability.retention.audit.annotation.updated':
+      return `Retention audit annotation ${text('annotationId') || 'unknown'} updated by ${text('actor') || 'operator'} on event ${text('eventId') || 'unknown'}.`
+    case 'observability.retention.audit.annotation.deleted':
+      return `Retention audit annotation ${text('annotationId') || 'unknown'} deleted by ${text('actor') || 'operator'} from event ${text('eventId') || 'unknown'}.`
+    case 'observability.retention.audit.view.link_created':
+      return `Retention audit view ${text('viewId') || 'unknown'} signed read-only link created by ${text('actor') || 'operator'} (expires ${text('expiresAt') || 'unknown'}).`
+    case 'observability.task-archive.trust-store.auto_rotated':
+      return `Task archive trust store encryption key auto-rotated by ${text('trigger') || 'schedule'}: ${text('previousKeyId') || 'none'} -> ${text('activeKeyId') || 'unknown'} (next rotation ${text('nextRotationAt') || 'none'}).`
     case 'observability.retention.schedule.updated':
       return `Retention prune schedule updated by ${text('actor') || 'operator'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
     case 'observability.retention.archive.rotated':

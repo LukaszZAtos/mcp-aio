@@ -226,6 +226,415 @@ function skillRun(skillName: string, runId: string, successful = true): Omit<Tra
 
 type AnyRecord = Record<string, any>
 
+async function runR544ConsoleChecks(input: {
+  apiCall: (path: string, options?: { method?: string; token?: string | null; body?: unknown }) => Promise<{ status: number; text: string; json: AnyRecord | null; headers: Headers }>
+  base: string
+  consoleHome: string
+  operatorBToken: string
+}): Promise<void> {
+  const { apiCall, base, consoleHome, operatorBToken } = input
+// R544: alarm ack/maintenance/L3 extra routes, dual approval, holiday exception windows, annotations, anomalies and signed read-only share links.
+{
+  const r544ConfigPath = join(consoleHome, 'retention-prune-schedule-config.json')
+  const r544StatePath = join(consoleHome, 'retention-prune-schedule.json')
+  const r544AlarmPath = join(consoleHome, 'retention-prune-alarm-state.json')
+  const r544EventsPath = join(consoleHome, 'events', 'events.jsonl')
+  const r544SlaPath = join(consoleHome, 'sla-deliveries.json')
+  const r544ViewsPath = join(consoleHome, 'retention-audit-views.json')
+  const r544AnnotationsPath = join(consoleHome, 'retention-audit-annotations.json')
+  const r544ShareLinksPath = join(consoleHome, 'retention-audit-share-links.json')
+  const r544PendingPath = join(consoleHome, 'retention-schedule-pending-approvals.json')
+  const r544ReadEvents = async (): Promise<AnyRecord[]> => (await readFile(r544EventsPath, 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line) as AnyRecord)
+  const r544Raw = async (path: string): Promise<string | null> => readFile(path, 'utf8').catch(() => null)
+  const r544ConfigRaw = await r544Raw(r544ConfigPath)
+  const r544StateRaw = await r544Raw(r544StatePath)
+  const r544AlarmRaw = await r544Raw(r544AlarmPath)
+  const r544EventsRaw = await r544Raw(r544EventsPath)
+  const r544SlaRaw = await r544Raw(r544SlaPath)
+  const r544ViewsRaw = await r544Raw(r544ViewsPath)
+  const r544AnnotationsRaw = await r544Raw(r544AnnotationsPath)
+  const r544ShareLinksRaw = await r544Raw(r544ShareLinksPath)
+  const r544PendingRaw = await r544Raw(r544PendingPath)
+  const r544ReadSla = async (): Promise<AnyRecord[]> => {
+    const raw = await r544Raw(r544SlaPath)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as AnyRecord
+    return [...(Array.isArray(parsed.queue) ? parsed.queue as AnyRecord[] : []), ...(Array.isArray(parsed.deadLetters) ? parsed.deadLetters as AnyRecord[] : []), ...(Array.isArray(parsed.records) ? parsed.records as AnyRecord[] : [])]
+  }
+  const r544UtcDay = new Date().getUTCDay()
+  const r544OtherDay = (r544UtcDay + 1) % 7
+  const r544LocalDay = (tz: string): number => {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).formatToParts(new Date())
+    const weekday = parts.find((entry) => entry.type === 'weekday')?.value ?? 'Sun'
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekday)
+  }
+  const r544BaseConfig = {
+    enabled: true, dryRun: true, intervalMs: 60_000, alarmAfterIntervals: 1, alarmEscalationIntervals: 1, alarmLevel3Intervals: 1,
+    alarmChannelTemplates: { webhook: 'R544-W {{level}}', paging: 'R544-P {{level}}' },
+    alarmEscalationWindows: [], alarmQuietWindows: [], alarmTemplateRules: [], alarmMaintenanceWindows: [], alarmLevel3ExtraRoutes: [],
+    windows: [{ id: 'r544-std', days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440, timezone: 'UTC' }],
+    exceptionWindows: [], scheduleDualApproval: false, stateLimits: {},
+  }
+  try {
+    // Validation of R544 schedule config fields.
+    const r544BadException = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { exceptionWindows: [{ id: 'bad-mode', startMinute: 0, endMinute: 60, mode: 'sometimes' }] } })
+    assert.equal(r544BadException.status, 400)
+    assert.equal(r544BadException.json!.code, 'INVALID_RETENTION_SCHEDULE_EXCEPTION_WINDOWS')
+    const r544BadMaint = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { alarmMaintenanceWindows: [{ id: 'bad-maint', startMinute: 10 }] } })
+    assert.equal(r544BadMaint.status, 400)
+    assert.equal(r544BadMaint.json!.code, 'INVALID_RETENTION_SCHEDULE_MAINTENANCE_WINDOWS')
+    const r544BadL3Routes = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { alarmLevel3ExtraRoutes: ['bad route!'] } })
+    assert.equal(r544BadL3Routes.status, 400)
+    assert.equal(r544BadL3Routes.json!.code, 'INVALID_RETENTION_SCHEDULE_LEVEL3_ROUTES')
+    const r544BadDual = await apiCall('/api/observability/retention/schedule', { method: 'PUT', body: { scheduleDualApproval: 'yes' } })
+    assert.equal(r544BadDual.status, 400)
+    assert.equal(r544BadDual.json!.code, 'INVALID_RETENTION_SCHEDULE_DUAL_APPROVAL')
+
+    // Holiday exception windows override standard windows; closed exception blocks, open exception opens.
+    const r544HolidayPut = await apiCall('/api/observability/retention/schedule', {
+      method: 'PUT',
+      body: { ...r544BaseConfig, exceptionWindows: [{ id: 'r544-holiday', days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440, timezone: 'UTC', mode: 'closed', label: 'R544 Holiday' }] },
+    })
+    assert.equal(r544HolidayPut.status, 200, r544HolidayPut.text)
+    const r544HolidayCfg = r544HolidayPut.json!.config as AnyRecord
+    assert.equal((r544HolidayCfg.exceptionWindows as AnyRecord[])[0]!.mode, 'closed')
+    assert.equal((r544HolidayCfg.exceptionWindows as AnyRecord[])[0]!.label, 'R544 Holiday')
+    assert.equal((r544HolidayCfg.activeExceptionWindow as AnyRecord).id, 'r544-holiday')
+    assert.equal(r544HolidayCfg.windowActive, false, 'closed exception window overrides an open standard window')
+    assert.equal(r544HolidayCfg.currentWindow, null)
+    const r544HolidayOpen = await apiCall('/api/observability/retention/schedule', {
+      method: 'PUT',
+      body: { exceptionWindows: [{ id: 'r544-holiday', days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440, timezone: 'UTC', mode: 'open', label: 'R544 Holiday open' }] },
+    })
+    assert.equal(r544HolidayOpen.status, 200, r544HolidayOpen.text)
+    assert.equal((r544HolidayOpen.json!.config as AnyRecord).windowActive, true, 'open exception window overrides standard windows')
+    assert.equal(((r544HolidayOpen.json!.config as AnyRecord).currentWindow as AnyRecord).id, 'r544-holiday')
+    // Multiple timezones in one exception window config: both zones are evaluated and preserved.
+    const r544MultiZone = await apiCall('/api/observability/retention/schedule', {
+      method: 'PUT',
+      body: {
+        exceptionWindows: [
+          { id: 'r544-zone-utc', days: [r544LocalDay('UTC')], startMinute: 0, endMinute: 1440, timezone: 'UTC', mode: 'open' },
+          { id: 'r544-zone-tokyo', days: [r544LocalDay('Asia/Tokyo')], startMinute: 0, endMinute: 1440, timezone: 'Asia/Tokyo', mode: 'open' },
+        ],
+      },
+    })
+    assert.equal(r544MultiZone.status, 200, r544MultiZone.text)
+    const r544MultiZoneWindows = (r544MultiZone.json!.config as AnyRecord).exceptionWindows as AnyRecord[]
+    assert.equal(r544MultiZoneWindows.length, 2)
+    assert.deepEqual(r544MultiZoneWindows.map((entry) => entry.timezone).sort(), ['Asia/Tokyo', 'UTC'])
+    assert.ok(['r544-zone-utc', 'r544-zone-tokyo'].includes(String(((r544MultiZone.json!.config as AnyRecord).activeExceptionWindow as AnyRecord).id)), 'one of the multi-timezone windows is active now')
+
+    // L3 extra route receives only level-3 escalation; level-2 skips it.
+    const r544L3RoutePut = await apiCall('/api/observability/retention/schedule', {
+      method: 'PUT',
+      body: {
+        ...r544BaseConfig, alarmAfterIntervals: 2, alarmEscalationIntervals: 1, alarmLevel3Intervals: 1,
+        alarmLevel3ExtraRoutes: ['platform'],
+        alarmEscalationWindows: [{ id: 'r544-no-auto-l3', days: [r544OtherDay], startMinute: 0, endMinute: 1440, timezone: 'UTC' }],
+      },
+    })
+    assert.equal(r544L3RoutePut.status, 200, r544L3RoutePut.text)
+    await rm(r544AlarmPath, { force: true })
+    await rm(r544SlaPath, { force: true })
+    await writeFile(r544StatePath, JSON.stringify({ version: 1, runs: 1, lastRunAt: new Date(Date.now() - 6 * 3_600_000).toISOString(), lastStatus: 'ok', lastTrigger: 'operator', lastEventId: null, lastError: null, lastSummary: null }))
+    const r544L2 = await apiCall('/api/observability/retention')
+    assert.equal(r544L2.status, 200, r544L2.text)
+    const r544AlarmL2 = (r544L2.json!.schedule as AnyRecord).alarm as AnyRecord
+    assert.equal(r544AlarmL2.level2Notified, true)
+    assert.equal(r544AlarmL2.level3Notified, false, 'automatic level-3 blocked outside escalation window')
+    const r544L2Jobs = (await r544ReadSla()).filter((job) => job.event === 'retention_schedule_alarm_level2')
+    assert.ok(r544L2Jobs.some((job) => job.routeKey === 'default'), 'default route receives level 2')
+    assert.equal(r544L2Jobs.some((job) => job.routeKey === 'platform'), false, 'level-3 extra route must not receive level 2')
+    const r544ManualL3 = await apiCall('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: { level: 3 } })
+    assert.equal(r544ManualL3.status, 200, r544ManualL3.text)
+    assert.equal(r544ManualL3.json!.level3Sent, true)
+    const r544L3Jobs = (await r544ReadSla()).filter((job) => job.event === 'retention_schedule_alarm_level3')
+    assert.ok(r544L3Jobs.some((job) => job.routeKey === 'platform'), 'level-3 extra route receives level 3')
+    assert.ok(r544L3Jobs.some((job) => job.routeKey === 'default'), 'default route also receives level 3')
+
+    // Maintenance window mutes all channels on all routes; suppressed entries are marked maintenance.
+    const r544MaintPut = await apiCall('/api/observability/retention/schedule', {
+      method: 'PUT',
+      body: { ...r544BaseConfig, alarmMaintenanceWindows: [{ id: 'r544-maint', days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1440, timezone: 'UTC', reason: 'R544 upgrade' }], alarmEscalationWindows: [] },
+    })
+    assert.equal(r544MaintPut.status, 200, r544MaintPut.text)
+    assert.equal((r544MaintPut.json!.config as AnyRecord).alarmMaintenanceActive, true)
+    await rm(r544AlarmPath, { force: true })
+    await rm(r544SlaPath, { force: true })
+    await writeFile(r544StatePath, JSON.stringify({ version: 1, runs: 1, lastRunAt: new Date(Date.now() - 6 * 3_600_000).toISOString(), lastStatus: 'ok', lastTrigger: 'operator', lastEventId: null, lastError: null, lastSummary: null }))
+    const r544Maint = await apiCall('/api/observability/retention')
+    assert.equal(r544Maint.status, 200, r544Maint.text)
+    const r544AlarmMaint = (r544Maint.json!.schedule as AnyRecord).alarm as AnyRecord
+    assert.equal(r544AlarmMaint.maintenanceActive, true)
+    assert.equal((r544AlarmMaint.maintenanceWindow as AnyRecord).id, 'r544-maint')
+    assert.equal(r544AlarmMaint.level3Notified, true)
+    const r544Suppressed = r544AlarmMaint.suppressedChannels as AnyRecord[]
+    assert.ok(r544Suppressed.length > 0, 'maintenance suppresses channels')
+    assert.ok(r544Suppressed.every((entry) => entry.kind === 'maintenance'), `all suppressed channels are maintenance: ${JSON.stringify(r544Suppressed).slice(0, 400)}`)
+    assert.ok(r544Suppressed.some((entry) => entry.type === 'webhook') && r544Suppressed.some((entry) => entry.type === 'paging'), 'all channel types suppressed')
+    const r544MaintJobs = (await r544ReadSla()).filter((job) => String(job.event ?? '').startsWith('retention_schedule_alarm'))
+    assert.equal(r544MaintJobs.length, 0, 'no alarm deliveries are queued inside maintenance window')
+
+    // Alarm acknowledgement after level-3 escalation, audit, duplicate block and auto escalation stop.
+    const r544AckPut = await apiCall('/api/observability/retention/schedule', {
+      method: 'PUT',
+      body: { ...r544BaseConfig, alarmEscalationWindows: [], alarmMaintenanceWindows: [], alarmLevel3ExtraRoutes: [] },
+    })
+    assert.equal(r544AckPut.status, 200, r544AckPut.text)
+    await rm(r544AlarmPath, { force: true })
+    await rm(r544SlaPath, { force: true })
+    await writeFile(r544StatePath, JSON.stringify({ version: 1, runs: 1, lastRunAt: new Date(Date.now() - 6 * 3_600_000).toISOString(), lastStatus: 'ok', lastTrigger: 'operator', lastEventId: null, lastError: null, lastSummary: null }))
+    const r544PreAck = await apiCall('/api/observability/retention')
+    assert.equal(r544PreAck.status, 200, r544PreAck.text)
+    const r544AlarmPreAck = (r544PreAck.json!.schedule as AnyRecord).alarm as AnyRecord
+    assert.equal(r544AlarmPreAck.level3Notified, true)
+    assert.equal(r544AlarmPreAck.escalationLevel, 3)
+    const r544AckBadNote = await apiCall('/api/observability/retention/schedule/alarm/ack', { method: 'POST', body: { note: 'bad\u0000note' } })
+    assert.equal(r544AckBadNote.status, 400)
+    assert.equal(r544AckBadNote.json!.code, 'INVALID_RETENTION_SCHEDULE_ACK_NOTE')
+    const r544Ack = await apiCall('/api/observability/retention/schedule/alarm/ack', { method: 'POST', body: { note: 'R544 acknowledged after L3' } })
+    assert.equal(r544Ack.status, 200, r544Ack.text)
+    assert.equal(r544Ack.json!.acknowledged, true)
+    assert.equal(r544Ack.json!.escalationLevel, 3)
+    assert.equal(typeof r544Ack.json!.eventId, 'string')
+    assert.equal((r544Ack.json!.alarm as AnyRecord).acknowledged, true)
+    const r544AckEvent = (await r544ReadEvents()).find((event) => event.id === r544Ack.json!.eventId)
+    assert.ok(r544AckEvent && r544AckEvent.name === 'observability.retention.schedule.alarm.acked')
+    assert.equal(Number((r544AckEvent!.data as AnyRecord).escalationLevel), 3)
+    assert.ok(typeof (r544AckEvent!.data as AnyRecord).actor === 'string' && String((r544AckEvent!.data as AnyRecord).actor).length > 0)
+    const r544AckAgain = await apiCall('/api/observability/retention/schedule/alarm/ack', { method: 'POST', body: {} })
+    assert.equal(r544AckAgain.status, 409)
+    assert.equal(r544AckAgain.json!.code, 'RETENTION_SCHEDULE_ALARM_ALREADY_ACKNOWLEDGED')
+    const r544AckState = await apiCall('/api/observability/retention')
+    const r544AlarmAcked = (r544AckState.json!.schedule as AnyRecord).alarm as AnyRecord
+    assert.equal(r544AlarmAcked.acknowledged, true)
+    assert.ok(typeof r544AlarmAcked.ackedBy === 'string' && String(r544AlarmAcked.ackedBy).length > 0)
+    assert.equal(r544AlarmAcked.ackNote, 'R544 acknowledged after L3')
+    const r544AckedLevel3Count = Number(r544AlarmAcked.level3Count ?? 0)
+    const r544AckedLevel2Count = Number(r544AlarmAcked.level2Count ?? 0)
+    const r544PostAck = await apiCall('/api/observability/retention')
+    const r544AlarmPostAck = (r544PostAck.json!.schedule as AnyRecord).alarm as AnyRecord
+    assert.equal(Number(r544AlarmPostAck.level3Count ?? 0), r544AckedLevel3Count, 'ack stops automatic level-3 repeat')
+    assert.equal(Number(r544AlarmPostAck.level2Count ?? 0), r544AckedLevel2Count, 'ack stops automatic level-2 repeat')
+    const r544ManualAfterAck = await apiCall('/api/observability/retention/schedule/alarm/escalate', { method: 'POST', body: { level: 3 } })
+    assert.equal(r544ManualAfterAck.status, 200, r544ManualAfterAck.text)
+    assert.equal(r544ManualAfterAck.json!.ok, true)
+
+    // Dual approval: second operator applies a pending change; same operator is rejected; audit records request/approval/rejection.
+    const r544DualReq = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: { alarmAfterIntervals: 3 }, dualApproval: true, confirm: true, comment: 'R544 dual change' } })
+    assert.equal(r544DualReq.status, 202, r544DualReq.text)
+    assert.equal(r544DualReq.json!.pending, true)
+    assert.equal(r544DualReq.json!.applied, false)
+    const r544RequestId = String(r544DualReq.json!.requestId)
+    assert.equal(typeof r544DualReq.json!.eventId, 'string')
+    const r544RequestEvent = (await r544ReadEvents()).find((event) => event.id === r544DualReq.json!.eventId)
+    assert.ok(r544RequestEvent && r544RequestEvent.name === 'observability.retention.schedule.dual_approval_requested')
+    const r544PendingList = await apiCall('/api/observability/retention/schedule/approvals/pending')
+    assert.equal(r544PendingList.status, 200, r544PendingList.text)
+    assert.ok((r544PendingList.json!.requests as AnyRecord[]).some((entry) => entry.id === r544RequestId && entry.status === 'pending'))
+    const r544SameApprove = await apiCall(`/api/observability/retention/schedule/apply/${encodeURIComponent(r544RequestId)}/approve`, { method: 'POST', body: {} })
+    assert.equal(r544SameApprove.status, 403)
+    assert.equal(r544SameApprove.json!.code, 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR')
+    const r544SameReject = await apiCall(`/api/observability/retention/schedule/apply/${encodeURIComponent(r544RequestId)}/reject`, { method: 'POST', body: { reject: true } })
+    assert.equal(r544SameReject.status, 403)
+    assert.equal(r544SameReject.json!.code, 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR')
+    const r544Approved = await apiCall(`/api/observability/retention/schedule/apply/${encodeURIComponent(r544RequestId)}/approve`, { method: 'POST', token: operatorBToken, body: {} })
+    assert.equal(r544Approved.status, 200, r544Approved.text)
+    assert.equal(r544Approved.json!.applied, true)
+    assert.equal(r544Approved.json!.dualApproved, true)
+    assert.equal(r544Approved.json!.approver, 'r543-operator-b')
+    assert.equal((r544Approved.json!.config as AnyRecord).alarmAfterIntervals, 3)
+    assert.equal(typeof r544Approved.json!.dualEventId, 'string')
+    const r544DualEvents = await r544ReadEvents()
+    assert.ok(r544DualEvents.some((event) => event.name === 'observability.retention.schedule.dual_approved' && (event.data as AnyRecord).requestId === r544RequestId))
+    assert.ok(r544DualEvents.some((event) => event.name === 'observability.retention.schedule.bulk_approved' && (event.data as AnyRecord).dualApproval === 'true'))
+    const r544ApproveAgain = await apiCall(`/api/observability/retention/schedule/apply/${encodeURIComponent(r544RequestId)}/approve`, { method: 'POST', token: operatorBToken, body: {} })
+    assert.equal(r544ApproveAgain.status, 409)
+    assert.equal(r544ApproveAgain.json!.code, 'RETENTION_SCHEDULE_DUAL_APPROVAL_ALREADY_DECIDED')
+    const r544DualRejectReq = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: { alarmAfterIntervals: 4 }, dualApproval: true, confirm: true, comment: 'R544 reject me' } })
+    assert.equal(r544DualRejectReq.status, 202, r544DualRejectReq.text)
+    const r544RejectId = String(r544DualRejectReq.json!.requestId)
+    const r544Rejected = await apiCall(`/api/observability/retention/schedule/apply/${encodeURIComponent(r544RejectId)}/reject`, { method: 'POST', token: operatorBToken, body: { reject: true, comment: 'not now' } })
+    assert.equal(r544Rejected.status, 200, r544Rejected.text)
+    assert.equal(r544Rejected.json!.rejected, true)
+    assert.ok((await r544ReadEvents()).some((event) => event.name === 'observability.retention.schedule.dual_rejected' && (event.data as AnyRecord).requestId === r544RejectId))
+    const r544InlineReq = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', body: { changes: { alarmAfterIntervals: 4 }, dualApproval: true, approverToken: operatorBToken, confirm: true } })
+    assert.equal(r544InlineReq.status, 200, r544InlineReq.text)
+    assert.equal(r544InlineReq.json!.secondApprover, 'r543-operator-b')
+    const r544InlineSame = await apiCall('/api/observability/retention/schedule/apply', { method: 'POST', token: operatorBToken, body: { changes: { alarmAfterIntervals: 5 }, dualApproval: true, approverToken: operatorBToken, confirm: true } })
+    assert.equal(r544InlineSame.status, 403)
+    assert.equal(r544InlineSame.json!.code, 'RETENTION_SCHEDULE_DUAL_APPROVAL_SAME_OPERATOR')
+
+    // Audit annotations CRUD with audit events.
+    const r544AnnotationEventId = String(r544DualReq.json!.eventId)
+    const r544AnnBad = await apiCall('/api/observability/retention/audit/annotations', { method: 'POST', body: { eventId: r544AnnotationEventId, note: '' } })
+    assert.equal(r544AnnBad.status, 400)
+    assert.equal(r544AnnBad.json!.code, 'INVALID_RETENTION_AUDIT_ANNOTATION')
+    const r544AnnCreate = await apiCall('/api/observability/retention/audit/annotations', { method: 'POST', body: { eventId: r544AnnotationEventId, note: 'R544 operator annotation' } })
+    assert.equal(r544AnnCreate.status, 201, r544AnnCreate.text)
+    const r544AnnId = String((r544AnnCreate.json!.annotation as AnyRecord).id)
+    assert.ok(typeof (r544AnnCreate.json!.annotation as AnyRecord).actor === 'string' && String((r544AnnCreate.json!.annotation as AnyRecord).actor).length > 0)
+    const r544AnnList = await apiCall(`/api/observability/retention/audit/annotations?eventId=${encodeURIComponent(r544AnnotationEventId)}`)
+    assert.equal(r544AnnList.status, 200, r544AnnList.text)
+    assert.ok((r544AnnList.json!.annotations as AnyRecord[]).some((entry) => entry.id === r544AnnId))
+    const r544AnnUpdate = await apiCall(`/api/observability/retention/audit/annotations/${encodeURIComponent(r544AnnId)}`, { method: 'PUT', body: { note: 'R544 operator annotation updated' } })
+    assert.equal(r544AnnUpdate.status, 200, r544AnnUpdate.text)
+    assert.equal((r544AnnUpdate.json!.annotation as AnyRecord).note, 'R544 operator annotation updated')
+    const r544AnnDelete = await apiCall(`/api/observability/retention/audit/annotations/${encodeURIComponent(r544AnnId)}`, { method: 'DELETE' })
+    assert.equal(r544AnnDelete.status, 200, r544AnnDelete.text)
+    assert.equal(r544AnnDelete.json!.deleted, true)
+    const r544AfterDelete = await apiCall(`/api/observability/retention/audit/annotations?eventId=${encodeURIComponent(r544AnnotationEventId)}`)
+    assert.equal((r544AfterDelete.json!.annotations as AnyRecord[]).some((entry) => entry.id === r544AnnId), false)
+    const r544AnnEvents = (await r544ReadEvents()).filter((event) => String(event.name ?? '').startsWith('observability.retention.audit.annotation.'))
+    assert.ok(r544AnnEvents.some((event) => event.name === 'observability.retention.audit.annotation.created' && (event.data as AnyRecord).annotationId === r544AnnId))
+    assert.ok(r544AnnEvents.some((event) => event.name === 'observability.retention.audit.annotation.updated' && (event.data as AnyRecord).annotationId === r544AnnId))
+    assert.ok(r544AnnEvents.some((event) => event.name === 'observability.retention.audit.annotation.deleted' && (event.data as AnyRecord).annotationId === r544AnnId))
+
+    // Per-actor anomaly detection: a burst of prune runs for operator B in the latest hour.
+    for (let i = 0; i < 3; i += 1) {
+      const run = await apiCall('/api/observability/retention/schedule/run', { method: 'POST', token: operatorBToken, body: { confirm: true, dryRun: true } })
+      assert.equal(run.status, 200, run.text)
+    }
+    const r544Anomalies = await apiCall('/api/observability/retention/audit/anomalies?actor=r543-operator-b&windowHours=24&minCount=3')
+    assert.equal(r544Anomalies.status, 200, r544Anomalies.text)
+    const r544AnomalyList = r544Anomalies.json!.anomalies as AnyRecord[]
+    assert.ok(r544AnomalyList.length >= 1, `expected anomaly for operator B, got ${r544Anomalies.text.slice(0, 400)}`)
+    assert.equal(r544AnomalyList[0]!.actor, 'r543-operator-b')
+    assert.ok(Number(r544AnomalyList[0]!.latestCount) >= 3)
+    assert.equal(r544AnomalyList[0]!.direction, 'spike')
+    assert.ok(Number(r544AnomalyList[0]!.zScore) >= 2, 'anomaly has z-score')
+    assert.equal(typeof r544AnomalyList[0]!.baselineMean, 'number')
+
+    // Signed read-only share link with expiry and revocation, audited.
+    const r544ViewCreate = await apiCall('/api/observability/retention/audit/views', { method: 'POST', body: { name: 'R544 signed share view', groupBy: 'actor', format: 'json' } })
+    assert.equal(r544ViewCreate.status, 201, r544ViewCreate.text)
+    const r544ViewId = String((r544ViewCreate.json!.view as AnyRecord).id)
+    const r544ShareLinkBadTtl = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(r544ViewId)}/share-link`, { method: 'POST', body: { ttlSeconds: 30 } })
+    assert.equal(r544ShareLinkBadTtl.status, 400)
+    assert.equal(r544ShareLinkBadTtl.json!.code, 'INVALID_RETENTION_AUDIT_SHARE_TTL')
+    const r544ShareLinkByB = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(r544ViewId)}/share-link`, { method: 'POST', token: operatorBToken, body: { ttlSeconds: 3600 } })
+    assert.equal(r544ShareLinkByB.status, 403)
+    assert.equal(r544ShareLinkByB.json!.code, 'RETENTION_AUDIT_VIEW_NOT_OWNER')
+    const r544ShareLink = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(r544ViewId)}/share-link`, { method: 'POST', body: { ttlSeconds: 3600 } })
+    assert.equal(r544ShareLink.status, 201, r544ShareLink.text)
+    assert.equal(r544ShareLink.json!.readonly, true)
+    assert.equal(r544ShareLink.json!.viewId, r544ViewId)
+    assert.equal(typeof r544ShareLink.json!.shareToken, 'string')
+    assert.equal(typeof r544ShareLink.json!.expiresAt, 'string')
+    assert.equal(typeof r544ShareLink.json!.eventId, 'string')
+    const r544LinkEvent = (await r544ReadEvents()).find((event) => event.id === r544ShareLink.json!.eventId)
+    assert.ok(r544LinkEvent && r544LinkEvent.name === 'observability.retention.audit.view.link_created')
+    assert.equal((r544LinkEvent!.data as AnyRecord).viewId, r544ViewId)
+    assert.equal((r544LinkEvent!.data as AnyRecord).readonly, 'true')
+    const r544ShareUrl = `${base}${String(r544ShareLink.json!.url)}`
+    const r544PublicRes = await fetch(r544ShareUrl)
+    assert.equal(r544PublicRes.status, 200)
+    const r544Public = await r544PublicRes.json() as AnyRecord
+    assert.equal(r544Public.readonly, true)
+    assert.equal(r544Public.readOnly, true)
+    assert.equal(r544Public.viewId, r544ViewId)
+    assert.equal((r544Public.view as AnyRecord).readOnly, true)
+    assert.equal((r544Public.view as AnyRecord).canEdit, false)
+    const r544Tampered = await fetch(`${base}/api/observability/retention/audit/shared/${encodeURIComponent(String(r544ShareLink.json!.shareToken))}x`)
+    assert.equal(r544Tampered.status, 403)
+    assert.equal((await r544Tampered.json() as AnyRecord).code, 'INVALID_RETENTION_AUDIT_SHARE_TOKEN')
+    const r544ShortLink = await apiCall(`/api/observability/retention/audit/views/${encodeURIComponent(r544ViewId)}/share-link`, { method: 'POST', body: { expiresAt: new Date(Date.now() + 250).toISOString() } })
+    assert.equal(r544ShortLink.status, 201, r544ShortLink.text)
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    const r544ExpiredRes = await fetch(`${base}${String(r544ShortLink.json!.url)}`)
+    assert.equal(r544ExpiredRes.status, 410)
+    assert.equal((await r544ExpiredRes.json() as AnyRecord).code, 'RETENTION_AUDIT_SHARE_LINK_EXPIRED')
+    const r544Revoke = await apiCall(`/api/observability/retention/audit/share-links/${encodeURIComponent(String(r544ShareLink.json!.shareToken))}`, { method: 'DELETE' })
+    assert.equal(r544Revoke.status, 200, r544Revoke.text)
+    const r544RevokedRes = await fetch(r544ShareUrl)
+    assert.equal(r544RevokedRes.status, 410)
+    assert.equal((await r544RevokedRes.json() as AnyRecord).code, 'RETENTION_AUDIT_SHARE_LINK_REVOKED')
+
+    // Archive trust-store scheduled auto-rotation endpoint with audit and import progress endpoint.
+    const r544TrustPath = join(consoleHome, 'task-archive-trust-store.json')
+    const r544TrustRaw = await r544Raw(r544TrustPath)
+    const r544TrustKey = '44'.repeat(32)
+    const r544TrustNewKey = '55'.repeat(32)
+    await writeFile(r544TrustPath, JSON.stringify({
+      version: 1, kind: 'mcp-aio.task-archive-trust-store', fingerprints: ['ed25519:abcdef0123456789'],
+      recipients: [{ id: 'r544-alice', key: r544TrustKey }, { id: 'r544-bob', key: r544TrustNewKey }],
+      rotationPolicy: { autoRotate: true, maxAgeDays: 1, rotateAfterDays: 1, graceDays: 7, rotatedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() },
+    }))
+    const r544AutoRotate = await apiCall('/api/observability/retention/tasks-archive/trust-store/auto-rotate', { method: 'POST', body: {} })
+    assert.equal(r544AutoRotate.status, 200, r544AutoRotate.text)
+    assert.equal(r544AutoRotate.json!.rotated, true)
+    assert.equal(typeof r544AutoRotate.json!.activeKeyId, 'string')
+    assert.equal((r544AutoRotate.json!.audit as AnyRecord).event, 'observability.task-archive.trust-store.auto_rotated')
+    assert.equal((r544AutoRotate.json!.audit as AnyRecord).trigger, 'schedule')
+    assert.equal(typeof r544AutoRotate.json!.eventId, 'string')
+    const r544AutoEvent = (await r544ReadEvents()).find((event) => event.id === r544AutoRotate.json!.eventId)
+    assert.ok(r544AutoEvent && r544AutoEvent.name === 'observability.task-archive.trust-store.auto_rotated')
+    assert.equal((r544AutoEvent!.data as AnyRecord).trigger, 'schedule')
+    const r544TrustStored = JSON.parse(await readFile(r544TrustPath, 'utf8')) as AnyRecord
+    assert.equal(r544TrustStored.encryptionKeyId, r544AutoRotate.json!.activeKeyId)
+    assert.ok(Array.isArray(r544TrustStored.rotationHistory) && (r544TrustStored.rotationHistory as AnyRecord[]).length >= 1)
+    const r544ResumeDir = join(consoleHome, '.stream-import-resume-r544')
+    await mkdir(r544ResumeDir, { recursive: true })
+    const r544StreamFile = join(consoleHome, 'r544-import.stream')
+    await writeFile(r544StreamFile, Buffer.alloc(1000, 3))
+    await writeFile(join(r544ResumeDir, 'checkpoint.json'), JSON.stringify({ version: 1, streamPath: r544StreamFile, offset: 400, bytes: 0, completedSegments: [{ file: 'a.json' }, { file: 'b.json' }], segmentsTotal: 4, updatedAt: new Date().toISOString() }))
+    const r544ProgressRes = await apiCall('/api/observability/retention/tasks-archive/import-progress')
+    assert.equal(r544ProgressRes.status, 200, r544ProgressRes.text)
+    const r544LatestProgress = r544ProgressRes.json!.latest as AnyRecord
+    assert.equal(r544LatestProgress.offset, 400)
+    assert.equal(r544LatestProgress.segmentsCompleted, 2)
+    assert.equal(r544LatestProgress.segmentsTotal, 4)
+    assert.equal(r544LatestProgress.percent, 40)
+    await rm(r544ResumeDir, { recursive: true, force: true })
+    await rm(r544StreamFile, { force: true })
+    if (r544TrustRaw !== null) await writeFile(r544TrustPath, r544TrustRaw)
+    else await rm(r544TrustPath, { force: true })
+
+    const r544UiSource = await readFile(join(process.cwd(), 'src', 'components', 'RecommendationEffectiveness.tsx'), 'utf8')
+    for (const attr of [
+      'data-retention-archive-import-progress=',
+      'data-retention-archive-offset=',
+      'data-retention-archive-segments=',
+      'data-retention-archive-percent=',
+      'data-retention-archive-progress-refresh',
+      'data-retention-alarm-ack',
+      'data-retention-alarm-acknowledged=',
+      'data-retention-alarm-acked-by=',
+      'data-retention-schedule-field="exceptionWindows"',
+      'data-retention-schedule-field="alarmMaintenanceWindows"',
+      'data-retention-schedule-field="alarmLevel3ExtraRoutes"',
+      'data-retention-schedule-field="scheduleDualApproval"',
+      'data-retention-schedule-pending',
+      'data-retention-schedule-pending-approve=',
+      'data-retention-audit-extras',
+      'data-retention-audit-annotate=',
+      'data-retention-audit-anomaly=',
+      'data-retention-audit-view-share-link=',
+      'data-retention-audit-share-link=',
+    ]) {
+      assert.ok(r544UiSource.includes(attr), `R544 operator panel must render ${attr}`)
+    }
+  } finally {
+    const r544Restore = async (path: string, raw: string | null): Promise<void> => {
+      if (raw !== null) await writeFile(path, raw)
+      else await rm(path, { force: true })
+    }
+    await r544Restore(r544ConfigPath, r544ConfigRaw)
+    await r544Restore(r544StatePath, r544StateRaw)
+    await r544Restore(r544AlarmPath, r544AlarmRaw)
+    await r544Restore(r544EventsPath, r544EventsRaw)
+    await r544Restore(r544SlaPath, r544SlaRaw)
+    await r544Restore(r544ViewsPath, r544ViewsRaw)
+    await r544Restore(r544AnnotationsPath, r544AnnotationsRaw)
+    await r544Restore(r544ShareLinksPath, r544ShareLinksRaw)
+    await r544Restore(r544PendingPath, r544PendingRaw)
+  }
+}
+
+
+}
+
 async function main(): Promise<void> {
   const root = join('/tmp', `console-views-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   const home = join(root, 'home')
@@ -4158,6 +4567,8 @@ async function main(): Promise<void> {
         else await rm(r543SlaPath, { force: true })
       }
     }
+
+    await runR544ConsoleChecks({ apiCall, base, consoleHome, operatorBToken: r543OperatorBToken.token })
 
     // R530: task list paging numbers are strict digits and expose paging metadata.
     for (const path of ['/api/observability/tasks?limit=10abc', '/api/observability/tasks?offset=-1', '/api/observability/tasks?limit=1x&offset=0']) {

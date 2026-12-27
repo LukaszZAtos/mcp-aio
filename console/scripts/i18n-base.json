@@ -11183,5 +11183,50 @@
     "key": "retention.auditViewReadonly",
     "pl": "tylko odczyt",
     "en": "read-only"
+  },
+  {
+    "key": "retention.alarmAck",
+    "pl": "Potwierdź alarm",
+    "en": "Acknowledge alarm"
+  },
+  {
+    "key": "retention.alarmAckDone",
+    "pl": "Alarm potwierdzony",
+    "en": "Alarm acknowledged"
+  },
+  {
+    "key": "retention.scheduleFieldDualApproval",
+    "pl": "Wymagaj dwóch zatwierdzeń",
+    "en": "Require dual approval"
+  },
+  {
+    "key": "retention.scheduleDualApprove",
+    "pl": "Zatwierdź",
+    "en": "Approve"
+  },
+  {
+    "key": "retention.archiveProgressRefresh",
+    "pl": "Odśwież postęp",
+    "en": "Refresh progress"
+  },
+  {
+    "key": "retention.archiveProgress",
+    "pl": "Przesunięcie: {offset} B, segmenty: {segments}, postęp: {percent}%",
+    "en": "Offset: {offset} B, segments: {segments}, progress: {percent}%"
+  },
+  {
+    "key": "retention.auditExtrasRefresh",
+    "pl": "Odśwież adnotacje i anomalie",
+    "en": "Refresh annotations and anomalies"
+  },
+  {
+    "key": "retention.auditAnnotate",
+    "pl": "Dodaj adnotację",
+    "en": "Add annotation"
+  },
+  {
+    "key": "retention.auditViewShareLink",
+    "pl": "Link tylko do odczytu",
+    "en": "Read-only link"
   }
 ]
