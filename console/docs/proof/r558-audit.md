@@ -35,7 +35,7 @@ All numbers are process-lifetime `console_startup_profile` phase medians unless 
 | Commit `f2802790` (lazy coordination hub), local | 5 | 372 | 302 | 18 | 13 |
 | Commit `4850a4d4` (lazy probe import), local | 5 | 493 | 386 | 34 | 19 |
 | Final working tree, local | 5 | 367 (min 351, max 384) | 305 (281–317) | 25 (18–35) | 12 (12–14) |
-| Final CI (run recorded below) | 3 | to record | to record | to record | to record |
+| Final CI run `52298940986` (commit `11190e4f`) | 3 | 561 (min 553, max 595) | 471 (458–505) | 25 (25–26) | 22 (21–24) |
 
 The `4850a4d4` point was measured during a higher shared-VM load period (same profile shows module median 386 ms while the bundle shrank); local points before min/max reporting exist as medians only. The independent `scripts/coldstart-profile.mts --runs=2` run gives a stable before/after comparison on the same VM: gateway total `980.92 ms -> 564.68 ms`, module load `496.65 ms -> 361.30 ms`, first initialize `343.99 ms -> 125.44 ms`, top `detectUntrustedSignals` self time `199.86 ms -> 48.09 ms`; full-profile cold total `907.5 ms -> 532.64 ms`. Bundle evidence: `dist-server/server.mjs` about 3.3 MB -> about 3.0 MB, `agent-coordination-hub-*.mjs` ~280 KB async chunk, `tools.mjs` / `chunk-*` shared reduction ~129 KB (tool-search moved out of eager shared chunk).
 
@@ -52,7 +52,10 @@ Decision on the gate limit: `coldStartMs` stays at 950 ms in R558. The optimisat
 - Component budgets (`node scripts/chunk-report.mjs --check-budget`): pass; `call-health` 138 846 B (limit 139 799 B), `reflections` 144 816 B (limit 150 363 B), per-route JS gzip budgets 53/53 pass.
 - `npm run build:server`: pass. Root `npm run build`: pass (`check-budget: within budget`). `build-id --write`: `f710890b9578598a`; `check:screenshots`: PASS (6 localized screenshots from `ed7bfeefafed`); `npm run verify:generated`: PASS 22/22 artifacts fresh.
 - Full `npm test` (132 planned commands): pass, `console shard passed: 132 command(s) in 642s`, exit 0 (log `/tmp/r558-npm-test2.log`). First run failed only the R556 trend scope count after the new key scope entry; `32844b02` updated that test and the full rerun passed.
-- CI and startup gate runs: pending push (to record).
+- CI on commit `11190e4f`: `CI` run `52298941271` completed **success** (all jobs); `Server startup and memory gate` run `52298940986` completed **success**.
+  - CI startup gate: `coldStartMs=730.80` (limit 950, 31 samples min 721.13, max 800.75, stdev 14.04) PASS; `rssAfterStartMb=125.15` PASS; `rssAfter100CallsMb=166.62` PASS. Compared with R557 CI cold median 814.28 ms and profile modules 598 ms -> 471 ms (-127 ms), total 708 -> 561 ms (-147 ms).
+  - CI profile comparison on this first run: `STARTUP_PROFILE_COMPARE status=no-previous previousRun=none currentRun=52298940986 ... warnings=none` (baseline run uploaded `startup-profile-52298940986`; next main run compares against it).
+  - CI profile detail: median `modules 471, home 22, migration 5, setup 5, init 25, integrity 2, seed 2, extensions 1, routes 22, listen 8`; max `modules 505, init 26, routes 24`; process CPU median 665 ms; Node v22.24.0.
 
 ## Commits
 
