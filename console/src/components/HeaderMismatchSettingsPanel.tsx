@@ -12,6 +12,7 @@ interface HeaderMismatchConfig {
   logOnlyUntil?: string | null
   logOnlyWindowActive?: boolean
   alertThresholdPct?: number
+  newClientDiscrepancyThreshold?: number
   allowedModes: Array<'error' | 'log-only'>
   updatedAt: string | null
   updatedBy: string | null
@@ -49,6 +50,10 @@ interface HeaderCompatibilityMetrics {
   mismatchRatePct: number
   headerlessRatePct: number
   alertThresholdPct?: number
+  newClientDiscrepancyThreshold?: number
+  trendRangeMinutes?: number
+  clientAlerts?: Array<{ at: string; client: string; method: string | null; tool: string | null; mismatches?: number; threshold?: number; message: string }>
+  alertedClients?: string[]
   alert?: {
     active: boolean
     thresholdPct: number
@@ -105,8 +110,11 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
   const [metrics, setMetrics] = useState<HeaderCompatibilityMetrics | null>(null)
   const [untilInput, setUntilInput] = useState('')
   const [thresholdInput, setThresholdInput] = useState('')
+  const [newClientThresholdInput, setNewClientThresholdInput] = useState('3')
+  const [trendRange, setTrendRange] = useState('60')
   const [loading, setLoading] = useState(false)
   const [savingThreshold, setSavingThreshold] = useState(false)
+  const [savingNewClientThreshold, setSavingNewClientThreshold] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -119,18 +127,21 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
     try {
       const [configRes, metricsRes] = await Promise.all([
         apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config'),
-        apiRequest<HeaderCompatibilityMetrics>('/api/mcp/headers/metrics'),
+        apiRequest<HeaderCompatibilityMetrics>(`/api/mcp/headers/metrics?trendMinutes=${encodeURIComponent(trendRange)}`),
       ])
       setConfig(configRes)
       setMetrics(metricsRes)
       if (configRes.mode === 'log-only') setUntilInput(toLocalInput(configRes.logOnlyUntil))
       setThresholdInput(String(configRes.alertThresholdPct ?? metricsRes.alertThresholdPct ?? 5))
+      setNewClientThresholdInput(
+        String(configRes.newClientDiscrepancyThreshold ?? metricsRes.newClientDiscrepancyThreshold ?? 3),
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r553.headers.errorLoad'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [trendRange])
 
   useEffect(() => {
     void load()
@@ -160,6 +171,57 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
       setExportError(error instanceof Error ? error.message : 'CSV export failed')
     } finally {
       setExportBusy(false)
+    }
+  }
+
+  async function exportMethodsCsv(): Promise<void> {
+    setExportBusy(true)
+    setExportError(null)
+    try {
+      const token = getMemoryBearerToken()
+      const response = await fetch('/api/mcp/headers/metrics?format=csv&mode=methods', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'mcp-header-methods.csv'
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'CSV export failed')
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
+  async function saveNewClientThreshold() {
+    setSavingNewClientThreshold(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const value = Number(newClientThresholdInput)
+      if (!Number.isInteger(value) || value < 1 || value > 1000) {
+        setError(__t('r557.headers.invalidNewClientThreshold'))
+        return
+      }
+      const updated = await apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config', {
+        method: 'PUT',
+        body: JSON.stringify({ newClientDiscrepancyThreshold: value }),
+      })
+      setConfig(updated)
+      setFeedback(__t('r557.headers.newClientThresholdSaved', { 0: String(updated.newClientDiscrepancyThreshold ?? value) }))
+      void load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r557.headers.errorNewClientThreshold'))
+    } finally {
+      setSavingNewClientThreshold(false)
     }
   }
 
@@ -342,6 +404,29 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
         >
           {__t('r555.headers.thresholdSave')}
         </button>
+        <label className="block max-w-[14rem] space-y-1">
+          <span className="text-muted-ink">{__t('r557.headers.newClientThresholdLabel')}</span>
+          <input
+            type="number"
+            min={1}
+            max={1000}
+            step={1}
+            data-header-new-client-threshold
+            value={newClientThresholdInput}
+            onChange={(event) => setNewClientThresholdInput(event.target.value)}
+            disabled={savingNewClientThreshold}
+            className="w-full rounded border border-line bg-canvas px-2 py-1.5 font-mono text-ink"
+          />
+        </label>
+        <button
+          type="button"
+          data-header-new-client-threshold-save
+          disabled={savingNewClientThreshold}
+          onClick={() => void saveNewClientThreshold()}
+          className="rounded border border-line bg-raised px-2.5 py-1.5 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+        >
+          {__t('r557.headers.newClientThresholdSave')}
+        </button>
         <p className="text-micro text-muted-ink">{__t('r555.headers.thresholdHint')}</p>
       </div>
 
@@ -360,6 +445,15 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
               className="rounded border border-line bg-raised px-2 py-1 text-micro text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
             >
               {exportBusy ? __t('r556.headers.exporting') : __t('r556.headers.exportCsv')}
+            </button>
+            <button
+              type="button"
+              data-header-export-methods-csv
+              disabled={exportBusy}
+              onClick={() => void exportMethodsCsv()}
+              className="rounded border border-line bg-raised px-2 py-1 text-micro text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+            >
+              {exportBusy ? __t('r556.headers.exporting') : __t('r557.headers.exportMethods')}
             </button>
             {exportError && (
               <span className="text-micro text-danger" role="alert" data-header-export-error>
@@ -452,7 +546,22 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
               const barWidth = Math.max(4, 240 / Math.max(1, buckets.length) - 4)
               return (
               <div className="space-y-1" data-header-trend>
-                <h4 className="font-semibold text-ink">{__t('r555.headers.trendTitle')}</h4>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-semibold text-ink">{__t('r555.headers.trendTitle')}</h4>
+                  <label className="inline-flex items-center gap-1.5 text-micro text-muted-ink">
+                    {__t('r557.headers.histogramRange')}
+                    <select
+                      data-header-histogram-range
+                      value={trendRange}
+                      onChange={(event) => setTrendRange(event.target.value)}
+                      className="rounded border border-line bg-canvas px-1.5 py-0.5 text-micro text-ink"
+                    >
+                      <option value="15">{__t('r557.headers.range15')}</option>
+                      <option value="60">{__t('r557.headers.range60')}</option>
+                      <option value="240">{__t('r557.headers.range240')}</option>
+                    </select>
+                  </label>
+                </div>
                 <svg
                   data-header-trend-histogram
                   width="100%"

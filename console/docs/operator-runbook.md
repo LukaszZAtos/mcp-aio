@@ -2977,7 +2977,9 @@ skrypt w jobie „Server speed and memory”.
 
 Bramka `Server startup and memory gate` (`.github/workflows/startup-memory-gate.yml`)
 nadal sprawdza stałe progi z `console/scripts/startup-gate-config.json`
-(675 ms / 218 MB / 270 MB), bez ponawiania i bez zmiany `gate-integrity`.
+(950 ms od R557 / 218 MB / 270 MB), bez ponawiania i bez zmiany `gate-integrity`.
+Profilowanie faz zimnego startu: `npx tsx scripts/bench-server.mts --startup-profile --runs=3`
+(albo krok w workflow); limitu nie podnosi sie bez pomiarow z kilku runow.
 Od R215 w trybie `--startup-gate` mierzy 5 świeżych procesów (zamiast 3),
 wypisuje w logu wiersze `STARTUP_GATE_NODE`, `STARTUP_GATE_STATS`
 (min / mediana / maks / odchylenie standardowe z próby, wszystkie wartości)

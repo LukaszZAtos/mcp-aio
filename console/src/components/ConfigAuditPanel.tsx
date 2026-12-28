@@ -22,6 +22,7 @@ interface PendingDescription {
   previousDescription: string | null
   findings: Finding[]
   detectedAt: string
+  expiresAt?: string | null
   invocation: {
     arguments: unknown
     at: string
@@ -45,6 +46,9 @@ interface GateStatus {
   bootstrapped: boolean
   mode: 'enforce' | 'log-only'
   effectiveMode: 'enforce' | 'log-only'
+  defaultExpiryDays?: number | null
+  expiryTemplates?: number[]
+  expiryNoticeLeadMs?: number
   approvedCount: number
   pending: PendingDescription[]
   alerts: GateAlert[]
@@ -107,6 +111,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [savingExpiryKey, setSavingExpiryKey] = useState<string | null>(null)
   const [expiringOnly, setExpiringOnly] = useState(false)
   const [expiryDays, setExpiryDays] = useState('7')
+  const [expiryTemplate, setExpiryTemplate] = useState('default')
   const [busyTool, setBusyTool] = useState<string | null>(null)
   const [changingMode, setChangingMode] = useState(false)
   const [kindFilter, setKindFilter] = useState<'all' | 'tool' | 'resource' | 'prompt' | 'skill'>('all')
@@ -171,18 +176,29 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     setError(null)
     setFeedback(null)
     try {
-      let expiresAt: string | null = null
-      if (decision === 'approve' && expiryInput.trim()) {
-        const ms = Date.parse(expiryInput)
-        if (!Number.isFinite(ms)) {
-          setError(__t('r555.gate.invalidExpiry'))
-          return
+      let expiresField: { expiresAt?: string | null } = {}
+      if (decision === 'approve') {
+        if (expiryTemplate === 'none') {
+          expiresField = { expiresAt: null }
+        } else if (expiryInput.trim()) {
+          const ms = Date.parse(expiryInput)
+          if (!Number.isFinite(ms)) {
+            setError(__t('r555.gate.invalidExpiry'))
+            return
+          }
+          expiresField = { expiresAt: new Date(ms).toISOString() }
+        } else {
+          const templateDays = /^(\d+)d$/.exec(expiryTemplate)
+          if (templateDays) {
+            expiresField = { expiresAt: new Date(Date.now() + Number(templateDays[1]) * 24 * 60 * 60 * 1000).toISOString() }
+          } else if (expiryTemplate === 'default') {
+            expiresField = {}
+          }
         }
-        expiresAt = new Date(ms).toISOString()
       }
       await apiRequest(`/api/tool-description-gate/${decision}`, {
         method: 'POST',
-        body: JSON.stringify({ tool, kind, note: note.trim() || null, ...(decision === 'approve' ? { expiresAt } : {}) }),
+        body: JSON.stringify({ tool, kind, note: note.trim() || null, ...expiresField }),
       })
       setFeedback(
         decision === 'approve'
@@ -191,6 +207,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
       )
       setNote('')
       setExpiryInput('')
+      setExpiryTemplate('default')
       await loadData()
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
@@ -244,6 +261,31 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           (result.failed?.length ? ` (${result.failed.map((entry) => `${entry.tool}: ${entry.error}`).join(', ')})` : ''),
       )
       setRestoreSelected({})
+      setNote('')
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
+    } finally {
+      setRestoringBulk(false)
+    }
+  }
+
+  async function restoreExpiringFiltered(): Promise<void> {
+    setRestoringBulk(true)
+    setError(null)
+    setRestoreFeedback(null)
+    try {
+      const result = await apiRequest<{ ok: boolean; restoredCount: number; failedCount: number; failed: Array<{ tool: string; error: string }> }>(
+        '/api/tool-description-gate/restore-batch',
+        {
+          method: 'POST',
+          body: JSON.stringify({ filter: 'expiringSoon', days: expiryWindowDays, note: note.trim() || null }),
+        },
+      )
+      setRestoreFeedback(
+        __t('r556.gate.bulkRestored', { 0: String(result.restoredCount ?? 0), 1: String(result.failedCount ?? 0) }) +
+          (result.failed?.length ? ` (${result.failed.map((entry) => `${entry.tool}: ${entry.error}`).join(', ')})` : ''),
+      )
       setNote('')
       await loadData()
     } catch (err) {
@@ -518,17 +560,49 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
               className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
             />
           </label>
-          <label className="block space-y-1">
-            <span className="text-xs text-muted-ink">{__t('r555.gate.expiryLabel')}</span>
-            <input
-              type="datetime-local"
-              data-gate-expiry
-              value={expiryInput}
-              onChange={(e) => setExpiryInput(e.target.value)}
-              className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink"
-            />
-            <span className="block text-micro text-muted-ink">{__t('r555.gate.expiryHint')}</span>
-          </label>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-ink">{__t('r557.gate.templateLabel')}</span>
+              <select
+                data-gate-expiry-template
+                value={expiryTemplate}
+                onChange={(event) => {
+                  const value = event.target.value
+                  setExpiryTemplate(value)
+                  if (value === 'default' || value === 'none') {
+                    setExpiryInput('')
+                  } else {
+                    const match = /^(\d+)d$/.exec(value)
+                    if (match) setExpiryInput(expiryLocalInput(new Date(Date.now() + Number(match[1]) * 24 * 60 * 60 * 1000).toISOString()))
+                  }
+                }}
+                className="w-full rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink"
+              >
+                <option value="default">
+                  {gate?.defaultExpiryDays
+                    ? __t('r557.gate.templateDefaultDays', { 0: String(gate.defaultExpiryDays) })
+                    : __t('r557.gate.templateDefaultNone')}
+                </option>
+                <option value="none">{__t('r557.gate.templateNoExpiry')}</option>
+                {(gate?.expiryTemplates ?? [7, 30]).map((days) => (
+                  <option key={days} value={`${days}d`}>
+                    {__t('r557.gate.templateDays', { 0: String(days) })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-ink">{__t('r555.gate.expiryLabel')}</span>
+              <input
+                type="datetime-local"
+                data-gate-expiry
+                value={expiryInput}
+                onChange={(e) => setExpiryInput(e.target.value)}
+                className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink"
+              />
+              <span className="block text-micro text-muted-ink">{__t('r555.gate.expiryHint')}</span>
+            </label>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -563,6 +637,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     <p className="font-mono text-muted-ink break-all">
                       {item.hash.slice(0, 16)}
                       {item.previousHash ? ` <- ${item.previousHash.slice(0, 16)}` : ''} · {formatTimestamp(item.detectedAt)}
+                      {item.expiresAt ? ` · ${__t('r557.gate.previousExpiry')}: ${formatTimestamp(item.expiresAt)}` : ''}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -684,6 +759,16 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                 className="w-20 rounded border border-line bg-canvas px-2 py-1 font-mono text-ink disabled:opacity-50"
               />
             </label>
+            <button
+              type="button"
+              data-restore-expiring
+              disabled={restoringBulk || !expiringOnly}
+              onClick={() => void restoreExpiringFiltered()}
+              className="inline-flex items-center gap-1 rounded border border-line bg-raised px-2.5 py-1 text-xs text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              {__t('r557.gate.restoreExpiring')}
+            </button>
             <button
               type="button"
               data-unapprove-selected

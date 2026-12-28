@@ -1,0 +1,19 @@
+{
+  "r557.gate.previousExpiry": "Poperednii terkhv",
+  "r557.gate.restoreExpiring": "Vidnovyty terkhvovi",
+  "r557.gate.templateLabel": "Shablon terkhvu",
+  "r557.gate.templateDefaultDays": "Typovo ({0} dniv)",
+  "r557.gate.templateDefaultNone": "Typovo (bez terkhvu)",
+  "r557.gate.templateNoExpiry": "Bez terkhvu",
+  "r557.gate.templateDays": "{0} dniv",
+  "r557.headers.errorNewClientThreshold": "Ne vdalosia zberehity the porih novoho kliienta.",
+  "r557.headers.exportMethods": "Eksport metod CSV",
+  "r557.headers.histogramRange": "Diapazon",
+  "r557.headers.invalidNewClientThreshold": "New-client threshold ma buty an integer between 1 and 1000.",
+  "r557.headers.newClientThresholdLabel": "Porih rozbizhnostei novoho kliienta",
+  "r557.headers.newClientThresholdSave": "Save porih novoho kliienta",
+  "r557.headers.newClientThresholdSaved": "New-client threshold zberezheno: {0}.",
+  "r557.headers.range15": "15 khv",
+  "r557.headers.range60": "60 khv",
+  "r557.headers.range240": "240 khv"
+}

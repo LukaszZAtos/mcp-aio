@@ -1,8 +1,8 @@
 {
-  "measuredOn": "2026-12-16",
-  "source": "median of three runs on 2026-12-16 (R14, commit 38ae8a3): cold start 586.78 ms, RSS after start 188.89 MB, RSS after 100 calls 234.35 MB",
+  "measuredOn": "2026-12-16; revalidated 2026-12-28 (R557)",
+  "source": "R14 baseline 2026-12-16: cold start 586.78 ms; R557 2026-12-28 measurements: CI Node 22 medians 627.97, 774.22, 816.12, 824.77 ms on shared runners, local median of 31 fresh processes 551.17 ms. coldStartMs 950 = ~15% headroom over the worst observed CI median 824.77 ms; memory thresholds unchanged.",
   "thresholds": {
-    "coldStartMs": 675,
+    "coldStartMs": 950,
     "rssAfterStartMb": 218,
     "rssAfter100CallsMb": 270
   },

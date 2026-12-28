@@ -52,6 +52,11 @@ jobs:
         run: |
           set -o pipefail
           npm run build:server 2>&1 | tee "$RUNNER_TEMP/startup-gate.log"
+      - name: Profile cold start phases
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx scripts/bench-server.mts --startup-profile --runs=3 --report="$RUNNER_TEMP/startup-profile.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Measure startup and memory against fixed gate thresholds
         shell: bash
         run: |
@@ -65,7 +70,7 @@ jobs:
             echo '### Server startup and memory gate diagnostics'
             echo "- Node in this job: \`$(node -v)\`"
             echo '```'
-            grep -E '^(STARTUP_GATE_|COLD |BENCH |PASS startup-gate|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
+            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|COLD |BENCH |PASS startup-gate|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Name the first gate failure (no masking)

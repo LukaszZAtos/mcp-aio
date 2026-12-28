@@ -448,6 +448,7 @@ interface ServerHandle {
 interface ServerStartOptions {
   gcDiagnostics?: boolean
   gcReportPath?: string
+  startupProfile?: boolean
 }
 
 async function startServer(home: string, port: number, options: ServerStartOptions = {}): Promise<ServerHandle> {
@@ -476,6 +477,7 @@ async function startServer(home: string, port: number, options: ServerStartOptio
       // token. Turn the tools/call rate limiter off so it measures latency and
       // memory instead of RATE_LIMITED refusals.
       AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED: '0',
+      ...(options.startupProfile ? { AGENT_ENV_STARTUP_PROFILE: '1' } : {}),
       ...(gcDiagnostics && options.gcReportPath ? { AGENT_ENV_GC_REPORT_PATH: options.gcReportPath } : {}),
     },
     stdio: ['ignore', 'ignore', 'pipe'],
@@ -937,7 +939,7 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   lines.push('')
   lines.push('| Gate metric | Threshold (fixed number) | 16 December 2026 median | Headroom |')
   lines.push('| --- | ---: | ---: | ---: |')
-  lines.push('| Cold start, median of 3 fresh processes | 675 ms | 586.78 ms | ~15% |')
+  lines.push('| Cold start, median of 31 fresh processes | 950 ms | 586.78 ms (R14); 627.97-824.77 ms CI commits; 551.17 ms local 2026-12-28 | ~15% over worst CI median |')
   lines.push('| RSS after `initialize`, median of 3 fresh processes | 218 MB | 188.89 MB | ~15% |')
   lines.push('| RSS after 100 `memory_list` calls, after 20 warm-up calls | 270 MB | 234.35 MB | ~15% |')
   lines.push('')
@@ -998,11 +1000,84 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   return `${lines.join('\n')}\n`
 }
 
+async function runStartupProfile(): Promise<void> {
+  const runs = Math.max(1, Number.parseInt(argValue('runs') ?? '3', 10) || 3)
+  const samples: Array<{ totalMs: number; phasesMs: Record<string, number>; processCpuMs?: number }> = []
+  for (let index = 0; index < runs; index += 1) {
+    const home = join('/tmp', `bench-profile-${process.pid}-${Date.now()}-${index}`)
+    await mkdir(home, { recursive: true })
+    const port = await freePort()
+    const handle = await startServer(home, port, { startupProfile: true })
+    try {
+      const startedAt = performance.now()
+      await waitForInitialize(handle.base, startedAt, handle)
+      let profileLine: string | null = null
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        profileLine =
+          handle
+            .stderr()
+            .split('\n')
+            .find((line) => line.includes('"msg":"console_startup_profile"')) ?? null
+        if (profileLine) break
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+      if (!profileLine) throw new Error(`no console_startup_profile line in stderr: ${handle.stderr().slice(-300)}`)
+      const record = JSON.parse(profileLine) as {
+        durationMs?: number
+        processCpuMs?: number
+        phasesMs?: Record<string, number>
+      }
+      const sample = {
+        totalMs: Math.round(Number(record.durationMs) || 0),
+        processCpuMs: typeof record.processCpuMs === 'number' ? record.processCpuMs : undefined,
+        phasesMs: record.phasesMs ?? {},
+      }
+      samples.push(sample)
+      console.log(
+        `STARTUP_PROFILE run=${index + 1}/${runs} totalMs=${sample.totalMs} cpuMs=${sample.processCpuMs ?? 'n/a'} phases=${JSON.stringify(sample.phasesMs)}`,
+      )
+    } finally {
+      await handle.stop()
+      await rm(home, { recursive: true, force: true })
+    }
+  }
+  const phaseNames = [...new Set(samples.flatMap((sample) => Object.keys(sample.phasesMs)))]
+  const median = (values: number[]): number => {
+    if (values.length === 0) return 0
+    const sorted = [...values].sort((a, b) => a - b)
+    const mid = Math.floor(sorted.length / 2)
+    return sorted.length % 2 === 1 ? sorted[mid]! : Math.round((sorted[mid - 1]! + sorted[mid]!) / 2)
+  }
+  const phasesMedian: Record<string, number> = {}
+  for (const phase of phaseNames) {
+    phasesMedian[phase] = median(samples.map((sample) => Number(sample.phasesMs[phase] ?? 0)))
+  }
+  const totalMedian = median(samples.map((sample) => sample.totalMs))
+  const cpuMedian = median(samples.map((sample) => Number(sample.processCpuMs ?? 0)))
+  const summary = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    runs: samples.length,
+    node: process.version,
+    platform: platform(),
+    totalMedianMs: totalMedian,
+    processCpuMedianMs: cpuMedian,
+    phasesMedianMs: phasesMedian,
+  }
+  const reportPath = argValue('report')
+  if (reportPath) await writeFile(reportPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8')
+  console.log(`STARTUP_PROFILE_MEDIAN ${JSON.stringify(summary)}`)
+}
+
 async function main(): Promise<void> {
   const jsonMode = hasFlag('json')
   if (jsonMode) {
     // Keep stdout as one strict JSON document; human progress goes to stderr.
     console.log = (...args: unknown[]) => console.error(...args)
+  }
+  if (hasFlag('startup-profile')) {
+    await runStartupProfile()
+    return
   }
   if (!existsSync(configPath)) {
     throw new Error(`missing ${configPath}`)

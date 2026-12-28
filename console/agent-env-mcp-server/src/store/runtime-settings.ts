@@ -22,6 +22,8 @@ interface RuntimeSettingsState {
   mcpHeaderMismatchExpiryAuditedFor: string | null
   /** R555: mismatch rate percentage that triggers the alert/suggestion. */
   mcpHeaderMismatchAlertThresholdPct: number
+  /** R557: mismatches needed before a new client triggers its one-time alert. */
+  mcpNewClientDiscrepancyThreshold: number
   updatedAt: string
   updatedBy: string
 }
@@ -42,6 +44,7 @@ export class RuntimeSettingsStore {
     mcpHeaderMismatchLogOnlyUntil: null,
     mcpHeaderMismatchExpiryAuditedFor: null,
     mcpHeaderMismatchAlertThresholdPct: 5,
+    mcpNewClientDiscrepancyThreshold: 3,
     updatedAt: new Date(0).toISOString(),
     updatedBy: 'default',
   }
@@ -73,6 +76,13 @@ export class RuntimeSettingsStore {
           parsed.mcpHeaderMismatchAlertThresholdPct <= 100
             ? parsed.mcpHeaderMismatchAlertThresholdPct
             : 5,
+        mcpNewClientDiscrepancyThreshold:
+          typeof parsed.mcpNewClientDiscrepancyThreshold === 'number' &&
+          Number.isInteger(parsed.mcpNewClientDiscrepancyThreshold) &&
+          parsed.mcpNewClientDiscrepancyThreshold >= 1 &&
+          parsed.mcpNewClientDiscrepancyThreshold <= 1000
+            ? parsed.mcpNewClientDiscrepancyThreshold
+            : 3,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : 'stored',
       }
@@ -83,6 +93,7 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchLogOnlyUntil: null,
         mcpHeaderMismatchExpiryAuditedFor: null,
         mcpHeaderMismatchAlertThresholdPct: 5,
+        mcpNewClientDiscrepancyThreshold: 3,
         updatedAt: new Date(0).toISOString(),
         updatedBy: 'default',
       }
@@ -127,6 +138,7 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchLogOnlyUntil: parsed === 'log-only' ? until : null,
         mcpHeaderMismatchExpiryAuditedFor: null,
         mcpHeaderMismatchAlertThresholdPct: this.state.mcpHeaderMismatchAlertThresholdPct,
+        mcpNewClientDiscrepancyThreshold: this.state.mcpNewClientDiscrepancyThreshold,
         updatedAt: now,
         updatedBy: actor || 'operator',
       }
@@ -169,6 +181,33 @@ export class RuntimeSettingsStore {
     })
   }
 
+  /** R557: mismatch count threshold for the one-time new-client alert. */
+  async setMcpNewClientDiscrepancyThreshold(
+    threshold: number,
+    actor: string,
+  ): Promise<{
+    previous: number
+    newClientDiscrepancyThreshold: number
+    updatedAt: string
+    updatedBy: string
+  }> {
+    if (!Number.isInteger(threshold) || threshold < 1 || threshold > 1000) {
+      throw new Error('newClientDiscrepancyThreshold must be an integer between 1 and 1000.')
+    }
+    return await withLock(this.lockDir, 'runtime-settings', async () => {
+      const previous = this.state.mcpNewClientDiscrepancyThreshold
+      const now = new Date().toISOString()
+      this.state = {
+        ...this.state,
+        mcpNewClientDiscrepancyThreshold: threshold,
+        updatedAt: now,
+        updatedBy: actor || 'operator',
+      }
+      await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
+      return { previous, newClientDiscrepancyThreshold: threshold, updatedAt: now, updatedBy: this.state.updatedBy }
+    })
+  }
+
   /** R554: audit and persist the automatic return to error once per expired window. */
   async expireHeaderMismatchWindow(
     windowKey: string,
@@ -201,6 +240,7 @@ export class RuntimeSettingsStore {
       }
       this.state.mcpHeaderMismatchExpiryAuditedFor = windowKey
       this.state.mcpHeaderMismatchAlertThresholdPct = this.state.mcpHeaderMismatchAlertThresholdPct ?? 5
+      this.state.mcpNewClientDiscrepancyThreshold = this.state.mcpNewClientDiscrepancyThreshold ?? 3
       this.state.updatedAt = new Date().toISOString()
       this.state.updatedBy = actor
       await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })

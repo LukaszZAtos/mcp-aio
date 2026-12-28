@@ -420,6 +420,7 @@ import {
   TOKEN_BUDGET_DEFAULT_WARNING_PCT,
   forecastTokenBudget,
   resolveTokenBudgetConfig,
+  tokenBudgetWindow,
 } from './agent-env-mcp-server/src/lib/token-period-budget.js'
 import {
   configAuditSigningMetadata,
@@ -1542,7 +1543,7 @@ export async function createMcpAioApp(
     tools: new Map<string, HeaderCompatibilityTool>(),
     trend: new Map<string, HeaderCompatibilityTrendBucket>(),
     mismatchAlertedClients: new Set<string>(),
-    clientAlerts: [] as Array<{ at: string; client: string; method: string | null; tool: string | null; message: string }>,
+    clientAlerts: [] as Array<{ at: string; client: string; method: string | null; tool: string | null; mismatches?: number; threshold?: number; message: string }>,
   }
   function applyBreakdown(delta: {
     label: string
@@ -1672,27 +1673,35 @@ export async function createMcpAioApp(
     if (!trend) {
       trend = { bucketStart, requests: 0, mismatches: 0 }
       headerCompatibilityMetrics.trend.set(bucketStart, trend)
-      if (headerCompatibilityMetrics.trend.size > 120) {
+      if (headerCompatibilityMetrics.trend.size > 1440) {
         const oldest = [...headerCompatibilityMetrics.trend.keys()].sort()[0]
         if (oldest) headerCompatibilityMetrics.trend.delete(oldest)
       }
     }
     trend.requests += 1
     if (input.mismatch) trend.mismatches += 1
-    if (input.mismatch && !headerCompatibilityMetrics.mismatchAlertedClients.has(name)) {
+    const discrepancyThreshold = stores.runtimeSettings.getState().mcpNewClientDiscrepancyThreshold ?? 3
+    if (
+      input.mismatch &&
+      client &&
+      client.mismatches >= discrepancyThreshold &&
+      !headerCompatibilityMetrics.mismatchAlertedClients.has(name)
+    ) {
       headerCompatibilityMetrics.mismatchAlertedClients.add(name)
       const alert = {
         at: nowIso,
         client: name,
         method: input.method ?? null,
         tool: input.tool ?? null,
-        message: `new client ${name} reported a header/body mismatch on ${input.method ?? 'unknown'}${input.tool ? ` (${input.tool})` : ''}`,
+        mismatches: client.mismatches,
+        threshold: discrepancyThreshold,
+        message: `new client ${name} reached ${client.mismatches} header/body mismatch(es) (threshold ${discrepancyThreshold}) on ${input.method ?? 'unknown'}${input.tool ? ` (${input.tool})` : ''}`,
       }
       headerCompatibilityMetrics.clientAlerts.push(alert)
       if (headerCompatibilityMetrics.clientAlerts.length > 100) headerCompatibilityMetrics.clientAlerts.splice(0, headerCompatibilityMetrics.clientAlerts.length - 100)
       writeStructuredLog({
         level: 'warning',
-        msg: `mcp header mismatch: new client alert client=${name} method=${input.method ?? 'unknown'} tool=${input.tool ?? 'none'} methodMismatch=${input.methodMismatch === true} nameMismatch=${input.nameMismatch === true}`,
+        msg: `mcp header mismatch: new client alert client=${name} mismatches=${client.mismatches} threshold=${discrepancyThreshold} method=${input.method ?? 'unknown'} tool=${input.tool ?? 'none'} methodMismatch=${input.methodMismatch === true} nameMismatch=${input.nameMismatch === true}`,
         method: 'mcp',
       })
     }
@@ -1700,7 +1709,10 @@ export async function createMcpAioApp(
   function headerCompatibilitySnapshot(
     alertThresholdPct = 5,
     mode: 'error' | 'log-only' = 'error',
+    newClientDiscrepancyThreshold = 3,
+    trendMinutes = 60,
   ): Record<string, unknown> {
+    const trendCutoff = Date.now() - trendMinutes * 60_000
     const rate = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 10000) / 100 : 0)
     const mismatchRatePct = rate(headerCompatibilityMetrics.mismatches, headerCompatibilityMetrics.requests)
     const hasRealMismatches = headerCompatibilityMetrics.mismatches > 0 && headerCompatibilityMetrics.requests > 0
@@ -1728,6 +1740,8 @@ export async function createMcpAioApp(
       mismatchRatePct,
       headerlessRatePct: rate(headerCompatibilityMetrics.headerless, headerCompatibilityMetrics.requests),
       alertThresholdPct,
+      newClientDiscrepancyThreshold,
+      trendRangeMinutes: trendMinutes,
       alert: {
         active: alertActive,
         thresholdPct: alertThresholdPct,
@@ -1769,7 +1783,12 @@ export async function createMcpAioApp(
         }))
         .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.tool.localeCompare(b.tool))
         .slice(0, 100),
-      trend: [...headerCompatibilityMetrics.trend.values()].sort((a, b) => a.bucketStart.localeCompare(b.bucketStart)),
+      trend: [...headerCompatibilityMetrics.trend.values()]
+        .filter((bucket) => {
+          const ms = Date.parse(bucket.bucketStart)
+          return Number.isFinite(ms) && ms >= trendCutoff
+        })
+        .sort((a, b) => a.bucketStart.localeCompare(b.bucketStart)),
       clientAlerts: headerCompatibilityMetrics.clientAlerts.slice(-50),
       alertedClients: [...headerCompatibilityMetrics.mismatchAlertedClients],
     }
@@ -6372,6 +6391,23 @@ export async function createMcpAioApp(
         })
         .catch(() => undefined)
     }
+    const expiring = stores.toolDescriptionGate.takeExpiringApprovalEvents(Date.now())
+    for (const item of expiring) {
+      await stores.events
+        .record({
+          name: 'approval.expiring',
+          ownerId: null,
+          data: {
+            tool: item.tool,
+            subject: item.subject,
+            subjectKind: item.subjectKind,
+            hash: item.hash,
+            expiresAt: item.expiresAt,
+            msRemaining: item.msRemaining,
+          },
+        })
+        .catch(() => undefined)
+    }
     return expired
   }
 
@@ -6599,6 +6635,7 @@ export async function createMcpAioApp(
       logOnlyUntil: runtime.logOnlyUntil,
       logOnlyWindowActive: runtime.mode === 'log-only' && Boolean(runtime.logOnlyUntil),
       alertThresholdPct: state.mcpHeaderMismatchAlertThresholdPct,
+      newClientDiscrepancyThreshold: state.mcpNewClientDiscrepancyThreshold,
       allowedModes: ['error', 'log-only'],
       updatedAt: state.updatedAt,
       updatedBy: state.updatedBy,
@@ -6611,16 +6648,60 @@ export async function createMcpAioApp(
     const state = stores.runtimeSettings.getState()
     const formatParam = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
     const modeParam = typeof req.query.mode === 'string' ? req.query.mode.trim().toLowerCase() : ''
-    if (modeParam && modeParam !== 'compliance' && formatParam === 'csv') {
-      sendRedactedJson(res, 400, { ok: false, error: 'invalid-header-metrics-mode', message: 'mode must be "compliance".' })
+    const rawTrendMinutes = typeof req.query.trendMinutes === 'string' ? req.query.trendMinutes.trim() : ''
+    let trendMinutes = 60
+    if (rawTrendMinutes) {
+      const parsed = /^\d+$/.test(rawTrendMinutes) ? Number(rawTrendMinutes) : Number.NaN
+      if (!Number.isFinite(parsed) || parsed < 1 || parsed > 1440) {
+        sendRedactedJson(res, 400, {
+          ok: false,
+          error: 'invalid-header-trend-minutes',
+          message: 'trendMinutes must be an integer between 1 and 1440.',
+        })
+        return
+      }
+      trendMinutes = parsed
+    }
+    const csvModeRequested = formatParam === 'csv' || modeParam === 'compliance' || modeParam === 'methods'
+    if (modeParam && modeParam !== 'compliance' && modeParam !== 'methods' && formatParam === 'csv') {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-header-metrics-mode', message: 'mode must be "compliance" or "methods".' })
       return
     }
-    if (formatParam === 'csv' || modeParam === 'compliance') {
-      const snapshot = headerCompatibilitySnapshot(state.mcpHeaderMismatchAlertThresholdPct, runtime.mode)
+    if (csvModeRequested) {
+      const snapshot = headerCompatibilitySnapshot(
+        state.mcpHeaderMismatchAlertThresholdPct,
+        runtime.mode,
+        state.mcpNewClientDiscrepancyThreshold,
+        trendMinutes,
+      )
       const csvCell = (value: unknown): string => {
         let text = value === null || value === undefined ? '' : String(value)
         if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
         return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+      }
+      if (modeParam === 'methods') {
+        const rows: string[][] = [
+          [
+            'method', 'requests', 'with_headers', 'headerless', 'mismatches', 'method_mismatches',
+            'name_mismatches', 'log_only_allowed', 'rejected', 'mismatch_rate_pct', 'last_seen_at', 'last_mismatch_at',
+          ],
+        ]
+        for (const method of (snapshot.byMethod as Array<Record<string, unknown>>) ?? []) {
+          rows.push([
+            String(method.method ?? ''), String(method.requests ?? 0), String(method.withHeaders ?? 0), String(method.headerless ?? 0),
+            String(method.mismatches ?? 0), String(method.methodMismatches ?? 0), String(method.nameMismatches ?? 0),
+            String(method.logOnlyAllowed ?? 0), String(method.rejected ?? 0), String(method.mismatchRatePct ?? 0),
+            String(method.lastSeenAt ?? ''), String(method.lastMismatchAt ?? ''),
+          ])
+        }
+        const csv = rows.map((row) => row.map(csvCell).join(',')).join('\n') + '\n'
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader('Content-Disposition', `attachment; filename="mcp-header-methods-${new Date().toISOString().slice(0, 10)}.csv"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(csv)
+        return
       }
       const alert = snapshot.alert as { active?: boolean; thresholdPct?: number }
       const suggestion = snapshot.suggestion as { recommendedMode?: string } | null
@@ -6677,7 +6758,12 @@ export async function createMcpAioApp(
       mode: runtime.mode,
       effectiveMode: runtime.mode,
       logOnlyUntil: runtime.logOnlyUntil,
-      ...headerCompatibilitySnapshot(state.mcpHeaderMismatchAlertThresholdPct, runtime.mode),
+      ...headerCompatibilitySnapshot(
+        state.mcpHeaderMismatchAlertThresholdPct,
+        runtime.mode,
+        state.mcpNewClientDiscrepancyThreshold,
+        trendMinutes,
+      ),
     })
   })
 
@@ -6687,17 +6773,31 @@ export async function createMcpAioApp(
       mode: z.enum(['error', 'log-only']).optional(),
       logOnlyUntil: z.string().max(64).nullable().optional(),
       alertThresholdPct: z.number().min(0).max(100).optional(),
+      newClientDiscrepancyThreshold: z.number().int().min(1).max(1000).optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (
       !parsed.success ||
-      (parsed.data.mode === undefined && parsed.data.logOnlyUntil === undefined && parsed.data.alertThresholdPct === undefined)
+      (parsed.data.mode === undefined &&
+        parsed.data.logOnlyUntil === undefined &&
+        parsed.data.alertThresholdPct === undefined &&
+        parsed.data.newClientDiscrepancyThreshold === undefined)
     ) {
       const thresholdError = !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'alertThresholdPct')
+      const discrepancyError =
+        !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'newClientDiscrepancyThreshold')
       sendRedactedJson(res, 400, {
         ok: false,
-        error: thresholdError ? 'invalid-header-alert-threshold' : 'invalid-header-mismatch-mode',
-        message: thresholdError ? 'alertThresholdPct must be between 0 and 100.' : 'mode must be "error" or "log-only".',
+        error: discrepancyError
+          ? 'invalid-new-client-discrepancy-threshold'
+          : thresholdError
+            ? 'invalid-header-alert-threshold'
+            : 'invalid-header-mismatch-mode',
+        message: discrepancyError
+          ? 'newClientDiscrepancyThreshold must be an integer between 1 and 1000.'
+          : thresholdError
+            ? 'alertThresholdPct must be between 0 and 100.'
+            : 'mode must be "error" or "log-only".',
       })
       return
     }
@@ -6795,6 +6895,26 @@ export async function createMcpAioApp(
           }
         }
       }
+      if (parsed.data.newClientDiscrepancyThreshold !== undefined) {
+        const discrepancyResult = await stores.runtimeSettings.setMcpNewClientDiscrepancyThreshold(
+          parsed.data.newClientDiscrepancyThreshold,
+          caller?.label ?? 'operator',
+        )
+        await recordConfigAudit(req, {
+          category: 'flag',
+          action: 'update',
+          target: 'mcp-headers.new-client-discrepancy-threshold',
+          before: { newClientDiscrepancyThreshold: discrepancyResult.previous },
+          after: { newClientDiscrepancyThreshold: discrepancyResult.newClientDiscrepancyThreshold },
+        })
+        if (!modeRequested && parsed.data.alertThresholdPct === undefined) {
+          modeResult = {
+            ...modeResult,
+            updatedAt: discrepancyResult.updatedAt,
+            updatedBy: discrepancyResult.updatedBy,
+          }
+        }
+      }
       const runtime = await resolveHeaderMismatchRuntime(Date.now())
       const state = stores.runtimeSettings.getState()
       sendRedactedJson(res, 200, {
@@ -6805,6 +6925,7 @@ export async function createMcpAioApp(
         logOnlyUntil: modeResult.logOnlyUntil,
         logOnlyWindowActive: runtime.mode === 'log-only' && Boolean(modeResult.logOnlyUntil),
         alertThresholdPct: state.mcpHeaderMismatchAlertThresholdPct,
+        newClientDiscrepancyThreshold: state.mcpNewClientDiscrepancyThreshold,
         allowedModes: ['error', 'log-only'],
         updatedAt: modeResult.updatedAt,
         updatedBy: modeResult.updatedBy,
@@ -6912,6 +7033,52 @@ export async function createMcpAioApp(
     }
   })
 
+  app.get('/api/config-audit/anchors', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const anchors = await stores.configAudit.readAnchorHistory()
+      sendRedactedJson(res, 200, { ok: true, count: anchors.length, anchors })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/config-audit/anchor/manifest', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const anchors = await stores.configAudit.readAnchorHistory()
+      if (anchors.length === 0) {
+        sendRedactedJson(res, 404, { ok: false, error: 'anchor-missing' })
+        return
+      }
+      const publicAnchors = anchors.map((entry) => ({
+        anchor: entry.anchor,
+        signature: entry.signature,
+        keyId: entry.keyId,
+      }))
+      const anchorsDigest = createHash('sha256').update(JSON.stringify(publicAnchors)).digest('hex')
+      const chain = await stores.configAudit.verifyChain()
+      const manifest = {
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        anchorCount: publicAnchors.length,
+        anchorsDigest,
+        anchors: publicAnchors,
+        chain: { valid: chain.valid, count: chain.count, head: chain.head, reason: chain.reason },
+      }
+      const sig = signConfigAuditBody(JSON.stringify(manifest), Date.now(), stores.configAuditKeyring.snapshot())
+      sendRedactedJson(res, 200, {
+        ok: true,
+        manifest,
+        signature: sig.signature,
+        algorithm: sig.algorithm,
+        keyId: sig.keyId,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.get('/api/config-audit/signing-keys/history', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
@@ -6939,19 +7106,35 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 409, { ok: false, error: 'chain-invalid', chain })
         return
       }
-      const anchor = { version: 1 as const, count: chain.count, head: chain.head, at: new Date().toISOString() }
+      const history = await stores.configAudit.readAnchorHistory()
+      const previousAnchor = history[history.length - 1]
+      const prevAnchorHash = previousAnchor
+        ? createHash('sha256').update(JSON.stringify(previousAnchor.anchor)).digest('hex')
+        : null
+      const anchor = {
+        version: 1 as const,
+        count: chain.count,
+        head: chain.head,
+        at: new Date().toISOString(),
+        prevAnchorHash,
+      }
       const sig = signConfigAuditBody(JSON.stringify(anchor), Date.now(), stores.configAuditKeyring.snapshot())
+      const entry = { anchor, signature: sig.signature, keyId: sig.keyId, algorithm: sig.algorithm }
       await writeFileAtomic(
         stores.configAudit.anchorPath,
-        `${JSON.stringify({ anchor, signature: sig.signature, keyId: sig.keyId, algorithm: sig.algorithm }, null, 2)}\n`,
+        `${JSON.stringify(entry, null, 2)}\n`,
         { mode: 0o600 },
       )
+      history.push(entry)
+      await stores.configAudit.writeAnchorHistory(history)
       sendRedactedJson(res, 200, {
         ok: true,
         anchor,
         signature: sig.signature,
         keyId: sig.keyId,
         algorithm: sig.algorithm,
+        anchorCount: history.length,
+        previousAnchorHash: prevAnchorHash,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -7024,6 +7207,8 @@ export async function createMcpAioApp(
       newKeyId: z.string().min(1).max(64),
       newSecret: z.string().min(16).max(512).optional(),
       transitionUntil: z.string().max(64).nullable().optional(),
+      removeOldKeys: z.boolean().optional(),
+      confirm: z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -7031,6 +7216,14 @@ export async function createMcpAioApp(
         ok: false,
         error: 'invalid-key-rotation-request',
         message: 'newKeyId is required; newSecret must be 16-512 characters when provided.',
+      })
+      return
+    }
+    if (parsed.data.removeOldKeys === true && parsed.data.confirm !== true) {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        error: 'confirmation-required',
+        message: 'removeOldKeys requires confirm: true.',
       })
       return
     }
@@ -7053,6 +7246,11 @@ export async function createMcpAioApp(
         },
         caller?.label ?? 'operator',
       )
+      let removedKeyIds: string[] = []
+      if (parsed.data.removeOldKeys === true) {
+        const removed = await stores.configAuditKeyring.removeOldKeys(caller?.label ?? 'operator')
+        removedKeyIds = removed.removedKeyIds
+      }
       const after = configAuditSigningMetadata(Date.now(), stores.configAuditKeyring.snapshot())
       await recordConfigAudit(req, {
         category: 'key',
@@ -7073,6 +7271,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 200, {
         ok: true,
         ...after,
+        removedKeyIds,
         ...(result.generatedSecret ? { generatedSecret: result.generatedSecret } : {}),
       })
     } catch (error) {
@@ -7133,8 +7332,12 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-approval-request' })
       return
     }
-    let expiresAt: string | null = null
-    if (parsed.data.expiresAt !== undefined && parsed.data.expiresAt !== null && parsed.data.expiresAt.trim() !== '') {
+    let expiresAt: string | null | undefined
+    if (parsed.data.expiresAt === undefined) {
+      expiresAt = undefined
+    } else if (parsed.data.expiresAt === null || parsed.data.expiresAt.trim() === '') {
+      expiresAt = null
+    } else {
       const expiryMs = Date.parse(parsed.data.expiresAt)
       if (!Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
         sendRedactedJson(res, 400, {
@@ -7389,19 +7592,41 @@ export async function createMcpAioApp(
       items: z.array(z.object({
         tool: z.string().min(1).max(300),
         kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
-      })).min(1).max(500),
+      })).min(1).max(500).optional(),
+      filter: z.enum(['expiringSoon']).optional(),
+      days: z.number().int().min(1).max(3650).optional(),
       note: z.string().max(500).nullable().optional(),
+    }).refine((value) => value.items !== undefined || value.filter !== undefined, {
+      message: 'Provide items or filter.',
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
-      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-restore-batch-request' })
+      const badDays = parsed.error.issues.some((issue) => issue.path[0] === 'days')
+      sendRedactedJson(res, 400, {
+        ok: false,
+        error: badDays ? 'invalid-expiry-window-days' : 'invalid-tool-description-restore-batch-request',
+      })
       return
     }
     await reconcileGateExpiry().catch(() => undefined)
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const requestedItems: Array<{ tool: string; kind?: 'tool' | 'resource' | 'prompt' | 'skill' }> = [...(parsed.data.items ?? [])]
+    if (parsed.data.filter === 'expiringSoon') {
+      const days = parsed.data.days ?? 7
+      const horizon = Date.now() + days * 24 * 60 * 60 * 1000
+      const currentStatus = await stores.toolDescriptionGate.status()
+      for (const pendingItem of currentStatus.pending) {
+        if (!pendingItem.expiresAt) continue
+        const expiresMs = Date.parse(pendingItem.expiresAt)
+        if (!Number.isFinite(expiresMs) || expiresMs > horizon) continue
+        const kind = pendingItem.subjectKind ?? 'tool'
+        if (requestedItems.some((entry) => entry.tool === pendingItem.tool && (entry.kind ?? kind) === kind)) continue
+        requestedItems.push({ tool: pendingItem.tool, kind })
+      }
+    }
     const restored: Array<{ tool: string; kind: 'tool' | 'resource' | 'prompt' | 'skill'; hash: string }> = []
     const failed: Array<{ tool: string; kind: 'tool' | 'resource' | 'prompt' | 'skill' | null; error: string }> = []
-    for (const item of parsed.data.items) {
+    for (const item of requestedItems) {
       const result = await stores.toolDescriptionGate.restore(
         item.tool,
         caller?.label ?? 'operator',
@@ -7445,7 +7670,11 @@ export async function createMcpAioApp(
       category: 'trusted_description',
       action: 'restore_batch',
       target: 'tool-description-gate.pending',
-      before: { selectedCount: parsed.data.items.length, items: parsed.data.items },
+      before: {
+        selectedCount: requestedItems.length,
+        items: requestedItems,
+        ...(parsed.data.filter ? { filter: parsed.data.filter, days: parsed.data.days ?? 7 } : {}),
+      },
       after: { restoredCount: restored.length, failedCount: failed.length, restored, failed },
       note: parsed.data.note ?? null,
     })
@@ -7610,15 +7839,25 @@ export async function createMcpAioApp(
     const schema = z.object({
       mode: z.enum(['enforce', 'log-only']).optional(),
       pendingTtlMs: z.number().int().min(1000).max(31_536_000_000).optional(),
-    }).refine((value) => value.mode !== undefined || value.pendingTtlMs !== undefined, {
-      message: 'Provide mode or pendingTtlMs.',
-    })
+      defaultExpiryDays: z.number().int().min(1).max(3650).nullable().optional(),
+      expiryTemplates: z.array(z.number().int().min(1).max(3650)).min(1).max(12).optional(),
+      expiryNoticeHours: z.number().int().min(1).max(8760).optional(),
+    }).refine(
+      (value) =>
+        value.mode !== undefined ||
+        value.pendingTtlMs !== undefined ||
+        value.defaultExpiryDays !== undefined ||
+        value.expiryTemplates !== undefined ||
+        value.expiryNoticeHours !== undefined,
+      { message: 'Provide a gate configuration field.' },
+    )
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-guard-config' })
       return
     }
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    await reconcileGateExpiry().catch(() => undefined)
     const before = await stores.toolDescriptionGate.status()
     if (parsed.data.mode !== undefined) {
       await stores.toolDescriptionGate.setMode(parsed.data.mode, caller?.label ?? 'operator')
@@ -7627,6 +7866,25 @@ export async function createMcpAioApp(
     if (parsed.data.pendingTtlMs !== undefined) {
       const ttlResult = await stores.toolDescriptionGate.setPendingTtlMs(parsed.data.pendingTtlMs, caller?.label ?? 'operator')
       pruned = ttlResult.pruned
+    }
+    const expiryPolicyRequested =
+      parsed.data.defaultExpiryDays !== undefined ||
+      parsed.data.expiryTemplates !== undefined ||
+      parsed.data.expiryNoticeHours !== undefined
+    if (expiryPolicyRequested) {
+      try {
+        await stores.toolDescriptionGate.setExpiryPolicy(
+          {
+            ...(parsed.data.defaultExpiryDays !== undefined ? { defaultExpiryDays: parsed.data.defaultExpiryDays } : {}),
+            ...(parsed.data.expiryTemplates !== undefined ? { expiryTemplates: parsed.data.expiryTemplates } : {}),
+            ...(parsed.data.expiryNoticeHours !== undefined ? { expiryNoticeHours: parsed.data.expiryNoticeHours } : {}),
+          },
+          caller?.label ?? 'operator',
+        )
+      } catch (error) {
+        sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-guard-config', message: describeError(error) })
+        return
+      }
     }
     const after = await stores.toolDescriptionGate.status()
     if (parsed.data.mode !== undefined) {
@@ -7647,11 +7905,31 @@ export async function createMcpAioApp(
         after: { pendingTtlMs: after.pendingTtlMs },
       })
     }
+    if (expiryPolicyRequested) {
+      await recordConfigAudit(req, {
+        category: 'flag',
+        action: 'update',
+        target: 'tool-description-gate.expiry-policy',
+        before: {
+          defaultExpiryDays: before.defaultExpiryDays,
+          expiryTemplates: before.expiryTemplates,
+          expiryNoticeLeadMs: before.expiryNoticeLeadMs,
+        },
+        after: {
+          defaultExpiryDays: after.defaultExpiryDays,
+          expiryTemplates: after.expiryTemplates,
+          expiryNoticeLeadMs: after.expiryNoticeLeadMs,
+        },
+      })
+    }
     sendRedactedJson(res, 200, {
       ok: true,
       mode: after.mode,
       effectiveMode: after.effectiveMode,
       pendingTtlMs: after.pendingTtlMs,
+      defaultExpiryDays: after.defaultExpiryDays,
+      expiryTemplates: after.expiryTemplates,
+      expiryNoticeLeadMs: after.expiryNoticeLeadMs,
       pruned,
       status: after,
     })
@@ -17571,6 +17849,7 @@ export async function createMcpAioApp(
   // Non-admin callers get 403 from requireScope('admin').
   app.get('/api/operator-alerts', requireScope('admin'), async (_req, res) => {
     try {
+      await reconcileGateExpiry().catch(() => undefined)
       const page = await stores.events.list({
         access: { operator: true },
         since: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
@@ -17578,6 +17857,8 @@ export async function createMcpAioApp(
         filter: (event) =>
           event.name === 'budget.warning' ||
           event.name === 'budget.exceeded' ||
+          event.name === 'budget.forecast_trend' ||
+          event.name === 'approval.expiring' ||
           event.name === 'slo.warning' ||
           event.name === 'slo.critical',
       })
@@ -17648,6 +17929,91 @@ export async function createMcpAioApp(
           let text = value === null || value === undefined ? '' : String(value)
           if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
           return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+        }
+        if (modeParam === 'forecast-history') {
+          const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
+          const scopeTypeFilter = rawScopeType === 'scope' ? '' : rawScopeType
+          const scopeNameFilter = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''
+          if (!['', 'key', 'group', 'model', 'tool'].includes(scopeTypeFilter)) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
+            return
+          }
+          const rows: string[][] = [
+            [
+              'token_id', 'token_label', 'scope_type', 'scope_name', 'at', 'period_start', 'forecast_threshold_pct',
+              'current_calls', 'current_tokens', 'current_usd', 'rate_calls_per_hour', 'rate_tokens_per_hour',
+              'rate_usd_per_hour', 'eta_at', 'projected_calls', 'projected_tokens', 'projected_usd', 'projected_pct',
+              'forecast_status', 'trend_alert',
+            ],
+          ]
+          const tokensWithBudgets = await stores.tokens.listWithBudgets()
+          for (const row of tokensWithBudgets) {
+            if (!row.budget) continue
+            const label = row.record.label ?? row.record.id
+            const scopesForToken: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; config: typeof row.budget; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+            if (scopeTypeFilter === '' || scopeTypeFilter === 'key') {
+              if (!scopeNameFilter || scopeNameFilter === label || scopeNameFilter === row.record.id) {
+                scopesForToken.push({ type: 'key', name: label, config: row.budget })
+              }
+            }
+            const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined, parent?: typeof row.budget): void => {
+              if (!map) return
+              for (const name of Object.keys(map)) {
+                if (scopeTypeFilter !== '' && scopeTypeFilter !== type) continue
+                if (scopeNameFilter && scopeNameFilter !== name) continue
+                const scoped = resolveTokenBudgetConfig(row.budget!, type, name, parent ?? row.budget)
+                if (scoped) scopesForToken.push({ type, name, config: scoped, ref: { key: `${type}:${name}`, type, name } })
+              }
+            }
+            appendScopes('group', row.budget.groupLimits)
+            appendScopes('model', row.budget.modelLimits)
+            for (const name of Object.keys(row.budget.toolLimits ?? {})) {
+              if (scopeTypeFilter !== '' && scopeTypeFilter !== 'tool') continue
+              if (scopeNameFilter && scopeNameFilter !== name) continue
+              const groupName = TOOL_GROUPS.find((entry) => entry.tools.includes(name))?.group
+              const groupConfig = groupName ? resolveTokenBudgetConfig(row.budget, 'group', groupName) : null
+              const scoped = resolveTokenBudgetConfig(row.budget, 'tool', name, groupConfig ?? row.budget)
+              if (scoped) scopesForToken.push({ type: 'tool', name, config: scoped, ref: { key: `tool:${name}`, type: 'tool', name } })
+            }
+            for (const scope of scopesForToken) {
+              const history = await stores.tokenBudgets.readHistory(row.record.id, scope.ref).catch(() => [])
+              const ordered = [...history].filter((sample) => Number.isFinite(Date.parse(sample.at))).sort((a, b) => a.at.localeCompare(b.at))
+              const threshold = scope.config.forecastThresholdPct ?? 80
+              for (let index = 0; index < ordered.length; index += 1) {
+                const sample = ordered[index]!
+                const atMs = Date.parse(sample.at)
+                const windowEnd = tokenBudgetWindow(scope.config.period, atMs).windowEnd
+                const forecast = computeBudgetHistoryForecast(
+                  ordered.slice(0, index + 1).map((point) => ({ at: point.at, periodStart: point.periodStart, calls: point.calls, tokens: point.tokens, usd: point.usd, deltaCalls: point.deltaCalls, deltaTokens: point.deltaTokens, deltaUsd: point.deltaUsd })),
+                  {
+                    nowMs: atMs,
+                    limitCalls: scope.config.limitCalls ?? null,
+                    limitTokens: scope.config.limitTokens,
+                    limitUsd: scope.config.limitUsd,
+                    warningPct: threshold,
+                    windowEnd,
+                  },
+                )
+                rows.push([
+                  row.record.id, label, scope.type, scope.name, sample.at, sample.periodStart ?? windowEnd, String(threshold),
+                  String(sample.calls), String(sample.tokens), String(sample.usd),
+                  String(forecast.ratePerHour?.calls ?? ''), String(forecast.ratePerHour?.tokens ?? ''), String(forecast.ratePerHour?.usd ?? ''),
+                  forecast.etaAt ?? '', String(forecast.projected.calls), String(forecast.projected.tokens), String(forecast.projected.usd),
+                  forecast.projectedPct === null ? '' : String(forecast.projectedPct), forecast.status,
+                  forecast.sufficientData && (forecast.status === 'warning' || forecast.status === 'critical') ? 'yes' : 'no',
+                ])
+              }
+            }
+          }
+          const csv = rows.map((row) => row.map(formulaSafeCell).join(',')).join('\n') + '\n'
+          res.locals.dashboardTiming?.()
+          res
+            .status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="token-budget-forecast-history-${new Date().toISOString().slice(0, 10)}.csv"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(csv)
+          return
         }
         if (modeParam === 'forecast') {
           const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''

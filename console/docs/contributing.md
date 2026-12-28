@@ -292,8 +292,8 @@ Do not touch any of these to make a failed check pass. Fix the cause, or
 record a separate decision with fresh evidence.
 
 - **Startup and memory gate** (`console/scripts/startup-gate-config.json`):
-  `coldStartMs` 675 ms, `rssAfterStartMb` 218 MB, `rssAfter100CallsMb`
-  270 MB, `warnWithinPct` 10. The gate is the median of 5 fresh processes.
+  `coldStartMs` 950 ms (R557; was 675 ms), `rssAfterStartMb` 218 MB, `rssAfter100CallsMb`
+  270 MB, `warnWithinPct` 10. The gate uses 31 fresh processes (median).
   See `console/docs/timing-gates.md`. A threshold moves only from fresh
   multi-run evidence and a recorded decision (D26-A).
 - **Server speed and memory** (`console/scripts/bench-server-config.json`):

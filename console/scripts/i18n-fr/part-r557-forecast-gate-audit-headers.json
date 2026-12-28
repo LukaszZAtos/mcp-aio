@@ -1,0 +1,19 @@
+{
+  "r557.gate.previousExpiry": "Expiration precedente",
+  "r557.gate.restoreExpiring": "Restaurer les expirants",
+  "r557.gate.templateLabel": "Modele d expiration",
+  "r557.gate.templateDefaultDays": "Par defaut ({0} jours)",
+  "r557.gate.templateDefaultNone": "Par defaut (sans expiration)",
+  "r557.gate.templateNoExpiry": "Sans expiration",
+  "r557.gate.templateDays": "{0} jours",
+  "r557.headers.errorNewClientThreshold": "Echec enregistrement the seuil nouveau client.",
+  "r557.headers.exportMethods": "Exporter methodes CSV",
+  "r557.headers.histogramRange": "Plage",
+  "r557.headers.invalidNewClientThreshold": "New-client threshold doit etre an integer between 1 and 1000.",
+  "r557.headers.newClientThresholdLabel": "Seuil d ecart nouveau client",
+  "r557.headers.newClientThresholdSave": "Save seuil nouveau client",
+  "r557.headers.newClientThresholdSaved": "New-client threshold enregistre: {0}.",
+  "r557.headers.range15": "15 min (fr)",
+  "r557.headers.range60": "60 min (fr)",
+  "r557.headers.range240": "240 min (fr)"
+}

@@ -122,16 +122,26 @@ export interface ConfigAuditAnchor {
   count: number
   head: string | null
   at: string
+  prevAnchorHash?: string | null
+}
+
+export interface ConfigAuditAnchorEntry {
+  anchor: ConfigAuditAnchor
+  signature: string
+  keyId: string | null
+  algorithm?: string
 }
 
 export class ConfigAuditStore {
   private readonly lockDir: string
   private lastPruned = 0
   readonly anchorPath: string
+  readonly anchorHistoryPath: string
 
   constructor(private readonly filePath: string) {
     this.lockDir = `${dirname(filePath)}/.locks`
     this.anchorPath = `${dirname(filePath)}/config-audit-anchor.json`
+    this.anchorHistoryPath = `${dirname(filePath)}/config-audit-anchors.json`
   }
 
   /** R551: configurable retention; env wins over the 90-day default. */
@@ -273,6 +283,41 @@ export class ConfigAuditStore {
   /** R556: save a signed chain checkpoint file (signature is verified by the server). */
   async writeAnchor(anchor: ConfigAuditAnchor): Promise<void> {
     await writeFileAtomic(this.anchorPath, `${JSON.stringify(anchor, null, 2)}\n`, { mode: 0o600 })
+  }
+
+  /** R557: read the chain of saved anchors, oldest first. */
+  async readAnchorHistory(): Promise<ConfigAuditAnchorEntry[]> {
+    const raw = await readFile(this.anchorHistoryPath, 'utf8').catch(() => null)
+    if (!raw) return []
+    try {
+      const parsed = JSON.parse(raw) as { anchors?: unknown } | unknown[]
+      const list = Array.isArray(parsed) ? parsed : Array.isArray((parsed as { anchors?: unknown }).anchors) ? (parsed as { anchors: unknown[] }).anchors : []
+      const out: ConfigAuditAnchorEntry[] = []
+      for (const candidate of list) {
+        if (!candidate || typeof candidate !== 'object') continue
+        const entry = candidate as Partial<ConfigAuditAnchorEntry>
+        if (!entry.anchor || typeof entry.anchor.count !== 'number' || typeof entry.anchor.head !== 'string') continue
+        if (typeof entry.signature !== 'string') continue
+        out.push({
+          anchor: entry.anchor,
+          signature: entry.signature,
+          keyId: typeof entry.keyId === 'string' ? entry.keyId : null,
+          ...(typeof entry.algorithm === 'string' ? { algorithm: entry.algorithm } : {}),
+        })
+      }
+      return out
+    } catch {
+      return []
+    }
+  }
+
+  /** R557: persist the full anchor chain file. */
+  async writeAnchorHistory(entries: ConfigAuditAnchorEntry[]): Promise<void> {
+    await writeFileAtomic(
+      this.anchorHistoryPath,
+      `${JSON.stringify({ version: 1, anchors: entries }, null, 2)}\n`,
+      { mode: 0o600 },
+    )
   }
 
   /** R556: read the saved anchor file, if any. */

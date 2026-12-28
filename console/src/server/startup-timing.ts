@@ -15,6 +15,13 @@ export function startupTiming(
     previous = elapsed
     if (phase !== 'listen') return
     finished = true
+    if (process.env.AGENT_ENV_STARTUP_PROFILE === '1') {
+      const { user, system } = process.cpuUsage()
+      warn(JSON.stringify({
+        level: 'info', msg: 'console_startup_profile', durationMs: Math.round(elapsed),
+        processCpuMs: Math.round((user + system) / 1000), phasesMs,
+      }))
+    }
     if (elapsed < 5000) return
     const { user, system } = process.cpuUsage()
     warn(JSON.stringify({

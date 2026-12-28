@@ -105,3 +105,12 @@ When a client reports its first header/body mismatch, the server records one `cl
 The console header panel renders the per-minute trend buckets as an SVG histogram (`data-header-trend-histogram`) with one bar per bucket carrying `data-histogram-bar`, `data-requests` and `data-mismatches`; the bar count and values match the API `trend` array (last 12 buckets).
 
 `GET /api/mcp/headers/metrics?format=csv&mode=compliance` (alias `mode=compliance` without `format`) exports compatibility metrics as CSV (RFC 4180, formula protection) with columns `scope,key,requests,with_headers,headerless,mismatches,method_mismatches,name_mismatches,log_only_allowed,rejected,mismatch_rate_pct,alert_threshold_pct,alert_active,suggestion,last_seen_at,last_mismatch_at` and rows `summary/all`, `method/*`, `tool/*`, `client/*`. Any other `mode` with `format=csv` returns 400 `invalid-header-metrics-mode`. The panel has an `Export compliance CSV` button (`data-header-export-csv`).
+
+
+## R557 new-client threshold, histogram range and per-method CSV
+
+`newClientDiscrepancyThreshold` (integer `1..1000`, default `3`) is stored in runtime settings, exposed by `GET /api/mcp/headers/config` and metrics, and accepted by `PUT /api/mcp/headers/config` (`400 invalid-new-client-discrepancy-threshold`); changes write config audit category `flag`, action `update`, target `mcp-headers.new-client-discrepancy-threshold`. A new client alert is recorded once per client only when its mismatch count reaches the threshold; alert entries include `mismatches` and `threshold`, and the configured value is included in the metrics snapshot and structured log line.
+
+`GET /api/mcp/headers/metrics?trendMinutes=<1..1440>` selects the histogram range (default 60); the snapshot returns `trendRangeMinutes` and `trend` buckets within the selected window; invalid values return 400 `invalid-header-trend-minutes`. The panel has a range select (`data-header-histogram-range`, options 15/60/240 minutes) that refetches metrics with the selected `trendMinutes`.
+
+`GET /api/mcp/headers/metrics?format=csv&mode=methods` (alias `mode=methods`) exports per-method rows with columns `method,requests,with_headers,headerless,mismatches,method_mismatches,name_mismatches,log_only_allowed,rejected,mismatch_rate_pct,last_seen_at,last_mismatch_at`, RFC 4180 quoting, formula protection, content type `text/csv` and filename `mcp-header-methods-YYYY-MM-DD.csv`. The panel adds `New-client mismatch threshold` input/save and an `Export methods CSV` button (`data-header-export-methods-csv`).

@@ -1,0 +1,19 @@
+{
+  "r557.gate.previousExpiry": "Vorheriger Ablauf",
+  "r557.gate.restoreExpiring": "Ablaufende wiederherstellen",
+  "r557.gate.templateLabel": "Ablaufvorlage",
+  "r557.gate.templateDefaultDays": "Standard ({0} Tage)",
+  "r557.gate.templateDefaultNone": "Standard (kein Ablauf)",
+  "r557.gate.templateNoExpiry": "Kein Ablauf",
+  "r557.gate.templateDays": "{0} Tage",
+  "r557.headers.errorNewClientThreshold": "Speichern fehlgeschlagen the Neukunden-Schwelle.",
+  "r557.headers.exportMethods": "Methoden exportieren CSV",
+  "r557.headers.histogramRange": "Bereich",
+  "r557.headers.invalidNewClientThreshold": "New-client threshold muss sein an integer between 1 and 1000.",
+  "r557.headers.newClientThresholdLabel": "Abweichungsschwelle neuer Klienten",
+  "r557.headers.newClientThresholdSave": "Save Neukunden-Schwelle",
+  "r557.headers.newClientThresholdSaved": "New-client threshold gespeichert: {0}.",
+  "r557.headers.range15": "15 Min (de)",
+  "r557.headers.range60": "60 Min (de)",
+  "r557.headers.range240": "240 Min (de)"
+}

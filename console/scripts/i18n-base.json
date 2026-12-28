@@ -12783,5 +12783,90 @@
     "key": "r556.headers.exportError",
     "pl": "Eksport CSV nieudany",
     "en": "CSV export failed"
+  },
+  {
+    "key": "r557.gate.previousExpiry",
+    "pl": "Poprzedni termin",
+    "en": "Previous expiry"
+  },
+  {
+    "key": "r557.gate.restoreExpiring",
+    "pl": "Przywroc wygasajace",
+    "en": "Restore expiring"
+  },
+  {
+    "key": "r557.gate.templateLabel",
+    "pl": "Szablon terminu",
+    "en": "Expiry template"
+  },
+  {
+    "key": "r557.gate.templateDefaultDays",
+    "pl": "Domyslny ({0} dni)",
+    "en": "Default ({0} days)"
+  },
+  {
+    "key": "r557.gate.templateDefaultNone",
+    "pl": "Domyslny (bez terminu)",
+    "en": "Default (no expiry)"
+  },
+  {
+    "key": "r557.gate.templateNoExpiry",
+    "pl": "Bez terminu",
+    "en": "No expiry"
+  },
+  {
+    "key": "r557.gate.templateDays",
+    "pl": "{0} dni",
+    "en": "{0} days"
+  },
+  {
+    "key": "r557.headers.errorNewClientThreshold",
+    "pl": "Nie udalo sie zapisac progu nowego klienta.",
+    "en": "Could not save the new-client threshold."
+  },
+  {
+    "key": "r557.headers.exportMethods",
+    "pl": "Eksport CSV metod",
+    "en": "Export methods CSV"
+  },
+  {
+    "key": "r557.headers.histogramRange",
+    "pl": "Zakres",
+    "en": "Range"
+  },
+  {
+    "key": "r557.headers.invalidNewClientThreshold",
+    "pl": "Prog nowego klienta musi byc liczba calkowita od 1 do 1000.",
+    "en": "New-client threshold must be an integer between 1 and 1000."
+  },
+  {
+    "key": "r557.headers.newClientThresholdLabel",
+    "pl": "Prog rozjazdow nowego klienta",
+    "en": "New-client mismatch threshold"
+  },
+  {
+    "key": "r557.headers.newClientThresholdSave",
+    "pl": "Zapisz prog nowego klienta",
+    "en": "Save new-client threshold"
+  },
+  {
+    "key": "r557.headers.newClientThresholdSaved",
+    "pl": "Zapisano prog nowego klienta: {0}.",
+    "en": "New-client threshold saved: {0}."
+  },
+  {
+    "key": "r557.headers.range15",
+    "pl": "15 min",
+    "en": "15 min"
+  },
+  {
+    "key": "r557.headers.range60",
+    "pl": "60 min",
+    "en": "60 min"
+  },
+  {
+    "key": "r557.headers.range240",
+    "pl": "240 min",
+    "en": "240 min"
   }
 ]

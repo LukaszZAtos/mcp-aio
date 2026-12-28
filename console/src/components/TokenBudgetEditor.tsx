@@ -740,6 +740,9 @@ export default function TokenBudgetEditor({
               (selected.budget
                 ? selected.budget.forecastThresholdPct ?? 80
                 : 80),
+            limitCalls: item.snapshot?.limitCalls ?? null,
+            limitTokens: item.snapshot?.limitTokens ?? null,
+            limitUsd: item.snapshot?.limitUsd ?? null,
           }))}
         />
       )}

@@ -153,6 +153,11 @@ try {
   let metrics = (await api<Json>('/api/mcp/headers/metrics')).body
   assert.deepEqual(metrics.clientAlerts, [])
   assert.deepEqual(metrics.alertedClients, [])
+  // R557 default threshold is 3 mismatches; set 1 here to exercise the single-mismatch alert path.
+  assert.equal(
+    (await api<Json>('/api/mcp/headers/config', { method: 'PUT', body: JSON.stringify({ newClientDiscrepancyThreshold: 1 }) })).status,
+    200,
+  )
 
   // First mismatch from a new client: alert once, log once, dedupe repeated mismatches.
   assert.equal(await mcp({ client: 'new-bad', bodyMethod: 'tools/call', headerMethod: 'tools/list', name: 'memory_list' }), 400)

@@ -30,12 +30,16 @@ export const EVENT_NAMES = [
   // a per-token budget or when an SLO alert changes severity.
   'budget.warning',
   'budget.exceeded',
+  // R557: exhaustion forecast alert per scope, at most once per window.
+  'budget.forecast_trend',
   'slo.warning',
   'slo.critical',
   // R402: out-of-band approval lifecycle for human-in-the-loop agents.
   'approval.requested',
   'approval.decided',
   'approval.expired',
+  // R557: approval expiry notice before the deadline, once per entry.
+  'approval.expiring',
   // Round 43: memory note changes, scoped by key namespace profile.
   'memory.changed',
   // R526: an automatic regression reopened a resolved or verified task.
@@ -400,6 +404,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Token budget warning for ${text('tokenRef') || 'a token'} (${text('period') || 'day'}): ${text('state') || 'warning'} at ${typeof data.usedPct === 'number' ? data.usedPct : 0}%${text('detail') ? `; ${text('detail')}` : ''}.`
     case 'budget.exceeded':
       return `Token budget exceeded for ${text('tokenRef') || 'a token'} (${text('period') || 'day'})${text('detail') ? `: ${text('detail')}` : '.'}`
+    case 'budget.forecast_trend':
+      return `Budget forecast ${text('status') || 'warning'} for ${text('scope') || 'key'} (${text('limitKind') || 'limit'}): projected ${typeof data.projectedPct === 'number' ? Math.round(data.projectedPct) : 0}%${text('etaAt') ? `, ETA ${text('etaAt')}` : ''}.`
     case 'slo.warning':
     case 'slo.critical':
       return `SLO alert change (${name === 'slo.critical' ? 'critical' : 'warning'}): ${typeof data.changed === 'number' ? data.changed : 0} change(s)${text('detail') ? `; ${text('detail')}` : ''}.`
@@ -409,6 +415,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} was ${text('status') || 'decided'}.`
     case 'approval.expired':
       return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} expired.`
+    case 'approval.expiring':
+      return `Approval for ${text('subjectKind') || 'tool'} ${text('subject') || text('tool') || 'unknown'} expires at ${text('expiresAt') || 'unknown'}.`
     case 'memory.changed':
       return `Memory note${text('key') ? ` ${text('key')}` : ''} in profile ${text('profile') || 'root'} was ${text('action') || 'changed'}.`
     case 'observability.regression.opened':

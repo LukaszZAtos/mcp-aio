@@ -1,0 +1,19 @@
+{
+  "r557.gate.previousExpiry": "Caducidad anterior",
+  "r557.gate.restoreExpiring": "Restaurar por caducar",
+  "r557.gate.templateLabel": "Plantilla de caducidad",
+  "r557.gate.templateDefaultDays": "Predeterminado ({0} dias)",
+  "r557.gate.templateDefaultNone": "Predeterminado (sin caducidad)",
+  "r557.gate.templateNoExpiry": "Sin caducidad",
+  "r557.gate.templateDays": "{0} dias",
+  "r557.headers.errorNewClientThreshold": "No se pudo guardar the umbral de cliente nuevo.",
+  "r557.headers.exportMethods": "Exportar metodos CSV",
+  "r557.headers.histogramRange": "Rango",
+  "r557.headers.invalidNewClientThreshold": "New-client threshold debe ser an integer between 1 and 1000.",
+  "r557.headers.newClientThresholdLabel": "Umbral de desajustes de cliente nuevo",
+  "r557.headers.newClientThresholdSave": "Save umbral de cliente nuevo",
+  "r557.headers.newClientThresholdSaved": "New-client threshold guardado: {0}.",
+  "r557.headers.range15": "15 min (es)",
+  "r557.headers.range60": "60 min (es)",
+  "r557.headers.range240": "240 min (es)"
+}

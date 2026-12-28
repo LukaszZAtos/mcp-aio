@@ -24,7 +24,9 @@ function usage(message?: string): never {
     'USAGE tsx scripts/verify-config-audit.mts --file <path> (--signature <sig> | --signature-file <path>) (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>] [--active-key-id <id>] [--transition-until <iso>]\n' +
       '   or tsx scripts/verify-config-audit.mts --manifest <package.json> [--dir <export-dir>] (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>] [--active-key-id <id>] [--transition-until <iso>]\n' +
       '   or tsx scripts/verify-config-audit.mts --file <audit.jsonl> --chain\n' +
-      '   or tsx scripts/verify-config-audit.mts --file <audit.jsonl> --anchor <anchor.json> (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>]\n',
+      '   or tsx scripts/verify-config-audit.mts --file <audit.jsonl> --anchor <anchor.json> (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>]\n' +
+      '   or tsx scripts/verify-config-audit.mts --file <audit.jsonl> --anchors <anchors.json> (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>]\n' +
+      '   or tsx scripts/verify-config-audit.mts --file <audit.jsonl> --anchor-manifest <manifest.json> (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>]\n',
   )
   process.exit(2)
 }
@@ -156,6 +158,180 @@ async function applyKeyOptions(): Promise<void> {
     return
   }
   usage('--key or --keyring (or --keyring-file) is required')
+}
+
+function anchorCanonicalHash(anchor: Record<string, unknown>): string {
+  return createHash('sha256').update(JSON.stringify(anchor)).digest('hex')
+}
+
+function verifyAnchorListAgainstJsonl(
+  anchors: Array<{ anchor: Record<string, unknown>; signature?: string; keyId?: string | null }>,
+  rawData: string,
+): { ok: boolean; error: string | null; index: number | null; chainCount: number; lastHead: string | null } {
+  const chainResult = verifyJsonlChainText(rawData)
+  if (!chainResult.valid) return { ok: false, error: 'anchor-chain-invalid', index: chainResult.index, chainCount: chainResult.count, lastHead: chainResult.head }
+  const entries = rawData
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+  for (let index = 0; index < anchors.length; index += 1) {
+    const entry = anchors[index]!
+    const anchor = entry.anchor
+    if (typeof anchor.count !== 'number' || (typeof anchor.head !== 'string' && anchor.head !== null)) {
+      return { ok: false, error: 'anchor-invalid', index, chainCount: chainResult.count, lastHead: chainResult.head }
+    }
+    const expectedPrev = index === 0 ? null : anchorCanonicalHash(anchors[index - 1]!.anchor)
+    const actualPrev = typeof anchor.prevAnchorHash === 'string' ? anchor.prevAnchorHash : null
+    if (actualPrev !== expectedPrev) {
+      return { ok: false, error: 'anchor-chain-link', index, chainCount: chainResult.count, lastHead: chainResult.head }
+    }
+    if (anchor.count > entries.length || anchor.count < 0) {
+      return { ok: false, error: 'anchor-count-mismatch', index, chainCount: chainResult.count, lastHead: chainResult.head }
+    }
+    const prefixHead = anchor.count === 0 ? null : (typeof entries[anchor.count - 1]?.hash === 'string' ? entries[anchor.count - 1]!.hash : null)
+    if (prefixHead !== anchor.head) {
+      return { ok: false, error: 'anchor-head-mismatch', index, chainCount: chainResult.count, lastHead: chainResult.head }
+    }
+  }
+  const last = anchors[anchors.length - 1]?.anchor
+  return {
+    ok: true,
+    error: null,
+    index: null,
+    chainCount: chainResult.count,
+    lastHead: typeof last?.head === 'string' ? last.head : null,
+  }
+}
+
+if (opts.anchors) {
+  const anchorsPath = opts.anchors
+  const dataPath = opts.file
+  if (!dataPath) usage('--anchors requires --file <audit.jsonl>')
+  let rawAnchors: string
+  try {
+    rawAnchors = await readFile(anchorsPath, 'utf8')
+  } catch (error) {
+    usage(`cannot read anchors ${anchorsPath}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  let rawData: string
+  try {
+    rawData = await readFile(dataPath, 'utf8')
+  } catch (error) {
+    usage(`cannot read file ${dataPath}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  let parsedAnchors: unknown
+  try {
+    parsedAnchors = JSON.parse(rawAnchors)
+  } catch (error) {
+    usage(`anchors file is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const list = (Array.isArray(parsedAnchors)
+    ? parsedAnchors
+    : parsedAnchors && typeof parsedAnchors === 'object' && Array.isArray((parsedAnchors as { anchors?: unknown }).anchors)
+      ? (parsedAnchors as { anchors: unknown[] }).anchors
+      : []) as Array<{ anchor?: Record<string, unknown>; signature?: string; keyId?: string | null }>
+  if (list.length === 0 || list.some((entry) => !entry || typeof entry !== 'object' || !entry.anchor)) {
+    process.stdout.write(`INVALID anchors=${anchorsPath} error=anchor-invalid\n`)
+    process.exit(1)
+  }
+  const anchors = list.map((entry) => ({ anchor: entry.anchor as Record<string, unknown>, signature: entry.signature, keyId: entry.keyId ?? null }))
+  await applyKeyOptions()
+  for (let index = 0; index < anchors.length; index += 1) {
+    const entry = anchors[index]!
+    const sigResult = verifyConfigAuditSignature({
+      body: JSON.stringify(entry.anchor),
+      signature: entry.signature ?? '',
+      keyId: opts['key-id'] ?? entry.keyId ?? null,
+    })
+    if (!sigResult.valid) {
+      process.stdout.write(
+        `INVALID anchors=${anchorsPath} error=anchor-signature-invalid index=${index} signatureError=${sigResult.error ?? 'invalid-signature'} keyId=${sigResult.keyId ?? 'unknown'}\n`,
+      )
+      process.exit(1)
+    }
+  }
+  const check = verifyAnchorListAgainstJsonl(anchors, rawData)
+  if (!check.ok) {
+    process.stdout.write(
+      `INVALID anchors=${anchorsPath} error=${check.error ?? 'anchor-invalid'} index=${check.index ?? 'unknown'} chainCount=${check.chainCount}\n`,
+    )
+    process.exit(1)
+  }
+  process.stdout.write(
+    `VALID anchors=${anchorsPath} file=${dataPath} count=${anchors.length} lastAnchorCount=${String(anchors[anchors.length - 1]?.anchor.count ?? 'none')} lastHead=${check.lastHead ?? 'none'} chainCount=${check.chainCount}\n`,
+  )
+  process.exit(0)
+}
+
+if (opts['anchor-manifest']) {
+  const manifestPath = opts['anchor-manifest']
+  const dataPath = opts.file
+  if (!dataPath) usage('--anchor-manifest requires --file <audit.jsonl>')
+  let rawManifest: string
+  try {
+    rawManifest = await readFile(manifestPath, 'utf8')
+  } catch (error) {
+    usage(`cannot read anchor manifest ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  let rawData: string
+  try {
+    rawData = await readFile(dataPath, 'utf8')
+  } catch (error) {
+    usage(`cannot read file ${dataPath}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  let parsedManifest: { manifest?: Record<string, unknown>; signature?: string; keyId?: string | null } | null = null
+  try {
+    parsedManifest = JSON.parse(rawManifest) as { manifest?: Record<string, unknown>; signature?: string; keyId?: string | null }
+  } catch (error) {
+    usage(`anchor manifest is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const manifest = parsedManifest?.manifest
+  if (!manifest || !Array.isArray(manifest.anchors)) {
+    process.stdout.write(`INVALID anchor-manifest=${manifestPath} error=manifest-invalid\n`)
+    process.exit(1)
+  }
+  await applyKeyOptions()
+  const sigResult = verifyConfigAuditSignature({
+    body: JSON.stringify(manifest),
+    signature: parsedManifest?.signature ?? '',
+    keyId: opts['key-id'] ?? parsedManifest?.keyId ?? null,
+  })
+  if (!sigResult.valid) {
+    process.stdout.write(
+      `INVALID anchor-manifest=${manifestPath} error=${sigResult.error ?? 'invalid-signature'} keyId=${sigResult.keyId ?? 'unknown'}\n`,
+    )
+    process.exit(1)
+  }
+  const anchors = (manifest.anchors as Array<{ anchor?: Record<string, unknown>; signature?: string; keyId?: string | null }>).map((entry) => ({
+    anchor: entry.anchor as Record<string, unknown>,
+    signature: entry.signature,
+    keyId: entry.keyId ?? null,
+  }))
+  const digest = createHash('sha256').update(JSON.stringify(manifest.anchors)).digest('hex')
+  if (typeof manifest.anchorsDigest !== 'string' || manifest.anchorsDigest !== digest) {
+    process.stdout.write(`INVALID anchor-manifest=${manifestPath} error=manifest-digest-mismatch\n`)
+    process.exit(1)
+  }
+  const check = verifyAnchorListAgainstJsonl(anchors, rawData)
+  if (!check.ok) {
+    const manifestError =
+      check.error === 'anchor-chain-invalid'
+        ? 'manifest-chain-invalid'
+        : check.error === 'anchor-chain-link'
+          ? 'manifest-anchor-link-mismatch'
+          : check.error === 'anchor-head-mismatch' || check.error === 'anchor-count-mismatch'
+            ? 'manifest-anchor-head-mismatch'
+            : check.error ?? 'manifest-invalid'
+    process.stdout.write(
+      `INVALID anchor-manifest=${manifestPath} error=${manifestError} index=${check.index ?? 'unknown'} chainCount=${check.chainCount} keyId=${sigResult.keyId}\n`,
+    )
+    process.exit(1)
+  }
+  process.stdout.write(
+    `VALID anchor-manifest=${manifestPath} file=${dataPath} anchors=${anchors.length} chainCount=${check.chainCount} lastHead=${check.lastHead ?? 'none'} keyId=${sigResult.keyId}\n`,
+  )
+  process.exit(0)
 }
 
 if (opts.chain) {

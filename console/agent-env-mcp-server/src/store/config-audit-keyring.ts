@@ -197,6 +197,20 @@ export class ConfigAuditKeyringStore {
     })
   }
 
+  /** R557: explicitly remove all old keys now, keeping the active key and history. */
+  async removeOldKeys(actor = 'operator'): Promise<{ removedKeyIds: string[]; activeKeyId: string | null }> {
+    return await withLock(this.lockDir, 'config-audit-keyring', async () => {
+      const activeKeyId = this.state.activeKeyId
+      const removedKeyIds = this.state.keys.filter((key) => key.id !== activeKeyId).map((key) => key.id)
+      if (removedKeyIds.length === 0) return { removedKeyIds: [], activeKeyId }
+      this.state.keys = this.state.keys.filter((key) => key.id === activeKeyId)
+      this.state.updatedAt = new Date().toISOString()
+      this.state.updatedBy = actor || 'operator'
+      await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
+      return { removedKeyIds, activeKeyId }
+    })
+  }
+
   /**
    * R555: when the old-key transition deadline has passed, report the expired
    * old keys once per deadline so the server can write one audit row and one

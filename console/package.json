@@ -49,7 +49,8 @@
     "export:task-archive-stream": "tsx scripts/task-archive-stream.mts",
     "import:task-archive-stream": "tsx scripts/task-archive-stream.mts",
     "verify:task-archive-stream": "tsx scripts/task-archive-stream.mts",
-    "verify:config-audit": "tsx scripts/verify-config-audit.mts"
+    "verify:config-audit": "tsx scripts/verify-config-audit.mts",
+    "rotate:config-audit": "tsx scripts/rotate-config-audit-key.mts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

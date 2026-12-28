@@ -54,6 +54,8 @@ export interface PendingToolDescription {
   detectedAt: string
   firstAttemptAt: string | null
   lastAttemptAt: string | null
+  /** R557: expiry of the approval this pending item came from, when known. */
+  expiresAt?: string | null
   invocation: {
     arguments: unknown
     at: string
@@ -81,6 +83,7 @@ export interface ToolDescriptionAlertRecord {
     | 'unapproved'
     | 'expired'
     | 'restored'
+    | 'expiring'
   tool: string | null
   subject?: string | null
   subjectKind?: ToolDescriptionSubjectKind | null
@@ -98,6 +101,14 @@ export interface ToolDescriptionGateState {
   bootstrapped: boolean
   mode: ToolDescriptionGuardMode
   pendingTtlMs?: number
+  /** R557: default approval validity in days (null = no default expiry). */
+  defaultExpiryDays?: number | null
+  /** R557: selectable expiry templates in days. */
+  expiryTemplates?: number[]
+  /** R557: how long before expiry an operator notification fires. */
+  expiryNoticeLeadMs?: number
+  /** R557: key -> expiresAt already notified, so each entry notifies once. */
+  expiryNotifications?: Record<string, string>
   approved: Record<string, ApprovedToolDescription>
   pending: Record<string, PendingToolDescription>
   alerts: ToolDescriptionAlertRecord[]
@@ -125,6 +136,9 @@ export interface ToolDescriptionGateStatus {
   mode: ToolDescriptionGuardMode
   effectiveMode: ToolDescriptionGuardMode
   pendingTtlMs: number
+  defaultExpiryDays: number | null
+  expiryTemplates: number[]
+  expiryNoticeLeadMs: number
   lastStartupPruned: number
   approvedCount: number
   approvedByKind: Record<ToolDescriptionSubjectKind, number>
@@ -157,6 +171,33 @@ function positiveTtl(value: unknown): number | null {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : Number.NaN
   if (!Number.isFinite(parsed) || parsed < 1000 || parsed > 365 * 24 * 60 * 60 * 1000) return null
   return Math.floor(parsed)
+}
+
+
+function parseExpiryDays(value: unknown): number | null | undefined {
+  if (value === null) return null
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : Number.NaN
+  if (!Number.isFinite(parsed)) return undefined
+  if (parsed === 0) return null
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 3650) return undefined
+  return parsed
+}
+
+function parseExpiryTemplates(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 12) return null
+  const out: number[] = []
+  for (const raw of value) {
+    const parsed = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : Number.NaN
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 3650) return null
+    if (!out.includes(parsed)) out.push(parsed)
+  }
+  return out.sort((a, b) => a - b)
+}
+
+function parseNoticeLeadMs(value: unknown): number | null {
+  const hours = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : Number.NaN
+  if (!Number.isFinite(hours) || !Number.isInteger(hours) || hours < 1 || hours > 8760) return null
+  return hours * 60 * 60 * 1000
 }
 
 function normalizeEntry(entry: ApprovedToolDescription | PendingToolDescription): ApprovedToolDescription | PendingToolDescription {
@@ -192,6 +233,10 @@ export class ToolDescriptionGateStore {
       bootstrapped: false,
       mode: 'enforce',
       pendingTtlMs: DEFAULT_PENDING_TTL_MS,
+      defaultExpiryDays: null,
+      expiryTemplates: [7, 30],
+      expiryNoticeLeadMs: 24 * 60 * 60 * 1000,
+      expiryNotifications: {},
       approved: {},
       pending: {},
       alerts: [],
@@ -229,6 +274,23 @@ export class ToolDescriptionGateStore {
             bootstrapped: parsed.bootstrapped === true,
             mode,
             pendingTtlMs: positiveTtl(parsed.pendingTtlMs) ?? DEFAULT_PENDING_TTL_MS,
+            defaultExpiryDays: parseExpiryDays(parsed.defaultExpiryDays) ?? null,
+            expiryTemplates: parseExpiryTemplates(parsed.expiryTemplates) ?? [7, 30],
+            expiryNoticeLeadMs:
+              typeof parsed.expiryNoticeLeadMs === 'number' &&
+              Number.isFinite(parsed.expiryNoticeLeadMs) &&
+              parsed.expiryNoticeLeadMs >= 60 * 60 * 1000 &&
+              parsed.expiryNoticeLeadMs <= 8760 * 60 * 60 * 1000
+                ? Math.round(parsed.expiryNoticeLeadMs)
+                : 24 * 60 * 60 * 1000,
+            expiryNotifications:
+              parsed.expiryNotifications && typeof parsed.expiryNotifications === 'object'
+                ? Object.fromEntries(
+                    Object.entries(parsed.expiryNotifications as Record<string, unknown>).filter(
+                      (entry): entry is [string, string] => typeof entry[1] === 'string',
+                    ),
+                  )
+                : {},
             approved,
             pending,
             alerts: Array.isArray(parsed.alerts) ? parsed.alerts.slice(-MAX_ALERTS) : [],
@@ -258,6 +320,22 @@ export class ToolDescriptionGateStore {
   effectivePendingTtlMs(): number {
     const envValue = positiveTtl(process.env.AGENT_ENV_TOOL_DESCRIPTION_PENDING_TTL_MS)
     return envValue ?? positiveTtl(this.state.pendingTtlMs) ?? DEFAULT_PENDING_TTL_MS
+  }
+
+  effectiveDefaultExpiryDays(): number | null {
+    const raw = this.state.defaultExpiryDays
+    return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 3650 ? raw : null
+  }
+
+  effectiveExpiryTemplates(): number[] {
+    return Array.isArray(this.state.expiryTemplates) && this.state.expiryTemplates.length > 0
+      ? [...this.state.expiryTemplates]
+      : [7, 30]
+  }
+
+  effectiveExpiryNoticeLeadMs(): number {
+    const raw = this.state.expiryNoticeLeadMs
+    return typeof raw === 'number' && Number.isFinite(raw) && raw >= 60 * 60 * 1000 ? Math.round(raw) : 24 * 60 * 60 * 1000
   }
 
   isBootstrapped(): boolean {
@@ -634,7 +712,10 @@ export class ToolDescriptionGateStore {
     const kind = pending.subjectKind ?? subjectKind ?? 'tool'
     const subject = pending.subject ?? pending.tool
     let normalizedExpiry: string | null = null
-    if (expiresAt && String(expiresAt).trim()) {
+    if (expiresAt === undefined) {
+      const defaultDays = this.effectiveDefaultExpiryDays()
+      if (defaultDays !== null) normalizedExpiry = new Date(Date.now() + defaultDays * 24 * 60 * 60 * 1000).toISOString()
+    } else if (expiresAt && String(expiresAt).trim()) {
       const ms = Date.parse(String(expiresAt))
       if (!Number.isFinite(ms) || ms <= Date.now()) return { ok: false, error: 'invalid-expires-at' }
       normalizedExpiry = new Date(ms).toISOString()
@@ -653,6 +734,7 @@ export class ToolDescriptionGateStore {
     }
     this.state.approved[key] = approved
     delete this.state.pending[key]
+    if (this.state.expiryNotifications) delete this.state.expiryNotifications[key]
     this.state.updatedAt = now
     this.alert({
       kind: 'approved',
@@ -729,9 +811,11 @@ export class ToolDescriptionGateStore {
       detectedAt: now,
       firstAttemptAt: null,
       lastAttemptAt: null,
+      expiresAt: approved.expiresAt ?? null,
       invocation: null,
     }
     this.state.pending[approvedKey] = pending
+    if (this.state.expiryNotifications) delete this.state.expiryNotifications[approvedKey]
     this.state.updatedAt = now
     this.alert({
       kind: 'unapproved',
@@ -775,9 +859,11 @@ export class ToolDescriptionGateStore {
         detectedAt: now,
         firstAttemptAt: null,
         lastAttemptAt: null,
+        expiresAt: approved.expiresAt ?? null,
         invocation: null,
       }
       this.state.pending[key] = pending
+      if (this.state.expiryNotifications) delete this.state.expiryNotifications[key]
       this.alert({
         kind: 'expired',
         tool: name,
@@ -864,6 +950,7 @@ export class ToolDescriptionGateStore {
       expiresAt: normalized,
     }
     this.state.approved[approvedKey] = approved
+    if (this.state.expiryNotifications) delete this.state.expiryNotifications[approvedKey]
     this.state.updatedAt = new Date().toISOString()
     this.persist()
     await this.flush()
@@ -902,6 +989,7 @@ export class ToolDescriptionGateStore {
     }
     this.state.approved[key] = approved
     delete this.state.pending[key]
+    if (this.state.expiryNotifications) delete this.state.expiryNotifications[key]
     this.state.updatedAt = now
     this.alert({
       kind: 'restored',
@@ -1024,6 +1112,108 @@ export class ToolDescriptionGateStore {
     return { ttlMs: valid, pruned }
   }
 
+  /** R557: update default expiry days, expiry templates and notice lead time. */
+  async setExpiryPolicy(
+    input: { defaultExpiryDays?: number | null; expiryTemplates?: number[]; expiryNoticeHours?: number },
+    actor: string,
+  ): Promise<{
+    defaultExpiryDays: number | null
+    expiryTemplates: number[]
+    expiryNoticeLeadMs: number
+  }> {
+    await this.flush()
+    let nextDefault = this.effectiveDefaultExpiryDays()
+    if (input.defaultExpiryDays !== undefined) {
+      const parsed = parseExpiryDays(input.defaultExpiryDays)
+      if (parsed === undefined) throw new Error('defaultExpiryDays must be null or an integer between 1 and 3650.')
+      nextDefault = parsed
+    }
+    let nextTemplates = this.effectiveExpiryTemplates()
+    if (input.expiryTemplates !== undefined) {
+      const parsed = parseExpiryTemplates(input.expiryTemplates)
+      if (!parsed) throw new Error('expiryTemplates must contain 1-12 integers between 1 and 3650 days.')
+      nextTemplates = parsed
+    }
+    let nextLead = this.effectiveExpiryNoticeLeadMs()
+    if (input.expiryNoticeHours !== undefined) {
+      const parsed = parseNoticeLeadMs(input.expiryNoticeHours)
+      if (parsed === null) throw new Error('expiryNoticeHours must be an integer between 1 and 8760.')
+      nextLead = parsed
+    }
+    this.state.defaultExpiryDays = nextDefault
+    this.state.expiryTemplates = nextTemplates
+    this.state.expiryNoticeLeadMs = nextLead
+    this.state.updatedAt = new Date().toISOString()
+    this.alert({
+      kind: 'mode_changed',
+      tool: null,
+      subjectKind: undefined,
+      hash: null,
+      previousHash: null,
+      findings: [],
+      message: `expiry policy updated by ${actor}: defaultDays=${nextDefault ?? 'none'} templates=${nextTemplates.join(',')} noticeHours=${Math.round(nextLead / 3_600_000)}`,
+    })
+    this.persist()
+    await this.flush()
+    return { defaultExpiryDays: nextDefault, expiryTemplates: nextTemplates, expiryNoticeLeadMs: nextLead }
+  }
+
+  /** R557: collect approvals entering the pre-expiry notification window once per entry. */
+  takeExpiringApprovalEvents(nowMs = Date.now()): Array<{
+    tool: string
+    subject: string
+    subjectKind: ToolDescriptionSubjectKind
+    hash: string
+    expiresAt: string
+    msRemaining: number
+  }> {
+    const leadMs = this.effectiveExpiryNoticeLeadMs()
+    const notifications = this.state.expiryNotifications ?? (this.state.expiryNotifications = {})
+    const events: Array<{
+      tool: string
+      subject: string
+      subjectKind: ToolDescriptionSubjectKind
+      hash: string
+      expiresAt: string
+      msRemaining: number
+    }> = []
+    let changed = false
+    for (const [key, approved] of Object.entries(this.state.approved)) {
+      if (!approved.expiresAt) {
+        if (notifications[key]) {
+          delete notifications[key]
+          changed = true
+        }
+        continue
+      }
+      const expiresMs = Date.parse(approved.expiresAt)
+      if (!Number.isFinite(expiresMs) || expiresMs <= nowMs || expiresMs - nowMs > leadMs) continue
+      if (notifications[key] === approved.expiresAt) continue
+      notifications[key] = approved.expiresAt
+      changed = true
+      const subject = approved.subject ?? approved.tool
+      events.push({
+        tool: approved.tool,
+        subject,
+        subjectKind: approved.subjectKind ?? 'tool',
+        hash: approved.hash,
+        expiresAt: approved.expiresAt,
+        msRemaining: Math.max(0, expiresMs - nowMs),
+      })
+    }
+    for (const key of Object.keys(notifications)) {
+      if (!Object.prototype.hasOwnProperty.call(this.state.approved, key)) {
+        delete notifications[key]
+        changed = true
+      }
+    }
+    if (changed) {
+      this.state.updatedAt = new Date().toISOString()
+      this.persist()
+    }
+    return events
+  }
+
   /**
    * The baseline is written synchronously: catalogue builds are synchronous
    * and callers may remove a temporary home immediately after the build.
@@ -1058,6 +1248,9 @@ export class ToolDescriptionGateStore {
       mode: this.state.mode,
       effectiveMode: this.effectiveMode(),
       pendingTtlMs: this.effectivePendingTtlMs(),
+      defaultExpiryDays: this.effectiveDefaultExpiryDays(),
+      expiryTemplates: this.effectiveExpiryTemplates(),
+      expiryNoticeLeadMs: this.effectiveExpiryNoticeLeadMs(),
       lastStartupPruned: this.lastStartupPruned,
       approvedCount: Object.keys(this.state.approved).length,
       approvedByKind,

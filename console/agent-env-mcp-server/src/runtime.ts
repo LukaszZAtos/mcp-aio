@@ -4651,7 +4651,22 @@ export function buildMcpServerInstance(
   }
 
   async function applyBudgetChargeAlerts(
-    result: { snapshot: TokenBudgetSnapshot; alerts: { warning: boolean; exceeded: boolean } },
+    result: {
+      snapshot: TokenBudgetSnapshot
+      alerts: { warning: boolean; exceeded: boolean }
+      trendAlert?: {
+        scope: string
+        scopeType: 'key' | 'group' | 'model' | 'tool'
+        scopeName: string | null
+        status: string
+        limitKind: string | null
+        projectedPct: number | null
+        ratePerHour: { calls: number; tokens: number; usd: number } | null
+        etaAt: string | null
+        windowEnd: string | null
+        message: string
+      } | null
+    },
     tokenId: string,
   ): Promise<void> {
     let recorded = false
@@ -4662,6 +4677,30 @@ export function buildMcpServerInstance(
     if (result.alerts.exceeded) {
       recorded = (await recordBudgetAlert('exceeded', result.snapshot, tokenId)) || recorded
       logScopedBudgetAlert(result.snapshot, tokenId, 'exceeded')
+    }
+    if (result.trendAlert) {
+      // R557: once-per-window forecast alert in the existing operator-alerts event channel.
+      await stores.events
+        .record({
+          name: 'budget.forecast_trend',
+          ownerId: tokenId,
+          data: {
+            scope: result.trendAlert.scope,
+            scopeType: result.trendAlert.scopeType,
+            scopeName: result.trendAlert.scopeName,
+            status: result.trendAlert.status,
+            limitKind: result.trendAlert.limitKind,
+            projectedPct: result.trendAlert.projectedPct,
+            ratePerHour: result.trendAlert.ratePerHour,
+            etaAt: result.trendAlert.etaAt,
+            windowEnd: result.trendAlert.windowEnd,
+            message: result.trendAlert.message,
+          },
+        })
+        .then(() => {
+          recorded = true
+        })
+        .catch(() => undefined)
     }
     if (recorded) await notifyAlertResource()
     if (otel?.enabled) {
