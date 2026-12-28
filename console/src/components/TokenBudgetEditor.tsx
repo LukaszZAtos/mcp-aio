@@ -117,6 +117,59 @@ function modeLabel(mode: BudgetMode): string {
   return __t('r551.budget.modeReport')
 }
 
+type ForecastPreset = 'custom' | '1h' | '24h' | '7d' | '30d' | 'all'
+const FORECAST_FILTER_STORAGE_KEY = 'mcp-aio.forecastHistoryFilter.v1'
+const FORECAST_PRESET_DURATIONS_MS: Record<'1h' | '24h' | '7d' | '30d', number> = {
+  '1h': 3_600_000,
+  '24h': 86_400_000,
+  '7d': 7 * 86_400_000,
+  '30d': 30 * 86_400_000,
+}
+function toLocalDateTimeInput(ms: number): string {
+  const date = new Date(ms)
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+interface ForecastFilterState {
+  scopeType: 'all' | 'key' | 'group' | 'model' | 'tool'
+  scopeName: string
+  from: string
+  to: string
+  preset: ForecastPreset
+}
+function initialForecastFilterState(): ForecastFilterState {
+  const fallback: ForecastFilterState = { scopeType: 'all', scopeName: '', from: '', to: '', preset: 'custom' }
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = window.localStorage.getItem(FORECAST_FILTER_STORAGE_KEY)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw) as Partial<ForecastFilterState> | null
+    if (!parsed || typeof parsed !== 'object') return fallback
+    const scopeType = ['all', 'key', 'group', 'model', 'tool'].includes(String(parsed.scopeType))
+      ? (parsed.scopeType as ForecastFilterState['scopeType'])
+      : 'all'
+    const preset = ['custom', '1h', '24h', '7d', '30d', 'all'].includes(String(parsed.preset))
+      ? (parsed.preset as ForecastPreset)
+      : 'custom'
+    const scopeName = typeof parsed.scopeName === 'string' ? parsed.scopeName : ''
+    const from = typeof parsed.from === 'string' ? parsed.from : ''
+    const to = typeof parsed.to === 'string' ? parsed.to : ''
+    if (preset !== 'custom' && preset !== 'all') {
+      const now = Date.now()
+      return {
+        scopeType,
+        scopeName,
+        preset,
+        from: toLocalDateTimeInput(now - FORECAST_PRESET_DURATIONS_MS[preset]),
+        to: toLocalDateTimeInput(now),
+      }
+    }
+    return { scopeType, scopeName, from, to, preset }
+  } catch {
+    return fallback
+  }
+}
+
 let scopeSeq = 0
 function nextScopeId(): string {
   scopeSeq += 1
@@ -190,11 +243,14 @@ export default function TokenBudgetEditor({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
-  const [forecastScopeType, setForecastScopeType] = useState<'all' | 'key' | 'group' | 'model' | 'tool'>('all')
-  const [forecastScopeName, setForecastScopeName] = useState('')
-  const [forecastFrom, setForecastFrom] = useState('')
-  const [forecastTo, setForecastTo] = useState('')
-  const [forecastPreset, setForecastPreset] = useState<'custom' | '1h' | '24h' | '7d' | 'all'>('custom')
+  const initialForecastFilter = useMemo(initialForecastFilterState, [])
+  const [forecastScopeType, setForecastScopeType] = useState<'all' | 'key' | 'group' | 'model' | 'tool'>(
+    initialForecastFilter.scopeType,
+  )
+  const [forecastScopeName, setForecastScopeName] = useState(initialForecastFilter.scopeName)
+  const [forecastFrom, setForecastFrom] = useState(initialForecastFilter.from)
+  const [forecastTo, setForecastTo] = useState(initialForecastFilter.to)
+  const [forecastPreset, setForecastPreset] = useState<ForecastPreset>(initialForecastFilter.preset)
   const [forecastExportBusy, setForecastExportBusy] = useState(false)
   const [forecastExportError, setForecastExportError] = useState<string | null>(null)
 
@@ -239,22 +295,33 @@ export default function TokenBudgetEditor({
     ])
   }
 
-  function toLocalDateTimeInput(ms: number): string {
-    const date = new Date(ms)
-    const pad = (value: number): string => String(value).padStart(2, '0')
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-  }
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      window.localStorage.setItem(
+        FORECAST_FILTER_STORAGE_KEY,
+        JSON.stringify({
+          scopeType: forecastScopeType,
+          scopeName: forecastScopeName,
+          from: forecastFrom,
+          to: forecastTo,
+          preset: forecastPreset,
+        }),
+      )
+    } catch {
+      // Storage can be unavailable in private contexts; the filter still works in memory.
+    }
+  }, [forecastScopeType, forecastScopeName, forecastFrom, forecastTo, forecastPreset])
 
-  function applyForecastPreset(preset: '1h' | '24h' | '7d' | 'all'): void {
+  function applyForecastPreset(preset: '1h' | '24h' | '7d' | '30d' | 'all'): void {
     setForecastPreset(preset)
     if (preset === 'all') {
       setForecastFrom('')
       setForecastTo('')
       return
     }
-    const durationMs = preset === '1h' ? 3_600_000 : preset === '24h' ? 86_400_000 : 7 * 86_400_000
     const now = Date.now()
-    setForecastFrom(toLocalDateTimeInput(now - durationMs))
+    setForecastFrom(toLocalDateTimeInput(now - FORECAST_PRESET_DURATIONS_MS[preset]))
     setForecastTo(toLocalDateTimeInput(now))
   }
 
@@ -888,6 +955,7 @@ export default function TokenBudgetEditor({
                   { preset: '1h' as const, label: __t('r559.budget.preset1h') },
                   { preset: '24h' as const, label: __t('r559.budget.preset24h') },
                   { preset: '7d' as const, label: __t('r559.budget.preset7d') },
+                  { preset: '30d' as const, label: __t('r560.budget.preset30d') },
                   { preset: 'all' as const, label: __t('r559.budget.presetAll') },
                 ]).map(({ preset, label }) => (
                   <button

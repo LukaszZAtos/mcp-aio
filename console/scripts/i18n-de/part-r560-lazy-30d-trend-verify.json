@@ -1,0 +1,7 @@
+{
+  "r560.audit.manifestVerifyMismatch": "Manifestpruefung: mismatch ({0})",
+  "r560.audit.manifestVerifyOk": "Manifestpruefung: ok",
+  "r560.audit.mismatchAlert": "Ankerketten-Abweichung erkannt: {0}",
+  "r560.budget.preset30d": "30d (de)",
+  "r560.headers.methodTrend": "Trend (de)"
+}

@@ -1,0 +1,7 @@
+{
+  "r560.audit.manifestVerifyMismatch": "Verificacion del manifiesto: mismatch ({0})",
+  "r560.audit.manifestVerifyOk": "Verificacion del manifiesto: ok",
+  "r560.audit.mismatchAlert": "Discrepancia de cadena de anclas detectada: {0}",
+  "r560.budget.preset30d": "30d (es)",
+  "r560.headers.methodTrend": "Tendencia"
+}

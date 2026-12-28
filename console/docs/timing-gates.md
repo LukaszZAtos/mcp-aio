@@ -245,6 +245,16 @@ Local `bench-server --startup-profile --runs=5` before (`44d23a5c`): total media
 
 `scripts/compare-startup-profile.mts` now builds a rolling window from the last `--window-size` profiles (default 5; workflow passes `--window-size=5`): in `--github` mode it downloads up to five previous main-branch `startup-profile-<runId>` artifacts through the GitHub API, otherwise accepts repeated `--history <file>` (and keeps `--previous` as a one-profile window). For `total`, `modules`, `init` and `routes` it reports the window median and sample standard deviation (plus min/max) in JSON (`window.mediansMs`, `window.stdevMs`, `window.minMs`, `window.maxMs`, `window.runs`) and in the job-summary table; deltas compare the current profile with the rolling median while warning thresholds stay 80/25/25/120 ms. The workflow uploads both `startup-profile.json` and `startup-profile-compare.json` per run.
 
+### R560 lazy route stores and coldStartMs decision
+
+R560 moves three more route-only modules out of the eager server entry through `createLazyServiceProxy` / dynamic imports:
+
+- `MemoryFusionStore` (`memory-fusion-*.mjs`), `TracePromptOptimizerStore` (`trace-prompt-optimizer-*.mjs`) and the timeline debugger module (`timeline-debugger-*.mjs`, including `DojoReplayStore`, `listTimelineSessions` and `buildAgentTimelineDetail`) load on the first route call; their `init` runs inside the loader and all routes await the proxy/module functions.
+
+Local `bench-server --startup-profile --runs=5` before (`4ff4e13d`): total median 340 ms (min 332, max 358), `modules` 282 ms (275–300), `init` 17 ms (16–18), `routes` 14 ms (13–15), process CPU 437 ms. After the lazy commit (`fe45aba2`): total 376 ms (347–410), `modules` 315 ms (290–342), `init` 17 ms (15–19), `routes` 15 ms (13–15), CPU 482 ms. The shared VM's module-load samples are noisy; the structural check is the presence of separate async chunks plus the R560 lazy-store route test and the CI rolling comparison.
+
+`coldStartMs` decision: **stays 950 ms**. The gate rule for R560 allowed lowering to 850 ms only when the CI rolling window contains at least five profile artifacts after R559. At decision time the GitHub artifact list contains five non-expired `startup-profile-*` artifacts in total, but only **two** are from R559 commits (`00943b23` → run `52312416733`, `4ff4e13d` → run `52314142031`); the other three are R558 (`11190e4f`, `a470274d`, `44d23a5c`). So **3 more post-R559 profile artifacts were missing** (needed 5, had 2); the limit and memory thresholds stay unchanged and the R560 CI run adds another profile artifact for the next decision.
+
 ## How to read a red run
 
 1. Open the gate's timing report artifact (`timing-startup-gate.json` or

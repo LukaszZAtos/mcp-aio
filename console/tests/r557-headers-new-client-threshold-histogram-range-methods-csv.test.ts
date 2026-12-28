@@ -257,7 +257,7 @@ try {
   const methodLines = methodsCsv.trim().split('\n')
   assert.equal(
     methodLines[0],
-    'method,requests,with_headers,headerless,mismatches,method_mismatches,name_mismatches,log_only_allowed,rejected,mismatch_rate_pct,last_seen_at,last_mismatch_at',
+    'method,requests,with_headers,headerless,mismatches,method_mismatches,name_mismatches,log_only_allowed,rejected,mismatch_rate_pct,last_seen_at,last_mismatch_at,trend',
   )
   const methodHeader = parseCsvRow(methodLines[0]!)
   const methodRows = methodLines.slice(1).map(parseCsvRow)

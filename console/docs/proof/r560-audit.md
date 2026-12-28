@@ -1,0 +1,58 @@
+# R560 audit proof — lazy route stores, coldStartMs decision, forecast 30d/persistence, per-method trend, automatic anchor mismatch alerts
+
+Date: 28 December 2026. Base: `main` at `4ff4e13d` (R559). Version unchanged: 0.1.75. No `npm publish`, tags, force push or version bump. `coldStartMs` stays 950 ms.
+
+## Scope delivered
+
+1. **Lazy route stores** — `server.ts` imports `memory-fusion`, `trace-prompt-optimizer` and `timeline-debugger` dynamically through `createLazyServiceProxy` / lazy module helpers. `MemoryFusionStore`, `TracePromptOptimizerStore` and `DojoReplayStore` initialise inside their dynamic loader on first route use; `listTimelineSessions`/`buildAgentTimelineDetail` are imported inside the timeline routes. Build emits separate async chunks `memory-fusion-*.mjs`, `trace-prompt-optimizer-*.mjs`, `timeline-debugger-*.mjs`. Routes remain awaited and the R560 lazy-store test exercises memory-fusion graph, prompt optimizer report, timeline sessions/detail/replays and Dojo replay forks.
+2. **`coldStartMs` decision** — limit stays **950 ms**. R560 rule: lower to 850 ms only if the CI comparison window already has at least 5 profile artifacts after R559. The GitHub artifact list at decision time had 5 non-expired `startup-profile-*` artifacts total: 3 from R558 (`11190e4f` → 52298940986, `a470274d` → 52300331552, `44d23a5c` → 52302104512) and only **2 post-R559** (`00943b23` → 52312416733, `4ff4e13d` → 52314142031). Needed: 5 post-R559 profile artifacts; had: 2; **missing: 3**. The limit and memory thresholds stay unchanged; R560 CI runs add profiles for the next decision. Reference medians: R558 cold gate 730.80/690.97 ms, R559 700.42 ms versus 950 ms.
+3. **Forecast history 30d + persistence** — `mode=forecast-history` accepts `preset=30d` (missing `from` = now - 30 days, missing `to` = now, explicit bounds override, invalid preset 400 `invalid-budget-history-time-preset`). Costs adds a `30d` preset button; the filter (`scopeType`, `scopeName`, `from`, `to`, `preset`) is stored in `localStorage` key `mcp-aio.forecastHistoryFilter.v1` and restored on the next visit; relative presets recompute their From/To bounds at load while custom/all ranges keep stored values. UI export sends the restored bounds to CSV.
+4. **Per-method trend** — `headerCompatibilitySnapshot` builds `byMethod[].trend` arrays from per-minute method buckets within `trendMinutes`; the time-filtered methods rows build trend from the buckets inside the selected range. Methods CSV appends a `trend` column with the JSON array of `{ bucketStart, requests, mismatches }` (RFC 4180 quoting + formula protection preserved; existing method CSV tests updated for the new last column). The header panel adds a `Trend` table column with an SVG sparkline per method (`data-method-trend`, `data-method-trend-bucket`, `data-requests`, `data-mismatches`, danger fill on mismatches).
+5. **Anchor verification in manifest preview + automatic mismatch alert** — extracted `verifyAnchorState` and `auditAutomaticAnchorMismatch` in `server.ts`. `GET /api/config-audit/anchor/manifest` includes `verification`, `manifest.verification`, `alert { active, reason, auditRecorded }`; `GET /api/config-audit/anchors` includes `verification` and `alert`. On mismatch, automatic verification writes one deduplicated config audit row `other/anchor_mismatch_alert`, target `config-audit.anchor`, with before anchor/chain state and after `{ status: 'mismatch', reason, failedIndex, source: 'auto-anchors'|'auto-manifest', checkedAt }`; fingerprint excludes chain count/head so recording the alert does not retrigger it. UI shows the verification result in manifest preview (`data-anchor-manifest-verify-status=ok|mismatch`, `Manifest verification: ok` or mismatch reason) and an alert banner (`data-audit-anchor-alert`, `data-anchor-alert-status="mismatch"`) whenever a mismatch is active; explicit `Verify chain and anchors` still works.
+
+## Startup measurements (lazy route stores)
+
+Local `npx tsx scripts/bench-server.mts --startup-profile --runs=5`, Node v24.22.1 on the shared VM:
+
+| Point | total ms median (min–max) | modules ms median (min–max) | init ms | routes ms | CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before (`4ff4e13d`) | 340 (332–358) | 282 (275–300) | 17 | 14 | 437 |
+| After lazy stores (`fe45aba2`) | 376 (347–410) | 315 (290–342) | 17 | 15 | 482 |
+
+As in R559, shared-VM module-load samples are noisy; the structural change is verified by separate async chunks and the R560 lazy-store endpoint test, and the CI rolling comparison is the cross-commit reference (recorded below).
+
+## Regression tests
+
+Four new files in `scripts/test-plan.mjs` (140 planned commands, `tests/test-plan.test.ts` updated):
+
+- `tests/r560-lazy-stores.test.ts` — source guards for dynamic imports and first-use API responses of memory fusion, trace prompt optimizer, timeline sessions/detail/replays and Dojo replay store.
+- `tests/r560-forecast-30d-persistence.test.ts` — CSV `preset=30d` vs `7d` filtering, Chromium `30d` button, chart points, localStorage save, reload restore of preset/scope/name/bounds and restored filtered CSV export.
+- `tests/r560-method-trend.test.ts` — metrics JSON `byMethod[].trend`, CSV `trend` column JSON/RFC quoting, filtered header-only result and Chromium sparkline data.
+- `tests/r560-audit-auto-verify.test.ts` — valid manifest verification ok in preview, tampered anchor preview mismatch, automatic `anchor_mismatch_alert` audit row, UI alert banner and dedupe on repeated preview.
+
+Existing tests updated for the new methods CSV `trend` column (`r557-headers-...methods-csv`, `r558-header-methods-time-filter`) and the new `30d` preset button order (`r559-forecast-presets`).
+
+## Gates and verification
+
+- `npx tsc --noEmit` (console): pass.
+- `npm run typecheck` (root): to record.
+- `npm run i18n:gate`: to record; `i18n-build`: to record.
+- `npm run security:scan`: to record.
+- `npm run check:facts`: to record.
+- `node agent-env-mcp-server/scripts/verify-docs.mjs`: to record.
+- Component budgets: to record (`call-health` ≤ 139 799 B, `reflections` ≤ 150 363 B).
+- `npm run build:server`, root `npm run build`, `build-id`, `check:screenshots`, `verify:generated`: to record.
+- Full `npm test` (140 planned commands): to record.
+- CI, startup gate and rolling comparison: to record.
+
+## Commits
+
+- `fe45aba2` perf(console): R560 lazy-load memory fusion, trace prompt optimizer and timeline debugger
+- feature/docs/tests/proof commit: to record
+- hero/build-id/build chore: to record
+- evidence/docs commits: to record
+
+## Blockers and R561 candidates
+
+- No hard blockers. Post-R559 profile-artifact count was 2/5 at decision time; three more CI runs are needed before lowering `coldStartMs`.
+- R561 candidates: lower `coldStartMs` to 850 ms once 5 post-R559 profile artifacts exist and the rolling median/max keep clear margin; lazy-load more route-only modules (auto-update, consolidated routes verification, browser CDP); CSV trend explosion option (separate trend rows) if consumers need charts; anchor mismatch audit retention filter; forecast saved filter reset button; per-method mismatch alert threshold.

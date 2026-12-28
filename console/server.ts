@@ -1791,6 +1791,15 @@ export async function createMcpAioApp(
       .filter((entry) => entry.mismatches > 0)
       .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method))
       .map((entry) => ({ method: entry.method, mismatches: entry.mismatches, requests: entry.requests }))
+    const methodTrendByMethod = new Map<string, Array<{ bucketStart: string; requests: number; mismatches: number }>>()
+    for (const bucket of headerCompatibilityMetrics.methodBuckets.values()) {
+      const bucketMs = Date.parse(bucket.bucketStart)
+      if (!Number.isFinite(bucketMs) || bucketMs < trendCutoff) continue
+      const list = methodTrendByMethod.get(bucket.method) ?? []
+      list.push({ bucketStart: bucket.bucketStart, requests: bucket.requests, mismatches: bucket.mismatches })
+      methodTrendByMethod.set(bucket.method, list)
+    }
+    for (const list of methodTrendByMethod.values()) list.sort((a, b) => a.bucketStart.localeCompare(b.bucketStart))
     const reason = alertActive
       ? `${headerCompatibilityMetrics.mismatches} mismatch(es) in ${headerCompatibilityMetrics.requests} request(s) (${mismatchRatePct}% >= ${alertThresholdPct}% threshold)`
       : hasRealMismatches
@@ -1844,6 +1853,7 @@ export async function createMcpAioApp(
         .map((entry) => ({
           ...entry,
           mismatchRatePct: rate(entry.mismatches, entry.requests),
+          trend: methodTrendByMethod.get(entry.method) ?? [],
         }))
         .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method)),
       byTool: [...headerCompatibilityMetrics.tools.values()]
@@ -1864,7 +1874,10 @@ export async function createMcpAioApp(
     }
   }
   function headerMethodRowsInRange(fromMs: number | null, toMs: number | null): Array<Record<string, unknown>> {
-    const rows = new Map<string, HeaderCompatibilityBreakdown & { method: string }>()
+    const rows = new Map<
+      string,
+      HeaderCompatibilityBreakdown & { method: string; trend: Array<{ bucketStart: string; requests: number; mismatches: number }> }
+    >()
     for (const bucket of headerCompatibilityMetrics.methodBuckets.values()) {
       const bucketMs = Date.parse(bucket.bucketStart)
       if (!Number.isFinite(bucketMs)) continue
@@ -1885,9 +1898,11 @@ export async function createMcpAioApp(
           rejected: 0,
           lastSeenAt: bucket.lastSeenAt,
           lastMismatchAt: bucket.lastMismatchAt,
+          trend: [],
         }
         rows.set(bucket.method, row)
       }
+      row.trend.push({ bucketStart: bucket.bucketStart, requests: bucket.requests, mismatches: bucket.mismatches })
       row.requests += bucket.requests
       row.withHeaders += bucket.withHeaders
       row.headerless += bucket.headerless
@@ -1903,7 +1918,11 @@ export async function createMcpAioApp(
     }
     const rate = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 10000) / 100 : 0)
     return [...rows.values()]
-      .map((entry) => ({ ...entry, mismatchRatePct: rate(entry.mismatches, entry.requests) }))
+      .map((entry) => ({
+        ...entry,
+        trend: [...entry.trend].sort((a, b) => a.bucketStart.localeCompare(b.bucketStart)),
+        mismatchRatePct: rate(entry.mismatches, entry.requests),
+      }))
       .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method))
   }
   function envHeaderMismatchModeValue(): 'error' | 'log-only' | null {
@@ -6820,6 +6839,7 @@ export async function createMcpAioApp(
           [
             'method', 'requests', 'with_headers', 'headerless', 'mismatches', 'method_mismatches',
             'name_mismatches', 'log_only_allowed', 'rejected', 'mismatch_rate_pct', 'last_seen_at', 'last_mismatch_at',
+            'trend',
           ],
         ]
         const methodRows =
@@ -6835,6 +6855,7 @@ export async function createMcpAioApp(
             String(method.mismatches ?? 0), String(method.methodMismatches ?? 0), String(method.nameMismatches ?? 0),
             String(method.logOnlyAllowed ?? 0), String(method.rejected ?? 0), String(method.mismatchRatePct ?? 0),
             String(method.lastSeenAt ?? ''), String(method.lastMismatchAt ?? ''),
+            JSON.stringify(method.trend ?? []),
           ])
         }
         const csv = rows.map((row) => row.map(csvCell).join(',')).join('\n') + '\n'
@@ -7176,17 +7197,170 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/config-audit/anchors', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+  interface AnchorVerificationResult {
+    ok: true
+    status: 'ok' | 'mismatch'
+    verified: boolean
+    reason: string | null
+    failedIndex: number | null
+    anchorCount: number
+    chainCount: number
+    chainValid: boolean
+    head: string | null
+    checkedAt: string
+  }
+  let lastAutoAnchorMismatchFingerprint: string | null = null
+  // Excludes chain count/head because recording the alert audit row changes those values.
+  const anchorMismatchFingerprint = (verification: AnchorVerificationResult): string =>
+    `${verification.reason ?? 'mismatch'}|${verification.chainValid}|${verification.anchorCount}|${verification.failedIndex ?? 'none'}`
+  const verifyAnchorState = async (): Promise<AnchorVerificationResult> => {
+    const checkedAt = new Date().toISOString()
+    const chain = await stores.configAudit.verifyChain()
+    const entries = await stores.configAudit.exportEntries({ limit: 100000 })
+    const anchors = await stores.configAudit.readAnchorHistory()
+    const keyring = stores.configAuditKeyring.snapshot()
+    let reason: string | null = chain.valid ? null : `chain-invalid:${chain.reason ?? 'invalid'}`
+    let failedIndex: number | null = null
+    if (reason === null) {
+      for (let index = 0; index < anchors.length; index += 1) {
+        const entry = anchors[index]!
+        const signature = verifyConfigAuditSignature({
+          body: JSON.stringify(entry.anchor),
+          signature: entry.signature,
+          keyId: entry.keyId,
+          persisted: keyring,
+        })
+        if (!signature.valid) {
+          reason = 'anchor-signature-invalid'
+          failedIndex = index
+          break
+        }
+        const expectedPrev =
+          index === 0
+            ? null
+            : createHash('sha256').update(JSON.stringify(anchors[index - 1]!.anchor)).digest('hex')
+        if ((entry.anchor.prevAnchorHash ?? null) !== expectedPrev) {
+          reason = 'anchor-chain-link'
+          failedIndex = index
+          break
+        }
+        if (entry.anchor.count < 0 || entry.anchor.count > entries.length) {
+          reason = 'anchor-count-mismatch'
+          failedIndex = index
+          break
+        }
+        const prefixHead = entry.anchor.count === 0 ? null : entries[entry.anchor.count - 1]?.hash ?? null
+        if (prefixHead !== (entry.anchor.head ?? null)) {
+          reason = 'anchor-head-mismatch'
+          failedIndex = index
+          break
+        }
+      }
+    }
+    const rawLatest = await readFile(stores.configAudit.anchorPath, 'utf8').catch(() => null)
+    if (reason === null && rawLatest) {
+      type LatestAnchor = { anchor?: { count?: number; head?: string | null }; signature?: string; keyId?: string | null }
+      let parsedLatest: LatestAnchor | null = null
+      try {
+        parsedLatest = JSON.parse(rawLatest) as LatestAnchor
+      } catch {
+        parsedLatest = null
+      }
+      const latestAnchor = parsedLatest?.anchor
+      if (!latestAnchor || typeof latestAnchor.count !== 'number') {
+        reason = 'anchor-file-invalid'
+      } else {
+        const sig = verifyConfigAuditSignature({
+          body: JSON.stringify(latestAnchor),
+          signature: parsedLatest?.signature ?? '',
+          keyId: parsedLatest?.keyId ?? null,
+          persisted: keyring,
+        })
+        if (!sig.valid) reason = 'anchor-file-signature-invalid'
+        else if (anchors.length > 0) {
+          const last = anchors[anchors.length - 1]!.anchor
+          if (last.count !== latestAnchor.count || (last.head ?? null) !== (latestAnchor.head ?? null)) {
+            reason = 'anchor-file-mismatch'
+          }
+        } else if (latestAnchor.count > entries.length) {
+          reason = 'anchor-count-mismatch'
+        } else {
+          const prefixHead = latestAnchor.count === 0 ? null : entries[latestAnchor.count - 1]?.hash ?? null
+          if (prefixHead !== (latestAnchor.head ?? null)) reason = 'anchor-head-mismatch'
+        }
+      }
+    }
+    const status = reason === null ? 'ok' : 'mismatch'
+    return {
+      ok: true,
+      status,
+      verified: status === 'ok',
+      reason,
+      failedIndex,
+      anchorCount: anchors.length,
+      chainCount: entries.length,
+      chainValid: chain.valid,
+      head: entries[entries.length - 1]?.hash ?? null,
+      checkedAt,
+    }
+  }
+  const auditAutomaticAnchorMismatch = async (
+    req: Request,
+    verification: AnchorVerificationResult,
+    source: 'anchors' | 'manifest',
+  ): Promise<boolean> => {
+    if (verification.status === 'ok') {
+      lastAutoAnchorMismatchFingerprint = null
+      return false
+    }
+    const fingerprint = anchorMismatchFingerprint(verification)
+    if (lastAutoAnchorMismatchFingerprint === fingerprint) return false
+    lastAutoAnchorMismatchFingerprint = fingerprint
+    await recordConfigAudit(req, {
+      category: 'other',
+      action: 'anchor_mismatch_alert',
+      target: 'config-audit.anchor',
+      before: {
+        anchorCount: verification.anchorCount,
+        chainCount: verification.chainCount,
+        chainValid: verification.chainValid,
+        head: verification.head,
+      },
+      after: {
+        status: 'mismatch',
+        reason: verification.reason,
+        failedIndex: verification.failedIndex,
+        source: `auto-${source}`,
+        checkedAt: verification.checkedAt,
+      },
+      note: `automatic anchor verification mismatch (${source}): ${verification.reason ?? 'mismatch'}`,
+    }).catch(() => undefined)
+    return true
+  }
+  const anchorAlert = (verification: AnchorVerificationResult): { active: boolean; reason: string | null } => ({
+    active: verification.status === 'mismatch',
+    reason: verification.reason,
+  })
+
+  app.get('/api/config-audit/anchors', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
       const anchors = await stores.configAudit.readAnchorHistory()
-      sendRedactedJson(res, 200, { ok: true, count: anchors.length, anchors })
+      const verification = await verifyAnchorState()
+      await auditAutomaticAnchorMismatch(req, verification, 'anchors')
+      sendRedactedJson(res, 200, {
+        ok: true,
+        count: anchors.length,
+        anchors,
+        verification,
+        alert: anchorAlert(verification),
+      })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
 
-  app.get('/api/config-audit/anchor/manifest', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+  app.get('/api/config-audit/anchor/manifest', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
       const anchors = await stores.configAudit.readAnchorHistory()
@@ -7201,6 +7375,8 @@ export async function createMcpAioApp(
       }))
       const anchorsDigest = createHash('sha256').update(JSON.stringify(publicAnchors)).digest('hex')
       const chain = await stores.configAudit.verifyChain()
+      const verification = await verifyAnchorState()
+      const alertAudited = await auditAutomaticAnchorMismatch(req, verification, 'manifest')
       const manifest = {
         version: 1,
         generatedAt: new Date().toISOString(),
@@ -7208,6 +7384,13 @@ export async function createMcpAioApp(
         anchorsDigest,
         anchors: publicAnchors,
         chain: { valid: chain.valid, count: chain.count, head: chain.head, reason: chain.reason },
+        verification: {
+          status: verification.status,
+          verified: verification.verified,
+          reason: verification.reason,
+          failedIndex: verification.failedIndex,
+          checkedAt: verification.checkedAt,
+        },
       }
       const sig = signConfigAuditBody(JSON.stringify(manifest), Date.now(), stores.configAuditKeyring.snapshot())
       sendRedactedJson(res, 200, {
@@ -7216,6 +7399,8 @@ export async function createMcpAioApp(
         signature: sig.signature,
         algorithm: sig.algorithm,
         keyId: sig.keyId,
+        verification,
+        alert: { ...anchorAlert(verification), auditRecorded: alertAudited },
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -7347,105 +7532,31 @@ export async function createMcpAioApp(
   app.post('/api/config-audit/anchor/verify', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
-      const checkedAt = new Date().toISOString()
-      const chain = await stores.configAudit.verifyChain()
-      const entries = await stores.configAudit.exportEntries({ limit: 100000 })
-      const anchors = await stores.configAudit.readAnchorHistory()
-      const keyring = stores.configAuditKeyring.snapshot()
-      let reason: string | null = chain.valid ? null : `chain-invalid:${chain.reason ?? 'invalid'}`
-      let failedIndex: number | null = null
-      if (reason === null) {
-        for (let index = 0; index < anchors.length; index += 1) {
-          const entry = anchors[index]!
-          const signature = verifyConfigAuditSignature({
-            body: JSON.stringify(entry.anchor),
-            signature: entry.signature,
-            keyId: entry.keyId,
-            persisted: keyring,
-          })
-          if (!signature.valid) {
-            reason = 'anchor-signature-invalid'
-            failedIndex = index
-            break
-          }
-          const expectedPrev =
-            index === 0
-              ? null
-              : createHash('sha256').update(JSON.stringify(anchors[index - 1]!.anchor)).digest('hex')
-          if ((entry.anchor.prevAnchorHash ?? null) !== expectedPrev) {
-            reason = 'anchor-chain-link'
-            failedIndex = index
-            break
-          }
-          if (entry.anchor.count < 0 || entry.anchor.count > entries.length) {
-            reason = 'anchor-count-mismatch'
-            failedIndex = index
-            break
-          }
-          const prefixHead = entry.anchor.count === 0 ? null : entries[entry.anchor.count - 1]?.hash ?? null
-          if (prefixHead !== (entry.anchor.head ?? null)) {
-            reason = 'anchor-head-mismatch'
-            failedIndex = index
-            break
-          }
-        }
-      }
-      const rawLatest = await readFile(stores.configAudit.anchorPath, 'utf8').catch(() => null)
-      if (reason === null && rawLatest) {
-        type LatestAnchor = { anchor?: { count?: number; head?: string | null }; signature?: string; keyId?: string | null }
-        let parsedLatest: LatestAnchor | null = null
-        try {
-          parsedLatest = JSON.parse(rawLatest) as LatestAnchor
-        } catch {
-          parsedLatest = null
-        }
-        const latestAnchor = parsedLatest?.anchor
-        if (!latestAnchor || typeof latestAnchor.count !== 'number') {
-          reason = 'anchor-file-invalid'
-        } else {
-          const sig = verifyConfigAuditSignature({
-            body: JSON.stringify(latestAnchor),
-            signature: parsedLatest?.signature ?? '',
-            keyId: parsedLatest?.keyId ?? null,
-            persisted: keyring,
-          })
-          if (!sig.valid) reason = 'anchor-file-signature-invalid'
-          else if (anchors.length > 0) {
-            const last = anchors[anchors.length - 1]!.anchor
-            if (last.count !== latestAnchor.count || (last.head ?? null) !== (latestAnchor.head ?? null)) {
-              reason = 'anchor-file-mismatch'
-            }
-          } else if (latestAnchor.count > entries.length) {
-            reason = 'anchor-count-mismatch'
-          } else {
-            const prefixHead = latestAnchor.count === 0 ? null : entries[latestAnchor.count - 1]?.hash ?? null
-            if (prefixHead !== (latestAnchor.head ?? null)) reason = 'anchor-head-mismatch'
-          }
-        }
-      }
-      const status = reason === null ? 'ok' : 'mismatch'
-      const head = entries[entries.length - 1]?.hash ?? null
-      const result = {
-        ok: true,
-        status,
-        verified: status === 'ok',
-        reason,
-        failedIndex,
-        anchorCount: anchors.length,
-        chainCount: entries.length,
-        chainValid: chain.valid,
-        head,
-        checkedAt,
-      }
+      const verification = await verifyAnchorState()
+      if (verification.status === 'ok') lastAutoAnchorMismatchFingerprint = null
+      else lastAutoAnchorMismatchFingerprint = anchorMismatchFingerprint(verification)
       await recordConfigAudit(req, {
         category: 'other',
         action: 'verify_anchor',
         target: 'config-audit.anchor',
-        before: { anchorCount: anchors.length, chainCount: entries.length, chainValid: chain.valid, head },
-        after: { status, reason, failedIndex, checkedAt },
-        note: reason === null ? 'anchor and chain verification ok' : `anchor and chain verification mismatch: ${reason}`,
+        before: {
+          anchorCount: verification.anchorCount,
+          chainCount: verification.chainCount,
+          chainValid: verification.chainValid,
+          head: verification.head,
+        },
+        after: {
+          status: verification.status,
+          reason: verification.reason,
+          failedIndex: verification.failedIndex,
+          checkedAt: verification.checkedAt,
+        },
+        note:
+          verification.reason === null
+            ? 'anchor and chain verification ok'
+            : `anchor and chain verification mismatch: ${verification.reason}`,
       })
-      sendRedactedJson(res, 200, result)
+      sendRedactedJson(res, 200, verification)
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -18203,6 +18314,7 @@ export async function createMcpAioApp(
             '1h': 60 * 60 * 1000,
             '24h': 24 * 60 * 60 * 1000,
             '7d': 7 * 24 * 60 * 60 * 1000,
+            '30d': 30 * 24 * 60 * 60 * 1000,
           }
           if (rawPreset && !(rawPreset in presetDurationsMs)) {
             sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-preset' })

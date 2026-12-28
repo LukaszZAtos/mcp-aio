@@ -1,0 +1,7 @@
+{
+  "r560.audit.manifestVerifyMismatch": "Verification du manifeste: mismatch ({0})",
+  "r560.audit.manifestVerifyOk": "Verification du manifeste: ok",
+  "r560.audit.mismatchAlert": "Ecart de chaine d ancres detecte: {0}",
+  "r560.budget.preset30d": "30d (fr)",
+  "r560.headers.methodTrend": "Tendance"
+}

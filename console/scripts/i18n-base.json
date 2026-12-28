@@ -13053,5 +13053,30 @@
     "key": "r559.budget.presetAll",
     "pl": "Caly czas",
     "en": "All time"
+  },
+  {
+    "key": "r560.audit.manifestVerifyMismatch",
+    "pl": "Weryfikacja manifestu: rozjazd ({0})",
+    "en": "Manifest verification: mismatch ({0})"
+  },
+  {
+    "key": "r560.audit.manifestVerifyOk",
+    "pl": "Weryfikacja manifestu: ok",
+    "en": "Manifest verification: ok"
+  },
+  {
+    "key": "r560.audit.mismatchAlert",
+    "pl": "Wykryto rozjazd lancucha kotwic: {0}",
+    "en": "Anchor chain mismatch detected: {0}"
+  },
+  {
+    "key": "r560.budget.preset30d",
+    "pl": "30d",
+    "en": "30d"
+  },
+  {
+    "key": "r560.headers.methodTrend",
+    "pl": "Trend",
+    "en": "Trend"
   }
 ]

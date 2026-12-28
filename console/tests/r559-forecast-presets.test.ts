@@ -307,7 +307,7 @@ try {
     assert.equal(await pointsCount(), 3, 'all-time chart shows three history points')
     assert.deepEqual(
       await page.locator('[data-forecast-history-preset]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-forecast-history-preset'))),
-      ['1h', '24h', '7d', 'all'],
+      ['1h', '24h', '7d', '30d', 'all'],
     )
     const fromInput = page.locator('[data-forecast-history-from]').first()
     const toInput = page.locator('[data-forecast-history-to]').first()

@@ -94,6 +94,14 @@ interface AnchorHistoryEntry {
   algorithm?: string
 }
 
+interface AnchorVerification {
+  status: 'ok' | 'mismatch' | string
+  verified?: boolean
+  reason: string | null
+  failedIndex?: number | null
+  checkedAt?: string
+}
+
 interface AnchorManifestPreview {
   ok: boolean
   manifest: {
@@ -103,10 +111,13 @@ interface AnchorManifestPreview {
     anchorsDigest: string
     anchors: Array<{ anchor: { count: number; head: string | null; at: string; prevAnchorHash?: string | null }; signature: string; keyId: string | null }>
     chain: { valid: boolean; count: number; head: string | null; reason: string | null }
+    verification?: AnchorVerification
   }
   signature: string
   keyId: string | null
   algorithm?: string
+  verification?: AnchorVerification
+  alert?: { active: boolean; reason: string | null; auditRecorded?: boolean }
 }
 
 function expiryLocalInput(iso: string | null | undefined): string {
@@ -161,6 +172,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     anchorCount: number
     checkedAt?: string
   } | null>(null)
+  const [anchorAutoVerification, setAnchorAutoVerification] = useState<AnchorVerification | null>(null)
   const [anchorVerifyLoading, setAnchorVerifyLoading] = useState(false)
   const [anchorVerifyError, setAnchorVerifyError] = useState<string | null>(null)
 
@@ -181,13 +193,14 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
         }>('/api/config-audit?limit=100'),
         apiRequest<{ ok: boolean; approved: ApprovedDescription[] }>('/api/tool-description-gate/approved'),
         apiRequest<{ ok: boolean; entries: ConfigAuditEntry[] }>('/api/config-audit?category=trusted_description&limit=200'),
-        apiRequest<{ ok: boolean; count: number; anchors: AnchorHistoryEntry[] }>('/api/config-audit/anchors'),
+        apiRequest<{ ok: boolean; count: number; anchors: AnchorHistoryEntry[]; verification?: AnchorVerification }>('/api/config-audit/anchors'),
       ])
       setGate(gateRes)
       setAudit(Array.isArray(auditRes.entries) ? auditRes.entries : [])
       setApproved(Array.isArray(approvedRes.approved) ? approvedRes.approved : [])
       setGateHistory(Array.isArray(historyRes.entries) ? historyRes.entries : [])
       setAnchors(Array.isArray(anchorsRes.anchors) ? anchorsRes.anchors : [])
+      setAnchorAutoVerification(anchorsRes.verification ?? null)
       setAuditStats(
         auditRes.stats ?? {
           count: auditRes.count ?? 0,
@@ -230,6 +243,8 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     try {
       const result = await apiRequest<AnchorManifestPreview>('/api/config-audit/anchor/manifest')
       setManifestPreview(result)
+      if (result.verification) setAnchorAutoVerification(result.verification)
+      if (result.verification?.status === 'mismatch') void loadData()
     } catch (err) {
       setManifestError(err instanceof Error ? err.message : __t('r558.audit.manifestUnavailable'))
     } finally {
@@ -529,6 +544,14 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     return true
   })
 
+  const anchorAlertReason =
+    manifestPreview?.verification?.status === 'mismatch'
+      ? manifestPreview.verification.reason
+      : anchorAutoVerification?.status === 'mismatch'
+        ? anchorAutoVerification.reason
+        : anchorVerifyResult?.status === 'mismatch'
+          ? anchorVerifyResult.reason
+          : null
   const pending = gate?.pending ?? []
   const filteredPending = kindFilter === 'all'
     ? pending
@@ -1048,6 +1071,16 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
               </button>
             </div>
           </div>
+          {anchorAlertReason !== null && (
+            <div
+              role="alert"
+              data-audit-anchor-alert
+              data-anchor-alert-status="mismatch"
+              className="rounded border border-danger/60 bg-danger/10 px-2 py-1.5 font-semibold text-danger"
+            >
+              {__t('r560.audit.mismatchAlert', { 0: anchorAlertReason ?? 'mismatch' })}
+            </div>
+          )}
           {anchorVerifyError && (
             <p className="text-danger" data-audit-anchor-verify-error>{anchorVerifyError}</p>
           )}
@@ -1127,6 +1160,22 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
               <p className="font-mono text-muted-ink">
                 chain: {manifestPreview.manifest?.chain?.valid ? 'valid' : 'invalid'} · head:{' '}
                 {manifestPreview.manifest?.chain?.head ?? 'none'} · keyId={manifestPreview.keyId ?? 'none'}
+              </p>
+              <p
+                className={`font-mono ${
+                  (manifestPreview.verification ?? manifestPreview.manifest?.verification)?.status === 'ok'
+                    ? 'text-ok'
+                    : 'text-danger'
+                }`}
+                data-anchor-manifest-verify-status={
+                  (manifestPreview.verification ?? manifestPreview.manifest?.verification)?.status ?? 'unknown'
+                }
+              >
+                {(manifestPreview.verification ?? manifestPreview.manifest?.verification)?.status === 'ok'
+                  ? __t('r560.audit.manifestVerifyOk')
+                  : __t('r560.audit.manifestVerifyMismatch', {
+                      0: (manifestPreview.verification ?? manifestPreview.manifest?.verification)?.reason ?? 'mismatch',
+                    })}
               </p>
               <p className="text-muted-ink" data-anchor-manifest-coverage>
                 {__t('r558.audit.manifestCovers', {

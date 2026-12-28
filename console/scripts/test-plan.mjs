@@ -192,6 +192,10 @@ export const PLAN = [
   'tsx tests/r559-forecast-presets.test.ts',
   'tsx tests/r559-audit-anchor-verify-ui.test.ts',
   'tsx tests/r559-lazy-route-modules.test.ts',
+  'tsx tests/r560-lazy-stores.test.ts',
+  'tsx tests/r560-forecast-30d-persistence.test.ts',
+  'tsx tests/r560-method-trend.test.ts',
+  'tsx tests/r560-audit-auto-verify.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -351,6 +355,10 @@ export const SHARDS = [
     'tsx tests/r559-forecast-presets.test.ts',
     'tsx tests/r559-audit-anchor-verify-ui.test.ts',
     'tsx tests/r559-lazy-route-modules.test.ts',
+    'tsx tests/r560-lazy-stores.test.ts',
+    'tsx tests/r560-forecast-30d-persistence.test.ts',
+    'tsx tests/r560-method-trend.test.ts',
+    'tsx tests/r560-audit-auto-verify.test.ts',
   ],
 ]
 

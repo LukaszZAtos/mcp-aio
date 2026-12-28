@@ -85,6 +85,7 @@ interface HeaderCompatibilityMetrics {
     mismatchRatePct: number
     lastSeenAt: string
     lastMismatchAt: string | null
+    trend?: Array<{ bucketStart: string; requests: number; mismatches: number }>
   }>
   byTool?: Array<{
     tool: string
@@ -551,17 +552,64 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
                         <th className="px-2 py-1">{__t('r554.headers.metricRequests')}</th>
                         <th className="px-2 py-1">{__t('r554.headers.metricMismatches')}</th>
                         <th className="px-2 py-1">{__t('r554.headers.metricRate')}</th>
+                        <th className="px-2 py-1">{__t('r560.headers.methodTrend')}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {metrics.byMethod.map((entry) => (
-                        <tr key={entry.method} className="border-b border-line/60" data-header-method-row={entry.method}>
-                          <td className="break-all px-2 py-1 font-mono text-ink">{entry.method}</td>
-                          <td className="px-2 py-1 font-mono text-ink">{entry.requests}</td>
-                          <td className="px-2 py-1 font-mono text-ink">{entry.mismatches}</td>
-                          <td className="px-2 py-1 font-mono text-ink">{entry.mismatchRatePct}%</td>
-                        </tr>
-                      ))}
+                      {metrics.byMethod.map((entry) => {
+                        const trend = (entry.trend ?? []).slice(-12)
+                        const maxRequests = Math.max(1, ...trend.map((bucket) => bucket.requests))
+                        const chartWidth = 72
+                        const chartHeight = 20
+                        return (
+                          <tr key={entry.method} className="border-b border-line/60" data-header-method-row={entry.method}>
+                            <td className="break-all px-2 py-1 font-mono text-ink">{entry.method}</td>
+                            <td className="px-2 py-1 font-mono text-ink">{entry.requests}</td>
+                            <td className="px-2 py-1 font-mono text-ink">{entry.mismatches}</td>
+                            <td className="px-2 py-1 font-mono text-ink">{entry.mismatchRatePct}%</td>
+                            <td className="px-2 py-1">
+                              <svg
+                                data-method-trend={entry.method}
+                                width={chartWidth}
+                                height={chartHeight}
+                                viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                                role="img"
+                                aria-label={`${entry.method} trend`}
+                              >
+                                {trend.length === 0 ? (
+                                  <line
+                                    data-method-trend-bucket="empty"
+                                    x1={1}
+                                    x2={chartWidth - 1}
+                                    y1={chartHeight - 1}
+                                    y2={chartHeight - 1}
+                                    strokeWidth={1}
+                                    className="stroke-line"
+                                  />
+                                ) : (
+                                  trend.map((bucket, index) => {
+                                    const barWidth = Math.max(1, chartWidth / trend.length - 1)
+                                    const barHeight = Math.max(1, Math.round((bucket.requests / maxRequests) * (chartHeight - 2)))
+                                    return (
+                                      <rect
+                                        key={bucket.bucketStart}
+                                        data-method-trend-bucket={bucket.bucketStart}
+                                        data-requests={bucket.requests}
+                                        data-mismatches={bucket.mismatches}
+                                        x={(index * chartWidth) / trend.length}
+                                        y={chartHeight - barHeight}
+                                        width={barWidth}
+                                        height={barHeight}
+                                        className={bucket.mismatches > 0 ? 'fill-danger' : 'fill-accent'}
+                                      />
+                                    )
+                                  })
+                                )}
+                              </svg>
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>

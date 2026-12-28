@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R560 lazy route stores, forecast 30d/persistence, per-method trend, automatic anchor mismatch alerts (28 December 2026)
+
+- **Lazy route stores** (`server.ts`): memory fusion, trace prompt optimizer and timeline debugger/Dojo replay load as separate async chunks on first route use via dynamic imports and `createLazyServiceProxy`; timeline functions are imported inside routes.
+- **coldStartMs decision** (`console/docs/proof/r560-audit.md`): only 2 post-R559 CI profiles existed (3 short of 5), so the limit stays 950 ms; R560 adds another profile.
+- **Forecast history 30d + persistence** (`server.ts`, `src/components/TokenBudgetEditor.tsx`): `preset=30d` in `mode=forecast-history`, UI `30d` preset button, filter (`scopeType`, `scopeName`, `from`, `to`, `preset`) persisted in `localStorage` key `mcp-aio.forecastHistoryFilter.v1` and restored across entries (relative presets recompute their bounds).
+- **Per-method trend** (`server.ts`, `src/components/HeaderMismatchSettingsPanel.tsx`): `byMethod[].trend` per-minute buckets within `trendMinutes`, methods CSV `trend` JSON column (RFC 4180 + formula protection), time-filtered trend from range buckets, and SVG sparkline per method row with data attributes.
+- **Manifest verification and automatic mismatch alert** (`server.ts`, `src/components/ConfigAuditPanel.tsx`): manifest/anchors responses include verification status and alert; manifest preview shows `Manifest verification: ok|mismatch (reason)`; automatic mismatch detection writes deduplicated `other/anchor_mismatch_alert` audit rows and the panel shows a mismatch alert banner.
+
 ### R559 rolling startup profile window, lazy route managers, forecast presets, anchor verify (28 December 2026)
 
 - **Lazy route managers** (`agent-env-mcp-server/src/runtime.ts`, `server.ts`, `agent-env-mcp-server/src/tools/notebook.ts`, `agent-env-mcp-server/src/tools/optimization-journal.ts`): shared `createLazyServiceProxy`; efficiency hub, batch runner, collaboration runner and training session store load as separate async chunks on first route/tool use, with awaited sync call sites and skip-load `stopAll` shutdown.

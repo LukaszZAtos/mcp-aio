@@ -1,0 +1,7 @@
+{
+  "r560.audit.manifestVerifyMismatch": "Perevirka manifestu: mismatch ({0})",
+  "r560.audit.manifestVerifyOk": "Perevirka manifestu: ok",
+  "r560.audit.mismatchAlert": "Vykryto rozbizhnist lantsiuha ankhori: {0}",
+  "r560.budget.preset30d": "30d (uk)",
+  "r560.headers.methodTrend": "Trend (uk)"
+}

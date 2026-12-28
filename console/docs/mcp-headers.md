@@ -119,3 +119,8 @@ The console header panel renders the per-minute trend buckets as an SVG histogra
 ## R558 per-method CSV time filter
 
 `GET /api/mcp/headers/metrics?format=csv&mode=methods` accepts `from`/`to` (aliases `since`/`until`, ISO timestamp or epoch milliseconds). Per-minute method buckets aggregate the methods inside the range (a minute bucket is included when any part of that minute overlaps the range), returning the same columns with RFC 4180 quoting and formula protection. Invalid bounds or `from` after `to` return 400 `invalid-header-metrics-time-filter`; a range without requests returns the header line only. The header panel adds `Methods from`/`Methods to` datetime inputs (`data-header-methods-from`, `data-header-methods-to`) that set the `from`/`to` parameters on the methods CSV download.
+
+
+## R560 per-method trend sparkline and CSV trend column
+
+Header compatibility metrics now build per-method per-minute buckets into a `trend` array on every `byMethod` row (`{ bucketStart, requests, mismatches }`, limited to the selected `trendMinutes` range). The methods CSV (`format=csv&mode=methods`) appends a `trend` column with the JSON array of those buckets, RFC 4180 quoted and formula-protected like other cells; time-filtered methods CSV builds the trend from the buckets inside the selected range. The header panel adds a `Trend` column in the method table with a small SVG sparkline per method (`data-method-trend="<method>"`, bars `data-method-trend-bucket`, `data-requests`, `data-mismatches`, danger fill when the bucket has mismatches).
