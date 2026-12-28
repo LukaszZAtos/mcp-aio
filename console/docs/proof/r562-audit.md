@@ -56,7 +56,9 @@ New `tests/r562-lazy-modules.test.ts` (source guards + lazy auto-update route + 
 - `node scripts/build-id.mjs --write`: `fd584ffdaa11ed21` written; root build refreshed.
 - `npm run check:screenshots`: pass — 6 localized screenshots match page languages, hashes and console UI history (`25842c8ec014`).
 - Full `npm test`: pass — 146 commands in 815 s, exit 0 (after the site-data test fixture fix `361e4720`).
-- CI, startup gate (850 ms limit) and rolling comparison: to record.
+- CI run `52360211819` on `7f90d3f0`: success. Memory load pass: `rssAfterGcVsStartPct` 17.37% (limit 20, baseline 120 MB floor, raw 19.58%), `rssAfter100Mb` 163.85 MB ≤ 450, `growthFinalVs100Pct` 4.88% ≤ 15. CI log trend line: `MEMORY_TREND metric=rssAfterGcVsStartPct samples=5 first=15.39 last=17.22 direction=up values=15.39,18.89,16.95,17.37,17.22 rawValues=20.17,18.89,20.57,19.58,17.22 rawDirection=down baselineFloorMb=120`.
+- Startup and memory gate run `52360212178` on `7f90d3f0`: success under the new 850 ms limit. `coldStartMs` 451.77 ms (limit 850, 398 ms headroom); `rssAfterStartMb` 114.78 MB ≤ 218 MB; `rssAfter100CallsMb` 160.25 MB ≤ 270 MB.
+- Rolling comparison: `STARTUP_PROFILE_COMPARE status=ok previousRun=52349948000 currentRun=52360212178 windowCount=5 totalDeltaMs=-193 modulesDeltaMs=-148 initDeltaMs=-9 routesDeltaMs=-10 windowModulesMedianMs=452 windowModulesStdevMs=68.8 warnings=none`.
 
 ## Commits
 
@@ -64,7 +66,8 @@ New `tests/r562-lazy-modules.test.ts` (source guards + lazy auto-update route + 
 - `71da6dc5` fix(site): read auto-update config defaults from the lightweight config module (root build generator)
 - `46ffef9f` chore(site): refresh build id for R562
 - `361e4720` test(console): R562 include auto-update config in site data temporary tree (first full test run failed only this generator-input fixture)
-- evidence/docs commit: record full test results; final CI/gate results commit after push
+- `7f90d3f0` docs: record R562 gate results and full test run
+- final proof/CI results commit: record final CI run, startup gate under 850 ms, rolling comparison and memory trend log
 
 ## Blockers and R563 candidates
 
