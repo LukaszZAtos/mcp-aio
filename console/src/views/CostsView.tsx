@@ -170,6 +170,13 @@ interface TokenBudgetSampleInfo {
   usd: number
 }
 
+interface TokenBudgetHistoryInfo extends TokenBudgetSampleInfo {
+  periodStart?: string
+  deltaCalls?: number
+  deltaTokens?: number
+  deltaUsd?: number
+}
+
 interface TokenBudgetScopedSnapshotInfo {
   scopeType: 'group' | 'model' | 'tool'
   scopeName: string
@@ -177,6 +184,7 @@ interface TokenBudgetScopedSnapshotInfo {
   enabled: boolean
   snapshot: TokenBudgetSnapshotInfo | null
   samples: TokenBudgetSampleInfo[]
+  history: TokenBudgetHistoryInfo[]
 }
 
 interface TokenBudgetRowInfo {
@@ -188,6 +196,7 @@ interface TokenBudgetRowInfo {
   budget: TokenBudgetConfigInfo | null
   snapshot: TokenBudgetSnapshotInfo | null
   scopedSnapshots: TokenBudgetScopedSnapshotInfo[]
+  history: TokenBudgetHistoryInfo[]
 }
 
 interface TokenBudgetsInfo {
@@ -483,6 +492,27 @@ function parseSamples(value: unknown): TokenBudgetSampleInfo[] {
   return out
 }
 
+function parseHistory(value: unknown): TokenBudgetHistoryInfo[] {
+  if (!Array.isArray(value)) return []
+  const out: TokenBudgetHistoryInfo[] = []
+  for (const candidate of value) {
+    if (!isRecord(candidate)) continue
+    const at = strOrNull(candidate.at)
+    if (!at) continue
+    out.push({
+      at,
+      calls: numOrNull(candidate.calls) ?? 0,
+      tokens: numOrNull(candidate.tokens) ?? 0,
+      usd: numOrNull(candidate.usd) ?? 0,
+      periodStart: strOrNull(candidate.periodStart) ?? undefined,
+      deltaCalls: numOrNull(candidate.deltaCalls) ?? undefined,
+      deltaTokens: numOrNull(candidate.deltaTokens) ?? undefined,
+      deltaUsd: numOrNull(candidate.deltaUsd) ?? undefined,
+    })
+  }
+  return out
+}
+
 function parseScopedSnapshots(value: unknown): TokenBudgetScopedSnapshotInfo[] {
   if (!Array.isArray(value)) return []
   const out: TokenBudgetScopedSnapshotInfo[] = []
@@ -498,6 +528,7 @@ function parseScopedSnapshots(value: unknown): TokenBudgetScopedSnapshotInfo[] {
       enabled: candidate.enabled !== false,
       snapshot: parseTokenBudgetSnapshot(candidate.snapshot),
       samples: parseSamples(candidate.samples),
+      history: parseHistory(candidate.history),
     })
   }
   return out
@@ -520,6 +551,7 @@ function parseTokenBudgets(value: unknown): TokenBudgetsInfo | null {
       budget,
       snapshot: parseTokenBudgetSnapshot(candidate.snapshot),
       scopedSnapshots: parseScopedSnapshots(candidate.scopedSnapshots),
+      history: parseHistory(candidate.history),
     })
   }
   return {

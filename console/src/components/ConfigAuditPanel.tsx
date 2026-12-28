@@ -58,6 +58,17 @@ interface AuditStats {
   expiredCount: number
 }
 
+interface ApprovedDescription {
+  tool: string
+  subject?: string
+  subjectKind?: 'tool' | 'resource' | 'prompt' | 'skill'
+  hash: string
+  description: string
+  approvedAt: string
+  approvedBy: string
+  source: 'baseline' | 'approval'
+}
+
 interface ConfigAuditEntry {
   id: string
   at: string
@@ -87,12 +98,19 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [pruning, setPruning] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [reviewedPreview, setReviewedPreview] = useState(false)
+  const [approved, setApproved] = useState<ApprovedDescription[]>([])
+  const [selectedApproved, setSelectedApproved] = useState<Record<string, { tool: string; kind: string }>>({})
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [gateHistory, setGateHistory] = useState<ConfigAuditEntry[]>([])
+  const [historyKind, setHistoryKind] = useState<'all' | 'tool' | 'resource' | 'prompt' | 'skill'>('all')
+  const [historyAction, setHistoryAction] = useState<'all' | 'approve' | 'reject' | 'approve_all' | 'unapprove' | 'unapprove_batch'>('all')
 
   const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [gateRes, auditRes] = await Promise.all([
+      const [gateRes, auditRes, approvedRes, historyRes] = await Promise.all([
         apiRequest<GateStatus>('/api/tool-description-gate'),
         apiRequest<{
           ok: boolean
@@ -103,9 +121,13 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           oldest?: string | null
           newest?: string | null
         }>('/api/config-audit?limit=100'),
+        apiRequest<{ ok: boolean; approved: ApprovedDescription[] }>('/api/tool-description-gate/approved'),
+        apiRequest<{ ok: boolean; entries: ConfigAuditEntry[] }>('/api/config-audit?category=trusted_description&limit=200'),
       ])
       setGate(gateRes)
       setAudit(Array.isArray(auditRes.entries) ? auditRes.entries : [])
+      setApproved(Array.isArray(approvedRes.approved) ? approvedRes.approved : [])
+      setGateHistory(Array.isArray(historyRes.entries) ? historyRes.entries : [])
       setAuditStats(
         auditRes.stats ?? {
           count: auditRes.count ?? 0,
@@ -207,6 +229,68 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     }
   }
 
+  function approvedKey(item: ApprovedDescription): string {
+    return `${item.subjectKind ?? 'tool'}:${item.subject ?? item.tool}`
+  }
+
+  function toggleApproved(item: ApprovedDescription): void {
+    const key = approvedKey(item)
+    setSelectedApproved((current) => {
+      const next = { ...current }
+      if (next[key]) delete next[key]
+      else next[key] = { tool: item.subject ?? item.tool, kind: item.subjectKind ?? 'tool' }
+      return next
+    })
+  }
+
+  async function confirmBulkUnapprove(): Promise<void> {
+    const items = Object.values(selectedApproved)
+    if (items.length === 0) return
+    setBulkBusy(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const result = await apiRequest<{ ok: boolean; unapprovedCount: number; skippedCount: number }>(
+        '/api/tool-description-gate/unapprove-batch',
+        {
+          method: 'POST',
+          body: JSON.stringify({ items, note: note.trim() || null }),
+        },
+      )
+      setFeedback(__t('r554.gate.bulkResult', {
+        0: String(result.unapprovedCount ?? 0),
+        1: String(result.skippedCount ?? 0),
+      }))
+      setSelectedApproved({})
+      setBulkConfirmOpen(false)
+      setNote('')
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  function entrySubjectKind(entry: ConfigAuditEntry): string {
+    const before = entry.before && typeof entry.before === 'object' ? (entry.before as Record<string, unknown>) : null
+    const after = entry.after && typeof entry.after === 'object' ? (entry.after as Record<string, unknown>) : null
+    const raw = after?.subjectKind ?? before?.subjectKind ?? after?.kind ?? before?.kind
+    if (typeof raw === 'string' && ['tool', 'resource', 'prompt', 'skill'].includes(raw)) return raw
+    if (entry.target.startsWith('resource:')) return 'resource'
+    if (entry.target.startsWith('prompt:')) return 'prompt'
+    if (entry.target.startsWith('skill:')) return 'skill'
+    return 'tool'
+  }
+
+  const approvedEntries = approved
+  const selectedApprovedCount = Object.keys(selectedApproved).length
+  const filteredHistory = gateHistory.filter((entry) => {
+    if (historyAction !== 'all' && entry.action !== historyAction) return false
+    if (historyKind !== 'all' && entrySubjectKind(entry) !== historyKind) return false
+    return true
+  })
+
   const pending = gate?.pending ?? []
   const filteredPending = kindFilter === 'all'
     ? pending
@@ -234,7 +318,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
       </div>
 
       {error && <div className="rounded-md border border-danger/50 bg-danger/10 p-2.5 text-xs text-ink break-words">{error}</div>}
-      {feedback && <div className="rounded-md border border-ok/50 bg-ok/10 p-2.5 text-xs text-ink break-words">{feedback}</div>}
+      {feedback && <div className="rounded-md border border-ok/50 bg-ok/10 p-2.5 text-xs text-ink break-words" data-bulk-unapprove-feedback>{feedback}</div>}
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="text-muted-ink">{__t('r550.guard.modeLabel')}</span>
@@ -396,6 +480,111 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
         </div>
       )}
 
+      <div className="space-y-2 min-w-0" data-approved-descriptions>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-semibold text-ink">{__t('r554.gate.approvedTitle')}</h3>
+            <p className="text-xs text-muted-ink">{__t('r554.gate.approvedHint', { 0: String(approvedEntries.length) })}</p>
+          </div>
+          <button
+            type="button"
+            data-unapprove-selected
+            disabled={selectedApprovedCount === 0}
+            onClick={() => setBulkConfirmOpen(true)}
+            className="inline-flex items-center gap-1 rounded border border-danger/60 px-2.5 py-1 text-xs text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
+          >
+            <Trash2 className="h-3 w-3" />
+            {__t('r554.gate.unapproveSelected', { 0: String(selectedApprovedCount) })}
+          </button>
+        </div>
+        <div className="max-h-56 divide-y divide-line overflow-auto rounded-md border border-line">
+          {approvedEntries.length === 0 ? (
+            <p className="p-2 text-xs text-muted-ink">{__t('r554.gate.approvedEmpty')}</p>
+          ) : (
+            approvedEntries.map((item) => {
+              const key = approvedKey(item)
+              return (
+                <label key={key} className="flex items-center gap-2 p-2 text-xs" data-approved-item={key}>
+                  <input
+                    type="checkbox"
+                    data-approved-checkbox={key}
+                    checked={Boolean(selectedApproved[key])}
+                    onChange={() => toggleApproved(item)}
+                  />
+                  <span className="min-w-0 flex-1 break-words font-mono text-ink">{item.subject ?? item.tool}</span>
+                  <span className="shrink-0 font-mono text-muted-ink">{item.subjectKind ?? 'tool'} · {item.source}</span>
+                </label>
+              )
+            })
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2 min-w-0" data-gate-history>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-semibold text-ink">{__t('r554.gate.historyTitle')}</h3>
+            <p className="text-xs text-muted-ink">{__t('r554.gate.historyHint')}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <label className="block space-y-1 text-xs">
+              <span className="text-muted-ink">{__t('r552.gate.kindFilter')}</span>
+              <select
+                data-history-kind
+                value={historyKind}
+                onChange={(event) => setHistoryKind(event.target.value as typeof historyKind)}
+                className="rounded border border-line bg-canvas px-2 py-1 text-ink"
+              >
+                <option value="all">{__t('r552.gate.kindAll')}</option>
+                <option value="tool">{__t('r552.gate.kindTool')}</option>
+                <option value="resource">{__t('r552.gate.kindResource')}</option>
+                <option value="prompt">{__t('r552.gate.kindPrompt')}</option>
+                <option value="skill">{__t('r552.gate.kindSkill')}</option>
+              </select>
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="text-muted-ink">{__t('r554.gate.historyAction')}</span>
+              <select
+                data-history-action
+                value={historyAction}
+                onChange={(event) => setHistoryAction(event.target.value as typeof historyAction)}
+                className="rounded border border-line bg-canvas px-2 py-1 text-ink"
+              >
+                <option value="all">{__t('r554.gate.actionAll')}</option>
+                <option value="approve">{__t('r554.gate.actionApprove')}</option>
+                <option value="reject">{__t('r554.gate.actionReject')}</option>
+                <option value="approve_all">{__t('r554.gate.actionApproveAll')}</option>
+                <option value="unapprove">{__t('r554.gate.actionUnapprove')}</option>
+                <option value="unapprove_batch">{__t('r554.gate.actionUnapproveBatch')}</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        {filteredHistory.length === 0 ? (
+          <p className="text-xs text-muted-ink">{__t('r554.gate.historyEmpty')}</p>
+        ) : (
+          <div className="max-h-48 divide-y divide-line overflow-auto rounded-md border border-line">
+            {filteredHistory.map((entry) => (
+              <div
+                key={entry.id}
+                className="p-2 text-xs"
+                data-gate-history-entry
+                data-history-action={entry.action}
+                data-history-kind={entrySubjectKind(entry)}
+              >
+                <p className="font-mono text-ink break-words">
+                  [{entry.action}] {entry.target} · {entrySubjectKind(entry)} · {formatTimestamp(entry.at)}
+                </p>
+                <p className="font-mono text-muted-ink break-words">
+                  {__t('r550.audit.actorLabel')}: {entry.actor}
+                  {entry.note ? ` · ${entry.note}` : ''}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="space-y-2 min-w-0">
         <div className="flex items-center gap-2">
           <FileClock className="w-4 h-4 text-accent shrink-0" />
@@ -485,6 +674,41 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           </div>
         )}
       </div>
+
+      {bulkConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 p-4" role="dialog" aria-modal="true" aria-labelledby="bulk-unapprove-confirm-title">
+          <div className="w-full max-w-lg space-y-3 rounded-lg border border-line bg-surface p-4 text-xs shadow-xl" data-bulk-unapprove-confirm>
+            <h3 id="bulk-unapprove-confirm-title" className="text-sm font-semibold text-ink">
+              {__t('r554.gate.bulkConfirmTitle')}
+            </h3>
+            <p className="text-muted-ink">{__t('r554.gate.bulkConfirmIntro', { 0: String(selectedApprovedCount) })}</p>
+            <ul className="max-h-48 space-y-1 overflow-auto rounded border border-line bg-canvas p-2 font-mono text-ink">
+              {Object.entries(selectedApproved).map(([key, item]) => (
+                <li key={key} className="break-words">{item.kind}:{item.tool}</li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => setBulkConfirmOpen(false)}
+                className="rounded border border-line px-2.5 py-1 text-ink disabled:opacity-50 cursor-pointer"
+              >
+                {__t('r552.gate.cancel')}
+              </button>
+              <button
+                type="button"
+                data-bulk-unapprove-confirm-button
+                disabled={bulkBusy || selectedApprovedCount === 0}
+                onClick={() => void confirmBulkUnapprove()}
+                className="rounded bg-danger px-2.5 py-1 text-on-accent disabled:opacity-50 cursor-pointer"
+              >
+                {__t('r554.gate.bulkConfirmButton')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {previewOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 p-4" role="dialog" aria-modal="true" aria-labelledby="approve-all-preview-title">

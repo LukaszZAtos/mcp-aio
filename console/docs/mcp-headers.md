@@ -85,3 +85,9 @@ warning carrying both values) and `tests/r553-headers-panel.test.ts` (default
 Chromium panel switch when available). Proof:
 `console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`,
 `console/docs/proof/r552-audit.md` and `console/docs/proof/r553-audit.md`.
+
+## R554 compatibility metrics and log-only window expiry
+
+`GET /api/mcp/headers/metrics` (traces:read + admin) returns counters from MCP request handling: `requests`, `withHeaders`, `headerless`, `mismatches`, `methodMismatches`, `nameMismatches`, `logOnlyAllowed`, `rejected`, `mismatchRatePct`, `headerlessRatePct`, and up to 50 `clients` rows (client name from `params._meta["io.modelcontextprotocol/clientInfo"].name`, user agent or caller; fields requests/withHeaders/headerless/mismatches/logOnlyAllowed/rejected/lastSeenAt/lastMismatchAt). The console header panel shows the summary and client table (`data-header-metrics`).
+
+`PUT /api/mcp/headers/config` accepts `{ mode?, logOnlyUntil? }`. `logOnlyUntil` must be a valid future ISO timestamp and requires `log-only` mode; bad or past values return 400 `invalid-log-only-until`, and the error message states the rule. The env alias `AGENT_ENV_MCP_HEADER_MISMATCH_LOG_ONLY_UNTIL` (or `MCP_HEADER_MISMATCH_LOG_ONLY_UNTIL`) overrides the stored deadline; an invalid env timestamp returns 400 `invalid-log-only-until` from the config route and fails safe to error for MCP calls. After the window expires, `GET /api/mcp/headers/config` and MCP handling return the effective mode to `error`, persist the stored mode as `error`, write one config audit row category `flag`, action `auto_expire`, actor `system:header-mismatch-window`, target `mcp-headers.mode` with before `{ mode: 'log-only', logOnlyUntil }` and after `{ mode: 'error', logOnlyUntil: null }`, and reject mismatches again with HTTP 400 `HEADER_MISMATCH`. The expiry audit is not repeated.

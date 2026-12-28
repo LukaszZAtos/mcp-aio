@@ -422,6 +422,7 @@ import {
 } from './agent-env-mcp-server/src/lib/token-period-budget.js'
 import {
   configAuditSigningMetadata,
+  envHasConfigAuditKeyring,
   resolveConfigAuditKeyring,
   signConfigAuditBody,
   verifyConfigAuditSignature,
@@ -1488,6 +1489,174 @@ export async function createMcpAioApp(
     authFailures.delete(`${req.ip ?? 'unknown'}:${req.path}`)
   }
   const externalMcpSessions = new Map<string, ExternalMcpSessionSummary>()
+
+  interface HeaderCompatibilityClient {
+    client: string
+    requests: number
+    withHeaders: number
+    headerless: number
+    mismatches: number
+    methodMismatches: number
+    nameMismatches: number
+    logOnlyAllowed: number
+    rejected: number
+    lastSeenAt: string
+    lastMismatchAt: string | null
+  }
+  const headerCompatibilityMetrics = {
+    startedAt: new Date().toISOString(),
+    requests: 0,
+    withHeaders: 0,
+    headerless: 0,
+    mismatches: 0,
+    methodMismatches: 0,
+    nameMismatches: 0,
+    logOnlyAllowed: 0,
+    rejected: 0,
+    clients: new Map<string, HeaderCompatibilityClient>(),
+  }
+  function recordHeaderCompatibility(input: {
+    client: string
+    hasHeaders: boolean
+    mismatch: boolean
+    methodMismatch?: boolean
+    nameMismatch?: boolean
+    logOnlyAllowed?: boolean
+    rejected?: boolean
+  }): void {
+    const nowIso = new Date().toISOString()
+    headerCompatibilityMetrics.requests += 1
+    if (input.hasHeaders) headerCompatibilityMetrics.withHeaders += 1
+    else headerCompatibilityMetrics.headerless += 1
+    if (input.mismatch) {
+      headerCompatibilityMetrics.mismatches += 1
+      if (input.methodMismatch) headerCompatibilityMetrics.methodMismatches += 1
+      if (input.nameMismatch) headerCompatibilityMetrics.nameMismatches += 1
+      if (input.logOnlyAllowed) headerCompatibilityMetrics.logOnlyAllowed += 1
+      if (input.rejected) headerCompatibilityMetrics.rejected += 1
+    }
+    const name = (input.client || 'unknown').slice(0, 120)
+    let client = headerCompatibilityMetrics.clients.get(name)
+    if (!client) {
+      if (headerCompatibilityMetrics.clients.size >= 200) return
+      client = {
+        client: name,
+        requests: 0,
+        withHeaders: 0,
+        headerless: 0,
+        mismatches: 0,
+        methodMismatches: 0,
+        nameMismatches: 0,
+        logOnlyAllowed: 0,
+        rejected: 0,
+        lastSeenAt: nowIso,
+        lastMismatchAt: null,
+      }
+      headerCompatibilityMetrics.clients.set(name, client)
+    }
+    client.requests += 1
+    if (input.hasHeaders) client.withHeaders += 1
+    else client.headerless += 1
+    client.lastSeenAt = nowIso
+    if (input.mismatch) {
+      client.mismatches += 1
+      if (input.methodMismatch) client.methodMismatches += 1
+      if (input.nameMismatch) client.nameMismatches += 1
+      if (input.logOnlyAllowed) client.logOnlyAllowed += 1
+      if (input.rejected) client.rejected += 1
+      client.lastMismatchAt = nowIso
+    }
+  }
+  function headerCompatibilitySnapshot(): Record<string, unknown> {
+    const rate = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 10000) / 100 : 0)
+    return {
+      startedAt: headerCompatibilityMetrics.startedAt,
+      trackedSessions: externalMcpSessions.size,
+      requests: headerCompatibilityMetrics.requests,
+      withHeaders: headerCompatibilityMetrics.withHeaders,
+      headerless: headerCompatibilityMetrics.headerless,
+      mismatches: headerCompatibilityMetrics.mismatches,
+      methodMismatches: headerCompatibilityMetrics.methodMismatches,
+      nameMismatches: headerCompatibilityMetrics.nameMismatches,
+      logOnlyAllowed: headerCompatibilityMetrics.logOnlyAllowed,
+      rejected: headerCompatibilityMetrics.rejected,
+      mismatchRatePct: rate(headerCompatibilityMetrics.mismatches, headerCompatibilityMetrics.requests),
+      headerlessRatePct: rate(headerCompatibilityMetrics.headerless, headerCompatibilityMetrics.requests),
+      clients: [...headerCompatibilityMetrics.clients.values()]
+        .map((client) => ({
+          ...client,
+          mismatchRatePct: rate(client.mismatches, client.requests),
+        }))
+        .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.client.localeCompare(b.client))
+        .slice(0, 50),
+    }
+  }
+  function envHeaderMismatchModeValue(): 'error' | 'log-only' | null {
+    const raw = (process.env.MCP_HEADER_MISMATCH_MODE ?? process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ?? '').trim()
+    if (!raw) return null
+    const normalized = raw.toLowerCase().replace(/_/g, '-')
+    return normalized === 'log-only' || normalized === 'log' || normalized === 'observe' ? 'log-only' : 'error'
+  }
+  function envLogOnlyUntilValue(): string | null | 'invalid' {
+    const raw = (
+      process.env.AGENT_ENV_MCP_HEADER_MISMATCH_LOG_ONLY_UNTIL ??
+      process.env.MCP_HEADER_MISMATCH_LOG_ONLY_UNTIL ??
+      ''
+    ).trim()
+    if (!raw) return null
+    const parsed = Date.parse(raw)
+    return Number.isFinite(parsed) ? new Date(parsed).toISOString() : 'invalid'
+  }
+  async function resolveHeaderMismatchRuntime(nowMs = Date.now()): Promise<{
+    mode: 'error' | 'log-only'
+    baseMode: 'error' | 'log-only'
+    logOnlyUntil: string | null
+    envOverride: 'error' | 'log-only' | null
+    expired: boolean
+    invalidEnvUntil: boolean
+  }> {
+    const envMode = envHeaderMismatchModeValue()
+    const state = stores.runtimeSettings.getState()
+    const baseMode = envMode ?? state.mcpHeaderMismatchMode ?? 'error'
+    const envUntil = envLogOnlyUntilValue()
+    if (envUntil === 'invalid') {
+      return { mode: 'error', baseMode, logOnlyUntil: null, envOverride: envMode, expired: false, invalidEnvUntil: true }
+    }
+    const until = envUntil ?? state.mcpHeaderMismatchLogOnlyUntil
+    if (baseMode === 'log-only' && until && nowMs >= Date.parse(until)) {
+      const expired = await stores.runtimeSettings
+        .expireHeaderMismatchWindow(until, 'system:header-mismatch-window')
+        .catch(() => null)
+      if (expired?.audited) {
+        await stores.configAudit
+          .record({
+            actor: 'system:header-mismatch-window',
+            actorRole: 'system',
+            category: 'flag',
+            action: 'auto_expire',
+            target: 'mcp-headers.mode',
+            before: { mode: 'log-only', logOnlyUntil: expired.previousUntil ?? until },
+            after: { mode: 'error', logOnlyUntil: null, reason: 'log-only window expired' },
+            note: `log-only window ${until} expired`,
+          })
+          .catch(() => undefined)
+        writeStructuredLog({
+          level: 'warning',
+          msg: `mcp header mismatch mode: log-only window expired until=${until} mode=error`,
+          method: 'mcp',
+        })
+      }
+      return { mode: 'error', baseMode, logOnlyUntil: null, envOverride: envMode, expired: true, invalidEnvUntil: false }
+    }
+    return {
+      mode: baseMode,
+      baseMode,
+      logOnlyUntil: until,
+      envOverride: envMode,
+      expired: false,
+      invalidEnvUntil: false,
+    }
+  }
 
   // Legacy 2025-era sessions live only in this process. Sessions, their SSE
   // replay buffer and the in-flight request table all have hard caps and idle
@@ -3356,7 +3525,7 @@ export async function createMcpAioApp(
         const rawHeaderName = firstHeaderValue(req.headers['mcp-name'])?.trim() || null
         const bodyObject =
           req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-            ? (req.body as { method?: unknown; id?: unknown; params?: { name?: unknown; uri?: unknown } })
+            ? (req.body as { method?: unknown; id?: unknown; params?: { name?: unknown; uri?: unknown; _meta?: Record<string, unknown> } })
             : null
         const bodyMethod = bodyObject && typeof bodyObject.method === 'string' ? bodyObject.method : null
         const bodyName =
@@ -3369,24 +3538,34 @@ export async function createMcpAioApp(
             : null
         const methodMismatch = rawHeaderMethod !== null && bodyMethod !== null && rawHeaderMethod !== bodyMethod
         const nameMismatch = rawHeaderName !== null && bodyName !== null && rawHeaderName !== bodyName
+        const rawClientInfo = bodyObject?.params?._meta?.['io.modelcontextprotocol/clientInfo']
+        const clientInfoName =
+          rawClientInfo && typeof rawClientInfo === 'object' && typeof (rawClientInfo as { name?: unknown }).name === 'string'
+            ? (rawClientInfo as { name: string }).name.trim()
+            : null
+        const clientName = (
+          clientInfoName ||
+          firstHeaderValue(req.headers['user-agent'])?.trim() ||
+          caller.label ||
+          'unknown'
+        ).slice(0, 120)
+        const hasHeaders = rawHeaderMethod !== null || rawHeaderName !== null
         if (methodMismatch || nameMismatch) {
           const safeHeaderMethod = rawHeaderMethod ? rawHeaderMethod.slice(0, 200) : null
           const safeBodyMethod = bodyMethod ? bodyMethod.slice(0, 200) : null
           const safeHeaderName = rawHeaderName ? rawHeaderName.slice(0, 200) : null
           const safeBodyName = bodyName ? bodyName.slice(0, 200) : null
-          const mismatchModeEnv = (
-            process.env.MCP_HEADER_MISMATCH_MODE ??
-            process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ??
-            ''
-          ).trim().toLowerCase().replace(/_/g, '-')
-          const mismatchModeRaw = (
-            mismatchModeEnv ||
-            stores.runtimeSettings.getMcpHeaderMismatchMode() ||
-            stores.config.mcpHeaderMismatchMode ||
-            'error'
-          ).trim().toLowerCase().replace(/_/g, '-')
-          const logOnlyMismatch =
-            mismatchModeRaw === 'log-only' || mismatchModeRaw === 'log' || mismatchModeRaw === 'observe'
+          const headerRuntime = await resolveHeaderMismatchRuntime(Date.now())
+          const logOnlyMismatch = headerRuntime.mode === 'log-only'
+          recordHeaderCompatibility({
+            client: clientName,
+            hasHeaders,
+            mismatch: true,
+            methodMismatch,
+            nameMismatch,
+            logOnlyAllowed: logOnlyMismatch,
+            rejected: !logOnlyMismatch,
+          })
           writeStructuredLog({
             level: 'warning',
             msg: `mcp header/body mismatch${logOnlyMismatch ? ' (log-only: allowed)' : ''}: Mcp-Method header=${safeHeaderMethod ?? 'absent'} body=${safeBodyMethod ?? 'absent'} Mcp-Name header=${safeHeaderName ?? 'absent'} body=${safeBodyName ?? 'absent'}`,
@@ -3424,6 +3603,12 @@ export async function createMcpAioApp(
               })
             return
           }
+        } else if (bodyMethod !== null) {
+          recordHeaderCompatibility({
+            client: clientName,
+            hasHeaders,
+            mismatch: false,
+          })
         }
       }
       // Describe only the progressive write gate. Tool policy, approvals and
@@ -6026,7 +6211,7 @@ export async function createMcpAioApp(
             ])
           }
           const buffer = buildRetentionAuditXlsx([{ name: 'config-audit', rows }])
-          const sig = signConfigAuditBody(buffer)
+          const sig = signConfigAuditBody(buffer, Date.now(), stores.configAuditKeyring.snapshot())
           res.locals.dashboardTiming?.()
           res
             .status(200)
@@ -6063,7 +6248,7 @@ export async function createMcpAioApp(
             yield redactText(`${JSON.stringify(entry)}\n`)
           }
         }
-        const keyring = resolveConfigAuditKeyring()
+        const keyring = resolveConfigAuditKeyring(Date.now(), stores.configAuditKeyring.snapshot())
         let signature = 'unsigned'
         if (keyring.active) {
           const hmac = createHmac('sha256', keyring.active.secret)
@@ -6137,25 +6322,49 @@ export async function createMcpAioApp(
 
   app.get('/api/mcp/headers/config', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    const envRaw = (process.env.MCP_HEADER_MISMATCH_MODE ?? process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ?? '').trim()
-    const envMode = envRaw ? (['log-only', 'log', 'observe'].includes(envRaw.toLowerCase().replace(/_/g, '-')) ? 'log-only' : 'error') : null
+    const runtime = await resolveHeaderMismatchRuntime(Date.now())
+    if (runtime.invalidEnvUntil) {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        error: 'invalid-log-only-until',
+        message: 'AGENT_ENV_MCP_HEADER_MISMATCH_LOG_ONLY_UNTIL must be a valid ISO timestamp.',
+      })
+      return
+    }
     const state = stores.runtimeSettings.getState()
     sendRedactedJson(res, 200, {
       ok: true,
       mode: state.mcpHeaderMismatchMode,
-      effectiveMode: envMode ?? state.mcpHeaderMismatchMode,
-      envOverride: envMode,
+      effectiveMode: runtime.mode,
+      envOverride: runtime.envOverride,
+      logOnlyUntil: runtime.logOnlyUntil,
+      logOnlyWindowActive: runtime.mode === 'log-only' && Boolean(runtime.logOnlyUntil),
       allowedModes: ['error', 'log-only'],
       updatedAt: state.updatedAt,
       updatedBy: state.updatedBy,
     })
   })
 
+  app.get('/api/mcp/headers/metrics', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const runtime = await resolveHeaderMismatchRuntime(Date.now())
+    sendRedactedJson(res, 200, {
+      ok: true,
+      mode: runtime.mode,
+      effectiveMode: runtime.mode,
+      logOnlyUntil: runtime.logOnlyUntil,
+      ...headerCompatibilitySnapshot(),
+    })
+  })
+
   app.put('/api/mcp/headers/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    const schema = z.object({ mode: z.enum(['error', 'log-only']) })
+    const schema = z.object({
+      mode: z.enum(['error', 'log-only']).optional(),
+      logOnlyUntil: z.string().max(64).nullable().optional(),
+    })
     const parsed = schema.safeParse(req.body ?? {})
-    if (!parsed.success) {
+    if (!parsed.success || (parsed.data.mode === undefined && parsed.data.logOnlyUntil === undefined)) {
       sendRedactedJson(res, 400, {
         ok: false,
         error: 'invalid-header-mismatch-mode',
@@ -6163,23 +6372,66 @@ export async function createMcpAioApp(
       })
       return
     }
+    if (envLogOnlyUntilValue() === 'invalid') {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        error: 'invalid-log-only-until',
+        message: 'AGENT_ENV_MCP_HEADER_MISMATCH_LOG_ONLY_UNTIL must be a valid ISO timestamp.',
+      })
+      return
+    }
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const previousState = stores.runtimeSettings.getState()
+    const targetMode = parsed.data.mode ?? previousState.mcpHeaderMismatchMode ?? 'error'
+    let nextUntil: string | null = null
+    if (targetMode === 'log-only') {
+      if (parsed.data.logOnlyUntil !== undefined) {
+        if (parsed.data.logOnlyUntil === null || parsed.data.logOnlyUntil === '') {
+          nextUntil = null
+        } else {
+          const parsedMs = Date.parse(parsed.data.logOnlyUntil)
+          if (!Number.isFinite(parsedMs) || parsedMs <= Date.now()) {
+            sendRedactedJson(res, 400, {
+              ok: false,
+              error: 'invalid-log-only-until',
+              message: 'logOnlyUntil must be a valid future ISO timestamp.',
+            })
+            return
+          }
+          nextUntil = new Date(parsedMs).toISOString()
+        }
+      } else {
+        nextUntil = previousState.mcpHeaderMismatchMode === 'log-only' ? previousState.mcpHeaderMismatchLogOnlyUntil : null
+      }
+    } else if (parsed.data.logOnlyUntil !== undefined && parsed.data.logOnlyUntil !== null && parsed.data.logOnlyUntil !== '') {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        error: 'invalid-log-only-until',
+        message: 'logOnlyUntil requires log-only mode.',
+      })
+      return
+    }
     try {
-      const result = await stores.runtimeSettings.setMcpHeaderMismatchMode(parsed.data.mode, caller?.label ?? 'operator')
+      const result = await stores.runtimeSettings.setMcpHeaderMismatchMode(
+        targetMode,
+        caller?.label ?? 'operator',
+        nextUntil,
+      )
       await recordConfigAudit(req, {
         category: 'flag',
         action: 'update',
         target: 'mcp-headers.mode',
-        before: { mode: result.previous },
-        after: { mode: result.mode },
+        before: { mode: result.previous, logOnlyUntil: result.previousUntil },
+        after: { mode: result.mode, logOnlyUntil: result.logOnlyUntil },
       })
-      const envRaw = (process.env.MCP_HEADER_MISMATCH_MODE ?? process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ?? '').trim()
-      const envMode = envRaw ? (['log-only', 'log', 'observe'].includes(envRaw.toLowerCase().replace(/_/g, '-')) ? 'log-only' : 'error') : null
+      const runtime = await resolveHeaderMismatchRuntime(Date.now())
       sendRedactedJson(res, 200, {
         ok: true,
         mode: result.mode,
-        effectiveMode: envMode ?? result.mode,
-        envOverride: envMode,
+        effectiveMode: runtime.mode,
+        envOverride: runtime.envOverride,
+        logOnlyUntil: result.logOnlyUntil,
+        logOnlyWindowActive: runtime.mode === 'log-only' && Boolean(result.logOnlyUntil),
         allowedModes: ['error', 'log-only'],
         updatedAt: result.updatedAt,
         updatedBy: result.updatedBy,
@@ -6192,9 +6444,75 @@ export async function createMcpAioApp(
   app.get('/api/config-audit/signing-keys', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
-      sendRedactedJson(res, 200, { ok: true, ...configAuditSigningMetadata() })
+      sendRedactedJson(res, 200, { ok: true, ...configAuditSigningMetadata(Date.now(), stores.configAuditKeyring.snapshot()) })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/config-audit/rotate-key', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      newKeyId: z.string().min(1).max(64),
+      newSecret: z.string().min(16).max(512).optional(),
+      transitionUntil: z.string().max(64).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        error: 'invalid-key-rotation-request',
+        message: 'newKeyId is required; newSecret must be 16-512 characters when provided.',
+      })
+      return
+    }
+    if (envHasConfigAuditKeyring()) {
+      sendRedactedJson(res, 409, {
+        ok: false,
+        error: 'signing-key-env-override',
+        message: 'Signing keys are managed by environment variables; rotate them in the deployment environment.',
+      })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    try {
+      const before = configAuditSigningMetadata(Date.now(), stores.configAuditKeyring.snapshot())
+      const result = await stores.configAuditKeyring.rotate(
+        {
+          newKeyId: parsed.data.newKeyId,
+          ...(parsed.data.newSecret !== undefined ? { newSecret: parsed.data.newSecret } : {}),
+          ...(parsed.data.transitionUntil !== undefined ? { transitionUntil: parsed.data.transitionUntil } : {}),
+        },
+        caller?.label ?? 'operator',
+      )
+      const after = configAuditSigningMetadata(Date.now(), stores.configAuditKeyring.snapshot())
+      await recordConfigAudit(req, {
+        category: 'key',
+        action: 'rotate',
+        target: 'config-audit.signing-key',
+        before: {
+          activeKeyId: before.activeKeyId,
+          keyIds: before.keyIds,
+          transitionUntil: before.transitionUntil,
+        },
+        after: {
+          activeKeyId: after.activeKeyId,
+          keyIds: after.keyIds,
+          transitionUntil: after.transitionUntil,
+        },
+        note: parsed.data.newKeyId,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...after,
+        ...(result.generatedSecret ? { generatedSecret: result.generatedSecret } : {}),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        error: 'invalid-key-rotation-request',
+        message: describeError(error),
+      })
     }
   })
 
@@ -6215,6 +6533,7 @@ export async function createMcpAioApp(
         body: parsed.data.body,
         signature: parsed.data.signature,
         keyId: parsed.data.keyId ?? null,
+        persisted: stores.configAuditKeyring.snapshot(),
       })
       sendRedactedJson(res, 200, result)
     } catch (error) {
@@ -6267,6 +6586,61 @@ export async function createMcpAioApp(
       note: parsed.data.note ?? null,
     })
     sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, kind: parsed.data.kind ?? result.approved?.subjectKind ?? 'tool', approved: result.approved, status: await stores.toolDescriptionGate.status() })
+  })
+
+  app.get('/api/tool-description-gate/approved', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      sendRedactedJson(res, 200, { ok: true, approved: stores.toolDescriptionGate.approvedList() })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/tool-description-gate/unapprove-batch', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      items: z.array(z.object({
+        tool: z.string().min(1).max(300),
+        kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
+      })).min(1).max(500),
+      note: z.string().max(500).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-bulk-unapproval-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await stores.toolDescriptionGate.unapproveMany(
+      parsed.data.items,
+      caller?.label ?? 'operator',
+      parsed.data.note ?? null,
+    )
+    await recordConfigAudit(req, {
+      category: 'trusted_description',
+      action: 'unapprove_batch',
+      target: 'tool-description-gate.approved',
+      before: {
+        selectedCount: parsed.data.items.length,
+        items: parsed.data.items.map((item) => ({ tool: item.tool, kind: item.kind ?? null })),
+      },
+      after: {
+        unapprovedCount: result.unapprovedCount,
+        skippedCount: result.skippedCount,
+        unapproved: result.unapproved,
+        skipped: result.skipped,
+      },
+      note: parsed.data.note ?? null,
+    })
+    sendRedactedJson(res, 200, {
+      ok: true,
+      unapprovedCount: result.unapprovedCount,
+      skippedCount: result.skippedCount,
+      unapproved: result.unapproved,
+      skipped: result.skipped,
+      status: await stores.toolDescriptionGate.status(),
+    })
   })
 
   app.post('/api/tool-description-gate/unapprove', requireScope('admin'), requireOperatorRole, async (req, res) => {
@@ -16220,6 +16594,7 @@ export async function createMcpAioApp(
               config: scopedConfig,
               snapshot: inspected.snapshot,
               samples: await stores.tokenBudgets.readSamples(row.record.id, scope).catch(() => []),
+              history: await stores.tokenBudgets.readHistory(row.record.id, scope).catch(() => []),
             })
           } catch {
             scopedSnapshots.push({
@@ -16230,6 +16605,7 @@ export async function createMcpAioApp(
               config: scopedConfig,
               snapshot: null,
               samples: await stores.tokenBudgets.readSamples(row.record.id, scope).catch(() => []),
+              history: await stores.tokenBudgets.readHistory(row.record.id, scope).catch(() => []),
             })
           }
         }
@@ -16255,6 +16631,7 @@ export async function createMcpAioApp(
         snapshot,
         scopedSnapshots,
         samples: await stores.tokenBudgets.readSamples(row.record.id).catch(() => []),
+        history: await stores.tokenBudgets.readHistory(row.record.id).catch(() => []),
         forecast: snapshot ? forecastTokenBudget(snapshot) : null,
       })
     }
@@ -16416,8 +16793,148 @@ export async function createMcpAioApp(
   // R210: admin-only per-token budget read and configuration endpoints. Budget
   // config lives on the token record in tokens.json; counters live in the
   // locked token-budget-state.json file.
-  app.get('/api/token-budgets', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+  app.get('/api/token-budgets', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     try {
+      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (format === 'csv') {
+        const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
+        const scopeType = rawScopeType === 'scope' ? '' : rawScopeType
+        const scopeName = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''
+        const allowedScopeTypes = ['', 'key', 'group', 'model', 'tool']
+        if (!allowedScopeTypes.includes(scopeType)) {
+          sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
+          return
+        }
+        const parseBound = (raw: unknown): number | null | 'invalid' => {
+          if (typeof raw !== 'string' || !raw.trim()) return null
+          const trimmed = raw.trim()
+          const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+          if (Number.isFinite(numeric)) return numeric
+          const parsed = Date.parse(trimmed)
+          return Number.isFinite(parsed) ? parsed : 'invalid'
+        }
+        const fromBound = parseBound(req.query.from ?? req.query.since)
+        const toBound = parseBound(req.query.to ?? req.query.until)
+        if (fromBound === 'invalid' || toBound === 'invalid') {
+          sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-filter' })
+          return
+        }
+        const formulaSafe = (value: unknown): string => {
+          let text = value === null || value === undefined ? '' : String(value)
+          if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+          return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+        }
+        const rowsOut: string[][] = [
+          [
+            'token_id',
+            'token_label',
+            'scope_type',
+            'scope_name',
+            'period_start',
+            'at',
+            'calls',
+            'tokens',
+            'usd',
+            'delta_calls',
+            'delta_tokens',
+            'delta_usd',
+          ],
+        ]
+        const inRange = (at: string): boolean => {
+          const atMs = Date.parse(at)
+          if (!Number.isFinite(atMs)) return false
+          if (fromBound !== null && atMs < fromBound) return false
+          if (toBound !== null && atMs > toBound) return false
+          return true
+        }
+        const scopes: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+        const tokensWithBudgets = await stores.tokens.listWithBudgets()
+        for (const row of tokensWithBudgets) {
+          const label = row.record.label ?? row.record.id
+          if (scopeType === '' || scopeType === 'key') {
+            if (!scopeName || scopeName === label || scopeName === row.record.id) {
+              scopes.push({ type: 'key', name: label })
+            }
+          }
+          if (!row.budget) continue
+          const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined): void => {
+            if (!map) return
+            for (const name of Object.keys(map)) {
+              if ((scopeType === '' || scopeType === type) && (!scopeName || scopeName === name)) {
+                scopes.push({ type, name, ref: { key: `${type}:${name}`, type, name } })
+              }
+            }
+          }
+          appendScopes('group', row.budget.groupLimits)
+          appendScopes('model', row.budget.modelLimits)
+          appendScopes('tool', row.budget.toolLimits)
+        }
+        const collected: Array<{ tokenId: string; label: string; sample: Awaited<ReturnType<typeof stores.tokenBudgets.readHistory>>[number]; scopeType: string; scopeName: string }> = []
+        for (const row of tokensWithBudgets) {
+          const label = row.record.label ?? row.record.id
+          const scopesForToken: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+          if (scopeType === '' || scopeType === 'key') {
+            if (!scopeName || scopeName === label || scopeName === row.record.id) {
+              scopesForToken.push({ type: 'key', name: label })
+            }
+          }
+          if (row.budget) {
+            const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined): void => {
+              if (!map) return
+              for (const name of Object.keys(map)) {
+                if ((scopeType === '' || scopeType === type) && (!scopeName || scopeName === name)) {
+                  scopesForToken.push({ type, name, ref: { key: `${type}:${name}`, type, name } })
+                }
+              }
+            }
+            appendScopes('group', row.budget.groupLimits)
+            appendScopes('model', row.budget.modelLimits)
+            appendScopes('tool', row.budget.toolLimits)
+          }
+          for (const scope of scopesForToken) {
+            const history = await stores.tokenBudgets.readHistory(row.record.id, scope.ref).catch(() => [])
+            for (const sample of history) {
+              if (!inRange(sample.at)) continue
+              collected.push({
+                tokenId: row.record.id,
+                label,
+                sample,
+                scopeType: scope.type,
+                scopeName: scope.name,
+              })
+            }
+          }
+        }
+        collected.sort((a, b) => a.sample.at.localeCompare(b.sample.at) || a.tokenId.localeCompare(b.tokenId) || `${a.scopeType}:${a.scopeName}`.localeCompare(`${b.scopeType}:${b.scopeName}`))
+        for (const entry of collected) {
+          rowsOut.push([
+            entry.tokenId,
+            entry.label,
+            entry.scopeType,
+            entry.scopeName,
+            entry.sample.periodStart,
+            entry.sample.at,
+            String(entry.sample.calls),
+            String(entry.sample.tokens),
+            String(entry.sample.usd),
+            String(entry.sample.deltaCalls),
+            String(entry.sample.deltaTokens),
+            String(entry.sample.deltaUsd),
+          ])
+        }
+        const csv = rowsOut.map((row) => row.map(formulaSafe).join(',')).join('\n') + '\n'
+        res.locals.dashboardTiming?.()
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader(
+            'Content-Disposition',
+            `attachment; filename="token-budget-history-${new Date().toISOString().slice(0, 10)}.csv"`,
+          )
+          .setHeader('Cache-Control', 'no-store')
+          .send(csv)
+        return
+      }
       sendRedactedJson(res, 200, { ok: true, ...tokenBudgetsPayload(await buildTokenBudgetRows()) })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })

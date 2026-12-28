@@ -138,4 +138,12 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r552.budget.toolNamePlaceholder': 'Nazwa narzedzia, np. memory_list',
   'r553.budget.sparkline': 'Historia uzycia dla {0}',
   'r553.budget.sparklineSummary': '{0} · probki: {1} · {2}',
+  'r554.budget.aEnd': 'Koniec okresu A',
+  'r554.budget.aStart': 'Poczatek okresu A',
+  'r554.budget.bEnd': 'Koniec okresu B',
+  'r554.budget.bStart': 'Poczatek okresu B',
+  'r554.budget.comparisonHint': 'Wybierz dwa okresy i porownaj probkowane uzycie wybranego zakresu.',
+  'r554.budget.comparisonTitle': 'Porownaj dwa okresy',
+  'r554.budget.periodLabel': 'Okres {0}',
+  'r554.budget.periodSum': '{0} wywolan · {1} tokenow · {2}',
 }

@@ -107,6 +107,7 @@ import { TokenBudgetStore } from './store/token-budgets.js'
 import { ToolDescriptionGateStore } from './store/tool-description-gate.js'
 import { ConfigAuditStore } from './store/config-audit.js'
 import { RuntimeSettingsStore } from './store/runtime-settings.js'
+import { ConfigAuditKeyringStore } from './store/config-audit-keyring.js'
 import { ObservabilityFeedbackStore } from './store/observability-feedback.js'
 import { ObservabilityTaskStore } from './store/observability-tasks.js'
 import { TokenLoopGuard } from './lib/token-loop-guard.js'
@@ -314,6 +315,7 @@ export interface UnifiedStores {
   /** R550: append-only audit trail for server configuration changes. */
   configAudit: ConfigAuditStore
   runtimeSettings: RuntimeSettingsStore
+  configAuditKeyring: ConfigAuditKeyringStore
   /** R520: owner-scoped external observability feedback reports. */
   observabilityFeedback: ObservabilityFeedbackStore
   /** R522: owner-scoped recommendation tasks and implementation evidence. */
@@ -1128,6 +1130,7 @@ export async function createUnifiedStores(
   const toolDescriptionGate = new ToolDescriptionGateStore(join(cfg.home, 'tool-description-gate.json'))
   const configAudit = new ConfigAuditStore(join(cfg.home, 'config-audit.jsonl'))
   const runtimeSettings = new RuntimeSettingsStore(join(cfg.home, 'runtime-settings.json'))
+  const configAuditKeyring = new ConfigAuditKeyringStore(join(cfg.home, 'config-audit-keyring.json'))
   const observabilityFeedback = new ObservabilityFeedbackStore(join(cfg.home, 'observability-feedback.json'))
   const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'), {
     maxBytes: cfg.observabilityTaskArchiveMaxBytes,
@@ -1284,6 +1287,7 @@ export async function createUnifiedStores(
     toolDescriptionGate.init(),
     configAudit.init(),
     runtimeSettings.init(),
+    configAuditKeyring.init(),
     appStore.init(),
     agentControl.init(),
     pagesStore.init(),
@@ -1379,6 +1383,7 @@ export async function createUnifiedStores(
     toolDescriptionGate,
     configAudit,
     runtimeSettings,
+    configAuditKeyring,
     observabilityFeedback,
     observabilityTasks,
     tokenLoopGuard,

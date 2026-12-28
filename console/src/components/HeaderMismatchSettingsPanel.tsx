@@ -9,13 +9,60 @@ interface HeaderMismatchConfig {
   mode: 'error' | 'log-only'
   effectiveMode: 'error' | 'log-only'
   envOverride: 'error' | 'log-only' | null
+  logOnlyUntil?: string | null
+  logOnlyWindowActive?: boolean
   allowedModes: Array<'error' | 'log-only'>
   updatedAt: string | null
   updatedBy: string | null
 }
 
+interface HeaderCompatibilityClient {
+  client: string
+  requests: number
+  withHeaders: number
+  headerless: number
+  mismatches: number
+  methodMismatches: number
+  nameMismatches: number
+  logOnlyAllowed: number
+  rejected: number
+  mismatchRatePct: number
+  lastSeenAt: string
+  lastMismatchAt: string | null
+}
+
+interface HeaderCompatibilityMetrics {
+  ok: boolean
+  mode: 'error' | 'log-only'
+  logOnlyUntil: string | null
+  startedAt: string
+  trackedSessions: number
+  requests: number
+  withHeaders: number
+  headerless: number
+  mismatches: number
+  methodMismatches: number
+  nameMismatches: number
+  logOnlyAllowed: number
+  rejected: number
+  mismatchRatePct: number
+  headerlessRatePct: number
+  clients: HeaderCompatibilityClient[]
+}
+
+function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) return ''
+  const date = new Date(ms)
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refreshSignal?: number }) {
   const [config, setConfig] = useState<HeaderMismatchConfig | null>(null)
+  const [metrics, setMetrics] = useState<HeaderCompatibilityMetrics | null>(null)
+  const [untilInput, setUntilInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -25,7 +72,13 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
     setLoading(true)
     setError(null)
     try {
-      setConfig(await apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config'))
+      const [configRes, metricsRes] = await Promise.all([
+        apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config'),
+        apiRequest<HeaderCompatibilityMetrics>('/api/mcp/headers/metrics'),
+      ])
+      setConfig(configRes)
+      setMetrics(metricsRes)
+      if (configRes.mode === 'log-only') setUntilInput(toLocalInput(configRes.logOnlyUntil))
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r553.headers.errorLoad'))
     } finally {
@@ -42,12 +95,23 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
     setError(null)
     setFeedback(null)
     try {
+      let logOnlyUntil: string | null = null
+      if (mode === 'log-only' && untilInput.trim()) {
+        const ms = Date.parse(untilInput)
+        if (!Number.isFinite(ms)) {
+          setError(__t('r554.headers.invalidUntil'))
+          return
+        }
+        logOnlyUntil = new Date(ms).toISOString()
+      }
       const updated = await apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config', {
         method: 'PUT',
-        body: JSON.stringify({ mode }),
+        body: JSON.stringify({ mode, logOnlyUntil }),
       })
       setConfig(updated)
+      setUntilInput(mode === 'log-only' ? toLocalInput(updated.logOnlyUntil) : '')
       setFeedback(__t('r553.headers.saved', { 0: mode }))
+      void load()
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r553.headers.errorSave'))
     } finally {
@@ -126,9 +190,26 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
         </span>
       </div>
 
+      <label className="block max-w-sm space-y-1 text-xs">
+        <span className="text-muted-ink">{__t('r554.headers.untilLabel')}</span>
+        <input
+          type="datetime-local"
+          data-header-mismatch-until
+          value={untilInput}
+          onChange={(event) => setUntilInput(event.target.value)}
+          disabled={saving}
+          className="w-full rounded border border-line bg-canvas px-2 py-1.5 font-mono text-ink"
+        />
+        <span className="block text-micro text-muted-ink">{__t('r554.headers.untilHint')}</span>
+      </label>
       {config?.envOverride && (
         <p className="rounded border border-warn/50 bg-warn/10 p-2 text-xs text-ink" data-header-mismatch-env-override>
           {__t('r553.headers.envOverride', { 0: config.envOverride })}
+        </p>
+      )}
+      {config?.logOnlyUntil && (
+        <p className="font-mono text-micro text-muted-ink" data-header-mismatch-window={config.logOnlyUntil}>
+          {__t('r554.headers.windowActive', { 0: formatTimestamp(config.logOnlyUntil) })}
         </p>
       )}
       {config?.updatedAt && (
@@ -139,6 +220,67 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
           })}
         </p>
       )}
+
+      <div className="space-y-2 border-t border-line pt-3 text-xs" data-header-metrics>
+        <div>
+          <h3 className="font-semibold text-ink">{__t('r554.headers.metricsTitle')}</h3>
+          <p className="text-muted-ink">{__t('r554.headers.metricsHint')}</p>
+        </div>
+        {metrics && (
+          <>
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="rounded border border-line bg-canvas/60 p-2">
+                <dt className="text-micro text-muted-ink">{__t('r554.headers.metricRequests')}</dt>
+                <dd className="font-mono text-ink" data-header-metric="requests">{metrics.requests}</dd>
+              </div>
+              <div className="rounded border border-line bg-canvas/60 p-2">
+                <dt className="text-micro text-muted-ink">{__t('r554.headers.metricWithHeaders')}</dt>
+                <dd className="font-mono text-ink" data-header-metric="with-headers">{metrics.withHeaders}</dd>
+              </div>
+              <div className="rounded border border-line bg-canvas/60 p-2">
+                <dt className="text-micro text-muted-ink">{__t('r554.headers.metricHeaderless')}</dt>
+                <dd className="font-mono text-ink" data-header-metric="headerless">{metrics.headerless}</dd>
+              </div>
+              <div className="rounded border border-line bg-canvas/60 p-2">
+                <dt className="text-micro text-muted-ink">{__t('r554.headers.metricMismatches')}</dt>
+                <dd className="font-mono text-ink" data-header-metric="mismatches">{metrics.mismatches}</dd>
+              </div>
+              <div className="rounded border border-line bg-canvas/60 p-2">
+                <dt className="text-micro text-muted-ink">{__t('r554.headers.metricRate')}</dt>
+                <dd className="font-mono text-ink" data-header-metric="rate">{metrics.mismatchRatePct}%</dd>
+              </div>
+            </dl>
+            {metrics.clients.length === 0 ? (
+              <p className="text-muted-ink">{__t('r554.headers.clientsEmpty')}</p>
+            ) : (
+              <div className="max-h-48 overflow-auto rounded border border-line">
+                <table className="w-full border-collapse text-left text-micro">
+                  <thead>
+                    <tr className="border-b border-line text-muted-ink">
+                      <th className="px-2 py-1">{__t('r554.headers.clientColumn')}</th>
+                      <th className="px-2 py-1">{__t('r554.headers.metricRequests')}</th>
+                      <th className="px-2 py-1">{__t('r554.headers.metricHeaderless')}</th>
+                      <th className="px-2 py-1">{__t('r554.headers.metricMismatches')}</th>
+                      <th className="px-2 py-1">{__t('r554.headers.metricRate')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {metrics.clients.map((client) => (
+                      <tr key={client.client} className="border-b border-line/60" data-header-client-row={client.client}>
+                        <td className="break-all px-2 py-1 font-mono text-ink">{client.client}</td>
+                        <td className="px-2 py-1 font-mono text-ink">{client.requests}</td>
+                        <td className="px-2 py-1 font-mono text-ink">{client.headerless}</td>
+                        <td className="px-2 py-1 font-mono text-ink">{client.mismatches}</td>
+                        <td className="px-2 py-1 font-mono text-ink">{client.mismatchRatePct}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   )
 }

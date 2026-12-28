@@ -732,6 +732,47 @@ export class ToolDescriptionGateStore {
     return { ok: true, removed: approved, pending }
   }
 
+  /** R554: list approved descriptions for the console bulk unapprove picker. */
+  approvedList(): ApprovedToolDescription[] {
+    return Object.values(this.state.approved)
+      .map((entry) => ({
+        ...entry,
+        subject: entry.subject ?? entry.tool,
+        subjectKind: entry.subjectKind ?? 'tool',
+        objectKind: entry.objectKind ?? entry.subjectKind ?? 'tool',
+      }))
+      .sort((a, b) => `${a.subjectKind}:${a.subject ?? a.tool}`.localeCompare(`${b.subjectKind}:${b.subject ?? b.tool}`))
+  }
+
+  /** R554: unapprove many selected entries; missing entries are reported as skipped. */
+  async unapproveMany(
+    items: Array<{ tool: string; kind?: ToolDescriptionSubjectKind }>,
+    actor: string,
+    note?: string | null,
+  ): Promise<{
+    ok: true
+    unapprovedCount: number
+    skippedCount: number
+    unapproved: Array<{ tool: string; kind: ToolDescriptionSubjectKind; hash: string }>
+    skipped: Array<{ tool: string; kind: ToolDescriptionSubjectKind | null; error: string }>
+  }> {
+    const unapproved: Array<{ tool: string; kind: ToolDescriptionSubjectKind; hash: string }> = []
+    const skipped: Array<{ tool: string; kind: ToolDescriptionSubjectKind | null; error: string }> = []
+    for (const item of items) {
+      const result = await this.unapprove(item.tool, actor, note ?? null, item.kind)
+      if (result.ok && result.removed) {
+        unapproved.push({
+          tool: item.tool,
+          kind: result.removed.subjectKind ?? item.kind ?? 'tool',
+          hash: result.removed.hash,
+        })
+      } else {
+        skipped.push({ tool: item.tool, kind: item.kind ?? null, error: result.error ?? 'no-approved-description' })
+      }
+    }
+    return { ok: true, unapprovedCount: unapproved.length, skippedCount: skipped.length, unapproved, skipped }
+  }
+
   async reject(
     tool: string,
     actor: string,

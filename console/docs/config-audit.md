@@ -163,3 +163,9 @@ retention stats and confirmed prune) and `tests/r553-audit-rotation-xlsx.test.ts
 valid XLSX opened with Python zipfile). Proof: `console/docs/proof/r550-audit.md`,
 `console/docs/proof/r551-audit.md`, `console/docs/proof/r552-audit.md` and
 `console/docs/proof/r553-audit.md`.
+
+## R554 verify CLI and signing key rotation
+
+The keyring can be persisted in `$AGENT_ENV_HOME/config-audit-keyring.json` (mode 0600) when environment keys are absent; `POST /api/config-audit/rotate-key` (admin + operator) accepts `{ newKeyId, newSecret?, transitionUntil? }` (`newSecret` 16–512 chars, generated and returned once as `generatedSecret` when omitted; `transitionUntil` must be a future ISO timestamp). Env-managed keys return 409 `signing-key-env-override`. Every rotation writes audit category `key`, action `rotate`, target `config-audit.signing-key` with before/after `{ activeKeyId, keyIds, transitionUntil }` and never records secrets. Existing signatures verify during the transition window (`acceptedOldKey: true`).
+
+CLI `npm run verify:config-audit -- --file <path> (--signature <sig> | --signature-file <path>) (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>] [--active-key-id <id>] [--transition-until <iso>]` verifies JSONL, CSV or XLSX bodies. Exit code `0` prints `VALID ...`; `1` prints `INVALID ... error=<invalid-signature|unknown-key-id|old-key-expired>`; `2` is a usage or file error. The console signing panel (`data-signing-panel`) shows the active key id, key history and transition, and rotates the key with a confirmation-free single form; the audit log records each change.

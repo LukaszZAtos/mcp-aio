@@ -168,6 +168,10 @@ export const PLAN = [
   'tsx tests/r553-gate-unapprove-preview.test.ts',
   'tsx tests/r553-audit-rotation-xlsx.test.ts',
   'tsx tests/r553-headers-panel.test.ts',
+  'tsx tests/r554-budget-history-csv.test.ts',
+  'tsx tests/r554-gate-bulk-history.test.ts',
+  'tsx tests/r554-audit-cli-rotation.test.ts',
+  'tsx tests/r554-headers-metrics-expiry.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -303,6 +307,10 @@ export const SHARDS = [
     'tsx tests/r553-gate-unapprove-preview.test.ts',
     'tsx tests/r553-audit-rotation-xlsx.test.ts',
     'tsx tests/r553-headers-panel.test.ts',
+    'tsx tests/r554-budget-history-csv.test.ts',
+    'tsx tests/r554-gate-bulk-history.test.ts',
+    'tsx tests/r554-audit-cli-rotation.test.ts',
+    'tsx tests/r554-headers-metrics-expiry.test.ts',
   ],
 ]
 

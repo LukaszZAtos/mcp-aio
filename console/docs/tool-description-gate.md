@@ -135,3 +135,7 @@ and `tests/r553-gate-unapprove-preview.test.ts` (unapprove blocks, unknown 404,
 audit row, preview modal with disabled confirm in real Chromium when available).
 Proof: `console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`,
 `console/docs/proof/r552-audit.md` and `console/docs/proof/r553-audit.md`.
+
+## R554 bulk unapprove and approval history
+
+`GET /api/tool-description-gate/approved` lists approved subjects. `POST /api/tool-description-gate/unapprove-batch` accepts `{ items: [{ tool, kind? }], note? }` (1–500 items), returns `{ unapprovedCount, skippedCount, unapproved, skipped }`, turns existing approved subjects into pending `changed` entries (blocking calls until re-approved) and writes one config audit row: category `trusted_description`, action `unapprove_batch`, target `tool-description-gate.approved`, before `{ selectedCount, items }`, after `{ unapprovedCount, skippedCount, unapproved, skipped }`. Missing subjects are reported in `skipped` with `no-approved-description` and do not fail the batch. The console panel shows approved checkboxes, a single confirmation modal, the unapproved/skipped result, and an approval/unapproval history (`data-gate-history`) with kind and action filters (`approve`, `reject`, `approve_all`, `unapprove`, `unapprove_batch`).

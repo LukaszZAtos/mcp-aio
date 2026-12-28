@@ -30,6 +30,13 @@ export interface TokenBudgetSample {
   usd: number
 }
 
+export interface TokenBudgetHistorySample extends TokenBudgetSample {
+  periodStart: string
+  deltaCalls: number
+  deltaTokens: number
+  deltaUsd: number
+}
+
 interface StoredCounter extends TokenBudgetCounters {
   tokenId: string
   period: TokenBudgetConfig['period']
@@ -38,7 +45,11 @@ interface StoredCounter extends TokenBudgetCounters {
   alertedExceeded?: boolean
   /** R553: sampled usage points for scope sparklines (bounded). */
   samples?: TokenBudgetSample[]
+  /** R554: sampled usage kept across windows for history export/comparison. */
+  history?: TokenBudgetHistorySample[]
 }
+
+const MAX_BUDGET_HISTORY = 1000
 
 const MAX_BUDGET_SAMPLES = 120
 
@@ -138,6 +149,25 @@ export class TokenBudgetStore {
               })
             }
           }
+          const history: TokenBudgetHistorySample[] = []
+          if (Array.isArray(row.history)) {
+            for (const candidate of row.history.slice(-MAX_BUDGET_HISTORY)) {
+              if (!candidate || typeof candidate !== 'object') continue
+              const sample = candidate as Record<string, unknown>
+              const at = typeof sample.at === 'string' ? sample.at : ''
+              if (!at || !Number.isFinite(Date.parse(at))) continue
+              history.push({
+                at,
+                periodStart: typeof sample.periodStart === 'string' ? sample.periodStart : windowStart,
+                calls: Math.max(0, Math.round(Number(sample.calls) || 0)),
+                tokens: Math.max(0, Math.round(Number(sample.tokens) || 0)),
+                usd: roundUsd(Number(sample.usd) || 0),
+                deltaCalls: Math.max(0, Math.round(Number(sample.deltaCalls) || 0)),
+                deltaTokens: Math.max(0, Math.round(Number(sample.deltaTokens) || 0)),
+                deltaUsd: roundUsd(Number(sample.deltaUsd) || 0),
+              })
+            }
+          }
           counters[tokenId] = {
             tokenId,
             period,
@@ -150,6 +180,7 @@ export class TokenBudgetStore {
             alertedWarning: row.alertedWarning === true,
             alertedExceeded: row.alertedExceeded === true,
             samples,
+            history,
           }
         }
       }
@@ -191,6 +222,7 @@ export class TokenBudgetStore {
       alertedWarning: false,
       alertedExceeded: false,
       samples: [],
+      history: existing?.history ? [...existing.history] : [],
     } satisfies StoredCounter
   }
 
@@ -280,14 +312,31 @@ export class TokenBudgetStore {
       const lastSample = samples[samples.length - 1]
       const lastAt = lastSample ? Date.parse(lastSample.at) : Number.NaN
       if (!lastSample || !Number.isFinite(lastAt) || nowMs - lastAt >= sampleIntervalMs()) {
+        const at = new Date(nowMs).toISOString()
+        const deltaCalls = Math.max(0, counter.calls - (lastSample?.calls ?? 0))
+        const deltaTokens = Math.max(0, counter.tokens - (lastSample?.tokens ?? 0))
+        const deltaUsd = roundUsd(Math.max(0, counter.usd - (lastSample?.usd ?? 0)))
         samples.push({
-          at: new Date(nowMs).toISOString(),
+          at,
           calls: counter.calls,
           tokens: counter.tokens,
           usd: counter.usd,
         })
         if (samples.length > MAX_BUDGET_SAMPLES) samples.splice(0, samples.length - MAX_BUDGET_SAMPLES)
         counter.samples = samples
+        const history = Array.isArray(counter.history) ? [...counter.history] : []
+        history.push({
+          at,
+          periodStart: counter.windowStart,
+          calls: counter.calls,
+          tokens: counter.tokens,
+          usd: counter.usd,
+          deltaCalls,
+          deltaTokens,
+          deltaUsd,
+        })
+        if (history.length > MAX_BUDGET_HISTORY) history.splice(0, history.length - MAX_BUDGET_HISTORY)
+        counter.history = history
       }
       state.counters[storageKey] = counter
       await this.persistState(state)
@@ -346,6 +395,13 @@ export class TokenBudgetStore {
     const state = await this.loadState()
     const counter = state.counters[counterStorageKey(tokenId, scope)]
     return Array.isArray(counter?.samples) ? counter.samples : []
+  }
+
+  /** R554: sampled usage history across windows for export and period comparison. */
+  async readHistory(tokenId: string, scope?: TokenBudgetScopeRef | null): Promise<TokenBudgetHistorySample[]> {
+    const state = await this.loadState()
+    const counter = state.counters[counterStorageKey(tokenId, scope)]
+    return Array.isArray(counter?.history) ? counter.history : []
   }
 
   /** Read the raw persisted counter without rolling it (tests / diagnostics). */

@@ -126,3 +126,7 @@ or explicit renderToStaticMarkup fallback) and
 one alert at 50% and no alert below/after). Proof:
 `console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`,
 `console/docs/proof/r552-audit.md` and `console/docs/proof/r553-audit.md`.
+
+## R554 budget history CSV and two-period comparison
+
+`GET /api/token-budgets?format=csv&scopeType=key|group|model|tool&scopeName=<name>&from=<iso|ms>&to=<iso|ms>` exports sampled history rows (`token_id, token_label, scope_type, scope_name, period_start, at, calls, tokens, usd, delta_calls, delta_tokens, delta_usd`). Cells use RFC 4180 quoting; values starting with `=`, `+`, `-`, `@`, tab or CR get a leading apostrophe (formula protection). An empty range returns the header line only. Invalid `scopeType` returns 400 `invalid-budget-history-scope`; invalid `from`/`to` returns 400 `invalid-budget-history-time-filter`. The Costs budget editor renders `ScopeUsageComparison` (`data-budget-comparison`) with period A and period B inputs and two SVG series (`data-comparison-series="A"`/`"B"`) plus sums of delta calls, tokens and USD.

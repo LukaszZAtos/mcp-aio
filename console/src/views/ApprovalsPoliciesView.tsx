@@ -22,6 +22,7 @@ import { AgentBehaviorAuditPanel } from '../components/AgentBehaviorAuditPanel'
 
 const ConfigAuditPanel = lazy(() => import('../components/ConfigAuditPanel'))
 const HeaderMismatchSettingsPanel = lazy(() => import('../components/HeaderMismatchSettingsPanel'))
+const ConfigAuditSigningPanel = lazy(() => import('../components/ConfigAuditSigningPanel'))
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   ApprovalRequestRecord,
@@ -1553,6 +1554,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       </Suspense>
       <Suspense fallback={null}>
         <HeaderMismatchSettingsPanel refreshSignal={refreshSignal} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ConfigAuditSigningPanel refreshSignal={refreshSignal} />
       </Suspense>
     </div>
   )

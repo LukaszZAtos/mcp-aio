@@ -16,6 +16,10 @@ export type McpHeaderMismatchMode = 'error' | 'log-only'
 interface RuntimeSettingsState {
   schemaVersion: 1
   mcpHeaderMismatchMode: McpHeaderMismatchMode
+  /** R554: optional ISO deadline after which log-only automatically returns to error. */
+  mcpHeaderMismatchLogOnlyUntil: string | null
+  /** R554: window key whose automatic return was already audited. */
+  mcpHeaderMismatchExpiryAuditedFor: string | null
   updatedAt: string
   updatedBy: string
 }
@@ -33,6 +37,8 @@ export class RuntimeSettingsStore {
   private state: RuntimeSettingsState = {
     schemaVersion: 1,
     mcpHeaderMismatchMode: 'error',
+    mcpHeaderMismatchLogOnlyUntil: null,
+    mcpHeaderMismatchExpiryAuditedFor: null,
     updatedAt: new Date(0).toISOString(),
     updatedBy: 'default',
   }
@@ -49,9 +55,14 @@ export class RuntimeSettingsStore {
       const parsed = JSON.parse(raw) as Partial<RuntimeSettingsState>
       if (!parsed || typeof parsed !== 'object') return
       const mode = parseMcpHeaderMismatchMode(parsed.mcpHeaderMismatchMode) ?? 'error'
+      const rawUntil = typeof parsed.mcpHeaderMismatchLogOnlyUntil === 'string' ? parsed.mcpHeaderMismatchLogOnlyUntil : null
+      const until = rawUntil && Number.isFinite(Date.parse(rawUntil)) ? new Date(rawUntil).toISOString() : null
       this.state = {
         schemaVersion: 1,
         mcpHeaderMismatchMode: mode,
+        mcpHeaderMismatchLogOnlyUntil: until,
+        mcpHeaderMismatchExpiryAuditedFor:
+          typeof parsed.mcpHeaderMismatchExpiryAuditedFor === 'string' ? parsed.mcpHeaderMismatchExpiryAuditedFor : null,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : 'stored',
       }
@@ -59,6 +70,8 @@ export class RuntimeSettingsStore {
       this.state = {
         schemaVersion: 1,
         mcpHeaderMismatchMode: 'error',
+        mcpHeaderMismatchLogOnlyUntil: null,
+        mcpHeaderMismatchExpiryAuditedFor: null,
         updatedAt: new Date(0).toISOString(),
         updatedBy: 'default',
       }
@@ -76,20 +89,89 @@ export class RuntimeSettingsStore {
   async setMcpHeaderMismatchMode(
     mode: McpHeaderMismatchMode,
     actor: string,
-  ): Promise<{ previous: McpHeaderMismatchMode; mode: McpHeaderMismatchMode; updatedAt: string; updatedBy: string }> {
+    logOnlyUntil?: string | null,
+  ): Promise<{
+    previous: McpHeaderMismatchMode
+    previousUntil: string | null
+    mode: McpHeaderMismatchMode
+    logOnlyUntil: string | null
+    updatedAt: string
+    updatedBy: string
+  }> {
     const parsed = parseMcpHeaderMismatchMode(mode)
     if (!parsed) throw new Error('mode must be "error" or "log-only".')
+    let until: string | null = null
+    if (parsed === 'log-only' && logOnlyUntil) {
+      const ms = Date.parse(logOnlyUntil)
+      if (!Number.isFinite(ms)) throw new Error('logOnlyUntil must be a valid future ISO timestamp.')
+      until = new Date(ms).toISOString()
+    }
     return await withLock(this.lockDir, 'runtime-settings', async () => {
       const previous = this.state.mcpHeaderMismatchMode
+      const previousUntil = this.state.mcpHeaderMismatchLogOnlyUntil
       const now = new Date().toISOString()
       this.state = {
         schemaVersion: 1,
         mcpHeaderMismatchMode: parsed,
+        mcpHeaderMismatchLogOnlyUntil: parsed === 'log-only' ? until : null,
+        mcpHeaderMismatchExpiryAuditedFor: null,
         updatedAt: now,
         updatedBy: actor || 'operator',
       }
       await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
-      return { previous, mode: parsed, updatedAt: now, updatedBy: this.state.updatedBy }
+      return {
+        previous,
+        previousUntil,
+        mode: parsed,
+        logOnlyUntil: this.state.mcpHeaderMismatchLogOnlyUntil,
+        updatedAt: now,
+        updatedBy: this.state.updatedBy,
+      }
+    })
+  }
+
+  /** R554: audit and persist the automatic return to error once per expired window. */
+  async expireHeaderMismatchWindow(
+    windowKey: string,
+    actor: string,
+  ): Promise<{
+    audited: boolean
+    changed: boolean
+    previousMode: McpHeaderMismatchMode
+    previousUntil: string | null
+    nextMode: McpHeaderMismatchMode
+    nextUntil: string | null
+  }> {
+    return await withLock(this.lockDir, 'runtime-settings', async () => {
+      const previousMode = this.state.mcpHeaderMismatchMode
+      const previousUntil = this.state.mcpHeaderMismatchLogOnlyUntil
+      if (this.state.mcpHeaderMismatchExpiryAuditedFor === windowKey) {
+        return {
+          audited: false,
+          changed: false,
+          previousMode,
+          previousUntil,
+          nextMode: previousMode,
+          nextUntil: previousUntil,
+        }
+      }
+      const changed = previousMode === 'log-only' && previousUntil === windowKey
+      if (changed) {
+        this.state.mcpHeaderMismatchMode = 'error'
+        this.state.mcpHeaderMismatchLogOnlyUntil = null
+      }
+      this.state.mcpHeaderMismatchExpiryAuditedFor = windowKey
+      this.state.updatedAt = new Date().toISOString()
+      this.state.updatedBy = actor
+      await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
+      return {
+        audited: true,
+        changed,
+        previousMode,
+        previousUntil,
+        nextMode: changed ? 'error' : previousMode,
+        nextUntil: changed ? null : previousUntil,
+      }
     })
   }
 }

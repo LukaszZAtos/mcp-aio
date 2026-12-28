@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { apiRequest } from '../lib/api'
 import ScopeUsageSparkline from './ScopeUsageSparkline'
+import ScopeUsageComparison from './ScopeUsageComparison'
 import { __t } from '../lib/i18n'
 
 type BudgetPeriod = 'day' | 'week' | 'month'
@@ -35,12 +36,20 @@ interface ScopeSampleInfo {
   usd: number
 }
 
+interface ScopeHistoryInfo extends ScopeSampleInfo {
+  periodStart?: string
+  deltaCalls?: number
+  deltaTokens?: number
+  deltaUsd?: number
+}
+
 interface ScopeSnapshotInfo {
   scopeType: 'group' | 'model' | 'tool'
   scopeName: string
   scopeKey: string | null
   enabled: boolean
   samples?: ScopeSampleInfo[]
+  history?: ScopeHistoryInfo[]
   snapshot: {
     state: 'ok' | 'warning' | 'stop' | null
     usedTokens: number | null
@@ -62,6 +71,7 @@ export interface TokenBudgetEditorRow {
   configured: boolean
   budget: BudgetConfigInfo | null
   scopedSnapshots?: ScopeSnapshotInfo[]
+  history?: ScopeHistoryInfo[]
 }
 
 interface TokenBudgetEditorProps {
@@ -592,6 +602,18 @@ export default function TokenBudgetEditor({
           </div>
         )}
       </div>
+
+      {selected && (() => {
+        const entries: Array<{ scopeType: 'key' | 'group' | 'model' | 'tool'; scopeName: string; history: ScopeHistoryInfo[] }> = [
+          { scopeType: 'key', scopeName: selected.label?.trim() || selected.tokenId, history: selected.history ?? [] },
+          ...(selected.scopedSnapshots ?? []).map((item) => ({
+            scopeType: item.scopeType,
+            scopeName: item.scopeName,
+            history: item.history ?? [],
+          })),
+        ]
+        return <ScopeUsageComparison entries={entries} />
+      })()}
 
       {error && <p className="rounded-md border border-danger/60 bg-danger/10 px-3 py-2 text-body text-danger" role="alert">{error}</p>}
       {feedback && <p className="rounded-md border border-ok/60 bg-ok/10 px-3 py-2 text-body text-ink" role="status">{feedback}</p>}

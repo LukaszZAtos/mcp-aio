@@ -12223,5 +12223,310 @@
     "key": "r553.headers.updated",
     "pl": "Zmienione przez {0} o {1}",
     "en": "Changed by {0} at {1}"
+  },
+  {
+    "key": "r554.budget.aEnd",
+    "pl": "Koniec okresu A",
+    "en": "Period A end"
+  },
+  {
+    "key": "r554.budget.aStart",
+    "pl": "Poczatek okresu A",
+    "en": "Period A start"
+  },
+  {
+    "key": "r554.budget.bEnd",
+    "pl": "Koniec okresu B",
+    "en": "Period B end"
+  },
+  {
+    "key": "r554.budget.bStart",
+    "pl": "Poczatek okresu B",
+    "en": "Period B start"
+  },
+  {
+    "key": "r554.budget.comparisonHint",
+    "pl": "Wybierz dwa okresy i porownaj probkowane uzycie wybranego zakresu.",
+    "en": "Pick two periods and compare sampled usage for the selected scope."
+  },
+  {
+    "key": "r554.budget.comparisonTitle",
+    "pl": "Porownaj dwa okresy",
+    "en": "Compare two periods"
+  },
+  {
+    "key": "r554.budget.periodLabel",
+    "pl": "Okres {0}",
+    "en": "Period {0}"
+  },
+  {
+    "key": "r554.budget.periodSum",
+    "pl": "{0} wywolan · {1} tokenow · {2}",
+    "en": "{0} calls · {1} tokens · {2}"
+  },
+  {
+    "key": "r554.gate.actionAll",
+    "pl": "Wszystkie akcje",
+    "en": "All actions"
+  },
+  {
+    "key": "r554.gate.actionApprove",
+    "pl": "zatwierdzenie",
+    "en": "approve"
+  },
+  {
+    "key": "r554.gate.actionApproveAll",
+    "pl": "zatwierdzenie zbiorcze",
+    "en": "approve all"
+  },
+  {
+    "key": "r554.gate.actionReject",
+    "pl": "odrzucenie",
+    "en": "reject"
+  },
+  {
+    "key": "r554.gate.actionUnapprove",
+    "pl": "cofniecie",
+    "en": "unapprove"
+  },
+  {
+    "key": "r554.gate.actionUnapproveBatch",
+    "pl": "cofniecie zbiorcze",
+    "en": "bulk unapprove"
+  },
+  {
+    "key": "r554.gate.approvedEmpty",
+    "pl": "Brak zatwierdzonych opisow.",
+    "en": "No approved descriptions."
+  },
+  {
+    "key": "r554.gate.approvedHint",
+    "pl": "Zaznacz zatwierdzone opisy do cofniecia (razem: {0}).",
+    "en": "Select approved descriptions to unapprove ({0} total)."
+  },
+  {
+    "key": "r554.gate.approvedTitle",
+    "pl": "Zatwierdzone opisy",
+    "en": "Approved descriptions"
+  },
+  {
+    "key": "r554.gate.bulkConfirmButton",
+    "pl": "Cofnij zaznaczone",
+    "en": "Unapprove selected"
+  },
+  {
+    "key": "r554.gate.bulkConfirmIntro",
+    "pl": "Cofnac zatwierdzenie {0} wybranych opisow? Bedzie blokada do ponownego zatwierdzenia.",
+    "en": "Unapprove {0} selected description(s)? They will be blocked until approved again."
+  },
+  {
+    "key": "r554.gate.bulkConfirmTitle",
+    "pl": "Potwierdz cofniecie zbiorcze",
+    "en": "Confirm bulk unapprove"
+  },
+  {
+    "key": "r554.gate.bulkResult",
+    "pl": "Cofnieto: {0}, pominieto: {1}.",
+    "en": "Unapproved: {0}, skipped: {1}."
+  },
+  {
+    "key": "r554.gate.historyAction",
+    "pl": "Akcja",
+    "en": "Action"
+  },
+  {
+    "key": "r554.gate.historyEmpty",
+    "pl": "Brak historii dla tego filtra.",
+    "en": "No approval history for this filter."
+  },
+  {
+    "key": "r554.gate.historyHint",
+    "pl": "Zatwierdzenia, odrzucenia i cofniecia z czasem i aktorem.",
+    "en": "Approvals, rejections and unapprovals with time and actor."
+  },
+  {
+    "key": "r554.gate.historyTitle",
+    "pl": "Historia zatwierdzen i cofniec",
+    "en": "Approval and unapproval history"
+  },
+  {
+    "key": "r554.gate.unapproveSelected",
+    "pl": "Cofnij zaznaczone ({0})",
+    "en": "Unapprove selected ({0})"
+  },
+  {
+    "key": "r554.headers.clientColumn",
+    "pl": "Klient",
+    "en": "Client"
+  },
+  {
+    "key": "r554.headers.clientsEmpty",
+    "pl": "Brak zarejestrowanych klientow.",
+    "en": "No client requests recorded yet."
+  },
+  {
+    "key": "r554.headers.invalidUntil",
+    "pl": "Podaj prawidlowa date i czas okna log-only.",
+    "en": "Enter a valid date and time for the log-only window."
+  },
+  {
+    "key": "r554.headers.metricHeaderless",
+    "pl": "Bez naglowkow",
+    "en": "Headerless"
+  },
+  {
+    "key": "r554.headers.metricMismatches",
+    "pl": "Rozjazdy",
+    "en": "Mismatches"
+  },
+  {
+    "key": "r554.headers.metricRate",
+    "pl": "Wskaznik",
+    "en": "Rate"
+  },
+  {
+    "key": "r554.headers.metricRequests",
+    "pl": "Zadania",
+    "en": "Requests"
+  },
+  {
+    "key": "r554.headers.metricWithHeaders",
+    "pl": "Z naglowkami",
+    "en": "With headers"
+  },
+  {
+    "key": "r554.headers.metricsHint",
+    "pl": "Podsumowanie rozjazdow naglowkow i klientow z licznikow zadan.",
+    "en": "Summary of header/body discrepancies and clients from request counters."
+  },
+  {
+    "key": "r554.headers.metricsTitle",
+    "pl": "Metryki zgodnosci klientow",
+    "en": "Client compatibility metrics"
+  },
+  {
+    "key": "r554.headers.untilHint",
+    "pl": "Opcjonalne; po oknie tryb wraca automatycznie do error i trafia do audytu.",
+    "en": "Optional; when the window passes, mode automatically returns to error and is audited."
+  },
+  {
+    "key": "r554.headers.untilLabel",
+    "pl": "Okno log-only do",
+    "en": "Log-only window until"
+  },
+  {
+    "key": "r554.headers.windowActive",
+    "pl": "Okno log-only konczy sie: {0}",
+    "en": "Log-only window ends: {0}"
+  },
+  {
+    "key": "r554.signing.activeKey",
+    "pl": "Aktywny identyfikator klucza",
+    "en": "Active key id"
+  },
+  {
+    "key": "r554.signing.auditHint",
+    "pl": "Aktywny klucz podpisuje nowe eksporty; stare klucze weryfikuja w okresie przejsciowym. Sekrety nie trafiaja do audytu.",
+    "en": "The active key signs new exports; old keys verify during the transition. Secrets are never written to the audit log."
+  },
+  {
+    "key": "r554.signing.envManaged",
+    "pl": "Klucze sa zarzadzane zmiennymi srodowiskowymi; rotacja z panelu jest wylaczona, gdy sa ustawione.",
+    "en": "Signing keys are managed by environment variables; panel rotation is disabled while they are set."
+  },
+  {
+    "key": "r554.signing.errorLoad",
+    "pl": "Nie udalo sie wczytac kluczy podpisu.",
+    "en": "Could not load signing keys."
+  },
+  {
+    "key": "r554.signing.errorRotate",
+    "pl": "Nie udalo sie obrocic klucza podpisu.",
+    "en": "Could not rotate the signing key."
+  },
+  {
+    "key": "r554.signing.generatedSecret",
+    "pl": "Wygenerowany sekret (pokazany raz): {0}",
+    "en": "Generated secret (shown once): {0}"
+  },
+  {
+    "key": "r554.signing.invalidTransition",
+    "pl": "Podaj prawidlowa przyszla date przejscia.",
+    "en": "Enter a valid future transition date and time."
+  },
+  {
+    "key": "r554.signing.keyHistory",
+    "pl": "Historia kluczy",
+    "en": "Key history"
+  },
+  {
+    "key": "r554.signing.newKeyId",
+    "pl": "Nowy identyfikator klucza",
+    "en": "New key id"
+  },
+  {
+    "key": "r554.signing.newSecret",
+    "pl": "Nowy sekret (opcjonalnie)",
+    "en": "New secret (optional)"
+  },
+  {
+    "key": "r554.signing.newSecretPlaceholder",
+    "pl": "16+ znakow; wygenerowany gdy puste",
+    "en": "16+ characters; generated if empty"
+  },
+  {
+    "key": "r554.signing.noKey",
+    "pl": "Brak klucza podpisu",
+    "en": "No signing key"
+  },
+  {
+    "key": "r554.signing.rotate",
+    "pl": "Obroc klucz podpisu",
+    "en": "Rotate signing key"
+  },
+  {
+    "key": "r554.signing.rotated",
+    "pl": "Obrocono klucz podpisu: {0}.",
+    "en": "Signing key rotated: {0}."
+  },
+  {
+    "key": "r554.signing.rotating",
+    "pl": "Obracanie...",
+    "en": "Rotating..."
+  },
+  {
+    "key": "r554.signing.subtitle",
+    "pl": "Obracaj klucz HMAC uzywany do weryfikacji podpisanych eksportow JSONL, CSV i XLSX.",
+    "en": "Rotate the HMAC key used for signed JSONL, CSV and XLSX export verification."
+  },
+  {
+    "key": "r554.signing.title",
+    "pl": "Rotacja klucza podpisu audytu konfiguracji",
+    "en": "Config audit signing key rotation"
+  },
+  {
+    "key": "r554.signing.transition",
+    "pl": "Przejscie starego klucza",
+    "en": "Old-key transition"
+  },
+  {
+    "key": "r554.signing.transitionActive",
+    "pl": "aktywne",
+    "en": "active"
+  },
+  {
+    "key": "r554.signing.transitionExpired",
+    "pl": "wygaslo",
+    "en": "expired"
+  },
+  {
+    "key": "r554.signing.transitionNone",
+    "pl": "Brak terminu przejscia",
+    "en": "No transition deadline"
+  },
+  {
+    "key": "r554.signing.transitionUntil",
+    "pl": "Przejscie do (opcjonalnie)",
+    "en": "Transition until (optional)"
   }
 ]
