@@ -487,7 +487,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
       </div>
 
       {previewOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="approve-all-preview-title">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 p-4" role="dialog" aria-modal="true" aria-labelledby="approve-all-preview-title">
           <div className="max-h-[88vh] w-full max-w-4xl overflow-auto rounded-lg border border-line bg-surface p-4 text-xs shadow-xl" data-approve-all-modal>
             <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
               <div>
