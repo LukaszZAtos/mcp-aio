@@ -121,7 +121,7 @@ All four suites are in `scripts/test-plan.mjs` shard 4 at the end of the plan
 | `npm run check:facts` (root) | match: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `node agent-env-mcp-server/scripts/verify-docs.mjs` (root) | PASS: every link, anchor and number matches |
 | `node scripts/chunk-report.mjs --check-budget` (console) | PASS: 53/53 routes; `call-health` 138 854 B <= 139 799 B; `reflections` 144 829 B <= 150 363 B |
-| `node scripts/build-id.mjs --write/--check` (root) | written `184d651da5a0f2c2`, then `--check` PASS |
+| `node scripts/build-id.mjs --write/--check` (root) | written `23370582c200521c`, then `--check` PASS |
 | `npm run check:screenshots` (root) | PASS after capture-hero for the R550 UI commit |
 | root `npm run build` | PASS (vite build, postbuild, inline-css, check-images, check-budget) |
 
