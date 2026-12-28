@@ -44,24 +44,25 @@ Decision on the gate limit: `coldStartMs` stays at 950 ms in R558. The optimisat
 ## Gates and verification
 
 - `npx tsc --noEmit` (console): pass.
-- `npm run typecheck` (root): to record.
-- `npm run i18n:gate`: to record; `i18n-build`: to record.
-- `npm run security:scan`: to record.
-- `npm run check:facts`: to record.
-- `node agent-env-mcp-server/scripts/verify-docs.mjs`: to record.
-- Component budgets: to record (`call-health` ≤ 139 799 B, `reflections` ≤ 150 363 B).
-- `npm run build:server`, root `npm run build`, `build-id`, `check:screenshots`, `verify:generated`: to record.
-- Full `npm test` (132 planned commands): to record.
-- CI and startup gate runs: to record.
+- `npm run typecheck` (root): pass.
+- `npm run i18n:gate`: pass (137 UI files + server files, 109 allowlisted texts, 4 allowlisted paths); `npx tsx scripts/i18n-build.mts --check`: 8829 keys, 0 gaps.
+- `npm run security:scan`: pass.
+- `npm run check:facts`: pass (0.1.75, 397 tools, 53 groups, 20 hosts).
+- `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass.
+- Component budgets (`node scripts/chunk-report.mjs --check-budget`): pass; `call-health` 138 846 B (limit 139 799 B), `reflections` 144 816 B (limit 150 363 B), per-route JS gzip budgets 53/53 pass.
+- `npm run build:server`: pass. Root `npm run build`: pass (`check-budget: within budget`). `build-id --write`: `f710890b9578598a`; `check:screenshots`: PASS (6 localized screenshots from `ed7bfeefafed`); `npm run verify:generated`: PASS 22/22 artifacts fresh.
+- Full `npm test` (132 planned commands): pass, `console shard passed: 132 command(s) in 642s`, exit 0 (log `/tmp/r558-npm-test2.log`). First run failed only the R556 trend scope count after the new key scope entry; `32844b02` updated that test and the full rerun passed.
+- CI and startup gate runs: pending push (to record).
 
 ## Commits
 
 - `f01ac1f1` perf(console): R558 precompute injection pattern trigger table and skip absent patterns in detection
 - `f2802790` perf(console): R558 lazy-load coordination hub module on first route or tool call
 - `4850a4d4` perf(console): R558 lazy-load tool search probe module only on probe requests
-- feature/docs/tests/proof commit: to record
-- hero/build-id/build chore: to record
-- evidence/docs commits: to record
+- `ed7bfeef` feat(console): R558 CI startup profile comparison, forecast-history UI filter, methods CSV time filter, anchor manifest UI (code, tests, docs, CHANGELOG, site 6 languages, proof)
+- `5a9611d0` chore(site): refresh hero screenshots and build id for R558
+- `32844b02` fix(console): account for R558 key scope entry in R556 trend view test
+- docs proof/evidence commit: this commit
 
 ## Blockers and R559 candidates
 
