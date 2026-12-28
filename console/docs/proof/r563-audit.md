@@ -55,13 +55,16 @@ Plan count unchanged (146); no new file. Extended: `tests/r562-lazy-modules.test
 - `node scripts/build-id.mjs --write`: `a7d9230d30039503` written; root build refreshed.
 - `npm run check:screenshots`: pass — 6 localized screenshots match page languages, hashes and console UI history (`76f1c2481965`).
 - Full `npm test`: pass — 146 commands in 876 s, exit 0.
-- CI, startup gate (850 ms limit) and rolling comparison: to record.
+- CI run `52371866066` on `7af70805`: success. Memory load pass: `rssAfterGcVsStartPct=16.12` (limit 20, baseline 120 MB floor, raw 20.32%), `rssAfter100Mb` 162.29 MB ≤ 450, `growthFinalVs100Pct` 5.12% ≤ 15. CI log: `MEMORY_TREND metric=rssAfterGcVsStartPct samples=5 first=16.55 last=16.11 direction=down values=16.55,16.35,15.95,16.12,16.11 rawValues=20.77,20.03,20.42,20.31,20.32 rawDirection=down baselineFloorMb=120` and `MEMORY_TREND_DECISION accepted=true status=PASS metric=rssAfterGcVsStartPct flooredPct=16.12 rawPct=20.32 flooredDirection=down rawDirection=down limit=20 baselineFloorMb=120 reason=floored-check-pass`.
+- Startup and memory gate run `52371866204` on `7af70805`: success under 850 ms. `coldStartMs` 478.12 ms (limit 850, 372 ms headroom); `rssAfterStartMb` 116.21 MB ≤ 218 MB; `rssAfter100CallsMb` 161.71 MB ≤ 270 MB.
+- Rolling comparison: `STARTUP_PROFILE_COMPARE status=ok previousRun=52362210281 currentRun=52371866204 windowCount=5 totalDeltaMs=-48 modulesDeltaMs=-51 initDeltaMs=-6 routesDeltaMs=0 windowModulesMedianMs=368 windowModulesStdevMs=65.1 warnings=none`.
 
 ## Commits
 
 - `76f1c248` feat(console): R563 lazy watchdog/browser helpers, tool/client compliance trend rows, preset rename/reorder, memory trend decision (includes tests, i18n, docs, CHANGELOG, site point and this proof)
 - `13964505` chore(site): refresh build id for R563
-- evidence/docs commit: record full test results; final CI/gate results commit after push
+- `7af70805` docs: record R563 gate results and full test run
+- final proof/CI results commit: record final CI run, gate under 850 ms, rolling comparison and memory trend decision
 
 ## Blockers and R564 candidates
 
