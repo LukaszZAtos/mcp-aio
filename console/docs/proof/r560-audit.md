@@ -35,22 +35,27 @@ Existing tests updated for the new methods CSV `trend` column (`r557-headers-...
 ## Gates and verification
 
 - `npx tsc --noEmit` (console): pass.
-- `npm run typecheck` (root): to record.
-- `npm run i18n:gate`: to record; `i18n-build`: to record.
-- `npm run security:scan`: to record.
-- `npm run check:facts`: to record.
-- `node agent-env-mcp-server/scripts/verify-docs.mjs`: to record.
-- Component budgets: to record (`call-health` ≤ 139 799 B, `reflections` ≤ 150 363 B).
-- `npm run build:server`, root `npm run build`, `build-id`, `check:screenshots`, `verify:generated`: to record.
-- Full `npm test` (140 planned commands): to record.
+- `npm run typecheck` (root): pass.
+- `npx tsx scripts/i18n-build.mts --check`: pass — 8845 keys (2616 hand-written, 6229 extracted), de/es/uk/fr 8845/8845, 0 gaps.
+- `npm run i18n:gate`: pass — 137 UI files + server files, 109 allowlisted texts, 4 allowlisted paths.
+- `npm run security:scan`: pass (exit 0; one documented intentional near-duplicate exemption `workflow_runs`).
+- `npm run check:facts`: pass — 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (github main).
+- `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass — every link/anchor/number matches the registry.
+- Component budgets: pass — `call-health` 138 838 ≤ 139 799 B, `reflections` 144 811 ≤ 150 363 B; per-route JS gzip budgets 53/53 pass (default overview 130 873 B of 333 587 B).
+- `npm run build:server`: pass (async chunks `memory-fusion-*.mjs`, `trace-prompt-optimizer-*.mjs`, `timeline-debugger-*.mjs` emitted).
+- Root `npm run build`: pass (PL gallery start 77.6 kB of 150 kB, theme switch 74.6 kB of 250 kB, lazy set 66 files 1605.4 kB of 1800 kB).
+- `node scripts/build-id.mjs --write`: `bc71f9419aa247ec` written; root build refreshed.
+- `npm run check:screenshots`: pass — 6 localized screenshots match page languages, hashes and console UI history (`ed31c2c29821`).
+- `npm run verify:generated`: pass — 22/22 artifacts fresh.
+- Full `npm test`: pass — 140 commands in 772 s, exit 0.
 - CI, startup gate and rolling comparison: to record.
 
 ## Commits
 
 - `fe45aba2` perf(console): R560 lazy-load memory fusion, trace prompt optimizer and timeline debugger
-- feature/docs/tests/proof commit: to record
-- hero/build-id/build chore: to record
-- evidence/docs commits: to record
+- `ed31c2c2` feat(console): R560 forecast 30d/persistence, per-method trend, automatic anchor mismatch alerts (includes tests, i18n, docs, CHANGELOG, site point and this proof)
+- `4f427da0` chore(site): refresh hero screenshots and build id for R560
+- proof evidence commit: to record
 
 ## Blockers and R561 candidates
 
