@@ -41,16 +41,16 @@ Measurements:
 - `npm run security:scan`: pass.
 - `npm run check:facts`: pass (0.1.75, 397 tools, 53 groups, 20 hosts).
 - `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass.
-- Component budgets: to record (`call-health` ≤ 139 799 B, `reflections` ≤ 150 363 B).
-- `npm run build:server`, root `npm run build`, `build-id --write --check`, `check:screenshots`, `verify:generated`: to record.
-- Full `npm test` (128 planned commands): to record.
-- CI runs: to record (`ci.yml` and `Server startup and memory gate`).
+- Component budgets (`node scripts/chunk-report.mjs --check-budget`): pass; `call-health` 138 856 B (limit 139 799 B), `reflections` 144 828 B (limit 150 363 B), per-route JS gzip budgets 53/53 pass.
+- `npm run build:server`: pass. Root `npm run build`: pass (checks, asset budgets, `check-budget: within budget`). `build-id --write`: `6cfe61d34deaa34c`; `check:screenshots`: PASS (6 localized screenshots from `016a9c68f9f6`); `npm run verify:generated`: PASS 22/22 artifacts fresh.
+- Full `npm test` (128 planned commands): pass, `console shard passed: 128 command(s) in 723s`, exit 0 (log `/tmp/r557-npm-test.log`).
+- CI runs: pending push (to record: `ci.yml` and `Server startup and memory gate`).
 
 ## Commits
 
-- feat commit: to record.
-- hero/build-id/build chore: to record.
-- docs proof/evidence commit: to record.
+- feat commit: `016a9c68` (feat(console): R557 forecast chart/alerts/history CSV, gate expiry policy/notices/filtered restore, audit anchor history/manifest/confirmed rotation, header threshold/range/methods CSV, startup profiling).
+- hero/build-id/build chore: `4dfbeb9b` (chore(site): refresh hero screenshots and build id for R557).
+- docs proof/evidence commit: this commit.
 
 ## Blockers and R558 candidates
 
