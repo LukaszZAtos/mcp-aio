@@ -18,8 +18,14 @@ Date: 28 December 2026. Base: `main` after R553 (`1b7ce14d`). Version unchanged 
 
 ## Results
 
-Pending final run.
+- `NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit --pretty false`: PASS (exit 0).
+- Four R554 tests run individually and inside the full suite: PASS. Chromium headless shell was available locally; all four real browser checks passed (budget A/B comparison, gate checkbox+modal+history, signing panel rotation, header metrics+window). CI console suites without Chromium use the explicit source fallback paths in each test.
+- Full `npm test`: PASS, 116 commands in 617s (exit 0), including the four R554 test files and `tests/test-plan.test.ts`.
+- Gates: `npx tsx scripts/i18n-build.mts --check` PASS; `npm run i18n:gate` PASS (hardcoded gate OK); `npm run security:scan` PASS (high=0, poisoningBlocking=0, surfacePin=match); `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS; `npm run check:facts` PASS (0.1.75, 397 tools in 53 groups, 88 test suites); `npm run verify:generated` PASS 22/22 fresh after build-id refresh; `node scripts/chunk-report.mjs --check-budget` PASS 53/53 routes and site budgets within limits.
+- Budgets explicitly checked: `call-health` 138868 B <= 139799 B PASS; `reflections` 144836 B <= 150363 B PASS (chunk report); site build check-budget PASS.
+- Hero/build/screenshots: `capture-hero.mjs` PASS (6 localized hero captures, commit 938e6e803ac2); `node scripts/build-id.mjs --write` produced `97f86a0607f0b96e`; root `npm run build` PASS; `npm run check:screenshots` PASS (shots from 938e6e803ac2, last console UI change 938e6e80).
+- Commits: `938e6e80` feat R554; `ebce0403` chore(site) hero/build-id; docs commit follows. Version remains 0.1.75; no publish, tag or force push.
 
 ## Blockers
 
-None.
+None. Note: CI console-suites jobs have no Chromium; R554 UI browser checks there take the explicit source fallback and report it in PASS lines.
