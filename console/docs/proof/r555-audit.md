@@ -18,8 +18,14 @@ Date: 28 December 2026. Base: `main` after R554 (`508a8136`). Version unchanged 
 
 ## Results
 
-Pending final run.
+- `NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit --pretty false` and root `npm run typecheck`: PASS (exit 0).
+- Four R555 tests run individually and inside the full suite: PASS. Chromium headless shell was available locally; all four real browser checks passed (forecast + A/B download, gate expiry input + restore, header method/trend/threshold panel). CI console suites without Chromium use explicit source fallback paths.
+- Full `npm test`: PASS, 120 commands in 619s (exit 0), including the four R555 test files and `tests/test-plan.test.ts`.
+- Gates: `npx tsx scripts/i18n-build.mts --check` PASS; `npm run i18n:gate` PASS; `npm run security:scan` PASS (high=0, poisoningBlocking=0); `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS; `npm run check:facts` PASS (0.1.75, 397 tools in 53 groups, 88 test suites); `npm run verify:generated` PASS 22/22 fresh after build-id refresh; `node scripts/chunk-report.mjs --check-budget` PASS 53/53 routes and site budgets.
+- Budgets explicitly checked: `call-health` 138832 B <= 139799 B PASS; `reflections` 144806 B <= 150363 B PASS.
+- Hero/build/screenshots: `capture-hero.mjs` PASS (6 localized captures, commit 19929e2d665c); `node scripts/build-id.mjs --write` produced `0d8c8b21e5cee921`; root `npm run build` PASS; `npm run check:screenshots` PASS (shots from 19929e2d665c).
+- Commits: `19929e2d` feat R555; `45eb3d3c` chore(site) hero/build-id; docs commit follows. Version remains 0.1.75; no publish, tag or force push.
 
 ## Blockers
 
-Pending CI and diagnosis of the pre-existing Server startup and memory gate workflow.
+- The pre-existing `Server startup and memory gate` workflow fails on main before and after R555 (same on R553/R554 commits); not changed in R555. Diagnosis from the workflow log (`run 52244113821`, Node v22.24.0, linux x64, 4 cpus): `TIMING_METRIC gate=startup-memory-gate metric=coldStartMs samples=31 min=799.35 median=824.77 p95=838.33 max=863.86 value=824.77 limit=675 ok=FAIL`, while memory checks pass (`rssAfterStartMb=131.59 limit=218 ok=PASS`, `rssAfter100CallsMb=172.92 limit=270 ok=PASS`, `rssAfterFirstToolCallMb=151.27`). The gate fails only on the cold-start median exceeding the fixed 675 ms threshold.
