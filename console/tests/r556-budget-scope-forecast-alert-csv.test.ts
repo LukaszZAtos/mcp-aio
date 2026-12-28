@@ -391,6 +391,7 @@ try {
 
   const rows = await api<Json>('/api/token-budgets')
   const row = (rows.body.items as Json[]).find((item) => item.tokenId === tokenId)
+  assert.ok(row, 'budget row exists')
   assert.equal(row.historyForecast?.warningPct, 25, 'base forecast uses configured threshold')
   const scoped = row.scopedSnapshots as Json[]
   assert.equal(scoped.filter((item) => ['group', 'model', 'tool'].includes(item.scopeType)).length, 3)
