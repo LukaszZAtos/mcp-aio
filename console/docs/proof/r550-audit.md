@@ -134,5 +134,10 @@ languages.
 
 ## CI
 
-Pending push and check of the `main` CI run. If `actions/checkout` stalls,
-cancel the run and use `workflow_dispatch` as before.
+Pushed to `main`: `c0bc5d4f` (R550 feature, tests, docs, proof), `ca2fa5d4`
+(localized hero screenshots, final build id `23370582c200521c`) and `1c4c762c`
+(product checked date from the midnight build). CI run **52199427044** on
+`1c4c762c` completed with **32/32 jobs success** (all four console test shards
+including the four R550 suites, typecheck/gates, widths, dependency/surface
+scan, container image, root site and context-cost checks). No
+`actions/checkout` stall occurred, so no `workflow_dispatch` rerun was needed.
