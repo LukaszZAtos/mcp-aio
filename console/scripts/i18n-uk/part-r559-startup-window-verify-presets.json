@@ -1,0 +1,13 @@
+{
+  "r559.audit.verifyButton": "Pereviryty lantsiuh i ankhory",
+  "r559.audit.verifyDetail": "Ankhory: {0}, zapysy audytu: {1}",
+  "r559.audit.verifyError": "Perevirka ankhori ne vdalasia.",
+  "r559.audit.verifyMismatch": "Perevirka lantsiuha: rozbizhnist ({0})",
+  "r559.audit.verifyOk": "Perevirka lantsiuha: ok",
+  "r559.audit.verifying": "Perevirka...",
+  "r559.budget.presets": "Presety chasu",
+  "r559.budget.preset1h": "1h (uk)",
+  "r559.budget.preset24h": "24h (uk)",
+  "r559.budget.preset7d": "7d (uk)",
+  "r559.budget.presetAll": "Uvei chas"
+}

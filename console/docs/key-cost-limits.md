@@ -158,3 +158,10 @@ Budgets and group/model/tool overrides accept `forecastThresholdPct` (0–100, d
 `GET /api/token-budgets?format=csv&mode=forecast-history` now accepts `from`/`to` (aliases `since`/`until`, ISO timestamp or epoch milliseconds) together with `scopeType`/`scopeName`. Forecast values for each sample are still computed from the full history up to that sample, and only rows whose `at` falls inside the range are emitted. Invalid bounds or `from` after `to` return 400 `invalid-budget-history-time-filter`; an empty range returns the header line only.
 
 The Costs budget editor adds a forecast history filter (`data-forecast-history-filter`) with budget scope (`data-forecast-history-scope`: all/key/group/model/tool), scope name (`data-forecast-history-scope-name`), `From`/`To` datetime inputs (`data-forecast-history-from`, `data-forecast-history-to`) and an `Export forecast history CSV` button (`data-forecast-history-export`). The filter applies to the `ScopeForecastTrend` charts (including the key scope entry) and the export passes the same scope and time parameters to `mode=forecast-history`; an empty result shows `data-forecast-history-empty`.
+
+
+## R559 forecast history time presets
+
+`GET /api/token-budgets?format=csv&mode=forecast-history` accepts `preset=1h|24h|7d`. When present, a missing `from` defaults to now minus the preset duration and a missing `to` defaults to now; explicit `from`/`to` override the preset bounds. Unknown presets return 400 `invalid-budget-history-time-preset`; the existing time validation (`invalid-budget-history-time-filter`), RFC 4180 quoting and formula protection are unchanged.
+
+The Costs forecast history filter adds `data-forecast-history-presets` buttons for `1h`, `24h`, `7d` and `All time` (`data-forecast-history-preset`). A preset fills the From/To inputs with the matching local range, filters the `ScopeForecastTrend` history points, and the CSV export sends those same bounds, so the UI view and `mode=forecast-history` stay consistent.

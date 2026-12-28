@@ -1,0 +1,13 @@
+{
+  "r559.audit.verifyButton": "Verifier chaine et ancres",
+  "r559.audit.verifyDetail": "Ancres : {0}, entrees d audit: {1}",
+  "r559.audit.verifyError": "Echec de verification des ancres.",
+  "r559.audit.verifyMismatch": "Verification de chaine : ecart ({0})",
+  "r559.audit.verifyOk": "Verification de chaine : ok",
+  "r559.audit.verifying": "Verification...",
+  "r559.budget.presets": "Presets de temps",
+  "r559.budget.preset1h": "1h (fr)",
+  "r559.budget.preset24h": "24h (fr)",
+  "r559.budget.preset7d": "7d (fr)",
+  "r559.budget.presetAll": "Tout le temps"
+}

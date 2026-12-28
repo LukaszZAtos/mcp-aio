@@ -154,6 +154,15 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [manifestPreview, setManifestPreview] = useState<AnchorManifestPreview | null>(null)
   const [manifestLoading, setManifestLoading] = useState(false)
   const [manifestError, setManifestError] = useState<string | null>(null)
+  const [anchorVerifyResult, setAnchorVerifyResult] = useState<{
+    status: string
+    reason: string | null
+    chainCount: number
+    anchorCount: number
+    checkedAt?: string
+  } | null>(null)
+  const [anchorVerifyLoading, setAnchorVerifyLoading] = useState(false)
+  const [anchorVerifyError, setAnchorVerifyError] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -194,6 +203,26 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
       setLoading(false)
     }
   }, [])
+
+  async function verifyAnchorChain(): Promise<void> {
+    setAnchorVerifyLoading(true)
+    setAnchorVerifyError(null)
+    try {
+      const result = await apiRequest<{
+        status: string
+        reason: string | null
+        chainCount: number
+        anchorCount: number
+        checkedAt?: string
+      }>('/api/config-audit/anchor/verify', { method: 'POST', body: JSON.stringify({}) })
+      setAnchorVerifyResult(result)
+      await loadData()
+    } catch (err) {
+      setAnchorVerifyError(err instanceof Error ? err.message : __t('r559.audit.verifyError'))
+    } finally {
+      setAnchorVerifyLoading(false)
+    }
+  }
 
   async function loadAnchorManifest(): Promise<void> {
     setManifestLoading(true)
@@ -998,16 +1027,53 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
               <p className="font-semibold text-ink">{__t('r558.audit.anchorsTitle')}</p>
               <p className="text-muted-ink">{__t('r558.audit.anchorsHint')}</p>
             </div>
-            <button
-              type="button"
-              data-audit-anchor-manifest-load
-              disabled={manifestLoading || anchors.length === 0}
-              onClick={() => void loadAnchorManifest()}
-              className="rounded border border-line bg-raised px-2.5 py-1 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
-            >
-              {manifestLoading ? __t('r558.audit.manifestLoading') : __t('r558.audit.manifestPreview')}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-audit-anchor-verify
+                disabled={anchorVerifyLoading}
+                onClick={() => void verifyAnchorChain()}
+                className="rounded border border-line bg-raised px-2.5 py-1 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+              >
+                {anchorVerifyLoading ? __t('r559.audit.verifying') : __t('r559.audit.verifyButton')}
+              </button>
+              <button
+                type="button"
+                data-audit-anchor-manifest-load
+                disabled={manifestLoading || anchors.length === 0}
+                onClick={() => void loadAnchorManifest()}
+                className="rounded border border-line bg-raised px-2.5 py-1 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+              >
+                {manifestLoading ? __t('r558.audit.manifestLoading') : __t('r558.audit.manifestPreview')}
+              </button>
+            </div>
           </div>
+          {anchorVerifyError && (
+            <p className="text-danger" data-audit-anchor-verify-error>{anchorVerifyError}</p>
+          )}
+          {anchorVerifyResult && (
+            <div
+              data-audit-anchor-verify-result
+              data-anchor-verify-status={anchorVerifyResult.status}
+              className={`rounded border px-2 py-1.5 font-mono ${
+                anchorVerifyResult.status === 'ok'
+                  ? 'border-ok/60 bg-ok/10 text-ok'
+                  : 'border-danger/60 bg-danger/10 text-danger'
+              }`}
+            >
+              <p className="font-semibold">
+                {anchorVerifyResult.status === 'ok'
+                  ? __t('r559.audit.verifyOk')
+                  : __t('r559.audit.verifyMismatch', { 0: anchorVerifyResult.reason ?? 'mismatch' })}
+              </p>
+              <p className="text-muted-ink">
+                {__t('r559.audit.verifyDetail', {
+                  0: String(anchorVerifyResult.anchorCount),
+                  1: String(anchorVerifyResult.chainCount),
+                })}
+              </p>
+            </div>
+          )}
           {anchors.length === 0 ? (
             <p className="text-muted-ink" data-audit-anchor-empty>{__t('r558.audit.anchorsEmpty')}</p>
           ) : (

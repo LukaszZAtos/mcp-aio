@@ -199,3 +199,10 @@ Key rotation can remove old keys immediately with `removeOldKeys: true` on `POST
 ## R558 anchor history and manifest preview in the console
 
 The audit panel adds an anchor history block (`data-audit-anchor-panel`) fed by `GET /api/config-audit/anchors`. Each signed checkpoint (`data-audit-anchor-item`) shows its count, head, key id, time, full `prevAnchorHash` (`data-anchor-prev-hash-line`, first anchor `null`) and the audit entry range it covers (`data-anchor-coverage`: entries previous count + 1 to this count). The `Preview anchor manifest` button (`data-audit-anchor-manifest-load`) loads `GET /api/config-audit/anchor/manifest` and renders `data-audit-anchor-manifest-preview` with the signed manifest summary, `anchorsDigest`, chain validity/count/head, key id, each manifest anchor with its previous hash and covered entry range, and an explicit statement of the audit entries covered by the manifest (`data-anchor-manifest-coverage`).
+
+
+## R559 anchor chain verification in the console
+
+`POST /api/config-audit/anchor/verify` (admin scope + operator role) verifies the audit JSONL hash chain, every signed anchor in the history (signature, `prevAnchorHash` chain link, prefix count and head against the JSONL entries) and the latest `config-audit-anchor.json` file signature/coverage. It returns `{ ok: true, status: 'ok' | 'mismatch', verified, reason, failedIndex, anchorCount, chainCount, chainValid, head, checkedAt }` with mismatch reasons such as `chain-invalid:<reason>`, `anchor-signature-invalid`, `anchor-chain-link`, `anchor-count-mismatch`, `anchor-head-mismatch`, `anchor-file-signature-invalid` or `anchor-file-mismatch`.
+
+Every verification writes a config audit row category `other`, action `verify_anchor`, target `config-audit.anchor`, before `{ anchorCount, chainCount, chainValid, head }` and after `{ status, reason, failedIndex, checkedAt }`. The anchor panel adds a `Verify chain and anchors` button (`data-audit-anchor-verify`) that shows the result (`data-audit-anchor-verify-result`, `data-anchor-verify-status=ok|mismatch`, reason and counts) and refreshes the audit list.

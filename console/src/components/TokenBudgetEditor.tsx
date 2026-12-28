@@ -194,6 +194,7 @@ export default function TokenBudgetEditor({
   const [forecastScopeName, setForecastScopeName] = useState('')
   const [forecastFrom, setForecastFrom] = useState('')
   const [forecastTo, setForecastTo] = useState('')
+  const [forecastPreset, setForecastPreset] = useState<'custom' | '1h' | '24h' | '7d' | 'all'>('custom')
   const [forecastExportBusy, setForecastExportBusy] = useState(false)
   const [forecastExportError, setForecastExportError] = useState<string | null>(null)
 
@@ -236,6 +237,25 @@ export default function TokenBudgetEditor({
       ...current,
       { id: nextScopeId(), kind, enabled: true, name: '', limitCalls: '', limitTokens: '', limitUsd: '', warningPct: '', forecastThresholdPct: '', mode: '' },
     ])
+  }
+
+  function toLocalDateTimeInput(ms: number): string {
+    const date = new Date(ms)
+    const pad = (value: number): string => String(value).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+
+  function applyForecastPreset(preset: '1h' | '24h' | '7d' | 'all'): void {
+    setForecastPreset(preset)
+    if (preset === 'all') {
+      setForecastFrom('')
+      setForecastTo('')
+      return
+    }
+    const durationMs = preset === '1h' ? 3_600_000 : preset === '24h' ? 86_400_000 : 7 * 86_400_000
+    const now = Date.now()
+    setForecastFrom(toLocalDateTimeInput(now - durationMs))
+    setForecastTo(toLocalDateTimeInput(now))
   }
 
   async function exportForecastHistoryCsv(): Promise<void> {
@@ -861,13 +881,41 @@ export default function TokenBudgetEditor({
                 className="w-36 rounded border border-line bg-canvas px-2 py-1 text-ink"
               />
             </label>
+            <div className="space-y-1" data-forecast-history-presets data-preset-active={forecastPreset}>
+              <span className="block text-muted-ink">{__t('r559.budget.presets')}</span>
+              <div className="flex flex-wrap gap-1">
+                {([
+                  { preset: '1h' as const, label: __t('r559.budget.preset1h') },
+                  { preset: '24h' as const, label: __t('r559.budget.preset24h') },
+                  { preset: '7d' as const, label: __t('r559.budget.preset7d') },
+                  { preset: 'all' as const, label: __t('r559.budget.presetAll') },
+                ]).map(({ preset, label }) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    data-forecast-history-preset={preset}
+                    onClick={() => applyForecastPreset(preset)}
+                    className={`rounded border px-2 py-1 text-micro ${
+                      forecastPreset === preset
+                        ? 'border-accent bg-accent/10 text-accent'
+                        : 'border-line bg-raised text-ink hover:bg-surface'
+                    } cursor-pointer`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <label className="space-y-1">
               <span className="block text-muted-ink">{__t('r558.budget.from')}</span>
               <input
                 type="datetime-local"
                 data-forecast-history-from
                 value={forecastFrom}
-                onChange={(event) => setForecastFrom(event.target.value)}
+                onChange={(event) => {
+                  setForecastFrom(event.target.value)
+                  setForecastPreset('custom')
+                }}
                 className="rounded border border-line bg-canvas px-2 py-1 font-mono text-ink"
               />
             </label>
@@ -877,7 +925,10 @@ export default function TokenBudgetEditor({
                 type="datetime-local"
                 data-forecast-history-to
                 value={forecastTo}
-                onChange={(event) => setForecastTo(event.target.value)}
+                onChange={(event) => {
+                  setForecastTo(event.target.value)
+                  setForecastPreset('custom')
+                }}
                 className="rounded border border-line bg-canvas px-2 py-1 font-mono text-ink"
               />
             </label>

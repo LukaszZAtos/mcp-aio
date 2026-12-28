@@ -7328,6 +7328,113 @@ export async function createMcpAioApp(
     }
   })
 
+  app.post('/api/config-audit/anchor/verify', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const checkedAt = new Date().toISOString()
+      const chain = await stores.configAudit.verifyChain()
+      const entries = await stores.configAudit.exportEntries({ limit: 100000 })
+      const anchors = await stores.configAudit.readAnchorHistory()
+      const keyring = stores.configAuditKeyring.snapshot()
+      let reason: string | null = chain.valid ? null : `chain-invalid:${chain.reason ?? 'invalid'}`
+      let failedIndex: number | null = null
+      if (reason === null) {
+        for (let index = 0; index < anchors.length; index += 1) {
+          const entry = anchors[index]!
+          const signature = verifyConfigAuditSignature({
+            body: JSON.stringify(entry.anchor),
+            signature: entry.signature,
+            keyId: entry.keyId,
+            persisted: keyring,
+          })
+          if (!signature.valid) {
+            reason = 'anchor-signature-invalid'
+            failedIndex = index
+            break
+          }
+          const expectedPrev =
+            index === 0
+              ? null
+              : createHash('sha256').update(JSON.stringify(anchors[index - 1]!.anchor)).digest('hex')
+          if ((entry.anchor.prevAnchorHash ?? null) !== expectedPrev) {
+            reason = 'anchor-chain-link'
+            failedIndex = index
+            break
+          }
+          if (entry.anchor.count < 0 || entry.anchor.count > entries.length) {
+            reason = 'anchor-count-mismatch'
+            failedIndex = index
+            break
+          }
+          const prefixHead = entry.anchor.count === 0 ? null : entries[entry.anchor.count - 1]?.hash ?? null
+          if (prefixHead !== (entry.anchor.head ?? null)) {
+            reason = 'anchor-head-mismatch'
+            failedIndex = index
+            break
+          }
+        }
+      }
+      const rawLatest = await readFile(stores.configAudit.anchorPath, 'utf8').catch(() => null)
+      if (reason === null && rawLatest) {
+        type LatestAnchor = { anchor?: { count?: number; head?: string | null }; signature?: string; keyId?: string | null }
+        let parsedLatest: LatestAnchor | null = null
+        try {
+          parsedLatest = JSON.parse(rawLatest) as LatestAnchor
+        } catch {
+          parsedLatest = null
+        }
+        const latestAnchor = parsedLatest?.anchor
+        if (!latestAnchor || typeof latestAnchor.count !== 'number') {
+          reason = 'anchor-file-invalid'
+        } else {
+          const sig = verifyConfigAuditSignature({
+            body: JSON.stringify(latestAnchor),
+            signature: parsedLatest?.signature ?? '',
+            keyId: parsedLatest?.keyId ?? null,
+            persisted: keyring,
+          })
+          if (!sig.valid) reason = 'anchor-file-signature-invalid'
+          else if (anchors.length > 0) {
+            const last = anchors[anchors.length - 1]!.anchor
+            if (last.count !== latestAnchor.count || (last.head ?? null) !== (latestAnchor.head ?? null)) {
+              reason = 'anchor-file-mismatch'
+            }
+          } else if (latestAnchor.count > entries.length) {
+            reason = 'anchor-count-mismatch'
+          } else {
+            const prefixHead = latestAnchor.count === 0 ? null : entries[latestAnchor.count - 1]?.hash ?? null
+            if (prefixHead !== (latestAnchor.head ?? null)) reason = 'anchor-head-mismatch'
+          }
+        }
+      }
+      const status = reason === null ? 'ok' : 'mismatch'
+      const head = entries[entries.length - 1]?.hash ?? null
+      const result = {
+        ok: true,
+        status,
+        verified: status === 'ok',
+        reason,
+        failedIndex,
+        anchorCount: anchors.length,
+        chainCount: entries.length,
+        chainValid: chain.valid,
+        head,
+        checkedAt,
+      }
+      await recordConfigAudit(req, {
+        category: 'other',
+        action: 'verify_anchor',
+        target: 'config-audit.anchor',
+        before: { anchorCount: anchors.length, chainCount: entries.length, chainValid: chain.valid, head },
+        after: { status, reason, failedIndex, checkedAt },
+        note: reason === null ? 'anchor and chain verification ok' : `anchor and chain verification mismatch: ${reason}`,
+      })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.post('/api/config-audit/rotate-key', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
@@ -18073,12 +18180,33 @@ export async function createMcpAioApp(
             const parsed = Date.parse(trimmed)
             return Number.isFinite(parsed) ? parsed : 'invalid'
           }
-          const forecastFrom = parseForecastBound(req.query.from ?? req.query.since)
-          const forecastTo = parseForecastBound(req.query.to ?? req.query.until)
+          const rawPreset = typeof req.query.preset === 'string' ? req.query.preset.trim().toLowerCase() : ''
+          const presetDurationsMs: Record<string, number> = {
+            '1h': 60 * 60 * 1000,
+            '24h': 24 * 60 * 60 * 1000,
+            '7d': 7 * 24 * 60 * 60 * 1000,
+          }
+          if (rawPreset && !(rawPreset in presetDurationsMs)) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-preset' })
+            return
+          }
+          const parsedFrom = parseForecastBound(req.query.from ?? req.query.since)
+          const parsedTo = parseForecastBound(req.query.to ?? req.query.until)
+          if (parsedFrom === 'invalid' || parsedTo === 'invalid') {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-filter' })
+            return
+          }
+          let forecastFrom: number | null = parsedFrom
+          let forecastTo: number | null = parsedTo
+          if (rawPreset) {
+            const nowMs = Date.now()
+            if (forecastFrom === null) forecastFrom = nowMs - presetDurationsMs[rawPreset]!
+            if (forecastTo === null) forecastTo = nowMs
+          }
           if (
-            forecastFrom === 'invalid' ||
-            forecastTo === 'invalid' ||
-            (typeof forecastFrom === 'number' && typeof forecastTo === 'number' && forecastFrom > forecastTo)
+            typeof forecastFrom === 'number' &&
+            typeof forecastTo === 'number' &&
+            forecastFrom > forecastTo
           ) {
             sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-filter' })
             return

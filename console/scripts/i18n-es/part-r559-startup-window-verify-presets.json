@@ -1,0 +1,13 @@
+{
+  "r559.audit.verifyButton": "Verificar cadena y anclas",
+  "r559.audit.verifyDetail": "Anclas: {0}, entradas de auditoria: {1}",
+  "r559.audit.verifyError": "Fallo la verificacion de anclas.",
+  "r559.audit.verifyMismatch": "Verificacion de cadena: discrepancia ({0})",
+  "r559.audit.verifyOk": "Verificacion de cadena: ok",
+  "r559.audit.verifying": "Verificando...",
+  "r559.budget.presets": "Presets de tiempo",
+  "r559.budget.preset1h": "1h (es)",
+  "r559.budget.preset24h": "24h (es)",
+  "r559.budget.preset7d": "7d (es)",
+  "r559.budget.presetAll": "Todo el tiempo"
+}

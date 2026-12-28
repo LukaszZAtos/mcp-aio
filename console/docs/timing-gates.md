@@ -234,6 +234,17 @@ The startup-memory-gate workflow uploads `startup-profile-<runId>.json` (artifac
 
 R558 profile evidence (Node v24.22.1 locally unless noted): R557 profile baseline `622 ms` total / `500 ms` modules (local 3 runs) and CI Node 22 `708 ms` total / `598 ms` modules; after the trigger table commit `411 ms` total / `329 ms` modules; after the lazy coordination hub `372 ms` total / `302 ms` modules (5 runs each, shared-VM noise); the later 5-run point was noisy (`493 ms` / `386 ms`), so CI medians are the reference. Coldstart-profile (`--runs=2`) improved from `980.92 ms` total gateway / `496.65 ms` module load / `343.99 ms` first initialize / `199.86 ms` detectUntrustedSignals to `564.68 ms` / `361.30 ms` / `125.44 ms` / `48.09 ms` (full cold `907.5 ms` to `532.64 ms`). The 950 ms limit stays because the R558 measurement window is one round; the CI comparison row tracks `modules`/`init`/`routes` deltas for the next threshold decision.
 
+### R559 lazy route managers and rolling profile window
+
+R559 keeps `coldStartMs` at 950 ms and moves four more route/tool-only services out of the eager server entry through `createLazyServiceProxy` in `agent-env-mcp-server/src/runtime.ts`:
+
+- `AgentEfficiencyHubStore` (efficiency hub) loads through a dynamic import and initialises on the first efficiency route or tool call; synchronous `getOverviewReport`/`getHypothesis` call sites now await the proxy.
+- `BatchRunnerManager`, `CollaborationRunnerManager` and `TrainingSessionStore` are dynamic imports in `server.ts`, built on first route use; `batchRunner.stopAll()` skips loading when the manager was never created. Each module is emitted as its own async chunk (`agent-efficiency-hub-*.mjs` about 50 KB, `batch-runner-*.mjs` about 14 KB, `collab-runner-*.mjs` about 15 KB, `training-sessions-*.mjs` about 16 KB).
+
+Local `bench-server --startup-profile --runs=5` before (`44d23a5c`): total median 368 ms (min 351, max 378), `modules` 295 ms (286–309), `init` 26 ms (17–31), `routes` 13 ms (11–15). After the lazy commit (`fa424d8a`, two local runs): total 420 ms (412–467) / `modules` 344 (339–402) / `init` 22 / `routes` 15, and total 381 ms (368–455) / `modules` 317 (304–388) / `init` 18 / `routes` 15. The shared VM is noisy for module-load samples; the structural change is verified by separate async chunks and the CI rolling comparison, and the lazy-route regression test exercises each manager through its API.
+
+`scripts/compare-startup-profile.mts` now builds a rolling window from the last `--window-size` profiles (default 5; workflow passes `--window-size=5`): in `--github` mode it downloads up to five previous main-branch `startup-profile-<runId>` artifacts through the GitHub API, otherwise accepts repeated `--history <file>` (and keeps `--previous` as a one-profile window). For `total`, `modules`, `init` and `routes` it reports the window median and sample standard deviation (plus min/max) in JSON (`window.mediansMs`, `window.stdevMs`, `window.minMs`, `window.maxMs`, `window.runs`) and in the job-summary table; deltas compare the current profile with the rolling median while warning thresholds stay 80/25/25/120 ms. The workflow uploads both `startup-profile.json` and `startup-profile-compare.json` per run.
+
 ## How to read a red run
 
 1. Open the gate's timing report artifact (`timing-startup-gate.json` or

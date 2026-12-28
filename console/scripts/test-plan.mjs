@@ -188,6 +188,10 @@ export const PLAN = [
   'tsx tests/r558-forecast-history-ui-filter.test.ts',
   'tsx tests/r558-header-methods-time-filter.test.ts',
   'tsx tests/r558-audit-anchor-manifest-ui.test.ts',
+  'tsx tests/r559-startup-window-compare.test.ts',
+  'tsx tests/r559-forecast-presets.test.ts',
+  'tsx tests/r559-audit-anchor-verify-ui.test.ts',
+  'tsx tests/r559-lazy-route-modules.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -343,6 +347,10 @@ export const SHARDS = [
     'tsx tests/r558-forecast-history-ui-filter.test.ts',
     'tsx tests/r558-header-methods-time-filter.test.ts',
     'tsx tests/r558-audit-anchor-manifest-ui.test.ts',
+    'tsx tests/r559-startup-window-compare.test.ts',
+    'tsx tests/r559-forecast-presets.test.ts',
+    'tsx tests/r559-audit-anchor-verify-ui.test.ts',
+    'tsx tests/r559-lazy-route-modules.test.ts',
   ],
 ]
 

@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R559 rolling startup profile window, lazy route managers, forecast presets, anchor verify (28 December 2026)
+
+- **Lazy route managers** (`agent-env-mcp-server/src/runtime.ts`, `server.ts`, `agent-env-mcp-server/src/tools/notebook.ts`, `agent-env-mcp-server/src/tools/optimization-journal.ts`): shared `createLazyServiceProxy`; efficiency hub, batch runner, collaboration runner and training session store load as separate async chunks on first route/tool use, with awaited sync call sites and skip-load `stopAll` shutdown.
+- **Rolling startup profile comparison** (`scripts/compare-startup-profile.mts`, `.github/workflows/startup-memory-gate.yml`): `--window-size` (default 5), `--history` repeatable local files, GitHub download of the last N profile artifacts, window median + sample stdev + min/max in JSON and summary; deltas against the rolling median with unchanged 80/25/25/120 ms warning thresholds; workflow uploads profile and comparison JSON.
+- **Forecast history time presets** (`server.ts`, `src/components/TokenBudgetEditor.tsx`): `preset=1h|24h|7d` on `mode=forecast-history` (`400 invalid-budget-history-time-preset`; explicit from/to override), UI preset buttons with `All time`, matching chart filter and CSV export.
+- **Anchor chain verification UI** (`server.ts`, `src/components/ConfigAuditPanel.tsx`): `POST /api/config-audit/anchor/verify` checks JSONL chain, anchor signatures/links/coverage and latest anchor file, records `other/verify_anchor` audit row, and the panel button shows ok/mismatch with reason and counts. `coldStartMs` remains 950 ms.
+- **Per-method header CSV time filter** remains from R558 (`invalid-header-metrics-time-filter`) and is covered by the R558 test suite.
+
 ### R558 startup module-load reduction and CI profile comparison, forecast-history UI filter, per-method CSV time filter, anchor manifest UI (28 December 2026)
 
 - **Startup module load and regex triggers** (`agent-env-mcp-server/src/lib/untrusted.ts`, `agent-env-mcp-server/src/runtime.ts`, `server.ts`, `agent-env-mcp-server/src/tools/optimization-journal.ts`): precomputed injection-pattern trigger table skips absent regexes in detection/neutralisation/encoded checks; coordination hub loads lazily on first call (280 KB async chunk); tool-search probe imports `tool-search.ts` only on `/api/tool-search-probe` (129 KB out of eager chunk). `bench-server --startup-profile` reports min/max beside medians; `coldStartMs` limit stays 950 ms.

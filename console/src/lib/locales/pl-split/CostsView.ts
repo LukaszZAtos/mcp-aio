@@ -178,4 +178,9 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r558.budget.scopeTool': 'Narzedzie',
   'r558.budget.scopeType': 'Zakres budzetu',
   'r558.budget.to': 'Do',
+  'r559.budget.preset1h': '1h',
+  'r559.budget.preset24h': '24h',
+  'r559.budget.preset7d': '7d',
+  'r559.budget.presetAll': 'Caly czas',
+  'r559.budget.presets': 'Presety czasu',
 }

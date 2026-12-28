@@ -12998,5 +12998,60 @@
     "key": "r558.audit.manifestUnavailable",
     "pl": "Manifest kotwicy jest niedostepny.",
     "en": "Anchor manifest is unavailable."
+  },
+  {
+    "key": "r559.audit.verifyButton",
+    "pl": "Weryfikuj lancuch i kotwice",
+    "en": "Verify chain and anchors"
+  },
+  {
+    "key": "r559.audit.verifyDetail",
+    "pl": "Kotwice: {0}, wpisy audytu: {1}",
+    "en": "Anchors: {0}, audit entries: {1}"
+  },
+  {
+    "key": "r559.audit.verifyError",
+    "pl": "Weryfikacja kotwic nie udala sie.",
+    "en": "Anchor verification failed."
+  },
+  {
+    "key": "r559.audit.verifyMismatch",
+    "pl": "Weryfikacja lancucha: rozjazd ({0})",
+    "en": "Chain verification: mismatch ({0})"
+  },
+  {
+    "key": "r559.audit.verifyOk",
+    "pl": "Weryfikacja lancucha: ok",
+    "en": "Chain verification: ok"
+  },
+  {
+    "key": "r559.audit.verifying",
+    "pl": "Weryfikowanie...",
+    "en": "Verifying..."
+  },
+  {
+    "key": "r559.budget.presets",
+    "pl": "Presety czasu",
+    "en": "Time presets"
+  },
+  {
+    "key": "r559.budget.preset1h",
+    "pl": "1h",
+    "en": "1h"
+  },
+  {
+    "key": "r559.budget.preset24h",
+    "pl": "24h",
+    "en": "24h"
+  },
+  {
+    "key": "r559.budget.preset7d",
+    "pl": "7d",
+    "en": "7d"
+  },
+  {
+    "key": "r559.budget.presetAll",
+    "pl": "Caly czas",
+    "en": "All time"
   }
 ]

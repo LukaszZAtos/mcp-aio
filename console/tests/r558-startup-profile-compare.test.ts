@@ -75,7 +75,7 @@ try {
   assert.deepEqual(compare.warnings, [])
   const summary = await readFile(summaryPath, 'utf8')
   assert.match(summary, /### Startup profile comparison/)
-  assert.match(summary, /\| modules \| 590 \| 500 \| -90 \| 80 \|/)
+  assert.match(summary, /\| modules \| 590 \| 0 \| 500 \| -90 \| 80 \|/)
   assert.match(summary, /Status: ok/)
 
   // 2. Regression above the warning threshold: warn annotation but exit 0.

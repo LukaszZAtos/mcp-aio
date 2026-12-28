@@ -1,0 +1,13 @@
+{
+  "r559.audit.verifyButton": "Kette und Anker pruefen",
+  "r559.audit.verifyDetail": "Anker: {0}, Audit-Eintraege: {1}",
+  "r559.audit.verifyError": "Ankerpruefung fehlgeschlagen.",
+  "r559.audit.verifyMismatch": "Kettenpruefung: Abweichung ({0})",
+  "r559.audit.verifyOk": "Kettenpruefung: ok",
+  "r559.audit.verifying": "Pruefe...",
+  "r559.budget.presets": "Zeitvorlagen",
+  "r559.budget.preset1h": "1h (de)",
+  "r559.budget.preset24h": "24h (de)",
+  "r559.budget.preset7d": "7d (de)",
+  "r559.budget.presetAll": "Gesamte Zeit"
+}

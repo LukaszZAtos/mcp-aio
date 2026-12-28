@@ -64,13 +64,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
-          npx tsx scripts/compare-startup-profile.mts --github --current "$RUNNER_TEMP/startup-profile.json" --out "$RUNNER_TEMP/startup-profile-compare.json" --summary "$GITHUB_STEP_SUMMARY" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+          npx tsx scripts/compare-startup-profile.mts --github --window-size=5 --current "$RUNNER_TEMP/startup-profile.json" --out "$RUNNER_TEMP/startup-profile-compare.json" --summary "$GITHUB_STEP_SUMMARY" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Upload startup profile
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: startup-profile-${{ github.run_id }}
-          path: ${{ runner.temp }}/startup-profile.json
+          path: |
+            ${{ runner.temp }}/startup-profile.json
+            ${{ runner.temp }}/startup-profile-compare.json
           if-no-files-found: ignore
           retention-days: 14
       - name: Measure startup and memory against fixed gate thresholds
