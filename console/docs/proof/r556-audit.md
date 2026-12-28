@@ -25,7 +25,7 @@ Date: 28 December 2026. Base: `main` after R555 (`4397319d`). Version unchanged 
 - Budgets: `call-health` 138850 B <= 139799 B PASS; `reflections` 144819 B <= 150363 B PASS.
 - Hero/build/screenshots: `capture-hero.mjs` PASS (6 localized captures, commit 3544e36492e1); `node scripts/build-id.mjs --write` produced `e7b9650790d40efa`; root `npm run build` PASS; `npm run check:screenshots` PASS (shots from 3544e36492e1).
 - Commits: `3544e364` feat R556; `88ba6ec5` chore(site) hero/build-id; `426a17ea` docs R556 evidence; `459ea93f` fix guard in R556 forecast test; follow-up docs commit adds the startup gate diagnosis. Version remains 0.1.75; no publish, tag or force push.
-- CI on `main` for `459ea93f`: run `52265207074` — 32/32 jobs success (includes real Chromium and console suites; CI suites without Chromium used the fallback paths).
+- CI on `main` for `459ea93f`: run `52265207074` — 32/32 jobs success (includes real Chromium and console suites; CI suites without Chromium used the fallback paths). A later docs-only commit run `52266681032` reached 31/32 success and its Documentation claims job stayed in `actions/checkout@v7` (runner checkout flake); a fresh docs commit re-runs CI without a rerun attempt.
 
 ## Blockers
 
