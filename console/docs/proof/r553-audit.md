@@ -55,12 +55,28 @@ Round R553 on `main` after R552 (`1ce78fa8`), version stays 0.1.75.
 | `npx tsx tests/r553-gate-unapprove-preview.test.ts` | PASS: unapprove blocks with `TOOL_DESCRIPTION_APPROVAL_REQUIRED`, audit before/after, unknown unapprove 404 without audit, re-approve unblocks, approve-all preview modal in Chromium kept confirm disabled until reviewed checkbox then approved and audited |
 | `npx tsx tests/r553-audit-rotation-xlsx.test.ts` | PASS: active key signature plus `X-Config-Audit-Signature-Key-Id`, verify endpoint accepts active key, accepts old key during transition (`usedOldKey/acceptedOldKey`), rejects bad keyId and bad signature, old key expired after deadline; XLSX is signed valid ZIP workbook opened with Python `zipfile` containing the fixture row |
 | `npx tsx tests/r553-headers-panel.test.ts` | PASS: default error 400, validation 400 `invalid-header-mismatch-mode` with readable message, persisted log-only passes mismatch, back to error restores 400, audit rows before/after, Chromium panel switch error<->log-only persists through API |
-| `NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit` | pending final re-check |
-| `npx tsx scripts/i18n-build.mts --check` | pending |
-| `npm run i18n:gate`, `npm run security:scan`, chunk budgets | pending |
-| Full `npm test` (112 commands) | pending |
-| Root `verify:docs`, `check:facts`, `verify:generated`, `build-id`, `check:screenshots`, `build` | pending |
-| CI on `main` | pending |
+| `NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit` | PASS (0 errors, console and root) |
+| `npx tsx scripts/i18n-build.mts --check` | PASS: 8674 keys, 0 gaps |
+| `npm run i18n:gate` | PASS: 133 UI files + server files, 109 allowlisted texts |
+| `npm run security:scan` | PASS: high=0, surface pin and manifest match |
+| `node scripts/chunk-report.mjs --check-budget` | PASS: 53/53 route budgets, default route 130889 B / 333587 B |
+| Full `npm test` | PASS: `console shard passed: 112 command(s) in 616s`; both R553 browser lines ran in Chromium inside the full run |
+| `npm run verify:generated` (console) | PASS: 22/22 artifacts fresh |
+| `node scripts/verify-docs.mjs` | PASS: all links, anchors and numbers match |
+| `npm run check:facts` | PASS: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
+| `node scripts/build-id.mjs --check` | PASS: `12d9cd71cc490211` matches `src/build-id.ts` |
+| `npm run check:screenshots` | PASS: 6 localized screenshots match page languages, disk hashes and console UI history (`280b4fd913db`) |
+| `npm run build` (root) | PASS: page and gallery budgets within limits |
+| CI on `main` | pushed; result reported in the round summary |
+
+## Commits
+
+- `543958bb` feat(console): R553 features, docs, changelog, release notes in six
+  languages, tests and plan (112 commands).
+- `2ad1a2d9` chore(site): hero screenshots and build id for R553.
+- `280b4fd9` fix(console): use theme surface token for the preview modal backdrop.
+- `78ede86d` chore(site): hero screenshots and build id after the modal fix.
+- `90bc5d16` fix(console): require operator role for config audit verification route.
 
 ## UI browser note
 
