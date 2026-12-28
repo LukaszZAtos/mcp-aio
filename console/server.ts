@@ -464,9 +464,9 @@ import { buildPerformanceHeatmapReport } from './src/server/performance-heatmap.
 import { InferenceLatencyMonitorStore } from './src/server/latency-monitor.js'
 import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
 import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill-semantic.js'
-import { buildAgentTimelineDetail, DojoReplayStore, listTimelineSessions } from './src/server/timeline-debugger.js'
-import { MemoryFusionStore } from './src/server/memory-fusion.js'
-import { TracePromptOptimizerStore } from './src/server/trace-prompt-optimizer.js'
+import type { DojoReplayStore } from './src/server/timeline-debugger.js'
+import type { MemoryFusionStore } from './src/server/memory-fusion.js'
+import type { TracePromptOptimizerStore } from './src/server/trace-prompt-optimizer.js'
 import type { TrainingSessionStore } from './src/server/training-sessions.js'
 import { GlobalResourceGovernorService } from './src/server/resource-governor.js'
 import { DojoTaskSchedulerService } from './src/server/dojo-scheduler.js'
@@ -1393,12 +1393,28 @@ export async function createMcpAioApp(
     return new mod.TrainingSessionStore(stores)
   })
   const latencyMonitor = new InferenceLatencyMonitorStore(stores)
-  const dojoReplayStore = new DojoReplayStore(stores.config.home)
-  await dojoReplayStore.init()
-  const memoryFusionStore = new MemoryFusionStore(stores.config.home)
-  await memoryFusionStore.init(stores)
-  const tracePromptOptimizer = new TracePromptOptimizerStore(stores.config.home)
-  await tracePromptOptimizer.init()
+  // R560: timeline debugger, memory fusion and trace prompt optimizer load on first route use.
+  let timelineDebuggerModulePromise: Promise<typeof import('./src/server/timeline-debugger.js')> | null = null
+  const loadTimelineDebugger = (): Promise<typeof import('./src/server/timeline-debugger.js')> =>
+    (timelineDebuggerModulePromise ??= import('./src/server/timeline-debugger.js'))
+  const dojoReplayStore = createLazyServiceProxy<DojoReplayStore>('dojoReplayStore', async () => {
+    const mod = await loadTimelineDebugger()
+    const instance = new mod.DojoReplayStore(stores.config.home)
+    await instance.init()
+    return instance
+  })
+  const memoryFusionStore = createLazyServiceProxy<MemoryFusionStore>('memoryFusionStore', async () => {
+    const mod = await import('./src/server/memory-fusion.js')
+    const instance = new mod.MemoryFusionStore(stores.config.home)
+    await instance.init(stores)
+    return instance
+  })
+  const tracePromptOptimizer = createLazyServiceProxy<TracePromptOptimizerStore>('tracePromptOptimizer', async () => {
+    const mod = await import('./src/server/trace-prompt-optimizer.js')
+    const instance = new mod.TracePromptOptimizerStore(stores.config.home)
+    await instance.init()
+    return instance
+  })
   options?.startupPhase?.('extensions')
   const resourceGovernor = new GlobalResourceGovernorService(stores, collabStore, (runId) => runner.requestCancel(runId))
   runner.setGovernorGuard((runId, sessionId, stepIndex) =>
@@ -8549,6 +8565,7 @@ export async function createMcpAioApp(
     const limitRaw = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 40
     const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(limitRaw, 100)) : 40
     try {
+      const { listTimelineSessions } = await loadTimelineDebugger()
       const sessions = await listTimelineSessions(stores, limit, ownerAccessFor(req))
       sendRedactedJson(res, 200, { sessions })
     } catch (error) {
@@ -8558,6 +8575,7 @@ export async function createMcpAioApp(
 
   app.get('/api/timeline/sessions/:id', requireScope('traces:read'), async (req, res) => {
     try {
+      const { buildAgentTimelineDetail } = await loadTimelineDebugger()
       const detail = await buildAgentTimelineDetail(stores, req.params.id!, ownerAccessFor(req))
       if (!detail) {
         sendRedactedJson(res, 404, { error: `Nie znaleziono sesji ani przebiegu "${req.params.id}".` })
@@ -24049,6 +24067,7 @@ export async function createMcpAioApp(
 
   app.get('/api/timeline/sessions/:id/replays', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
+      const { buildAgentTimelineDetail } = await loadTimelineDebugger()
       const detail = await buildAgentTimelineDetail(stores, req.params.id!)
       const targetSessionId = detail?.sessionId ?? req.params.id!
       const forks = await dojoReplayStore.listForks(targetSessionId)
