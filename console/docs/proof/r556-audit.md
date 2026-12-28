@@ -18,8 +18,14 @@ Date: 28 December 2026. Base: `main` after R555 (`4397319d`). Version unchanged 
 
 ## Results
 
-Pending final run.
+- `NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit --pretty false` and root `npm run typecheck`: PASS (exit 0).
+- Four R556 test files run individually and inside the full suite: PASS. Chromium headless shell was available locally; all four real browser checks passed (three-scope forecast trend view, expiry edit + expiring filter + checkbox bulk restore, histogram + compliance CSV download; the audit test is API/CLI only). CI console suites without Chromium use explicit source fallback paths.
+- Full `npm test`: PASS, 124 commands in 747s (exit 0), including the four R556 test files and `tests/test-plan.test.ts`; earlier R555 keyring test assertion was updated for the new expired-key removal behavior.
+- Gates: `npx tsx scripts/i18n-build.mts --check` PASS; `npm run i18n:gate` PASS; `npm run security:scan` PASS (high=0, poisoningBlocking=0); `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS; `npm run check:facts` PASS (0.1.75, 397 tools in 53 groups, 88 test suites); `npm run verify:generated` PASS 22/22 fresh after build-id refresh; `node scripts/chunk-report.mjs --check-budget` PASS 53/53 routes and site budgets.
+- Budgets: `call-health` 138850 B <= 139799 B PASS; `reflections` 144819 B <= 150363 B PASS.
+- Hero/build/screenshots: `capture-hero.mjs` PASS (6 localized captures, commit 3544e36492e1); `node scripts/build-id.mjs --write` produced `e7b9650790d40efa`; root `npm run build` PASS; `npm run check:screenshots` PASS (shots from 3544e36492e1).
+- Commits: `3544e364` feat R556; `88ba6ec5` chore(site) hero/build-id; docs commit follows. Version remains 0.1.75; no publish, tag or force push.
 
 ## Blockers
 
-None known yet.
+None.
