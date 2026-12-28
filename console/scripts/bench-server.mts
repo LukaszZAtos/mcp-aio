@@ -1049,10 +1049,16 @@ async function runStartupProfile(): Promise<void> {
     return sorted.length % 2 === 1 ? sorted[mid]! : Math.round((sorted[mid - 1]! + sorted[mid]!) / 2)
   }
   const phasesMedian: Record<string, number> = {}
+  const phasesMin: Record<string, number> = {}
+  const phasesMax: Record<string, number> = {}
   for (const phase of phaseNames) {
-    phasesMedian[phase] = median(samples.map((sample) => Number(sample.phasesMs[phase] ?? 0)))
+    const values = samples.map((sample) => Number(sample.phasesMs[phase] ?? 0))
+    phasesMedian[phase] = median(values)
+    phasesMin[phase] = Math.min(...values)
+    phasesMax[phase] = Math.max(...values)
   }
-  const totalMedian = median(samples.map((sample) => sample.totalMs))
+  const totalValues = samples.map((sample) => sample.totalMs)
+  const totalMedian = median(totalValues)
   const cpuMedian = median(samples.map((sample) => Number(sample.processCpuMs ?? 0)))
   const summary = {
     schemaVersion: 1,
@@ -1061,8 +1067,12 @@ async function runStartupProfile(): Promise<void> {
     node: process.version,
     platform: platform(),
     totalMedianMs: totalMedian,
+    totalMinMs: Math.min(...totalValues),
+    totalMaxMs: Math.max(...totalValues),
     processCpuMedianMs: cpuMedian,
     phasesMedianMs: phasesMedian,
+    phasesMinMs: phasesMin,
+    phasesMaxMs: phasesMax,
   }
   const reportPath = argValue('report')
   if (reportPath) await writeFile(reportPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8')

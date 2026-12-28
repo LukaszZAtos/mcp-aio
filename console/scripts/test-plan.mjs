@@ -184,6 +184,10 @@ export const PLAN = [
   'tsx tests/r557-gate-default-expiry-notice-restore-filter.test.ts',
   'tsx tests/r557-audit-anchor-history-manifest-rotation-confirm.test.ts',
   'tsx tests/r557-headers-new-client-threshold-histogram-range-methods-csv.test.ts',
+  'tsx tests/r558-startup-profile-compare.test.ts',
+  'tsx tests/r558-forecast-history-ui-filter.test.ts',
+  'tsx tests/r558-header-methods-time-filter.test.ts',
+  'tsx tests/r558-audit-anchor-manifest-ui.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -335,6 +339,10 @@ export const SHARDS = [
     'tsx tests/r557-gate-default-expiry-notice-restore-filter.test.ts',
     'tsx tests/r557-audit-anchor-history-manifest-rotation-confirm.test.ts',
     'tsx tests/r557-headers-new-client-threshold-histogram-range-methods-csv.test.ts',
+    'tsx tests/r558-startup-profile-compare.test.ts',
+    'tsx tests/r558-forecast-history-ui-filter.test.ts',
+    'tsx tests/r558-header-methods-time-filter.test.ts',
+    'tsx tests/r558-audit-anchor-manifest-ui.test.ts',
   ],
 ]
 

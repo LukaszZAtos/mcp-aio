@@ -12868,5 +12868,135 @@
     "key": "r557.headers.range240",
     "pl": "240 min",
     "en": "240 min"
+  },
+  {
+    "key": "r558.audit.anchorCovers",
+    "pl": "Obejmowane wpisy audytu {0} do {1}",
+    "en": "Covered audit entries {0} to {1}"
+  },
+  {
+    "key": "r558.audit.anchorsEmpty",
+    "pl": "Brak zapisanych kotwic.",
+    "en": "No anchors saved yet."
+  },
+  {
+    "key": "r558.audit.anchorsHint",
+    "pl": "Podpisane punkty kontrolne i zakres wpisow audytu, ktory kazdy obejmuje.",
+    "en": "Signed checkpoints and the audit entry range each one covers."
+  },
+  {
+    "key": "r558.audit.anchorsTitle",
+    "pl": "Historia kotwic i manifest",
+    "en": "Anchor history and manifest"
+  },
+  {
+    "key": "r558.audit.manifestCovers",
+    "pl": "Manifest obejmuje wpisy audytu od 1 do {0}",
+    "en": "Manifest covers audit entries 1 to {0}"
+  },
+  {
+    "key": "r558.audit.manifestLoading",
+    "pl": "Ladowanie manifestu...",
+    "en": "Loading manifest..."
+  },
+  {
+    "key": "r558.audit.manifestPreview",
+    "pl": "Podglad manifestu kotwicy",
+    "en": "Preview anchor manifest"
+  },
+  {
+    "key": "r558.audit.manifestSummary",
+    "pl": "Podpisany manifest: {0} kotwic, lancuch ma {1} wpisow",
+    "en": "Signed manifest: {0} anchors, chain has {1} entries"
+  },
+  {
+    "key": "r558.budget.exportHistoryCsv",
+    "pl": "Eksport historii prognoz CSV",
+    "en": "Export forecast history CSV"
+  },
+  {
+    "key": "r558.budget.exporting",
+    "pl": "Eksportowanie...",
+    "en": "Exporting..."
+  },
+  {
+    "key": "r558.budget.from",
+    "pl": "Od",
+    "en": "From"
+  },
+  {
+    "key": "r558.budget.historyEmpty",
+    "pl": "Brak historii prognoz w wybranym zakresie budzetu i czasu.",
+    "en": "No forecast history in the selected budget and time range."
+  },
+  {
+    "key": "r558.budget.historyFilterHint",
+    "pl": "Filtruj historie prognoz po zakresie budzetu i czasu; eksport CSV uzywa tych samych filtrow.",
+    "en": "Filter the forecast history by budget scope and time range; the CSV export uses the same filters."
+  },
+  {
+    "key": "r558.budget.historyFilterTitle",
+    "pl": "Filtr historii prognoz",
+    "en": "Forecast history filter"
+  },
+  {
+    "key": "r558.budget.scopeAll",
+    "pl": "Wszystkie zakresy",
+    "en": "All scopes"
+  },
+  {
+    "key": "r558.budget.scopeGroup",
+    "pl": "Grupa",
+    "en": "Group"
+  },
+  {
+    "key": "r558.budget.scopeKey",
+    "pl": "Klucz",
+    "en": "Key"
+  },
+  {
+    "key": "r558.budget.scopeModel",
+    "pl": "Model",
+    "en": "Model"
+  },
+  {
+    "key": "r558.budget.scopeName",
+    "pl": "Nazwa zakresu",
+    "en": "Scope name"
+  },
+  {
+    "key": "r558.budget.scopeNamePlaceholder",
+    "pl": "np. memory",
+    "en": "e.g. memory"
+  },
+  {
+    "key": "r558.budget.scopeTool",
+    "pl": "Narzedzie",
+    "en": "Tool"
+  },
+  {
+    "key": "r558.budget.scopeType",
+    "pl": "Zakres budzetu",
+    "en": "Budget scope"
+  },
+  {
+    "key": "r558.budget.to",
+    "pl": "Do",
+    "en": "To"
+  },
+  {
+    "key": "r558.headers.methodsFrom",
+    "pl": "Metody od",
+    "en": "Methods from"
+  },
+  {
+    "key": "r558.headers.methodsTo",
+    "pl": "Metody do",
+    "en": "Methods to"
+  },
+  {
+    "key": "r558.audit.manifestUnavailable",
+    "pl": "Manifest kotwicy jest niedostepny.",
+    "en": "Anchor manifest is unavailable."
   }
 ]

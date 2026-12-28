@@ -1527,6 +1527,10 @@ export async function createMcpAioApp(
     requests: number
     mismatches: number
   }
+  interface HeaderCompatibilityMethodBucket extends HeaderCompatibilityBreakdown {
+    method: string
+    bucketStart: string
+  }
   const headerCompatibilityMetrics = {
     startedAt: new Date().toISOString(),
     requests: 0,
@@ -1541,6 +1545,7 @@ export async function createMcpAioApp(
     methods: new Map<string, HeaderCompatibilityMethod>(),
     tools: new Map<string, HeaderCompatibilityTool>(),
     trend: new Map<string, HeaderCompatibilityTrendBucket>(),
+    methodBuckets: new Map<string, HeaderCompatibilityMethodBucket>(),
     mismatchAlertedClients: new Set<string>(),
     clientAlerts: [] as Array<{ at: string; client: string; method: string | null; tool: string | null; mismatches?: number; threshold?: number; message: string }>,
   }
@@ -1604,6 +1609,7 @@ export async function createMcpAioApp(
   }): void {
     const nowMs = Date.now()
     const nowIso = new Date(nowMs).toISOString()
+    const bucketStart = new Date(Math.floor(nowMs / 60_000) * 60_000).toISOString()
     headerCompatibilityMetrics.requests += 1
     if (input.hasHeaders) headerCompatibilityMetrics.withHeaders += 1
     else headerCompatibilityMetrics.headerless += 1
@@ -1667,7 +1673,42 @@ export async function createMcpAioApp(
         nowIso,
       })
     }
-    const bucketStart = new Date(Math.floor(nowMs / 60_000) * 60_000).toISOString()
+    // R558: per-minute method buckets keep the mode=methods CSV time filter exact.
+    const methodBucketKey = `${bucketStart}|${method}`
+    let methodBucket = headerCompatibilityMetrics.methodBuckets.get(methodBucketKey)
+    if (!methodBucket) {
+      if (headerCompatibilityMetrics.methodBuckets.size >= 20000) {
+        const oldestKeys = [...headerCompatibilityMetrics.methodBuckets.keys()].sort().slice(0, 5000)
+        for (const key of oldestKeys) headerCompatibilityMetrics.methodBuckets.delete(key)
+      }
+      methodBucket = {
+        method,
+        bucketStart,
+        requests: 0,
+        withHeaders: 0,
+        headerless: 0,
+        mismatches: 0,
+        methodMismatches: 0,
+        nameMismatches: 0,
+        logOnlyAllowed: 0,
+        rejected: 0,
+        lastSeenAt: nowIso,
+        lastMismatchAt: null,
+      }
+      headerCompatibilityMetrics.methodBuckets.set(methodBucketKey, methodBucket)
+    }
+    methodBucket.requests += 1
+    if (input.hasHeaders) methodBucket.withHeaders += 1
+    else methodBucket.headerless += 1
+    methodBucket.lastSeenAt = nowIso
+    if (input.mismatch) {
+      methodBucket.mismatches += 1
+      if (input.methodMismatch) methodBucket.methodMismatches += 1
+      if (input.nameMismatch) methodBucket.nameMismatches += 1
+      if (input.logOnlyAllowed) methodBucket.logOnlyAllowed += 1
+      if (input.rejected) methodBucket.rejected += 1
+      methodBucket.lastMismatchAt = nowIso
+    }
     let trend = headerCompatibilityMetrics.trend.get(bucketStart)
     if (!trend) {
       trend = { bucketStart, requests: 0, mismatches: 0 }
@@ -1791,6 +1832,49 @@ export async function createMcpAioApp(
       clientAlerts: headerCompatibilityMetrics.clientAlerts.slice(-50),
       alertedClients: [...headerCompatibilityMetrics.mismatchAlertedClients],
     }
+  }
+  function headerMethodRowsInRange(fromMs: number | null, toMs: number | null): Array<Record<string, unknown>> {
+    const rows = new Map<string, HeaderCompatibilityBreakdown & { method: string }>()
+    for (const bucket of headerCompatibilityMetrics.methodBuckets.values()) {
+      const bucketMs = Date.parse(bucket.bucketStart)
+      if (!Number.isFinite(bucketMs)) continue
+      // Minute buckets overlap the range when any part of the minute is inside it.
+      if (fromMs !== null && bucketMs + 60_000 <= fromMs) continue
+      if (toMs !== null && bucketMs > toMs) continue
+      let row = rows.get(bucket.method)
+      if (!row) {
+        row = {
+          method: bucket.method,
+          requests: 0,
+          withHeaders: 0,
+          headerless: 0,
+          mismatches: 0,
+          methodMismatches: 0,
+          nameMismatches: 0,
+          logOnlyAllowed: 0,
+          rejected: 0,
+          lastSeenAt: bucket.lastSeenAt,
+          lastMismatchAt: bucket.lastMismatchAt,
+        }
+        rows.set(bucket.method, row)
+      }
+      row.requests += bucket.requests
+      row.withHeaders += bucket.withHeaders
+      row.headerless += bucket.headerless
+      row.mismatches += bucket.mismatches
+      row.methodMismatches += bucket.methodMismatches
+      row.nameMismatches += bucket.nameMismatches
+      row.logOnlyAllowed += bucket.logOnlyAllowed
+      row.rejected += bucket.rejected
+      if (bucket.lastSeenAt > row.lastSeenAt) row.lastSeenAt = bucket.lastSeenAt
+      if (bucket.lastMismatchAt && (!row.lastMismatchAt || bucket.lastMismatchAt > row.lastMismatchAt)) {
+        row.lastMismatchAt = bucket.lastMismatchAt
+      }
+    }
+    const rate = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 10000) / 100 : 0)
+    return [...rows.values()]
+      .map((entry) => ({ ...entry, mismatchRatePct: rate(entry.mismatches, entry.requests) }))
+      .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method))
   }
   function envHeaderMismatchModeValue(): 'error' | 'log-only' | null {
     const raw = (process.env.MCP_HEADER_MISMATCH_MODE ?? process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ?? '').trim()
@@ -6661,6 +6745,29 @@ export async function createMcpAioApp(
       }
       trendMinutes = parsed
     }
+    const parseHeaderTimeBound = (raw: unknown): number | null | 'invalid' => {
+      if (typeof raw !== 'string' || !raw.trim()) return null
+      const trimmed = raw.trim()
+      const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+      if (Number.isFinite(numeric)) return numeric
+      const parsed = Date.parse(trimmed)
+      return Number.isFinite(parsed) ? parsed : 'invalid'
+    }
+    const headerFromBound = parseHeaderTimeBound(req.query.from ?? req.query.since)
+    const headerToBound = parseHeaderTimeBound(req.query.to ?? req.query.until)
+    if (
+      modeParam === 'methods' &&
+      (headerFromBound === 'invalid' ||
+        headerToBound === 'invalid' ||
+        (typeof headerFromBound === 'number' && typeof headerToBound === 'number' && headerFromBound > headerToBound))
+    ) {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        error: 'invalid-header-metrics-time-filter',
+        message: 'from and to must be valid timestamps with from not after to.',
+      })
+      return
+    }
     const csvModeRequested = formatParam === 'csv' || modeParam === 'compliance' || modeParam === 'methods'
     if (modeParam && modeParam !== 'compliance' && modeParam !== 'methods' && formatParam === 'csv') {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-header-metrics-mode', message: 'mode must be "compliance" or "methods".' })
@@ -6685,7 +6792,14 @@ export async function createMcpAioApp(
             'name_mismatches', 'log_only_allowed', 'rejected', 'mismatch_rate_pct', 'last_seen_at', 'last_mismatch_at',
           ],
         ]
-        for (const method of (snapshot.byMethod as Array<Record<string, unknown>>) ?? []) {
+        const methodRows =
+          modeParam === 'methods' && (headerFromBound !== null || headerToBound !== null)
+            ? headerMethodRowsInRange(
+                typeof headerFromBound === 'number' ? headerFromBound : null,
+                typeof headerToBound === 'number' ? headerToBound : null,
+              )
+            : ((snapshot.byMethod as Array<Record<string, unknown>>) ?? [])
+        for (const method of methodRows) {
           rows.push([
             String(method.method ?? ''), String(method.requests ?? 0), String(method.withHeaders ?? 0), String(method.headerless ?? 0),
             String(method.mismatches ?? 0), String(method.methodMismatches ?? 0), String(method.nameMismatches ?? 0),
@@ -17937,6 +18051,24 @@ export async function createMcpAioApp(
             sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
             return
           }
+          const parseForecastBound = (raw: unknown): number | null | 'invalid' => {
+            if (typeof raw !== 'string' || !raw.trim()) return null
+            const trimmed = raw.trim()
+            const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+            if (Number.isFinite(numeric)) return numeric
+            const parsed = Date.parse(trimmed)
+            return Number.isFinite(parsed) ? parsed : 'invalid'
+          }
+          const forecastFrom = parseForecastBound(req.query.from ?? req.query.since)
+          const forecastTo = parseForecastBound(req.query.to ?? req.query.until)
+          if (
+            forecastFrom === 'invalid' ||
+            forecastTo === 'invalid' ||
+            (typeof forecastFrom === 'number' && typeof forecastTo === 'number' && forecastFrom > forecastTo)
+          ) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-filter' })
+            return
+          }
           const rows: string[][] = [
             [
               'token_id', 'token_label', 'scope_type', 'scope_name', 'at', 'period_start', 'forecast_threshold_pct',
@@ -17981,6 +18113,8 @@ export async function createMcpAioApp(
               for (let index = 0; index < ordered.length; index += 1) {
                 const sample = ordered[index]!
                 const atMs = Date.parse(sample.at)
+                if (typeof forecastFrom === 'number' && atMs < forecastFrom) continue
+                if (typeof forecastTo === 'number' && atMs > forecastTo) continue
                 const windowEnd = tokenBudgetWindow(scope.config.period, atMs).windowEnd
                 const forecast = computeBudgetHistoryForecast(
                   ordered.slice(0, index + 1).map((point) => ({ at: point.at, periodStart: point.periodStart, calls: point.calls, tokens: point.tokens, usd: point.usd, deltaCalls: point.deltaCalls, deltaTokens: point.deltaTokens, deltaUsd: point.deltaUsd })),

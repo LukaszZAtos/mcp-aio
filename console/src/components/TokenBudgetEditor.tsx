@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { BudgetHistoryForecast } from '../lib/budget-history'
 
-import { apiRequest } from '../lib/api'
+import { apiRequest, getMemoryBearerToken } from '../lib/api'
 import ScopeUsageSparkline from './ScopeUsageSparkline'
 import ScopeUsageComparison from './ScopeUsageComparison'
 import ScopeForecastTrend from './ScopeForecastTrend'
@@ -190,6 +190,12 @@ export default function TokenBudgetEditor({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [forecastScopeType, setForecastScopeType] = useState<'all' | 'key' | 'group' | 'model' | 'tool'>('all')
+  const [forecastScopeName, setForecastScopeName] = useState('')
+  const [forecastFrom, setForecastFrom] = useState('')
+  const [forecastTo, setForecastTo] = useState('')
+  const [forecastExportBusy, setForecastExportBusy] = useState(false)
+  const [forecastExportError, setForecastExportError] = useState<string | null>(null)
 
   const selected = useMemo(
     () => items.find((item) => item.tokenId === selectedId) ?? items[0] ?? null,
@@ -231,6 +237,100 @@ export default function TokenBudgetEditor({
       { id: nextScopeId(), kind, enabled: true, name: '', limitCalls: '', limitTokens: '', limitUsd: '', warningPct: '', forecastThresholdPct: '', mode: '' },
     ])
   }
+
+  async function exportForecastHistoryCsv(): Promise<void> {
+    setForecastExportBusy(true)
+    setForecastExportError(null)
+    try {
+      const params = new URLSearchParams({ format: 'csv', mode: 'forecast-history' })
+      if (forecastScopeType !== 'all') params.set('scopeType', forecastScopeType)
+      if (forecastScopeName.trim()) params.set('scopeName', forecastScopeName.trim())
+      const fromMs = forecastFrom.trim() ? Date.parse(forecastFrom) : Number.NaN
+      const toMs = forecastTo.trim() ? Date.parse(forecastTo) : Number.NaN
+      if (Number.isFinite(fromMs)) params.set('from', new Date(fromMs).toISOString())
+      if (Number.isFinite(toMs)) params.set('to', new Date(toMs).toISOString())
+      const token = getMemoryBearerToken()
+      const response = await fetch(`/api/token-budgets?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'token-budget-forecast-history.csv'
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setForecastExportError(err instanceof Error ? err.message : 'CSV export failed')
+    } finally {
+      setForecastExportBusy(false)
+    }
+  }
+
+  const forecastEntries = useMemo(() => {
+    if (!selected) return []
+    const fromMs = forecastFrom.trim() ? Date.parse(forecastFrom) : Number.NaN
+    const toMs = forecastTo.trim() ? Date.parse(forecastTo) : Number.NaN
+    const inRange = (history: ScopeHistoryInfo[] | undefined): ScopeHistoryInfo[] =>
+      (history ?? []).filter((point) => {
+        const atMs = Date.parse(point.at)
+        if (!Number.isFinite(atMs)) return false
+        if (Number.isFinite(fromMs) && atMs < fromMs) return false
+        if (Number.isFinite(toMs) && atMs > toMs) return false
+        return true
+      })
+    const nameFilter = forecastScopeName.trim()
+    const matches = (type: 'key' | 'group' | 'model' | 'tool', name: string): boolean =>
+      (forecastScopeType === 'all' || forecastScopeType === type) && (!nameFilter || name === nameFilter)
+    const baseThreshold = selected.budget?.forecastThresholdPct ?? 80
+    const entries: Array<{
+      scopeType: 'key' | 'group' | 'model' | 'tool'
+      scopeName: string
+      history: ScopeHistoryInfo[]
+      historyForecast: BudgetHistoryForecast | null
+      forecastThresholdPct: number
+      limitCalls: number | null
+      limitTokens: number | null
+      limitUsd: number | null
+    }> = []
+    const keyName = selected.label?.trim() || selected.tokenId
+    if (matches('key', keyName)) {
+      const history = inRange(selected.history)
+      if (history.length > 0) {
+        entries.push({
+          scopeType: 'key',
+          scopeName: keyName,
+          history,
+          historyForecast: selected.historyForecast ?? null,
+          forecastThresholdPct: selected.historyForecast?.warningPct ?? baseThreshold,
+          limitCalls: selected.budget?.limitCalls ?? null,
+          limitTokens: selected.budget?.limitTokens ?? null,
+          limitUsd: selected.budget?.limitUsd ?? null,
+        })
+      }
+    }
+    for (const item of selected.scopedSnapshots ?? []) {
+      if (!matches(item.scopeType, item.scopeName)) continue
+      const history = inRange(item.history)
+      if (history.length === 0) continue
+      entries.push({
+        scopeType: item.scopeType,
+        scopeName: item.scopeName,
+        history,
+        historyForecast: item.historyForecast ?? null,
+        forecastThresholdPct: item.historyForecast?.warningPct ?? baseThreshold,
+        limitCalls: item.snapshot?.limitCalls ?? null,
+        limitTokens: item.snapshot?.limitTokens ?? null,
+        limitUsd: item.snapshot?.limitUsd ?? null,
+      })
+    }
+    return entries
+  }, [selected, forecastScopeType, forecastScopeName, forecastFrom, forecastTo])
 
   function buildBudgetPayload(): Record<string, unknown> | string {
     const parsedCalls = parseOptionalNumber(limitCalls)
@@ -728,23 +828,82 @@ export default function TokenBudgetEditor({
         )}
       </div>
 
-      {selected && (selected.scopedSnapshots ?? []).length > 0 && (
-        <ScopeForecastTrend
-          entries={(selected.scopedSnapshots ?? []).map((item) => ({
-            scopeType: item.scopeType,
-            scopeName: item.scopeName,
-            history: item.history ?? [],
-            historyForecast: item.historyForecast ?? null,
-            forecastThresholdPct:
-              item.historyForecast?.warningPct ??
-              (selected.budget
-                ? selected.budget.forecastThresholdPct ?? 80
-                : 80),
-            limitCalls: item.snapshot?.limitCalls ?? null,
-            limitTokens: item.snapshot?.limitTokens ?? null,
-            limitUsd: item.snapshot?.limitUsd ?? null,
-          }))}
-        />
+      {selected && (
+        <div className="rounded-md border border-line bg-canvas/40 p-3 space-y-2" data-forecast-history-filter>
+          <div>
+            <h4 className="text-body font-medium text-ink">{__t('r558.budget.historyFilterTitle')}</h4>
+            <p className="text-micro text-muted-ink">{__t('r558.budget.historyFilterHint')}</p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2 text-micro">
+            <label className="space-y-1">
+              <span className="block text-muted-ink">{__t('r558.budget.scopeType')}</span>
+              <select
+                data-forecast-history-scope
+                value={forecastScopeType}
+                onChange={(event) => setForecastScopeType(event.target.value as typeof forecastScopeType)}
+                className="rounded border border-line bg-canvas px-2 py-1 text-ink"
+              >
+                <option value="all">{__t('r558.budget.scopeAll')}</option>
+                <option value="key">{__t('r558.budget.scopeKey')}</option>
+                <option value="group">{__t('r558.budget.scopeGroup')}</option>
+                <option value="model">{__t('r558.budget.scopeModel')}</option>
+                <option value="tool">{__t('r558.budget.scopeTool')}</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="block text-muted-ink">{__t('r558.budget.scopeName')}</span>
+              <input
+                type="text"
+                data-forecast-history-scope-name
+                value={forecastScopeName}
+                onChange={(event) => setForecastScopeName(event.target.value)}
+                placeholder={__t('r558.budget.scopeNamePlaceholder')}
+                className="w-36 rounded border border-line bg-canvas px-2 py-1 text-ink"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-muted-ink">{__t('r558.budget.from')}</span>
+              <input
+                type="datetime-local"
+                data-forecast-history-from
+                value={forecastFrom}
+                onChange={(event) => setForecastFrom(event.target.value)}
+                className="rounded border border-line bg-canvas px-2 py-1 font-mono text-ink"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-muted-ink">{__t('r558.budget.to')}</span>
+              <input
+                type="datetime-local"
+                data-forecast-history-to
+                value={forecastTo}
+                onChange={(event) => setForecastTo(event.target.value)}
+                className="rounded border border-line bg-canvas px-2 py-1 font-mono text-ink"
+              />
+            </label>
+            <button
+              type="button"
+              data-forecast-history-export
+              disabled={forecastExportBusy}
+              onClick={() => void exportForecastHistoryCsv()}
+              className="rounded border border-line bg-raised px-2.5 py-1 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+            >
+              {forecastExportBusy ? __t('r558.budget.exporting') : __t('r558.budget.exportHistoryCsv')}
+            </button>
+          </div>
+          {forecastExportError && (
+            <p className="text-micro text-danger" data-forecast-history-error>
+              {forecastExportError}
+            </p>
+          )}
+        </div>
+      )}
+
+      {selected && forecastEntries.length > 0 && <ScopeForecastTrend entries={forecastEntries} />}
+      {selected && forecastEntries.length === 0 && (
+        <p className="text-micro text-muted-ink" data-forecast-history-empty>
+          {__t('r558.budget.historyEmpty')}
+        </p>
       )}
 
       {selected && (() => {

@@ -114,3 +114,8 @@ The console header panel renders the per-minute trend buckets as an SVG histogra
 `GET /api/mcp/headers/metrics?trendMinutes=<1..1440>` selects the histogram range (default 60); the snapshot returns `trendRangeMinutes` and `trend` buckets within the selected window; invalid values return 400 `invalid-header-trend-minutes`. The panel has a range select (`data-header-histogram-range`, options 15/60/240 minutes) that refetches metrics with the selected `trendMinutes`.
 
 `GET /api/mcp/headers/metrics?format=csv&mode=methods` (alias `mode=methods`) exports per-method rows with columns `method,requests,with_headers,headerless,mismatches,method_mismatches,name_mismatches,log_only_allowed,rejected,mismatch_rate_pct,last_seen_at,last_mismatch_at`, RFC 4180 quoting, formula protection, content type `text/csv` and filename `mcp-header-methods-YYYY-MM-DD.csv`. The panel adds `New-client mismatch threshold` input/save and an `Export methods CSV` button (`data-header-export-methods-csv`).
+
+
+## R558 per-method CSV time filter
+
+`GET /api/mcp/headers/metrics?format=csv&mode=methods` accepts `from`/`to` (aliases `since`/`until`, ISO timestamp or epoch milliseconds). Per-minute method buckets aggregate the methods inside the range (a minute bucket is included when any part of that minute overlaps the range), returning the same columns with RFC 4180 quoting and formula protection. Invalid bounds or `from` after `to` return 400 `invalid-header-metrics-time-filter`; a range without requests returns the header line only. The header panel adds `Methods from`/`Methods to` datetime inputs (`data-header-methods-from`, `data-header-methods-to`) that set the `from`/`to` parameters on the methods CSV download.

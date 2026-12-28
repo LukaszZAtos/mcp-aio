@@ -27,6 +27,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   startup-memory-gate:
@@ -57,6 +58,21 @@ jobs:
         run: |
           set -o pipefail
           npx tsx scripts/bench-server.mts --startup-profile --runs=3 --report="$RUNNER_TEMP/startup-profile.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Compare startup profile with previous run
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          npx tsx scripts/compare-startup-profile.mts --github --current "$RUNNER_TEMP/startup-profile.json" --out "$RUNNER_TEMP/startup-profile-compare.json" --summary "$GITHUB_STEP_SUMMARY" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Upload startup profile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-profile-${{ github.run_id }}
+          path: ${{ runner.temp }}/startup-profile.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Measure startup and memory against fixed gate thresholds
         shell: bash
         run: |

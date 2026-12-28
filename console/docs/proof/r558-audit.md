@@ -1,0 +1,69 @@
+# R558 audit proof — shorter module load, CI profile comparison, forecast-history UI filter, per-method CSV time filter, anchor manifest UI
+
+Date: 28 December 2026. Base: `main` at `9649de8e` (R557). Version unchanged: 0.1.75. No `npm publish`, tags, force push or version bump. `coldStartMs` gate limit stays 950 ms.
+
+## Scope delivered
+
+1. **Startup module-load reduction** — three commits:
+   - `f01ac1f1` precomputes the untrusted-content trigger table and skips regexes whose literal triggers are absent in `detectUntrustedSignals`, `sanitizeUntrustedText` and `textHasInjectionSignal` (`agent-env-mcp-server/src/lib/untrusted.ts`). The multilingual corpus, signals and neutralisations are unchanged.
+   - `f2802790` lazy-loads `AgentCoordinationAndEnvHubStore` (about 280 KB) in `agent-env-mcp-server/src/runtime.ts` through a cached dynamic import and proxy; it initialises on first route/tool call, and the three synchronous call sites await it.
+   - `4850a4d4` moves `src/server/tool-search-probe.ts` import into `/api/tool-search-probe`, taking `tools/tool-search.ts` (about 129 KB) out of the eager server shared chunk. Eager `dist-server/server.mjs` shrank from about 3.3 MB to about 3.0 MB; coordination hub is a separate ~280 KB async chunk.
+   - `bench-server.mts --startup-profile` reports now include `totalMinMs`/`totalMaxMs` and `phasesMinMs`/`phasesMaxMs` beside medians.
+2. **CI profile comparison** — `scripts/compare-startup-profile.mts` compares the current profile with `--previous <file>` or with the previous main-branch artifact via `--github` (GitHub API with `GITHUB_TOKEN`, `unzip -p`). It computes deltas for `modules`, `init`, `routes` and `total`, writes JSON (`--out`) and a markdown table (`--summary`), prints `STARTUP_PROFILE_COMPARE status=ok|warn|no-previous ...`, emits a GitHub warning annotation above thresholds (80 ms modules, 25 ms init/routes, 120 ms total) and exits 0. The workflow grants `actions: read`, compares after the profile step, uploads artifact `startup-profile-<runId>` (14 days, `if-no-files-found: ignore`) and keeps `STARTUP_PROFILE*` lines in the job summary.
+3. **Forecast history UI filter** — `GET /api/token-budgets?format=csv&mode=forecast-history` accepts `from`/`to` (aliases `since`/`until`, ISO or epoch ms) with `scopeType`/`scopeName`; forecast at a sample still uses full history up to that sample, output rows are filtered by `at`; invalid/reversed bounds return 400 `invalid-budget-history-time-filter` and an empty range returns header only. `TokenBudgetEditor` adds `data-forecast-history-filter` with budget scope select (`key`/`group`/`model`/`tool`/all), scope name, `From`/`To` inputs and `Export forecast history CSV`; `ScopeForecastTrend` accepts the key scope and charts follow the filters, with `data-forecast-history-empty` when nothing matches. Export sends the same scope/time parameters to CSV.
+4. **Per-method CSV time filter** — header compatibility metrics keep per-minute per-method buckets (capped, oldest evicted). `GET /api/mcp/headers/metrics?format=csv&mode=methods` accepts `from`/`to` (aliases `since`/`until`, ISO or epoch ms); rows aggregate methods in overlapping minute buckets with the same columns, RFC 4180 quoting and formula protection; invalid/reversed bounds return 400 `invalid-header-metrics-time-filter`. Panel adds `data-header-methods-from`/`data-header-methods-to` inputs wired into the methods CSV download.
+5. **Anchor history and manifest UI** — `ConfigAuditPanel` loads `/api/config-audit/anchors` and renders `data-audit-anchor-panel` with one `data-audit-anchor-item` per signed anchor showing count, head, key id, time, full `prevAnchorHash` (`null` first) and coverage range (`data-anchor-coverage`, entries previous count + 1 to this count). `data-audit-anchor-manifest-load` fetches `/api/config-audit/anchor/manifest` and shows `data-audit-anchor-manifest-preview`: summary (anchors, chain entries), `anchorsDigest`, chain validity/head, key id, per-anchor coverage and `data-anchor-manifest-coverage` (`Manifest covers audit entries 1 to N`).
+
+## Regression tests
+
+Four new files registered in `scripts/test-plan.mjs` (132 planned commands, `tests/test-plan.test.ts` updated):
+
+- `tests/r558-startup-profile-compare.test.ts` — compare script ok/warn/no-previous, JSON/summary outputs, warning thresholds and exit code, usage error, workflow upload/compare wiring, untrusted detection/neutralisation corpus and clean text.
+- `tests/r558-forecast-history-ui-filter.test.ts` — forecast-history CSV scope/time filters, combined filter, validation, Chromium UI scope/time filter, empty state, chart series and filtered CSV download matching filters.
+- `tests/r558-header-methods-time-filter.test.ts` — methods CSV from/to filtering, epoch ms bounds, header-only empty range, validation, formula+comma cell quoting, Chromium inputs and filtered download.
+- `tests/r558-audit-anchor-manifest-ui.test.ts` — Chromium anchor history with `prevAnchorHash`, coverage ranges, manifest preview digest, chain/key and covered entries.
+
+## Startup measurements and decision
+
+All numbers are process-lifetime `console_startup_profile` phase medians unless marked. Local runs use Node v24.22.1 on a shared VM; CI runs use Node 22.24.0.
+
+| Point | Runs | total ms | modules ms | init ms | routes ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| R557 baseline, local profile | 3 | 622 | 500 | 34 | 22 |
+| R557 baseline, CI profile (run 52284095088) | 3 | 708 | 598 | 37 | 27 |
+| Commit `f01ac1f1` (trigger table), local | 5 | 411 | 329 | 23 | 15 |
+| Commit `f2802790` (lazy coordination hub), local | 5 | 372 | 302 | 18 | 13 |
+| Commit `4850a4d4` (lazy probe import), local | 5 | 493 | 386 | 34 | 19 |
+| Final working tree, local | 5 | 367 (min 351, max 384) | 305 (281–317) | 25 (18–35) | 12 (12–14) |
+| Final CI (run recorded below) | 3 | to record | to record | to record | to record |
+
+The `4850a4d4` point was measured during a higher shared-VM load period (same profile shows module median 386 ms while the bundle shrank); local points before min/max reporting exist as medians only. The independent `scripts/coldstart-profile.mts --runs=2` run gives a stable before/after comparison on the same VM: gateway total `980.92 ms -> 564.68 ms`, module load `496.65 ms -> 361.30 ms`, first initialize `343.99 ms -> 125.44 ms`, top `detectUntrustedSignals` self time `199.86 ms -> 48.09 ms`; full-profile cold total `907.5 ms -> 532.64 ms`. Bundle evidence: `dist-server/server.mjs` about 3.3 MB -> about 3.0 MB, `agent-coordination-hub-*.mjs` ~280 KB async chunk, `tools.mjs` / `chunk-*` shared reduction ~129 KB (tool-search moved out of eager shared chunk).
+
+Decision on the gate limit: `coldStartMs` stays at 950 ms in R558. The optimisations clearly reduce module load and cold start, but tightening the threshold needs fresh multi-run CI evidence across several commits and a separate recorded decision (D26-A); the new CI comparison table supplies that evidence for R559. Memory thresholds and `gate-integrity` stay unchanged.
+
+## Gates and verification
+
+- `npx tsc --noEmit` (console): pass.
+- `npm run typecheck` (root): to record.
+- `npm run i18n:gate`: to record; `i18n-build`: to record.
+- `npm run security:scan`: to record.
+- `npm run check:facts`: to record.
+- `node agent-env-mcp-server/scripts/verify-docs.mjs`: to record.
+- Component budgets: to record (`call-health` ≤ 139 799 B, `reflections` ≤ 150 363 B).
+- `npm run build:server`, root `npm run build`, `build-id`, `check:screenshots`, `verify:generated`: to record.
+- Full `npm test` (132 planned commands): to record.
+- CI and startup gate runs: to record.
+
+## Commits
+
+- `f01ac1f1` perf(console): R558 precompute injection pattern trigger table and skip absent patterns in detection
+- `f2802790` perf(console): R558 lazy-load coordination hub module on first route or tool call
+- `4850a4d4` perf(console): R558 lazy-load tool search probe module only on probe requests
+- feature/docs/tests/proof commit: to record
+- hero/build-id/build chore: to record
+- evidence/docs commits: to record
+
+## Blockers and R559 candidates
+
+- No hard blockers. Shared-VM local profile noise stays; CI comparison step and uploaded artifacts should be used for threshold decisions.
+- R559 candidates: decide whether to lower `coldStartMs` from continuous CI comparison evidence; lazy-load more route-only stores (efficiency hub, training/collab/batch managers) if needed; add per-method trend sparkline using the new method buckets; anchor manifest verify button in UI; forecast history preset ranges (1h/24h/7d); compare trend over a window of runs instead of only previous run.

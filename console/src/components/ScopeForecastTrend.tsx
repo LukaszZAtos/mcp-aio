@@ -2,7 +2,7 @@ import type { BudgetHistoryForecast, BudgetHistoryPoint } from '../lib/budget-hi
 import { __t } from '../lib/i18n'
 
 export interface ScopeForecastTrendEntry {
-  scopeType: 'group' | 'model' | 'tool'
+  scopeType: 'key' | 'group' | 'model' | 'tool'
   scopeName: string
   history: BudgetHistoryPoint[]
   historyForecast?: BudgetHistoryForecast | null

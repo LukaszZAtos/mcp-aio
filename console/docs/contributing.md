@@ -294,6 +294,9 @@ record a separate decision with fresh evidence.
 - **Startup and memory gate** (`console/scripts/startup-gate-config.json`):
   `coldStartMs` 950 ms (R557; was 675 ms), `rssAfterStartMb` 218 MB, `rssAfter100CallsMb`
   270 MB, `warnWithinPct` 10. The gate uses 31 fresh processes (median).
+  `npx tsx scripts/bench-server.mts --startup-profile --runs=3` writes phase
+  medians/min/max; `scripts/compare-startup-profile.mts` compares a profile with
+  the previous CI artifact (warn 80/25/25/120 ms for modules/init/routes/total).
   See `console/docs/timing-gates.md`. A threshold moves only from fresh
   multi-run evidence and a recorded decision (D26-A).
 - **Server speed and memory** (`console/scripts/bench-server-config.json`):

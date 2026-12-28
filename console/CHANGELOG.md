@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R558 startup module-load reduction and CI profile comparison, forecast-history UI filter, per-method CSV time filter, anchor manifest UI (28 December 2026)
+
+- **Startup module load and regex triggers** (`agent-env-mcp-server/src/lib/untrusted.ts`, `agent-env-mcp-server/src/runtime.ts`, `server.ts`, `agent-env-mcp-server/src/tools/optimization-journal.ts`): precomputed injection-pattern trigger table skips absent regexes in detection/neutralisation/encoded checks; coordination hub loads lazily on first call (280 KB async chunk); tool-search probe imports `tool-search.ts` only on `/api/tool-search-probe` (129 KB out of eager chunk). `bench-server --startup-profile` reports min/max beside medians; `coldStartMs` limit stays 950 ms.
+- **CI profile comparison** (`scripts/compare-startup-profile.mts`, `.github/workflows/startup-memory-gate.yml`): workflow uploads `startup-profile-<runId>.json`, downloads the previous main profile artifact via GitHub API, compares `modules`/`init`/`routes`/`total` deltas with 80/25/25/120 ms warnings, writes a summary table and `STARTUP_PROFILE_COMPARE`.
+- **Forecast history UI filter** (`src/components/TokenBudgetEditor.tsx`, `src/components/ScopeForecastTrend.tsx`, `server.ts`): budget scope (`key`/`group`/`model`/`tool`), scope name and time range filter the forecast charts, and `mode=forecast-history` CSV accepts `from`/`to` (`invalid-budget-history-time-filter`) matching the UI filters; export button downloads the filtered CSV.
+- **Per-method header CSV time filter** (`server.ts`, `src/components/HeaderMismatchSettingsPanel.tsx`): per-minute method buckets, `from`/`to` filter on `mode=methods` (`invalid-header-metrics-time-filter`), RFC 4180/formula protection preserved, panel date inputs.
+- **Anchor history and manifest preview UI** (`src/components/ConfigAuditPanel.tsx`): signed anchors list with `prevAnchorHash` and covered entry range; manifest preview button loads digest, chain, keys and covered audit entries.
+
 ### R557 budget forecast chart/operator alerts/history CSV, gate default expiry/templates/notices/filtered restore, audit anchor history/manifest/confirmed rotation, header threshold/range/methods CSV, startup profiling and cold-start limit (28 December 2026)
 
 - **Budget forecast chart, operator alerts and history CSV** (`src/components/ScopeForecastTrend.tsx`, `agent-env-mcp-server/src/runtime.ts`, `server.ts`, `agent-env-mcp-server/src/store/events.ts`): per-scope SVG chart with history and projection series plus dashed limit and threshold lines; once-per-window `budget.forecast_trend` events appear in `/api/operator-alerts`; `GET /api/token-budgets?format=csv&mode=forecast-history` exports one row per sample with recomputed forecast, RFC 4180 quoting and formula protection.

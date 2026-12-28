@@ -87,6 +87,28 @@ interface ConfigAuditEntry {
   note: string | null
 }
 
+interface AnchorHistoryEntry {
+  anchor: { version: number; count: number; head: string | null; at: string; prevAnchorHash?: string | null }
+  signature: string
+  keyId: string | null
+  algorithm?: string
+}
+
+interface AnchorManifestPreview {
+  ok: boolean
+  manifest: {
+    version: number
+    generatedAt: string
+    anchorCount: number
+    anchorsDigest: string
+    anchors: Array<{ anchor: { count: number; head: string | null; at: string; prevAnchorHash?: string | null }; signature: string; keyId: string | null }>
+    chain: { valid: boolean; count: number; head: string | null; reason: string | null }
+  }
+  signature: string
+  keyId: string | null
+  algorithm?: string
+}
+
 function expiryLocalInput(iso: string | null | undefined): string {
   if (!iso) return ''
   const ms = Date.parse(iso)
@@ -128,12 +150,16 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [gateHistory, setGateHistory] = useState<ConfigAuditEntry[]>([])
   const [historyKind, setHistoryKind] = useState<'all' | 'tool' | 'resource' | 'prompt' | 'skill'>('all')
   const [historyAction, setHistoryAction] = useState<'all' | 'approve' | 'reject' | 'approve_all' | 'unapprove' | 'unapprove_batch' | 'expire' | 'restore' | 'restore_batch'>('all')
+  const [anchors, setAnchors] = useState<AnchorHistoryEntry[]>([])
+  const [manifestPreview, setManifestPreview] = useState<AnchorManifestPreview | null>(null)
+  const [manifestLoading, setManifestLoading] = useState(false)
+  const [manifestError, setManifestError] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [gateRes, auditRes, approvedRes, historyRes] = await Promise.all([
+      const [gateRes, auditRes, approvedRes, historyRes, anchorsRes] = await Promise.all([
         apiRequest<GateStatus>('/api/tool-description-gate'),
         apiRequest<{
           ok: boolean
@@ -146,11 +172,13 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
         }>('/api/config-audit?limit=100'),
         apiRequest<{ ok: boolean; approved: ApprovedDescription[] }>('/api/tool-description-gate/approved'),
         apiRequest<{ ok: boolean; entries: ConfigAuditEntry[] }>('/api/config-audit?category=trusted_description&limit=200'),
+        apiRequest<{ ok: boolean; count: number; anchors: AnchorHistoryEntry[] }>('/api/config-audit/anchors'),
       ])
       setGate(gateRes)
       setAudit(Array.isArray(auditRes.entries) ? auditRes.entries : [])
       setApproved(Array.isArray(approvedRes.approved) ? approvedRes.approved : [])
       setGateHistory(Array.isArray(historyRes.entries) ? historyRes.entries : [])
+      setAnchors(Array.isArray(anchorsRes.anchors) ? anchorsRes.anchors : [])
       setAuditStats(
         auditRes.stats ?? {
           count: auditRes.count ?? 0,
@@ -166,6 +194,19 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
       setLoading(false)
     }
   }, [])
+
+  async function loadAnchorManifest(): Promise<void> {
+    setManifestLoading(true)
+    setManifestError(null)
+    try {
+      const result = await apiRequest<AnchorManifestPreview>('/api/config-audit/anchor/manifest')
+      setManifestPreview(result)
+    } catch (err) {
+      setManifestError(err instanceof Error ? err.message : __t('r558.audit.manifestUnavailable'))
+    } finally {
+      setManifestLoading(false)
+    }
+  }
 
   useEffect(() => {
     void loadData()
@@ -950,6 +991,101 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
               )}
             </div>
           </div>
+        </div>
+        <div className="rounded-md border border-line bg-canvas/50 p-3 text-xs space-y-2" data-audit-anchor-panel>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <p className="font-semibold text-ink">{__t('r558.audit.anchorsTitle')}</p>
+              <p className="text-muted-ink">{__t('r558.audit.anchorsHint')}</p>
+            </div>
+            <button
+              type="button"
+              data-audit-anchor-manifest-load
+              disabled={manifestLoading || anchors.length === 0}
+              onClick={() => void loadAnchorManifest()}
+              className="rounded border border-line bg-raised px-2.5 py-1 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+            >
+              {manifestLoading ? __t('r558.audit.manifestLoading') : __t('r558.audit.manifestPreview')}
+            </button>
+          </div>
+          {anchors.length === 0 ? (
+            <p className="text-muted-ink" data-audit-anchor-empty>{__t('r558.audit.anchorsEmpty')}</p>
+          ) : (
+            <div className="space-y-2" data-audit-anchor-list>
+              {anchors.map((entry, index) => {
+                const previousCount = index === 0 ? 0 : Number(anchors[index - 1]?.anchor?.count ?? 0)
+                const from = previousCount + 1
+                const to = Number(entry.anchor?.count ?? 0)
+                const prevHash = entry.anchor?.prevAnchorHash ?? null
+                return (
+                  <div
+                    key={`${entry.anchor?.count}-${entry.anchor?.at}-${index}`}
+                    data-audit-anchor-item={`${index}`}
+                    data-anchor-prev-hash={prevHash ?? 'null'}
+                    className="rounded border border-line bg-surface p-2 space-y-1 font-mono"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-ink">
+                        #{index + 1} · count={entry.anchor?.count ?? 0} · keyId={entry.keyId ?? 'none'}
+                      </span>
+                      <span className="text-muted-ink">{entry.anchor?.at ? formatTimestamp(entry.anchor.at) : '-'}</span>
+                    </div>
+                    <p className="break-all text-muted-ink">
+                      head: {entry.anchor?.head ?? 'none'}
+                    </p>
+                    <p className="break-all text-muted-ink" data-anchor-prev-hash-line>
+                      prevAnchorHash: {prevHash ?? 'null'}
+                    </p>
+                    <p className="text-muted-ink" data-anchor-coverage>
+                      {__t('r558.audit.anchorCovers', { 0: String(from), 1: String(to) })}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {manifestError && (
+            <p className="text-danger" data-audit-anchor-manifest-error>{manifestError}</p>
+          )}
+          {manifestPreview && (
+            <div className="rounded border border-line bg-surface p-2 space-y-1" data-audit-anchor-manifest-preview>
+              <p className="font-semibold text-ink">
+                {__t('r558.audit.manifestSummary', {
+                  0: String(manifestPreview.manifest?.anchorCount ?? 0),
+                  1: String(manifestPreview.manifest?.chain?.count ?? 0),
+                })}
+              </p>
+              <p className="break-all font-mono text-muted-ink" data-anchor-manifest-digest>
+                anchorsDigest: {manifestPreview.manifest?.anchorsDigest}
+              </p>
+              <p className="font-mono text-muted-ink">
+                chain: {manifestPreview.manifest?.chain?.valid ? 'valid' : 'invalid'} · head:{' '}
+                {manifestPreview.manifest?.chain?.head ?? 'none'} · keyId={manifestPreview.keyId ?? 'none'}
+              </p>
+              <p className="text-muted-ink" data-anchor-manifest-coverage>
+                {__t('r558.audit.manifestCovers', {
+                  0: String(manifestPreview.manifest?.chain?.count ?? 0),
+                })}
+              </p>
+              <div className="space-y-1">
+                {(manifestPreview.manifest?.anchors ?? []).map((entry, index) => {
+                  const previousCount = index === 0 ? 0 : Number(manifestPreview.manifest.anchors[index - 1]?.anchor?.count ?? 0)
+                  const from = previousCount + 1
+                  const to = Number(entry.anchor?.count ?? 0)
+                  return (
+                    <p
+                      key={`manifest-${index}`}
+                      className="break-all font-mono text-muted-ink"
+                      data-anchor-manifest-item={`${index}`}
+                    >
+                      #{index + 1} count={to} keyId={entry.keyId ?? 'none'} prev={entry.anchor?.prevAnchorHash ?? 'null'} ·{' '}
+                      {__t('r558.audit.anchorCovers', { 0: String(from), 1: String(to) })}
+                    </p>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
         {audit.length === 0 ? (
           <p className="text-xs text-muted-ink">{__t('r550.audit.empty')}</p>

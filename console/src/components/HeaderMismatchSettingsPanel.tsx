@@ -117,6 +117,8 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
   const [savingNewClientThreshold, setSavingNewClientThreshold] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [methodsFrom, setMethodsFrom] = useState('')
+  const [methodsTo, setMethodsTo] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -178,8 +180,13 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
     setExportBusy(true)
     setExportError(null)
     try {
+      const params = new URLSearchParams({ format: 'csv', mode: 'methods' })
+      const fromMs = methodsFrom.trim() ? Date.parse(methodsFrom) : Number.NaN
+      const toMs = methodsTo.trim() ? Date.parse(methodsTo) : Number.NaN
+      if (Number.isFinite(fromMs)) params.set('from', new Date(fromMs).toISOString())
+      if (Number.isFinite(toMs)) params.set('to', new Date(toMs).toISOString())
       const token = getMemoryBearerToken()
-      const response = await fetch('/api/mcp/headers/metrics?format=csv&mode=methods', {
+      const response = await fetch(`/api/mcp/headers/metrics?${params.toString()}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -446,6 +453,26 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
             >
               {exportBusy ? __t('r556.headers.exporting') : __t('r556.headers.exportCsv')}
             </button>
+            <label className="inline-flex items-center gap-1 text-micro text-muted-ink">
+              {__t('r558.headers.methodsFrom')}
+              <input
+                type="datetime-local"
+                data-header-methods-from
+                value={methodsFrom}
+                onChange={(event) => setMethodsFrom(event.target.value)}
+                className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-micro text-ink"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1 text-micro text-muted-ink">
+              {__t('r558.headers.methodsTo')}
+              <input
+                type="datetime-local"
+                data-header-methods-to
+                value={methodsTo}
+                onChange={(event) => setMethodsTo(event.target.value)}
+                className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-micro text-ink"
+              />
+            </label>
             <button
               type="button"
               data-header-export-methods-csv
