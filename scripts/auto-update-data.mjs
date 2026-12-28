@@ -21,15 +21,17 @@ import { join } from 'node:path'
 const ROOT = process.env.MCP_AIO_DIR || '.'
 const DOCS = 'console/docs/auto-update.md'
 const CODE = 'console/src/server/auto-update.ts'
+const CONFIG = 'console/src/server/auto-update-config.ts'
 const KEYS = 'release-public-keys.json'
 const DISTRIBUTION = 'docs/distribution.md'
 const LOCALE = 'console/src/lib/locales/en.ts'
 const TARGET = 'src/auto-update.generated.json'
 const CHECK = process.argv.includes('--check')
 
-const [docs, code, keysRaw, distribution, locale] = await Promise.all([
+const [docs, code, config, keysRaw, distribution, locale] = await Promise.all([
   readFile(join(ROOT, DOCS), 'utf8'),
   readFile(join(ROOT, CODE), 'utf8'),
+  readFile(join(ROOT, CONFIG), 'utf8'),
   readFile(join(ROOT, KEYS), 'utf8'),
   readFile(join(ROOT, DISTRIBUTION), 'utf8'),
   readFile(join(ROOT, LOCALE), 'utf8'),
@@ -68,17 +70,18 @@ const watchdogMaxRestarts = numberFrom(code, /export const AUTO_UPDATE_WATCHDOG_
 const watchdogBackoffMs = numberFrom(code, /export const AUTO_UPDATE_WATCHDOG_BACKOFF_MS = ([\d_]+)/, CODE)
 const watchdogProbeMs = numberFrom(code, /export const AUTO_UPDATE_WATCHDOG_PROBE_TIMEOUT_MS = ([\d_]+)/, CODE)
 const initialDelayMs = numberFrom(code, /this\.deps\.initialDelayMs \?\? ([\d_]+)/, CODE)
-const defaultIntervalHours = numberFrom(code, /\|\| value <= 0\) return (\d+)/, CODE)
-const maxIntervalParts = mustMatch(code, /return Math\.min\((\d+) \* (\d+), Math\.max\(/, CODE)
+const defaultIntervalHours = numberFrom(config, /\|\| value <= 0\) return (\d+)/, CONFIG)
+const maxIntervalParts = mustMatch(config, /return Math\.min\((\d+) \* (\d+), Math\.max\(/, CONFIG)
 const maxIntervalHours = Number(maxIntervalParts[1]) * Number(maxIntervalParts[2])
 
 for (const marker of [
   "if (!value) return true",
   "branch: rawBranch && BRANCH_RE.test(rawBranch) && !rawBranch.includes('..') ? rawBranch : 'main',",
   "dir: env.AGENT_ENV_AUTO_UPDATE_DIR?.trim() || join(home, 'auto-update')",
-  'old version kept',
-  'MANIFEST_KEY_UNKNOWN',
 ]) {
+  if (!hasFact(config, marker)) fail(`${CONFIG}: expected auto-update behaviour is missing: ${marker}`)
+}
+for (const marker of ['old version kept', 'MANIFEST_KEY_UNKNOWN']) {
   if (!hasFact(code, marker)) fail(`${CODE}: expected auto-update behaviour is missing: ${marker}`)
 }
 
