@@ -315,7 +315,6 @@ import { collectProductReport } from './agent-env-mcp-server/src/product/metrics
 import { evaluateSloAlertChanges } from './agent-env-mcp-server/src/product/slo-alerts.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveMcpLang, resolveServerLang, st } from './src/server/i18n-server.js'
-import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-probe.js'
 import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { computeBudgetHistoryForecast, summarizeBudgetRange } from './src/lib/budget-history.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
@@ -18458,6 +18457,7 @@ export async function createMcpAioApp(
           if (!toolGroupByName.has(toolName)) toolGroupByName.set(toolName, entry.group)
         }
       }
+      const { buildProbeCatalog, probeToolSearch } = await import('./src/server/tool-search-probe.js')
       const result = await withInMemoryMcpClient(async (client) => {
         const { tools } = await client.listTools()
         return probeToolSearch(buildProbeCatalog(tools, toolGroupByName), parsed.data.query, lang)
