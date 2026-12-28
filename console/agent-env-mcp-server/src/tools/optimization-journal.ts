@@ -2017,7 +2017,7 @@ export function registerOptimizationJournalTools(
     async () => {
       try {
         if (!deps.efficiencyHub) return fail('AgentEfficiencyHubStore is not initialized.')
-        const rep = deps.efficiencyHub.getOverviewReport()
+        const rep = await deps.efficiencyHub.getOverviewReport()
         return {
           content: [
             {

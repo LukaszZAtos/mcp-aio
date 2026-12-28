@@ -57,7 +57,7 @@ export function registerPlanningNotebookTool(
             return fail(`Task "${args.taskId}" not found. Use task_list to find an existing task id.`)
           }
           if (args.hypothesisId) {
-            if (!efficiencyHub.getHypothesis(args.hypothesisId)) {
+            if (!(await efficiencyHub.getHypothesis(args.hypothesisId))) {
               return fail(
                 `Hypothesis "${args.hypothesisId}" not found. Use agent_efficiency_hypothesis_ledger action=list to find a hypothesis id.`,
               )
@@ -74,7 +74,7 @@ export function registerPlanningNotebookTool(
         if (args.action === 'update') {
           if (!args.id) return fail('id is required when updating a planning note. Use planning_notebook action=list to find a note id.')
           if (args.hypothesisId) {
-            if (!efficiencyHub.getHypothesis(args.hypothesisId)) {
+            if (!(await efficiencyHub.getHypothesis(args.hypothesisId))) {
               return fail(
                 `Hypothesis "${args.hypothesisId}" not found. Use agent_efficiency_hypothesis_ledger action=list to find a hypothesis id.`,
               )

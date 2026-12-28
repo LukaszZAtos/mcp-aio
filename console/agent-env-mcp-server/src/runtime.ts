@@ -178,7 +178,7 @@ import { AgentCostAttributionStore, KnowledgeVaultStore } from './store/cost-att
 import { AgentSetupAssistantStore, ResourceNotificationStore } from './store/resource-notifications-setup.js'
 import { DojoTemplateLibraryStore } from './store/dojo-templates-executive.js'
 import { AgentHealthGuardianStore, DojoComparisonService } from './store/dojo-comparison-guardian.js'
-import { AgentEfficiencyHubStore } from './store/agent-efficiency-hub.js'
+import type { AgentEfficiencyHubStore } from './store/agent-efficiency-hub.js'
 import { DojoMultimodalDriftStore } from './store/dojo-multimodal-drift.js'
 import { SweeperAndPrioritizerStore } from './store/sweeper-prioritizer.js'
 import { ComplianceAndBrainstormingStore } from './store/compliance-brainstorming.js'
@@ -284,6 +284,44 @@ function extractBudgetModelFromArgs(args: unknown): string | null {
     }
   }
   return null
+}
+
+/**
+ * R559: lazy service proxy for large route/tool-only modules. The first method
+ * call imports the module, builds the instance (through `load`) and caches it;
+ * callers await the returned promise. Methods listed in `skipWhenUnloaded`
+ * return undefined without loading when the instance has never been created
+ * (for shutdown paths such as stopAll).
+ */
+export function createLazyServiceProxy<T extends object>(
+  name: string,
+  load: () => Promise<T>,
+  options?: { skipWhenUnloaded?: string[] },
+): T {
+  let instance: T | null = null
+  let pending: Promise<T> | null = null
+  const getInstance = (): Promise<T> => {
+    if (instance) return Promise.resolve(instance)
+    if (!pending) {
+      pending = load().then((created) => {
+        instance = created
+        return created
+      })
+    }
+    return pending
+  }
+  return new Proxy({} as T, {
+    get(_target, prop) {
+      if (prop === 'then') return undefined
+      return async (...args: unknown[]) => {
+        if (options?.skipWhenUnloaded?.includes(String(prop)) && !instance && !pending) return undefined
+        const target = await getInstance()
+        const value = (target as unknown as Record<PropertyKey, unknown>)[prop]
+        if (typeof value !== 'function') throw new Error(`${name}.${String(prop)} is not a function`)
+        return value.apply(target, args)
+      }
+    },
+  })
 }
 
 export interface UnifiedStores {
@@ -1261,7 +1299,13 @@ export async function createUnifiedStores(
   const dojoTemplates = new DojoTemplateLibraryStore(cfg.home)
   const dojoComparison = new DojoComparisonService()
   const healthGuardian = new AgentHealthGuardianStore(cfg.home, runs)
-  const efficiencyHub = new AgentEfficiencyHubStore(cfg.home)
+  // R559: load the efficiency hub only when a route or tool first uses it.
+  const efficiencyHub = createLazyServiceProxy<AgentEfficiencyHubStore>('efficiencyHub', async () => {
+    const mod = await import('./store/agent-efficiency-hub.js')
+    const instance = new mod.AgentEfficiencyHubStore(cfg.home)
+    await instance.init()
+    return instance
+  })
   const dojoMultimodalDrift = new DojoMultimodalDriftStore(cfg.home)
   const sweeperPrioritizer = new SweeperAndPrioritizerStore(cfg.home)
   const complianceBrainstorming = new ComplianceAndBrainstormingStore(join(cfg.home, 'compliance-brainstorming.json'))
@@ -1356,7 +1400,6 @@ export async function createUnifiedStores(
     agentSetup.init(),
     dojoTemplates.init(),
     healthGuardian.init(),
-    efficiencyHub.init(),
     planningNotebook.init(),
     dojoMultimodalDrift.init(),
     sweeperPrioritizer.init(),

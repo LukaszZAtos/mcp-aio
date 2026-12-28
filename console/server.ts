@@ -324,7 +324,7 @@ import { storagePressure } from './src/server/storage-pressure.js'
 import { startupTiming } from './src/server/startup-timing.js'
 import { observeDashboardRead } from './src/server/dashboard-read.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
-import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { buildMcpServerInstance, createLazyServiceProxy, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { ClientRootsRegistry } from './agent-env-mcp-server/src/lib/client-roots.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { readSurfacePin } from './agent-env-mcp-server/src/lib/surface-pin.js'
@@ -457,8 +457,8 @@ import {
   estimateTaskCost,
 } from './agent-env-mcp-server/src/lib/profiler.js'
 import { buildAgentHealthReport } from './src/server/agent-health.js'
-import { BatchRunnerManager } from './src/server/batch-runner.js'
-import { CollaborationRunnerManager } from './src/server/collab-runner.js'
+import type { BatchRunnerManager } from './src/server/batch-runner.js'
+import type { CollaborationRunnerManager } from './src/server/collab-runner.js'
 import { buildGraphSnapshot, searchMemoryGraph } from './src/server/graph-search.js'
 import { buildPerformanceHeatmapReport } from './src/server/performance-heatmap.js'
 import { InferenceLatencyMonitorStore } from './src/server/latency-monitor.js'
@@ -467,7 +467,7 @@ import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill
 import { buildAgentTimelineDetail, DojoReplayStore, listTimelineSessions } from './src/server/timeline-debugger.js'
 import { MemoryFusionStore } from './src/server/memory-fusion.js'
 import { TracePromptOptimizerStore } from './src/server/trace-prompt-optimizer.js'
-import { TrainingSessionStore } from './src/server/training-sessions.js'
+import type { TrainingSessionStore } from './src/server/training-sessions.js'
 import { GlobalResourceGovernorService } from './src/server/resource-governor.js'
 import { DojoTaskSchedulerService } from './src/server/dojo-scheduler.js'
 import { ALL_AUTO_MILESTONES } from './agent-env-mcp-server/src/store/snapshots.js'
@@ -1374,10 +1374,24 @@ export async function createMcpAioApp(
 
   const hub = new ServerEventHub()
   const runner = new AgentRunnerManager(stores, hub)
-  const batchRunner = new BatchRunnerManager(stores, runner, hub)
   const collabStore = stores.collaborations
-  const collabRunner = new CollaborationRunnerManager(stores, collabStore, hub)
-  const trainingSessions = new TrainingSessionStore(stores)
+  // R559: batch, collaboration and training route-only managers load on first use.
+  const batchRunner = createLazyServiceProxy<BatchRunnerManager>(
+    'batchRunner',
+    async () => {
+      const mod = await import('./src/server/batch-runner.js')
+      return new mod.BatchRunnerManager(stores, runner, hub)
+    },
+    { skipWhenUnloaded: ['stopAll'] },
+  )
+  const collabRunner = createLazyServiceProxy<CollaborationRunnerManager>('collabRunner', async () => {
+    const mod = await import('./src/server/collab-runner.js')
+    return new mod.CollaborationRunnerManager(stores, collabStore, hub)
+  })
+  const trainingSessions = createLazyServiceProxy<TrainingSessionStore>('trainingSessions', async () => {
+    const mod = await import('./src/server/training-sessions.js')
+    return new mod.TrainingSessionStore(stores)
+  })
   const latencyMonitor = new InferenceLatencyMonitorStore(stores)
   const dojoReplayStore = new DojoReplayStore(stores.config.home)
   await dojoReplayStore.init()
@@ -5129,7 +5143,7 @@ export async function createMcpAioApp(
       const telemetry = await stores.resourceGovernor.evaluate(
         stores.runs,
         stores.traces,
-        batchRunner.getActiveBatchesCount(),
+        await batchRunner.getActiveBatchesCount(),
       )
       sendRedactedJson(res, 200, { governor: telemetry })
     } catch (error) {
@@ -5165,7 +5179,7 @@ export async function createMcpAioApp(
       const telemetry = await stores.resourceGovernor.evaluate(
         stores.runs,
         stores.traces,
-        batchRunner.getActiveBatchesCount(),
+        await batchRunner.getActiveBatchesCount(),
       )
       await recordConfigAudit(req, {
         category: 'limit',
@@ -5186,7 +5200,7 @@ export async function createMcpAioApp(
       const telemetry = await stores.resourceGovernor.evaluate(
         stores.runs,
         stores.traces,
-        batchRunner.getActiveBatchesCount(),
+        await batchRunner.getActiveBatchesCount(),
       )
       sendRedactedJson(res, 200, {
         governor: telemetry,
@@ -5220,7 +5234,7 @@ export async function createMcpAioApp(
       const telemetry = await stores.resourceGovernor.evaluate(
         stores.runs,
         stores.traces,
-        batchRunner.getActiveBatchesCount(),
+        await batchRunner.getActiveBatchesCount(),
       )
       hub.publish('batch_updated', { action: 'governor_updated', effectiveLimit: telemetry.effectiveConcurrencyLimit })
       sendRedactedJson(res, 200, {
@@ -5250,7 +5264,7 @@ export async function createMcpAioApp(
       const telemetry = await stores.resourceGovernor.evaluate(
         stores.runs,
         stores.traces,
-        batchRunner.getActiveBatchesCount(),
+        await batchRunner.getActiveBatchesCount(),
         parsed.data,
       )
       sendRedactedJson(res, 200, {
@@ -5302,7 +5316,7 @@ export async function createMcpAioApp(
       const telemetry = await stores.resourceGovernor.evaluate(
         stores.runs,
         stores.traces,
-        batchRunner.getActiveBatchesCount(),
+        await batchRunner.getActiveBatchesCount(),
         {
           cpuLoadPct: parsed.data.cpuLoadPct,
           memoryUtilizationPct: parsed.data.memoryUtilizationPct,
@@ -8162,7 +8176,7 @@ export async function createMcpAioApp(
         return
       }
       runner.notifyApprovalDecided(record.id, parsed.data.decision, parsed.data.note ?? null)
-      collabRunner.notifyApprovalDecided(record.id, parsed.data.decision, parsed.data.note ?? null)
+      await collabRunner.notifyApprovalDecided(record.id, parsed.data.decision, parsed.data.note ?? null)
       hub.publish('approval_updated', { approvalId: record.id, status: record.status, runId: record.runId })
       sendRedactedJson(res, 200, { approval: record })
     } catch (error) {
@@ -25786,7 +25800,7 @@ export async function createMcpAioApp(
 
   app.get('/api/agent-efficiency', requireScope('traces:read'), async (_req, res) => {
     try {
-      const report = stores.efficiencyHub.getOverviewReport()
+      const report = await stores.efficiencyHub.getOverviewReport()
       sendRedactedJson(res, 200, report)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
