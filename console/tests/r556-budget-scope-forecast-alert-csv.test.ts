@@ -478,8 +478,10 @@ try {
     const trend = page.locator('[data-scope-forecast-trend]').first()
     await trend.waitFor({ state: 'attached', timeout: 20_000 })
     const trendItems = page.locator('[data-scope-forecast-trend-item]')
-    assert.equal(await trendItems.count(), 3, 'browser trend view shows group, model and tool')
+    // R558 adds the key scope entry beside group, model and tool.
+    assert.equal(await trendItems.count(), 4, 'browser trend view shows key, group, model and tool')
     const trendText = (await trendItems.allInnerTexts()).join('\n')
+    assert.ok(trendText.includes('key:=forecast-label'), 'trend view lists the key scope')
     assert.ok(trendText.includes(`group:${groupName}`), `trend view lists the group scope: ${trendText}`)
     assert.ok(trendText.includes('model:m1'), 'trend view lists the model scope')
     assert.ok(trendText.includes('tool:memory_list'), 'trend view lists the tool scope')
