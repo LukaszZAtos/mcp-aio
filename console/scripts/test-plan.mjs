@@ -152,6 +152,10 @@ export const PLAN = [
   'tsx tests/dry-run.test.ts',
   'tsx tests/skill-marketplace.test.ts',
   'tsx tests/external-agent-simulator.test.ts',
+  'tsx tests/tool-description-gate.test.ts',
+  'tsx tests/key-cost-limits.test.ts',
+  'tsx tests/config-audit.test.ts',
+  'tsx tests/mcp-headers.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -271,6 +275,10 @@ export const SHARDS = [
     'tsx tests/dry-run.test.ts',
     'tsx tests/skill-marketplace.test.ts',
     'tsx tests/external-agent-simulator.test.ts',
+    'tsx tests/tool-description-gate.test.ts',
+    'tsx tests/key-cost-limits.test.ts',
+    'tsx tests/config-audit.test.ts',
+    'tsx tests/mcp-headers.test.ts',
   ],
 ]
 

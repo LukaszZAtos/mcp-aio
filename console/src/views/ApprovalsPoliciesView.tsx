@@ -16,9 +16,11 @@ import {
   Wrench,
   XCircle,
 } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { type FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { AgentBehaviorAuditPanel } from '../components/AgentBehaviorAuditPanel'
+
+const ConfigAuditPanel = lazy(() => import('../components/ConfigAuditPanel'))
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   ApprovalRequestRecord,
@@ -1544,6 +1546,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
           </section>
         </>
       )}
+
+      <Suspense fallback={null}>
+        <ConfigAuditPanel refreshSignal={refreshSignal} />
+      </Suspense>
     </div>
   )
 }

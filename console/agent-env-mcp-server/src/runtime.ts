@@ -104,6 +104,8 @@ import { configureUntrustedBoundary, markUntrustedResult } from './lib/untrusted
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { getToolCallUsage, installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { TokenBudgetStore } from './store/token-budgets.js'
+import { ToolDescriptionGateStore } from './store/tool-description-gate.js'
+import { ConfigAuditStore } from './store/config-audit.js'
 import { ObservabilityFeedbackStore } from './store/observability-feedback.js'
 import { ObservabilityTaskStore } from './store/observability-tasks.js'
 import { TokenLoopGuard } from './lib/token-loop-guard.js'
@@ -121,6 +123,7 @@ import {
 } from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
 import { currentUserLanguage, runWithRequestLang, runWithUserLanguage } from './lib/request-lang.js'
+import { currentMcpHeaderFields, runWithMcpHeaders } from './lib/request-storage.js'
 import { findUnknownArgument } from './lib/strict-arguments.js'
 import type { ProductLang } from './lib/product-i18n.js'
 import { userLanguageTraceFields, type UserLanguageContext } from './lib/user-language.js'
@@ -277,6 +280,10 @@ export interface UnifiedStores {
   tokens: TokenStore
   /** R210: durable per-token period budget counters. */
   tokenBudgets: TokenBudgetStore
+  /** R550: approval gate for new or changed tool descriptions. */
+  toolDescriptionGate: ToolDescriptionGateStore
+  /** R550: append-only audit trail for server configuration changes. */
+  configAudit: ConfigAuditStore
   /** R520: owner-scoped external observability feedback reports. */
   observabilityFeedback: ObservabilityFeedbackStore
   /** R522: owner-scoped recommendation tasks and implementation evidence. */
@@ -393,6 +400,9 @@ export interface McpRequestState {
   lang?: ProductLang
   /** R548: SEP-2792 language context when MCP_USER_LANGUAGE=on; absent when off. */
   userLanguage?: UserLanguageContext
+  /** R550: SEP-2243 request headers captured beside the JSON-RPC body. */
+  mcpMethodHeader?: string | null
+  mcpNameHeader?: string | null
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
   /** R159: modern publishes to the shared bus; legacy notifies subscribed URIs per session. */
   resourceSubscriptionMode?: 'legacy' | 'modern'
@@ -432,7 +442,16 @@ const DYNAMIC_OPTION_KEYS = new Set([
 
 /** Makes the per-request auth/session values visible to cached tool handlers. */
 export function runWithMcpRequestState<T>(state: McpRequestState, fn: () => T): T {
-  return mcpRequestStateStorage.run(state, () => runWithRequestLang(state.lang, () => runWithUserLanguage(state.userLanguage, fn)))
+  return mcpRequestStateStorage.run(state, () =>
+    runWithRequestLang(state.lang, () =>
+      runWithUserLanguage(state.userLanguage, () =>
+        runWithMcpHeaders(
+          { mcpMethodHeader: state.mcpMethodHeader ?? null, mcpNameHeader: state.mcpNameHeader ?? null },
+          fn,
+        ),
+      ),
+    ),
+  )
 }
 
 interface CachedRegistration {
@@ -1076,6 +1095,8 @@ export async function createUnifiedStores(
   })
   const tokens = new TokenStore(cfg.tokensFile)
   const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
+  const toolDescriptionGate = new ToolDescriptionGateStore(join(cfg.home, 'tool-description-gate.json'))
+  const configAudit = new ConfigAuditStore(join(cfg.home, 'config-audit.jsonl'))
   const observabilityFeedback = new ObservabilityFeedbackStore(join(cfg.home, 'observability-feedback.json'))
   const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'), {
     maxBytes: cfg.observabilityTaskArchiveMaxBytes,
@@ -1229,6 +1250,8 @@ export async function createUnifiedStores(
     contextOptimizer.init(),
     instincts.init(),
     tokens.init(),
+    toolDescriptionGate.init(),
+    configAudit.init(),
     appStore.init(),
     agentControl.init(),
     pagesStore.init(),
@@ -1312,6 +1335,8 @@ export async function createUnifiedStores(
     webhooks,
     tokens,
     tokenBudgets,
+    toolDescriptionGate,
+    configAudit,
     observabilityFeedback,
     observabilityTasks,
     tokenLoopGuard,
@@ -1782,6 +1807,8 @@ function installPolicyGuardAndFilter(
     registrationSink?: CachedRegistration[]
     /** R13: the lazy catalogue already holds the full list of tools. */
     catalogPrepopulated?: boolean
+    /** R550: internal catalogue builds do not run the public call gate. */
+    internalCatalog?: boolean
   },
 ): void {
   if (options.cacheRegistrations) {
@@ -1840,6 +1867,7 @@ function installPolicyGuardAndFilter(
 
   const target = server as unknown as PatchableMcpServer
   const original = target.registerTool.bind(server)
+  const knownToolNamesForGate = TOOL_GROUPS.flatMap((entry) => entry.tools)
 
   target.registerTool = (name, toolConfig, handler) => {
     // Roadmap P8: a name outside the 2026-07-28 rule never reaches a client.
@@ -2000,6 +2028,7 @@ function installPolicyGuardAndFilter(
     let effectiveToolConfig: unknown = toolConfig
     let effectiveOutputSchema: z.ZodTypeAny | undefined
     let validationOutputSchema: z.ZodTypeAny | undefined
+    let toolDescriptionForGate = ''
     if (toolConfig && typeof toolConfig === 'object') {
       const cfg = toolConfig as {
         title?: string
@@ -2061,6 +2090,10 @@ function installPolicyGuardAndFilter(
         hasOutputSchema: Boolean(effectiveOutputSchema),
         siblings: groupToolsByName.get(group) ?? [],
       })
+      toolDescriptionForGate = effectiveDescription
+      if (!options.internalCatalog) {
+        stores.toolDescriptionGate.inspectRegistration(name, effectiveDescription, knownToolNamesForGate)
+      }
       const icons = modernFields ? groupIcons(group) : undefined
       // R116: a paid tool shows its maximum price, currency and validity period
       // in `_meta.paid` before the call. With the switch off (default) nothing
@@ -2162,6 +2195,85 @@ function installPolicyGuardAndFilter(
       const normalizedInput = normalizeSurfaceArgs(callArgs[0], foldsOptions)
       const guardedArgs = foldsOptions ? [normalizedInput, ...callArgs.slice(1)] : callArgs
       let rawArgs = (normalizedInput && typeof normalizedInput === 'object' ? normalizedInput : {}) as Record<string, unknown>
+      // R550: a new or changed tool description blocks calls until an operator
+      // explicitly approves it; log-only mode records the alert and allows.
+      if (!options.internalCatalog) {
+        const gate = await stores.toolDescriptionGate.inspectCall({
+          tool: name,
+          description: toolDescriptionForGate,
+          arguments: rawArgs,
+          sessionId: mcpRequestStateStorage.getStore()?.sessionId ?? options.sessionId,
+          tokenId: mcpRequestStateStorage.getStore()?.tokenId ?? options.mrtr?.tokenId ?? null,
+          agent: mcpRequestStateStorage.getStore()?.agent ?? options.agent,
+        })
+        if (gate.action === 'block') {
+          const headerFields = currentMcpHeaderFields()
+          writeLog({
+            level: 'warning',
+            msg: `tools/call tool description gate: tool=${name} result=TOOL_DESCRIPTION_APPROVAL_REQUIRED reason=${gate.reason} mode=${gate.mode}`,
+            method: 'tools/call',
+            tool: name,
+            durationMs: 0,
+            status: 'error',
+          })
+          stores.traces.record({
+            sessionId: mcpRequestStateStorage.getStore()?.sessionId ?? options.sessionId,
+            agent: mcpRequestStateStorage.getStore()?.agent ?? options.agent,
+            tokenId: mcpRequestStateStorage.getStore()?.tokenId ?? options.mrtr?.tokenId ?? null,
+            kind: 'tool',
+            tool: name,
+            status: 'error',
+            durationMs: 0,
+            error: 'TOOL_DESCRIPTION_APPROVAL_REQUIRED',
+            outputChars: 0,
+            outputBytes: 0,
+            tokens: 0,
+            resultTokens: 0,
+            tokensMeasured: false,
+            tokenizer: 'none',
+            tokenizerVersion: 'none',
+            tokenEstimateReason: 'call refused by tool description approval gate before execution; no payload was measured',
+            profile: options.mrtr?.profileId ?? 'stdio',
+            meta: {
+              ...userLanguageTraceFields(currentUserLanguage()),
+              ...headerFields,
+              toolDescriptionGate: {
+                result: 'denied',
+                tool: name,
+                reason: gate.reason,
+                descriptionHash: gate.hash,
+                mode: gate.mode,
+                findings: gate.findings.map((finding) => finding.class),
+              },
+            },
+          })
+          const refusalBody = {
+            ok: false,
+            code: 'TOOL_DESCRIPTION_APPROVAL_REQUIRED',
+            message: gate.message,
+            hint: gate.hint,
+            tool: name,
+            reason: gate.reason,
+            descriptionHash: gate.hash,
+            findings: gate.findings,
+            mode: gate.mode,
+            arguments: rawArgs,
+            invocation: gate.pending?.invocation ?? null,
+            pending: gate.pending
+              ? {
+                  kind: gate.pending.kind,
+                  detectedAt: gate.pending.detectedAt,
+                  previousHash: gate.pending.previousHash,
+                  previousDescription: gate.pending.previousDescription,
+                }
+              : null,
+          }
+          return {
+            isError: true,
+            content: [{ type: 'text', text: JSON.stringify(refusalBody, null, 2) }],
+          }
+        }
+      }
       // R549: every non-read-only tool without a native dryRun field has the
       // universal dry-run path. This runs before validation, policy, approval,
       // irreversible guard and the handler, so no state can change.
@@ -3343,6 +3455,7 @@ export function buildMcpServerInstance(
       callerId: options?.callerId ?? null,
       cacheRegistrations: cacheable,
       registrationSink,
+      internalCatalog: options?.internalCatalog,
       catalogPrepopulated: Boolean(options?.lazyArtifactBuild),
       subscribedResourceUris: localSubscribedResourceUris,
       onResourceListChanged: options?.onResourceListChanged,
@@ -4133,6 +4246,10 @@ export function buildMcpServerInstance(
     },
   )
 
+  // R550: a full, non-deferred registration completes the baseline scan.
+  if (!options?.allowedGroups && !options?.onlyTool && !options?.lazyArtifactBuild && !options?.deferLazyTools) {
+    void stores.toolDescriptionGate.finishBootstrap()
+  }
   // Last, so it wraps the list handlers the registrations above installed.
   installDeterministicListings(server)
   // MCP Apps: keep `_meta.ui` only for a host that declared the extension.
@@ -4286,7 +4403,7 @@ export function buildMcpServerInstance(
               attachAuthorizationDenial(
                 failCode(
                   'TOKEN_BUDGET_EXCEEDED',
-                  `Token ${snapshot.period} budget exceeded: ${snapshot.usedTokens} tokens / ${snapshot.limitTokens ?? 'unlimited'} tokens and ${snapshot.usedUsd} USD / ${snapshot.limitUsd ?? 'unlimited'} USD used. Tool "${name}" was not run. Retry after ${snapshot.retryAfterSeconds} seconds.`,
+                  `Token ${snapshot.period} budget exceeded: ${snapshot.usedTokens} / ${snapshot.limitTokens ?? 'unlimited'} tokens, ${snapshot.usedUsd} / ${snapshot.limitUsd ?? 'unlimited'} USD and ${snapshot.calls} / ${snapshot.limitCalls ?? 'unlimited'} calls used. Tool "${name}" was not run (hard cutoff at 100%). Retry after ${snapshot.retryAfterSeconds} seconds.`,
                   hint,
                 ),
                 denial,
@@ -4325,7 +4442,7 @@ export function buildMcpServerInstance(
             })
             writeLog({
               level: 'warning',
-              msg: `tools/call token budget: tool=${name} token=${tokenRef} period=${snapshot.period} result=TOKEN_BUDGET_EXCEEDED retryAfter=${snapshot.retryAfterSeconds}s`,
+              msg: `tools/call token budget: tool=${name} token=${tokenRef} period=${snapshot.period} result=TOKEN_BUDGET_EXCEEDED exceededBy=${snapshot.exceededBy ?? 'limit'} calls=${snapshot.calls}/${snapshot.limitCalls ?? 'unlimited'} tokens=${snapshot.usedTokens}/${snapshot.limitTokens ?? 'unlimited'} usd=${snapshot.usedUsd}/${snapshot.limitUsd ?? 'unlimited'} retryAfter=${snapshot.retryAfterSeconds}s`,
               method: 'tools/call',
               tool: name,
               durationMs: 0,
@@ -4432,6 +4549,7 @@ export function buildMcpServerInstance(
           profile: traceProfile,
           meta: {
             ...userLanguageTraceFields(currentUserLanguage()),
+            ...currentMcpHeaderFields(),
             rateLimit: {
               result: 'denied',
               tool: name,
@@ -4522,6 +4640,7 @@ export function buildMcpServerInstance(
           profile: traceProfile,
           meta: {
             ...userLanguageTraceFields(currentUserLanguage()),
+            ...currentMcpHeaderFields(),
             loopGuard: {
               result: 'denied',
               code: loopDecision.code,
@@ -4615,6 +4734,7 @@ export function buildMcpServerInstance(
               profile: traceProfile,
               meta: {
                 ...userLanguageTraceFields(currentUserLanguage()),
+                ...currentMcpHeaderFields(),
                 agentLimit: {
                   result: 'denied',
                   tool: name,
@@ -4919,6 +5039,7 @@ export function buildMcpServerInstance(
         }
         if (!bucket.has(cacheKey)) bucket.set(cacheKey, skeleton)
         registerLazyPlaceholders(server, skeleton, options?.requestIsModern !== false)
+        if (!options?.allowedGroups) void stores.toolDescriptionGate.finishBootstrap()
       }
       return skeleton.exposedCatalogRegistry.length
     }

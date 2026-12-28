@@ -11,8 +11,25 @@ function createStorage() {
     meta: new AsyncLocalStorage<Record<string, unknown>>(),
     language: new AsyncLocalStorage<ProductLang>(),
     userLanguage: new AsyncLocalStorage<UserLanguageContext>(),
+    headers: new AsyncLocalStorage<{ mcpMethodHeader?: string | null; mcpNameHeader?: string | null }>(),
   }
 }
 
 const realm = globalThis as typeof globalThis & { [key]?: ReturnType<typeof createStorage> }
 export const requestStorage = realm[key] ??= createStorage()
+
+export function runWithMcpHeaders<T>(
+  state: { mcpMethodHeader?: string | null; mcpNameHeader?: string | null },
+  fn: () => T,
+): T {
+  return requestStorage.headers.run(state, fn)
+}
+
+/** SEP-2243 headers captured from the HTTP request, alongside the JSON-RPC body. */
+export function currentMcpHeaderFields(): Record<string, string> {
+  const state = requestStorage.headers.getStore()
+  const fields: Record<string, string> = {}
+  if (state?.mcpMethodHeader) fields.mcpMethodHeader = state.mcpMethodHeader
+  if (state?.mcpNameHeader) fields.mcpNameHeader = state.mcpNameHeader
+  return fields
+}

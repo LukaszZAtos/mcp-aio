@@ -1,0 +1,338 @@
+import { AlertTriangle, CheckCircle2, FileClock, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+
+import { apiRequest, formatTimestamp } from '../lib/api'
+import { __t } from '../lib/i18n'
+
+interface Finding {
+  class: string
+  severity: string
+  reason: string
+}
+
+interface PendingDescription {
+  tool: string
+  kind: 'new' | 'changed' | 'suspicious'
+  hash: string
+  previousHash: string | null
+  description: string
+  previousDescription: string | null
+  findings: Finding[]
+  detectedAt: string
+  invocation: {
+    arguments: unknown
+    at: string
+    sessionId: string | null
+    tokenId: string | null
+    agent: string | null
+    tool: string
+  } | null
+}
+
+interface GateAlert {
+  id: string
+  at: string
+  kind: string
+  tool: string | null
+  message: string
+}
+
+interface GateStatus {
+  ok: boolean
+  bootstrapped: boolean
+  mode: 'enforce' | 'log-only'
+  effectiveMode: 'enforce' | 'log-only'
+  approvedCount: number
+  pending: PendingDescription[]
+  alerts: GateAlert[]
+}
+
+interface ConfigAuditEntry {
+  id: string
+  at: string
+  actor: string
+  actorRole: string | null
+  category: string
+  action: string
+  target: string
+  before: unknown
+  after: unknown
+  note: string | null
+}
+
+export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: number }) {
+  const [gate, setGate] = useState<GateStatus | null>(null)
+  const [audit, setAudit] = useState<ConfigAuditEntry[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<string | null>(null)
+  const [note, setNote] = useState('')
+  const [busyTool, setBusyTool] = useState<string | null>(null)
+  const [changingMode, setChangingMode] = useState(false)
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [gateRes, auditRes] = await Promise.all([
+        apiRequest<GateStatus>('/api/tool-description-gate'),
+        apiRequest<{ ok: boolean; entries: ConfigAuditEntry[] }>('/api/config-audit?limit=100'),
+      ])
+      setGate(gateRes)
+      setAudit(Array.isArray(auditRes.entries) ? auditRes.entries : [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorLoad'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadData()
+  }, [loadData, refreshSignal])
+
+  async function decide(tool: string, decision: 'approve' | 'reject') {
+    setBusyTool(tool)
+    setError(null)
+    setFeedback(null)
+    try {
+      await apiRequest(`/api/tool-description-gate/${decision}`, {
+        method: 'POST',
+        body: JSON.stringify({ tool, note: note.trim() || null }),
+      })
+      setFeedback(
+        decision === 'approve'
+          ? __t('r550.guard.approved', { 0: tool })
+          : __t('r550.guard.rejected', { 0: tool }),
+      )
+      setNote('')
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
+    } finally {
+      setBusyTool(null)
+    }
+  }
+
+  async function changeMode(mode: 'enforce' | 'log-only') {
+    setChangingMode(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      await apiRequest('/api/tool-description-gate/config', {
+        method: 'PUT',
+        body: JSON.stringify({ mode }),
+      })
+      setFeedback(__t('r550.guard.modeChanged', { 0: mode }))
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorMode'))
+    } finally {
+      setChangingMode(false)
+    }
+  }
+
+  const pending = gate?.pending ?? []
+
+  return (
+    <section className="bg-surface border border-line rounded-lg p-5 space-y-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-accent shrink-0" />
+            <h2 className="text-sm font-semibold text-ink">{__t('r550.guard.title')}</h2>
+          </div>
+          <p className="text-xs text-muted-ink mt-0.5">{__t('r550.guard.subtitle')}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadData()}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-md border border-line bg-raised text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span>{__t('r550.guard.refresh')}</span>
+        </button>
+      </div>
+
+      {error && <div className="rounded-md border border-danger/50 bg-danger/10 p-2.5 text-xs text-ink break-words">{error}</div>}
+      {feedback && <div className="rounded-md border border-ok/50 bg-ok/10 p-2.5 text-xs text-ink break-words">{feedback}</div>}
+
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-muted-ink">{__t('r550.guard.modeLabel')}</span>
+        <button
+          type="button"
+          disabled={changingMode || gate?.mode === 'enforce'}
+          onClick={() => void changeMode('enforce')}
+          className={`px-2.5 py-1 rounded border cursor-pointer disabled:opacity-50 ${
+            gate?.mode === 'enforce' ? 'border-accent/50 bg-accent/10 text-ink' : 'border-line bg-raised text-muted-ink'
+          }`}
+        >
+          {__t('r550.guard.modeEnforce')}
+        </button>
+        <button
+          type="button"
+          disabled={changingMode || gate?.mode === 'log-only'}
+          onClick={() => void changeMode('log-only')}
+          className={`px-2.5 py-1 rounded border cursor-pointer disabled:opacity-50 ${
+            gate?.mode === 'log-only' ? 'border-warn/50 bg-warn/10 text-ink' : 'border-line bg-raised text-muted-ink'
+          }`}
+        >
+          {__t('r550.guard.modeLogOnly')}
+        </button>
+        <span className="font-mono text-muted-ink">
+          {__t('r550.guard.approvedCount', { 0: String(gate?.approvedCount ?? 0) })}
+        </span>
+      </div>
+
+      <div className="space-y-2 min-w-0">
+        <h3 className="text-xs font-semibold text-ink">{__t('r550.guard.pendingTitle')}</h3>
+        {pending.length === 0 ? (
+          <p className="text-xs text-muted-ink">{__t('r550.guard.pendingEmpty')}</p>
+        ) : (
+          <div className="space-y-3">
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-ink">{__t('r550.guard.noteLabel')}</span>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={__t('r550.guard.notePlaceholder')}
+                className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
+              />
+            </label>
+            {pending.map((item) => (
+              <article key={item.tool} className="rounded-md border border-warn/50 bg-canvas/50 p-3 space-y-2 text-xs min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono font-semibold text-ink break-words">
+                      {item.tool} <span className="font-normal text-warn">({item.kind})</span>
+                    </p>
+                    <p className="font-mono text-muted-ink break-all">
+                      {item.hash.slice(0, 16)}
+                      {item.previousHash ? ` <- ${item.previousHash.slice(0, 16)}` : ''} · {formatTimestamp(item.detectedAt)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busyTool === item.tool}
+                      onClick={() => void decide(item.tool, 'approve')}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3 h-3" />
+                      {__t('r550.guard.approve')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyTool === item.tool}
+                      onClick={() => void decide(item.tool, 'reject')}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-raised text-ink hover:text-danger disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      {__t('r550.guard.reject')}
+                    </button>
+                  </div>
+                </div>
+                {item.findings.length > 0 && (
+                  <ul className="space-y-1 text-danger">
+                    {item.findings.map((finding) => (
+                      <li key={`${finding.class}-${finding.reason}`} className="flex items-start gap-1 break-words">
+                        <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
+                        <span>
+                          [{finding.severity}] {finding.class}: {finding.reason}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div>
+                  <p className="text-muted-ink">{__t('r550.guard.descriptionLabel')}</p>
+                  <pre className="mt-1 text-ink bg-canvas border border-line rounded p-2 overflow-auto max-h-40 whitespace-pre-wrap break-words">
+                    {item.description}
+                  </pre>
+                </div>
+                {item.previousDescription && (
+                  <div>
+                    <p className="text-muted-ink">{__t('r550.guard.previousDescriptionLabel')}</p>
+                    <pre className="mt-1 text-muted-ink bg-canvas border border-line rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
+                      {item.previousDescription}
+                    </pre>
+                  </div>
+                )}
+                <div>
+                  <p className="font-semibold text-ink">{__t('r550.guard.invocationTitle')}</p>
+                  {item.invocation ? (
+                    <>
+                      <p className="font-mono text-muted-ink break-all">
+                        {item.invocation.tool} · {item.invocation.agent ?? '-'} · {formatTimestamp(item.invocation.at)}
+                      </p>
+                      <pre className="mt-1 text-ink bg-canvas border border-line rounded p-2 overflow-auto max-h-48 whitespace-pre-wrap break-words">
+                        {JSON.stringify(item.invocation.arguments, null, 2)}
+                      </pre>
+                    </>
+                  ) : (
+                    <p className="text-muted-ink">{__t('r550.guard.invocationEmpty')}</p>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {(gate?.alerts?.length ?? 0) > 0 && (
+        <div className="space-y-2 min-w-0">
+          <h3 className="text-xs font-semibold text-ink">{__t('r550.guard.alertsTitle')}</h3>
+          <div className="divide-y divide-line border border-line rounded-md max-h-48 overflow-auto">
+            {gate!.alerts.slice(0, 20).map((alert) => (
+              <div key={alert.id} className="p-2 text-xs min-w-0">
+                <p className="font-mono text-ink break-words">
+                  [{alert.kind}] {alert.tool ?? '-'} · {formatTimestamp(alert.at)}
+                </p>
+                <p className="text-muted-ink break-words">{alert.message}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2 min-w-0">
+        <div className="flex items-center gap-2">
+          <FileClock className="w-4 h-4 text-accent shrink-0" />
+          <h3 className="text-xs font-semibold text-ink">{__t('r550.audit.title')}</h3>
+        </div>
+        <p className="text-xs text-muted-ink">{__t('r550.audit.subtitle')}</p>
+        {audit.length === 0 ? (
+          <p className="text-xs text-muted-ink">{__t('r550.audit.empty')}</p>
+        ) : (
+          <div className="divide-y divide-line border border-line rounded-md">
+            {audit.map((entry) => (
+              <div key={entry.id} className="p-2.5 text-xs space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-ink break-words">
+                    [{entry.category}] {entry.action} · {entry.target}
+                  </p>
+                  <p className="font-mono text-muted-ink shrink-0">{formatTimestamp(entry.at)}</p>
+                </div>
+                <p className="font-mono text-muted-ink break-words">
+                  {__t('r550.audit.actorLabel')}: {entry.actor}
+                  {entry.actorRole ? ` (${entry.actorRole})` : ''}
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <pre className="text-muted-ink bg-canvas border border-line rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
+                    {__t('r550.audit.beforeLabel')}: {JSON.stringify(entry.before, null, 2)}
+                  </pre>
+                  <pre className="text-ink bg-canvas border border-line rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
+                    {__t('r550.audit.afterLabel')}: {JSON.stringify(entry.after, null, 2)}
+                  </pre>
+                </div>
+                {entry.note && <p className="text-muted-ink break-words">{entry.note}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

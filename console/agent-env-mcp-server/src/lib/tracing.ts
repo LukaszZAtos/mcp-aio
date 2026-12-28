@@ -34,6 +34,7 @@ import { runWithResilienceMeta } from './resilience.js'
 import { writeLog } from './structured-log.js'
 import { currentUserLanguage } from './request-lang.js'
 import { userLanguageTraceFields, withContentLanguage } from './user-language.js'
+import { currentMcpHeaderFields } from './request-storage.js'
 import {
   childTrace,
   currentTrace,
@@ -225,6 +226,7 @@ export function wrapToolHandlerWithTracing(
         ...resilienceMeta,
         ...(nested ? { dispatched: true } : {}),
         ...userLanguageTraceFields(currentUserLanguage()),
+        ...currentMcpHeaderFields(),
       })
 
       // R9: pre-check the session budget before any work runs. A nested call
@@ -722,6 +724,7 @@ export function installToolsListTracing(
           schemaTokens: measured.tokens,
           ...measurementFields(measured),
           ...userLanguageTraceFields(currentUserLanguage()),
+          ...currentMcpHeaderFields(),
         },
       })
     } catch {

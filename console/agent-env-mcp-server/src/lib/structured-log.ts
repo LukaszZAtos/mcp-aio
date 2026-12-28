@@ -9,6 +9,7 @@
  */
 import { redactText } from './redact.js'
 import { LOG_LEVELS, type RequestLogLevel } from './trace-context.js'
+import { currentMcpHeaderFields } from './request-storage.js'
 
 const RANK: Record<RequestLogLevel, number> = {
   debug: 0,
@@ -61,6 +62,7 @@ export function writeLog(line: LogLine): void {
     tool: line.tool ?? null,
     durationMs: typeof line.durationMs === 'number' ? line.durationMs : null,
     status: line.status ?? null,
+    ...currentMcpHeaderFields(),
   }
   try {
     process.stderr.write(`${redactText(JSON.stringify(record))}\n`)

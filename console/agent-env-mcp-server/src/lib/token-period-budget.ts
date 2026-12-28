@@ -16,16 +16,17 @@ import { resolveModelPricing } from './profiler.js'
 export type TokenBudgetPeriod = 'day' | 'week' | 'month'
 export type TokenBudgetMode = 'report' | 'enforce'
 export type TokenBudgetState = 'ok' | 'warning' | 'stop'
-export type TokenBudgetDimension = 'tokens' | 'usd'
+export type TokenBudgetDimension = 'tokens' | 'usd' | 'calls'
 
 export const TOKEN_BUDGET_DEFAULT_WARNING_PCT = 80
-export const TOKEN_BUDGET_DEFAULT_MODE: TokenBudgetMode = 'report'
+export const TOKEN_BUDGET_DEFAULT_MODE: TokenBudgetMode = 'enforce'
 export const TOKEN_BUDGET_DEFAULT_PERIOD: TokenBudgetPeriod = 'day'
 
 export interface TokenBudgetConfig {
   period: TokenBudgetPeriod
   limitTokens: number | null
   limitUsd: number | null
+  limitCalls?: number | null
   warningPct: number
   mode: TokenBudgetMode
   inputUsdPerMTok: number | null
@@ -80,8 +81,11 @@ export interface TokenBudgetSnapshot {
   limitUsd: number | null
   remainingUsd: number | null
   usedUsdPct: number | null
-  usedPct: number
   calls: number
+  limitCalls: number | null
+  remainingCalls: number | null
+  usedCallsPct: number | null
+  usedPct: number
   windowStart: string
   windowEnd: string
   resetsAt: string
@@ -182,8 +186,17 @@ export function normalizeTokenBudgetConfig(raw: unknown): TokenBudgetParseResult
     if (limitUsd === null) return { ok: false, error: 'Token budget limitUsd must be a positive number.' }
   }
 
-  if (limitTokens === null && limitUsd === null) {
-    return { ok: false, error: 'Token budget needs limitTokens or limitUsd.' }
+  const rawLimitCalls = firstDefined(record, ['limitCalls', 'calls', 'maxCalls', 'callLimit'])
+  let limitCalls: number | null = null
+  if (rawLimitCalls !== undefined && rawLimitCalls !== null && rawLimitCalls !== '') {
+    limitCalls = parsePositiveNumber(rawLimitCalls)
+    if (limitCalls === null) return { ok: false, error: 'Token budget limitCalls must be a positive number.' }
+    limitCalls = Math.floor(limitCalls)
+    if (limitCalls < 1) return { ok: false, error: 'Token budget limitCalls must be at least 1.' }
+  }
+
+  if (limitTokens === null && limitUsd === null && limitCalls === null) {
+    return { ok: false, error: 'Token budget needs limitTokens, limitUsd or limitCalls.' }
   }
 
   const rawWarning = firstDefined(record, ['warningPct', 'warningPercent', 'warnPct'])
@@ -234,6 +247,7 @@ export function normalizeTokenBudgetConfig(raw: unknown): TokenBudgetParseResult
       period,
       limitTokens,
       limitUsd,
+      limitCalls,
       warningPct,
       mode,
       inputUsdPerMTok,
@@ -383,17 +397,22 @@ export function buildTokenBudgetSnapshot(input: {
   const config = input.config
   const usedTokens = Math.max(0, Math.round(input.counters.tokens))
   const usedUsd = roundUsd(input.counters.usd)
+  const usedCalls = Math.max(0, Math.round(input.counters.calls))
   const limitTokens = config.limitTokens === null ? null : Math.max(1, Math.floor(config.limitTokens))
   const limitUsd = config.limitUsd === null ? null : Math.max(0, config.limitUsd)
+  const limitCalls = config.limitCalls === null || config.limitCalls === undefined ? null : Math.max(1, Math.floor(config.limitCalls))
   const remainingTokens = limitTokens === null ? null : Math.max(0, limitTokens - usedTokens)
   const remainingUsd = limitUsd === null ? null : roundUsd(Math.max(0, limitUsd - usedUsd))
+  const remainingCalls = limitCalls === null ? null : Math.max(0, limitCalls - usedCalls)
   const usedTokensPct = limitTokens === null ? null : roundPct((usedTokens / limitTokens) * 100)
   const usedUsdPct = limitUsd === null ? null : roundPct((usedUsd / limitUsd) * 100)
+  const usedCallsPct = limitCalls === null ? null : roundPct((usedCalls / limitCalls) * 100)
   const tokensExceeded = limitTokens !== null && usedTokens >= limitTokens
   const usdExceeded = limitUsd !== null && usedUsd + 1e-12 >= limitUsd
-  const exceededBy: TokenBudgetDimension | null = tokensExceeded ? 'tokens' : usdExceeded ? 'usd' : null
+  const callsExceeded = limitCalls !== null && usedCalls >= limitCalls
+  const exceededBy: TokenBudgetDimension | null = tokensExceeded ? 'tokens' : usdExceeded ? 'usd' : callsExceeded ? 'calls' : null
   const exceeded = exceededBy !== null
-  const maxPct = Math.max(usedTokensPct ?? 0, usedUsdPct ?? 0)
+  const maxPct = Math.max(usedTokensPct ?? 0, usedUsdPct ?? 0, usedCallsPct ?? 0)
   const state: TokenBudgetState = exceeded ? 'stop' : maxPct >= config.warningPct ? 'warning' : 'ok'
   const window = tokenBudgetWindow(config.period, nowMs)
   const windowStartMs = Date.parse(input.counters.windowStart) || window.windowStartMs
@@ -408,7 +427,7 @@ export function buildTokenBudgetSnapshot(input: {
     remainingTokens,
     remainingUsd,
     exceeded,
-    calls: Math.max(0, Math.round(input.counters.calls)),
+    calls: usedCalls,
     windowStartMs,
     windowEndMs,
     nowMs,
@@ -424,6 +443,7 @@ export function buildTokenBudgetSnapshot(input: {
   const limitText = [
     limitTokens !== null ? `${usedTokens} / ${limitTokens} tokens` : null,
     limitUsd !== null ? `${usedUsd} / ${limitUsd} USD` : null,
+    limitCalls !== null ? `${usedCalls} / ${limitCalls} calls` : null,
   ]
     .filter(Boolean)
     .join(', ')
@@ -450,8 +470,11 @@ export function buildTokenBudgetSnapshot(input: {
     limitUsd,
     remainingUsd,
     usedUsdPct,
+    calls: usedCalls,
+    limitCalls,
+    remainingCalls,
+    usedCallsPct,
     usedPct: roundPct(maxPct),
-    calls: Math.max(0, Math.round(input.counters.calls)),
     windowStart: input.counters.windowStart,
     windowEnd: input.counters.windowEnd,
     resetsAt: input.counters.windowEnd,

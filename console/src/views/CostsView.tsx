@@ -119,6 +119,7 @@ interface TokenBudgetConfigInfo {
   period: TokenBudgetPeriod
   limitTokens: number | null
   limitUsd: number | null
+  limitCalls: number | null
   warningPct: number | null
   mode: TokenBudgetMode
 }
@@ -138,12 +139,15 @@ interface TokenBudgetSnapshotInfo {
   usedUsdPct: number | null
   usedPct: number | null
   calls: number | null
+  limitCalls: number | null
+  remainingCalls: number | null
+  usedCallsPct: number | null
   windowStart: string | null
   windowEnd: string | null
   resetsAt: string | null
   retryAfterSeconds: number | null
   exceeded: boolean | null
-  exceededBy: 'tokens' | 'usd' | null
+  exceededBy: 'tokens' | 'usd' | 'calls' | null
   blocked: boolean | null
 }
 
@@ -371,6 +375,7 @@ function parseTokenBudgetConfig(value: unknown): TokenBudgetConfigInfo | null {
     period,
     limitTokens: numOrNull(value.limitTokens),
     limitUsd: numOrNull(value.limitUsd),
+    limitCalls: numOrNull(value.limitCalls),
     warningPct: numOrNull(value.warningPct),
     mode: modeOrNull(value.mode) ?? 'report',
   }
@@ -396,12 +401,15 @@ function parseTokenBudgetSnapshot(value: unknown): TokenBudgetSnapshotInfo | nul
     usedUsdPct: numOrNull(value.usedUsdPct),
     usedPct: numOrNull(value.usedPct),
     calls: numOrNull(value.calls),
+    limitCalls: numOrNull(value.limitCalls),
+    remainingCalls: numOrNull(value.remainingCalls),
+    usedCallsPct: numOrNull(value.usedCallsPct),
     windowStart: strOrNull(value.windowStart),
     windowEnd: strOrNull(value.windowEnd),
     resetsAt: strOrNull(value.resetsAt),
     retryAfterSeconds: numOrNull(value.retryAfterSeconds),
     exceeded: typeof value.exceeded === 'boolean' ? value.exceeded : null,
-    exceededBy: value.exceededBy === 'tokens' || value.exceededBy === 'usd' ? value.exceededBy : null,
+    exceededBy: value.exceededBy === 'tokens' || value.exceededBy === 'usd' || value.exceededBy === 'calls' ? value.exceededBy : null,
     blocked: typeof value.blocked === 'boolean' ? value.blocked : null,
   }
 }
@@ -804,6 +812,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                 const mode = snapshot?.mode ?? row.budget?.mode ?? 'report'
                 const limitTokens = snapshot?.limitTokens ?? row.budget?.limitTokens ?? null
                 const limitUsd = snapshot?.limitUsd ?? row.budget?.limitUsd ?? null
+                const limitCalls = snapshot?.limitCalls ?? row.budget?.limitCalls ?? null
                 const warningPct = snapshot?.warningPct ?? row.budget?.warningPct ?? null
                 return (
                   <article key={row.tokenId} className="min-w-0 space-y-3 rounded-lg border border-line bg-surface p-4">
@@ -849,6 +858,27 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                             </dd>
                           </div>
                           <div className="min-w-0 rounded-md border border-line p-2.5">
+                            <dt className="text-micro text-muted-ink">{__t('costs.tokenBudgets.callsLabel')}</dt>
+                            <dd className="break-words font-mono text-micro tabular-nums text-ink">
+                              {limitCalls !== null
+                                ? __t('costs.tokenBudgets.usedCalls', {
+                                    used: formatNumber(snapshot.calls ?? 0),
+                                    limit: formatNumber(limitCalls),
+                                    pct: formatNumber(snapshot.usedCallsPct ?? 0),
+                                  })
+                                : __t('costs.tokenBudgets.usedCallsNoLimit', {
+                                    used: formatNumber(snapshot.calls ?? 0),
+                                  })}
+                            </dd>
+                            <dd className="break-words font-mono text-micro tabular-nums text-muted-ink">
+                              {limitCalls !== null
+                                ? __t('costs.tokenBudgets.remainingCalls', {
+                                    remaining: formatNumber(snapshot.remainingCalls ?? 0),
+                                  })
+                                : __t('costs.tokenBudgets.unlimited')}
+                            </dd>
+                          </div>
+                          <div className="min-w-0 rounded-md border border-line p-2.5">
                             <dt className="text-micro text-muted-ink">{__t('costs.tokenBudgets.usdLabel')}</dt>
                             <dd className="break-words font-mono text-micro tabular-nums text-ink">
                               {limitUsd !== null
@@ -884,6 +914,14 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                             warningPct={warningPct}
                             state={state}
                             label={`${row.label?.trim() ? row.label : row.tokenId} — ${__t('costs.tokenBudgets.usdLabel')}`}
+                          />
+                        )}
+                        {limitCalls !== null && (
+                          <ProgressBar
+                            pct={snapshot.usedCallsPct}
+                            warningPct={warningPct}
+                            state={state}
+                            label={`${row.label?.trim() ? row.label : row.tokenId} — ${__t('costs.tokenBudgets.callsLabel')}`}
                           />
                         )}
                         <p className="break-words font-mono text-micro text-muted-ink">

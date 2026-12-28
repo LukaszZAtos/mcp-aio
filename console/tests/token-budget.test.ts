@@ -1507,7 +1507,7 @@ async function runTokenPeriodBudgetTests(): Promise<void> {
     })
     assert.equal(tokenBudgetsApi.status, 200)
     const tokenBudgetsBody = (await tokenBudgetsApi.json()) as Record<string, any>
-    assert.equal(tokenBudgetsBody.defaultMode, 'report')
+    assert.equal(tokenBudgetsBody.defaultMode, 'enforce')
     assert.ok((tokenBudgetsBody.items as Array<Record<string, any>>).some((row) => row.tokenId === tokenA.id))
 
     const costsOwnRes = await fetch(`${app.base}/api/costs`, {

@@ -9,6 +9,11 @@ scripts and tests, with the real commands and limits.
 
 | Document | What it covers |
 | --- | --- |
+| [tool-description-gate.md](tool-description-gate.md) | R550 approval gate for new or changed tool descriptions: startup and on-the-fly scan for prompt injection, hidden zero-width/bidi/Unicode-tag characters, homoglyphs and obfuscation; full invocation parameters at consent; alerts; enforce and log-only modes |
+| [key-cost-limits.md](key-cost-limits.md) | R550 per-key cost limits for calls, tokens and USD: 80% warning, 100% hard cutoff with clear error and structured log, state in the console and `GET /api/observability/tools` |
+| [config-audit.md](config-audit.md) | R550 configuration audit trail for keys, policies, flags, limits and trusted tool descriptions with time, actor and before/after values, and its console panel |
+| [mcp-headers.md](mcp-headers.md) | R550 SEP-2243 `Mcp-Method` and `Mcp-Name` headers in call traces, structured logs and limit metering beside the JSON-RPC body |
+| [proof/r550-audit.md](proof/r550-audit.md) | R550 proof: description gate, per-key hard limits, config audit trail, SEP-2243 header metering, regression tests, gates and CI |
 | [dry-run.md](dry-run.md) | R549 universal dry-run gate for every non-read-only tool: preview shape, native vs generic paths, unchanged advertised tool surface, coverage test (212 required, 3 native, 209 generic, 0 uncovered) |
 | [skill-marketplace.md](skill-marketplace.md) | R549 console marketplace of installed skills, playbook templates, local catalog and cached repo/URL sources: versions, signature state, 0-100 quality score, preview, install/uninstall and source routes |
 | [external-agent-simulator.md](external-agent-simulator.md) | R549 deterministic loopback simulator for six hosts covering tools/list, MCP Apps, MRTR elicitation, OAuth PKCE and events/stream plus events/subscribe, with a committed proof report and CI suite |

@@ -11583,5 +11583,175 @@
     "key": "r549.market.feedbackUninstalled",
     "pl": "Odinstalowano {0}.",
     "en": "Uninstalled {0}."
+  },
+  {
+    "key": "r550.guard.title",
+    "pl": "Bramka zatwierdzania opisow narzedzi",
+    "en": "Tool description approval gate"
+  },
+  {
+    "key": "r550.guard.subtitle",
+    "pl": "Skan opisow przy starcie i w locie: prompt injection, ukryte znaki, homoglify i obfuskacja. Zmieniony opis blokuje narzedzie do jawnego zatwierdzenia.",
+    "en": "Startup and on-the-fly scan for prompt injection, hidden characters, homoglyphs and obfuscation. A changed description blocks the tool until explicit approval."
+  },
+  {
+    "key": "r550.guard.refresh",
+    "pl": "Odswiez",
+    "en": "Refresh"
+  },
+  {
+    "key": "r550.guard.errorLoad",
+    "pl": "Nie udalo sie wczytac bramki opisow narzedzi.",
+    "en": "Could not load the tool description gate."
+  },
+  {
+    "key": "r550.guard.approved",
+    "pl": "Zatwierdzono opis narzedzia {0}.",
+    "en": "Approved the description of tool {0}."
+  },
+  {
+    "key": "r550.guard.rejected",
+    "pl": "Odrzucono opis narzedzia {0}.",
+    "en": "Rejected the description of tool {0}."
+  },
+  {
+    "key": "r550.guard.errorDecision",
+    "pl": "Nie udalo sie zapisac decyzji.",
+    "en": "Could not save the decision."
+  },
+  {
+    "key": "r550.guard.modeChanged",
+    "pl": "Tryb bramki: {0}.",
+    "en": "Gate mode: {0}."
+  },
+  {
+    "key": "r550.guard.errorMode",
+    "pl": "Nie udalo sie zmienic trybu bramki.",
+    "en": "Could not change the gate mode."
+  },
+  {
+    "key": "r550.guard.modeLabel",
+    "pl": "Tryb:",
+    "en": "Mode:"
+  },
+  {
+    "key": "r550.guard.modeEnforce",
+    "pl": "egzekwuj",
+    "en": "enforce"
+  },
+  {
+    "key": "r550.guard.modeLogOnly",
+    "pl": "tylko log",
+    "en": "log-only"
+  },
+  {
+    "key": "r550.guard.approvedCount",
+    "pl": "Zatwierdzone opisy: {0}",
+    "en": "Approved descriptions: {0}"
+  },
+  {
+    "key": "r550.guard.pendingTitle",
+    "pl": "Oczekujace zatwierdzenia",
+    "en": "Waiting for approval"
+  },
+  {
+    "key": "r550.guard.pendingEmpty",
+    "pl": "Brak oczekujacych zmian opisow.",
+    "en": "No description changes are waiting."
+  },
+  {
+    "key": "r550.guard.noteLabel",
+    "pl": "Notatka operatora",
+    "en": "Operator note"
+  },
+  {
+    "key": "r550.guard.notePlaceholder",
+    "pl": "Powod decyzji (opcjonalnie)",
+    "en": "Reason for the decision (optional)"
+  },
+  {
+    "key": "r550.guard.approve",
+    "pl": "Zatwierdz",
+    "en": "Approve"
+  },
+  {
+    "key": "r550.guard.reject",
+    "pl": "Odrzuc",
+    "en": "Reject"
+  },
+  {
+    "key": "r550.guard.descriptionLabel",
+    "pl": "Nowy opis",
+    "en": "New description"
+  },
+  {
+    "key": "r550.guard.previousDescriptionLabel",
+    "pl": "Poprzedni opis",
+    "en": "Previous description"
+  },
+  {
+    "key": "r550.guard.invocationTitle",
+    "pl": "Pelne parametry wywolania",
+    "en": "Full invocation parameters"
+  },
+  {
+    "key": "r550.guard.invocationEmpty",
+    "pl": "Brak zarejestrowanego wywolania.",
+    "en": "No invocation was recorded yet."
+  },
+  {
+    "key": "r550.guard.alertsTitle",
+    "pl": "Alerty",
+    "en": "Alerts"
+  },
+  {
+    "key": "r550.audit.title",
+    "pl": "Dziennik zmian konfiguracji",
+    "en": "Configuration audit trail"
+  },
+  {
+    "key": "r550.audit.subtitle",
+    "pl": "Kto zmienil klucze, polityki, flagi, limity i zaufane opisy narzedzi, z czasem i wartoscia przed i po.",
+    "en": "Who changed keys, policies, flags, limits and trusted tool descriptions, with time and before/after values."
+  },
+  {
+    "key": "r550.audit.empty",
+    "pl": "Brak wpisow audytu konfiguracji.",
+    "en": "No configuration audit entries yet."
+  },
+  {
+    "key": "r550.audit.actorLabel",
+    "pl": "Aktor",
+    "en": "Actor"
+  },
+  {
+    "key": "r550.audit.beforeLabel",
+    "pl": "Przed",
+    "en": "Before"
+  },
+  {
+    "key": "r550.audit.afterLabel",
+    "pl": "Po",
+    "en": "After"
+  },
+  {
+    "key": "costs.tokenBudgets.callsLabel",
+    "pl": "Wywolania",
+    "en": "Calls"
+  },
+  {
+    "key": "costs.tokenBudgets.usedCalls",
+    "pl": "{used} / {limit} wywolan ({pct}%)",
+    "en": "{used} / {limit} calls ({pct}%)"
+  },
+  {
+    "key": "costs.tokenBudgets.usedCallsNoLimit",
+    "pl": "{used} wywolan (bez limitu)",
+    "en": "{used} calls (no limit)"
+  },
+  {
+    "key": "costs.tokenBudgets.remainingCalls",
+    "pl": "Pozostalo: {remaining}",
+    "en": "Remaining: {remaining}"
   }
 ]

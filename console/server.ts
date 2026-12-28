@@ -3390,6 +3390,8 @@ export async function createMcpAioApp(
         callerLabel: caller.label,
         tokenId: caller.tokenId ?? null,
         agentId: caller.agentId ?? null,
+        mcpMethodHeader: firstHeaderValue(req.headers['mcp-method'])?.trim() || null,
+        mcpNameHeader: firstHeaderValue(req.headers['mcp-name'])?.trim() || null,
         resourceSubscriptionMode: (requestIsModern ? 'modern' : 'legacy') as 'legacy' | 'modern',
         onResourceUpdated: (uri: string) => {
           if (requestIsModern) {
@@ -5833,6 +5835,139 @@ export async function createMcpAioApp(
     }
   })
 
+  // R550: server configuration audit trail and tool description approval gate.
+  async function recordConfigAudit(
+    req: Request,
+    input: {
+      category: 'key' | 'policy' | 'flag' | 'limit' | 'trusted_description' | 'other'
+      action: string
+      target: string
+      before: unknown
+      after: unknown
+      note?: string | null
+    },
+  ): Promise<void> {
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    await stores.configAudit
+      .record({
+        actor: caller?.label ?? 'operator',
+        actorRole: caller?.role ?? null,
+        category: input.category,
+        action: input.action,
+        target: input.target,
+        before: input.before ?? null,
+        after: input.after ?? null,
+        note: input.note ?? null,
+      })
+      .catch(() => undefined)
+  }
+
+  app.get('/api/config-audit', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 200
+      const category = typeof req.query.category === 'string' && req.query.category.trim()
+        ? req.query.category.trim() as 'key' | 'policy' | 'flag' | 'limit' | 'trusted_description' | 'other'
+        : null
+      const entries = await stores.configAudit.list({
+        limit: Number.isFinite(rawLimit) ? rawLimit : 200,
+        category,
+        target: typeof req.query.target === 'string' ? req.query.target : null,
+        actor: typeof req.query.actor === 'string' ? req.query.actor : null,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        entries,
+        categories: ['key', 'policy', 'flag', 'limit', 'trusted_description', 'other'],
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/tool-description-gate', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      sendRedactedJson(res, 200, await stores.toolDescriptionGate.status())
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/tool-description-gate/approve', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({ tool: z.string().min(1).max(120), note: z.string().max(500).nullable().optional() })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-approval-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const before = (await stores.toolDescriptionGate.status()).pending.find((item) => item.tool === parsed.data.tool) ?? null
+    const result = await stores.toolDescriptionGate.approve(parsed.data.tool, caller?.label ?? 'operator', parsed.data.note ?? null)
+    if (!result.ok) {
+      sendRedactedJson(res, 404, { ok: false, error: result.error })
+      return
+    }
+    await recordConfigAudit(req, {
+      category: 'trusted_description',
+      action: 'approve',
+      target: parsed.data.tool,
+      before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind, findings: before.findings } : null,
+      after: { hash: result.approved?.hash, description: result.approved?.description, source: result.approved?.source },
+      note: parsed.data.note ?? null,
+    })
+    sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, approved: result.approved, status: await stores.toolDescriptionGate.status() })
+  })
+
+  app.post('/api/tool-description-gate/reject', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({ tool: z.string().min(1).max(120), note: z.string().max(500).nullable().optional() })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-rejection-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const before = (await stores.toolDescriptionGate.status()).pending.find((item) => item.tool === parsed.data.tool) ?? null
+    const result = await stores.toolDescriptionGate.reject(parsed.data.tool, caller?.label ?? 'operator', parsed.data.note ?? null)
+    if (!result.ok) {
+      sendRedactedJson(res, 404, { ok: false, error: result.error })
+      return
+    }
+    await recordConfigAudit(req, {
+      category: 'trusted_description',
+      action: 'reject',
+      target: parsed.data.tool,
+      before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind } : null,
+      after: null,
+      note: parsed.data.note ?? null,
+    })
+    sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, status: await stores.toolDescriptionGate.status() })
+  })
+
+  app.put('/api/tool-description-gate/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({ mode: z.enum(['enforce', 'log-only']) })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-guard-config' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const before = await stores.toolDescriptionGate.status()
+    await stores.toolDescriptionGate.setMode(parsed.data.mode, caller?.label ?? 'operator')
+    const after = await stores.toolDescriptionGate.status()
+    await recordConfigAudit(req, {
+      category: 'flag',
+      action: 'update',
+      target: 'tool-description-gate.mode',
+      before: { mode: before.mode, effectiveMode: before.effectiveMode },
+      after: { mode: after.mode, effectiveMode: after.effectiveMode },
+    })
+    sendRedactedJson(res, 200, { ok: true, mode: after.mode, effectiveMode: after.effectiveMode, status: after })
+  })
+
   // --- Policies & Approval Gates ---
   app.get('/api/policies', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     const status = typeof req.query.status === 'string' ? (req.query.status as 'pending' | 'approved' | 'rejected' | 'expired') : undefined
@@ -5857,9 +5992,17 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa reguła polityki.' })
       return
     }
+    const beforeRule = (await stores.policies.listRules()).find((rule) => rule.id === req.params.id!) ?? null
     const updated = await stores.policies.upsertRule({
       id: req.params.id!,
       ...parsed.data,
+    })
+    await recordConfigAudit(req, {
+      category: 'policy',
+      action: beforeRule ? 'update' : 'create',
+      target: updated.id,
+      before: beforeRule,
+      after: updated,
     })
     const complianceReport = await stores.complianceBrainstorming
       .runComplianceScan(
@@ -10913,6 +11056,44 @@ export async function createMcpAioApp(
         afterMinutes,
       })
       const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
+      const obsCaller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const obsAdmin = obsCaller?.role === 'admin' || Boolean(obsCaller?.scopes?.includes('admin'))
+      let keyCostLimits: Record<string, unknown>
+      if (obsAdmin) {
+        const rows = await buildTokenBudgetRows()
+        const configured = rows.filter((row) => row.configured)
+        const items = configured.map((row) => {
+          const snapshot = row.snapshot as Record<string, unknown> | null
+          const state = typeof snapshot?.state === 'string' ? snapshot.state : 'ok'
+          return {
+            ...row,
+            state,
+            warning: state === 'warning' || state === 'stop',
+            hardCutoff: state === 'stop' && snapshot?.blocked === true,
+          }
+        })
+        keyCostLimits = {
+          restricted: false,
+          defaultMode: TOKEN_BUDGET_DEFAULT_MODE,
+          defaultWarningPct: TOKEN_BUDGET_DEFAULT_WARNING_PCT,
+          items,
+          summary: {
+            configured: items.length,
+            ok: items.filter((item) => item.state === 'ok').length,
+            warning: items.filter((item) => item.state === 'warning').length,
+            stopped: items.filter((item) => item.state === 'stop').length,
+            hardCutoff: items.filter((item) => item.hardCutoff).length,
+          },
+        }
+      } else {
+        keyCostLimits = {
+          restricted: true,
+          defaultMode: TOKEN_BUDGET_DEFAULT_MODE,
+          defaultWarningPct: TOKEN_BUDGET_DEFAULT_WARNING_PCT,
+          items: [],
+          summary: { configured: 0, ok: 0, warning: 0, stopped: 0, hardCutoff: 0 },
+        }
+      }
       sendRedactedJson(res, 200, {
         ok: true,
         ...report,
@@ -10920,6 +11101,7 @@ export async function createMcpAioApp(
         loops: buildOsirisLoopReadModel(reports, nowMs),
         taskTrends: taskTrendRows(accessibleTasks, trendByTask),
         regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
+        keyCostLimits,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -15682,6 +15864,7 @@ export async function createMcpAioApp(
         body && typeof body === 'object' && !Array.isArray(body) && 'budget' in (body as Record<string, unknown>)
           ? (body as Record<string, unknown>).budget
           : body
+      const beforeBudget = await stores.tokens.getBudget(tokenId).catch(() => null)
       const updated = await stores.tokens.setBudget(tokenId, raw)
       if (updated === null) {
         sendRedactedJson(res, 404, { ok: false, error: 'Nie znaleziono tokenu.' })
@@ -15691,6 +15874,13 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { ok: false, error: updated.error })
         return
       }
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: updated.budget === null ? 'delete' : beforeBudget ? 'update' : 'create',
+        target: tokenId,
+        before: beforeBudget,
+        after: updated.budget,
+      })
       if (updated.budget === null) {
         await stores.tokenBudgets.clear(tokenId).catch(() => undefined)
         sendRedactedJson(res, 200, { ok: true, tokenId, budget: null, snapshot: null })
@@ -15710,12 +15900,20 @@ export async function createMcpAioApp(
     await applyTokenBudget(req, res, req.params.id!)
   })
   app.delete('/api/tokens/:id/budget', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    const beforeBudget = await stores.tokens.getBudget(req.params.id!).catch(() => null)
     const updated = await stores.tokens.setBudget(req.params.id!, null)
     if (updated === null) {
       sendRedactedJson(res, 404, { ok: false, error: 'Nie znaleziono tokenu.' })
       return
     }
     await stores.tokenBudgets.clear(req.params.id!).catch(() => undefined)
+    await recordConfigAudit(req, {
+      category: 'limit',
+      action: 'delete',
+      target: req.params.id!,
+      before: beforeBudget,
+      after: null,
+    })
     sendRedactedJson(res, 200, { ok: true, tokenId: req.params.id!, budget: null, snapshot: null })
   })
 
@@ -17454,6 +17652,19 @@ export async function createMcpAioApp(
         defaultSessionId: parsed.data.defaultSessionId?.trim() || null,
         ...(parsed.data.budget !== undefined ? { budget: parsed.data.budget } : {}),
       })
+      await recordConfigAudit(req, {
+        category: 'key',
+        action: 'create',
+        target: created.record.id,
+        before: null,
+        after: {
+          id: created.record.id,
+          label: created.record.label,
+          role: created.record.role,
+          scopes: created.record.scopes,
+          active: created.record.active,
+        },
+      })
       // Plaintext token returned ONCE directly without redaction of the newly minted token string
       res.status(201).setHeader('Cache-Control', 'no-store').json({
         record: created.record,
@@ -17465,12 +17676,22 @@ export async function createMcpAioApp(
   })
 
   app.delete('/api/tokens/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    const beforeToken = (await stores.tokens.list()).find((token) => token.id === req.params.id!) ?? null
     const revoked = await stores.tokens.revoke(req.params.id!)
     if (!revoked) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono tokenu.' })
       return
     }
     await oauthService.revokeByAccessTokenId(req.params.id!).catch(() => null)
+    await recordConfigAudit(req, {
+      category: 'key',
+      action: 'revoke',
+      target: req.params.id!,
+      before: beforeToken
+        ? { id: beforeToken.id, label: beforeToken.label, role: beforeToken.role, scopes: beforeToken.scopes, active: true }
+        : null,
+      after: { id: revoked.id, label: revoked.label, role: revoked.role, scopes: revoked.scopes, active: false },
+    })
     sendRedactedJson(res, 200, { token: revoked })
   })
 
