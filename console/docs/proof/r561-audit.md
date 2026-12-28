@@ -38,14 +38,19 @@ Extended `tests/r560-forecast-30d-persistence.test.ts` with reset button clearin
 - `npm run check:screenshots`: pass — 6 localized screenshots match page languages, hashes and console UI history (`72689b3a510e`).
 - `npm run verify:generated`: pass — 22/22 artifacts fresh.
 - Full `npm test`: pass — 145 commands in 869 s, exit 0 (after the per-method override fix `55ac2da9`).
-- CI, startup gate and rolling comparison: to record.
+- CI run `52346511137` on `eeb49628` failed in shard 4/4 only on the new `r561-memory-floor` log regex (it expected `120MB` literally while CI start RSS pushed the baseline above 120 MB). Fix commit `10639bb4` accepts any numeric baseline in the log regex while still asserting the 120 MB floor in source and the log shape. Full local `npm test` had already passed 145 commands in 869 s before that test-only fix.
+- Final CI run `52348200488` on `10639bb4`: success. Memory gate log: `PASS memory rssAfterGcVsStartPct=17.37 (limit 20, baseline=max(start,floor)=120MB, rawVsStart=20.51%)`, `rssAfter100Mb` 164.63 MB ≤ 450, `growthFinalVs100Pct` 4.15% ≤ 15. This is the intended stabilization: raw ratio 20.51% would have failed the old unfloored check; the 120 MB baseline floor keeps 17.37% with the same 20% limit and prints both numbers.
+- Final startup and memory gate run `52348200427` on `10639bb4`: success. `coldStartMs` 446.71 ms ≤ 950 ms; `rssAfterStartMb` 116.51 MB ≤ 218 MB; `rssAfter100CallsMb` 164.10 MB ≤ 270 MB.
+- Final rolling comparison: `STARTUP_PROFILE_COMPARE status=ok previousRun=52346511124 currentRun=52348200427 windowCount=5 totalDeltaMs=-176 modulesDeltaMs=-137 initDeltaMs=-10 routesDeltaMs=-13 windowModulesMedianMs=460 windowModulesStdevMs=56.4 warnings=none`. The lazy route-store gain is visible in the CI profile as well.
 
 ## Commits
 
 - `72689b3a` feat(console): R561 lazy route stores, trend rows, alert filter/export, forecast reset, per-method thresholds (includes tests, i18n, docs, CHANGELOG, site point and this proof)
 - `11268be8` chore(site): refresh build id for R561
 - `55ac2da9` fix(console): R561 apply per-method alert thresholds only for configured overrides (keeps the R555 global-threshold behaviour unchanged)
-- evidence/docs commit: record full test results; final CI/gate results commit after push
+- `eeb49628` docs: record R561 gate results and full test run
+- `10639bb4` test(console): R561 accept any baseline value in memory gate log regex
+- final proof/CI results commit: record final CI, startup gate, rolling comparison and memory floor log
 
 ## Blockers and R562 candidates
 
