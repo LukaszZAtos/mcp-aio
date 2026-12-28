@@ -234,6 +234,7 @@ try {
   assert.equal(metrics.logOnlyAllowed, 1)
   assert.equal(metrics.rejected, 1)
   const clientBadAllowed = (metrics.clients as Json[]).find((client) => client.client === 'client-bad')
+  assert.ok(clientBadAllowed, 'client-bad metrics row exists after log-only request')
   assert.equal(clientBadAllowed.logOnlyAllowed, 1)
   assert.equal(clientBadAllowed.requests, 2)
 
