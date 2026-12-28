@@ -44,19 +44,27 @@ New `tests/r562-lazy-modules.test.ts` (source guards + lazy auto-update route + 
 
 ## Gates and verification
 
-- `npx tsc --noEmit` (console), `npm run typecheck` (root): to record.
-- `i18n-build --check`, `i18n:gate`: to record (8872 keys, 0 gaps expected).
-- `security:scan`, `check:facts`, `verify:docs`, `verify:generated`: to record.
-- Budgets: to record (`call-health` ≤ 139 799 B, `reflections` ≤ 150 363 B).
-- `build:server`, root build, `build-id`, `check:screenshots`: to record.
-- Full `npm test` (146 planned commands): to record.
+- `npx tsc --noEmit` (console): pass. `npm run typecheck` (root): pass.
+- `npx tsx scripts/i18n-build.mts --check`: pass — 8872 keys (2643 hand-written, 6229 extracted), de/es/uk/fr 8872/8872, 0 gaps.
+- `npm run i18n:gate`: pass — 137 UI files + server files, 109 allowlisted texts, 4 allowlisted paths.
+- `npm run security:scan`: pass (exit 0; documented intentional `workflow_runs` exemption).
+- `npm run check:facts`: pass — 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (github main).
+- `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass — every link/anchor/number matches the registry.
+- Component budgets: pass — `call-health` 138 856 ≤ 139 799 B, `reflections` 144 829 ≤ 150 363 B; per-route JS gzip budgets 53/53 pass (default overview 130 891 B of 333 587 B).
+- `npm run build:server`: pass (async chunks `auto-update-*.mjs`, `consolidated-routes-*.mjs`, `verification-*.mjs`, `professional-workflows-*.mjs` emitted).
+- Root `npm run build`: pass (PL gallery start 77.6 kB of 150 kB, theme switch 74.6 kB of 250 kB, lazy set 66 files 1605.4 kB of 1800 kB; `verify:generated` 22/22 fresh).
+- `node scripts/build-id.mjs --write`: `fd584ffdaa11ed21` written; root build refreshed.
+- `npm run check:screenshots`: pass — 6 localized screenshots match page languages, hashes and console UI history (`25842c8ec014`).
+- Full `npm test`: pass — 146 commands in 815 s, exit 0 (after the site-data test fixture fix `361e4720`).
 - CI, startup gate (850 ms limit) and rolling comparison: to record.
 
 ## Commits
 
-- R562 code/tests/i18n/docs/site/proof commit: to record
-- hero/build-id/build chore: to record
-- evidence/docs commits: to record
+- `25842c8e` feat(console): R562 coldStartMs 850, lazy auto-update/consolidated routes, presets, compliance trend rows, threshold clear/max counter (includes tests, i18n, docs, CHANGELOG, site point and this proof)
+- `71da6dc5` fix(site): read auto-update config defaults from the lightweight config module (root build generator)
+- `46ffef9f` chore(site): refresh build id for R562
+- `361e4720` test(console): R562 include auto-update config in site data temporary tree (first full test run failed only this generator-input fixture)
+- evidence/docs commit: record full test results; final CI/gate results commit after push
 
 ## Blockers and R563 candidates
 
