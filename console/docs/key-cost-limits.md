@@ -192,3 +192,12 @@ Each saved preset chip has an inline rename input (`data-forecast-preset-rename-
 ## R564 saved forecast preset import/export
 
 The preset block adds `Export presets` (`data-forecast-preset-export`) and `Import presets` (`data-forecast-preset-import` with hidden file input `data-forecast-preset-import-input`). Export downloads `mcp-aio-forecast-presets.json` with `{ schemaVersion: 1, kind: 'mcp-aio.forecastHistoryPresets', exportedAt, presets: [{ id, name, filter: { scopeType, scopeName, from, to, preset } }] }`; only these whitelisted fields are written, so no secrets are exported. Import accepts JSON only, requires `schemaVersion === 1` (other versions show `Unsupported preset schema version: <value>` and leave saved presets unchanged), validates names (unique, 1–60 characters), filter scope/preset values and caps at 20 presets; unknown fields such as `secret`/`token` are ignored and never stored. Imported presets replace the saved preset list in `mcp-aio.forecastHistoryPresets.v1`.
+
+## R565 preset export modes
+
+Saved forecast presets in Costs can be exported two ways with `schemaVersion: 1`:
+
+- **Full backup** (`kind: mcp-aio.forecastHistoryPresets`, file `mcp-aio-forecast-presets.json`, `presets` array with `id`, `name` and `filter`) keeps local preset IDs for restore.
+- **Filters only** (`kind: mcp-aio.forecastFilterPresets`, file `mcp-aio-forecast-preset-filters.json`, `filters` array with `name` and `filter` only) carries no IDs or local state; import assigns fresh local IDs.
+
+Import requires `schemaVersion: 1` and one of the two known kinds, validates every name (unique, 1-60 characters) and filter enum, whitelists only the preset fields (unknown and secret-like fields such as `token` or `secret` are dropped), caps the saved list at 20 and leaves existing presets unchanged on any error.

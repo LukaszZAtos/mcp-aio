@@ -1,0 +1,6 @@
+{
+  "r565.budget.presetExportFilters": "Filter exportieren",
+  "r565.budget.presetExportBackup": "Vorlagen sichern",
+  "r565.budget.presetExportedFilters": "Filter exportiert: {0}",
+  "r565.budget.presetImportInvalidKind": "Nicht unterstuetzter Vorlagendateityp"
+}

@@ -395,6 +395,19 @@ try {
     assert.equal(exportedPresets.schemaVersion, 1)
     assert.equal(exportedPresets.kind, 'mcp-aio.forecastHistoryPresets')
     assert.equal((exportedPresets.presets as Json[]).length, 2)
+    assert.ok((exportedPresets.presets as Json[]).every((preset) => typeof preset.id === 'string' && preset.filter && typeof preset.filter === 'object'), 'backup export keeps IDs and filters')
+    const filtersPromise = page.waitForEvent('download', { timeout: 15_000 })
+    await page.locator('[data-forecast-preset-export-filters]').click()
+    const filtersDownload = await filtersPromise
+    const filtersPath = await filtersDownload.path()
+    assert.ok(filtersPath)
+    assert.equal(filtersDownload.suggestedFilename(), 'mcp-aio-forecast-preset-filters.json')
+    const exportedFilters = JSON.parse(await readFile(filtersPath, 'utf8')) as Json
+    assert.equal(exportedFilters.schemaVersion, 1)
+    assert.equal(exportedFilters.kind, 'mcp-aio.forecastFilterPresets')
+    assert.ok(Array.isArray(exportedFilters.filters) && exportedFilters.filters.length === 2, 'filters export has one entry per preset')
+    assert.ok((exportedFilters.filters as Json[]).every((entry) => Object.keys(entry).sort().join(',') === 'filter,name' && !('id' in entry)), 'filters export keeps only name and filter')
+    assert.ok(!JSON.stringify(exportedFilters).includes('secret') && !JSON.stringify(exportedFilters).includes('token'), 'filters export has no secret fields')
     assert.ok(!JSON.stringify(exportedPresets).includes('secret') && !JSON.stringify(exportedPresets).includes('token'), 'export has no secret fields')
     const importPath = join(workspace, 'import-presets.json')
     await writeFile(importPath, JSON.stringify({
@@ -417,12 +430,35 @@ try {
     assert.ok(importedStored && importedStored.includes('Imported window') && importedStored.includes('"scopeType":"group"'), 'imported preset stored')
     assert.ok(importedStored && !importedStored.includes('SENSITIVE_SECRET') && !importedStored.includes('SENSITIVE_TOKEN') && !importedStored.includes('"secret"') && !importedStored.includes('"token"'), 'import drops unknown and secret-like fields')
     assert.equal(await page.locator('[data-forecast-preset-item="Renamed window"]').count(), 0, 'import replaces saved presets')
+    const filtersImportPath = join(workspace, 'import-preset-filters.json')
+    await writeFile(filtersImportPath, JSON.stringify({
+      schemaVersion: 1,
+      kind: 'mcp-aio.forecastFilterPresets',
+      filters: [{ name: 'Filter only', id: 'ignored_id', filter: { scopeType: 'all', scopeName: '', from: '', to: '', preset: '7d', secret: 'SENSITIVE_FILTER_SECRET' } }],
+    }))
+    await page.locator('[data-forecast-preset-import-input]').setInputFiles(filtersImportPath)
+    await page.waitForFunction(
+      () => document.querySelector('[data-forecast-preset-item="Filter only"]') !== null,
+      undefined,
+      { timeout: 10_000 },
+    )
+    const filterStored = await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryPresets.v1'))
+    const filterParsed = JSON.parse(filterStored ?? '[]') as Array<{ id?: string; name?: string; filter?: Json }>
+    assert.equal(filterParsed.length, 1, 'filters-only import replaces saved presets')
+    assert.ok(filterParsed[0]!.id && filterParsed[0]!.id !== 'ignored_id', 'filters-only import assigns a fresh local ID')
+    assert.equal(filterParsed[0]!.filter?.preset, '7d')
+    assert.ok(!JSON.stringify(filterParsed).includes('SENSITIVE_FILTER_SECRET'), 'filters-only import drops secret fields')
+    const badKindPath = join(workspace, 'import-presets-kind.json')
+    await writeFile(badKindPath, JSON.stringify({ schemaVersion: 1, kind: 'mcp-aio.unknown', presets: [] }))
+    await page.locator('[data-forecast-preset-import-input]').setInputFiles(badKindPath)
+    await page.locator('[data-forecast-preset-error]').first().waitFor({ state: 'visible', timeout: 10_000 })
+    assert.equal(await page.locator('[data-forecast-preset-item="Filter only"]').count(), 1, 'unsupported kind leaves presets unchanged')
     const badVersionPath = join(workspace, 'import-presets-v99.json')
     await writeFile(badVersionPath, JSON.stringify({ schemaVersion: 99, kind: 'mcp-aio.forecastHistoryPresets', presets: [] }))
     await page.locator('[data-forecast-preset-import-input]').setInputFiles(badVersionPath)
     await page.locator('[data-forecast-preset-error]').first().waitFor({ state: 'visible', timeout: 10_000 })
-    assert.equal(await page.locator('[data-forecast-preset-item="Imported window"]').count(), 1, 'unsupported schema version leaves presets unchanged')
-    await page.locator('[data-forecast-preset-delete="Imported window"]').click()
+    assert.equal(await page.locator('[data-forecast-preset-item="Filter only"]').count(), 1, 'unsupported schema version leaves presets unchanged')
+    await page.locator('[data-forecast-preset-delete="Filter only"]').click()
     await page.waitForFunction(
       () => document.querySelectorAll('[data-forecast-preset-item]').length === 0,
       undefined,
@@ -459,6 +495,8 @@ try {
     assert.ok(source.includes('data-forecast-preset-up'))
     assert.ok(source.includes('FORECAST_PRESETS_SCHEMA_VERSION'))
     assert.ok(source.includes('data-forecast-preset-export'))
+    assert.ok(source.includes('data-forecast-preset-export-filters'))
+    assert.ok(source.includes('FORECAST_PRESET_FILTERS_FILE_KIND'))
     assert.ok(source.includes('data-forecast-preset-import'))
     const reason = !executablePath ? 'Chromium binary unavailable' : 'console client bundle dist/index.html unavailable'
     console.log(`PASS R560 forecast 30d/persistence: CSV 30d vs 7d and UI source fallback (${reason}) verified`)

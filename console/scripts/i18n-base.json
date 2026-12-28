@@ -13240,11 +13240,6 @@
     "en": "Renamed preset to: {0}"
   },
   {
-    "key": "r564.budget.presetExport",
-    "pl": "Eksportuj presety",
-    "en": "Export presets"
-  },
-  {
     "key": "r564.budget.presetImport",
     "pl": "Importuj presety",
     "en": "Import presets"
@@ -13273,5 +13268,25 @@
     "key": "r564.budget.presetImportVersion",
     "pl": "Nieobslugiwana wersja schematu presetow: {0}",
     "en": "Unsupported preset schema version: {0}"
+  },
+  {
+    "key": "r565.budget.presetExportFilters",
+    "pl": "Eksportuj filtry",
+    "en": "Export filters"
+  },
+  {
+    "key": "r565.budget.presetExportBackup",
+    "pl": "Backup presetow",
+    "en": "Back up presets"
+  },
+  {
+    "key": "r565.budget.presetExportedFilters",
+    "pl": "Wyeksportowano filtry: {0}",
+    "en": "Exported filters: {0}"
+  },
+  {
+    "key": "r565.budget.presetImportInvalidKind",
+    "pl": "Nieobslugiwany typ pliku presetow",
+    "en": "Unsupported preset file kind"
   }
 ]

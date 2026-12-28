@@ -630,6 +630,10 @@ async function main(): Promise<void> {
     console.log(
       `MEMORY_TREND_DECISION accepted=${accepted} status=${accepted ? 'PASS' : 'FAIL'} metric=rssAfterGcVsStartPct flooredPct=${round(gcCheck?.actual ?? 0)} rawPct=${round(gcCheck?.rawActual ?? rawLast)} flooredDirection=${direction} rawDirection=${rawDirection} limit=20 baselineFloorMb=${GC_BASELINE_FLOOR_MB} reason=${accepted ? 'floored-check-pass' : 'memory-check-failed'}`,
     )
+    // R565: compact one-line decision for the gate job summary.
+    console.log(
+      `MEMORY_TREND_SUMMARY accepted=${accepted} status=${accepted ? 'PASS' : 'FAIL'} flooredPct=${round(gcCheck?.actual ?? 0)} rawPct=${round(gcCheck?.rawActual ?? rawLast)} limit=20 floorMb=${GC_BASELINE_FLOOR_MB} direction=${direction} rawDirection=${rawDirection}`,
+    )
   }
   for (const check of report.checks) {
     console.log(`${check.ok ? 'PASS' : 'FAIL'} memory ${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit}${check.baselineMb !== undefined ? `, baseline=max(start,floor)=${check.baselineMb}MB, rawVsStart=${check.rawActual?.toFixed(2)}%` : ''})`)

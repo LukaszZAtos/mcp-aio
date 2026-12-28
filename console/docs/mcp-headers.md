@@ -148,3 +148,7 @@ With `trendFormat=rows`, compliance CSV now emits `scope=trend_tool` rows (each 
 ## R564 tool and client compliance time totals
 
 With `trendFormat=rows`, the compliance CSV also emits `scope=trend_tool_total` and `scope=trend_client_total` rows: for each tool/client that has time buckets in the selected range (`from`/`to` or `trendMinutes`), `key` is the tool/client, `requests`/`trend_requests` are the sum of bucket requests, `mismatches`/`trend_mismatches` are the sum of bucket mismatches, `mismatch_rate_pct` is computed from those totals and `bucket_start` is empty. Bucket rows (`trend_tool`/`trend_client`/`trend`) remain alongside the totals; a future time range returns no trend or total rows.
+
+## R565 method compliance time totals
+
+With `trendFormat=rows`, the compliance CSV also emits `scope=trend_method_total` rows for every method that has time buckets in the selected range. `key` is the method (`tools/call`, `tools/list`, ...), `requests`/`trend_requests` are the sum of the method's bucket requests, `mismatches`/`trend_mismatches` are the sum of bucket mismatches, `mismatch_rate_pct` is computed from those totals and `bucket_start` is empty. Method bucket rows (`scope=trend`) and tool/client totals remain unchanged; `from`/`to` apply to method totals like the other trend scopes.

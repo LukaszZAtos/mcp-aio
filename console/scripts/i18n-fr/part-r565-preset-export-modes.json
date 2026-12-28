@@ -1,0 +1,6 @@
+{
+  "r565.budget.presetExportFilters": "Exporter les filtres",
+  "r565.budget.presetExportBackup": "Sauvegarder les presets",
+  "r565.budget.presetExportedFilters": "Filtres exportes : {0}",
+  "r565.budget.presetImportInvalidKind": "Type de fichier de presets non pris en charge"
+}

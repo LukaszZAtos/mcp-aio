@@ -122,7 +122,12 @@ import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anom
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
 import { SlaDeliveryService, SLA_DELIVERY_MAX_RECORDS, SLA_QUEUE_HISTORY_MAX, SLA_DELIVERY_RECORD_MAX_AGE_MS, SLA_QUEUE_HISTORY_MAX_AGE_MS, SLA_QUEUE_MAX_JOBS, SLA_DEAD_LETTER_MAX, SLA_DEAD_LETTER_MAX_AGE_MS, SLA_DELIVERY_DEDUPE_TTL_MS, defaultSlaTemplate } from './agent-env-mcp-server/src/lib/sla-delivery.js'
-import { buildSlaMetricsExport, renderSlaMetricsContent, slaMetricsSigningPayload, trimSlaMetricsChain, verifySlaMetricsChain, verifySlaMetricsExport, SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_FILE_MAX_COUNT, SLA_EXPORT_ORPHAN_MAX_AGE_MS, type SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
+import { SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_FILE_MAX_COUNT, SLA_EXPORT_ORPHAN_MAX_AGE_MS } from './agent-env-mcp-server/src/lib/sla-metrics-export-limits.js'
+import type { SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
+// R565: SLA metrics export helpers are route-only; load them on first use so
+// cold start does not parse or execute the signing, hashing and rendering code.
+const loadSlaMetricsExport = () => import('./agent-env-mcp-server/src/lib/sla-metrics-export.js')
+const loadSkillSemantic = () => import('./src/server/skill-semantic.js')
 import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
@@ -459,7 +464,6 @@ import type { BatchRunnerManager } from './src/server/batch-runner.js'
 import type { CollaborationRunnerManager } from './src/server/collab-runner.js'
 import type { InferenceLatencyMonitorStore } from './src/server/latency-monitor.js'
 import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
-import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill-semantic.js'
 import type { DojoReplayStore } from './src/server/timeline-debugger.js'
 import type { MemoryFusionStore } from './src/server/memory-fusion.js'
 import type { TracePromptOptimizerStore } from './src/server/trace-prompt-optimizer.js'
@@ -7155,8 +7159,8 @@ export async function createMcpAioApp(
         pushTrendRows('trend_tool', 'tool', toolTrendEntries)
         pushTrendRows('trend_client', 'client', clientTrendEntries)
         const pushTrendTotals = (
-          scope: 'trend_tool_total' | 'trend_client_total',
-          keyField: 'tool' | 'client',
+          scope: 'trend_method_total' | 'trend_tool_total' | 'trend_client_total',
+          keyField: 'method' | 'tool' | 'client',
           entries: Array<Record<string, unknown>>,
         ): void => {
           for (const entry of [...entries].sort((a, b) => String(a[keyField] ?? '').localeCompare(String(b[keyField] ?? '')))) {
@@ -7170,6 +7174,9 @@ export async function createMcpAioApp(
             ])
           }
         }
+        // R565: method totals sit next to tool and client totals so a CSV
+        // consumer can read all-time request and mismatch sums per method.
+        pushTrendTotals('trend_method_total', 'method', trendMethodRows)
         pushTrendTotals('trend_tool_total', 'tool', toolTrendEntries)
         pushTrendTotals('trend_client_total', 'client', clientTrendEntries)
       }
@@ -8828,6 +8835,7 @@ export async function createMcpAioApp(
       return
     }
     try {
+      const { semanticSearchSkills } = await loadSkillSemantic()
       const result = await semanticSearchSkills(stores, parsed.data)
       sendRedactedJson(res, 200, result)
     } catch (error) {
@@ -8837,6 +8845,7 @@ export async function createMcpAioApp(
 
   app.post('/api/skills/reindex-vectors', requireScope('admin'), requireOperatorRole, async (_req, res) => {
     try {
+      const { reindexAllSkillVectors } = await loadSkillSemantic()
       const result = await reindexAllSkillVectors(stores)
       sendRedactedJson(res, 200, result)
     } catch (error) {
@@ -11210,6 +11219,7 @@ export async function createMcpAioApp(
     entry: Record<string, unknown>
     file: Record<string, unknown>
   }> {
+    const { renderSlaMetricsContent, slaMetricsSigningPayload, buildSlaMetricsExport, trimSlaMetricsChain } = await loadSlaMetricsExport()
     const status = await slaDelivery.queueStatus(20)
     return withLock(join(stores.config.home, '.locks'), 'sla-metrics-audit-chain', async () => {
       await ensureDir(slaMetricsExportsDir)
@@ -14550,6 +14560,7 @@ export async function createMcpAioApp(
         return
       }
       const status = await slaDelivery.queueStatus(20)
+      const { renderSlaMetricsContent } = await loadSlaMetricsExport()
       const rendered = renderSlaMetricsContent(status, format)
       res.status(200)
         .setHeader('Content-Type', rendered.contentType)
@@ -14613,6 +14624,7 @@ export async function createMcpAioApp(
         const chainState = await readSlaMetricsChainState()
         if (chainState.error) throw new Error(`SLA_EXPORT_CHAIN_${chainState.error.toUpperCase()}`)
         const chainEntries = chainState.entries as Array<Record<string, unknown> & { id: string; index: number; createdAt: string }>
+        const { trimSlaMetricsChain } = await loadSlaMetricsExport()
         const trimmed = trimSlaMetricsChain(chainEntries, nowMs, {
           maxEntries: SLA_EXPORT_CHAIN_MAX_ENTRIES,
           maxAgeMs: SLA_EXPORT_CHAIN_MAX_AGE_MS,
@@ -17636,6 +17648,7 @@ export async function createMcpAioApp(
       const limit = parsedLimit
       const chainState = await readSlaMetricsChainState()
       const entries = chainState.entries
+      const { verifySlaMetricsChain, verifySlaMetricsExport } = await loadSlaMetricsExport()
       const verifiedChain = verifySlaMetricsChain(entries)
       const chain = chainState.error
         ? {
@@ -17705,6 +17718,7 @@ export async function createMcpAioApp(
       }
       const chainState = await readSlaMetricsChainState()
       const entries = chainState.entries
+      const { verifySlaMetricsChain } = await loadSlaMetricsExport()
       const verifiedChain = verifySlaMetricsChain(entries)
       const chain = chainState.error
         ? {

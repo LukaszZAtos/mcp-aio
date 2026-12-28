@@ -352,3 +352,9 @@ evidence out of the tree.
 Related: [startup.md](proof-agent-ux/startup.md) (the R14 benchmark report),
 [R215 memory gate instrument](proof/r215-memory-gate-instrument.md) and
 [R289 timing diagnostics proof](proof/r289-t77-timing-diagnostics.md).
+
+## R565 cold-start window, lazy helpers and tool-group latency
+
+The cold-start limit stays **800 ms**. After the R564 runs the five latest CI startup profiles are 668.81, 478.12, 488.81, 758.06 and 501.41 ms (median 501.41 ms, max 758.06 ms). 800 ms gives only 5.53% headroom over the worst median, below the 19.6% reserve used for R564, so no reduction is made; the first R564 gate run (`52386952124`) produced the 758.06 ms WARN inside 10% of 800 ms and the final R564 gate run (`52388915438`) produced 501.41 ms.
+
+R565 loads skill semantic/reindex and SLA metrics export helpers lazily inside their UI/operator routes (small limits module stays eager). `scripts/tool-group-latency.mts` measures cold-start response p50/p95 per tool group (one safe probe per `TOOL_GROUPS` entry, default 10 samples); the narrow probe set includes read-only tools and records any probe that returns an environment error. Golden evaluation tasks run in a bounded parallel pool (8 workers, result order preserved), and `deploy_plan` skips `wrangler deploy --dry-run` when an earlier block exists. Proof tables and measured values are in `proof/r565-audit.md`.

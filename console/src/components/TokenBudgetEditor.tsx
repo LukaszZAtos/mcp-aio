@@ -122,6 +122,7 @@ const FORECAST_FILTER_STORAGE_KEY = 'mcp-aio.forecastHistoryFilter.v1'
 const FORECAST_PRESETS_STORAGE_KEY = 'mcp-aio.forecastHistoryPresets.v1'
 const FORECAST_PRESETS_SCHEMA_VERSION = 1
 const FORECAST_PRESETS_FILE_KIND = 'mcp-aio.forecastHistoryPresets'
+const FORECAST_PRESET_FILTERS_FILE_KIND = 'mcp-aio.forecastFilterPresets'
 const FORECAST_PRESET_DURATIONS_MS: Record<'1h' | '24h' | '7d' | '30d', number> = {
   '1h': 3_600_000,
   '24h': 86_400_000,
@@ -432,36 +433,57 @@ export default function TokenBudgetEditor({
     setPresetError(null)
   }
 
-  function exportForecastPresets(): void {
+  function exportForecastPresets(mode: 'backup' | 'filters'): void {
     setPresetError(null)
     setPresetFeedback(null)
     try {
-      const payload = {
-        schemaVersion: FORECAST_PRESETS_SCHEMA_VERSION,
-        kind: FORECAST_PRESETS_FILE_KIND,
-        exportedAt: new Date().toISOString(),
-        presets: savedPresets.map((preset) => ({
-          id: preset.id,
-          name: preset.name,
-          filter: {
-            scopeType: preset.filter.scopeType,
-            scopeName: preset.filter.scopeName,
-            from: preset.filter.from,
-            to: preset.filter.to,
-            preset: preset.filter.preset,
-          },
-        })),
-      }
+      const exportedAt = new Date().toISOString()
+      const payload = mode === 'filters'
+        ? {
+            schemaVersion: FORECAST_PRESETS_SCHEMA_VERSION,
+            kind: FORECAST_PRESET_FILTERS_FILE_KIND,
+            exportedAt,
+            filters: savedPresets.map((preset) => ({
+              name: preset.name,
+              filter: {
+                scopeType: preset.filter.scopeType,
+                scopeName: preset.filter.scopeName,
+                from: preset.filter.from,
+                to: preset.filter.to,
+                preset: preset.filter.preset,
+              },
+            })),
+          }
+        : {
+            schemaVersion: FORECAST_PRESETS_SCHEMA_VERSION,
+            kind: FORECAST_PRESETS_FILE_KIND,
+            exportedAt,
+            presets: savedPresets.map((preset) => ({
+              id: preset.id,
+              name: preset.name,
+              filter: {
+                scopeType: preset.filter.scopeType,
+                scopeName: preset.filter.scopeName,
+                from: preset.filter.from,
+                to: preset.filter.to,
+                preset: preset.filter.preset,
+              },
+            })),
+          }
       const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = 'mcp-aio-forecast-presets.json'
+      anchor.download = mode === 'filters' ? 'mcp-aio-forecast-preset-filters.json' : 'mcp-aio-forecast-presets.json'
       document.body.appendChild(anchor)
       anchor.click()
       anchor.remove()
       URL.revokeObjectURL(url)
-      setPresetFeedback(__t('r564.budget.presetExported', { 0: String(savedPresets.length) }))
+      setPresetFeedback(
+        mode === 'filters'
+          ? __t('r565.budget.presetExportedFilters', { 0: String(savedPresets.length) })
+          : __t('r564.budget.presetExported', { 0: String(savedPresets.length) }),
+      )
     } catch (err) {
       setPresetError(err instanceof Error ? err.message : __t('r564.budget.presetExportError'))
     }
@@ -483,18 +505,25 @@ export default function TokenBudgetEditor({
         setPresetError(__t('r564.budget.presetImportInvalid'))
         return
       }
-      const payload = parsed as { schemaVersion?: unknown; kind?: unknown; presets?: unknown }
+      const payload = parsed as { schemaVersion?: unknown; kind?: unknown; presets?: unknown; filters?: unknown }
       if (payload.schemaVersion !== FORECAST_PRESETS_SCHEMA_VERSION) {
         setPresetError(__t('r564.budget.presetImportVersion', { 0: String(payload.schemaVersion ?? 'none') }))
         return
       }
-      if (!Array.isArray(payload.presets)) {
+      if (payload.kind !== FORECAST_PRESETS_FILE_KIND && payload.kind !== FORECAST_PRESET_FILTERS_FILE_KIND) {
+        setPresetError(__t('r565.budget.presetImportInvalidKind'))
+        return
+      }
+      const filterOnly = payload.kind === FORECAST_PRESET_FILTERS_FILE_KIND
+      const sourceItems = filterOnly ? payload.filters : payload.presets
+      if (!Array.isArray(sourceItems)) {
         setPresetError(__t('r564.budget.presetImportInvalid'))
         return
       }
       const imported: SavedForecastPreset[] = []
       const seen = new Set<string>()
-      for (const item of payload.presets) {
+      const seenIds = new Set<string>()
+      for (const item of sourceItems) {
         if (!item || typeof item !== 'object' || Array.isArray(item)) {
           setPresetError(__t('r564.budget.presetImportInvalid'))
           return
@@ -531,9 +560,17 @@ export default function TokenBudgetEditor({
         const scopeName = typeof rawFilter.scopeName === 'string' ? rawFilter.scopeName : ''
         const from = typeof rawFilter.from === 'string' ? rawFilter.from : ''
         const to = typeof rawFilter.to === 'string' ? rawFilter.to : ''
+        // Filters-only files never carry IDs: always assign a fresh local ID.
+        const explicitId = !filterOnly && typeof record.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(record.id)
+          ? record.id
+          : null
+        const id = explicitId && !seenIds.has(explicitId)
+          ? explicitId
+          : `fp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+        seenIds.add(id)
         // Whitelist only the preset fields; unknown keys such as secrets are ignored.
         imported.push({
-          id: typeof record.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(record.id) ? record.id : `fp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          id,
           name: rawName,
           filter: { scopeType, scopeName, from, to, preset },
         })
@@ -1276,10 +1313,18 @@ export default function TokenBudgetEditor({
                 <button
                   type="button"
                   data-forecast-preset-export
-                  onClick={exportForecastPresets}
+                  onClick={() => exportForecastPresets('backup')}
                   className="rounded border border-line bg-raised px-2 py-1 text-ink hover:bg-surface cursor-pointer"
                 >
-                  {__t('r564.budget.presetExport')}
+                  {__t('r565.budget.presetExportBackup')}
+                </button>
+                <button
+                  type="button"
+                  data-forecast-preset-export-filters
+                  onClick={() => exportForecastPresets('filters')}
+                  className="rounded border border-line bg-raised px-2 py-1 text-ink hover:bg-surface cursor-pointer"
+                >
+                  {__t('r565.budget.presetExportFilters')}
                 </button>
                 <button
                   type="button"

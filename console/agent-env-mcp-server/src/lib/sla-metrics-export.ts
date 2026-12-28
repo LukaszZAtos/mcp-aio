@@ -348,11 +348,8 @@ export function verifySlaMetricsChain(entries: readonly unknown[]): {
 }
 
 /** R534: chain entry retention by age and count (oldest first). */
-export const SLA_EXPORT_CHAIN_MAX_ENTRIES = 200
-export const SLA_EXPORT_CHAIN_MAX_AGE_MS = 90 * 24 * 60 * 60_000
-export const SLA_EXPORT_FILE_MAX_COUNT = 200
-export const SLA_EXPORT_DIR_MAX_BYTES = 20 * 1024 * 1024
-export const SLA_EXPORT_ORPHAN_MAX_AGE_MS = 24 * 60 * 60_000
+import { SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_FILE_MAX_COUNT, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_ORPHAN_MAX_AGE_MS } from './sla-metrics-export-limits.js'
+export { SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_FILE_MAX_COUNT, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_ORPHAN_MAX_AGE_MS }
 
 export function trimSlaMetricsChain<T extends { id: string; index: number; createdAt: string }>(
   entries: readonly T[],

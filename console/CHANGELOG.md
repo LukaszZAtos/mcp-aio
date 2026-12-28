@@ -5,6 +5,16 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R565 800 ms window re-check, lazy skill semantic/SLA metrics exports, method compliance totals, preset filter/backup export, compact memory trend summary, parallel golden tasks and tool-group latency (28 December 2026)
+
+- **`coldStartMs` stays 800 ms** (`scripts/startup-gate-config.json` unchanged): five latest CI profiles after R564 have max 758.06 ms (first R564 gate run `52386952124`, warning within 10% of 800), median 501.41 ms and min 478.12 ms; 800 ms gives only 5.53% headroom over the worst median, below the 19.6% R564 threshold, so the limit stays and the numbers are recorded in `docs/proof/r565-audit.md`.
+- **More lazy UI-only helpers** (`server.ts`, `sla-metrics-export-limits.ts`, `sla-metrics-export.ts`): skill semantic search/reindex and SLA metrics export helpers load on first route use; the tiny limits module keeps startup constants without loading signing/rendering code.
+- **Compliance method time totals** (`server.ts`, `mcp-headers.md`): `trendFormat=rows` adds `scope=trend_method_total` rows with summed bucket requests/mismatches and empty `bucket_start`, filtered by `from`/`to` like tool/client totals.
+- **Preset export modes** (`TokenBudgetEditor.tsx`): full backup JSON (`kind: mcp-aio.forecastHistoryPresets`, keeps IDs) and filters-only JSON (`kind: mcp-aio.forecastFilterPresets`, name+filter, fresh IDs on import); import validates schema version and kind, whitelists fields, drops secrets and rejects unknown kinds.
+- **Compact gate memory decision** (`memory-load.mts`, `.github/workflows/startup-memory-gate.yml`): `MEMORY_TREND_SUMMARY` one-line status/percent/limit/floor/direction line appears in the gate log and job summary.
+- **R565-006 module profile** (`docs/proof/r565-audit.md`): the +180 ms module spike in gate `52386952124` was the shared-runner module phase (520 ms vs 340 ms R563, total 622 vs 415 ms); final R564 gate `52388915438` returned to 328 ms modules and 384 ms total (below R563), and no R564 lazy chunk loads at startup; R565 local profile and chunk breakdown documented.
+- **R565-007 tool-group latency** (`scripts/tool-group-latency.mts`, `eval/runner.ts`, `deploy/deployment.ts`): cold-start script measures p50/p95 for all 53 tool groups with one safe probe per group; golden tasks run in a bounded 8-way parallel pool preserving result order (evaluation p95 848 -> 403 ms), and `deploy_plan` runs independent lookups together and skips the wrangler dry-run when already blocked (deploy_plan p95 488 -> 49 ms in blocked state).
+
 ### R564 coldStartMs 800 ms, lazy UI report helpers, tool/client compliance time totals, preset import/export, startup gate memory trend detail (28 December 2026)
 
 - **`coldStartMs` lowered to 800 ms** (`scripts/startup-gate-config.json`): five-profile window after R563 has median 488.81 ms, max 668.81 ms, min 451.77 ms; 800 ms gives 19.6% headroom over the worst median (> ~11% used for 850 ms).

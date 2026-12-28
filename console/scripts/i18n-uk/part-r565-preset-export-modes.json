@@ -1,0 +1,6 @@
+{
+  "r565.budget.presetExportFilters": "Eksportuvaty filtry",
+  "r565.budget.presetExportBackup": "Rezervna kopiia presetiv",
+  "r565.budget.presetExportedFilters": "Eksportovano filtry: {0}",
+  "r565.budget.presetImportInvalidKind": "Nepidtrymuvanyi typ fajlu presetiv"
+}

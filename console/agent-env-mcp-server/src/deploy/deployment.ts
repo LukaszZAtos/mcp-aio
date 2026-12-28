@@ -469,9 +469,21 @@ export class DeploymentService {
 
   async plan(): Promise<DeployPlanResult> {
     const blocked: DeployBlock[] = []
-    const status = await this.git.status()
+    // R565: the read model parts are independent, so run the git, file, CI and
+    // wrangler-config lookups together. The expensive `wrangler deploy
+    // --dry-run` only runs when no earlier block exists; a plan that is already
+    // blocked (dirty tree, missing secrets, no repo) answers from local reads.
+    const commitPromise = this.gitText(['rev-parse', 'HEAD'])
+    const [status, commitText, log, versions, ci, wrangler] = await Promise.all([
+      this.git.status(),
+      commitPromise,
+      this.gitText(['log', '-3', '--pretty=%h\t%s']),
+      this.versions(),
+      commitPromise.then((value) => this.ciRuns(value || null)),
+      this.wranglerInfo(),
+    ])
     const branch = status.branch
-    const commit = (await this.gitText(['rev-parse', 'HEAD'])) || null
+    const commit = commitText || null
     const shortCommit = commit ? commit.slice(0, 7) : null
     const dirtyFiles = status.isRepo
       ? [...status.staged.map((entry) => entry.path), ...status.unstaged.map((entry) => entry.path), ...status.untracked]
@@ -480,7 +492,6 @@ export class DeploymentService {
     if (!status.isRepo) blocked.push({ code: 'NOT_A_REPO', detail: MESSAGES.noRepo })
     else if (!clean) blocked.push({ code: 'DIRTY_TREE', detail: `${dirtyFiles.length} file(s) not committed: ${dirtyFiles.slice(0, 12).join(', ')}` })
 
-    const log = await this.gitText(['log', '-3', '--pretty=%h\t%s'])
     const recentCommits = log
       .split(/\r?\n/)
       .filter(Boolean)
@@ -489,7 +500,6 @@ export class DeploymentService {
         return { hash: hash ?? '', subject: subject ?? '' }
       })
 
-    const versions = await this.versions()
     if (!versions.consistent) {
       blocked.push({
         code: 'VERSION_MISMATCH',
@@ -497,10 +507,8 @@ export class DeploymentService {
       })
     }
 
-    const ci = await this.ciRuns(commit)
     if (ci.checked && ci.green === false) blocked.push({ code: 'CI_RED', detail: ci.note })
 
-    const wrangler = await this.wranglerInfo()
     if (!wrangler.exists) blocked.push({ code: 'NO_WRANGLER_CONFIG', detail: MESSAGES.noConfig })
     else if (!wrangler.assetsDirectory) {
       blocked.push({
@@ -518,7 +526,9 @@ export class DeploymentService {
     const missing = (Object.keys(secrets) as Array<keyof typeof secrets>).filter((name) => !secrets[name])
     if (missing.length > 0) blocked.push({ code: 'MISSING_SECRETS', detail: `not set: ${missing.join(', ')}` })
 
-    const dryRun = await this.dryRun()
+    const dryRun: DeployPlanResult['dryRun'] = blocked.length === 0
+      ? await this.dryRun()
+      : { ran: false, ok: null, exitCode: null, summary: 'Skipped because the plan is already blocked.' }
     if (dryRun.ran && dryRun.ok === false) blocked.push({ code: 'DRY_RUN_FAILED', detail: dryRun.summary.split('\n').slice(-2).join(' ') })
 
     const now = Date.now()

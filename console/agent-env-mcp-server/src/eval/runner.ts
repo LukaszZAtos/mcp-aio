@@ -210,8 +210,10 @@ export async function runGoldenTasks(
   const wanted = options.onlyIds && options.onlyIds.length > 0 ? new Set(options.onlyIds) : null
   const selected = wanted ? tasks.filter((task) => wanted.has(task.id)) : tasks
 
-  const results: GoldenRunResult[] = []
-  for (const task of selected) {
+  // R565: golden tasks are independent commands. Run a bounded pool in
+  // parallel instead of one by one, and keep the result order equal to the
+  // selected task order so readers and tests see the same stable list.
+  const runOne = async (task: GoldenTask): Promise<GoldenRunResult> => {
     const cwd = task.cwd ? task.cwd : baseCwd
     const outcome = await runCommand(task.command, cwd, task.timeoutMs)
     const exitOk = outcome.exitCode === task.expectExitCode
@@ -231,8 +233,20 @@ export async function runGoldenTasks(
     } else {
       detail = `exit ${outcome.exitCode} in ${outcome.durationMs} ms`
     }
-    results.push({ id: task.id, passed, durationMs: outcome.durationMs, detail: detail.slice(0, 400) })
+    return { id: task.id, passed, durationMs: outcome.durationMs, detail: detail.slice(0, 400) }
   }
+  const concurrency = Math.min(8, Math.max(1, selected.length))
+  const results: GoldenRunResult[] = new Array(selected.length)
+  let nextIndex = 0
+  const worker = async (): Promise<void> => {
+    while (true) {
+      const current = nextIndex
+      nextIndex += 1
+      if (current >= selected.length) return
+      results[current] = await runOne(selected[current]!)
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, () => worker()))
 
   const passed = results.filter((result) => result.passed).length
   const total = results.length

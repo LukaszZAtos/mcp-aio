@@ -1,5 +1,4 @@
 {
-  "r564.budget.presetExport": "Exporter les parametres",
   "r564.budget.presetImport": "Importer les parametres",
   "r564.budget.presetExported": "Parametres exportes : {0}",
   "r564.budget.presetExportError": "Echec de l export des parametres",

@@ -130,6 +130,15 @@ try {
   assert.equal(graphSearch.status, 200, JSON.stringify(graphSearch.body))
   assert.ok(graphSearch.body && typeof graphSearch.body === 'object', 'graph search loaded lazily')
 
+  const semantic = await call('/api/skills/semantic-search', { method: 'POST', body: JSON.stringify({ query: 'memory search', limit: 3 }) })
+  assert.equal(semantic.status, 200, JSON.stringify(semantic.body))
+  assert.ok(semantic.body && typeof semantic.body === 'object', 'skill semantic search loaded lazily')
+  const slaMetrics = await fetch(`${base}/api/observability/sla/queue/metrics?format=json`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  })
+  assert.notEqual(slaMetrics.status, 500, 'SLA metrics export rendering loaded lazily')
+  await slaMetrics.text()
+
   const serverSource = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
   assert.ok(serverSource.includes("import('./src/server/auto-update.js')"), 'auto-update dynamic import present')
   assert.ok(serverSource.includes("import('./src/server/consolidated-routes.js')"), 'consolidated routes dynamic import present')
@@ -148,13 +157,24 @@ try {
   assert.ok(serverSource.includes("import('./src/server/agent-health.js')"), 'agent health helper dynamic import present')
   assert.ok(serverSource.includes("import('./src/server/performance-heatmap.js')"), 'performance heatmap helper dynamic import present')
   assert.ok(serverSource.includes("import('./src/server/graph-search.js')"), 'graph search helper dynamic import present')
+  assert.ok(serverSource.includes("import('./src/server/skill-semantic.js')"), 'skill semantic helper dynamic import present')
+  assert.ok(serverSource.includes("import('./agent-env-mcp-server/src/lib/sla-metrics-export.js')"), 'SLA metrics export helpers dynamic import present')
+  assert.ok(!/^import \{ reindexAllSkillVectors/m.test(serverSource), 'skill semantic is not statically imported')
+  assert.ok(!/^import \{ buildSlaMetricsExport/m.test(serverSource), 'SLA metrics export helpers are not statically imported')
   assert.ok(!/^import \{ buildAgentHealthReport \}/m.test(serverSource), 'agent health is not statically imported')
   assert.ok(!/^import \{ buildGraphSnapshot/m.test(serverSource), 'graph search is not statically imported')
   assert.ok(!/^import \{ buildPerformanceHeatmapReport \}/m.test(serverSource), 'performance heatmap is not statically imported')
   assert.ok(!/^import \{ browserInfo \}/m.test(serverSource), 'browser info is not statically imported')
+  const latencySource = await readFile(join(consoleRoot, 'scripts', 'tool-group-latency.mts'), 'utf8')
+  assert.ok(latencySource.includes('TOOL_GROUPS'), 'tool latency script covers every tool group')
+  assert.ok(latencySource.includes('p50Ms=') && latencySource.includes('p95Ms='), 'tool latency script reports p50 and p95')
+  assert.ok(latencySource.includes('TOOL_GROUP_LATENCY_SUMMARY'), 'tool latency script prints a summary line')
+  const runnerSource = await readFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'eval', 'runner.ts'), 'utf8')
+  assert.ok(runnerSource.includes('const concurrency = Math.min(8') && runnerSource.includes('Promise.all('), 'golden tasks run with a bounded parallel pool')
+  assert.ok(runnerSource.includes('results[current] = await runOne'), 'golden results keep selected task order')
   const autoConfig = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-config.ts'), 'utf8')
   assert.ok(autoConfig.includes('readAutoUpdateConfig'))
-  console.log('PASS R562/R563/R564 lazy modules: auto-update facade, watchdog fragments, browser helpers, graph/search and health reports lazy loads verified')
+  console.log('PASS R562/R563/R564/R565 lazy modules: auto-update facade, watchdog fragments, browser helpers, graph/search, health reports, skill semantic and SLA metrics export helper lazy loads plus R565 tool-group latency script and parallel golden runner verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {
