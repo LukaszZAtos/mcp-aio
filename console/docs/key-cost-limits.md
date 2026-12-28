@@ -96,10 +96,33 @@ Every create, update and delete is written to the configuration audit trail.
   built client are present; otherwise it falls back to `renderToStaticMarkup`
   plus the API test and prints the explicit fallback reason.
 
+## R553 scope usage history, sparkline and scope alerts
+
+- Scope counters (group, model, tool, and the base key counter) keep a bounded
+  sample series (`samples: [{ at, calls, tokens, usd }]`, max 120 points) inside
+  the existing `token-budget-state.json` counters. A sample is appended on
+  charge when at least `AGENT_ENV_TOKEN_BUDGET_SAMPLE_INTERVAL_MS` (default
+  60000 ms, min 1000 ms) passed since the last sample; a new period resets the
+  series.
+- No new route: `GET /api/token-budgets` adds `samples` to each row and to each
+  active `scopedSnapshots` entry. `ScopeUsageSparkline.tsx` renders a small
+  pure-SVG bar series beside the live counters in the Costs view editor with
+  `data-usage-sparkline`, `data-sample-count` and metric/percent summary.
+- Scope threshold alert: when a group, model or tool crosses `warningPct` or
+  100% in enforce mode, the counter's per-window `alertedWarning` /
+  `alertedExceeded` flags guarantee one alert per threshold per period. The
+  structured log line is
+  `tools/call token budget scope alert: threshold=warning scope=group:memory
+  token=... pct=50 thresholdPct=50 limit=4 limitKind=calls exceededBy=warning
+  state=warning` (same fields for exceeded/preflight claim), so below-threshold
+  usage and repeated charges do not flood the log.
+
 Tests: `tests/key-cost-limits.test.ts`, `tests/token-budget.test.ts`,
 `tests/r551-budget-editor.test.ts` (validation, log-only, group enforcement,
-model inheritance, config audit) and `tests/r552-budget-preview.test.ts`
+model inheritance, config audit), `tests/r552-budget-preview.test.ts`
 (per-tool limits, disabled tool limit, live scoped snapshots, browser UI proof
-or explicit renderToStaticMarkup fallback). Proof:
-`console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md` and
-`console/docs/proof/r552-audit.md`.
+or explicit renderToStaticMarkup fallback) and
+`tests/r553-budget-history-alerts.test.ts` (sample series, sparkline markup,
+one alert at 50% and no alert below/after). Proof:
+`console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`,
+`console/docs/proof/r552-audit.md` and `console/docs/proof/r553-audit.md`.

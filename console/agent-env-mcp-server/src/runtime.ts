@@ -106,6 +106,7 @@ import { getToolCallUsage, installToolsListTracing, installToolTracing, wrapTool
 import { TokenBudgetStore } from './store/token-budgets.js'
 import { ToolDescriptionGateStore } from './store/tool-description-gate.js'
 import { ConfigAuditStore } from './store/config-audit.js'
+import { RuntimeSettingsStore } from './store/runtime-settings.js'
 import { ObservabilityFeedbackStore } from './store/observability-feedback.js'
 import { ObservabilityTaskStore } from './store/observability-tasks.js'
 import { TokenLoopGuard } from './lib/token-loop-guard.js'
@@ -312,6 +313,7 @@ export interface UnifiedStores {
   toolDescriptionGate: ToolDescriptionGateStore
   /** R550: append-only audit trail for server configuration changes. */
   configAudit: ConfigAuditStore
+  runtimeSettings: RuntimeSettingsStore
   /** R520: owner-scoped external observability feedback reports. */
   observabilityFeedback: ObservabilityFeedbackStore
   /** R522: owner-scoped recommendation tasks and implementation evidence. */
@@ -1125,6 +1127,7 @@ export async function createUnifiedStores(
   const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
   const toolDescriptionGate = new ToolDescriptionGateStore(join(cfg.home, 'tool-description-gate.json'))
   const configAudit = new ConfigAuditStore(join(cfg.home, 'config-audit.jsonl'))
+  const runtimeSettings = new RuntimeSettingsStore(join(cfg.home, 'runtime-settings.json'))
   const observabilityFeedback = new ObservabilityFeedbackStore(join(cfg.home, 'observability-feedback.json'))
   const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'), {
     maxBytes: cfg.observabilityTaskArchiveMaxBytes,
@@ -1280,6 +1283,7 @@ export async function createUnifiedStores(
     tokens.init(),
     toolDescriptionGate.init(),
     configAudit.init(),
+    runtimeSettings.init(),
     appStore.init(),
     agentControl.init(),
     pagesStore.init(),
@@ -1374,6 +1378,7 @@ export async function createUnifiedStores(
     tokenBudgets,
     toolDescriptionGate,
     configAudit,
+    runtimeSettings,
     observabilityFeedback,
     observabilityTasks,
     tokenLoopGuard,
@@ -4617,13 +4622,42 @@ export function buildMcpServerInstance(
     }
   }
 
+  function logScopedBudgetAlert(
+    snapshot: TokenBudgetSnapshot,
+    tokenId: string,
+    threshold: 'warning' | 'exceeded',
+  ): void {
+    if (!snapshot.scopeType) return
+    const candidates: Array<{ kind: 'calls' | 'tokens' | 'usd'; pct: number; limit: number }> = []
+    if (snapshot.limitCalls !== null) candidates.push({ kind: 'calls', pct: snapshot.usedCallsPct ?? 0, limit: snapshot.limitCalls })
+    if (snapshot.limitTokens !== null) candidates.push({ kind: 'tokens', pct: snapshot.usedTokensPct ?? 0, limit: snapshot.limitTokens })
+    if (snapshot.limitUsd !== null) candidates.push({ kind: 'usd', pct: snapshot.usedUsdPct ?? 0, limit: snapshot.limitUsd })
+    candidates.sort((left, right) => right.pct - left.pct)
+    const limit = candidates[0]?.limit ?? null
+    const limitKind = candidates[0]?.kind ?? snapshot.exceededBy ?? 'warning'
+    writeLog({
+      level: 'warning',
+      msg: `tools/call token budget scope alert: threshold=${threshold} scope=${snapshot.scopeType}:${snapshot.scopeName ?? 'unknown'} token=${toolRateLimitTokenRef(tokenId)} pct=${snapshot.usedPct} thresholdPct=${snapshot.warningPct} limit=${limit ?? 'threshold'} limitKind=${limitKind} exceededBy=${snapshot.exceededBy ?? 'warning'} state=${snapshot.state}`,
+      method: 'tools/call',
+      tool: snapshot.scopeType === 'tool' ? snapshot.scopeName ?? null : null,
+      durationMs: 0,
+      status: 'warning',
+    })
+  }
+
   async function applyBudgetChargeAlerts(
     result: { snapshot: TokenBudgetSnapshot; alerts: { warning: boolean; exceeded: boolean } },
     tokenId: string,
   ): Promise<void> {
     let recorded = false
-    if (result.alerts.warning) recorded = (await recordBudgetAlert('warning', result.snapshot, tokenId)) || recorded
-    if (result.alerts.exceeded) recorded = (await recordBudgetAlert('exceeded', result.snapshot, tokenId)) || recorded
+    if (result.alerts.warning) {
+      recorded = (await recordBudgetAlert('warning', result.snapshot, tokenId)) || recorded
+      logScopedBudgetAlert(result.snapshot, tokenId, 'warning')
+    }
+    if (result.alerts.exceeded) {
+      recorded = (await recordBudgetAlert('exceeded', result.snapshot, tokenId)) || recorded
+      logScopedBudgetAlert(result.snapshot, tokenId, 'exceeded')
+    }
     if (recorded) await notifyAlertResource()
     if (otel?.enabled) {
       void emitOtelBudgetState(
@@ -4779,11 +4813,9 @@ export function buildMcpServerInstance(
                 .claimAlert(budgetTokenId, check.config, snapshot.exceeded ? 'exceeded' : 'warning', Date.now(), check.scope)
                 .catch(() => null)
               if (alertClaim?.claimed) {
-                const recorded = await recordBudgetAlert(
-                  alertClaim.snapshot.exceeded ? 'exceeded' : 'warning',
-                  alertClaim.snapshot,
-                  budgetTokenId,
-                )
+                const alertThreshold = alertClaim.snapshot.exceeded ? 'exceeded' : 'warning'
+                const recorded = await recordBudgetAlert(alertThreshold, alertClaim.snapshot, budgetTokenId)
+                logScopedBudgetAlert(alertClaim.snapshot, budgetTokenId, alertThreshold)
                 if (recorded) await notifyAlertResource()
               }
               if (otel?.enabled) {

@@ -1,0 +1,19 @@
+{
+  "r553.budget.sparkline": "Historial de uso para {0}",
+  "r553.budget.sparklineSummary": "{0} · {1} muestras · {2}",
+  "r553.gate.confirmApproveAll": "Confirmar aprobar todo",
+  "r553.gate.previewIntro": "{0} pendientes, filtro: {1}",
+  "r553.gate.previewTitle": "Revisar descripciones antes de aprobar",
+  "r553.gate.reviewed": "Revise todos los diffs anteriores",
+  "r553.headers.effective": "Modo efectivo: {0}",
+  "r553.headers.envOverride": "La anulacion de entorno esta activa: {0}",
+  "r553.headers.errorLoad": "No se pudo cargar la configuracion.",
+  "r553.headers.errorSave": "No se pudo guardar el modo.",
+  "r553.headers.modeError": "error (400) es",
+  "r553.headers.modeLabel": "Modo de desajuste:",
+  "r553.headers.modeLogOnly": "solo registro",
+  "r553.headers.saved": "Modo de desajuste guardado: {0}.",
+  "r553.headers.subtitle": "Desajuste de Mcp-Method y Mcp-Name con el cuerpo JSON-RPC. El defecto sigue HTTP 400 HEADER_MISMATCH; cada cambio se audita.",
+  "r553.headers.title": "Modo de desajuste de encabezados SEP-2243",
+  "r553.headers.updated": "Cambiado por {0} a las {1}"
+}

@@ -127,9 +127,39 @@ Retention stats and confirmed cleanup:
   count, expired count, TTL in hours, oldest/newest timestamps and a clean
   button with a two-step confirmation.
 
+## R553 HMAC key rotation, keyId and XLSX export
+
+- Keyring environment (secrets never leave env):
+  `AGENT_ENV_CONFIG_AUDIT_HMAC_KEYS` (JSON object or `keyId=secret` pairs),
+  `AGENT_ENV_CONFIG_AUDIT_HMAC_KEY_ID` (active id; defaults to the first key),
+  `AGENT_ENV_CONFIG_AUDIT_HMAC_OLD_KEYS` (extra verification keys),
+  `AGENT_ENV_CONFIG_AUDIT_HMAC_TRANSITION_UNTIL` (ISO timestamp; alias
+  `AGENT_ENV_CONFIG_AUDIT_HMAC_OLD_KEY_GRACE_UNTIL`). The legacy
+  `AGENT_ENV_CONFIG_AUDIT_HMAC_KEY` still works with key id `default` (or the
+  explicit id).
+- Signed exports add `X-Config-Audit-Signature-Key-Id: <activeKeyId>` beside
+  `X-Config-Audit-Signature` / `X-Config-Audit-Signature-Algorithm` for JSONL,
+  CSV and XLSX. Verification uses the key named by the keyId; old keys are
+  accepted while the transition deadline is active (no deadline means
+  accepted until removed) and rejected with `old-key-expired` after it.
+- `GET /api/config-audit/signing-keys` (admin) returns
+  `{ activeKeyId, keyIds, transitionUntil, transitionActive }` without secrets.
+- `POST /api/config-audit/verify` (admin) accepts `{ body, signature, keyId? }`
+  and returns `{ ok, valid, keyId, activeKeyId, usedOldKey, acceptedOldKey,
+  transitionUntil, error }`; bad key id answers `unknown-key-id`, wrong bytes
+  `invalid-signature`, expired old key `old-key-expired`.
+- `GET /api/config-audit?format=xlsx` returns a minimal OOXML workbook
+  (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`,
+  `config-audit-YYYY-MM-DD.xlsx`) built with the existing retention-audit
+  XLSX writer, with the same category/target/actor/from/to/limit filters and
+  redacted cells, signed over the exact ZIP bytes. No new dependency is added.
+
 Tests: `tests/config-audit.test.ts` (R550), `tests/tool-description-gate.test.ts`
 (trusted-description audit), `tests/r551-config-audit.test.ts` (TTL cleanup,
-JSONL export and remaining route hooks) and `tests/r552-audit-export.test.ts`
+JSONL export and remaining route hooks), `tests/r552-audit-export.test.ts`
 (valid/wrong/tampered signatures, CSV and JSONL, time filter, empty export,
-retention stats and confirmed prune). Proof: `console/docs/proof/r550-audit.md`,
-`console/docs/proof/r551-audit.md` and `console/docs/proof/r552-audit.md`.
+retention stats and confirmed prune) and `tests/r553-audit-rotation-xlsx.test.ts`
+(new key keyId/signature, old key transition acceptance and expiry, bad keyId,
+valid XLSX opened with Python zipfile). Proof: `console/docs/proof/r550-audit.md`,
+`console/docs/proof/r551-audit.md`, `console/docs/proof/r552-audit.md` and
+`console/docs/proof/r553-audit.md`.

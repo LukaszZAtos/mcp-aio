@@ -163,12 +163,20 @@ interface TokenBudgetSnapshotInfo {
   blocked: boolean | null
 }
 
+interface TokenBudgetSampleInfo {
+  at: string
+  calls: number
+  tokens: number
+  usd: number
+}
+
 interface TokenBudgetScopedSnapshotInfo {
   scopeType: 'group' | 'model' | 'tool'
   scopeName: string
   scopeKey: string | null
   enabled: boolean
   snapshot: TokenBudgetSnapshotInfo | null
+  samples: TokenBudgetSampleInfo[]
 }
 
 interface TokenBudgetRowInfo {
@@ -458,6 +466,23 @@ function parseTokenBudgetSnapshot(value: unknown): TokenBudgetSnapshotInfo | nul
   }
 }
 
+function parseSamples(value: unknown): TokenBudgetSampleInfo[] {
+  if (!Array.isArray(value)) return []
+  const out: TokenBudgetSampleInfo[] = []
+  for (const candidate of value) {
+    if (!isRecord(candidate)) continue
+    const at = strOrNull(candidate.at)
+    if (!at) continue
+    out.push({
+      at,
+      calls: numOrNull(candidate.calls) ?? 0,
+      tokens: numOrNull(candidate.tokens) ?? 0,
+      usd: numOrNull(candidate.usd) ?? 0,
+    })
+  }
+  return out
+}
+
 function parseScopedSnapshots(value: unknown): TokenBudgetScopedSnapshotInfo[] {
   if (!Array.isArray(value)) return []
   const out: TokenBudgetScopedSnapshotInfo[] = []
@@ -472,6 +497,7 @@ function parseScopedSnapshots(value: unknown): TokenBudgetScopedSnapshotInfo[] {
       scopeKey: strOrNull(candidate.scopeKey),
       enabled: candidate.enabled !== false,
       snapshot: parseTokenBudgetSnapshot(candidate.snapshot),
+      samples: parseSamples(candidate.samples),
     })
   }
   return out

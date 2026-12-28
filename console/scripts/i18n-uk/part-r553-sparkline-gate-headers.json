@@ -1,0 +1,19 @@
+{
+  "r553.budget.sparkline": "Istoriia vykorystannia dlia {0}",
+  "r553.budget.sparklineSummary": "{0} · prob: {1} · {2}",
+  "r553.gate.confirmApproveAll": "Pidtverdyty zatverdzhennia vsoho",
+  "r553.gate.previewIntro": "Ochikuvanykh: {0}, filtr: {1}",
+  "r553.gate.previewTitle": "Perehlianuty opysy pered zatverdzhenniam",
+  "r553.gate.reviewed": "Ia perehlinuv usi dify vyshche",
+  "r553.headers.effective": "Aktyvnyi rezhym: {0}",
+  "r553.headers.envOverride": "Aktyvne perevyshchennia seredovyshcha: {0}",
+  "r553.headers.errorLoad": "Ne vdalosia zavantazhyty nalashtuvannia.",
+  "r553.headers.errorSave": "Ne vdalosia zberehty rezhym.",
+  "r553.headers.modeError": "error (400) uk",
+  "r553.headers.modeLabel": "Rezhym rozbizhnosti:",
+  "r553.headers.modeLogOnly": "lyshe zhurnal",
+  "r553.headers.saved": "Rezhym rozbizhnosti zberezheno: {0}.",
+  "r553.headers.subtitle": "Rozbizhnist Mcp-Method i Mcp-Name z tilom JSON-RPC. Typovo lyshaietsia HTTP 400 HEADER_MISMATCH; kozhna zmina audytuietsia.",
+  "r553.headers.title": "Rezhym rozbizhnosti zaholovkiv SEP-2243",
+  "r553.headers.updated": "Zmineno {0} o {1}"
+}

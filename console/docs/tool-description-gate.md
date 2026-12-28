@@ -85,6 +85,7 @@ the configuration audit trail.
 | `POST /api/tool-description-gate/reject` | Body `{ tool, kind?, note? }`; rejects the pending description. |
 | `PUT /api/tool-description-gate/config` | Body `{ mode?, pendingTtlMs? }`; switches enforce / log-only and sets pending TTL. |
 | `POST /api/tool-description-gate/approve-all` | Body `{ kind?: tool|resource|prompt|skill, note? }`; approves every matching pending record in one call. |
+| `POST /api/tool-description-gate/unapprove` | Body `{ tool, kind?, note? }`; removes an approved description, creates a changed pending record and blocks until re-approved. |
 
 `console/src/components/ConfigAuditPanel.tsx` (lazy, in the Approvals and
 policies view) shows pending descriptions, findings, the new and previous
@@ -108,9 +109,29 @@ and reject buttons, alerts and the mode toggle.
   and added words and replace hidden characters with visible labels such as
   `[ZWSP U+200B]`, `[RLO U+202E]` and `[TAG U+E0041]` in red.
 
+## R553 review-before-approve modal and unapprove
+
+- The approve-all button opens a modal (`data-approve-all-modal`) listing every
+  pending record matching the kind filter with its `DescriptionDiff` old/new
+  preview. The confirm button (`data-approve-all-confirm`) stays disabled until
+  the operator ticks the review checkbox (`data-approve-all-reviewed`), then
+  calls the same `POST /api/tool-description-gate/approve-all` endpoint.
+- `POST /api/tool-description-gate/unapprove` removes an approved entry (baseline
+  or operator approval), creates a pending `changed` record with the same
+  description/hash, emits an `unapproved` alert and returns the pending record
+  and status. The next tool call, resource read, prompt get or skill read is
+  blocked with `TOOL_DESCRIPTION_APPROVAL_REQUIRED` until approved again. An
+  unknown or unapproved subject answers 404 `no-approved-description` and is
+  not written to audit. A successful unapprove writes one
+  `trusted_description` audit row `action: unapprove` with the removed source,
+  hash, description and actor and `after: { approved: false, pendingKind:
+  changed }`.
+
 Tests: `tests/tool-description-gate.test.ts` (R550),
 `tests/r551-subject-gate.test.ts` (subject kinds, pending TTL cleanup, resource,
-prompt and skill blocks and approvals) and `tests/r552-gate-approve-all.test.ts`
-(kind filter approve all, empty filter, reject after approve all, hidden-char diff).
-Proof: `console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`
-and `console/docs/proof/r552-audit.md`.
+prompt and skill blocks and approvals), `tests/r552-gate-approve-all.test.ts`
+(kind filter approve all, empty filter, reject after approve all, hidden-char diff)
+and `tests/r553-gate-unapprove-preview.test.ts` (unapprove blocks, unknown 404,
+audit row, preview modal with disabled confirm in real Chromium when available).
+Proof: `console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`,
+`console/docs/proof/r552-audit.md` and `console/docs/proof/r553-audit.md`.

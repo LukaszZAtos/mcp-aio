@@ -56,9 +56,32 @@ allow the request instead:
   trace/log metering agrees with the body;
 - matching headers and headerless legacy clients behave exactly as before.
 
+## R553 console settings panel and persisted mode
+
+- `RuntimeSettingsStore` persists the operator choice in
+  `$AGENT_ENV_HOME/runtime-settings.json` (atomic write, default `error`).
+  Resolution order at request time: explicit env override
+  (`MCP_HEADER_MISMATCH_MODE` / `AGENT_ENV_MCP_HEADER_MISMATCH_MODE`) wins over
+  the stored setting, which wins over the config default `error`.
+- `GET /api/mcp/headers/config` (admin) returns `{ mode, effectiveMode,
+  envOverride, allowedModes, updatedAt, updatedBy }`.
+  `PUT /api/mcp/headers/config` (admin + operator) accepts only
+  `{ mode: "error" | "log-only" }`; any other value answers HTTP 400 with
+  `{ error: "invalid-header-mismatch-mode", message: "mode must be \"error\" or
+  \"log-only\"." }`. Every successful change writes a config-audit row
+  `category: flag`, `target: mcp-headers.mode`, with `before.mode` and
+  `after.mode`.
+- `HeaderMismatchSettingsPanel.tsx` is a lazy panel in the Approvals and
+  policies view showing the stored mode, effective mode, environment override
+  notice, last change and error/saved feedback. It uses the two existing
+  header config routes above.
+
 Tests: `tests/mcp-headers.test.ts` (R550),
 `tests/r551-header-crosscheck.test.ts` (mismatch errors and logs with both
-values, matching metering, headerless legacy client) and
+values, matching metering, headerless legacy client),
 `tests/r552-header-log-only.test.ts` (default error, log-only passes with
-warning carrying both values). Proof: `console/docs/proof/r550-audit.md`,
-`console/docs/proof/r551-audit.md` and `console/docs/proof/r552-audit.md`.
+warning carrying both values) and `tests/r553-headers-panel.test.ts` (default
+400, validation error, persisted log-only runtime switch, audit rows and real
+Chromium panel switch when available). Proof:
+`console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`,
+`console/docs/proof/r552-audit.md` and `console/docs/proof/r553-audit.md`.

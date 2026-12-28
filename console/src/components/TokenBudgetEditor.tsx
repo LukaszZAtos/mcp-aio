@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { apiRequest } from '../lib/api'
+import ScopeUsageSparkline from './ScopeUsageSparkline'
 import { __t } from '../lib/i18n'
 
 type BudgetPeriod = 'day' | 'week' | 'month'
@@ -27,11 +28,19 @@ interface BudgetConfigInfo {
   toolLimits?: Record<string, ScopedOverrideInfo>
 }
 
+interface ScopeSampleInfo {
+  at: string
+  calls: number
+  tokens: number
+  usd: number
+}
+
 interface ScopeSnapshotInfo {
   scopeType: 'group' | 'model' | 'tool'
   scopeName: string
   scopeKey: string | null
   enabled: boolean
+  samples?: ScopeSampleInfo[]
   snapshot: {
     state: 'ok' | 'warning' | 'stop' | null
     usedTokens: number | null
@@ -561,6 +570,22 @@ export default function TokenBudgetEditor({
                           state: snap.state ?? 'ok',
                         })
                       })()}
+                  {row.enabled && (() => {
+                    const live = liveSnapshot(row)
+                    if (!live || !live.samples || live.samples.length === 0) return null
+                    return (
+                      <div className="mt-1">
+                        <ScopeUsageSparkline
+                          scopeType={row.kind}
+                          scopeName={row.name.trim()}
+                          samples={live.samples}
+                          limitCalls={live.snapshot?.limitCalls}
+                          limitTokens={live.snapshot?.limitTokens}
+                          limitUsd={live.snapshot?.limitUsd}
+                        />
+                      </div>
+                    )
+                  })()}
                 </div>
               </div>
             ))}

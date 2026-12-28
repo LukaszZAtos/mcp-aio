@@ -12138,5 +12138,90 @@
     "key": "r552.gate.noPrevious",
     "pl": "Brak poprzedniego opisu (nowy obiekt)",
     "en": "No previous description (new subject)"
+  },
+  {
+    "key": "r553.budget.sparkline",
+    "pl": "Historia uzycia dla {0}",
+    "en": "Usage history for {0}"
+  },
+  {
+    "key": "r553.budget.sparklineSummary",
+    "pl": "{0} · probki: {1} · {2}",
+    "en": "{0} · {1} samples · {2}"
+  },
+  {
+    "key": "r553.gate.confirmApproveAll",
+    "pl": "Potwierdz zatwierdzenie wszystkich",
+    "en": "Confirm approve all"
+  },
+  {
+    "key": "r553.gate.previewIntro",
+    "pl": "Oczekujace wpisy: {0}, filtr: {1}",
+    "en": "{0} pending item(s), filter: {1}"
+  },
+  {
+    "key": "r553.gate.previewTitle",
+    "pl": "Przejrzyj opisy przed zatwierdzeniem",
+    "en": "Review descriptions before approval"
+  },
+  {
+    "key": "r553.gate.reviewed",
+    "pl": "Przejrzalem wszystkie powyzsze diffy",
+    "en": "I reviewed every diff above"
+  },
+  {
+    "key": "r553.headers.effective",
+    "pl": "Aktywny tryb: {0}",
+    "en": "Effective mode: {0}"
+  },
+  {
+    "key": "r553.headers.envOverride",
+    "pl": "Nadpisanie srodowiskowe jest aktywne: {0}",
+    "en": "Environment override is active: {0}"
+  },
+  {
+    "key": "r553.headers.errorLoad",
+    "pl": "Nie udalo sie wczytac ustawien niezgodnosci naglowkow.",
+    "en": "Could not load header mismatch settings."
+  },
+  {
+    "key": "r553.headers.errorSave",
+    "pl": "Nie udalo sie zapisac trybu niezgodnosci naglowkow.",
+    "en": "Could not save header mismatch mode."
+  },
+  {
+    "key": "r553.headers.modeError",
+    "pl": "error (400)",
+    "en": "error (400)"
+  },
+  {
+    "key": "r553.headers.modeLabel",
+    "pl": "Tryb niezgodnosci:",
+    "en": "Mismatch mode:"
+  },
+  {
+    "key": "r553.headers.modeLogOnly",
+    "pl": "log-only",
+    "en": "log-only"
+  },
+  {
+    "key": "r553.headers.saved",
+    "pl": "Zapisano tryb niezgodnosci naglowkow: {0}.",
+    "en": "Header mismatch mode saved: {0}."
+  },
+  {
+    "key": "r553.headers.subtitle",
+    "pl": "Niezgodnosc Mcp-Method i Mcp-Name z cialem JSON-RPC. Domyslnie zostaje HTTP 400 HEADER_MISMATCH; kazda zmiana trafia do audytu.",
+    "en": "Mcp-Method and Mcp-Name mismatch with the JSON-RPC body. Default stays HTTP 400 HEADER_MISMATCH; every change is audited."
+  },
+  {
+    "key": "r553.headers.title",
+    "pl": "Tryb niezgodnosci naglowkow SEP-2243",
+    "en": "SEP-2243 header mismatch mode"
+  },
+  {
+    "key": "r553.headers.updated",
+    "pl": "Zmienione przez {0} o {1}",
+    "en": "Changed by {0} at {1}"
   }
 ]

@@ -23,12 +23,32 @@ import {
   type TokenBudgetSnapshot,
 } from '../lib/token-period-budget.js'
 
+export interface TokenBudgetSample {
+  at: string
+  calls: number
+  tokens: number
+  usd: number
+}
+
 interface StoredCounter extends TokenBudgetCounters {
   tokenId: string
   period: TokenBudgetConfig['period']
   /** R223: threshold markers so each crossing fires one event per window. */
   alertedWarning?: boolean
   alertedExceeded?: boolean
+  /** R553: sampled usage points for scope sparklines (bounded). */
+  samples?: TokenBudgetSample[]
+}
+
+const MAX_BUDGET_SAMPLES = 120
+
+function sampleIntervalMs(): number {
+  const raw = process.env.AGENT_ENV_TOKEN_BUDGET_SAMPLE_INTERVAL_MS?.trim()
+  if (raw) {
+    const parsed = Number(raw)
+    if (Number.isFinite(parsed) && parsed >= 1000 && parsed <= 24 * 60 * 60 * 1000) return Math.floor(parsed)
+  }
+  return 60_000
 }
 
 export interface TokenBudgetChargeResult {
@@ -103,6 +123,21 @@ export class TokenBudgetStore {
           const windowEnd = typeof row.windowEnd === 'string' ? row.windowEnd : ''
           if (!windowStart || !windowEnd) continue
           const period = row.period === 'week' || row.period === 'month' ? row.period : 'day'
+          const samples: TokenBudgetSample[] = []
+          if (Array.isArray(row.samples)) {
+            for (const candidate of row.samples.slice(-MAX_BUDGET_SAMPLES)) {
+              if (!candidate || typeof candidate !== 'object') continue
+              const sample = candidate as Record<string, unknown>
+              const at = typeof sample.at === 'string' ? sample.at : ''
+              if (!at || !Number.isFinite(Date.parse(at))) continue
+              samples.push({
+                at,
+                calls: Math.max(0, Math.round(Number(sample.calls) || 0)),
+                tokens: Math.max(0, Math.round(Number(sample.tokens) || 0)),
+                usd: roundUsd(Number(sample.usd) || 0),
+              })
+            }
+          }
           counters[tokenId] = {
             tokenId,
             period,
@@ -114,6 +149,7 @@ export class TokenBudgetStore {
             updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : new Date(0).toISOString(),
             alertedWarning: row.alertedWarning === true,
             alertedExceeded: row.alertedExceeded === true,
+            samples,
           }
         }
       }
@@ -154,6 +190,7 @@ export class TokenBudgetStore {
       updatedAt: new Date(nowMs).toISOString(),
       alertedWarning: false,
       alertedExceeded: false,
+      samples: [],
     } satisfies StoredCounter
   }
 
@@ -239,6 +276,19 @@ export class TokenBudgetStore {
       const exceeded = !exceededBefore && snapshot.exceeded
       if (warning || snapshot.exceeded) counter.alertedWarning = true
       if (exceeded || snapshot.exceeded) counter.alertedExceeded = true
+      const samples = Array.isArray(counter.samples) ? [...counter.samples] : []
+      const lastSample = samples[samples.length - 1]
+      const lastAt = lastSample ? Date.parse(lastSample.at) : Number.NaN
+      if (!lastSample || !Number.isFinite(lastAt) || nowMs - lastAt >= sampleIntervalMs()) {
+        samples.push({
+          at: new Date(nowMs).toISOString(),
+          calls: counter.calls,
+          tokens: counter.tokens,
+          usd: counter.usd,
+        })
+        if (samples.length > MAX_BUDGET_SAMPLES) samples.splice(0, samples.length - MAX_BUDGET_SAMPLES)
+        counter.samples = samples
+      }
       state.counters[storageKey] = counter
       await this.persistState(state)
       return { snapshot, alerts: { warning, exceeded } }
@@ -289,6 +339,13 @@ export class TokenBudgetStore {
       await this.persistState(state)
       return true
     })
+  }
+
+  /** R553: sampled usage points for sparklines (current window, oldest first). */
+  async readSamples(tokenId: string, scope?: TokenBudgetScopeRef | null): Promise<TokenBudgetSample[]> {
+    const state = await this.loadState()
+    const counter = state.counters[counterStorageKey(tokenId, scope)]
+    return Array.isArray(counter?.samples) ? counter.samples : []
   }
 
   /** Read the raw persisted counter without rolling it (tests / diagnostics). */

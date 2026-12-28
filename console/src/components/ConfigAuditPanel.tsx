@@ -85,6 +85,8 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [auditStats, setAuditStats] = useState<AuditStats | null>(null)
   const [confirmPrune, setConfirmPrune] = useState(false)
   const [pruning, setPruning] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [reviewedPreview, setReviewedPreview] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -176,6 +178,8 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
       })
       setFeedback(__t('r552.gate.approvedAll', { 0: String(result.approvedCount ?? 0) }))
       setNote('')
+      setPreviewOpen(false)
+      setReviewedPreview(false)
       await loadData()
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
@@ -279,8 +283,12 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
             </label>
             <button
               type="button"
+              data-approve-all-open
               disabled={approvingAll || filteredPending.length === 0}
-              onClick={() => void approveAll()}
+              onClick={() => {
+                setReviewedPreview(false)
+                setPreviewOpen(true)
+              }}
               className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1.5 text-xs text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 className="h-3 w-3" />
@@ -477,6 +485,69 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           </div>
         )}
       </div>
+
+      {previewOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="approve-all-preview-title">
+          <div className="max-h-[88vh] w-full max-w-4xl overflow-auto rounded-lg border border-line bg-surface p-4 text-xs shadow-xl" data-approve-all-modal>
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 id="approve-all-preview-title" className="text-sm font-semibold text-ink">
+                  {__t('r553.gate.previewTitle')}
+                </h3>
+                <p className="text-muted-ink">{__t('r553.gate.previewIntro', { 0: String(filteredPending.length), 1: kindFilter })}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                disabled={approvingAll}
+                className="rounded border border-line px-2.5 py-1 text-ink disabled:opacity-50 cursor-pointer"
+              >
+                {__t('r552.gate.cancel')}
+              </button>
+            </div>
+            <div className="space-y-3">
+              {filteredPending.map((item) => (
+                <article key={`preview-${item.subjectKind ?? 'tool'}-${item.tool}`} className="space-y-2 rounded-md border border-line p-3">
+                  <p className="break-words font-mono font-semibold text-ink">
+                    {item.tool} <span className="font-normal text-warn">({item.subjectKind ?? 'tool'} / {item.kind})</span>
+                  </p>
+                  <DescriptionDiff previous={item.previousDescription} current={item.description} />
+                </article>
+              ))}
+            </div>
+            <label className="mt-4 flex items-center gap-2 rounded border border-line bg-canvas p-2.5 text-ink">
+              <input
+                type="checkbox"
+                data-approve-all-reviewed
+                checked={reviewedPreview}
+                onChange={(event) => setReviewedPreview(event.target.checked)}
+                disabled={approvingAll}
+              />
+              <span>{__t('r553.gate.reviewed')}</span>
+            </label>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                disabled={approvingAll}
+                className="rounded border border-line px-2.5 py-1 text-ink disabled:opacity-50 cursor-pointer"
+              >
+                {__t('r552.gate.cancel')}
+              </button>
+              <button
+                type="button"
+                data-approve-all-confirm
+                disabled={!reviewedPreview || approvingAll}
+                onClick={() => void approveAll()}
+                className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 text-on-accent disabled:opacity-50 cursor-pointer"
+              >
+                <CheckCircle2 className="h-3 w-3" />
+                {__t('r553.gate.confirmApproveAll')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

@@ -136,4 +136,6 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r552.budget.scopeLive': 'wywolania {calls}/{callLimit} · tokeny {tokens}/{tokenLimit} · USD {usd}/{usdLimit} · {pct}% · {state}',
   'r552.budget.scopeNoUsage': 'Brak uzycia na zywo',
   'r552.budget.toolNamePlaceholder': 'Nazwa narzedzia, np. memory_list',
+  'r553.budget.sparkline': 'Historia uzycia dla {0}',
+  'r553.budget.sparklineSummary': '{0} · probki: {1} · {2}',
 }

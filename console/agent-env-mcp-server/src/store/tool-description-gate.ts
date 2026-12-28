@@ -76,6 +76,7 @@ export interface ToolDescriptionAlertRecord {
     | 'rejected'
     | 'mode_changed'
     | 'pending_pruned'
+    | 'unapproved'
   tool: string | null
   subject?: string | null
   subjectKind?: ToolDescriptionSubjectKind | null
@@ -469,13 +470,15 @@ export class ToolDescriptionGateStore {
       }
       this.persist()
     }
+    const pendingNow = this.state.pending[key]
+    const effectiveKind = pendingNow && pendingNow.hash === scan.hash ? pendingNow.kind : changeKind
     return this.decisionFor({
       subjectKind,
       subject,
       hash: scan.hash,
       findings: scan.findings,
       mode,
-      reason: changeKind === 'suspicious' ? 'suspicious' : approved ? 'changed' : 'new',
+      reason: effectiveKind === 'suspicious' ? 'suspicious' : effectiveKind === 'changed' ? 'changed' : 'new',
     })
   }
 
@@ -666,6 +669,67 @@ export class ToolDescriptionGateStore {
       if (result.ok && result.approved) approved.push(result.approved)
     }
     return { ok: true, approvedCount: approved.length, approved, pendingBefore: targets.length }
+  }
+
+  /** R553: remove an approved description; the next call is blocked until re-approved. */
+  async unapprove(
+    subject: string,
+    actor: string,
+    note?: string | null,
+    subjectKind?: ToolDescriptionSubjectKind,
+  ): Promise<{ ok: boolean; error?: string; removed?: ApprovedToolDescription; pending?: PendingToolDescription }> {
+    await this.flush()
+    let approvedKey: string | null = null
+    if (subjectKind) {
+      const key = subjectKey(subjectKind, subject)
+      if (this.state.approved[key]) approvedKey = key
+    } else if (this.state.approved[subject]) {
+      approvedKey = subject
+    } else {
+      for (const [key, approved] of Object.entries(this.state.approved)) {
+        if ((approved.subject ?? approved.tool) === subject || approved.tool === subject) {
+          approvedKey = key
+          break
+        }
+      }
+    }
+    if (!approvedKey) return { ok: false, error: 'no-approved-description' }
+    const approved = this.state.approved[approvedKey]
+    if (!approved) return { ok: false, error: 'no-approved-description' }
+    const kind = approved.subjectKind ?? 'tool'
+    const name = approved.subject ?? approved.tool
+    const now = new Date().toISOString()
+    delete this.state.approved[approvedKey]
+    const pending: PendingToolDescription = {
+      tool: name,
+      subject: name,
+      subjectKind: kind,
+      objectKind: kind,
+      kind: 'changed',
+      hash: approved.hash,
+      previousHash: approved.hash,
+      description: approved.description,
+      previousDescription: approved.description,
+      findings: [],
+      detectedAt: now,
+      firstAttemptAt: null,
+      lastAttemptAt: null,
+      invocation: null,
+    }
+    this.state.pending[approvedKey] = pending
+    this.state.updatedAt = now
+    this.alert({
+      kind: 'unapproved',
+      tool: name,
+      subjectKind: kind,
+      hash: approved.hash,
+      previousHash: null,
+      findings: [],
+      message: `${kind} description unapproved by ${actor}${note?.trim() ? `: ${note.trim().slice(0, 200)}` : ''}`,
+    })
+    this.persist()
+    await this.flush()
+    return { ok: true, removed: approved, pending }
   }
 
   async reject(

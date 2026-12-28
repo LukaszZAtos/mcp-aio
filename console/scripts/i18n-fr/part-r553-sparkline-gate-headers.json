@@ -1,0 +1,19 @@
+{
+  "r553.budget.sparkline": "Historique d utilisation pour {0}",
+  "r553.budget.sparklineSummary": "{0} · {1} echantillons · {2}",
+  "r553.gate.confirmApproveAll": "Confirmer tout approuver",
+  "r553.gate.previewIntro": "{0} elements en attente, filtre : {1}",
+  "r553.gate.previewTitle": "Verifier les descriptions avant approbation",
+  "r553.gate.reviewed": "J ai verifie tous les diffs ci-dessus",
+  "r553.headers.effective": "Mode effectif : {0}",
+  "r553.headers.envOverride": "La substitution d environnement est active : {0}",
+  "r553.headers.errorLoad": "Impossible de charger les parametres.",
+  "r553.headers.errorSave": "Impossible d enregistrer le mode.",
+  "r553.headers.modeError": "error (400) fr",
+  "r553.headers.modeLabel": "Mode d ecart :",
+  "r553.headers.modeLogOnly": "journal seul",
+  "r553.headers.saved": "Mode d ecart enregistre : {0}.",
+  "r553.headers.subtitle": "Ecart de Mcp-Method et Mcp-Name avec le corps JSON-RPC. Le defaut reste HTTP 400 HEADER_MISMATCH ; chaque changement est audite.",
+  "r553.headers.title": "Mode d ecart des en-tetes SEP-2243",
+  "r553.headers.updated": "Modifie par {0} a {1}"
+}
