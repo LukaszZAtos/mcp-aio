@@ -12528,5 +12528,170 @@
     "key": "r554.signing.transitionUntil",
     "pl": "Przejscie do (opcjonalnie)",
     "en": "Transition until (optional)"
+  },
+  {
+    "key": "r555.budget.forecastTitle",
+    "pl": "Prognoza wyczerpania",
+    "en": "Exhaustion forecast"
+  },
+  {
+    "key": "r555.budget.statusOk",
+    "pl": "ok",
+    "en": "ok"
+  },
+  {
+    "key": "r555.budget.statusWarning",
+    "pl": "uwaga",
+    "en": "warning"
+  },
+  {
+    "key": "r555.budget.statusCritical",
+    "pl": "krytyczny",
+    "en": "critical"
+  },
+  {
+    "key": "r555.budget.statusInsufficient",
+    "pl": "za malo probek",
+    "en": "too few samples"
+  },
+  {
+    "key": "r555.budget.forecastSummary",
+    "pl": "Prognoza {0}: {1}% · {2} wywolan/h · ETA {3}",
+    "en": "Projected {0}: {1}% · {2} calls/h · ETA {3}"
+  },
+  {
+    "key": "r555.budget.noEta",
+    "pl": "nie osiagniete",
+    "en": "not reached"
+  },
+  {
+    "key": "r555.budget.insufficientHint",
+    "pl": "Za malo probek do prognozy; potrzeba co najmniej 2 probek.",
+    "en": "Not enough samples for a forecast; at least 2 samples are needed."
+  },
+  {
+    "key": "r555.budget.exportComparison",
+    "pl": "Eksport CSV A/B",
+    "en": "Export A/B CSV"
+  },
+  {
+    "key": "r555.budget.exporting",
+    "pl": "Eksportowanie...",
+    "en": "Exporting..."
+  },
+  {
+    "key": "r555.budget.exportError",
+    "pl": "Eksport CSV nieudany",
+    "en": "CSV export failed"
+  },
+  {
+    "key": "r555.gate.expiryLabel",
+    "pl": "Zatwierdzenie wazne do (opcjonalnie)",
+    "en": "Approval valid until (optional)"
+  },
+  {
+    "key": "r555.gate.expiryHint",
+    "pl": "Po tym czasie opis wraca do pending i trafia do audytu.",
+    "en": "After this time the description returns to pending and is audited."
+  },
+  {
+    "key": "r555.gate.invalidExpiry",
+    "pl": "Podaj prawidlowa date waznosci.",
+    "en": "Enter a valid expiry date and time."
+  },
+  {
+    "key": "r555.gate.restore",
+    "pl": "Przywroc",
+    "en": "Restore"
+  },
+  {
+    "key": "r555.gate.restored",
+    "pl": "Przywrocono poprzednie zatwierdzenie: {0}.",
+    "en": "Restored previous approval: {0}."
+  },
+  {
+    "key": "r555.gate.actionExpire",
+    "pl": "auto wygasniecie",
+    "en": "auto expire"
+  },
+  {
+    "key": "r555.gate.actionRestore",
+    "pl": "przywrocenie",
+    "en": "restore"
+  },
+  {
+    "key": "r555.headers.thresholdLabel",
+    "pl": "Prog alertu (%)",
+    "en": "Alert threshold (%)"
+  },
+  {
+    "key": "r555.headers.thresholdSave",
+    "pl": "Zapisz prog",
+    "en": "Save threshold"
+  },
+  {
+    "key": "r555.headers.thresholdHint",
+    "pl": "Wskaznik rozjazdow wyzwalajacy alert i sugestie log-only; tryb nie zmienia sie automatycznie.",
+    "en": "Mismatch rate that triggers the alert and log-only suggestion; mode is not changed automatically."
+  },
+  {
+    "key": "r555.headers.thresholdSaved",
+    "pl": "Zapisano prog alertu: {0}%.",
+    "en": "Alert threshold saved: {0}%."
+  },
+  {
+    "key": "r555.headers.invalidThreshold",
+    "pl": "Prog musi byc liczba od 0 do 100.",
+    "en": "Threshold must be a number between 0 and 100."
+  },
+  {
+    "key": "r555.headers.errorThreshold",
+    "pl": "Nie udalo sie zapisac progu.",
+    "en": "Could not save the threshold."
+  },
+  {
+    "key": "r555.headers.alertLabel",
+    "pl": "Alert",
+    "en": "Alert"
+  },
+  {
+    "key": "r555.headers.alertActive",
+    "pl": "aktywny",
+    "en": "active"
+  },
+  {
+    "key": "r555.headers.alertInactive",
+    "pl": "nieaktywny",
+    "en": "inactive"
+  },
+  {
+    "key": "r555.headers.suggestionTitle",
+    "pl": "Sugestia: rozwaz tryb log-only",
+    "en": "Suggestion: consider log-only mode"
+  },
+  {
+    "key": "r555.headers.suggestionSwitch",
+    "pl": "Przelacz recznie po sprawdzeniu klientow i metod.",
+    "en": "Switch manually after reviewing affected clients and methods."
+  },
+  {
+    "key": "r555.headers.suggestionAlreadyLogOnly",
+    "pl": "Tryb log-only jest juz aktywny; sprawdz, gdy rozjazdy spadna.",
+    "en": "Log-only mode is already active; review when mismatches drop."
+  },
+  {
+    "key": "r555.headers.byMethodTitle",
+    "pl": "Zgodnosc wedlug metody",
+    "en": "Compatibility by method"
+  },
+  {
+    "key": "r555.headers.methodColumn",
+    "pl": "Metoda",
+    "en": "Method"
+  },
+  {
+    "key": "r555.headers.trendTitle",
+    "pl": "Trend rozjazdow (zadania/rozjazdy na minute)",
+    "en": "Mismatch trend (requests/mismatches per minute)"
   }
 ]

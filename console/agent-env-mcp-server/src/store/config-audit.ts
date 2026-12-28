@@ -6,7 +6,7 @@
  * actor, the category and target, and the before/after values (secrets are
  * never included).
  */
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
@@ -35,6 +35,59 @@ export interface ConfigAuditEntry {
   before: unknown
   after: unknown
   note: string | null
+  /** R555: previous entry hash (null for the first entry) and this entry's hash. */
+  prevHash?: string | null
+  hash?: string
+}
+
+export interface ConfigAuditChainVerification {
+  ok: boolean
+  valid: boolean
+  count: number
+  head: string | null
+  reason: string | null
+  brokenAt: string | null
+  brokenIndex: number | null
+  expectedPrevHash?: string | null
+  actualPrevHash?: string | null
+}
+
+function chainPayload(entry: ConfigAuditEntry, prevHash: string | null): string {
+  return JSON.stringify({
+    id: entry.id,
+    at: entry.at,
+    actor: entry.actor,
+    actorRole: entry.actorRole ?? null,
+    category: entry.category,
+    action: entry.action,
+    target: entry.target,
+    before: entry.before ?? null,
+    after: entry.after ?? null,
+    note: entry.note ?? null,
+    prevHash,
+  })
+}
+
+/** R555: deterministic SHA-256 hash of an audit entry bound to the previous hash. */
+export function computeConfigAuditHash(entry: ConfigAuditEntry, prevHash: string | null): string {
+  return createHash('sha256').update(chainPayload(entry, prevHash)).digest('hex')
+}
+
+function ensureHashChain(entries: ConfigAuditEntry[]): { entries: ConfigAuditEntry[]; changed: boolean } {
+  let prevHash: string | null = null
+  let changed = false
+  const out: ConfigAuditEntry[] = []
+  for (const raw of entries) {
+    const entry = { ...raw }
+    if (!entry.hash) {
+      entry.prevHash = prevHash
+      entry.hash = computeConfigAuditHash(entry, prevHash)
+      changed = true
+    }
+    out.push(entry)
+    prevHash = entry.hash ?? null
+  }
+  return { entries: out, changed }
 }
 
 export const DEFAULT_CONFIG_AUDIT_TTL_MS = 90 * 24 * 60 * 60 * 1000
@@ -154,6 +207,16 @@ export class ConfigAuditStore {
           msg: `config audit: startup cleanup removed 0 expired entries ttlMs=${this.effectiveTtlMs()}`,
         })
       }
+      if (result.entries.length > 0) {
+        const chained = ensureHashChain(result.entries)
+        if (chained.changed || result.removed > 0) {
+          await writeFileAtomic(
+            this.filePath,
+            chained.entries.length ? `${chained.entries.map((entry) => JSON.stringify(entry)).join('\n')}\n` : '',
+            { mode: 0o600 },
+          )
+        }
+      }
       this.lastPruned = before + result.removed
     })
   }
@@ -180,15 +243,54 @@ export class ConfigAuditStore {
       before: input.before ?? null,
       after: input.after ?? null,
       note: input.note ?? null,
+      prevHash: null,
+      hash: '',
     }
     await withLock(this.lockDir, 'config-audit', async () => {
       await mkdir(dirname(this.filePath), { recursive: true })
       const raw = await readFile(this.filePath, 'utf8').catch(() => '')
       const pruned = await this.pruneLocked(raw, Date.now(), 'record')
-      const next = `${pruned.raw}${pruned.raw && !pruned.raw.endsWith('\n') ? '\n' : ''}${JSON.stringify(entry)}\n`
+      const chained = ensureHashChain(pruned.entries)
+      const prevHash = chained.entries[chained.entries.length - 1]?.hash ?? null
+      entry.prevHash = prevHash
+      entry.hash = computeConfigAuditHash(entry, prevHash)
+      const all = [...chained.entries, entry]
+      const next = `${all.map((item) => JSON.stringify(item)).join('\n')}\n`
       await writeFileAtomic(this.filePath, next, { mode: 0o600 })
     })
     return entry
+  }
+
+  /** R555: verify the hash chain, ordering and per-entry integrity. */
+  async verifyChain(): Promise<ConfigAuditChainVerification> {
+    const raw = await readFile(this.filePath, 'utf8').catch(() => '')
+    const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean)
+    let expectedPrev: string | null = null
+    let head: string | null = null
+    for (let index = 0; index < lines.length; index += 1) {
+      let entry: ConfigAuditEntry
+      try {
+        entry = JSON.parse(lines[index]!) as ConfigAuditEntry
+      } catch {
+        return { ok: true, valid: false, count: lines.length, head, reason: 'corrupt-entry', brokenAt: null, brokenIndex: index }
+      }
+      if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string') {
+        return { ok: true, valid: false, count: lines.length, head, reason: 'corrupt-entry', brokenAt: null, brokenIndex: index }
+      }
+      if (!entry.hash) {
+        return { ok: true, valid: false, count: lines.length, head, reason: 'missing-hash', brokenAt: entry.id, brokenIndex: index, expectedPrevHash: expectedPrev, actualPrevHash: entry.prevHash ?? null }
+      }
+      if ((entry.prevHash ?? null) !== expectedPrev) {
+        return { ok: true, valid: false, count: lines.length, head, reason: 'broken-link', brokenAt: entry.id, brokenIndex: index, expectedPrevHash: expectedPrev, actualPrevHash: entry.prevHash ?? null }
+      }
+      const computed = computeConfigAuditHash(entry, expectedPrev)
+      if (entry.hash !== computed) {
+        return { ok: true, valid: false, count: lines.length, head, reason: 'invalid-hash', brokenAt: entry.id, brokenIndex: index, expectedPrevHash: expectedPrev, actualPrevHash: entry.prevHash ?? null }
+      }
+      expectedPrev = entry.hash
+      head = entry.hash
+    }
+    return { ok: true, valid: true, count: lines.length, head, reason: null, brokenAt: null, brokenIndex: null }
   }
 
   private matchesFilters(entry: ConfigAuditEntry, options: ConfigAuditListOptions, nowMs = Date.now()): boolean {

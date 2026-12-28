@@ -172,6 +172,10 @@ export const PLAN = [
   'tsx tests/r554-gate-bulk-history.test.ts',
   'tsx tests/r554-audit-cli-rotation.test.ts',
   'tsx tests/r554-headers-metrics-expiry.test.ts',
+  'tsx tests/r555-budget-forecast-compare-alert.test.ts',
+  'tsx tests/r555-gate-expiry-restore.test.ts',
+  'tsx tests/r555-audit-chain-manifest-expiry.test.ts',
+  'tsx tests/r555-headers-method-trend-alert.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -311,6 +315,10 @@ export const SHARDS = [
     'tsx tests/r554-gate-bulk-history.test.ts',
     'tsx tests/r554-audit-cli-rotation.test.ts',
     'tsx tests/r554-headers-metrics-expiry.test.ts',
+    'tsx tests/r555-budget-forecast-compare-alert.test.ts',
+    'tsx tests/r555-gate-expiry-restore.test.ts',
+    'tsx tests/r555-audit-chain-manifest-expiry.test.ts',
+    'tsx tests/r555-headers-method-trend-alert.test.ts',
   ],
 ]
 

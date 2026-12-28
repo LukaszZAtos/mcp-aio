@@ -13,6 +13,8 @@ import { randomBytes } from 'node:crypto'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { writeLog } from '../lib/structured-log.js'
+import { computeBudgetHistoryForecast, type BudgetHistoryForecast } from '../lib/budget-forecast.js'
 import {
   buildTokenBudgetSnapshot,
   roundUsd,
@@ -47,6 +49,8 @@ interface StoredCounter extends TokenBudgetCounters {
   samples?: TokenBudgetSample[]
   /** R554: sampled usage kept across windows for history export/comparison. */
   history?: TokenBudgetHistorySample[]
+  /** R555: window marker so the trend forecast alert fires once per window. */
+  trendAlertedFor?: string | null
 }
 
 const MAX_BUDGET_HISTORY = 1000
@@ -66,6 +70,19 @@ export interface TokenBudgetChargeResult {
   snapshot: TokenBudgetSnapshot
   /** Thresholds crossed by this charge (never repeated inside one window). */
   alerts: { warning: boolean; exceeded: boolean }
+  /** R555: trend forecast crossed the alert threshold; at most once per window. */
+  trendAlert?: {
+    scope: string
+    scopeType: 'key' | 'group' | 'model' | 'tool'
+    scopeName: string | null
+    status: BudgetHistoryForecast['status']
+    limitKind: BudgetHistoryForecast['limitKind']
+    projectedPct: number | null
+    ratePerHour: BudgetHistoryForecast['ratePerHour']
+    etaAt: string | null
+    windowEnd: string | null
+    message: string
+  } | null
 }
 
 interface TokenBudgetStateFile {
@@ -179,6 +196,7 @@ export class TokenBudgetStore {
             updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : new Date(0).toISOString(),
             alertedWarning: row.alertedWarning === true,
             alertedExceeded: row.alertedExceeded === true,
+            trendAlertedFor: typeof row.trendAlertedFor === 'string' ? row.trendAlertedFor : null,
             samples,
             history,
           }
@@ -338,9 +356,48 @@ export class TokenBudgetStore {
         if (history.length > MAX_BUDGET_HISTORY) history.splice(0, history.length - MAX_BUDGET_HISTORY)
         counter.history = history
       }
+      let trendAlert: TokenBudgetChargeResult['trendAlert'] = null
+      const trendWindowKey = counter.windowStart
+      if (counter.trendAlertedFor !== trendWindowKey) {
+        const history = Array.isArray(counter.history) ? counter.history : []
+        const forecast = computeBudgetHistoryForecast(history, {
+          nowMs,
+          limitCalls: config.limitCalls ?? null,
+          limitTokens: config.limitTokens,
+          limitUsd: config.limitUsd,
+          warningPct: config.warningPct,
+          windowEnd: counter.windowEnd,
+        })
+        if (forecast.sufficientData && (forecast.status === 'warning' || forecast.status === 'critical')) {
+          counter.trendAlertedFor = trendWindowKey
+          const scopeType = scope?.type ?? 'key'
+          const scopeName = scope?.name ?? null
+          const scopeLabel = scopeName ? `${scopeType}:${scopeName}` : 'key'
+          trendAlert = {
+            scope: scopeLabel,
+            scopeType,
+            scopeName,
+            status: forecast.status,
+            limitKind: forecast.limitKind,
+            projectedPct: forecast.projectedPct,
+            ratePerHour: forecast.ratePerHour,
+            etaAt: forecast.etaAt,
+            windowEnd: forecast.windowEnd,
+            message: forecast.message,
+          }
+          writeLog({
+            level: 'warning',
+            msg: `token budget trend alert: scope=${scopeLabel} status=${forecast.status} limitKind=${forecast.limitKind ?? 'none'} projectedPct=${forecast.projectedPct ?? 'n/a'} etaAt=${forecast.etaAt ?? 'none'} windowEnd=${forecast.windowEnd ?? 'none'} ratePerHourCalls=${forecast.ratePerHour?.calls ?? 0} ratePerHourTokens=${forecast.ratePerHour?.tokens ?? 0} — ${forecast.message}`,
+            method: 'tools/call',
+            tool: scope?.type === 'tool' ? scope.name : null,
+            durationMs: 0,
+            status: 'warning',
+          })
+        }
+      }
       state.counters[storageKey] = counter
       await this.persistState(state)
-      return { snapshot, alerts: { warning, exceeded } }
+      return { snapshot, alerts: { warning, exceeded }, trendAlert }
     })
   }
 

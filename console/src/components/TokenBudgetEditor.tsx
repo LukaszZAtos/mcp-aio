@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { BudgetHistoryForecast } from '../lib/budget-history'
 
 import { apiRequest } from '../lib/api'
 import ScopeUsageSparkline from './ScopeUsageSparkline'
@@ -50,6 +51,7 @@ interface ScopeSnapshotInfo {
   enabled: boolean
   samples?: ScopeSampleInfo[]
   history?: ScopeHistoryInfo[]
+  historyForecast?: BudgetHistoryForecast | null
   snapshot: {
     state: 'ok' | 'warning' | 'stop' | null
     usedTokens: number | null
@@ -72,6 +74,7 @@ export interface TokenBudgetEditorRow {
   budget: BudgetConfigInfo | null
   scopedSnapshots?: ScopeSnapshotInfo[]
   history?: ScopeHistoryInfo[]
+  historyForecast?: BudgetHistoryForecast | null
 }
 
 interface TokenBudgetEditorProps {
@@ -353,6 +356,51 @@ export default function TokenBudgetEditor({
           ))}
         </select>
       </label>
+      {selected?.historyForecast && (
+        <div
+          className={`rounded-md border p-2.5 text-xs ${
+            selected.historyForecast.status === 'critical'
+              ? 'border-danger/60 bg-danger/10'
+              : selected.historyForecast.status === 'warning'
+                ? 'border-warn/60 bg-warn/10'
+                : 'border-line bg-canvas/60'
+          }`}
+          data-budget-forecast
+          data-forecast-status={selected.historyForecast.status}
+        >
+          <p className="font-semibold text-ink">
+            {__t('r555.budget.forecastTitle')}:{' '}
+            <span className="font-mono" data-forecast-label>
+              {selected.historyForecast.status === 'ok'
+                ? __t('r555.budget.statusOk')
+                : selected.historyForecast.status === 'warning'
+                  ? __t('r555.budget.statusWarning')
+                  : selected.historyForecast.status === 'critical'
+                    ? __t('r555.budget.statusCritical')
+                    : __t('r555.budget.statusInsufficient')}
+            </span>
+          </p>
+          {selected.historyForecast.sufficientData ? (
+            <>
+              <p className="mt-1 text-muted-ink" data-forecast-summary>
+                {__t('r555.budget.forecastSummary', {
+                  0: selected.historyForecast.limitKind ?? '-',
+                  1: selected.historyForecast.projectedPct === null ? '-' : String(Math.round(selected.historyForecast.projectedPct)),
+                  2: String(selected.historyForecast.ratePerHour?.calls ?? 0),
+                  3: selected.historyForecast.etaAt
+                    ? selected.historyForecast.etaAt
+                    : __t('r555.budget.noEta'),
+                })}
+              </p>
+              <p className="mt-1 text-micro text-muted-ink">{selected.historyForecast.message}</p>
+            </>
+          ) : (
+            <p className="mt-1 text-muted-ink" data-forecast-summary>
+              {__t('r555.budget.insufficientHint')} ({selected.historyForecast.sampleCount}/2)
+            </p>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block space-y-1">
           <span className="text-micro text-muted-ink">{__t('r551.budget.periodLabel')}</span>
@@ -580,6 +628,25 @@ export default function TokenBudgetEditor({
                           state: snap.state ?? 'ok',
                         })
                       })()}
+                  {row.enabled && liveSnapshot(row)?.historyForecast && (
+                    <p
+                      className="mt-1 text-micro text-muted-ink"
+                      data-scope-forecast={`${row.kind}:${row.name.trim()}`}
+                      data-forecast-status={liveSnapshot(row)!.historyForecast!.status}
+                    >
+                      {__t('r555.budget.forecastTitle')}:{' '}
+                      {liveSnapshot(row)!.historyForecast!.status === 'insufficient-data'
+                        ? __t('r555.budget.statusInsufficient')
+                        : liveSnapshot(row)!.historyForecast!.status === 'critical'
+                          ? __t('r555.budget.statusCritical')
+                          : liveSnapshot(row)!.historyForecast!.status === 'warning'
+                            ? __t('r555.budget.statusWarning')
+                            : __t('r555.budget.statusOk')}
+                      {liveSnapshot(row)!.historyForecast!.sufficientData
+                        ? ` · ${Math.round(liveSnapshot(row)!.historyForecast!.projectedPct ?? 0)}%`
+                        : ` · ${liveSnapshot(row)!.historyForecast!.sampleCount}/2`}
+                    </p>
+                  )}
                   {row.enabled && (() => {
                     const live = liveSnapshot(row)
                     if (!live || !live.samples || live.samples.length === 0) return null

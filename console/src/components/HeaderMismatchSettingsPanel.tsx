@@ -11,6 +11,7 @@ interface HeaderMismatchConfig {
   envOverride: 'error' | 'log-only' | null
   logOnlyUntil?: string | null
   logOnlyWindowActive?: boolean
+  alertThresholdPct?: number
   allowedModes: Array<'error' | 'log-only'>
   updatedAt: string | null
   updatedBy: string | null
@@ -47,6 +48,46 @@ interface HeaderCompatibilityMetrics {
   rejected: number
   mismatchRatePct: number
   headerlessRatePct: number
+  alertThresholdPct?: number
+  alert?: {
+    active: boolean
+    thresholdPct: number
+    mismatchRatePct: number
+    mismatches: number
+    requests: number
+    reason: string
+  }
+  suggestion?: {
+    switchToLogOnly: boolean
+    recommendedMode: 'log-only'
+    reason: string
+    thresholdPct: number
+    mismatchRatePct: number
+    mismatches: number
+    requests: number
+    affectedMethods: Array<{ method: string; mismatches: number; requests: number }>
+  } | null
+  byMethod?: Array<{
+    method: string
+    requests: number
+    withHeaders: number
+    headerless: number
+    mismatches: number
+    methodMismatches: number
+    nameMismatches: number
+    logOnlyAllowed: number
+    rejected: number
+    mismatchRatePct: number
+    lastSeenAt: string
+    lastMismatchAt: string | null
+  }>
+  byTool?: Array<{
+    tool: string
+    requests: number
+    mismatches: number
+    mismatchRatePct: number
+  }>
+  trend?: Array<{ bucketStart: string; requests: number; mismatches: number }>
   clients: HeaderCompatibilityClient[]
 }
 
@@ -63,7 +104,9 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
   const [config, setConfig] = useState<HeaderMismatchConfig | null>(null)
   const [metrics, setMetrics] = useState<HeaderCompatibilityMetrics | null>(null)
   const [untilInput, setUntilInput] = useState('')
+  const [thresholdInput, setThresholdInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const [savingThreshold, setSavingThreshold] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -79,6 +122,7 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
       setConfig(configRes)
       setMetrics(metricsRes)
       if (configRes.mode === 'log-only') setUntilInput(toLocalInput(configRes.logOnlyUntil))
+      setThresholdInput(String(configRes.alertThresholdPct ?? metricsRes.alertThresholdPct ?? 5))
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r553.headers.errorLoad'))
     } finally {
@@ -89,6 +133,30 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
   useEffect(() => {
     void load()
   }, [load, refreshSignal])
+
+  async function saveThreshold() {
+    setSavingThreshold(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const value = Number(thresholdInput)
+      if (!Number.isFinite(value) || value < 0 || value > 100) {
+        setError(__t('r555.headers.invalidThreshold'))
+        return
+      }
+      const updated = await apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config', {
+        method: 'PUT',
+        body: JSON.stringify({ alertThresholdPct: value }),
+      })
+      setConfig(updated)
+      setFeedback(__t('r555.headers.thresholdSaved', { 0: String(updated.alertThresholdPct ?? value) }))
+      void load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r555.headers.errorThreshold'))
+    } finally {
+      setSavingThreshold(false)
+    }
+  }
 
   async function changeMode(mode: 'error' | 'log-only') {
     setSaving(true)
@@ -221,6 +289,33 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
         </p>
       )}
 
+      <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3 text-xs">
+        <label className="block max-w-[12rem] space-y-1">
+          <span className="text-muted-ink">{__t('r555.headers.thresholdLabel')}</span>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            step={0.5}
+            data-header-alert-threshold
+            value={thresholdInput}
+            onChange={(event) => setThresholdInput(event.target.value)}
+            disabled={savingThreshold}
+            className="w-full rounded border border-line bg-canvas px-2 py-1.5 font-mono text-ink"
+          />
+        </label>
+        <button
+          type="button"
+          data-header-alert-threshold-save
+          disabled={savingThreshold}
+          onClick={() => void saveThreshold()}
+          className="rounded border border-line bg-raised px-2.5 py-1.5 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+        >
+          {__t('r555.headers.thresholdSave')}
+        </button>
+        <p className="text-micro text-muted-ink">{__t('r555.headers.thresholdHint')}</p>
+      </div>
+
       <div className="space-y-2 border-t border-line pt-3 text-xs" data-header-metrics>
         <div>
           <h3 className="font-semibold text-ink">{__t('r554.headers.metricsTitle')}</h3>
@@ -250,6 +345,76 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
                 <dd className="font-mono text-ink" data-header-metric="rate">{metrics.mismatchRatePct}%</dd>
               </div>
             </dl>
+            {metrics.alert && (
+              <p
+                className={`rounded border p-2 text-xs ${
+                  metrics.alert.active ? 'border-danger/60 bg-danger/10 text-ink' : 'border-line bg-canvas/60 text-muted-ink'
+                }`}
+                data-header-alert
+                data-header-alert-active={metrics.alert.active ? 'true' : 'false'}
+              >
+                {__t('r555.headers.alertLabel')}:{' '}
+                {metrics.alert.active ? __t('r555.headers.alertActive') : __t('r555.headers.alertInactive')} —{' '}
+                {metrics.alert.reason}
+              </p>
+            )}
+            {metrics.suggestion && (
+              <div
+                className="rounded border border-warn/60 bg-warn/10 p-2 text-xs text-ink space-y-1"
+                data-header-suggestion
+              >
+                <p className="font-semibold">{__t('r555.headers.suggestionTitle')}</p>
+                <p>{metrics.suggestion.reason}</p>
+                <p className="text-micro text-muted-ink">
+                  {metrics.suggestion.switchToLogOnly
+                    ? __t('r555.headers.suggestionSwitch')
+                    : __t('r555.headers.suggestionAlreadyLogOnly')}
+                </p>
+              </div>
+            )}
+            {metrics.byMethod && metrics.byMethod.length > 0 && (
+              <div className="space-y-1" data-header-by-method>
+                <h4 className="font-semibold text-ink">{__t('r555.headers.byMethodTitle')}</h4>
+                <div className="max-h-40 overflow-auto rounded border border-line">
+                  <table className="w-full border-collapse text-left text-micro">
+                    <thead>
+                      <tr className="border-b border-line text-muted-ink">
+                        <th className="px-2 py-1">{__t('r555.headers.methodColumn')}</th>
+                        <th className="px-2 py-1">{__t('r554.headers.metricRequests')}</th>
+                        <th className="px-2 py-1">{__t('r554.headers.metricMismatches')}</th>
+                        <th className="px-2 py-1">{__t('r554.headers.metricRate')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {metrics.byMethod.map((entry) => (
+                        <tr key={entry.method} className="border-b border-line/60" data-header-method-row={entry.method}>
+                          <td className="break-all px-2 py-1 font-mono text-ink">{entry.method}</td>
+                          <td className="px-2 py-1 font-mono text-ink">{entry.requests}</td>
+                          <td className="px-2 py-1 font-mono text-ink">{entry.mismatches}</td>
+                          <td className="px-2 py-1 font-mono text-ink">{entry.mismatchRatePct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+            {metrics.trend && metrics.trend.length > 0 && (
+              <div className="space-y-1" data-header-trend>
+                <h4 className="font-semibold text-ink">{__t('r555.headers.trendTitle')}</h4>
+                <div className="flex flex-wrap gap-1">
+                  {metrics.trend.slice(-12).map((bucket) => (
+                    <span
+                      key={bucket.bucketStart}
+                      data-header-trend-bucket={bucket.bucketStart}
+                      className="rounded border border-line bg-canvas/60 px-1.5 py-0.5 font-mono text-micro text-muted-ink"
+                    >
+                      {bucket.bucketStart.slice(11, 16)} · {bucket.requests}/{bucket.mismatches}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
             {metrics.clients.length === 0 ? (
               <p className="text-muted-ink">{__t('r554.headers.clientsEmpty')}</p>
             ) : (

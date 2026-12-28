@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, FileClock, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, RotateCcw, FileClock, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
@@ -66,7 +66,8 @@ interface ApprovedDescription {
   description: string
   approvedAt: string
   approvedBy: string
-  source: 'baseline' | 'approval'
+  expiresAt?: string | null
+  source: 'baseline' | 'approval' | 'restore'
 }
 
 interface ConfigAuditEntry {
@@ -89,6 +90,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [note, setNote] = useState('')
+  const [expiryInput, setExpiryInput] = useState('')
   const [busyTool, setBusyTool] = useState<string | null>(null)
   const [changingMode, setChangingMode] = useState(false)
   const [kindFilter, setKindFilter] = useState<'all' | 'tool' | 'resource' | 'prompt' | 'skill'>('all')
@@ -153,15 +155,44 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     setError(null)
     setFeedback(null)
     try {
+      let expiresAt: string | null = null
+      if (decision === 'approve' && expiryInput.trim()) {
+        const ms = Date.parse(expiryInput)
+        if (!Number.isFinite(ms)) {
+          setError(__t('r555.gate.invalidExpiry'))
+          return
+        }
+        expiresAt = new Date(ms).toISOString()
+      }
       await apiRequest(`/api/tool-description-gate/${decision}`, {
         method: 'POST',
-        body: JSON.stringify({ tool, kind, note: note.trim() || null }),
+        body: JSON.stringify({ tool, kind, note: note.trim() || null, ...(decision === 'approve' ? { expiresAt } : {}) }),
       })
       setFeedback(
         decision === 'approve'
           ? __t('r550.guard.approved', { 0: tool })
           : __t('r550.guard.rejected', { 0: tool }),
       )
+      setNote('')
+      setExpiryInput('')
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
+    } finally {
+      setBusyTool(null)
+    }
+  }
+
+  async function restorePending(tool: string, kind?: PendingDescription['subjectKind']) {
+    setBusyTool(tool)
+    setError(null)
+    setFeedback(null)
+    try {
+      await apiRequest('/api/tool-description-gate/restore', {
+        method: 'POST',
+        body: JSON.stringify({ tool, kind, note: note.trim() || null }),
+      })
+      setFeedback(__t('r555.gate.restored', { 0: tool }))
       setNote('')
       await loadData()
     } catch (err) {
@@ -381,16 +412,29 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
             </button>
           </div>
         </div>
-        <label className="block space-y-1">
-          <span className="text-xs text-muted-ink">{__t('r550.guard.noteLabel')}</span>
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={__t('r550.guard.notePlaceholder')}
-            className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
-          />
-        </label>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="block space-y-1">
+            <span className="text-xs text-muted-ink">{__t('r550.guard.noteLabel')}</span>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={__t('r550.guard.notePlaceholder')}
+              className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs text-muted-ink">{__t('r555.gate.expiryLabel')}</span>
+            <input
+              type="datetime-local"
+              data-gate-expiry
+              value={expiryInput}
+              onChange={(e) => setExpiryInput(e.target.value)}
+              className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink"
+            />
+            <span className="block text-micro text-muted-ink">{__t('r555.gate.expiryHint')}</span>
+          </label>
+        </div>
         {pending.length === 0 ? (
           <p className="text-xs text-muted-ink">{__t('r550.guard.pendingEmpty')}</p>
         ) : filteredPending.length === 0 ? (
@@ -409,7 +453,19 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                       {item.previousHash ? ` <- ${item.previousHash.slice(0, 16)}` : ''} · {formatTimestamp(item.detectedAt)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {item.previousDescription && (
+                      <button
+                        type="button"
+                        data-gate-restore={`${item.subjectKind ?? 'tool'}:${item.tool}`}
+                        disabled={busyTool === item.tool}
+                        onClick={() => void restorePending(item.tool, item.subjectKind)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-raised text-ink disabled:opacity-50 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        {__t('r555.gate.restore')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={busyTool === item.tool}
@@ -512,7 +568,10 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     onChange={() => toggleApproved(item)}
                   />
                   <span className="min-w-0 flex-1 break-words font-mono text-ink">{item.subject ?? item.tool}</span>
-                  <span className="shrink-0 font-mono text-muted-ink">{item.subjectKind ?? 'tool'} · {item.source}</span>
+                  <span className="shrink-0 font-mono text-muted-ink">
+                    {item.subjectKind ?? 'tool'} · {item.source}
+                    {item.expiresAt ? ` · ${formatTimestamp(item.expiresAt)}` : ''}
+                  </span>
                 </label>
               )
             })
@@ -556,6 +615,8 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                 <option value="approve_all">{__t('r554.gate.actionApproveAll')}</option>
                 <option value="unapprove">{__t('r554.gate.actionUnapprove')}</option>
                 <option value="unapprove_batch">{__t('r554.gate.actionUnapproveBatch')}</option>
+                <option value="expire">{__t('r555.gate.actionExpire')}</option>
+                <option value="restore">{__t('r555.gate.actionRestore')}</option>
               </select>
             </label>
           </div>

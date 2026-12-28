@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { getMemoryBearerToken } from '../lib/api'
 
 import { parseDateTimeLocalMs, summarizeBudgetRange, type BudgetHistoryPoint, type BudgetPeriodSummary } from '../lib/budget-history'
 import { __t } from '../lib/i18n'
@@ -97,6 +98,46 @@ export default function ScopeUsageComparison({ entries }: ScopeUsageComparisonPr
       : { fromMs: 0, toMs: 0, calls: 0, tokens: 0, usd: 0, points: [] }
   const summaryA = summarise(rangeA[0], rangeA[1])
   const summaryB = summarise(rangeB[0], rangeB[1])
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+
+  async function exportComparisonCsv(): Promise<void> {
+    if (!selected || rangeA[0] === null || rangeA[1] === null || rangeB[0] === null || rangeB[1] === null) return
+    setExportBusy(true)
+    setExportError(null)
+    try {
+      const params = new URLSearchParams({
+        format: 'csv',
+        mode: 'comparison',
+        scopeType: selected.scopeType,
+        scopeName: selected.scopeName,
+        aFrom: new Date(rangeA[0]).toISOString(),
+        aTo: new Date(rangeA[1]).toISOString(),
+        bFrom: new Date(rangeB[0]).toISOString(),
+        bTo: new Date(rangeB[1]).toISOString(),
+      })
+      const token = getMemoryBearerToken()
+      const response = await fetch(`/api/token-budgets?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'token-budget-comparison.csv'
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'CSV export failed')
+    } finally {
+      setExportBusy(false)
+    }
+  }
 
   if (options.length === 0) return null
   return (
@@ -173,6 +214,22 @@ export default function ScopeUsageComparison({ entries }: ScopeUsageComparisonPr
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <SeriesBars label="A" summary={summaryA} />
         <SeriesBars label="B" summary={summaryB} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-comparison-export-csv
+          disabled={exportBusy || !selected}
+          onClick={() => void exportComparisonCsv()}
+          className="rounded-md border border-line bg-panel px-2.5 py-1.5 text-micro text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+        >
+          {exportBusy ? __t('r555.budget.exporting') : __t('r555.budget.exportComparison')}
+        </button>
+        {exportError && (
+          <span className="text-micro text-danger" role="alert" data-comparison-export-error>
+            {__t('r555.budget.exportError')}: {exportError}
+          </span>
+        )}
       </div>
     </section>
   )

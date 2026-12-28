@@ -49,3 +49,11 @@ export function parseDateTimeLocalMs(value: string): number | null {
   const ms = Date.parse(value)
   return Number.isFinite(ms) ? ms : null
 }
+
+export {
+  computeBudgetHistoryForecast,
+  type BudgetForecastLimitKind,
+  type BudgetForecastSample,
+  type BudgetForecastStatus,
+  type BudgetHistoryForecast,
+} from '../../agent-env-mcp-server/src/lib/budget-forecast'

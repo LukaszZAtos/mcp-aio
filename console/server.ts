@@ -317,6 +317,7 @@ import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveMcpLang, resolveServerLang, st } from './src/server/i18n-server.js'
 import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-probe.js'
 import { isProbeLang } from './src/lib/tool-search-probe.js'
+import { computeBudgetHistoryForecast, summarizeBudgetRange } from './src/lib/budget-history.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
 import { previousAssets } from './src/server/previous-assets.js'
@@ -1503,6 +1504,29 @@ export async function createMcpAioApp(
     lastSeenAt: string
     lastMismatchAt: string | null
   }
+  interface HeaderCompatibilityBreakdown {
+    requests: number
+    withHeaders: number
+    headerless: number
+    mismatches: number
+    methodMismatches: number
+    nameMismatches: number
+    logOnlyAllowed: number
+    rejected: number
+    lastSeenAt: string
+    lastMismatchAt: string | null
+  }
+  interface HeaderCompatibilityMethod extends HeaderCompatibilityBreakdown {
+    method: string
+  }
+  interface HeaderCompatibilityTool extends HeaderCompatibilityBreakdown {
+    tool: string
+  }
+  interface HeaderCompatibilityTrendBucket {
+    bucketStart: string
+    requests: number
+    mismatches: number
+  }
   const headerCompatibilityMetrics = {
     startedAt: new Date().toISOString(),
     requests: 0,
@@ -1514,17 +1538,70 @@ export async function createMcpAioApp(
     logOnlyAllowed: 0,
     rejected: 0,
     clients: new Map<string, HeaderCompatibilityClient>(),
+    methods: new Map<string, HeaderCompatibilityMethod>(),
+    tools: new Map<string, HeaderCompatibilityTool>(),
+    trend: new Map<string, HeaderCompatibilityTrendBucket>(),
+  }
+  function applyBreakdown(delta: {
+    label: string
+    map: Map<string, HeaderCompatibilityBreakdown>
+    labelField: 'method' | 'tool'
+    cap: number
+    input: {
+      hasHeaders: boolean
+      mismatch: boolean
+      methodMismatch?: boolean
+      nameMismatch?: boolean
+      logOnlyAllowed?: boolean
+      rejected?: boolean
+    }
+    nowIso: string
+  }): void {
+    const { map, label, input, nowIso } = delta
+    let row = map.get(label) as (HeaderCompatibilityBreakdown & Record<string, unknown>) | undefined
+    if (!row) {
+      if (map.size >= delta.cap) return
+      row = {
+        requests: 0,
+        withHeaders: 0,
+        headerless: 0,
+        mismatches: 0,
+        methodMismatches: 0,
+        nameMismatches: 0,
+        logOnlyAllowed: 0,
+        rejected: 0,
+        lastSeenAt: nowIso,
+        lastMismatchAt: null,
+        [delta.labelField]: label,
+      }
+      map.set(label, row)
+    }
+    row.requests += 1
+    if (input.hasHeaders) row.withHeaders += 1
+    else row.headerless += 1
+    row.lastSeenAt = nowIso
+    if (input.mismatch) {
+      row.mismatches += 1
+      if (input.methodMismatch) row.methodMismatches += 1
+      if (input.nameMismatch) row.nameMismatches += 1
+      if (input.logOnlyAllowed) row.logOnlyAllowed += 1
+      if (input.rejected) row.rejected += 1
+      row.lastMismatchAt = nowIso
+    }
   }
   function recordHeaderCompatibility(input: {
     client: string
     hasHeaders: boolean
     mismatch: boolean
+    method?: string | null
+    tool?: string | null
     methodMismatch?: boolean
     nameMismatch?: boolean
     logOnlyAllowed?: boolean
     rejected?: boolean
   }): void {
-    const nowIso = new Date().toISOString()
+    const nowMs = Date.now()
+    const nowIso = new Date(nowMs).toISOString()
     headerCompatibilityMetrics.requests += 1
     if (input.hasHeaders) headerCompatibilityMetrics.withHeaders += 1
     else headerCompatibilityMetrics.headerless += 1
@@ -1538,37 +1615,86 @@ export async function createMcpAioApp(
     const name = (input.client || 'unknown').slice(0, 120)
     let client = headerCompatibilityMetrics.clients.get(name)
     if (!client) {
-      if (headerCompatibilityMetrics.clients.size >= 200) return
-      client = {
-        client: name,
-        requests: 0,
-        withHeaders: 0,
-        headerless: 0,
-        mismatches: 0,
-        methodMismatches: 0,
-        nameMismatches: 0,
-        logOnlyAllowed: 0,
-        rejected: 0,
-        lastSeenAt: nowIso,
-        lastMismatchAt: null,
+      if (headerCompatibilityMetrics.clients.size < 200) {
+        client = {
+          client: name,
+          requests: 0,
+          withHeaders: 0,
+          headerless: 0,
+          mismatches: 0,
+          methodMismatches: 0,
+          nameMismatches: 0,
+          logOnlyAllowed: 0,
+          rejected: 0,
+          lastSeenAt: nowIso,
+          lastMismatchAt: null,
+        }
+        headerCompatibilityMetrics.clients.set(name, client)
       }
-      headerCompatibilityMetrics.clients.set(name, client)
     }
-    client.requests += 1
-    if (input.hasHeaders) client.withHeaders += 1
-    else client.headerless += 1
-    client.lastSeenAt = nowIso
-    if (input.mismatch) {
-      client.mismatches += 1
-      if (input.methodMismatch) client.methodMismatches += 1
-      if (input.nameMismatch) client.nameMismatches += 1
-      if (input.logOnlyAllowed) client.logOnlyAllowed += 1
-      if (input.rejected) client.rejected += 1
-      client.lastMismatchAt = nowIso
+    if (client) {
+      client.requests += 1
+      if (input.hasHeaders) client.withHeaders += 1
+      else client.headerless += 1
+      client.lastSeenAt = nowIso
+      if (input.mismatch) {
+        client.mismatches += 1
+        if (input.methodMismatch) client.methodMismatches += 1
+        if (input.nameMismatch) client.nameMismatches += 1
+        if (input.logOnlyAllowed) client.logOnlyAllowed += 1
+        if (input.rejected) client.rejected += 1
+        client.lastMismatchAt = nowIso
+      }
     }
+    const method = (input.method ?? 'unknown').trim().slice(0, 120) || 'unknown'
+    applyBreakdown({
+      label: method,
+      map: headerCompatibilityMetrics.methods as unknown as Map<string, HeaderCompatibilityBreakdown>,
+      labelField: 'method',
+      cap: 100,
+      input,
+      nowIso,
+    })
+    if (input.tool && input.tool.trim()) {
+      applyBreakdown({
+        label: input.tool.trim().slice(0, 200),
+        map: headerCompatibilityMetrics.tools as unknown as Map<string, HeaderCompatibilityBreakdown>,
+        labelField: 'tool',
+        cap: 200,
+        input,
+        nowIso,
+      })
+    }
+    const bucketStart = new Date(Math.floor(nowMs / 60_000) * 60_000).toISOString()
+    let trend = headerCompatibilityMetrics.trend.get(bucketStart)
+    if (!trend) {
+      trend = { bucketStart, requests: 0, mismatches: 0 }
+      headerCompatibilityMetrics.trend.set(bucketStart, trend)
+      if (headerCompatibilityMetrics.trend.size > 120) {
+        const oldest = [...headerCompatibilityMetrics.trend.keys()].sort()[0]
+        if (oldest) headerCompatibilityMetrics.trend.delete(oldest)
+      }
+    }
+    trend.requests += 1
+    if (input.mismatch) trend.mismatches += 1
   }
-  function headerCompatibilitySnapshot(): Record<string, unknown> {
+  function headerCompatibilitySnapshot(
+    alertThresholdPct = 5,
+    mode: 'error' | 'log-only' = 'error',
+  ): Record<string, unknown> {
     const rate = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 10000) / 100 : 0)
+    const mismatchRatePct = rate(headerCompatibilityMetrics.mismatches, headerCompatibilityMetrics.requests)
+    const hasRealMismatches = headerCompatibilityMetrics.mismatches > 0 && headerCompatibilityMetrics.requests > 0
+    const alertActive = hasRealMismatches && mismatchRatePct >= alertThresholdPct
+    const affectedMethods = [...headerCompatibilityMetrics.methods.values()]
+      .filter((entry) => entry.mismatches > 0)
+      .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method))
+      .map((entry) => ({ method: entry.method, mismatches: entry.mismatches, requests: entry.requests }))
+    const reason = alertActive
+      ? `${headerCompatibilityMetrics.mismatches} mismatch(es) in ${headerCompatibilityMetrics.requests} request(s) (${mismatchRatePct}% >= ${alertThresholdPct}% threshold)`
+      : hasRealMismatches
+        ? `${headerCompatibilityMetrics.mismatches} mismatch(es) in ${headerCompatibilityMetrics.requests} request(s) (${mismatchRatePct}% below ${alertThresholdPct}% threshold)`
+        : 'No header/body mismatches recorded.'
     return {
       startedAt: headerCompatibilityMetrics.startedAt,
       trackedSessions: externalMcpSessions.size,
@@ -1580,8 +1706,30 @@ export async function createMcpAioApp(
       nameMismatches: headerCompatibilityMetrics.nameMismatches,
       logOnlyAllowed: headerCompatibilityMetrics.logOnlyAllowed,
       rejected: headerCompatibilityMetrics.rejected,
-      mismatchRatePct: rate(headerCompatibilityMetrics.mismatches, headerCompatibilityMetrics.requests),
+      mismatchRatePct,
       headerlessRatePct: rate(headerCompatibilityMetrics.headerless, headerCompatibilityMetrics.requests),
+      alertThresholdPct,
+      alert: {
+        active: alertActive,
+        thresholdPct: alertThresholdPct,
+        mismatchRatePct,
+        mismatches: headerCompatibilityMetrics.mismatches,
+        requests: headerCompatibilityMetrics.requests,
+        reason,
+      },
+      suggestion:
+        hasRealMismatches && mismatchRatePct >= alertThresholdPct
+          ? {
+              switchToLogOnly: mode !== 'log-only',
+              recommendedMode: 'log-only',
+              reason: `Real mismatches: ${headerCompatibilityMetrics.mismatches} of ${headerCompatibilityMetrics.requests} requests (${mismatchRatePct}%) exceed the ${alertThresholdPct}% threshold${affectedMethods.length ? `; affected methods: ${affectedMethods.map((item) => `${item.method} (${item.mismatches})`).join(', ')}` : ''}. Review clients before switching; mode is not changed automatically.`,
+              thresholdPct: alertThresholdPct,
+              mismatchRatePct,
+              mismatches: headerCompatibilityMetrics.mismatches,
+              requests: headerCompatibilityMetrics.requests,
+              affectedMethods,
+            }
+          : null,
       clients: [...headerCompatibilityMetrics.clients.values()]
         .map((client) => ({
           ...client,
@@ -1589,6 +1737,20 @@ export async function createMcpAioApp(
         }))
         .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.client.localeCompare(b.client))
         .slice(0, 50),
+      byMethod: [...headerCompatibilityMetrics.methods.values()]
+        .map((entry) => ({
+          ...entry,
+          mismatchRatePct: rate(entry.mismatches, entry.requests),
+        }))
+        .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method)),
+      byTool: [...headerCompatibilityMetrics.tools.values()]
+        .map((entry) => ({
+          ...entry,
+          mismatchRatePct: rate(entry.mismatches, entry.requests),
+        }))
+        .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.tool.localeCompare(b.tool))
+        .slice(0, 100),
+      trend: [...headerCompatibilityMetrics.trend.values()].sort((a, b) => a.bucketStart.localeCompare(b.bucketStart)),
     }
   }
   function envHeaderMismatchModeValue(): 'error' | 'log-only' | null {
@@ -3561,6 +3723,8 @@ export async function createMcpAioApp(
             client: clientName,
             hasHeaders,
             mismatch: true,
+            method: bodyMethod,
+            tool: bodyName,
             methodMismatch,
             nameMismatch,
             logOnlyAllowed: logOnlyMismatch,
@@ -3608,6 +3772,8 @@ export async function createMcpAioApp(
             client: clientName,
             hasHeaders,
             mismatch: false,
+            method: bodyMethod,
+            tool: bodyName,
           })
         }
       }
@@ -6154,8 +6320,79 @@ export async function createMcpAioApp(
       .catch(() => undefined)
   }
 
+  async function reconcileGateExpiry(): Promise<Array<{ subjectKind?: 'tool' | 'resource' | 'prompt' | 'skill'; subject?: string; tool: string; hash: string; description: string; source: string; approvedAt: string; approvedBy: string; expiresAt?: string | null }>> {
+    const expired = stores.toolDescriptionGate.takeExpiredEvents(Date.now())
+    for (const item of expired) {
+      const kind = item.subjectKind ?? 'tool'
+      const subject = item.subject ?? item.tool
+      await stores.configAudit
+        .record({
+          actor: 'system:tool-description-expiry',
+          actorRole: 'system',
+          category: 'trusted_description',
+          action: 'expire',
+          target: kind !== 'tool' ? `${kind}:${subject}` : subject,
+          before: {
+            hash: item.hash,
+            description: item.description,
+            source: item.source,
+            subjectKind: kind,
+            approvedAt: item.approvedAt,
+            approvedBy: item.approvedBy,
+            expiresAt: item.expiresAt ?? null,
+          },
+          after: {
+            approved: false,
+            pendingKind: 'changed',
+            expiresAt: item.expiresAt ?? null,
+            expiredAt: new Date().toISOString(),
+          },
+          note: `approval expired at ${item.expiresAt ?? 'unknown'}`,
+        })
+        .catch(() => undefined)
+    }
+    return expired
+  }
+
+  async function reconcileOldKeyExpiry(): Promise<void> {
+    if (envHasConfigAuditKeyring()) return
+    try {
+      const result = await stores.configAuditKeyring.auditOldKeyExpiry(Date.now(), 'system:config-audit-keyring')
+      if (!result.expired) return
+      await stores.configAudit
+        .record({
+          actor: 'system:config-audit-keyring',
+          actorRole: 'system',
+          category: 'key',
+          action: 'expire_old_keys',
+          target: 'config-audit.signing-key',
+          before: {
+            activeKeyId: result.activeKeyId,
+            oldKeyIds: result.oldKeyIds,
+            transitionUntil: result.transitionUntil,
+          },
+          after: {
+            activeKeyId: result.activeKeyId,
+            expiredKeyIds: result.oldKeyIds,
+            transitionUntil: result.transitionUntil,
+            transitionExpired: true,
+          },
+          note: `old signing keys expired after ${result.transitionUntil}`,
+        })
+        .catch(() => undefined)
+      writeStructuredLog({
+        level: 'warning',
+        msg: `config audit: old signing keys expired transitionUntil=${result.transitionUntil} active=${result.activeKeyId ?? 'none'} expiredKeys=${result.oldKeyIds.join(',')}`,
+        method: 'config-audit',
+      })
+    } catch {
+      // Keyring expiry audit must never block reads or exports.
+    }
+  }
+
   app.get('/api/config-audit', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    await reconcileGateExpiry().catch(() => undefined)
     try {
       const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 200
       const category = typeof req.query.category === 'string' && req.query.category.trim()
@@ -6184,6 +6421,7 @@ export async function createMcpAioApp(
       }
       const formatRaw = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
       if (formatRaw === 'jsonl' || formatRaw === 'ndjson' || formatRaw === 'csv' || formatRaw === 'xlsx') {
+        await reconcileOldKeyExpiry()
         const isCsv = formatRaw === 'csv'
         const isXlsx = formatRaw === 'xlsx'
         const exportLimit = Number.isFinite(rawLimit) ? Math.max(rawLimit, 1) : 100_000
@@ -6339,6 +6577,7 @@ export async function createMcpAioApp(
       envOverride: runtime.envOverride,
       logOnlyUntil: runtime.logOnlyUntil,
       logOnlyWindowActive: runtime.mode === 'log-only' && Boolean(runtime.logOnlyUntil),
+      alertThresholdPct: state.mcpHeaderMismatchAlertThresholdPct,
       allowedModes: ['error', 'log-only'],
       updatedAt: state.updatedAt,
       updatedBy: state.updatedBy,
@@ -6348,12 +6587,13 @@ export async function createMcpAioApp(
   app.get('/api/mcp/headers/metrics', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const runtime = await resolveHeaderMismatchRuntime(Date.now())
+    const state = stores.runtimeSettings.getState()
     sendRedactedJson(res, 200, {
       ok: true,
       mode: runtime.mode,
       effectiveMode: runtime.mode,
       logOnlyUntil: runtime.logOnlyUntil,
-      ...headerCompatibilitySnapshot(),
+      ...headerCompatibilitySnapshot(state.mcpHeaderMismatchAlertThresholdPct, runtime.mode),
     })
   })
 
@@ -6362,13 +6602,18 @@ export async function createMcpAioApp(
     const schema = z.object({
       mode: z.enum(['error', 'log-only']).optional(),
       logOnlyUntil: z.string().max(64).nullable().optional(),
+      alertThresholdPct: z.number().min(0).max(100).optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
-    if (!parsed.success || (parsed.data.mode === undefined && parsed.data.logOnlyUntil === undefined)) {
+    if (
+      !parsed.success ||
+      (parsed.data.mode === undefined && parsed.data.logOnlyUntil === undefined && parsed.data.alertThresholdPct === undefined)
+    ) {
+      const thresholdError = !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'alertThresholdPct')
       sendRedactedJson(res, 400, {
         ok: false,
-        error: 'invalid-header-mismatch-mode',
-        message: 'mode must be "error" or "log-only".',
+        error: thresholdError ? 'invalid-header-alert-threshold' : 'invalid-header-mismatch-mode',
+        message: thresholdError ? 'alertThresholdPct must be between 0 and 100.' : 'mode must be "error" or "log-only".',
       })
       return
     }
@@ -6382,9 +6627,12 @@ export async function createMcpAioApp(
     }
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
     const previousState = stores.runtimeSettings.getState()
+    const modeRequested = parsed.data.mode !== undefined || parsed.data.logOnlyUntil !== undefined
     const targetMode = parsed.data.mode ?? previousState.mcpHeaderMismatchMode ?? 'error'
     let nextUntil: string | null = null
-    if (targetMode === 'log-only') {
+    if (!modeRequested) {
+      nextUntil = previousState.mcpHeaderMismatchLogOnlyUntil
+    } else if (targetMode === 'log-only') {
       if (parsed.data.logOnlyUntil !== undefined) {
         if (parsed.data.logOnlyUntil === null || parsed.data.logOnlyUntil === '') {
           nextUntil = null
@@ -6412,38 +6660,163 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const result = await stores.runtimeSettings.setMcpHeaderMismatchMode(
-        targetMode,
-        caller?.label ?? 'operator',
-        nextUntil,
-      )
-      await recordConfigAudit(req, {
-        category: 'flag',
-        action: 'update',
-        target: 'mcp-headers.mode',
-        before: { mode: result.previous, logOnlyUntil: result.previousUntil },
-        after: { mode: result.mode, logOnlyUntil: result.logOnlyUntil },
-      })
+      let modeResult: {
+        mode: 'error' | 'log-only'
+        logOnlyUntil: string | null
+        updatedAt: string
+        updatedBy: string
+      } = {
+        mode: previousState.mcpHeaderMismatchMode,
+        logOnlyUntil: previousState.mcpHeaderMismatchLogOnlyUntil,
+        updatedAt: previousState.updatedAt,
+        updatedBy: previousState.updatedBy,
+      }
+      if (modeRequested) {
+        const result = await stores.runtimeSettings.setMcpHeaderMismatchMode(
+          targetMode,
+          caller?.label ?? 'operator',
+          nextUntil,
+        )
+        modeResult = {
+          mode: result.mode,
+          logOnlyUntil: result.logOnlyUntil,
+          updatedAt: result.updatedAt,
+          updatedBy: result.updatedBy,
+        }
+        await recordConfigAudit(req, {
+          category: 'flag',
+          action: 'update',
+          target: 'mcp-headers.mode',
+          before: { mode: result.previous, logOnlyUntil: result.previousUntil },
+          after: { mode: result.mode, logOnlyUntil: result.logOnlyUntil },
+        })
+      }
+      if (parsed.data.alertThresholdPct !== undefined) {
+        const thresholdResult = await stores.runtimeSettings.setMcpHeaderMismatchAlertThreshold(
+          parsed.data.alertThresholdPct,
+          caller?.label ?? 'operator',
+        )
+        await recordConfigAudit(req, {
+          category: 'flag',
+          action: 'update',
+          target: 'mcp-headers.alert-threshold',
+          before: { alertThresholdPct: thresholdResult.previous },
+          after: { alertThresholdPct: thresholdResult.alertThresholdPct },
+        })
+        if (!modeRequested) {
+          modeResult = {
+            ...modeResult,
+            updatedAt: thresholdResult.updatedAt,
+            updatedBy: thresholdResult.updatedBy,
+          }
+        }
+      }
       const runtime = await resolveHeaderMismatchRuntime(Date.now())
+      const state = stores.runtimeSettings.getState()
       sendRedactedJson(res, 200, {
         ok: true,
-        mode: result.mode,
+        mode: modeResult.mode,
         effectiveMode: runtime.mode,
         envOverride: runtime.envOverride,
-        logOnlyUntil: result.logOnlyUntil,
-        logOnlyWindowActive: runtime.mode === 'log-only' && Boolean(result.logOnlyUntil),
+        logOnlyUntil: modeResult.logOnlyUntil,
+        logOnlyWindowActive: runtime.mode === 'log-only' && Boolean(modeResult.logOnlyUntil),
+        alertThresholdPct: state.mcpHeaderMismatchAlertThresholdPct,
         allowedModes: ['error', 'log-only'],
-        updatedAt: result.updatedAt,
-        updatedBy: result.updatedBy,
+        updatedAt: modeResult.updatedAt,
+        updatedBy: modeResult.updatedBy,
       })
     } catch (error) {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-header-mismatch-mode', message: describeError(error) })
     }
   })
 
+  app.get('/api/config-audit/chain', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      await reconcileGateExpiry().catch(() => undefined)
+      sendRedactedJson(res, 200, await stores.configAudit.verifyChain())
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/config-audit/package', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      await reconcileOldKeyExpiry()
+      await reconcileGateExpiry().catch(() => undefined)
+      const entries = await stores.configAudit.exportEntries({ limit: 100_000 })
+      const csvCell = (value: unknown): string => {
+        const text = value === null || value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value)
+        const normalized = typeof text === 'string' ? text : 'null'
+        return /[",\r\n]/.test(normalized) ? `"${normalized.replace(/"/g, '""')}"` : normalized
+      }
+      const jsonlText = entries.map((entry) => redactText(`${JSON.stringify(entry)}\n`)).join('')
+      const csvLines = ['id,at,actor,actorRole,category,action,target,before,after,note']
+      for (const entry of entries) {
+        const line = [
+          entry.id,
+          entry.at,
+          entry.actor,
+          entry.actorRole ?? '',
+          entry.category,
+          entry.action,
+          entry.target,
+          JSON.stringify(entry.before ?? null),
+          JSON.stringify(entry.after ?? null),
+          entry.note ?? '',
+        ]
+          .map(csvCell)
+          .join(',')
+        csvLines.push(redactText(`${line}\n`).replace(/\n$/, ''))
+      }
+      const csvText = `${csvLines.join('\n')}\n`
+      const rows: unknown[][] = [['id', 'at', 'actor', 'actorRole', 'category', 'action', 'target', 'before', 'after', 'note']]
+      for (const entry of entries) {
+        rows.push([
+          entry.id,
+          entry.at,
+          entry.actor,
+          entry.actorRole ?? '',
+          entry.category,
+          entry.action,
+          redactText(entry.target),
+          redactText(JSON.stringify(entry.before ?? null)),
+          redactText(JSON.stringify(entry.after ?? null)),
+          redactText(entry.note ?? ''),
+        ])
+      }
+      const xlsxBuffer = buildRetentionAuditXlsx([{ name: 'config-audit', rows }])
+      const sha256 = (body: Buffer | string): string => createHash('sha256').update(body).digest('hex')
+      const chain = await stores.configAudit.verifyChain()
+      const manifest = {
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        chain,
+        files: {
+          jsonl: { name: 'config-audit.jsonl', bytes: Buffer.byteLength(jsonlText, 'utf8'), sha256: sha256(jsonlText) },
+          csv: { name: 'config-audit.csv', bytes: Buffer.byteLength(csvText, 'utf8'), sha256: sha256(csvText) },
+          xlsx: { name: 'config-audit.xlsx', bytes: xlsxBuffer.length, sha256: sha256(xlsxBuffer) },
+        },
+      }
+      const manifestBody = JSON.stringify(manifest)
+      const sig = signConfigAuditBody(manifestBody, Date.now(), stores.configAuditKeyring.snapshot())
+      sendRedactedJson(res, 200, {
+        ok: true,
+        manifest,
+        signature: sig.signature,
+        algorithm: sig.algorithm,
+        keyId: sig.keyId,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.get('/api/config-audit/signing-keys', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
+      await reconcileOldKeyExpiry()
       sendRedactedJson(res, 200, { ok: true, ...configAuditSigningMetadata(Date.now(), stores.configAuditKeyring.snapshot()) })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -6529,6 +6902,7 @@ export async function createMcpAioApp(
       return
     }
     try {
+      await reconcileOldKeyExpiry()
       const result = verifyConfigAuditSignature({
         body: parsed.data.body,
         signature: parsed.data.signature,
@@ -6544,6 +6918,7 @@ export async function createMcpAioApp(
   app.get('/api/tool-description-gate', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
+      await reconcileGateExpiry().catch(() => undefined)
       sendRedactedJson(res, 200, await stores.toolDescriptionGate.status())
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -6556,12 +6931,27 @@ export async function createMcpAioApp(
       tool: z.string().min(1).max(300),
       kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
       note: z.string().max(500).nullable().optional(),
+      expiresAt: z.string().max(64).nullable().optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-approval-request' })
       return
     }
+    let expiresAt: string | null = null
+    if (parsed.data.expiresAt !== undefined && parsed.data.expiresAt !== null && parsed.data.expiresAt.trim() !== '') {
+      const expiryMs = Date.parse(parsed.data.expiresAt)
+      if (!Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
+        sendRedactedJson(res, 400, {
+          ok: false,
+          error: 'invalid-tool-description-expires-at',
+          message: 'expiresAt must be a valid future ISO timestamp.',
+        })
+        return
+      }
+      expiresAt = new Date(expiryMs).toISOString()
+    }
+    await reconcileGateExpiry().catch(() => undefined)
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
     const statusBefore = await stores.toolDescriptionGate.status()
     const before = statusBefore.pending.find((item) =>
@@ -6572,9 +6962,10 @@ export async function createMcpAioApp(
       caller?.label ?? 'operator',
       parsed.data.note ?? null,
       parsed.data.kind,
+      expiresAt,
     )
     if (!result.ok) {
-      sendRedactedJson(res, 404, { ok: false, error: result.error })
+      sendRedactedJson(res, result.error === 'invalid-expires-at' ? 400 : 404, { ok: false, error: result.error })
       return
     }
     await recordConfigAudit(req, {
@@ -6582,7 +6973,7 @@ export async function createMcpAioApp(
       action: 'approve',
       target: parsed.data.kind && parsed.data.kind !== 'tool' ? `${parsed.data.kind}:${parsed.data.tool}` : parsed.data.tool,
       before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind, subjectKind: before.subjectKind ?? 'tool', findings: before.findings } : null,
-      after: { hash: result.approved?.hash, description: result.approved?.description, source: result.approved?.source, subjectKind: result.approved?.subjectKind ?? parsed.data.kind ?? 'tool' },
+      after: { hash: result.approved?.hash, description: result.approved?.description, source: result.approved?.source, subjectKind: result.approved?.subjectKind ?? parsed.data.kind ?? 'tool', expiresAt: result.approved?.expiresAt ?? null },
       note: parsed.data.note ?? null,
     })
     sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, kind: parsed.data.kind ?? result.approved?.subjectKind ?? 'tool', approved: result.approved, status: await stores.toolDescriptionGate.status() })
@@ -6591,6 +6982,7 @@ export async function createMcpAioApp(
   app.get('/api/tool-description-gate/approved', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
+      await reconcileGateExpiry().catch(() => undefined)
       sendRedactedJson(res, 200, { ok: true, approved: stores.toolDescriptionGate.approvedList() })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -6695,6 +7087,65 @@ export async function createMcpAioApp(
       kind: approvedKind,
       removed: result.removed,
       pending: result.pending,
+      status: await stores.toolDescriptionGate.status(),
+    })
+  })
+
+  app.post('/api/tool-description-gate/restore', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      tool: z.string().min(1).max(300),
+      kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
+      note: z.string().max(500).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-restore-request' })
+      return
+    }
+    await reconcileGateExpiry().catch(() => undefined)
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await stores.toolDescriptionGate.restore(
+      parsed.data.tool,
+      caller?.label ?? 'operator',
+      parsed.data.note ?? null,
+      parsed.data.kind,
+    )
+    if (!result.ok) {
+      sendRedactedJson(res, 404, { ok: false, error: result.error })
+      return
+    }
+    const kind = result.approved?.subjectKind ?? parsed.data.kind ?? 'tool'
+    const pending = result.restoredFromPending
+    await recordConfigAudit(req, {
+      category: 'trusted_description',
+      action: 'restore',
+      target: kind !== 'tool' ? `${kind}:${parsed.data.tool}` : parsed.data.tool,
+      before: pending
+        ? {
+            pendingKind: pending.kind,
+            hash: pending.hash,
+            previousHash: pending.previousHash,
+            description: pending.description,
+            previousDescription: pending.previousDescription,
+            subjectKind: kind,
+          }
+        : null,
+      after: {
+        approved: true,
+        hash: result.approved?.hash,
+        description: result.approved?.description,
+        source: 'restore',
+        subjectKind: kind,
+        expiresAt: result.approved?.expiresAt ?? null,
+      },
+      note: parsed.data.note ?? null,
+    })
+    sendRedactedJson(res, 200, {
+      ok: true,
+      tool: parsed.data.tool,
+      kind,
+      approved: result.approved,
       status: await stores.toolDescriptionGate.status(),
     })
   })
@@ -16584,6 +17035,7 @@ export async function createMcpAioApp(
           const scopedConfig = resolveTokenBudgetConfig(row.budget!, scopeType, name, parent ?? row.budget)
           if (!scopedConfig) return
           const scope = { key: `${scopeType}:${name}`, type: scopeType, name }
+          const scopedHistory = await stores.tokenBudgets.readHistory(row.record.id, scope).catch(() => [])
           try {
             const inspected = await stores.tokenBudgets.inspect(row.record.id, scopedConfig, Date.now(), scope)
             scopedSnapshots.push({
@@ -16594,7 +17046,14 @@ export async function createMcpAioApp(
               config: scopedConfig,
               snapshot: inspected.snapshot,
               samples: await stores.tokenBudgets.readSamples(row.record.id, scope).catch(() => []),
-              history: await stores.tokenBudgets.readHistory(row.record.id, scope).catch(() => []),
+              history: scopedHistory,
+              historyForecast: computeBudgetHistoryForecast(scopedHistory, {
+                limitCalls: scopedConfig.limitCalls ?? null,
+                limitTokens: scopedConfig.limitTokens,
+                limitUsd: scopedConfig.limitUsd,
+                warningPct: scopedConfig.warningPct,
+                windowEnd: inspected.snapshot.windowEnd,
+              }),
             })
           } catch {
             scopedSnapshots.push({
@@ -16605,7 +17064,14 @@ export async function createMcpAioApp(
               config: scopedConfig,
               snapshot: null,
               samples: await stores.tokenBudgets.readSamples(row.record.id, scope).catch(() => []),
-              history: await stores.tokenBudgets.readHistory(row.record.id, scope).catch(() => []),
+              history: scopedHistory,
+              historyForecast: computeBudgetHistoryForecast(scopedHistory, {
+                limitCalls: scopedConfig.limitCalls ?? null,
+                limitTokens: scopedConfig.limitTokens,
+                limitUsd: scopedConfig.limitUsd,
+                warningPct: scopedConfig.warningPct,
+                windowEnd: null,
+              }),
             })
           }
         }
@@ -16621,6 +17087,7 @@ export async function createMcpAioApp(
           await pushScoped('tool', name, groupConfig ?? row.budget)
         }
       }
+      const baseHistory = await stores.tokenBudgets.readHistory(row.record.id).catch(() => [])
       out.push({
         tokenId: row.record.id,
         label: row.record.label,
@@ -16631,7 +17098,16 @@ export async function createMcpAioApp(
         snapshot,
         scopedSnapshots,
         samples: await stores.tokenBudgets.readSamples(row.record.id).catch(() => []),
-        history: await stores.tokenBudgets.readHistory(row.record.id).catch(() => []),
+        history: baseHistory,
+        historyForecast: row.budget
+          ? computeBudgetHistoryForecast(baseHistory, {
+              limitCalls: row.budget.limitCalls ?? null,
+              limitTokens: row.budget.limitTokens,
+              limitUsd: row.budget.limitUsd,
+              warningPct: row.budget.warningPct,
+              windowEnd: snapshot?.windowEnd ?? null,
+            })
+          : null,
         forecast: snapshot ? forecastTokenBudget(snapshot) : null,
       })
     }
@@ -16797,6 +17273,135 @@ export async function createMcpAioApp(
     try {
       const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
       if (format === 'csv') {
+        const comparisonMode =
+          (typeof req.query.mode === 'string' && req.query.mode.trim().toLowerCase() === 'comparison') ||
+          req.query.compare === '1' ||
+          req.query.compare === 'true'
+        const formulaSafeCell = (value: unknown): string => {
+          let text = value === null || value === undefined ? '' : String(value)
+          if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+          return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+        }
+        if (comparisonMode) {
+          const boundParam = (names: string[]): number | 'invalid' | null => {
+            let raw: unknown = undefined
+            for (const name of names) {
+              if (req.query[name] !== undefined) {
+                raw = req.query[name]
+                break
+              }
+            }
+            if (typeof raw !== 'string' || !raw.trim()) return null
+            const trimmed = raw.trim()
+            const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+            if (Number.isFinite(numeric)) return numeric
+            const parsed = Date.parse(trimmed)
+            return Number.isFinite(parsed) ? parsed : 'invalid'
+          }
+          const aFrom = boundParam(['aFrom', 'periodAFrom'])
+          const aTo = boundParam(['aTo', 'periodATo'])
+          const bFrom = boundParam(['bFrom', 'periodBFrom'])
+          const bTo = boundParam(['bTo', 'periodBTo'])
+          if (
+            typeof aFrom !== 'number' ||
+            typeof aTo !== 'number' ||
+            typeof bFrom !== 'number' ||
+            typeof bTo !== 'number' ||
+            aTo < aFrom ||
+            bTo < bFrom
+          ) {
+            sendRedactedJson(res, 400, {
+              ok: false,
+              error: 'invalid-budget-comparison-period',
+              message: 'aFrom, aTo, bFrom, bTo must be valid timestamps with each start not after its end.',
+            })
+            return
+          }
+          const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
+          const scopeType = rawScopeType === 'scope' ? '' : rawScopeType
+          const scopeName = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''
+          if (!['', 'key', 'group', 'model', 'tool'].includes(scopeType)) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
+            return
+          }
+          const comparisonRows: string[][] = [
+            [
+              'token_id',
+              'token_label',
+              'scope_type',
+              'scope_name',
+              'period',
+              'from',
+              'to',
+              'calls',
+              'tokens',
+              'usd',
+              'delta_calls',
+              'delta_tokens',
+              'delta_usd',
+            ],
+          ]
+          const tokensWithBudgets = await stores.tokens.listWithBudgets()
+          for (const row of tokensWithBudgets) {
+            const label = row.record.label ?? row.record.id
+            const scopesForToken: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+            if (scopeType === '' || scopeType === 'key') {
+              if (!scopeName || scopeName === label || scopeName === row.record.id) {
+                scopesForToken.push({ type: 'key', name: label })
+              }
+            }
+            if (row.budget) {
+              const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined): void => {
+                if (!map) return
+                for (const name of Object.keys(map)) {
+                  if ((scopeType === '' || scopeType === type) && (!scopeName || scopeName === name)) {
+                    scopesForToken.push({ type, name, ref: { key: `${type}:${name}`, type, name } })
+                  }
+                }
+              }
+              appendScopes('group', row.budget.groupLimits)
+              appendScopes('model', row.budget.modelLimits)
+              appendScopes('tool', row.budget.toolLimits)
+            }
+            for (const scope of scopesForToken) {
+              const history = await stores.tokenBudgets.readHistory(row.record.id, scope.ref).catch(() => [])
+              const periodA = summarizeBudgetRange(history, aFrom, aTo)
+              const periodB = summarizeBudgetRange(history, bFrom, bTo)
+              for (const [period, fromMs, toMs, summary] of [
+                ['A', aFrom, aTo, periodA],
+                ['B', bFrom, bTo, periodB],
+              ] as const) {
+                comparisonRows.push([
+                  row.record.id,
+                  label,
+                  scope.type,
+                  scope.name,
+                  period,
+                  new Date(fromMs).toISOString(),
+                  new Date(toMs).toISOString(),
+                  String(summary.calls),
+                  String(summary.tokens),
+                  String(summary.usd),
+                  String(summary.calls),
+                  String(summary.tokens),
+                  String(summary.usd),
+                ])
+              }
+            }
+          }
+          const comparisonCsv = comparisonRows.map((row) => row.map(formulaSafeCell).join(',')).join('\n') + '\n'
+          res.locals.dashboardTiming?.()
+          res
+            .status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader(
+              'Content-Disposition',
+              `attachment; filename="token-budget-comparison-${new Date().toISOString().slice(0, 10)}.csv"`,
+            )
+            .setHeader('Cache-Control', 'no-store')
+            .send(comparisonCsv)
+          return
+        }
         const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
         const scopeType = rawScopeType === 'scope' ? '' : rawScopeType
         const scopeName = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''

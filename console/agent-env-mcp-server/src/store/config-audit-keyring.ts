@@ -18,6 +18,8 @@ interface StoredKeyringState {
   activeKeyId: string | null
   keys: ConfigAuditKey[]
   transitionUntil: string | null
+  /** R555: transition deadline whose old-key expiry was already audited once. */
+  oldKeyExpiryAuditedFor?: string | null
   updatedAt: string
   updatedBy: string
 }
@@ -33,6 +35,7 @@ export class ConfigAuditKeyringStore {
     activeKeyId: null,
     keys: [],
     transitionUntil: null,
+    oldKeyExpiryAuditedFor: null,
     updatedAt: new Date(0).toISOString(),
     updatedBy: 'default',
   }
@@ -67,6 +70,8 @@ export class ConfigAuditKeyringStore {
         activeKeyId,
         keys,
         transitionUntil,
+        oldKeyExpiryAuditedFor:
+          typeof parsed.oldKeyExpiryAuditedFor === 'string' ? parsed.oldKeyExpiryAuditedFor : null,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : 'stored',
       }
@@ -138,6 +143,7 @@ export class ConfigAuditKeyringStore {
         activeKeyId,
         keys,
         transitionUntil,
+        oldKeyExpiryAuditedFor: null,
         updatedAt: new Date().toISOString(),
         updatedBy: actor || 'operator',
       }
@@ -150,6 +156,37 @@ export class ConfigAuditKeyringStore {
         previousActiveKeyId,
         previousTransitionUntil,
       }
+    })
+  }
+
+  /**
+   * R555: when the old-key transition deadline has passed, report the expired
+   * old keys once per deadline so the server can write one audit row and one
+   * log line without flooding repeated reads.
+   */
+  async auditOldKeyExpiry(
+    nowMs = Date.now(),
+    actor = 'system:config-audit-keyring',
+  ): Promise<{
+    expired: boolean
+    alreadyAudited: boolean
+    activeKeyId: string | null
+    oldKeyIds: string[]
+    transitionUntil: string | null
+  }> {
+    return await withLock(this.lockDir, 'config-audit-keyring', async () => {
+      const activeKeyId = this.state.activeKeyId
+      const oldKeyIds = this.state.keys.filter((key) => key.id !== activeKeyId).map((key) => key.id)
+      const transitionUntil = this.state.transitionUntil
+      const deadlineMs = transitionUntil ? Date.parse(transitionUntil) : Number.NaN
+      const base = { expired: false, alreadyAudited: false, activeKeyId, oldKeyIds, transitionUntil }
+      if (oldKeyIds.length === 0 || !transitionUntil || !Number.isFinite(deadlineMs) || nowMs <= deadlineMs) return base
+      if (this.state.oldKeyExpiryAuditedFor === transitionUntil) return { ...base, alreadyAudited: true }
+      this.state.oldKeyExpiryAuditedFor = transitionUntil
+      this.state.updatedAt = new Date(nowMs).toISOString()
+      this.state.updatedBy = actor
+      await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
+      return { ...base, expired: true }
     })
   }
 }

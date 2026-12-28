@@ -35,7 +35,9 @@ export interface ApprovedToolDescription {
   description: string
   approvedAt: string
   approvedBy: string
-  source: 'baseline' | 'approval'
+  /** R555: optional approval expiry; after this time the entry returns to pending. */
+  expiresAt?: string | null
+  source: 'baseline' | 'approval' | 'restore'
 }
 
 export interface PendingToolDescription {
@@ -77,6 +79,8 @@ export interface ToolDescriptionAlertRecord {
     | 'mode_changed'
     | 'pending_pruned'
     | 'unapproved'
+    | 'expired'
+    | 'restored'
   tool: string | null
   subject?: string | null
   subjectKind?: ToolDescriptionSubjectKind | null
@@ -174,6 +178,8 @@ export class ToolDescriptionGateStore {
   private persistChain: Promise<void> = Promise.resolve()
   private readonly lockDir: string
   private lastStartupPruned = 0
+  /** R555: expired approvals waiting to be written to the config audit trail. */
+  private expiredEvents: ApprovedToolDescription[] = []
 
   constructor(private readonly filePath: string) {
     this.lockDir = `${dirname(filePath)}/.locks`
@@ -401,6 +407,7 @@ export class ToolDescriptionGateStore {
       }
     }
     this.prunePending(Date.now())
+    this.expireDueApprovals(Date.now())
     const approved = this.state.approved[key]
     if (approved && approved.hash === scan.hash) {
       if (this.state.pending[key]) {
@@ -617,6 +624,7 @@ export class ToolDescriptionGateStore {
     actor: string,
     note?: string | null,
     subjectKind?: ToolDescriptionSubjectKind,
+    expiresAt?: string | null,
   ): Promise<{ ok: boolean; approved?: ApprovedToolDescription; error?: string }> {
     await this.flush()
     const key = this.findPendingKey(tool, subjectKind)
@@ -625,6 +633,12 @@ export class ToolDescriptionGateStore {
     const now = new Date().toISOString()
     const kind = pending.subjectKind ?? subjectKind ?? 'tool'
     const subject = pending.subject ?? pending.tool
+    let normalizedExpiry: string | null = null
+    if (expiresAt && String(expiresAt).trim()) {
+      const ms = Date.parse(String(expiresAt))
+      if (!Number.isFinite(ms) || ms <= Date.now()) return { ok: false, error: 'invalid-expires-at' }
+      normalizedExpiry = new Date(ms).toISOString()
+    }
     const approved: ApprovedToolDescription = {
       tool: subject,
       subject,
@@ -634,6 +648,7 @@ export class ToolDescriptionGateStore {
       description: pending.description,
       approvedAt: now,
       approvedBy: actor,
+      expiresAt: normalizedExpiry,
       source: 'approval',
     }
     this.state.approved[key] = approved
@@ -646,7 +661,7 @@ export class ToolDescriptionGateStore {
       hash: pending.hash,
       previousHash: pending.previousHash,
       findings: pending.findings,
-      message: `${kind} description approved by ${actor}${note?.trim() ? `: ${note.trim().slice(0, 200)}` : ''}`,
+      message: `${kind} description approved by ${actor}${normalizedExpiry ? ` until ${normalizedExpiry}` : ''}${note?.trim() ? `: ${note.trim().slice(0, 200)}` : ''}`,
     })
     this.persist()
     await this.flush()
@@ -732,8 +747,114 @@ export class ToolDescriptionGateStore {
     return { ok: true, removed: approved, pending }
   }
 
+  /**
+   * R555: approvals whose optional expiresAt passed return to pending as a
+   * changed entry (blocking calls until an operator re-approves or restores).
+   */
+  expireDueApprovals(nowMs = Date.now()): ApprovedToolDescription[] {
+    const expired: ApprovedToolDescription[] = []
+    let changed = false
+    for (const [key, approved] of Object.entries(this.state.approved)) {
+      const expiresMs = approved.expiresAt ? Date.parse(approved.expiresAt) : Number.NaN
+      if (!Number.isFinite(expiresMs) || nowMs < expiresMs) continue
+      const kind = approved.subjectKind ?? 'tool'
+      const name = approved.subject ?? approved.tool
+      const now = new Date(nowMs).toISOString()
+      delete this.state.approved[key]
+      const pending: PendingToolDescription = {
+        tool: name,
+        subject: name,
+        subjectKind: kind,
+        objectKind: kind,
+        kind: 'changed',
+        hash: approved.hash,
+        previousHash: approved.hash,
+        description: approved.description,
+        previousDescription: approved.description,
+        findings: [],
+        detectedAt: now,
+        firstAttemptAt: null,
+        lastAttemptAt: null,
+        invocation: null,
+      }
+      this.state.pending[key] = pending
+      this.alert({
+        kind: 'expired',
+        tool: name,
+        subjectKind: kind,
+        hash: approved.hash,
+        previousHash: null,
+        findings: [],
+        message: `${kind} description approval expired at ${approved.expiresAt ?? 'unknown'} and returned to pending`,
+      })
+      expired.push(approved)
+      this.expiredEvents.push(approved)
+      changed = true
+    }
+    if (changed) {
+      this.state.updatedAt = new Date(nowMs).toISOString()
+      this.persist()
+    }
+    return expired
+  }
+
+  /** R555: run expiry and return all expired approvals not yet audited. */
+  takeExpiredEvents(nowMs = Date.now()): ApprovedToolDescription[] {
+    this.expireDueApprovals(nowMs)
+    const events = this.expiredEvents.splice(0)
+    return events
+  }
+
+  /** R555: one-click restore of an unapproved/expired description from its previous approved state. */
+  async restore(
+    tool: string,
+    actor: string,
+    note?: string | null,
+    subjectKind?: ToolDescriptionSubjectKind,
+  ): Promise<{ ok: boolean; approved?: ApprovedToolDescription; error?: string; restoredFromPending?: PendingToolDescription }> {
+    await this.flush()
+    this.expireDueApprovals(Date.now())
+    const key = this.findPendingKey(tool, subjectKind)
+    const pending = key ? this.state.pending[key] : undefined
+    if (!key || !pending) return { ok: false, error: 'no-pending-description' }
+    const kind = pending.subjectKind ?? subjectKind ?? 'tool'
+    const subject = pending.subject ?? pending.tool
+    const hash = pending.previousHash ?? pending.hash
+    const description = pending.previousDescription ?? pending.description
+    if (!hash || !description) return { ok: false, error: 'no-previous-description' }
+    const now = new Date().toISOString()
+    const approved: ApprovedToolDescription = {
+      tool: subject,
+      subject,
+      subjectKind: kind,
+      objectKind: kind,
+      hash,
+      description,
+      approvedAt: now,
+      approvedBy: actor,
+      expiresAt: null,
+      source: 'restore',
+    }
+    this.state.approved[key] = approved
+    delete this.state.pending[key]
+    this.state.updatedAt = now
+    this.alert({
+      kind: 'restored',
+      tool: subject,
+      subjectKind: kind,
+      hash,
+      previousHash: pending.previousHash,
+      findings: pending.findings,
+      message: `${kind} description restored to the previous approval by ${actor}${note?.trim() ? `: ${note.trim().slice(0, 200)}` : ''}`,
+    })
+    this.persist()
+    await this.flush()
+    return { ok: true, approved, restoredFromPending: pending }
+  }
+
   /** R554: list approved descriptions for the console bulk unapprove picker. */
   approvedList(): ApprovedToolDescription[] {
+    this.expireDueApprovals(Date.now())
     return Object.values(this.state.approved)
       .map((entry) => ({
         ...entry,
@@ -858,6 +979,8 @@ export class ToolDescriptionGateStore {
   }
 
   async status(): Promise<ToolDescriptionGateStatus> {
+    await this.flush()
+    this.expireDueApprovals(Date.now())
     await this.flush()
     const approvedByKind: Record<ToolDescriptionSubjectKind, number> = { tool: 0, resource: 0, prompt: 0, skill: 0 }
     for (const approved of Object.values(this.state.approved)) {

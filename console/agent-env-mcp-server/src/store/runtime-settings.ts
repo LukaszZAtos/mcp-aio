@@ -20,6 +20,8 @@ interface RuntimeSettingsState {
   mcpHeaderMismatchLogOnlyUntil: string | null
   /** R554: window key whose automatic return was already audited. */
   mcpHeaderMismatchExpiryAuditedFor: string | null
+  /** R555: mismatch rate percentage that triggers the alert/suggestion. */
+  mcpHeaderMismatchAlertThresholdPct: number
   updatedAt: string
   updatedBy: string
 }
@@ -39,6 +41,7 @@ export class RuntimeSettingsStore {
     mcpHeaderMismatchMode: 'error',
     mcpHeaderMismatchLogOnlyUntil: null,
     mcpHeaderMismatchExpiryAuditedFor: null,
+    mcpHeaderMismatchAlertThresholdPct: 5,
     updatedAt: new Date(0).toISOString(),
     updatedBy: 'default',
   }
@@ -63,6 +66,13 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchLogOnlyUntil: until,
         mcpHeaderMismatchExpiryAuditedFor:
           typeof parsed.mcpHeaderMismatchExpiryAuditedFor === 'string' ? parsed.mcpHeaderMismatchExpiryAuditedFor : null,
+        mcpHeaderMismatchAlertThresholdPct:
+          typeof parsed.mcpHeaderMismatchAlertThresholdPct === 'number' &&
+          Number.isFinite(parsed.mcpHeaderMismatchAlertThresholdPct) &&
+          parsed.mcpHeaderMismatchAlertThresholdPct >= 0 &&
+          parsed.mcpHeaderMismatchAlertThresholdPct <= 100
+            ? parsed.mcpHeaderMismatchAlertThresholdPct
+            : 5,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : 'stored',
       }
@@ -72,6 +82,7 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchMode: 'error',
         mcpHeaderMismatchLogOnlyUntil: null,
         mcpHeaderMismatchExpiryAuditedFor: null,
+        mcpHeaderMismatchAlertThresholdPct: 5,
         updatedAt: new Date(0).toISOString(),
         updatedBy: 'default',
       }
@@ -115,6 +126,7 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchMode: parsed,
         mcpHeaderMismatchLogOnlyUntil: parsed === 'log-only' ? until : null,
         mcpHeaderMismatchExpiryAuditedFor: null,
+        mcpHeaderMismatchAlertThresholdPct: this.state.mcpHeaderMismatchAlertThresholdPct,
         updatedAt: now,
         updatedBy: actor || 'operator',
       }
@@ -127,6 +139,33 @@ export class RuntimeSettingsStore {
         updatedAt: now,
         updatedBy: this.state.updatedBy,
       }
+    })
+  }
+
+  /** R555: alert/suggestion threshold for header mismatch rate; does not change mode. */
+  async setMcpHeaderMismatchAlertThreshold(
+    pct: number,
+    actor: string,
+  ): Promise<{
+    previous: number
+    alertThresholdPct: number
+    updatedAt: string
+    updatedBy: string
+  }> {
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+      throw new Error('alertThresholdPct must be between 0 and 100.')
+    }
+    return await withLock(this.lockDir, 'runtime-settings', async () => {
+      const previous = this.state.mcpHeaderMismatchAlertThresholdPct
+      const now = new Date().toISOString()
+      this.state = {
+        ...this.state,
+        mcpHeaderMismatchAlertThresholdPct: pct,
+        updatedAt: now,
+        updatedBy: actor || 'operator',
+      }
+      await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
+      return { previous, alertThresholdPct: pct, updatedAt: now, updatedBy: this.state.updatedBy }
     })
   }
 
@@ -161,6 +200,7 @@ export class RuntimeSettingsStore {
         this.state.mcpHeaderMismatchLogOnlyUntil = null
       }
       this.state.mcpHeaderMismatchExpiryAuditedFor = windowKey
+      this.state.mcpHeaderMismatchAlertThresholdPct = this.state.mcpHeaderMismatchAlertThresholdPct ?? 5
       this.state.updatedAt = new Date().toISOString()
       this.state.updatedBy = actor
       await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })

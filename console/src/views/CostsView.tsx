@@ -4,6 +4,7 @@ import { Coins, RefreshCw } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import type { BudgetHistoryForecast } from '../lib/budget-history'
 
 interface CostsViewProps {
   refreshSignal: number
@@ -185,6 +186,7 @@ interface TokenBudgetScopedSnapshotInfo {
   snapshot: TokenBudgetSnapshotInfo | null
   samples: TokenBudgetSampleInfo[]
   history: TokenBudgetHistoryInfo[]
+  historyForecast?: BudgetHistoryForecast | null
 }
 
 interface TokenBudgetRowInfo {
@@ -197,6 +199,7 @@ interface TokenBudgetRowInfo {
   snapshot: TokenBudgetSnapshotInfo | null
   scopedSnapshots: TokenBudgetScopedSnapshotInfo[]
   history: TokenBudgetHistoryInfo[]
+  historyForecast?: BudgetHistoryForecast | null
 }
 
 interface TokenBudgetsInfo {
@@ -529,6 +532,7 @@ function parseScopedSnapshots(value: unknown): TokenBudgetScopedSnapshotInfo[] {
       snapshot: parseTokenBudgetSnapshot(candidate.snapshot),
       samples: parseSamples(candidate.samples),
       history: parseHistory(candidate.history),
+      historyForecast: isRecord(candidate.historyForecast) ? (candidate.historyForecast as unknown as BudgetHistoryForecast) : null,
     })
   }
   return out
@@ -552,6 +556,7 @@ function parseTokenBudgets(value: unknown): TokenBudgetsInfo | null {
       snapshot: parseTokenBudgetSnapshot(candidate.snapshot),
       scopedSnapshots: parseScopedSnapshots(candidate.scopedSnapshots),
       history: parseHistory(candidate.history),
+      historyForecast: isRecord(candidate.historyForecast) ? (candidate.historyForecast as unknown as BudgetHistoryForecast) : null,
     })
   }
   return {
