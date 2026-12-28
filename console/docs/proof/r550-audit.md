@@ -141,3 +141,7 @@ Pushed to `main`: `c0bc5d4f` (R550 feature, tests, docs, proof), `ca2fa5d4`
 including the four new test files, typecheck/gates, widths, dependency/surface
 scan, container image, root site and context-cost checks). No
 `actions/checkout` stall occurred, so no `workflow_dispatch` rerun was needed.
+A later docs-only commit `1d63eca5` hit a flaky `Official client
+interoperability` timeout after the client timeout (the upstream abort counter
+stayed at zero); the gate blocked a rerun, so a fresh commit started a new
+attempt.
