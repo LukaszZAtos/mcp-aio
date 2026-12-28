@@ -19,7 +19,6 @@
   "r552.gate.approveAll": "Alle freigeben",
   "r552.gate.approvedAll": "Ausstehende Beschreibungen freigegeben: {0}",
   "r552.gate.cancel": "Abbrechen",
-  "r552.gate.current": "Ausstehende Beschreibung",
   "r552.gate.filterEmpty": "Keine ausstehenden Beschreibungen dieser Art.",
   "r552.gate.hiddenNotice": "Versteckte Zeichen sind rot markiert.",
   "r552.gate.kindAll": "Alle Typen",
@@ -28,6 +27,5 @@
   "r552.gate.kindResource": "Ressource",
   "r552.gate.kindSkill": "Faehigkeit",
   "r552.gate.kindTool": "Werkzeug",
-  "r552.gate.noPrevious": "Keine vorherige Beschreibung (neues Objekt)",
-  "r552.gate.previous": "Vorherige Beschreibung (vertraut)"
+  "r552.gate.noPrevious": "Keine vorherige Beschreibung (neues Objekt)"
 }

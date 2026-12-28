@@ -21,7 +21,7 @@ export default function DescriptionDiff({ previous, current }: DescriptionDiffPr
       )}
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <div className="min-w-0">
-          <p className="text-muted-ink">{__t('r552.gate.previous')}</p>
+          <p className="text-muted-ink">{__t('r550.guard.previousDescriptionLabel')}</p>
           <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-canvas p-2 text-muted-ink">
             {previous === null ? (
               <span className="italic">{__t('r552.gate.noPrevious')}</span>
@@ -46,7 +46,7 @@ export default function DescriptionDiff({ previous, current }: DescriptionDiffPr
           </pre>
         </div>
         <div className="min-w-0">
-          <p className="text-muted-ink">{__t('r552.gate.current')}</p>
+          <p className="text-muted-ink">{__t('r550.guard.descriptionLabel')}</p>
           <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-canvas p-2 text-ink">
             {diff.newSegments.map((segment, index) => (
               <span

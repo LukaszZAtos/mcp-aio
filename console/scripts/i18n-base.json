@@ -12095,11 +12095,6 @@
     "en": "Cancel"
   },
   {
-    "key": "r552.gate.current",
-    "pl": "Oczekujacy opis",
-    "en": "Pending description"
-  },
-  {
     "key": "r552.gate.filterEmpty",
     "pl": "Brak oczekujacych opisow tego rodzaju.",
     "en": "No pending descriptions for this kind."
@@ -12143,10 +12138,5 @@
     "key": "r552.gate.noPrevious",
     "pl": "Brak poprzedniego opisu (nowy obiekt)",
     "en": "No previous description (new subject)"
-  },
-  {
-    "key": "r552.gate.previous",
-    "pl": "Poprzedni opis (zaufany)",
-    "en": "Previous description (trusted)"
   }
 ]

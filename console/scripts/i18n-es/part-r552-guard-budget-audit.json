@@ -19,7 +19,6 @@
   "r552.gate.approveAll": "Aprobar todo",
   "r552.gate.approvedAll": "Descripciones pendientes aprobadas: {0}",
   "r552.gate.cancel": "Cancelar",
-  "r552.gate.current": "Descripcion pendiente",
   "r552.gate.filterEmpty": "No hay descripciones pendientes de este tipo.",
   "r552.gate.hiddenNotice": "Los caracteres ocultos se marcan en rojo.",
   "r552.gate.kindAll": "Todos los tipos",
@@ -28,6 +27,5 @@
   "r552.gate.kindResource": "Recurso",
   "r552.gate.kindSkill": "Habilidad",
   "r552.gate.kindTool": "Herramienta",
-  "r552.gate.noPrevious": "Sin descripcion anterior (objeto nuevo)",
-  "r552.gate.previous": "Descripcion anterior (confiable)"
+  "r552.gate.noPrevious": "Sin descripcion anterior (objeto nuevo)"
 }
