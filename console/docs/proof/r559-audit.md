@@ -45,7 +45,12 @@ Existing R558 compare test updated for the new rolling-window summary table row;
 - Component budgets (`node scripts/chunk-report.mjs --check-budget`): pass; `call-health` 138 850 B (limit 139 799 B), `reflections` 144 820 B (limit 150 363 B), per-route JS gzip budgets 53/53 pass.
 - `npm run build:server`: pass. Root `npm run build`: pass (`check-budget: within budget`). `build-id --write`: `f6309b3646f7c646`; `check:screenshots`: PASS (6 localized screenshots from `21f4ff7c25cc`); `npm run verify:generated`: PASS 22/22 artifacts fresh.
 - Full `npm test` (136 planned commands): pass, `console shard passed: 136 command(s) in 934s`, exit 0 (log `/tmp/r559-npm-test.log`).
-- CI and startup gate runs + first R559 rolling-window comparison: pending push (to record).
+- CI on commit `00943b23`: `CI` run `52312416591` completed **success** (all jobs); `Server startup and memory gate` run `52312416733` completed **success**.
+  - Startup gate on this run: `coldStartMs=700.42` (limit 950, 31 samples min 676.71, max 754.97, stdev 15.35) PASS; `rssAfterStartMb=119.46` PASS; `rssAfter100CallsMb=164.00` PASS.
+  - R559 CI profile (3 runs): total median 582 ms (min 530, max 594), `modules` 475 ms (min 447, max 489), `init` 20 ms (18–22), `routes` 25 ms (21–26), `home` 25, `listen` 7; process CPU median 682 ms; Node v22.24.0.
+  - First R559 rolling-window comparison: `STARTUP_PROFILE_COMPARE status=ok previousRun=52302104512 currentRun=52312416733 windowCount=3 totalDeltaMs=21 modulesDeltaMs=11 initDeltaMs=-5 routesDeltaMs=4 windowModulesMedianMs=464 windowModulesStdevMs=61 warnings=none` — the workflow downloaded the last three R558 profile artifacts (window 3), computed median 464 ms and stdev 61 ms for modules, and raised no warning because deltas are inside the unchanged 80/25/25/120 ms thresholds.
+  - `coldStartMs` decision confirmed with CI evidence: R558 runs were 730.80/690.97 ms and R559 is 700.42 ms against the 950 ms limit. The reserve is visible, but this is only the first R559 rolling comparison; the limit stays 950 ms and R560 should decide on lowering after the five-profile window fills with post-R559 runs.
+  - Per-method header CSV time filter (R558) and the new rolling comparison both ran in the 136-command CI suite; no failures.
 
 ## Commits
 
