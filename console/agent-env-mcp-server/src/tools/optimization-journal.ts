@@ -4410,7 +4410,7 @@ export function registerOptimizationJournalTools(
     async () => {
       try {
         if (!deps.coordinationHub) return fail('AgentCoordinationAndEnvHubStore is not initialized.')
-        const templates = deps.coordinationHub.listMcpPluginScaffoldTemplates()
+        const templates = await deps.coordinationHub.listMcpPluginScaffoldTemplates()
         return okJson({ templates })
       } catch (error) {
         return fail(describeError(error))

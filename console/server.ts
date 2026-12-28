@@ -27604,7 +27604,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/personas/preview-yaml', requireScope('traces:read'), (req, res) => {
+  app.post('/api/dojo/personas/preview-yaml', requireScope('traces:read'), async (req, res) => {
     const schema = z.object({
       yamlTemplate: z.string().min(5).max(20_000),
     })
@@ -27616,7 +27616,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const preview = stores.coordinationHub.parseAndPreviewPersonaYaml(parsed.data.yamlTemplate)
+      const preview = await stores.coordinationHub.parseAndPreviewPersonaYaml(parsed.data.yamlTemplate)
       sendRedactedJson(res, 200, preview)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -27694,9 +27694,9 @@ export async function createMcpAioApp(
   })
 
   // --- MCP Plugin Scaffolder (Standardized TypeScript MCP Server Boilerplate Generator) ---
-  app.get('/api/mcp/plugin-scaffolder/templates', requireScope('traces:read'), (_req, res) => {
+  app.get('/api/mcp/plugin-scaffolder/templates', requireScope('traces:read'), async (_req, res) => {
     try {
-      const templates = stores.coordinationHub.listMcpPluginScaffoldTemplates()
+      const templates = await stores.coordinationHub.listMcpPluginScaffoldTemplates()
       sendRedactedJson(res, 200, { templates })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })

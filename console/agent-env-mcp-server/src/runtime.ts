@@ -182,7 +182,7 @@ import { AgentEfficiencyHubStore } from './store/agent-efficiency-hub.js'
 import { DojoMultimodalDriftStore } from './store/dojo-multimodal-drift.js'
 import { SweeperAndPrioritizerStore } from './store/sweeper-prioritizer.js'
 import { ComplianceAndBrainstormingStore } from './store/compliance-brainstorming.js'
-import { AgentCoordinationAndEnvHubStore } from './store/agent-coordination-hub.js'
+import type { AgentCoordinationAndEnvHubStore } from './store/agent-coordination-hub.js'
 import { GraphStore } from './store/graph.js'
 import { HandoverStore } from './store/handovers.js'
 import { InferenceProviderStore } from './store/inference.js'
@@ -1265,7 +1265,36 @@ export async function createUnifiedStores(
   const dojoMultimodalDrift = new DojoMultimodalDriftStore(cfg.home)
   const sweeperPrioritizer = new SweeperAndPrioritizerStore(cfg.home)
   const complianceBrainstorming = new ComplianceAndBrainstormingStore(join(cfg.home, 'compliance-brainstorming.json'))
-  const coordinationHub = new AgentCoordinationAndEnvHubStore(join(cfg.home, 'agent-coordination-hub.json'))
+  // R558: the coordination hub is a large route/tool-only module (about 280 KB).
+  // Load it and initialise its file on the first method call instead of at boot.
+  const coordinationHubPath = join(cfg.home, 'agent-coordination-hub.json')
+  let coordinationHubInstance: AgentCoordinationAndEnvHubStore | null = null
+  let coordinationHubInitPromise: Promise<AgentCoordinationAndEnvHubStore> | null = null
+  const loadCoordinationHub = (): Promise<AgentCoordinationAndEnvHubStore> => {
+    if (coordinationHubInstance) return Promise.resolve(coordinationHubInstance)
+    if (!coordinationHubInitPromise) {
+      coordinationHubInitPromise = import('./store/agent-coordination-hub.js').then(async (mod) => {
+        const instance = new mod.AgentCoordinationAndEnvHubStore(coordinationHubPath)
+        await instance.init()
+        coordinationHubInstance = instance
+        return instance
+      })
+    }
+    return coordinationHubInitPromise
+  }
+  const coordinationHub = new Proxy({} as AgentCoordinationAndEnvHubStore, {
+    get(_target, prop) {
+      if (prop === 'then') return undefined
+      return async (...args: unknown[]) => {
+        const instance = await loadCoordinationHub()
+        const value = (instance as unknown as Record<PropertyKey, unknown>)[prop]
+        if (typeof value !== 'function') {
+          throw new Error(`coordinationHub.${String(prop)} is not a function`)
+        }
+        return value.apply(instance, args)
+      }
+    },
+  })
   const fileReadCache = new FileReadSessionCache()
 
   options?.startupPhase?.('setup')
@@ -1332,7 +1361,6 @@ export async function createUnifiedStores(
     dojoMultimodalDrift.init(),
     sweeperPrioritizer.init(),
     complianceBrainstorming.init(),
-    coordinationHub.init(),
   ])
   options?.startupPhase?.('init')
 
