@@ -108,6 +108,11 @@ export function renderMemorySection(report: MemoryLoadReport): string {
       `| \`${check.metric}\` | ${check.actual.toFixed(1)} ${unit} | ≤ ${check.limit.toFixed(1)} ${unit} | ${check.ok ? 'PASS' : 'FAIL'} |`,
     )
   }
+  const gcCheck = report.checks.find((check) => check.metric === 'rssAfterGcVsStartPct')
+  if (gcCheck) {
+    lines.push('')
+    lines.push(`Memory trend: **${gcCheck.ok ? 'accepted' : 'rejected'}** (floored GC/start check ${gcCheck.ok ? 'PASS' : 'FAIL'}).`)
+  }
   lines.push(MEMORY_SECTION_END)
   return `${lines.join('\n')}\n`
 }

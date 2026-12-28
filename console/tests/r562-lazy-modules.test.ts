@@ -67,6 +67,7 @@ try {
       AGENT_ENV_SKILL_SYNC: '0',
       AGENT_ENV_EXTENDED_VERIFY: '1',
       AGENT_ENV_EXTENDED_WORKFLOWS: '1',
+      AGENT_ENV_EXTENDED_BROWSER: '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -105,6 +106,10 @@ try {
   assert.ok(Number(catalog.body.totalDomains) > 0, 'workflow catalog loaded through consolidated routes')
   assert.ok(Array.isArray(catalog.body.catalog) && catalog.body.catalog.length > 0)
 
+  const browserBaselines = await call('/api/browser/baselines')
+  assert.equal(browserBaselines.status, 200, JSON.stringify(browserBaselines.body))
+  assert.ok(Array.isArray(browserBaselines.body.baselines), 'browser helpers loaded lazily from consolidated browser routes')
+
   const httpVerify = await call('/api/verification/http', {
     method: 'POST',
     body: JSON.stringify({ url: `${base}/api/health`, expectedStatus: 200, maxLatencyMs: 5000 }),
@@ -120,10 +125,17 @@ try {
   const consolidatedSource = await readFile(join(process.cwd(), 'src', 'server', 'consolidated-routes.ts'), 'utf8')
   assert.ok(consolidatedSource.includes("import('../../agent-env-mcp-server/src/tools/verification.js')"), 'verification helper dynamic import present')
   assert.ok(consolidatedSource.includes("import('../../agent-env-mcp-server/src/lib/professional-workflows.js')"), 'workflow catalog dynamic import present')
+  assert.ok(consolidatedSource.includes("import('./consolidated-browser-routes.js')"), 'browser routes dynamic import present')
   assert.ok(!/from '.*tools\/verification\.js'/.test(consolidatedSource), 'verification is type-only/static-free')
+  const autoUpdateSource = await readFile(join(process.cwd(), 'src', 'server', 'auto-update.ts'), 'utf8')
+  assert.ok(autoUpdateSource.includes("import('./auto-update-watchdog.js')"), 'watchdog fragments dynamic import present')
+  const watchdogSource = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-watchdog.ts'), 'utf8')
+  assert.ok(watchdogSource.includes('probeServingBuild') && watchdogSource.includes('defaultPostSwitchWatch'))
+  assert.ok(serverSource.includes("import('./agent-env-mcp-server/src/browser/engine.js')"), 'browser info helper dynamic import present')
+  assert.ok(!/^import \{ browserInfo \}/m.test(serverSource), 'browser info is not statically imported')
   const autoConfig = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-config.ts'), 'utf8')
   assert.ok(autoConfig.includes('readAutoUpdateConfig'))
-  console.log('PASS R562 lazy modules: auto-update facade, consolidated routes, workflow catalog and verification lazy loads verified')
+  console.log('PASS R562/R563 lazy modules: auto-update facade, watchdog fragments, consolidated/browser routes, workflow catalog and verification lazy loads verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

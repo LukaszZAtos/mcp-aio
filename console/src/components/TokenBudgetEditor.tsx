@@ -298,6 +298,7 @@ export default function TokenBudgetEditor({
   const [forecastExportError, setForecastExportError] = useState<string | null>(null)
   const [savedPresets, setSavedPresets] = useState<SavedForecastPreset[]>(loadSavedForecastPresets)
   const [presetNameInput, setPresetNameInput] = useState('')
+  const [presetRenameInputs, setPresetRenameInputs] = useState<Record<string, string>>({})
   const [presetFeedback, setPresetFeedback] = useState<string | null>(null)
   const [presetError, setPresetError] = useState<string | null>(null)
 
@@ -424,6 +425,41 @@ export default function TokenBudgetEditor({
 
   function deleteForecastPreset(id: string): void {
     persistSavedPresets(savedPresets.filter((item) => item.id !== id))
+    setPresetFeedback(null)
+    setPresetError(null)
+  }
+
+  function renameForecastPreset(id: string): void {
+    setPresetError(null)
+    setPresetFeedback(null)
+    const current = savedPresets.find((item) => item.id === id)
+    if (!current) return
+    const name = (presetRenameInputs[id] ?? current.name).trim().slice(0, 60)
+    if (!name) {
+      setPresetError(__t('r562.budget.presetNameRequired'))
+      return
+    }
+    if (savedPresets.some((item) => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
+      setPresetError(__t('r563.budget.presetRenameConflict'))
+      return
+    }
+    persistSavedPresets(savedPresets.map((item) => (item.id === id ? { ...item, name } : item)))
+    setPresetRenameInputs((inputs) => {
+      const next = { ...inputs }
+      delete next[id]
+      return next
+    })
+    setPresetFeedback(__t('r563.budget.presetRenamed', { 0: name }))
+  }
+
+  function moveForecastPreset(id: string, direction: -1 | 1): void {
+    const index = savedPresets.findIndex((item) => item.id === id)
+    const target = index + direction
+    if (index < 0 || target < 0 || target >= savedPresets.length) return
+    const next = [...savedPresets]
+    const [item] = next.splice(index, 1)
+    next.splice(target, 0, item!)
+    persistSavedPresets(next)
     setPresetFeedback(null)
     setPresetError(null)
   }
@@ -1127,7 +1163,7 @@ export default function TokenBudgetEditor({
               ) : (
                 <div className="flex flex-wrap gap-1">
                   {savedPresets.map((preset) => (
-                    <span key={preset.id} data-forecast-preset-item={preset.name} className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-micro">
+                    <span key={preset.id} data-forecast-preset-item={preset.name} className="inline-flex flex-wrap items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-micro">
                       <button
                         type="button"
                         data-forecast-preset-apply={preset.name}
@@ -1135,6 +1171,42 @@ export default function TokenBudgetEditor({
                         className="text-ink hover:text-accent cursor-pointer"
                       >
                         {preset.name}
+                      </button>
+                      <input
+                        type="text"
+                        data-forecast-preset-rename-input={preset.name}
+                        aria-label={__t('r563.budget.presetRename')}
+                        value={presetRenameInputs[preset.id] ?? preset.name}
+                        onChange={(event) => setPresetRenameInputs((inputs) => ({ ...inputs, [preset.id]: event.target.value }))}
+                        className="w-24 rounded border border-line bg-canvas px-1 py-0.5 text-micro text-ink"
+                      />
+                      <button
+                        type="button"
+                        data-forecast-preset-rename={preset.name}
+                        onClick={() => renameForecastPreset(preset.id)}
+                        className="rounded border border-line bg-raised px-1 py-0.5 text-micro text-ink hover:bg-surface cursor-pointer"
+                      >
+                        {__t('r563.budget.presetRename')}
+                      </button>
+                      <button
+                        type="button"
+                        data-forecast-preset-up={preset.name}
+                        aria-label={`${__t('r563.budget.presetMoveUp')} ${preset.name}`}
+                        disabled={savedPresets.findIndex((item) => item.id === preset.id) === 0}
+                        onClick={() => moveForecastPreset(preset.id, -1)}
+                        className="rounded border border-line bg-raised px-1 py-0.5 text-micro text-ink hover:bg-surface disabled:opacity-40 cursor-pointer"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        data-forecast-preset-down={preset.name}
+                        aria-label={`${__t('r563.budget.presetMoveDown')} ${preset.name}`}
+                        disabled={savedPresets.findIndex((item) => item.id === preset.id) === savedPresets.length - 1}
+                        onClick={() => moveForecastPreset(preset.id, 1)}
+                        className="rounded border border-line bg-raised px-1 py-0.5 text-micro text-ink hover:bg-surface disabled:opacity-40 cursor-pointer"
+                      >
+                        ↓
                       </button>
                       <button
                         type="button"

@@ -193,4 +193,9 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r562.budget.presetSave': 'Zapisz preset',
   'r562.budget.presetSaved': 'Zapisano preset: {0}',
   'r562.budget.savedPresetsTitle': 'Zapisane presety',
+  'r563.budget.presetMoveDown': 'Przesun w dol',
+  'r563.budget.presetMoveUp': 'Przesun w gore',
+  'r563.budget.presetRename': 'Zmien nazwe',
+  'r563.budget.presetRenameConflict': 'Preset o tej nazwie juz istnieje',
+  'r563.budget.presetRenamed': 'Zmieniono nazwe presetu na: {0}',
 }

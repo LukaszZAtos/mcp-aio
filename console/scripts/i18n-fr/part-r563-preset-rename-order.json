@@ -1,0 +1,7 @@
+{
+  "r563.budget.presetRename": "Renommer",
+  "r563.budget.presetMoveUp": "Monter",
+  "r563.budget.presetMoveDown": "Descendre",
+  "r563.budget.presetRenameConflict": "Un parametre avec ce nom existe deja",
+  "r563.budget.presetRenamed": "Parametre renomme en : {0}"
+}

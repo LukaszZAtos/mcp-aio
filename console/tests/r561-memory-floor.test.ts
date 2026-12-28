@@ -16,6 +16,7 @@ assert.ok(source.includes('baselineMb: round(baselineMb)'))
 assert.ok(source.includes("ok: rssAfterGcMb <= baselineMb * 1.2"), 'numeric 20% limit kept')
 assert.ok(source.includes('baseline=max(start,floor)'), 'gate log names the baseline')
 assert.ok(source.includes('MEMORY_TREND metric=rssAfterGcVsStartPct'), 'gate log includes memory indicator trend')
+assert.ok(source.includes('MEMORY_TREND_DECISION accepted='), 'gate summary marks whether the memory trend is accepted')
 assert.ok(source.includes('rawVsStart='), 'gate log reports the raw ratio next to the floored one')
 const reportSource = await readFile(join(process.cwd(), 'scripts', 'memory-report.mts'), 'utf8')
 assert.ok(reportSource.includes('baselineMb?: number'))
@@ -37,5 +38,10 @@ assert.match(
   run.stdout,
   /MEMORY_TREND metric=rssAfterGcVsStartPct samples=1 first=[0-9.]+ last=[0-9.]+ direction=(up|down|flat) values=[0-9.,]+ rawValues=[0-9.,]+ rawDirection=(up|down|flat) baselineFloorMb=120/,
   'gate log shows the per-sample memory indicator trend',
+)
+assert.match(
+  run.stdout,
+  /MEMORY_TREND_DECISION accepted=true status=PASS metric=rssAfterGcVsStartPct flooredPct=[0-9.]+ rawPct=[0-9.]+ flooredDirection=(up|down|flat) rawDirection=(up|down|flat) limit=20 baselineFloorMb=120 reason=floored-check-pass/,
+  'gate summary marks the memory trend as accepted',
 )
 console.log('PASS R561 memory floor: 120 MB GC baseline floor, unchanged limits and clear gate log verified')

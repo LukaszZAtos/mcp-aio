@@ -1,0 +1,7 @@
+{
+  "r563.budget.presetRename": "Umbenennen",
+  "r563.budget.presetMoveUp": "Nach oben",
+  "r563.budget.presetMoveDown": "Nach unten",
+  "r563.budget.presetRenameConflict": "Eine Vorlage mit diesem Namen existiert bereits",
+  "r563.budget.presetRenamed": "Vorlage umbenannt in: {0}"
+}

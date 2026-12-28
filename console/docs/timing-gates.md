@@ -277,6 +277,14 @@ Lazy route modules: `AutoUpdateManager` is wrapped by a lazy facade (the tiny `s
 
 Memory log trend: `memory-load.mts` emits `MEMORY_TREND metric=rssAfterGcVsStartPct samples=... first=... last=... direction=... values=... rawValues=... rawDirection=... baselineFloorMb=120` after `MEMORY_SPREAD`, so CI shows the per-sample memory indicator trend next to the 120 MB floored ratio and raw values. Numeric limits stay unchanged.
 
+### R563 window re-evaluation, watchdog/browser route helpers and gate memory trend decision
+
+`coldStartMs` stays **850 ms**. The five-profile window after the first runs under the 850 limit (runs `52346511124` 728.76 ms, `52348200427` 446.71 ms, `52349948000` 566.13 ms, `52360212178` 451.77 ms, `52362210281` 668.81 ms; median 566.13 ms, max 728.76 ms, min 446.71 ms; the two R562 profile artifacts under 850 ms were 451.77 and 668.81) does not justify another cut: 800 ms would leave only 71.24 ms (9.8%) over the worst median 728.76 ms, below the ~11% headroom used when R562 set 850 ms, while the five values span 282 ms. Keep 850 ms and re-check after R563 adds its profile.
+
+Lazy route helpers: watchdog/post-switch probes (`probeServingBuild`, `probeTaskList`, `defaultPostSwitchWatch`) move to `auto-update-watchdog-*.mjs` and load on the first watchdog or watch run; consolidated browser routes move to `consolidated-browser-routes-*.mjs` and load only when extended browser flags are on; `browserInfo` (`engine-*.mjs`) loads inside the browser-info route. Local `bench-server --startup-profile --runs=5` (Node v24.22.1, shared VM): before R562 build total median 486 ms (427–526), `modules` 405 ms (340–412), `init` 26 ms, `routes` 21 ms, CPU 626 ms; after R563 total 416 ms (391–511), `modules` 346 ms (319–436), `init` 21 ms, `routes` 17 ms, CPU 530 ms. Chunks `auto-update-watchdog-*.mjs`, `consolidated-browser-routes-*.mjs`, `engine-*.mjs` are emitted.
+
+Gate memory summary: after `MEMORY_TREND`, `memory-load.mts` prints `MEMORY_TREND_DECISION accepted=true|false status=PASS|FAIL metric=rssAfterGcVsStartPct flooredPct=... rawPct=... flooredDirection=... rawDirection=... limit=20 baselineFloorMb=120 reason=floored-check-pass|memory-check-failed`, so the gate summary states whether the memory indicator trend is accepted; the rendered memory section repeats `Memory trend: accepted|rejected`.
+
 ## How to read a red run
 
 1. Open the gate's timing report artifact (`timing-startup-gate.json` or

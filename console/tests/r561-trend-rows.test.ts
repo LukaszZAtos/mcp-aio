@@ -212,13 +212,23 @@ try {
     headers: { Authorization: `Bearer ${adminToken}` },
   })
   assert.equal(complianceFuture.status, 200)
+  const toolTrendRows = complianceRows.filter((row) => row[0] === 'trend_tool')
+  const clientTrendRows = complianceRows.filter((row) => row[0] === 'trend_client')
+  assert.ok(toolTrendRows.length >= 1, 'compliance tool trend rows present')
+  assert.ok(clientTrendRows.length >= 1, 'compliance client trend rows present')
+  const toolMemoryRows = toolTrendRows.filter((row) => row[complianceHeader.indexOf('key')] === 'memory_list')
+  assert.ok(toolMemoryRows.length >= 1 && toolMemoryRows.every((row) => row[complianceHeader.indexOf('bucket_start')]!.length >= 10))
+  assert.ok(toolMemoryRows.reduce((sum, row) => sum + Number(row[complianceHeader.indexOf('trend_requests')]), 0) >= 1)
+  const clientBadRows = clientTrendRows.filter((row) => row[complianceHeader.indexOf('key')] === 'bad')
+  assert.ok(clientBadRows.length >= 1 && clientBadRows.every((row) => row[complianceHeader.indexOf('bucket_start')]!.length >= 10))
+  assert.equal(clientBadRows.reduce((sum, row) => sum + Number(row[complianceHeader.indexOf('trend_mismatches')]), 0), 2)
   const complianceFutureRows = (await complianceFuture.text()).trim().split('\n').slice(1).map(parseCsvRow)
-  assert.equal(complianceFutureRows.filter((row) => row[0] === 'trend').length, 0, 'future compliance time filter has no trend rows')
+  assert.equal(complianceFutureRows.filter((row) => ['trend', 'trend_tool', 'trend_client'].includes(row[0]!)).length, 0, 'future compliance time filter has no trend rows')
 
   const source = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
   assert.ok(source.includes('trendFormat=rows') || source.includes("trendFormatParam === 'rows'"))
   assert.ok(source.includes('if (/^[=+\\-@\\t\\r]/.test(text)) text ='), 'methods CSV keeps formula protection')
-  console.log('PASS R561 trend rows: methods and compliance trendFormat=rows, time buckets, RFC 4180 quoting, formula protection and invalid parameter verified')
+  console.log('PASS R561 trend rows: methods, tools and clients in compliance trendFormat=rows, time buckets, RFC 4180 quoting, formula protection and invalid parameter verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R563 window re-check (850 ms stays), lazy watchdog/browser helpers, tool/client compliance trend rows, preset rename/reorder, memory trend decision (28 December 2026)
+
+- **`coldStartMs` stays 850 ms**: five-profile window after the first 850 ms runs (max 728.76 ms, median 566.13 ms, min 446.71 ms) gives only 9.8% headroom at 800 ms, below the ~11% used for 850; rationale and data in `docs/proof/r563-audit.md`.
+- **Lazy route helpers** (`auto-update-watchdog.ts`, `consolidated-browser-routes.ts`, `server.ts`): watchdog/post-switch probes and consolidated browser routes split into async chunks; `browserInfo` loaded inside its route; local startup profile total 486 -> 416 ms, modules 405 -> 346 ms.
+- **Compliance trend rows for tools and clients** (`server.ts`): `byTool[].trend`, `clients[].trend`, and `scope=trend_tool`/`trend_client` CSV rows with time buckets and `from`/`to` filtering.
+- **Saved preset rename/reorder** (`TokenBudgetEditor.tsx`): inline rename with duplicate check and move up/down controls persisted in `mcp-aio.forecastHistoryPresets.v1`.
+- **Memory trend decision in gate summary** (`memory-load.mts`, `memory-report.mts`): `MEMORY_TREND_DECISION accepted=true|false ...` line and `Memory trend: accepted|rejected` in the rendered section.
+
 ### R562 coldStartMs 850 ms, lazy auto-update/consolidated routes, saved presets, compliance trend rows, threshold clear and max mismatch counter (28 December 2026)
 
 - **`coldStartMs` lowered to 850 ms** (`scripts/startup-gate-config.json`): five latest CI startup-gate profiles across R560/R561 measured 766.79, 738.93, 728.76, 446.71 and 566.13 ms (median 728.76, max 766.79); 850 ms keeps about 11% headroom over the worst observed median; memory limits unchanged.

@@ -13213,5 +13213,30 @@
     "key": "r562.headers.methodMaxMismatchesCleared",
     "pl": "Wyczyszczono limit rozjazdow metody {0}",
     "en": "Cleared mismatch limit for method {0}"
+  },
+  {
+    "key": "r563.budget.presetRename",
+    "pl": "Zmien nazwe",
+    "en": "Rename"
+  },
+  {
+    "key": "r563.budget.presetMoveUp",
+    "pl": "Przesun w gore",
+    "en": "Move up"
+  },
+  {
+    "key": "r563.budget.presetMoveDown",
+    "pl": "Przesun w dol",
+    "en": "Move down"
+  },
+  {
+    "key": "r563.budget.presetRenameConflict",
+    "pl": "Preset o tej nazwie juz istnieje",
+    "en": "A preset with this name already exists"
+  },
+  {
+    "key": "r563.budget.presetRenamed",
+    "pl": "Zmieniono nazwe presetu na: {0}",
+    "en": "Renamed preset to: {0}"
   }
 ]

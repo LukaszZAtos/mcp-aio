@@ -182,3 +182,8 @@ The Costs forecast history filter adds a `Reset forecast filter` button (`data-f
 ## R562 saved forecast filter presets
 
 The Costs forecast filter adds named saved presets in `localStorage` key `mcp-aio.forecastHistoryPresets.v1` (array of `{ id, name, filter }`, last 20 kept). Type a name (`data-forecast-preset-name`), press `Save preset` (`data-forecast-preset-save`) to store the current scope type, scope name, From/To and preset; saved chips (`data-forecast-preset-item`) show apply (`data-forecast-preset-apply="<name>"`) and delete (`data-forecast-preset-delete="<name>"`). Applying a relative preset (`1h`/`24h`/`7d`/`30d`) recomputes its bounds from the current time; `custom`/`all` keep stored bounds. Deleting the last preset removes the storage key; resetting the current filter does not delete saved presets.
+
+
+## R563 rename and reorder saved forecast presets
+
+Each saved preset chip has an inline rename input (`data-forecast-preset-rename-input="<name>"`) with a Rename button (`data-forecast-preset-rename="<name>"`) and move up/down buttons (`data-forecast-preset-up`/`data-forecast-preset-down="<name>"`, disabled at the ends). Rename trims to 1–60 characters and rejects a duplicate name (case-insensitive); reorder swaps the item with its neighbor. Both changes persist the same `mcp-aio.forecastHistoryPresets.v1` array order.

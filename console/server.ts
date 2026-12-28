@@ -38,7 +38,6 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { z } from 'zod'
 
 import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
-import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
 import { validateWorkspaceConfigs } from './agent-env-mcp-server/src/lib/config-validate.js'
@@ -1625,6 +1624,8 @@ export async function createMcpAioApp(
     tools: new Map<string, HeaderCompatibilityTool>(),
     trend: new Map<string, HeaderCompatibilityTrendBucket>(),
     methodBuckets: new Map<string, HeaderCompatibilityMethodBucket>(),
+    toolBuckets: new Map<string, { tool: string; bucketStart: string; requests: number; mismatches: number }>(),
+    clientBuckets: new Map<string, { client: string; bucketStart: string; requests: number; mismatches: number }>(),
     mismatchAlertedClients: new Set<string>(),
     clientAlerts: [] as Array<{ at: string; client: string; method: string | null; tool: string | null; mismatches?: number; threshold?: number; message: string }>,
   }
@@ -1752,6 +1753,34 @@ export async function createMcpAioApp(
         nowIso,
       })
     }
+    // R563: per-minute tool/client buckets feed compliance trend rows.
+    if (input.tool && input.tool.trim()) {
+      const toolName = input.tool.trim().slice(0, 200)
+      const toolBucketKey = `${bucketStart}|${toolName}`
+      let toolBucket = headerCompatibilityMetrics.toolBuckets.get(toolBucketKey)
+      if (!toolBucket) {
+        if (headerCompatibilityMetrics.toolBuckets.size >= 20000) {
+          const oldestKeys = [...headerCompatibilityMetrics.toolBuckets.keys()].sort().slice(0, 5000)
+          for (const key of oldestKeys) headerCompatibilityMetrics.toolBuckets.delete(key)
+        }
+        toolBucket = { tool: toolName, bucketStart, requests: 0, mismatches: 0 }
+        headerCompatibilityMetrics.toolBuckets.set(toolBucketKey, toolBucket)
+      }
+      toolBucket.requests += 1
+      if (input.mismatch) toolBucket.mismatches += 1
+    }
+    const clientBucketKey = `${bucketStart}|${name}`
+    let clientBucket = headerCompatibilityMetrics.clientBuckets.get(clientBucketKey)
+    if (!clientBucket) {
+      if (headerCompatibilityMetrics.clientBuckets.size >= 20000) {
+        const oldestKeys = [...headerCompatibilityMetrics.clientBuckets.keys()].sort().slice(0, 5000)
+        for (const key of oldestKeys) headerCompatibilityMetrics.clientBuckets.delete(key)
+      }
+      clientBucket = { client: name, bucketStart, requests: 0, mismatches: 0 }
+      headerCompatibilityMetrics.clientBuckets.set(clientBucketKey, clientBucket)
+    }
+    clientBucket.requests += 1
+    if (input.mismatch) clientBucket.mismatches += 1
     // R558: per-minute method buckets keep the mode=methods CSV time filter exact.
     const methodBucketKey = `${bucketStart}|${method}`
     let methodBucket = headerCompatibilityMetrics.methodBuckets.get(methodBucketKey)
@@ -1884,6 +1913,24 @@ export async function createMcpAioApp(
       methodTrendByMethod.set(bucket.method, list)
     }
     for (const list of methodTrendByMethod.values()) list.sort((a, b) => a.bucketStart.localeCompare(b.bucketStart))
+    const toolTrendByTool = new Map<string, Array<{ bucketStart: string; requests: number; mismatches: number }>>()
+    for (const bucket of headerCompatibilityMetrics.toolBuckets.values()) {
+      const bucketMs = Date.parse(bucket.bucketStart)
+      if (!Number.isFinite(bucketMs) || bucketMs < trendCutoff) continue
+      const list = toolTrendByTool.get(bucket.tool) ?? []
+      list.push({ bucketStart: bucket.bucketStart, requests: bucket.requests, mismatches: bucket.mismatches })
+      toolTrendByTool.set(bucket.tool, list)
+    }
+    for (const list of toolTrendByTool.values()) list.sort((a, b) => a.bucketStart.localeCompare(b.bucketStart))
+    const clientTrendByClient = new Map<string, Array<{ bucketStart: string; requests: number; mismatches: number }>>()
+    for (const bucket of headerCompatibilityMetrics.clientBuckets.values()) {
+      const bucketMs = Date.parse(bucket.bucketStart)
+      if (!Number.isFinite(bucketMs) || bucketMs < trendCutoff) continue
+      const list = clientTrendByClient.get(bucket.client) ?? []
+      list.push({ bucketStart: bucket.bucketStart, requests: bucket.requests, mismatches: bucket.mismatches })
+      clientTrendByClient.set(bucket.client, list)
+    }
+    for (const list of clientTrendByClient.values()) list.sort((a, b) => a.bucketStart.localeCompare(b.bucketStart))
     const reason = globalAlertActive
       ? `${headerCompatibilityMetrics.mismatches} mismatch(es) in ${headerCompatibilityMetrics.requests} request(s) (${mismatchRatePct}% >= ${alertThresholdPct}% threshold)${methodAlertText ? `; method alerts: ${methodAlertText}` : ''}`
       : methodAlerts.length > 0
@@ -1935,6 +1982,7 @@ export async function createMcpAioApp(
         .map((client) => ({
           ...client,
           mismatchRatePct: rate(client.mismatches, client.requests),
+          trend: clientTrendByClient.get(client.client) ?? [],
         }))
         .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.client.localeCompare(b.client))
         .slice(0, 50),
@@ -1951,6 +1999,7 @@ export async function createMcpAioApp(
         .map((entry) => ({
           ...entry,
           mismatchRatePct: rate(entry.mismatches, entry.requests),
+          trend: toolTrendByTool.get(entry.tool) ?? [],
         }))
         .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.tool.localeCompare(b.tool))
         .slice(0, 100),
@@ -2015,6 +2064,38 @@ export async function createMcpAioApp(
         mismatchRatePct: rate(entry.mismatches, entry.requests),
       }))
       .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method))
+  }
+  function headerToolRowsInRange(fromMs: number | null, toMs: number | null): Array<Record<string, unknown>> {
+    const rows = new Map<string, { tool: string; trend: Array<{ bucketStart: string; requests: number; mismatches: number }> }>()
+    for (const bucket of headerCompatibilityMetrics.toolBuckets.values()) {
+      const bucketMs = Date.parse(bucket.bucketStart)
+      if (!Number.isFinite(bucketMs)) continue
+      if (fromMs !== null && bucketMs + 60_000 <= fromMs) continue
+      if (toMs !== null && bucketMs > toMs) continue
+      let row = rows.get(bucket.tool)
+      if (!row) {
+        row = { tool: bucket.tool, trend: [] }
+        rows.set(bucket.tool, row)
+      }
+      row.trend.push({ bucketStart: bucket.bucketStart, requests: bucket.requests, mismatches: bucket.mismatches })
+    }
+    return [...rows.values()].map((row) => ({ ...row, trend: [...row.trend].sort((a, b) => a.bucketStart.localeCompare(b.bucketStart)) }))
+  }
+  function headerClientRowsInRange(fromMs: number | null, toMs: number | null): Array<Record<string, unknown>> {
+    const rows = new Map<string, { client: string; trend: Array<{ bucketStart: string; requests: number; mismatches: number }> }>()
+    for (const bucket of headerCompatibilityMetrics.clientBuckets.values()) {
+      const bucketMs = Date.parse(bucket.bucketStart)
+      if (!Number.isFinite(bucketMs)) continue
+      if (fromMs !== null && bucketMs + 60_000 <= fromMs) continue
+      if (toMs !== null && bucketMs > toMs) continue
+      let row = rows.get(bucket.client)
+      if (!row) {
+        row = { client: bucket.client, trend: [] }
+        rows.set(bucket.client, row)
+      }
+      row.trend.push({ bucketStart: bucket.bucketStart, requests: bucket.requests, mismatches: bucket.mismatches })
+    }
+    return [...rows.values()].map((row) => ({ ...row, trend: [...row.trend].sort((a, b) => a.bucketStart.localeCompare(b.bucketStart)) }))
   }
   function envHeaderMismatchModeValue(): 'error' | 'log-only' | null {
     const raw = (process.env.MCP_HEADER_MISMATCH_MODE ?? process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ?? '').trim()
@@ -7042,18 +7123,46 @@ export async function createMcpAioApp(
           const partNum = Number(part ?? 0)
           return wholeNum > 0 ? String(Math.round((partNum / wholeNum) * 10000) / 100) : '0'
         }
-        for (const method of [...trendMethodRows].sort((a, b) => String(a.method ?? '').localeCompare(String(b.method ?? '')))) {
-          const trend = Array.isArray(method.trend) ? (method.trend as Array<Record<string, unknown>>) : []
-          for (const bucket of [...trend].sort((a, b) => String(a.bucketStart ?? '').localeCompare(String(b.bucketStart ?? '')))) {
-            const bucketStart = String(bucket.bucketStart ?? '')
-            const requests = Number(bucket.requests ?? 0)
-            const mismatches = Number(bucket.mismatches ?? 0)
-            rows.push([
-              'trend', String(method.method ?? ''), String(requests), '', '', String(mismatches), '', '', '', '',
-              ratePct(mismatches, requests), '', '', '', bucketStart, '', bucketStart, String(requests), String(mismatches),
-            ])
+        const pushTrendRows = (
+          scope: 'trend' | 'trend_tool' | 'trend_client',
+          keyField: 'method' | 'tool' | 'client',
+          entries: Array<Record<string, unknown>>,
+        ): void => {
+          for (const entry of [...entries].sort((a, b) => String(a[keyField] ?? '').localeCompare(String(b[keyField] ?? '')))) {
+            const trend = Array.isArray(entry.trend) ? (entry.trend as Array<Record<string, unknown>>) : []
+            for (const bucket of [...trend].sort((a, b) => String(a.bucketStart ?? '').localeCompare(String(b.bucketStart ?? '')))) {
+              const bucketStart = String(bucket.bucketStart ?? '')
+              const requests = Number(bucket.requests ?? 0)
+              const mismatches = Number(bucket.mismatches ?? 0)
+              rows.push([
+                scope, String(entry[keyField] ?? ''), String(requests), '', '', String(mismatches), '', '', '', '',
+                ratePct(mismatches, requests), '', '', '', bucketStart, '', bucketStart, String(requests), String(mismatches),
+              ])
+            }
           }
         }
+        pushTrendRows('trend', 'method', trendMethodRows)
+        const hasRange = headerFromBound !== null || headerToBound !== null
+        pushTrendRows(
+          'trend_tool',
+          'tool',
+          hasRange
+            ? headerToolRowsInRange(
+                typeof headerFromBound === 'number' ? headerFromBound : null,
+                typeof headerToBound === 'number' ? headerToBound : null,
+              )
+            : ((snapshot.byTool as Array<Record<string, unknown>>) ?? []),
+        )
+        pushTrendRows(
+          'trend_client',
+          'client',
+          hasRange
+            ? headerClientRowsInRange(
+                typeof headerFromBound === 'number' ? headerFromBound : null,
+                typeof headerToBound === 'number' ? headerToBound : null,
+              )
+            : ((snapshot.clients as Array<Record<string, unknown>>) ?? []),
+        )
       }
       for (const tool of (snapshot.byTool as Array<Record<string, unknown>>) ?? []) {
         rows.push([
@@ -22995,6 +23104,7 @@ export async function createMcpAioApp(
 
   // --- Interactive Browser Sessions REST API ---
   app.get('/api/browser/sessions', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    const { browserInfo } = await import('./agent-env-mcp-server/src/browser/engine.js')
     const info = await browserInfo(stores.config.browserBin, stores.config.browserTimeoutMs)
     sendRedactedJson(res, 200, {
       browserAvailable: info.available,
@@ -30747,7 +30857,7 @@ export async function createMcpAioApp(
 
   if (extendedBrowserEnabled() || extendedVerifyEnabled() || extendedWorkflowsEnabled() || extendedReportsEnabled()) {
     const { registerConsolidatedRoutes } = await import('./src/server/consolidated-routes.js')
-    registerConsolidatedRoutes(app, { stores, requireScope, requireOperatorRole, sendRedactedJson })
+    await registerConsolidatedRoutes(app, { stores, requireScope, requireOperatorRole, sendRedactedJson })
   }
 
   app.all('/mcp/*', (_req, res) => {

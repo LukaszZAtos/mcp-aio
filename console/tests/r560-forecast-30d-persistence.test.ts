@@ -312,13 +312,42 @@ try {
     await page.locator('[data-forecast-preset-save]').click()
     const savedPresets = await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryPresets.v1'))
     assert.ok(savedPresets && savedPresets.includes('Month window') && savedPresets.includes('"preset":"30d"'), 'saved preset persisted')
+    // R563: rename and reorder saved presets.
+    await page.locator('[data-forecast-preset-name]').fill('Second window')
+    await page.locator('[data-forecast-preset-save]').click()
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-forecast-preset-item]').length === 2,
+      undefined,
+      { timeout: 10_000 },
+    )
+    await page.locator('[data-forecast-preset-up="Second window"]').click()
+    await page.waitForFunction(
+      () => Array.from(document.querySelectorAll('[data-forecast-preset-item]')).map((el) => el.getAttribute('data-forecast-preset-item')).join('|') === 'Second window|Month window',
+      undefined,
+      { timeout: 10_000 },
+    )
+    await page.locator('[data-forecast-preset-down="Second window"]').click()
+    await page.waitForFunction(
+      () => Array.from(document.querySelectorAll('[data-forecast-preset-item]')).map((el) => el.getAttribute('data-forecast-preset-item')).join('|') === 'Month window|Second window',
+      undefined,
+      { timeout: 10_000 },
+    )
+    await page.locator('[data-forecast-preset-rename-input="Month window"]').fill('Renamed window')
+    await page.locator('[data-forecast-preset-rename="Month window"]').click()
+    await page.waitForFunction(
+      () => document.querySelector('[data-forecast-preset-item="Renamed window"]') !== null,
+      undefined,
+      { timeout: 10_000 },
+    )
+    const renamedStored = await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryPresets.v1'))
+    assert.ok(renamedStored && renamedStored.includes('Renamed window') && !renamedStored.includes('Month window'), 'rename persisted in preset storage')
     await page.locator('[data-forecast-history-reset]').click()
     await page.waitForFunction(
       () => document.querySelector('[data-forecast-history-presets]')?.getAttribute('data-preset-active') === 'custom',
       undefined,
       { timeout: 10_000 },
     )
-    await page.locator('[data-forecast-preset-apply="Month window"]').click()
+    await page.locator('[data-forecast-preset-apply="Renamed window"]').click()
     await page.waitForFunction(
       () => document.querySelector('[data-forecast-history-presets]')?.getAttribute('data-preset-active') === '30d',
       undefined,
@@ -353,8 +382,10 @@ try {
     assert.equal(downloaded.length, 3, 'restored 30d key filter exports matching CSV rows')
     assert.ok(downloaded.some((row) => row[atIdx] === oldAt), 'exported 30d CSV includes the 10-day sample')
     assert.ok(downloaded.every((row) => row[header.indexOf('scope_type')] === 'key'), 'exported CSV keeps restored budget scope')
-    assert.ok((await page.locator('[data-forecast-preset-item="Month window"]').count()) === 1, 'saved preset survives reload')
-    await page.locator('[data-forecast-preset-delete="Month window"]').click()
+    assert.ok((await page.locator('[data-forecast-preset-item="Renamed window"]').count()) === 1, 'renamed preset survives reload')
+    assert.ok((await page.locator('[data-forecast-preset-item="Second window"]').count()) === 1, 'second preset survives reload')
+    await page.locator('[data-forecast-preset-delete="Renamed window"]').click()
+    await page.locator('[data-forecast-preset-delete="Second window"]').click()
     await page.waitForFunction(
       () => document.querySelectorAll('[data-forecast-preset-item]').length === 0,
       undefined,
@@ -379,7 +410,7 @@ try {
     assert.equal(await page.locator('[data-forecast-history-presets]').first().getAttribute('data-preset-active'), 'custom')
     assert.equal(await page.locator('[data-forecast-history-scope]').first().inputValue(), 'all')
     assert.equal(await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryFilter.v1')), null)
-    console.log('PASS R560 forecast 30d/persistence: CSV 30d vs 7d and Chromium 30d preset + persisted filter + reset + saved presets across reload verified')
+    console.log('PASS R560 forecast 30d/persistence: CSV 30d vs 7d and Chromium 30d preset + persisted filter + reset + saved presets rename/reorder across reload verified')
   } else {
     const source = await readFile(join(process.cwd(), 'src', 'components', 'TokenBudgetEditor.tsx'), 'utf8')
     assert.ok(source.includes("'30d'"))
@@ -387,6 +418,8 @@ try {
     assert.ok(source.includes('data-forecast-history-reset'))
     assert.ok(source.includes('FORECAST_PRESETS_STORAGE_KEY'))
     assert.ok(source.includes('data-forecast-preset-save'))
+    assert.ok(source.includes('data-forecast-preset-rename'))
+    assert.ok(source.includes('data-forecast-preset-up'))
     const reason = !executablePath ? 'Chromium binary unavailable' : 'console client bundle dist/index.html unavailable'
     console.log(`PASS R560 forecast 30d/persistence: CSV 30d vs 7d and UI source fallback (${reason}) verified`)
   }

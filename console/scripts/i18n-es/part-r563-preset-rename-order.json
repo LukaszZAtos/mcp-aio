@@ -1,0 +1,7 @@
+{
+  "r563.budget.presetRename": "Renombrar",
+  "r563.budget.presetMoveUp": "Subir",
+  "r563.budget.presetMoveDown": "Bajar",
+  "r563.budget.presetRenameConflict": "Ya existe un ajuste con ese nombre",
+  "r563.budget.presetRenamed": "Ajuste renombrado a: {0}"
+}

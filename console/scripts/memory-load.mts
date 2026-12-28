@@ -625,6 +625,11 @@ async function main(): Promise<void> {
     console.log(
       `MEMORY_TREND metric=rssAfterGcVsStartPct samples=${values.length} first=${round(first)} last=${round(last)} direction=${direction} values=${values.map((value) => round(value)).join(',')} rawValues=${rawValues.map((value) => round(value)).join(',')} rawDirection=${rawDirection} baselineFloorMb=${GC_BASELINE_FLOOR_MB}`,
     )
+    const gcCheck = report.checks.find((check) => check.metric === 'rssAfterGcVsStartPct')
+    const accepted = Boolean(gcCheck?.ok)
+    console.log(
+      `MEMORY_TREND_DECISION accepted=${accepted} status=${accepted ? 'PASS' : 'FAIL'} metric=rssAfterGcVsStartPct flooredPct=${round(gcCheck?.actual ?? 0)} rawPct=${round(gcCheck?.rawActual ?? rawLast)} flooredDirection=${direction} rawDirection=${rawDirection} limit=20 baselineFloorMb=${GC_BASELINE_FLOOR_MB} reason=${accepted ? 'floored-check-pass' : 'memory-check-failed'}`,
+    )
   }
   for (const check of report.checks) {
     console.log(`${check.ok ? 'PASS' : 'FAIL'} memory ${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit}${check.baselineMb !== undefined ? `, baseline=max(start,floor)=${check.baselineMb}MB, rawVsStart=${check.rawActual?.toFixed(2)}%` : ''})`)
