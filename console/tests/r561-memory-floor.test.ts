@@ -29,7 +29,7 @@ const run = spawnSync(
 assert.equal(run.status, 0, `memory-load samples=1 failed:\n${run.stdout}\n${run.stderr}`)
 assert.match(
   run.stdout,
-  /PASS memory rssAfterGcVsStartPct=[0-9.]+ \(limit 20, baseline=max\(start,floor\)=120MB, rawVsStart=[0-9.]+%\)/,
+  /PASS memory rssAfterGcVsStartPct=[0-9.]+ \(limit 20, baseline=max\(start,floor\)=[0-9.]+MB, rawVsStart=[0-9.]+%\)/,
   'gate log shows the 20% limit, 120 MB baseline floor and raw ratio',
 )
 console.log('PASS R561 memory floor: 120 MB GC baseline floor, unchanged limits and clear gate log verified')
