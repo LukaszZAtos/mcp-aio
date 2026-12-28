@@ -37,22 +37,22 @@ Existing R558 compare test updated for the new rolling-window summary table row;
 ## Gates and verification
 
 - `npx tsc --noEmit` (console): pass.
-- `npm run typecheck` (root): to record.
-- `npm run i18n:gate`: to record; `i18n-build`: to record.
-- `npm run security:scan`: to record.
-- `npm run check:facts`: to record.
-- `node agent-env-mcp-server/scripts/verify-docs.mjs`: to record.
-- Component budgets: to record (`call-health` ≤ 139 799 B, `reflections` ≤ 150 363 B).
-- `npm run build:server`, root `npm run build`, `build-id`, `check:screenshots`, `verify:generated`: to record.
-- Full `npm test` (136 planned commands): to record.
-- CI and startup gate runs + first R559 rolling-window comparison: to record.
+- `npm run typecheck` (root): pass.
+- `npm run i18n:gate`: pass (137 UI files + server files, 109 allowlisted texts, 4 allowlisted paths); `npx tsx scripts/i18n-build.mts --check`: 8840 keys, 0 gaps.
+- `npm run security:scan`: pass.
+- `npm run check:facts`: pass (0.1.75, 397 tools, 53 groups, 20 hosts).
+- `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass.
+- Component budgets (`node scripts/chunk-report.mjs --check-budget`): pass; `call-health` 138 850 B (limit 139 799 B), `reflections` 144 820 B (limit 150 363 B), per-route JS gzip budgets 53/53 pass.
+- `npm run build:server`: pass. Root `npm run build`: pass (`check-budget: within budget`). `build-id --write`: `f6309b3646f7c646`; `check:screenshots`: PASS (6 localized screenshots from `21f4ff7c25cc`); `npm run verify:generated`: PASS 22/22 artifacts fresh.
+- Full `npm test` (136 planned commands): pass, `console shard passed: 136 command(s) in 934s`, exit 0 (log `/tmp/r559-npm-test.log`).
+- CI and startup gate runs + first R559 rolling-window comparison: pending push (to record).
 
 ## Commits
 
 - `fa424d8a` perf(console): R559 lazy-load efficiency hub and training, collab and batch managers
-- feature/docs/tests/proof commit: to record
-- hero/build-id/build chore: to record
-- evidence/docs commits: to record
+- `21f4ff7c` feat(console): R559 rolling startup profile window, forecast presets, anchor chain verify UI (code, tests, docs, CHANGELOG, site 6 languages, proof)
+- `7924f443` chore(site): refresh hero screenshots and build id for R559
+- docs proof/evidence commit: this commit
 
 ## Blockers and R560 candidates
 
