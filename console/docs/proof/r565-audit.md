@@ -23,8 +23,9 @@ Five latest CI startup profiles after R564 (all on `main`):
 | `52373145177` | `c2250fa6` | v22.24.0 | 488.81 | 340 | 415 |
 | `52386952124` | `a753655d` | v22.24.0 | 758.06 (WARN within 10% of 800) | 520 | 622 |
 | `52388915438` | `fe45a63f` | v22.24.0 | 501.41 | 328 | 384 |
+| `52400866843` | `c01a401a` (R565) | v22.24.0 | 559.96 | 372 | 450 |
 
-The five-profile window at the end of R564 is `668.81, 478.12, 488.81, 758.06, 501.41` ms: median **501.41 ms**, maximum **758.06 ms**, minimum **478.12 ms**. The first R564 gate run (`52386952124`) was a WARN inside 10% of the 800 ms limit (`758.06 <= 800`, warning threshold 720 ms) and passed. The final R564 gate run (`52388915438`) returned to 501.41 ms with `modules` 328 ms.
+The five-profile window at the end of R564 is `668.81, 478.12, 488.81, 758.06, 501.41` ms: median **501.41 ms**, maximum **758.06 ms**, minimum **478.12 ms**. The first R565 gate run (`52400866843`) measured 559.96 ms (modules 372 ms, total 450 ms); the rolling comparison is `status=ok previousRun=52388915438 currentRun=52400866843 windowCount=5 totalDeltaMs=35 modulesDeltaMs=32 initDeltaMs=1 routesDeltaMs=-1 windowModulesMedianMs=340 windowModulesStdevMs=87 warnings=none`. The first R564 gate run (`52386952124`) was a WARN inside 10% of the 800 ms limit (`758.06 <= 800`, warning threshold 720 ms) and passed. The final R564 gate run (`52388915438`) returned to 501.41 ms with `modules` 328 ms.
 
 Headroom at 800 ms over the worst median: `(800 - 758.06) / 758.06 = 5.53%`, below the **19.6%** threshold from R564. Decision: **limit stays 800 ms** (`scripts/startup-gate-config.json` unchanged); no lowering.
 
@@ -65,8 +66,9 @@ Gate profile artifacts (JSON) for `52373145177` (R563), `52386952124` (R564 firs
 | `52373145177` | `c2250fa6` (R563) | 415 ms | 340 | 17 | 19 | 22/3/3/1/1/6 |
 | `52386952124` | `a753655d` (R564 first) | 622 ms | **520** | 22 | 24 | 29/4/5/2/1/7 |
 | `52388915438` | `fe45a63f` (R564 final) | **384 ms** | **328** | 12 | 12 | 20/3/2/1/1/5 |
+| `52400866843` | `c01a401a` (R565 first) | 450 ms | 372 | 18 | 18 | 23/4/3/1/1/7 |
 
-The +207 ms total (+180 ms modules) came entirely from the `modules` phase: 520 ms vs 340 ms. The R564 chunk split did **not** cause it: all R564 report chunks are lazy dynamic imports (not evaluated at startup), `server.mjs` is *smaller* than R563 (1365.3 vs 1389.6 KiB), and the final R564 gate run on the same code returned to **328 ms modules / 384 ms total**, lower than R563 (340/415). The spike was a shared-runner module-load phase (Node 22.24 and noisy runner), not additional startup modules. R565 removes another ~29 KiB from eager startup (`server.mjs` 1336.2 KiB) and the local startup profile confirms modules remain at the R563 level or lower in CI terms.
+The +207 ms total (+180 ms modules) came entirely from the `modules` phase: 520 ms vs 340 ms. The rolling comparison for the first R565 gate run is `status=ok` with `modulesDeltaMs=32`, `windowModulesMedianMs=340` and `warnings=none`, so the window module median is back at the R563 level (340 ms); that single R565 sample (372 ms modules, 559.96 ms cold) is above the R563 sample (340/415) by shared-runner variance and remains inside the no-warning compare band. The R564 chunk split did **not** cause it: all R564 report chunks are lazy dynamic imports (not evaluated at startup), `server.mjs` is *smaller* than R563 (1365.3 vs 1389.6 KiB), and the final R564 gate run on the same code returned to **328 ms modules / 384 ms total**, lower than R563 (340/415). The spike was a shared-runner module-load phase (Node 22.24 and noisy runner), not additional startup modules. R565 removes another ~29 KiB from eager startup (`server.mjs` 1336.2 KiB) and the local startup profile confirms modules remain at the R563 level or lower in CI terms.
 
 R565 local CPU profile (`coldstart-profile.mts --runs=3`, `full` cold, module-load 562.7 ms median, `compileSourceTextModule` etc.; this is the V8 sample breakdown of startup work):
 
@@ -131,5 +133,9 @@ Raw lines: `TOOL_GROUP_LATENCY group=... tool=... samples=10 p50Ms=... p95Ms=...
 
 - `5781f9b4` feat(console): R565 code, tests, docs, CHANGELOG, site copy, initial proof
 - `76755d6d` chore(site): refresh build id and screenshots for R565
-- evidence/docs commit after full test; final CI/gate evidence commit pending push
+- `c01a401a` docs: record R565 checks and full test run
+- final evidence/docs commit: record R565 CI run, gate run, memory summary line and rolling comparison
+- CI run `52400866836` on `c01a401a`: success
+- Startup and memory gate run `52400866843` on `c01a401a`: success. `coldStartMs=559.96` (limit 800), `rssAfterStartMb=115.89` (limit 218), `rssAfter100CallsMb=161.60` (limit 270). Rolling comparison: `STARTUP_PROFILE_COMPARE status=ok previousRun=52388915438 currentRun=52400866843 windowCount=5 totalDeltaMs=35 modulesDeltaMs=32 initDeltaMs=1 routesDeltaMs=-1 windowModulesMedianMs=340 windowModulesStdevMs=87 warnings=none`.
+- Gate memory trend detail in `/actions/runs/52400866843/logs`: `MEMORY_TREND_DECISION accepted=true status=PASS metric=rssAfterGcVsStartPct flooredPct=17.37 rawPct=20.59 flooredDirection=down rawDirection=down limit=20 baselineFloorMb=120 reason=floored-check-pass` and the compact line `MEMORY_TREND_SUMMARY accepted=true status=PASS flooredPct=17.37 rawPct=20.59 limit=20 floorMb=120 direction=down rawDirection=down` (captured by the gate step-summary grep).
 - CI run and startup gate run IDs after push: to record.
