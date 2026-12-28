@@ -3340,6 +3340,61 @@ export async function createMcpAioApp(
         req.body && typeof req.body === 'object'
           ? (req.body as { params?: { name?: unknown } }).params?.name
           : undefined
+      // R551: cross-check SEP-2243 Mcp-Method / Mcp-Name headers against the
+      // JSON-RPC body before metering or dispatch. Missing headers stay valid
+      // for older clients; a present-header mismatch is a clear -32020 error
+      // plus a warning log with both values. Matching headers agree with body.
+      {
+        const rawHeaderMethod = firstHeaderValue(req.headers['mcp-method'])?.trim() || null
+        const rawHeaderName = firstHeaderValue(req.headers['mcp-name'])?.trim() || null
+        const bodyObject =
+          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+            ? (req.body as { method?: unknown; id?: unknown; params?: { name?: unknown; uri?: unknown } })
+            : null
+        const bodyMethod = bodyObject && typeof bodyObject.method === 'string' ? bodyObject.method : null
+        const bodyName =
+          bodyObject && bodyObject.params && typeof bodyObject.params === 'object'
+            ? typeof bodyObject.params.name === 'string'
+              ? bodyObject.params.name
+              : typeof bodyObject.params.uri === 'string'
+                ? bodyObject.params.uri
+                : null
+            : null
+        const methodMismatch = rawHeaderMethod !== null && bodyMethod !== null && rawHeaderMethod !== bodyMethod
+        const nameMismatch = rawHeaderName !== null && bodyName !== null && rawHeaderName !== bodyName
+        if (methodMismatch || nameMismatch) {
+          const safeHeaderMethod = rawHeaderMethod ? rawHeaderMethod.slice(0, 200) : null
+          const safeBodyMethod = bodyMethod ? bodyMethod.slice(0, 200) : null
+          const safeHeaderName = rawHeaderName ? rawHeaderName.slice(0, 200) : null
+          const safeBodyName = bodyName ? bodyName.slice(0, 200) : null
+          writeStructuredLog({
+            level: 'warning',
+            msg: `mcp header/body mismatch: Mcp-Method header=${safeHeaderMethod ?? 'absent'} body=${safeBodyMethod ?? 'absent'} Mcp-Name header=${safeHeaderName ?? 'absent'} body=${safeBodyName ?? 'absent'}`,
+            method: safeBodyMethod ?? 'mcp',
+            tool: safeBodyName ?? undefined,
+          })
+          res
+            .status(400)
+            .setHeader('Content-Type', 'application/json; charset=utf-8')
+            .setHeader('Cache-Control', 'no-store')
+            .json({
+              jsonrpc: '2.0',
+              id: bodyObject && 'id' in bodyObject ? bodyObject.id ?? null : null,
+              error: {
+                code: -32020,
+                message: `Header mismatch: Mcp-Method header=${safeHeaderMethod ?? 'absent'} vs body method=${safeBodyMethod ?? 'absent'}; Mcp-Name header=${safeHeaderName ?? 'absent'} vs body name=${safeBodyName ?? 'absent'}. Headers must match the JSON-RPC body.`,
+                data: {
+                  code: 'HEADER_MISMATCH',
+                  mismatch: {
+                    method: { header: safeHeaderMethod, body: safeBodyMethod },
+                    name: { header: safeHeaderName, body: safeBodyName },
+                  },
+                },
+              },
+            })
+          return
+        }
+      }
       // Describe only the progressive write gate. Tool policy, approvals and
       // workspace checks still apply independently at the point of execution.
       const progressiveWriteGate = () => {
@@ -4607,6 +4662,13 @@ export async function createMcpAioApp(
         stores.traces,
         batchRunner.getActiveBatchesCount(),
       )
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'update',
+        target: 'resource-governor.config',
+        before: null,
+        after: parsed.data,
+      })
       hub.publish('batch_updated', { action: 'governor_updated', effectiveLimit: telemetry.effectiveConcurrencyLimit })
       sendRedactedJson(res, 200, { governor: telemetry, runnerConcurrency: runner.getConcurrencyStatus() })
     } catch (error) {
@@ -5213,6 +5275,13 @@ export async function createMcpAioApp(
     }
     try {
       const updated = await stores.contextGuard.updateConfig(parsed.data)
+      await recordConfigAudit(req, {
+        category: 'policy',
+        action: 'update',
+        target: 'mcp-guards.config',
+        before: null,
+        after: updated,
+      })
       hub.publish('context_guard_updated', { action: 'config_updated' })
       sendRedactedJson(res, 200, { config: updated })
     } catch (error) {
@@ -5660,6 +5729,13 @@ export async function createMcpAioApp(
     }
     try {
       await stores.roiEngine.updateConfig(parsed.data)
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'update',
+        target: 'roi.config',
+        before: null,
+        after: parsed.data,
+      })
       const report = await stores.roiEngine.buildBusinessCaseReport({
         traces: stores.traces,
         runs: stores.runs,
@@ -5869,15 +5945,36 @@ export async function createMcpAioApp(
       const category = typeof req.query.category === 'string' && req.query.category.trim()
         ? req.query.category.trim() as 'key' | 'policy' | 'flag' | 'limit' | 'trusted_description' | 'other'
         : null
-      const entries = await stores.configAudit.list({
-        limit: Number.isFinite(rawLimit) ? rawLimit : 200,
+      const filters = {
         category,
         target: typeof req.query.target === 'string' ? req.query.target : null,
         actor: typeof req.query.actor === 'string' ? req.query.actor : null,
+      }
+      if (req.query.format === 'jsonl' || req.query.format === 'ndjson') {
+        const entries = await stores.configAudit.exportEntries({
+          limit: Number.isFinite(rawLimit) ? Math.max(rawLimit, 1) : 100_000,
+          ...filters,
+        })
+        const lines = entries.map((entry) => redactText(JSON.stringify(entry)))
+        const body = lines.length > 0 ? `${lines.join('\n')}\n` : ''
+        res.locals.dashboardTiming?.()
+        res
+          .status(200)
+          .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+          .setHeader('Content-Disposition', `attachment; filename="config-audit-${new Date().toISOString().slice(0, 10)}.jsonl"`)
+          .setHeader('Cache-Control', 'no-store')
+          .send(body)
+        return
+      }
+      const entries = await stores.configAudit.list({
+        limit: Number.isFinite(rawLimit) ? rawLimit : 200,
+        ...filters,
       })
       sendRedactedJson(res, 200, {
         ok: true,
         entries,
+        retentionTtlMs: stores.configAudit.effectiveTtlMs(),
+        prunedAtStartup: stores.configAudit.lastPrunedCount(),
         categories: ['key', 'policy', 'flag', 'limit', 'trusted_description', 'other'],
       })
     } catch (error) {
@@ -5896,15 +5993,27 @@ export async function createMcpAioApp(
 
   app.post('/api/tool-description-gate/approve', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    const schema = z.object({ tool: z.string().min(1).max(120), note: z.string().max(500).nullable().optional() })
+    const schema = z.object({
+      tool: z.string().min(1).max(300),
+      kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
+      note: z.string().max(500).nullable().optional(),
+    })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-approval-request' })
       return
     }
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
-    const before = (await stores.toolDescriptionGate.status()).pending.find((item) => item.tool === parsed.data.tool) ?? null
-    const result = await stores.toolDescriptionGate.approve(parsed.data.tool, caller?.label ?? 'operator', parsed.data.note ?? null)
+    const statusBefore = await stores.toolDescriptionGate.status()
+    const before = statusBefore.pending.find((item) =>
+      (item.subject ?? item.tool) === parsed.data.tool && (!parsed.data.kind || (item.subjectKind ?? 'tool') === parsed.data.kind),
+    ) ?? null
+    const result = await stores.toolDescriptionGate.approve(
+      parsed.data.tool,
+      caller?.label ?? 'operator',
+      parsed.data.note ?? null,
+      parsed.data.kind,
+    )
     if (!result.ok) {
       sendRedactedJson(res, 404, { ok: false, error: result.error })
       return
@@ -5912,25 +6021,37 @@ export async function createMcpAioApp(
     await recordConfigAudit(req, {
       category: 'trusted_description',
       action: 'approve',
-      target: parsed.data.tool,
-      before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind, findings: before.findings } : null,
-      after: { hash: result.approved?.hash, description: result.approved?.description, source: result.approved?.source },
+      target: parsed.data.kind && parsed.data.kind !== 'tool' ? `${parsed.data.kind}:${parsed.data.tool}` : parsed.data.tool,
+      before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind, subjectKind: before.subjectKind ?? 'tool', findings: before.findings } : null,
+      after: { hash: result.approved?.hash, description: result.approved?.description, source: result.approved?.source, subjectKind: result.approved?.subjectKind ?? parsed.data.kind ?? 'tool' },
       note: parsed.data.note ?? null,
     })
-    sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, approved: result.approved, status: await stores.toolDescriptionGate.status() })
+    sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, kind: parsed.data.kind ?? result.approved?.subjectKind ?? 'tool', approved: result.approved, status: await stores.toolDescriptionGate.status() })
   })
 
   app.post('/api/tool-description-gate/reject', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    const schema = z.object({ tool: z.string().min(1).max(120), note: z.string().max(500).nullable().optional() })
+    const schema = z.object({
+      tool: z.string().min(1).max(300),
+      kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
+      note: z.string().max(500).nullable().optional(),
+    })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-rejection-request' })
       return
     }
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
-    const before = (await stores.toolDescriptionGate.status()).pending.find((item) => item.tool === parsed.data.tool) ?? null
-    const result = await stores.toolDescriptionGate.reject(parsed.data.tool, caller?.label ?? 'operator', parsed.data.note ?? null)
+    const statusBefore = await stores.toolDescriptionGate.status()
+    const before = statusBefore.pending.find((item) =>
+      (item.subject ?? item.tool) === parsed.data.tool && (!parsed.data.kind || (item.subjectKind ?? 'tool') === parsed.data.kind),
+    ) ?? null
+    const result = await stores.toolDescriptionGate.reject(
+      parsed.data.tool,
+      caller?.label ?? 'operator',
+      parsed.data.note ?? null,
+      parsed.data.kind,
+    )
     if (!result.ok) {
       sendRedactedJson(res, 404, { ok: false, error: result.error })
       return
@@ -5938,17 +6059,22 @@ export async function createMcpAioApp(
     await recordConfigAudit(req, {
       category: 'trusted_description',
       action: 'reject',
-      target: parsed.data.tool,
-      before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind } : null,
+      target: parsed.data.kind && parsed.data.kind !== 'tool' ? `${parsed.data.kind}:${parsed.data.tool}` : parsed.data.tool,
+      before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind, subjectKind: before.subjectKind ?? 'tool' } : null,
       after: null,
       note: parsed.data.note ?? null,
     })
-    sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, status: await stores.toolDescriptionGate.status() })
+    sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, kind: parsed.data.kind ?? 'tool', status: await stores.toolDescriptionGate.status() })
   })
 
   app.put('/api/tool-description-gate/config', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    const schema = z.object({ mode: z.enum(['enforce', 'log-only']) })
+    const schema = z.object({
+      mode: z.enum(['enforce', 'log-only']).optional(),
+      pendingTtlMs: z.number().int().min(1000).max(31_536_000_000).optional(),
+    }).refine((value) => value.mode !== undefined || value.pendingTtlMs !== undefined, {
+      message: 'Provide mode or pendingTtlMs.',
+    })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-guard-config' })
@@ -5956,16 +6082,41 @@ export async function createMcpAioApp(
     }
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
     const before = await stores.toolDescriptionGate.status()
-    await stores.toolDescriptionGate.setMode(parsed.data.mode, caller?.label ?? 'operator')
+    if (parsed.data.mode !== undefined) {
+      await stores.toolDescriptionGate.setMode(parsed.data.mode, caller?.label ?? 'operator')
+    }
+    let pruned = 0
+    if (parsed.data.pendingTtlMs !== undefined) {
+      const ttlResult = await stores.toolDescriptionGate.setPendingTtlMs(parsed.data.pendingTtlMs, caller?.label ?? 'operator')
+      pruned = ttlResult.pruned
+    }
     const after = await stores.toolDescriptionGate.status()
-    await recordConfigAudit(req, {
-      category: 'flag',
-      action: 'update',
-      target: 'tool-description-gate.mode',
-      before: { mode: before.mode, effectiveMode: before.effectiveMode },
-      after: { mode: after.mode, effectiveMode: after.effectiveMode },
+    if (parsed.data.mode !== undefined) {
+      await recordConfigAudit(req, {
+        category: 'flag',
+        action: 'update',
+        target: 'tool-description-gate.mode',
+        before: { mode: before.mode, effectiveMode: before.effectiveMode },
+        after: { mode: after.mode, effectiveMode: after.effectiveMode },
+      })
+    }
+    if (parsed.data.pendingTtlMs !== undefined) {
+      await recordConfigAudit(req, {
+        category: 'flag',
+        action: 'update',
+        target: 'tool-description-gate.pendingTtlMs',
+        before: { pendingTtlMs: before.pendingTtlMs },
+        after: { pendingTtlMs: after.pendingTtlMs },
+      })
+    }
+    sendRedactedJson(res, 200, {
+      ok: true,
+      mode: after.mode,
+      effectiveMode: after.effectiveMode,
+      pendingTtlMs: after.pendingTtlMs,
+      pruned,
+      status: after,
     })
-    sendRedactedJson(res, 200, { ok: true, mode: after.mode, effectiveMode: after.effectiveMode, status: after })
   })
 
   // --- Policies & Approval Gates ---
@@ -7027,6 +7178,13 @@ export async function createMcpAioApp(
         publicKeyPem: parsed.data.publicKeyPem,
         addedBy: caller?.label ?? 'operator',
       })
+      await recordConfigAudit(req, {
+        category: 'key',
+        action: 'create',
+        target: `provenance-key/${key.keyId}`,
+        before: null,
+        after: { id: key.keyId, label: key.label, addedBy: key.addedBy ?? caller?.label ?? 'operator', trusted: true },
+      })
       sendRedactedJson(res, 201, { ok: true, key })
     } catch (error) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
@@ -7035,11 +7193,20 @@ export async function createMcpAioApp(
 
   app.delete('/api/skills/provenance/keys/:keyId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const beforeKeys = await skillProvenanceStore.listTrustedKeys().catch(() => [])
+    const beforeKey = beforeKeys.find((key) => key.keyId === req.params.keyId) ?? null
     const revoked = await skillProvenanceStore.revokeTrustedKey(req.params.keyId!)
     if (!revoked) {
       sendRedactedJson(res, 404, { ok: false, error: 'provenance-key-not-found' })
       return
     }
+    await recordConfigAudit(req, {
+      category: 'key',
+      action: 'revoke',
+      target: `provenance-key/${revoked.keyId}`,
+      before: beforeKey ? { id: beforeKey.keyId, label: beforeKey.label, trusted: true } : null,
+      after: { id: revoked.keyId, label: revoked.label, revoked: true },
+    })
     sendRedactedJson(res, 200, { ok: true, key: revoked })
   })
 
@@ -12177,6 +12344,14 @@ export async function createMcpAioApp(
           throw error
         }
         if (changed.includes('enabled') || changed.includes('intervalMs')) startRetentionPruneSchedule()
+        await recordConfigAudit(req, {
+          category: 'policy',
+          action: 'update',
+          target: 'observability.retention-schedule.config',
+          before: beforeSnapshot,
+          after: afterSnapshot,
+          note: comments || null,
+        })
         try {
           const event = await stores.events.record({
             name: 'observability.retention.schedule.updated',
@@ -16333,11 +16508,19 @@ export async function createMcpAioApp(
       return
     }
     try {
+      const beforeSnapshots = await stores.snapshots.getConfig().catch(() => null)
       const config = await stores.snapshots.updateConfig({
         ...parsed.data,
         triggers: parsed.data.triggers
           ? parsed.data.triggers.filter((t) => ALL_AUTO_MILESTONES.includes(t))
           : undefined,
+      })
+      await recordConfigAudit(req, {
+        category: 'policy',
+        action: 'update',
+        target: 'snapshots.config',
+        before: beforeSnapshots,
+        after: config,
       })
       sendRedactedJson(res, 200, { config })
     } catch (error) {
@@ -22102,6 +22285,18 @@ export async function createMcpAioApp(
         workflows: stores.workflows,
         dojoScheduler: stores.dojoScheduler,
       })
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'update',
+        target: `cost-attribution:${budget.targetType}:${budget.targetId}`,
+        before: null,
+        after: {
+          targetType: budget.targetType,
+          targetId: budget.targetId,
+          allocatedBudgetUsd: budget.allocatedBudgetUsd,
+          justificationNote: budget.justificationNote ?? null,
+        },
+      })
       hub.publish('traces_updated', {
         action: 'cost_attribution_budget_updated',
         targetType: budget.targetType,
@@ -22484,6 +22679,13 @@ export async function createMcpAioApp(
         memory: stores.memory,
         resourceGovernor: stores.resourceGovernor,
         collaborations: stores.collaborations,
+      })
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'update',
+        target: 'resource-notifications.config',
+        before: null,
+        after: { ...config },
       })
       hub.publish('resource_notification_updated', {
         action: 'config_updated',
@@ -23697,6 +23899,13 @@ export async function createMcpAioApp(
         traces: stores.traces,
         goals: stores.goals,
       })
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'update',
+        target: 'memory-sweeper.config',
+        before: null,
+        after: config,
+      })
       hub.publish('sweeper_prioritizer_updated', {
         action: 'sweeper_config_updated',
         config,
@@ -23880,6 +24089,17 @@ export async function createMcpAioApp(
     }
     try {
       const report = await stores.complianceBrainstorming.updateAuditorConfig(parsed.data)
+      await recordConfigAudit(req, {
+        category: 'policy',
+        action: 'update',
+        target: 'compliance-auditor.config',
+        before: null,
+        after: {
+          enabled: report.config.enabled,
+          intervalSeconds: report.config.intervalSeconds,
+          ...parsed.data,
+        },
+      })
       hub.publish('compliance_auditor_updated', {
         action: 'config_updated',
         enabled: report.config.enabled,
@@ -25462,6 +25682,13 @@ export async function createMcpAioApp(
           externalSessions: [...externalMcpSessions.values()],
         },
       )
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'update',
+        target: 'mcp-fleet.heartbeat-config',
+        before: null,
+        after: config,
+      })
       hub.publish('coordination_hub_updated', {
         action: 'mcp_fleet_heartbeat_config_updated',
         pollingEnabled: config.pollingEnabled,
@@ -26123,6 +26350,13 @@ export async function createMcpAioApp(
         },
         parsed.data,
       )
+      await recordConfigAudit(req, {
+        category: 'policy',
+        action: 'update',
+        target: 'behavior-audit.config',
+        before: null,
+        after: report.config,
+      })
       hub.publish('coordination_hub_updated', {
         action: 'config_updated',
         config: report.config,
@@ -26673,7 +26907,15 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-loop-guard-policy' })
       return
     }
+    const beforePolicy = await tokenLoopGuard.getPolicy(req.params.tokenId!).catch(() => null)
     const policy = await tokenLoopGuard.setPolicy(req.params.tokenId!, parsed.data)
+    await recordConfigAudit(req, {
+      category: 'policy',
+      action: 'update',
+      target: `loop-guard:${req.params.tokenId!}`,
+      before: beforePolicy,
+      after: policy,
+    })
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
@@ -26729,7 +26971,15 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-output-guardrail-policy' })
       return
     }
+    const beforeGuardrail = await outputGuardrailStore.getPolicy().catch(() => null)
     const policy = await outputGuardrailStore.updatePolicy(parsed.data)
+    await recordConfigAudit(req, {
+      category: 'policy',
+      action: 'update',
+      target: 'output-guardrail.config',
+      before: beforeGuardrail,
+      after: policy,
+    })
     sendRedactedJson(res, 200, { ok: true, policy })
   })
 
@@ -26979,6 +27229,13 @@ export async function createMcpAioApp(
   app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const status = await tokenLoopGuard.resetToken(req.params.tokenId!)
+    await recordConfigAudit(req, {
+      category: 'other',
+      action: 'reset',
+      target: `loop-guard:${req.params.tokenId!}`,
+      before: null,
+      after: { resetAt: new Date().toISOString(), policy: status.policy ?? null },
+    })
     sendRedactedJson(res, 200, { ok: true, status })
   })
 
@@ -27009,7 +27266,16 @@ export async function createMcpAioApp(
       return
     }
     try {
+      const beforeRules = await toolHookStore.list().catch(() => [])
+      const beforeRule = parsed.data.id ? beforeRules.find((rule) => rule.id === parsed.data.id) ?? null : null
       const rule = await toolHookStore.upsert(parsed.data)
+      await recordConfigAudit(req, {
+        category: 'policy',
+        action: beforeRule ? 'update' : 'create',
+        target: `hook:${rule.id}`,
+        before: beforeRule,
+        after: rule,
+      })
       sendRedactedJson(res, 200, { ok: true, rule })
     } catch (error) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
@@ -27018,7 +27284,18 @@ export async function createMcpAioApp(
 
   app.delete('/api/hooks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const beforeRules = await toolHookStore.list().catch(() => [])
+    const beforeRule = beforeRules.find((rule) => rule.id === req.params.id) ?? null
     const removed = await toolHookStore.remove(req.params.id!)
+    if (removed) {
+      await recordConfigAudit(req, {
+        category: 'policy',
+        action: 'delete',
+        target: `hook:${req.params.id!}`,
+        before: beforeRule,
+        after: null,
+      })
+    }
     sendRedactedJson(res, removed ? 200 : 404, { ok: removed, removed })
   })
 

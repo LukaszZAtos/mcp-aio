@@ -63,7 +63,7 @@ interface SafeTokenBudgetRow {
     limitTokens: number | null
     limitUsd: number | null
     warningPct: number
-    mode: 'report' | 'enforce'
+    mode: 'report' | 'enforce' | 'log-only'
     inputUsdPerMTok: number | null
     outputUsdPerMTok: number | null
   } | null
@@ -120,7 +120,7 @@ async function tokenBudgetsPayload(
   isAdmin: boolean,
 ): Promise<{
   restricted: boolean
-  defaultMode: 'report' | 'enforce'
+  defaultMode: 'report' | 'enforce' | 'log-only'
   defaultWarningPct: number
   items: SafeTokenBudgetRow[]
 }> {

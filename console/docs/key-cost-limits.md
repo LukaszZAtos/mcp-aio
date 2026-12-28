@@ -8,8 +8,9 @@ three dimensions on each key:
 - **cost in USD** (`limitUsd`, using the configured or shipped model rates).
 
 Any one limit is enough. `warningPct` defaults to **80**. New budgets default
-to `mode: "enforce"`: at 100% the key is cut off hard. `mode: "report"` stays
-available for observation-only budgets and is still accepted explicitly.
+to `mode: "enforce"`: at 100% the key is cut off hard. `mode: "log-only"`
+observes without blocking (new in R551), and `mode: "report"` stays available
+for legacy observation-only budgets.
 
 ## Warning and hard cutoff
 
@@ -42,13 +43,38 @@ in `enforce` mode and any limit is reached:
   `hardCutoff`; non-admin callers get `restricted: true` and empty items).
   Each row carries `state`, `warning`, `hardCutoff`, `budget` and `snapshot`.
 
+## R551 budget editor and scoped limits
+
+- `console/src/components/TokenBudgetEditor.tsx` is a lazy component in the
+  Costs view. It edits one key at a time through the existing
+  `PUT /api/token-budgets/:tokenId` and `DELETE /api/tokens/:id/budget` routes:
+  calls, tokens, USD, period, warning threshold, `enforce`/`log-only` mode and
+  per-group or per-model limit rows.
+- `groupLimits` maps a tool group name to `{ limitCalls?, limitTokens?,
+  limitUsd?, warningPct?, mode? }`; a group row needs at least one limit.
+- `modelLimits` maps a model id (from `arguments.model`, `modelId`,
+  `targetModel`, `modelName` or `providerModel`, including `options`/`config`/
+  `params` nesting) to an override. Blank model fields inherit the tool group
+  budget when that group has a limit, otherwise the key budget.
+- Server validation returns a readable 400 error, for example
+  `Token budget group "memory" must set limitTokens, limitUsd or limitCalls.`
+  Every change still goes through `recordConfigAudit` with before/after values.
+- Scoped counters are stored beside the key counter as `${tokenId}::group:<name>`
+  or `${tokenId}::model:<name>`; `clear` removes the key and its scoped
+  counters. Refusals name the scope, for example `Token day budget for group
+  "memory" exceeded...`, and carry `scopeType`/`scopeName` in `_meta.tokenBudget`,
+  the trace and the structured log line.
+
 ## API
 
 - `PUT /api/token-budgets/:tokenId` (or `PUT /api/tokens/:id/budget`) accepts
-  `{ period, limitCalls?, limitTokens?, limitUsd?, warningPct?, mode? }`.
+  `{ period, limitCalls?, limitTokens?, limitUsd?, warningPct?, mode?,
+  groupLimits?, modelLimits? }`.
 - `DELETE /api/tokens/:id/budget` clears the budget and counters.
 - `GET /api/token-budgets` returns the rows and default mode/warning.
 
 Every create, update and delete is written to the configuration audit trail.
-Tests: `tests/key-cost-limits.test.ts` and `tests/token-budget.test.ts`. Proof:
-`console/docs/proof/r550-audit.md`.
+Tests: `tests/key-cost-limits.test.ts`, `tests/token-budget.test.ts` and
+`tests/r551-budget-editor.test.ts` (editor source, validation, log-only,
+group enforcement, model inheritance, config audit). Proof:
+`console/docs/proof/r550-audit.md` and `console/docs/proof/r551-audit.md`.

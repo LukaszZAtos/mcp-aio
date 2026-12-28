@@ -16,7 +16,7 @@ import { config, type Config } from './config.js'
 import { PullRequestService } from './git/pull-request.js'
 import { DeploymentService } from './deploy/deployment.js'
 import { GitService } from './git/service.js'
-import { ensureDir } from './lib/fsx.js'
+import { ensureDir, slugify } from './lib/fsx.js'
 import { installDeterministicListings, LIST_CACHE_HINTS } from './lib/list-order.js'
 import {
   auditToolNames,
@@ -110,6 +110,7 @@ import { ObservabilityFeedbackStore } from './store/observability-feedback.js'
 import { ObservabilityTaskStore } from './store/observability-tasks.js'
 import { TokenLoopGuard } from './lib/token-loop-guard.js'
 import {
+  resolveTokenBudgetConfig,
   withTokenBudgetMeta,
   type TokenBudgetConfig,
   type TokenBudgetSnapshot,
@@ -255,6 +256,33 @@ import { registerInstinctTools } from './tools/instincts.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
+
+interface PendingTokenBudgetCheck {
+  tokenId: string
+  config: TokenBudgetConfig
+  precheck: TokenBudgetSnapshot
+  scope?: { key: string; type: 'group' | 'model'; name: string }
+}
+
+function extractBudgetModelFromArgs(args: unknown): string | null {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return null
+  const record = args as Record<string, unknown>
+  const keys = ['model', 'modelId', 'targetModel', 'modelName', 'providerModel']
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 120)
+  }
+  for (const nestedKey of ['options', 'config', 'params']) {
+    const nested = record[nestedKey]
+    if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+      for (const key of keys) {
+        const value = (nested as Record<string, unknown>)[key]
+        if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 120)
+      }
+    }
+  }
+  return null
+}
 
 export interface UnifiedStores {
   config: Config
@@ -1318,6 +1346,15 @@ export async function createUnifiedStores(
     loggedQuarantineHomes.add(cfg.home)
     process.stderr.write(`[agent-env-mcp] ${describeQuarantineForLog()}\n`)
   }
+  // R551: scan installed skill descriptions into the same baseline and pending
+  // queue as tools, resources and prompts.
+  for (const skill of await skills.list().catch(() => [])) {
+    toolDescriptionGate.inspectSubject({
+      subjectKind: 'skill',
+      subject: skill.slug,
+      description: skill.description,
+    })
+  }
 
   return {
     config: cfg,
@@ -2247,12 +2284,17 @@ function installPolicyGuardAndFilter(
               },
             },
           })
+          const subjectKind = gate.subjectKind ?? 'tool'
+          const subject = gate.subject ?? name
           const refusalBody = {
             ok: false,
             code: 'TOOL_DESCRIPTION_APPROVAL_REQUIRED',
             message: gate.message,
             hint: gate.hint,
-            tool: name,
+            tool: subject,
+            subject,
+            subjectKind,
+            objectKind: subjectKind,
             reason: gate.reason,
             descriptionHash: gate.hash,
             findings: gate.findings,
@@ -2262,6 +2304,9 @@ function installPolicyGuardAndFilter(
             pending: gate.pending
               ? {
                   kind: gate.pending.kind,
+                  subjectKind,
+                  objectKind: subjectKind,
+                  subject,
                   detectedAt: gate.pending.detectedAt,
                   previousHash: gate.pending.previousHash,
                   previousDescription: gate.pending.previousDescription,
@@ -2271,6 +2316,75 @@ function installPolicyGuardAndFilter(
           return {
             isError: true,
             content: [{ type: 'text', text: JSON.stringify(refusalBody, null, 2) }],
+          }
+        }
+      }
+      // R551: skill descriptions use the same gate when a skill is read or an
+      // existing skill is updated with a changed description.
+      if (name === 'skill_read' || name === 'skill_create') {
+        const skillName = typeof rawArgs.name === 'string' ? rawArgs.name.trim() : ''
+        if (skillName) {
+          const existingSkill = skillName.startsWith('skill://')
+            ? null
+            : await stores.skills.read(name === 'skill_read' ? skillName : slugify(skillName, 'skill')).catch(() => null)
+          if (existingSkill) {
+            const skillDescription = name === 'skill_create' && typeof rawArgs.description === 'string'
+              ? rawArgs.description
+              : existingSkill.description
+            if (skillDescription !== existingSkill.description || name === 'skill_read') {
+              const skillGate = await stores.toolDescriptionGate.inspectCall({
+                tool: existingSkill.slug,
+                subjectKind: 'skill',
+                subject: existingSkill.slug,
+                description: skillDescription,
+                arguments: rawArgs,
+                sessionId: mcpRequestStateStorage.getStore()?.sessionId ?? options.sessionId,
+                tokenId: mcpRequestStateStorage.getStore()?.tokenId ?? options.mrtr?.tokenId ?? null,
+                agent: mcpRequestStateStorage.getStore()?.agent ?? options.agent,
+              })
+              if (skillGate.action === 'block') {
+                const subjectKind = 'skill'
+                const refusalBody = {
+                  ok: false,
+                  code: 'TOOL_DESCRIPTION_APPROVAL_REQUIRED',
+                  message: skillGate.message,
+                  hint: skillGate.hint,
+                  tool: existingSkill.slug,
+                  subject: existingSkill.slug,
+                  subjectKind,
+                  objectKind: subjectKind,
+                  reason: skillGate.reason,
+                  descriptionHash: skillGate.hash,
+                  findings: skillGate.findings,
+                  mode: skillGate.mode,
+                  arguments: rawArgs,
+                  invocation: skillGate.pending?.invocation ?? null,
+                  pending: skillGate.pending
+                    ? {
+                        kind: skillGate.pending.kind,
+                        subjectKind,
+                        objectKind: subjectKind,
+                        subject: existingSkill.slug,
+                        detectedAt: skillGate.pending.detectedAt,
+                        previousHash: skillGate.pending.previousHash,
+                        previousDescription: skillGate.pending.previousDescription,
+                      }
+                    : null,
+                }
+                writeLog({
+                  level: 'warning',
+                  msg: `tools/call description gate: subjectKind=skill subject=${existingSkill.slug} result=TOOL_DESCRIPTION_APPROVAL_REQUIRED reason=${skillGate.reason} mode=${skillGate.mode}`,
+                  method: 'tools/call',
+                  tool: name,
+                  durationMs: 0,
+                  status: 'error',
+                })
+                return {
+                  isError: true,
+                  content: [{ type: 'text', text: JSON.stringify(refusalBody, null, 2) }],
+                }
+              }
+            }
           }
         }
       }
@@ -4155,6 +4269,169 @@ export function buildMcpServerInstance(
     bucket.set(cacheKey, created)
     template = created
   }
+  // R551: wrap resource and prompt registrations so every description enters
+  // the same baseline/pending gate and a changed or suspicious description
+  // blocks reads with the same code as tools.
+  if (!options?.internalCatalog) {
+    const gateKnownTools = TOOL_GROUPS.flatMap((entry) => entry.tools)
+    const gateContext = () => {
+      const state = mcpRequestStateStorage.getStore()
+      return {
+        sessionId: state?.sessionId ?? sessionId,
+        tokenId: state?.tokenId ?? options?.mrtr?.tokenId ?? null,
+        agent: state?.agent ?? agent,
+      }
+    }
+    const refusalPayload = (
+      decision: Awaited<ReturnType<ToolDescriptionGateStore['inspectCall']>>,
+      args: Record<string, unknown>,
+    ): Record<string, unknown> => {
+      const subjectKind = decision.subjectKind ?? 'tool'
+      const subject = decision.subject ?? decision.tool
+      return {
+        ok: false,
+        code: 'TOOL_DESCRIPTION_APPROVAL_REQUIRED',
+        message: decision.message,
+        hint: decision.hint,
+        tool: subject,
+        subject,
+        subjectKind,
+        objectKind: subjectKind,
+        reason: decision.reason,
+        descriptionHash: decision.hash,
+        findings: decision.findings,
+        mode: decision.mode,
+        arguments: args,
+        invocation: decision.pending?.invocation ?? null,
+        pending: decision.pending
+          ? {
+              kind: decision.pending.kind,
+              subjectKind,
+              objectKind: subjectKind,
+              subject,
+              detectedAt: decision.pending.detectedAt,
+              previousHash: decision.pending.previousHash,
+              previousDescription: decision.pending.previousDescription,
+            }
+          : null,
+      }
+    }
+    const patchableServer = server as unknown as {
+      registerResource: (...args: unknown[]) => unknown
+      registerPrompt: (...args: unknown[]) => unknown
+    }
+    const originalRegisterResource = patchableServer.registerResource.bind(server)
+    patchableServer.registerResource = (
+      resourceName: unknown,
+      target: unknown,
+      metadata: unknown,
+      handler: unknown,
+    ) => {
+      const meta = (metadata && typeof metadata === 'object' ? metadata : {}) as { description?: unknown; title?: unknown }
+      const subject = typeof target === 'string'
+        ? target
+        : (target as { uriTemplate?: { toString?: () => string } } | null)?.uriTemplate?.toString?.() ?? String(resourceName)
+      const description = typeof meta.description === 'string'
+        ? meta.description
+        : typeof meta.title === 'string'
+          ? meta.title
+          : ''
+      stores.toolDescriptionGate.inspectSubject({
+        subjectKind: 'resource',
+        subject,
+        description,
+        knownTools: gateKnownTools,
+      })
+      const wrapped = async (uri: URL, variables?: unknown, extra?: unknown) => {
+        let subjectKind: 'resource' | 'skill' = 'resource'
+        let gateSubject = subject
+        let gateDescription = description
+        const href = uri?.href ?? String(uri ?? '')
+        if (href.startsWith('agentenv://skills/') || href.startsWith('skill://')) {
+          const raw = href.startsWith('agentenv://skills/')
+            ? href.slice('agentenv://skills/'.length)
+            : href.slice('skill://'.length)
+          const parts = raw.split(/[/?#]/).map((part) => decodeURIComponent(part)).filter(Boolean)
+          const slug = parts[0] === 'mcp-aio' ? parts[1] ?? '' : parts[0] ?? ''
+          const skill = slug ? await stores.skills.read(slug).catch(() => null) : null
+          if (skill) {
+            subjectKind = 'skill'
+            gateSubject = skill.slug
+            gateDescription = skill.description
+          }
+        }
+        const gate = await stores.toolDescriptionGate.inspectCall({
+          tool: gateSubject,
+          subjectKind,
+          subject: gateSubject,
+          description: gateDescription,
+          arguments: { uri: href, ...(variables !== undefined ? { variables } : {}) },
+          ...gateContext(),
+        })
+        if (gate.action === 'block') {
+          writeLog({
+            level: 'warning',
+            msg: `resources/read description gate: subjectKind=${subjectKind} subject=${gateSubject} result=TOOL_DESCRIPTION_APPROVAL_REQUIRED reason=${gate.reason} mode=${gate.mode}`,
+            method: 'resources/read',
+            tool: gateSubject,
+            durationMs: 0,
+            status: 'error',
+          })
+          throw new ProtocolError(
+            -32000,
+            `TOOL_DESCRIPTION_APPROVAL_REQUIRED: ${gate.message}`,
+            refusalPayload(gate, { uri: href, ...(variables !== undefined ? { variables } : {}) }),
+          )
+        }
+        return (handler as (u: URL, v?: unknown, e?: unknown) => Promise<unknown>)(uri, variables, extra)
+      }
+      return originalRegisterResource(resourceName, target, metadata, wrapped)
+    }
+    const originalRegisterPrompt = patchableServer.registerPrompt.bind(server)
+    patchableServer.registerPrompt = (promptName: unknown, config: unknown, handler: unknown) => {
+      const cfg = (config && typeof config === 'object' ? config : {}) as { description?: unknown; title?: unknown }
+      const description = typeof cfg.description === 'string'
+        ? cfg.description
+        : typeof cfg.title === 'string'
+          ? cfg.title
+          : ''
+      const subject = String(promptName)
+      stores.toolDescriptionGate.inspectSubject({
+        subjectKind: 'prompt',
+        subject,
+        description,
+        knownTools: gateKnownTools,
+      })
+      const wrapped = async (args: unknown, extra?: unknown) => {
+        const gate = await stores.toolDescriptionGate.inspectCall({
+          tool: subject,
+          subjectKind: 'prompt',
+          subject,
+          description,
+          arguments: args && typeof args === 'object' ? (args as Record<string, unknown>) : {},
+          ...gateContext(),
+        })
+        if (gate.action === 'block') {
+          const gateArgs = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
+          writeLog({
+            level: 'warning',
+            msg: `prompts/get description gate: subjectKind=prompt subject=${subject} result=TOOL_DESCRIPTION_APPROVAL_REQUIRED reason=${gate.reason} mode=${gate.mode}`,
+            method: 'prompts/get',
+            tool: subject,
+            durationMs: 0,
+            status: 'error',
+          })
+          throw new ProtocolError(
+            -32000,
+            `TOOL_DESCRIPTION_APPROVAL_REQUIRED: ${gate.message}`,
+            refusalPayload(gate, gateArgs),
+          )
+        }
+        return (handler as (a: unknown, e?: unknown) => Promise<unknown>)(args, extra)
+      }
+      return originalRegisterPrompt(promptName, config, wrapped)
+    }
+  }
   registerMcpAppsResources(server)
   // R83: Skills over MCP (SEP-2640): methods skills/list + skills/get and a
   // skill:// resource template over promoted skills and repo playbooks. No
@@ -4370,7 +4647,7 @@ export function buildMcpServerInstance(
   server.server.use('tools/call', async (request, ctx, next) => {
     const params = (request.params ?? {}) as { name?: unknown; arguments?: unknown }
     const name = typeof params.name === 'string' ? params.name : null
-    let pendingTokenBudget: { tokenId: string; config: TokenBudgetConfig; precheck: TokenBudgetSnapshot } | null = null
+    let pendingTokenBudgets: PendingTokenBudgetCheck[] = []
     // R210 (G2): optional per-token period budget. Operator sessions have no
     // token id and are always unlimited; tokens without a budget never read or
     // write counters. Report mode only attaches state and never blocks.
@@ -4381,109 +4658,147 @@ export function buildMcpServerInstance(
       if (budgetConfig) {
         const tokenRef = toolRateLimitTokenRef(budgetTokenId)
         try {
-          const decision = await stores.tokenBudgets.inspect(budgetTokenId, budgetConfig)
-          const snapshot = decision.snapshot
-          if (!decision.allowed) {
-            const retryAfterMs = Math.max(1, snapshot.retryAfterSeconds * 1000)
-            const hint = snapshot.hint
-            const denial = makeAuthorizationDenial({
-              code: 'TOKEN_BUDGET_EXCEEDED',
-              reason: 'token_budget_exceeded',
-              requestable: false,
-              retryable: true,
-              approvable: false,
-              legacyCode: 'TOKEN_BUDGET_EXCEEDED',
-              retryAfterMs,
-              retryAfterSeconds: snapshot.retryAfterSeconds,
-              next_step: hint,
-              tokenBudget: snapshot,
-              remediation: { hint, command: null, url: null },
+          const budgetChecks: Array<{ config: TokenBudgetConfig; scope?: PendingTokenBudgetCheck['scope'] }> = [
+            { config: budgetConfig },
+          ]
+          const groupName = TOOL_GROUPS.find((entry) => entry.tools.includes(name))?.group ?? 'system'
+          const groupConfig = resolveTokenBudgetConfig(budgetConfig, 'group', groupName)
+          if (groupConfig) {
+            budgetChecks.push({
+              config: groupConfig,
+              scope: { key: `group:${groupName}`, type: 'group', name: groupName },
             })
-            const refusal = withTokenBudgetMeta(
-              attachAuthorizationDenial(
-                failCode(
-                  'TOKEN_BUDGET_EXCEEDED',
-                  `Token ${snapshot.period} budget exceeded: ${snapshot.usedTokens} / ${snapshot.limitTokens ?? 'unlimited'} tokens, ${snapshot.usedUsd} / ${snapshot.limitUsd ?? 'unlimited'} USD and ${snapshot.calls} / ${snapshot.limitCalls ?? 'unlimited'} calls used. Tool "${name}" was not run (hard cutoff at 100%). Retry after ${snapshot.retryAfterSeconds} seconds.`,
-                  hint,
-                ),
-                denial,
-              ),
-              snapshot,
-            )
-            stores.traces.record({
-              sessionId,
-              agent,
-              tokenId: traceTokenId(),
-              kind: 'tool',
-              tool: name,
-              status: 'error',
-              durationMs: 0,
-              error: 'TOKEN_BUDGET_EXCEEDED',
-              outputChars: 0,
-              outputBytes: 0,
-              tokens: 0,
-              resultTokens: 0,
-              tokensMeasured: false,
-              tokenizer: 'none',
-              tokenizerVersion: 'none',
-              tokenEstimateReason: 'call refused by per-token period budget before execution; no payload was measured',
-              profile: traceProfile,
-              meta: {
-                ...userLanguageTraceFields(currentUserLanguage()),
-                tokenBudget: {
-                  ...snapshot,
-                  result: 'denied',
-                  tool: name,
-                  tokenRef,
-                },
-                budgetStop: true,
-                scope: 'token',
-              },
-            })
-            writeLog({
-              level: 'warning',
-              msg: `tools/call token budget: tool=${name} token=${tokenRef} period=${snapshot.period} result=TOKEN_BUDGET_EXCEEDED exceededBy=${snapshot.exceededBy ?? 'limit'} calls=${snapshot.calls}/${snapshot.limitCalls ?? 'unlimited'} tokens=${snapshot.usedTokens}/${snapshot.limitTokens ?? 'unlimited'} usd=${snapshot.usedUsd}/${snapshot.limitUsd ?? 'unlimited'} retryAfter=${snapshot.retryAfterSeconds}s`,
-              method: 'tools/call',
-              tool: name,
-              durationMs: 0,
-              status: 'error',
-            })
-            options?.onTokenBudgetExceeded?.({
-              tool: name,
-              tokenRef,
-              retryAfterMs,
-              retryAfterSeconds: snapshot.retryAfterSeconds,
-              period: snapshot.period,
-              resetsAt: snapshot.windowEnd,
-            })
-            // R223: a budget lowered below current usage can deny before any
-            // charge; claim the exceeded alert once per window here too.
-            const alertClaim = await stores.tokenBudgets
-              .claimAlert(budgetTokenId, budgetConfig, snapshot.exceeded ? 'exceeded' : 'warning')
-              .catch(() => null)
-            if (alertClaim?.claimed) {
-              const recorded = await recordBudgetAlert(
-                alertClaim.snapshot.exceeded ? 'exceeded' : 'warning',
-                alertClaim.snapshot,
-                budgetTokenId,
-              )
-              if (recorded) await notifyAlertResource()
-            }
-            if (otel?.enabled) {
-              void emitOtelBudgetState(
-                {
-                  state: snapshot.state,
-                  period: snapshot.period,
-                  usedPct: snapshot.usedPct,
-                  profile: traceProfile,
-                  tokenLabel: shortTokenLabel(budgetTokenId),
-                },
-                otel,
-              )
-            }
-            return refusal
           }
-          pendingTokenBudget = { tokenId: budgetTokenId, config: budgetConfig, precheck: snapshot }
+          const modelName = extractBudgetModelFromArgs(params.arguments)
+          if (modelName && budgetConfig.modelLimits?.[modelName]) {
+            const modelConfig = resolveTokenBudgetConfig(
+              budgetConfig,
+              'model',
+              modelName,
+              groupConfig ?? budgetConfig,
+            )
+            if (modelConfig) {
+              budgetChecks.push({
+                config: modelConfig,
+                scope: { key: `model:${modelName}`, type: 'model', name: modelName },
+              })
+            }
+          }
+          const checksToCharge: PendingTokenBudgetCheck[] = []
+          for (const check of budgetChecks) {
+            const decision = await stores.tokenBudgets.inspect(budgetTokenId, check.config, Date.now(), check.scope)
+            const snapshot = decision.snapshot
+            if (!decision.allowed) {
+              const retryAfterMs = Math.max(1, snapshot.retryAfterSeconds * 1000)
+              const hint = snapshot.hint
+              const scopeRef = check.scope ? `${tokenRef}::${check.scope.key}` : tokenRef
+              const denial = makeAuthorizationDenial({
+                code: 'TOKEN_BUDGET_EXCEEDED',
+                reason: 'token_budget_exceeded',
+                requestable: false,
+                retryable: true,
+                approvable: false,
+                legacyCode: 'TOKEN_BUDGET_EXCEEDED',
+                retryAfterMs,
+                retryAfterSeconds: snapshot.retryAfterSeconds,
+                next_step: hint,
+                tokenBudget: snapshot,
+                remediation: { hint, command: null, url: null },
+              })
+              const budgetLabel = snapshot.scopeType
+                ? `Token ${snapshot.period} budget for ${snapshot.scopeType} "${snapshot.scopeName}"`
+                : `Token ${snapshot.period} budget`
+              const refusal = withTokenBudgetMeta(
+                attachAuthorizationDenial(
+                  failCode(
+                    'TOKEN_BUDGET_EXCEEDED',
+                    `${budgetLabel} exceeded: ${snapshot.usedTokens} / ${snapshot.limitTokens ?? 'unlimited'} tokens, ${snapshot.usedUsd} / ${snapshot.limitUsd ?? 'unlimited'} USD and ${snapshot.calls} / ${snapshot.limitCalls ?? 'unlimited'} calls used. Tool "${name}" was not run (hard cutoff at 100%). Retry after ${snapshot.retryAfterSeconds} seconds.`,
+                    hint,
+                  ),
+                  denial,
+                ),
+                snapshot,
+              )
+              stores.traces.record({
+                sessionId,
+                agent,
+                tokenId: traceTokenId(),
+                kind: 'tool',
+                tool: name,
+                status: 'error',
+                durationMs: 0,
+                error: 'TOKEN_BUDGET_EXCEEDED',
+                outputChars: 0,
+                outputBytes: 0,
+                tokens: 0,
+                resultTokens: 0,
+                tokensMeasured: false,
+                tokenizer: 'none',
+                tokenizerVersion: 'none',
+                tokenEstimateReason: 'call refused by per-token period budget before execution; no payload was measured',
+                profile: traceProfile,
+                meta: {
+                  ...userLanguageTraceFields(currentUserLanguage()),
+                  tokenBudget: {
+                    ...snapshot,
+                    result: 'denied',
+                    tool: name,
+                    tokenRef: scopeRef,
+                  },
+                  budgetStop: true,
+                  scope: check.scope ? check.scope.type : 'token',
+                  ...(check.scope ? { scopeName: check.scope.name } : {}),
+                },
+              })
+              writeLog({
+                level: 'warning',
+                msg: `tools/call token budget: tool=${name} token=${scopeRef} period=${snapshot.period} model=${modelName ?? 'none'} scope=${check.scope ? `${check.scope.type}:${check.scope.name}` : 'token'} result=TOKEN_BUDGET_EXCEEDED exceededBy=${snapshot.exceededBy ?? 'limit'} calls=${snapshot.calls}/${snapshot.limitCalls ?? 'unlimited'} tokens=${snapshot.usedTokens}/${snapshot.limitTokens ?? 'unlimited'} usd=${snapshot.usedUsd}/${snapshot.limitUsd ?? 'unlimited'} retryAfter=${snapshot.retryAfterSeconds}s`,
+                method: 'tools/call',
+                tool: name,
+                durationMs: 0,
+                status: 'error',
+              })
+              options?.onTokenBudgetExceeded?.({
+                tool: name,
+                tokenRef: scopeRef,
+                retryAfterMs,
+                retryAfterSeconds: snapshot.retryAfterSeconds,
+                period: snapshot.period,
+                resetsAt: snapshot.windowEnd,
+              })
+              const alertClaim = await stores.tokenBudgets
+                .claimAlert(budgetTokenId, check.config, snapshot.exceeded ? 'exceeded' : 'warning', Date.now(), check.scope)
+                .catch(() => null)
+              if (alertClaim?.claimed) {
+                const recorded = await recordBudgetAlert(
+                  alertClaim.snapshot.exceeded ? 'exceeded' : 'warning',
+                  alertClaim.snapshot,
+                  budgetTokenId,
+                )
+                if (recorded) await notifyAlertResource()
+              }
+              if (otel?.enabled) {
+                void emitOtelBudgetState(
+                  {
+                    state: snapshot.state,
+                    period: snapshot.period,
+                    usedPct: snapshot.usedPct,
+                    profile: traceProfile,
+                    tokenLabel: shortTokenLabel(budgetTokenId),
+                  },
+                  otel,
+                )
+              }
+              return refusal
+            }
+            checksToCharge.push({
+              tokenId: budgetTokenId,
+              config: check.config,
+              precheck: snapshot,
+              ...(check.scope ? { scope: check.scope } : {}),
+            })
+          }
+          pendingTokenBudgets = checksToCharge
         } catch (error) {
           writeLog({
             level: 'warning',
@@ -4909,18 +5224,26 @@ export function buildMcpServerInstance(
           })
           .catch(() => {})
       }
-      if (pendingTokenBudget) {
+      if (pendingTokenBudgets.length > 0) {
         try {
           const text = error instanceof Error ? error.message : String(error)
           const inputText = JSON.stringify(params.arguments ?? {})
           const inputTokens = Math.max(1, Math.ceil(inputText.length / 4))
           const outputTokens = Math.max(0, Math.ceil(text.length / 4))
-          const charged = await stores.tokenBudgets.chargeWithAlerts(pendingTokenBudget.tokenId, pendingTokenBudget.config, {
-            tokens: inputTokens + outputTokens,
-            inputTokens,
-            outputTokens,
-          })
-          await applyBudgetChargeAlerts(charged, pendingTokenBudget.tokenId)
+          for (const pending of pendingTokenBudgets) {
+            const charged = await stores.tokenBudgets.chargeWithAlerts(
+              pending.tokenId,
+              pending.config,
+              {
+                tokens: inputTokens + outputTokens,
+                inputTokens,
+                outputTokens,
+              },
+              Date.now(),
+              pending.scope,
+            )
+            await applyBudgetChargeAlerts(charged, pending.tokenId)
+          }
         } catch {
           // Budget accounting must never hide the original tool error.
         }
@@ -4955,10 +5278,11 @@ export function buildMcpServerInstance(
         }
       }
     }
-    if (!pendingTokenBudget) return budgetedResult
+    if (pendingTokenBudgets.length === 0) return budgetedResult
+    const baseBudget = pendingTokenBudgets.find((pending) => !pending.scope) ?? pendingTokenBudgets[0]!
     try {
       const usage = getToolCallUsage(budgetedResult)
-      let snapshot = pendingTokenBudget.precheck
+      let baseSnapshot = baseBudget.precheck
       if (!usage || usage.executed !== false) {
         let tokens = usage?.tokens
         let inputTokens = usage?.inputTokens
@@ -4976,19 +5300,23 @@ export function buildMcpServerInstance(
           outputTokens = Math.max(0, Math.ceil(resultText.length / 4))
           tokens = Math.max(1, inputTokens + outputTokens)
         }
-        const charged = await stores.tokenBudgets.chargeWithAlerts(
-          pendingTokenBudget.tokenId,
-          pendingTokenBudget.config,
-          {
-            tokens: tokens ?? 0,
-            inputTokens: inputTokens ?? 0,
-            outputTokens: outputTokens ?? 0,
-          },
-        )
-        snapshot = charged.snapshot
-        await applyBudgetChargeAlerts(charged, pendingTokenBudget.tokenId)
+        for (const pending of pendingTokenBudgets) {
+          const charged = await stores.tokenBudgets.chargeWithAlerts(
+            pending.tokenId,
+            pending.config,
+            {
+              tokens: tokens ?? 0,
+              inputTokens: inputTokens ?? 0,
+              outputTokens: outputTokens ?? 0,
+            },
+            Date.now(),
+            pending.scope,
+          )
+          if (!pending.scope) baseSnapshot = charged.snapshot
+          await applyBudgetChargeAlerts(charged, pending.tokenId)
+        }
       }
-      return withTokenBudgetMeta(budgetedResult, snapshot) as typeof budgetedResult
+      return withTokenBudgetMeta(budgetedResult, baseSnapshot) as typeof budgetedResult
     } catch (error) {
       writeLog({
         level: 'warning',
@@ -4996,7 +5324,7 @@ export function buildMcpServerInstance(
         method: 'tools/call',
         tool: name,
       })
-      return withTokenBudgetMeta(budgetedResult, pendingTokenBudget.precheck) as typeof budgetedResult
+      return withTokenBudgetMeta(budgetedResult, baseBudget.precheck) as typeof budgetedResult
     }
   })
 

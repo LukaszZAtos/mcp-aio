@@ -11753,5 +11753,245 @@
     "key": "costs.tokenBudgets.remainingCalls",
     "pl": "Pozostalo: {remaining}",
     "en": "Remaining: {remaining}"
+  },
+  {
+    "key": "r551.budget.addGroup",
+    "pl": "Dodaj limit grupy",
+    "en": "Add group limit"
+  },
+  {
+    "key": "r551.budget.addModel",
+    "pl": "Dodaj limit modelu",
+    "en": "Add model limit"
+  },
+  {
+    "key": "r551.budget.callsLabel",
+    "pl": "Wywolania",
+    "en": "Calls"
+  },
+  {
+    "key": "r551.budget.clear",
+    "pl": "Usun budzet",
+    "en": "Clear budget"
+  },
+  {
+    "key": "r551.budget.cleared",
+    "pl": "Usunieto budzet.",
+    "en": "Budget cleared."
+  },
+  {
+    "key": "r551.budget.errorCalls",
+    "pl": "Limit wywolan musi byc liczba calkowita co najmniej 1.",
+    "en": "Call limit must be a whole number of at least 1."
+  },
+  {
+    "key": "r551.budget.errorClear",
+    "pl": "Nie udalo sie usunac budzetu.",
+    "en": "Could not clear the budget."
+  },
+  {
+    "key": "r551.budget.errorGroupLimit",
+    "pl": "Grupa {0} musi miec limit wywolan, tokenow albo USD.",
+    "en": "Group {0} must set calls, tokens or USD limit."
+  },
+  {
+    "key": "r551.budget.errorLimit",
+    "pl": "Ustaw co najmniej jeden limit: wywolania, tokeny albo USD.",
+    "en": "Set at least one of calls, tokens or USD."
+  },
+  {
+    "key": "r551.budget.errorNumber",
+    "pl": "Limity i prog ostrzegania musza byc liczbami.",
+    "en": "Limits and warning threshold must be numbers."
+  },
+  {
+    "key": "r551.budget.errorSave",
+    "pl": "Nie udalo sie zapisac budzetu.",
+    "en": "Could not save the budget."
+  },
+  {
+    "key": "r551.budget.errorScopeDuplicate",
+    "pl": "Zakres {0} jest powtorzony.",
+    "en": "Scope {0} is duplicated."
+  },
+  {
+    "key": "r551.budget.errorScopeEmpty",
+    "pl": "Zakres {0} musi miec limit, tryb albo prog ostrzegania.",
+    "en": "Scope {0} needs at least one limit, mode or warning threshold."
+  },
+  {
+    "key": "r551.budget.errorScopeName",
+    "pl": "Kazdy zakres musi miec nazwe.",
+    "en": "Every scope needs a name."
+  },
+  {
+    "key": "r551.budget.errorTokens",
+    "pl": "Limit tokenow musi byc liczba calkowita co najmniej 1.",
+    "en": "Token limit must be a whole number of at least 1."
+  },
+  {
+    "key": "r551.budget.errorUsd",
+    "pl": "Limit USD musi byc wiekszy od 0.",
+    "en": "USD limit must be greater than 0."
+  },
+  {
+    "key": "r551.budget.errorWarning",
+    "pl": "Prog ostrzegania musi byc miedzy 1 i 100.",
+    "en": "Warning threshold must be between 1 and 100."
+  },
+  {
+    "key": "r551.budget.groupNamePlaceholder",
+    "pl": "Grupa narzedzi, np. memory",
+    "en": "Tool group, e.g. memory"
+  },
+  {
+    "key": "r551.budget.hint",
+    "pl": "Edytuj limity wywolan, tokenow i USD, prog ostrzegania, tryb enforce albo log-only oraz limity per grupa i per model. Model dziedziczy limity grupy albo klucza w pustych polach. Kazda zmiana trafia do dziennika audytu konfiguracji.",
+    "en": "Edit calls, tokens and USD limits, warning threshold, enforce or log-only mode, and per-group or per-model limits. A model inherits its group or key limits for blank fields. Every change is written to the config audit log."
+  },
+  {
+    "key": "r551.budget.inherit",
+    "pl": "Dziedzicz",
+    "en": "Inherit"
+  },
+  {
+    "key": "r551.budget.keyLabel",
+    "pl": "Klucz",
+    "en": "Key"
+  },
+  {
+    "key": "r551.budget.kindGroup",
+    "pl": "Grupa",
+    "en": "Group"
+  },
+  {
+    "key": "r551.budget.kindModel",
+    "pl": "Model",
+    "en": "Model"
+  },
+  {
+    "key": "r551.budget.modeEnforce",
+    "pl": "enforce",
+    "en": "enforce"
+  },
+  {
+    "key": "r551.budget.modeLabel",
+    "pl": "Tryb",
+    "en": "Mode"
+  },
+  {
+    "key": "r551.budget.modeLogOnly",
+    "pl": "log-only",
+    "en": "log-only"
+  },
+  {
+    "key": "r551.budget.modeReport",
+    "pl": "report",
+    "en": "report"
+  },
+  {
+    "key": "r551.budget.modelNamePlaceholder",
+    "pl": "Model, np. gpt-4.1",
+    "en": "Model id, e.g. gpt-4.1"
+  },
+  {
+    "key": "r551.budget.noTokens",
+    "pl": "Brak kluczy API do konfiguracji.",
+    "en": "No API keys to configure."
+  },
+  {
+    "key": "r551.budget.periodDay",
+    "pl": "dzien",
+    "en": "day"
+  },
+  {
+    "key": "r551.budget.periodLabel",
+    "pl": "Okres",
+    "en": "Period"
+  },
+  {
+    "key": "r551.budget.periodMonth",
+    "pl": "miesiac",
+    "en": "month"
+  },
+  {
+    "key": "r551.budget.periodWeek",
+    "pl": "tydzien",
+    "en": "week"
+  },
+  {
+    "key": "r551.budget.removeScope",
+    "pl": "Usun",
+    "en": "Remove"
+  },
+  {
+    "key": "r551.budget.save",
+    "pl": "Zapisz budzet",
+    "en": "Save budget"
+  },
+  {
+    "key": "r551.budget.saved",
+    "pl": "Zapisano budzet.",
+    "en": "Budget saved."
+  },
+  {
+    "key": "r551.budget.saving",
+    "pl": "Zapisywanie...",
+    "en": "Saving..."
+  },
+  {
+    "key": "r551.budget.scopeKind",
+    "pl": "Zakres",
+    "en": "Scope"
+  },
+  {
+    "key": "r551.budget.scopeName",
+    "pl": "Nazwa",
+    "en": "Name"
+  },
+  {
+    "key": "r551.budget.scopesEmpty",
+    "pl": "Brak limitow per grupa i per model. Dodaj ponizej.",
+    "en": "No per-group or per-model limits. Add one below."
+  },
+  {
+    "key": "r551.budget.scopesHint",
+    "pl": "Wiersz grupy wymaga limitu wywolan, tokenow albo USD. Model dziedziczy puste pola z grupy albo budzetu klucza.",
+    "en": "Group rows require a calls, tokens or USD limit. Model rows inherit blank fields from the group or key budget."
+  },
+  {
+    "key": "r551.budget.scopesTitle",
+    "pl": "Limity grup i modeli",
+    "en": "Group and model limits"
+  },
+  {
+    "key": "r551.budget.title",
+    "pl": "Budzet per klucz",
+    "en": "Budget per key"
+  },
+  {
+    "key": "r551.budget.tokensLabel",
+    "pl": "Tokeny",
+    "en": "Tokens"
+  },
+  {
+    "key": "r551.budget.unlimitedPlaceholder",
+    "pl": "bez limitu",
+    "en": "unlimited"
+  },
+  {
+    "key": "r551.budget.usdLabel",
+    "pl": "USD",
+    "en": "USD"
+  },
+  {
+    "key": "r551.budget.warningLabel",
+    "pl": "Prog %",
+    "en": "Warning %"
+  },
+  {
+    "key": "costs.tokenBudgets.mode.log-only",
+    "pl": "tylko log",
+    "en": "log-only"
   }
 ]

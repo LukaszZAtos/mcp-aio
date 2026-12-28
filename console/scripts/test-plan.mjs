@@ -156,6 +156,10 @@ export const PLAN = [
   'tsx tests/key-cost-limits.test.ts',
   'tsx tests/config-audit.test.ts',
   'tsx tests/mcp-headers.test.ts',
+  'tsx tests/r551-subject-gate.test.ts',
+  'tsx tests/r551-budget-editor.test.ts',
+  'tsx tests/r551-config-audit.test.ts',
+  'tsx tests/r551-header-crosscheck.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -279,6 +283,10 @@ export const SHARDS = [
     'tsx tests/key-cost-limits.test.ts',
     'tsx tests/config-audit.test.ts',
     'tsx tests/mcp-headers.test.ts',
+    'tsx tests/r551-subject-gate.test.ts',
+    'tsx tests/r551-budget-editor.test.ts',
+    'tsx tests/r551-config-audit.test.ts',
+    'tsx tests/r551-header-crosscheck.test.ts',
   ],
 ]
 

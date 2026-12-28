@@ -54,6 +54,17 @@ export interface TokenBudgetInspectResult {
   snapshot: TokenBudgetSnapshot
 }
 
+/** R551: optional group/model counter scope. */
+export interface TokenBudgetScopeRef {
+  key: string
+  type: 'group' | 'model'
+  name: string
+}
+
+function counterStorageKey(tokenId: string, scope?: TokenBudgetScopeRef | null): string {
+  return scope ? `${tokenId}::${scope.key}` : tokenId
+}
+
 /** R223: claim one threshold once per window (used on the pre-call denial path). */
 export interface TokenBudgetAlertClaim {
   claimed: boolean
@@ -151,11 +162,22 @@ export class TokenBudgetStore {
    * the call; enforce mode refuses once either configured limit is reached.
    * A fresh period starts at zero; its row is persisted on the first charge.
    */
-  async inspect(tokenId: string, config: TokenBudgetConfig, nowMs = Date.now()): Promise<TokenBudgetInspectResult> {
+  async inspect(
+    tokenId: string,
+    config: TokenBudgetConfig,
+    nowMs = Date.now(),
+    scope?: TokenBudgetScopeRef | null,
+  ): Promise<TokenBudgetInspectResult> {
     return this.lock(async () => {
       const state = await this.loadState()
-      const counter = this.rollCounter(tokenId, config, state.counters[tokenId], nowMs)
-      const snapshot = buildTokenBudgetSnapshot({ config, counters: counter, nowMs })
+      const key = counterStorageKey(tokenId, scope)
+      const counter = this.rollCounter(tokenId, config, state.counters[key], nowMs)
+      const snapshot = buildTokenBudgetSnapshot({
+        config,
+        counters: counter,
+        nowMs,
+        scope: scope ? { type: scope.type, name: scope.name } : null,
+      })
       return { allowed: !snapshot.blocked, snapshot }
     })
   }
@@ -185,10 +207,12 @@ export class TokenBudgetStore {
     config: TokenBudgetConfig,
     usage: TokenBudgetUsageCharge,
     nowMs = Date.now(),
+    scope?: TokenBudgetScopeRef | null,
   ): Promise<TokenBudgetChargeResult> {
     return this.lock(async () => {
       const state = await this.loadState()
-      const existing = state.counters[tokenId]
+      const storageKey = counterStorageKey(tokenId, scope)
+      const existing = state.counters[storageKey]
       const counter = { ...this.rollCounter(tokenId, config, existing, nowMs) }
       const warnedBefore = counter.alertedWarning === true
       const exceededBefore = counter.alertedExceeded === true
@@ -205,12 +229,17 @@ export class TokenBudgetStore {
       counter.usd = roundUsd(counter.usd + usd)
       counter.calls = Math.max(0, counter.calls) + 1
       counter.updatedAt = new Date(nowMs).toISOString()
-      const snapshot = buildTokenBudgetSnapshot({ config, counters: counter, nowMs })
+      const snapshot = buildTokenBudgetSnapshot({
+        config,
+        counters: counter,
+        nowMs,
+        scope: scope ? { type: scope.type, name: scope.name } : null,
+      })
       const warning = !warnedBefore && (snapshot.state === 'warning' || snapshot.exceeded)
       const exceeded = !exceededBefore && snapshot.exceeded
       if (warning || snapshot.exceeded) counter.alertedWarning = true
       if (exceeded || snapshot.exceeded) counter.alertedExceeded = true
-      state.counters[tokenId] = counter
+      state.counters[storageKey] = counter
       await this.persistState(state)
       return { snapshot, alerts: { warning, exceeded } }
     })
@@ -225,19 +254,26 @@ export class TokenBudgetStore {
     config: TokenBudgetConfig,
     kind: 'warning' | 'exceeded',
     nowMs = Date.now(),
+    scope?: TokenBudgetScopeRef | null,
   ): Promise<TokenBudgetAlertClaim> {
     return this.lock(async () => {
       const state = await this.loadState()
-      const existing = state.counters[tokenId]
+      const storageKey = counterStorageKey(tokenId, scope)
+      const existing = state.counters[storageKey]
       const counter = { ...this.rollCounter(tokenId, config, existing, nowMs) }
-      const snapshot = buildTokenBudgetSnapshot({ config, counters: counter, nowMs })
+      const snapshot = buildTokenBudgetSnapshot({
+        config,
+        counters: counter,
+        nowMs,
+        scope: scope ? { type: scope.type, name: scope.name } : null,
+      })
       const already = kind === 'warning' ? counter.alertedWarning === true : counter.alertedExceeded === true
       if (already) return { claimed: false, snapshot }
       const eligible = kind === 'warning' ? snapshot.state === 'warning' || snapshot.exceeded : snapshot.exceeded
       if (!eligible) return { claimed: false, snapshot }
       if (kind === 'warning') counter.alertedWarning = true
       else counter.alertedExceeded = true
-      state.counters[tokenId] = counter
+      state.counters[storageKey] = counter
       await this.persistState(state)
       return { claimed: true, snapshot }
     })
@@ -247,16 +283,17 @@ export class TokenBudgetStore {
   async clear(tokenId: string): Promise<boolean> {
     return this.lock(async () => {
       const state = await this.loadState()
-      if (!(tokenId in state.counters)) return false
-      delete state.counters[tokenId]
+      const keys = Object.keys(state.counters).filter((key) => key === tokenId || key.startsWith(`${tokenId}::`))
+      if (keys.length === 0) return false
+      for (const key of keys) delete state.counters[key]
       await this.persistState(state)
       return true
     })
   }
 
   /** Read the raw persisted counter without rolling it (tests / diagnostics). */
-  async readCounter(tokenId: string): Promise<StoredCounter | null> {
+  async readCounter(tokenId: string, scope?: TokenBudgetScopeRef | null): Promise<StoredCounter | null> {
     const state = await this.loadState()
-    return state.counters[tokenId] ?? null
+    return state.counters[counterStorageKey(tokenId, scope)] ?? null
   }
 }

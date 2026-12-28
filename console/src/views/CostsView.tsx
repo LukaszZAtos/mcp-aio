@@ -1,7 +1,7 @@
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { Coins, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 
@@ -113,7 +113,15 @@ interface ReportInfo {
 }
 
 type TokenBudgetPeriod = 'day' | 'week' | 'month'
-type TokenBudgetMode = 'report' | 'enforce'
+type TokenBudgetMode = 'report' | 'enforce' | 'log-only'
+
+interface ScopedBudgetInfo {
+  limitTokens?: number | null
+  limitUsd?: number | null
+  limitCalls?: number | null
+  warningPct?: number
+  mode?: TokenBudgetMode
+}
 
 interface TokenBudgetConfigInfo {
   period: TokenBudgetPeriod
@@ -122,6 +130,8 @@ interface TokenBudgetConfigInfo {
   limitCalls: number | null
   warningPct: number | null
   mode: TokenBudgetMode
+  groupLimits?: Record<string, ScopedBudgetInfo>
+  modelLimits?: Record<string, ScopedBudgetInfo>
 }
 
 interface TokenBudgetSnapshotInfo {
@@ -174,6 +184,8 @@ interface CostsData {
   report: ReportInfo | null
   tokenBudgets: TokenBudgetsInfo | null
 }
+
+const TokenBudgetEditor = lazy(() => import('../components/TokenBudgetEditor'))
 
 const STATE_META: Record<BudgetState, { labelKey: CatalogKey; box: string; fill: string }> = {
   ok: {
@@ -364,7 +376,24 @@ function periodOrNull(value: unknown): TokenBudgetPeriod | null {
 }
 
 function modeOrNull(value: unknown): TokenBudgetMode | null {
-  return value === 'report' || value === 'enforce' ? value : null
+  return value === 'report' || value === 'enforce' || value === 'log-only' ? value : null
+}
+
+function parseScopedLimits(value: unknown): Record<string, ScopedBudgetInfo> | undefined {
+  if (!isRecord(value)) return undefined
+  const out: Record<string, ScopedBudgetInfo> = {}
+  for (const [name, raw] of Object.entries(value)) {
+    if (!isRecord(raw)) continue
+    const entry: ScopedBudgetInfo = {
+      limitTokens: numOrNull(raw.limitTokens),
+      limitUsd: numOrNull(raw.limitUsd),
+      limitCalls: numOrNull(raw.limitCalls),
+      warningPct: numOrNull(raw.warningPct) ?? undefined,
+      mode: modeOrNull(raw.mode) ?? undefined,
+    }
+    out[name] = entry
+  }
+  return Object.keys(out).length > 0 ? out : undefined
 }
 
 function parseTokenBudgetConfig(value: unknown): TokenBudgetConfigInfo | null {
@@ -378,6 +407,8 @@ function parseTokenBudgetConfig(value: unknown): TokenBudgetConfigInfo | null {
     limitCalls: numOrNull(value.limitCalls),
     warningPct: numOrNull(value.warningPct),
     mode: modeOrNull(value.mode) ?? 'report',
+    groupLimits: parseScopedLimits(value.groupLimits),
+    modelLimits: parseScopedLimits(value.modelLimits),
   }
 }
 
@@ -944,6 +975,14 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
               })}
             </div>
           )}
+          <Suspense fallback={null}>
+            <TokenBudgetEditor
+              items={data.tokenBudgets.items}
+              defaultMode={data.tokenBudgets.defaultMode}
+              defaultWarningPct={data.tokenBudgets.defaultWarningPct}
+              onSaved={load}
+            />
+          </Suspense>
         </section>
       )}
 

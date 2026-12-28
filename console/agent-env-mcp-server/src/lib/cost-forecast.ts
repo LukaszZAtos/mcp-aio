@@ -13,7 +13,7 @@ export interface CostForecastBudgetInput {
   label?: string | null
   profile?: string | null
   period: 'day' | 'week' | 'month'
-  mode: 'report' | 'enforce'
+  mode: 'report' | 'enforce' | 'log-only'
   limitTokens: number | null
   limitUsd: number | null
   usedTokens: number
@@ -28,7 +28,7 @@ export interface TokenCostForecastEntry {
   label: string | null
   profile: string | null
   period: 'day' | 'week' | 'month'
-  mode: 'report' | 'enforce'
+  mode: 'report' | 'enforce' | 'log-only'
   usedTokens: number
   limitTokens: number | null
   usedUsd: number

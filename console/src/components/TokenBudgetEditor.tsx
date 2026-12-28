@@ -1,0 +1,499 @@
+import { useEffect, useMemo, useState } from 'react'
+
+import { apiRequest } from '../lib/api'
+import { __t } from '../lib/i18n'
+
+type BudgetPeriod = 'day' | 'week' | 'month'
+type BudgetMode = 'enforce' | 'log-only' | 'report'
+
+interface ScopedOverrideInfo {
+  limitTokens?: number | null
+  limitUsd?: number | null
+  limitCalls?: number | null
+  warningPct?: number
+  mode?: BudgetMode
+}
+
+interface BudgetConfigInfo {
+  period: BudgetPeriod
+  limitTokens: number | null
+  limitUsd: number | null
+  limitCalls: number | null
+  warningPct: number | null
+  mode: BudgetMode
+  groupLimits?: Record<string, ScopedOverrideInfo>
+  modelLimits?: Record<string, ScopedOverrideInfo>
+}
+
+export interface TokenBudgetEditorRow {
+  tokenId: string
+  label: string | null
+  role: string | null
+  active: boolean | null
+  configured: boolean
+  budget: BudgetConfigInfo | null
+}
+
+interface TokenBudgetEditorProps {
+  items: TokenBudgetEditorRow[]
+  defaultMode: BudgetMode | null
+  defaultWarningPct: number | null
+  onSaved: () => void | Promise<void>
+}
+
+interface ScopeFormRow {
+  id: string
+  kind: 'group' | 'model'
+  name: string
+  limitCalls: string
+  limitTokens: string
+  limitUsd: string
+  warningPct: string
+  mode: '' | BudgetMode
+}
+
+function inputValue(value: number | null | undefined): string {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+function parseOptionalNumber(value: string): number | null {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  const parsed = Number(trimmed)
+  return Number.isFinite(parsed) ? parsed : Number.NaN
+}
+
+function modeLabel(mode: BudgetMode): string {
+  if (mode === 'enforce') return __t('r551.budget.modeEnforce')
+  if (mode === 'log-only') return __t('r551.budget.modeLogOnly')
+  return __t('r551.budget.modeReport')
+}
+
+let scopeSeq = 0
+function nextScopeId(): string {
+  scopeSeq += 1
+  return `scope-${scopeSeq}`
+}
+
+function scopesFromBudget(budget: BudgetConfigInfo | null): ScopeFormRow[] {
+  if (!budget) return []
+  const rows: ScopeFormRow[] = []
+  for (const [name, limit] of Object.entries(budget.groupLimits ?? {})) {
+    rows.push({
+      id: nextScopeId(),
+      kind: 'group',
+      name,
+      limitCalls: inputValue(limit.limitCalls),
+      limitTokens: inputValue(limit.limitTokens),
+      limitUsd: inputValue(limit.limitUsd),
+      warningPct: inputValue(limit.warningPct),
+      mode: limit.mode ?? '',
+    })
+  }
+  for (const [name, limit] of Object.entries(budget.modelLimits ?? {})) {
+    rows.push({
+      id: nextScopeId(),
+      kind: 'model',
+      name,
+      limitCalls: inputValue(limit.limitCalls),
+      limitTokens: inputValue(limit.limitTokens),
+      limitUsd: inputValue(limit.limitUsd),
+      warningPct: inputValue(limit.warningPct),
+      mode: limit.mode ?? '',
+    })
+  }
+  return rows
+}
+
+export default function TokenBudgetEditor({
+  items,
+  defaultMode,
+  defaultWarningPct,
+  onSaved,
+}: TokenBudgetEditorProps) {
+  const [selectedId, setSelectedId] = useState<string>(() => items[0]?.tokenId ?? '')
+  const [period, setPeriod] = useState<BudgetPeriod>('day')
+  const [limitCalls, setLimitCalls] = useState('')
+  const [limitTokens, setLimitTokens] = useState('')
+  const [limitUsd, setLimitUsd] = useState('')
+  const [warningPct, setWarningPct] = useState('80')
+  const [mode, setMode] = useState<BudgetMode>('enforce')
+  const [scopes, setScopes] = useState<ScopeFormRow[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<string | null>(null)
+
+  const selected = useMemo(
+    () => items.find((item) => item.tokenId === selectedId) ?? items[0] ?? null,
+    [items, selectedId],
+  )
+
+  useEffect(() => {
+    if (!selected) return
+    setSelectedId(selected.tokenId)
+    const budget = selected.budget
+    setPeriod(budget?.period ?? 'day')
+    setLimitCalls(inputValue(budget?.limitCalls))
+    setLimitTokens(inputValue(budget?.limitTokens))
+    setLimitUsd(inputValue(budget?.limitUsd))
+    setWarningPct(inputValue(budget?.warningPct ?? defaultWarningPct ?? 80))
+    setMode(budget?.mode ?? defaultMode ?? 'enforce')
+    setScopes(scopesFromBudget(budget))
+    setError(null)
+  }, [selected?.tokenId, selected?.configured, defaultMode, defaultWarningPct])
+
+  function updateScope(id: string, patch: Partial<ScopeFormRow>) {
+    setScopes((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)))
+  }
+
+  function addScope(kind: 'group' | 'model') {
+    setScopes((current) => [
+      ...current,
+      { id: nextScopeId(), kind, name: '', limitCalls: '', limitTokens: '', limitUsd: '', warningPct: '', mode: '' },
+    ])
+  }
+
+  function buildBudgetPayload(): Record<string, unknown> | string {
+    const parsedCalls = parseOptionalNumber(limitCalls)
+    const parsedTokens = parseOptionalNumber(limitTokens)
+    const parsedUsd = parseOptionalNumber(limitUsd)
+    if (Number.isNaN(parsedCalls) || Number.isNaN(parsedTokens) || Number.isNaN(parsedUsd)) {
+      return __t('r551.budget.errorNumber')
+    }
+    if (parsedCalls !== null && (!Number.isInteger(parsedCalls) || parsedCalls < 1)) {
+      return __t('r551.budget.errorCalls')
+    }
+    if (parsedTokens !== null && (!Number.isInteger(parsedTokens) || parsedTokens < 1)) {
+      return __t('r551.budget.errorTokens')
+    }
+    if (parsedUsd !== null && parsedUsd <= 0) return __t('r551.budget.errorUsd')
+    const parsedWarning = parseOptionalNumber(warningPct)
+    if (parsedWarning === null || Number.isNaN(parsedWarning) || parsedWarning < 1 || parsedWarning > 100) {
+      return __t('r551.budget.errorWarning')
+    }
+    const payload: Record<string, unknown> = {
+      period,
+      limitCalls: parsedCalls,
+      limitTokens: parsedTokens,
+      limitUsd: parsedUsd,
+      warningPct: Math.round(parsedWarning),
+      mode,
+    }
+    const groupLimits: Record<string, Record<string, unknown>> = {}
+    const modelLimits: Record<string, Record<string, unknown>> = {}
+    for (const row of scopes) {
+      const name = row.name.trim()
+      if (!name) return __t('r551.budget.errorScopeName')
+      const target = row.kind === 'group' ? groupLimits : modelLimits
+      if (target[name]) return __t('r551.budget.errorScopeDuplicate', { 0: name })
+      const calls = parseOptionalNumber(row.limitCalls)
+      const tokens = parseOptionalNumber(row.limitTokens)
+      const usd = parseOptionalNumber(row.limitUsd)
+      const warn = parseOptionalNumber(row.warningPct)
+      if (Number.isNaN(calls) || Number.isNaN(tokens) || Number.isNaN(usd) || Number.isNaN(warn)) {
+        return __t('r551.budget.errorNumber')
+      }
+      const entry: Record<string, unknown> = {}
+      if (calls !== null) entry.limitCalls = calls
+      if (tokens !== null) entry.limitTokens = tokens
+      if (usd !== null) entry.limitUsd = usd
+      if (warn !== null) entry.warningPct = warn
+      if (row.mode) entry.mode = row.mode
+      if (Object.keys(entry).length === 0) return __t('r551.budget.errorScopeEmpty', { 0: name })
+      if (row.kind === 'group' && calls === null && tokens === null && usd === null) {
+        return __t('r551.budget.errorGroupLimit', { 0: name })
+      }
+      target[name] = entry
+    }
+    if (Object.keys(groupLimits).length > 0) payload.groupLimits = groupLimits
+    if (Object.keys(modelLimits).length > 0) payload.modelLimits = modelLimits
+    if (parsedCalls === null && parsedTokens === null && parsedUsd === null) {
+      return __t('r551.budget.errorLimit')
+    }
+    return payload
+  }
+
+  async function save() {
+    if (!selected) return
+    setError(null)
+    setFeedback(null)
+    const payload = buildBudgetPayload()
+    if (typeof payload === 'string') {
+      setError(payload)
+      return
+    }
+    setBusy(true)
+    try {
+      await apiRequest(`/api/token-budgets/${encodeURIComponent(selected.tokenId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ budget: payload }),
+      })
+      setFeedback(__t('r551.budget.saved'))
+      await onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r551.budget.errorSave'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function clearBudget() {
+    if (!selected) return
+    setError(null)
+    setFeedback(null)
+    setBusy(true)
+    try {
+      await apiRequest(`/api/tokens/${encodeURIComponent(selected.tokenId)}/budget`, { method: 'DELETE' })
+      setFeedback(__t('r551.budget.cleared'))
+      await onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r551.budget.errorClear'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (items.length === 0) {
+    return <p className="text-body text-muted-ink">{__t('r551.budget.noTokens')}</p>
+  }
+
+  return (
+    <section className="mt-4 space-y-3 rounded-lg border border-line bg-surface p-4" aria-labelledby="token-budget-editor-title">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 id="token-budget-editor-title" className="text-body font-medium text-ink">
+            {__t('r551.budget.title')}
+          </h3>
+          <p className="text-micro text-muted-ink">{__t('r551.budget.hint')}</p>
+        </div>
+      </div>
+      <label className="block max-w-md space-y-1">
+        <span className="text-micro text-muted-ink">{__t('r551.budget.keyLabel')}</span>
+        <select
+          className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+          value={selected?.tokenId ?? ''}
+          onChange={(event) => setSelectedId(event.target.value)}
+          disabled={busy}
+        >
+          {items.map((item) => (
+            <option key={item.tokenId} value={item.tokenId}>
+              {item.label?.trim() ? `${item.label} (${item.tokenId.slice(0, 10)})` : item.tokenId}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.periodLabel')}</span>
+          <select
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+            value={period}
+            onChange={(event) => setPeriod(event.target.value as BudgetPeriod)}
+            disabled={busy}
+          >
+            <option value="day">{__t('r551.budget.periodDay')}</option>
+            <option value="week">{__t('r551.budget.periodWeek')}</option>
+            <option value="month">{__t('r551.budget.periodMonth')}</option>
+          </select>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.modeLabel')}</span>
+          <select
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+            value={mode}
+            onChange={(event) => setMode(event.target.value as BudgetMode)}
+            disabled={busy}
+          >
+            <option value="enforce">{modeLabel('enforce')}</option>
+            <option value="log-only">{modeLabel('log-only')}</option>
+            <option value="report">{modeLabel('report')}</option>
+          </select>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.callsLabel')}</span>
+          <input
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+            inputMode="numeric"
+            value={limitCalls}
+            onChange={(event) => setLimitCalls(event.target.value)}
+            placeholder={__t('r551.budget.unlimitedPlaceholder')}
+            disabled={busy}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.tokensLabel')}</span>
+          <input
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+            inputMode="numeric"
+            value={limitTokens}
+            onChange={(event) => setLimitTokens(event.target.value)}
+            placeholder={__t('r551.budget.unlimitedPlaceholder')}
+            disabled={busy}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.usdLabel')}</span>
+          <input
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+            inputMode="decimal"
+            value={limitUsd}
+            onChange={(event) => setLimitUsd(event.target.value)}
+            placeholder={__t('r551.budget.unlimitedPlaceholder')}
+            disabled={busy}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.warningLabel')}</span>
+          <input
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+            inputMode="numeric"
+            value={warningPct}
+            onChange={(event) => setWarningPct(event.target.value)}
+            disabled={busy}
+          />
+        </label>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-body font-medium text-ink">{__t('r551.budget.scopesTitle')}</h4>
+            <p className="text-micro text-muted-ink">{__t('r551.budget.scopesHint')}</p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="rounded-md border border-line px-2 py-1 text-micro text-ink hover:bg-panel disabled:opacity-50"
+              onClick={() => addScope('group')}
+              disabled={busy}
+            >
+              {__t('r551.budget.addGroup')}
+            </button>
+            <button
+              type="button"
+              className="rounded-md border border-line px-2 py-1 text-micro text-ink hover:bg-panel disabled:opacity-50"
+              onClick={() => addScope('model')}
+              disabled={busy}
+            >
+              {__t('r551.budget.addModel')}
+            </button>
+          </div>
+        </div>
+        {scopes.length === 0 ? (
+          <p className="text-micro text-muted-ink">{__t('r551.budget.scopesEmpty')}</p>
+        ) : (
+          <div className="space-y-2">
+            {scopes.map((row) => (
+              <div key={row.id} className="grid grid-cols-2 gap-2 rounded-md border border-line p-2.5 lg:grid-cols-7">
+                <label className="block space-y-1">
+                  <span className="text-micro text-muted-ink">{__t('r551.budget.scopeKind')}</span>
+                  <select
+                    className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+                    value={row.kind}
+                    onChange={(event) => updateScope(row.id, { kind: event.target.value as 'group' | 'model' })}
+                    disabled={busy}
+                  >
+                    <option value="group">{__t('r551.budget.kindGroup')}</option>
+                    <option value="model">{__t('r551.budget.kindModel')}</option>
+                  </select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-micro text-muted-ink">{__t('r551.budget.scopeName')}</span>
+                  <input
+                    className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+                    value={row.name}
+                    onChange={(event) => updateScope(row.id, { name: event.target.value })}
+                    placeholder={row.kind === 'group' ? __t('r551.budget.groupNamePlaceholder') : __t('r551.budget.modelNamePlaceholder')}
+                    disabled={busy}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-micro text-muted-ink">{__t('r551.budget.callsLabel')}</span>
+                  <input
+                    className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+                    value={row.limitCalls}
+                    onChange={(event) => updateScope(row.id, { limitCalls: event.target.value })}
+                    disabled={busy}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-micro text-muted-ink">{__t('r551.budget.tokensLabel')}</span>
+                  <input
+                    className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+                    value={row.limitTokens}
+                    onChange={(event) => updateScope(row.id, { limitTokens: event.target.value })}
+                    disabled={busy}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-micro text-muted-ink">{__t('r551.budget.usdLabel')}</span>
+                  <input
+                    className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+                    value={row.limitUsd}
+                    onChange={(event) => updateScope(row.id, { limitUsd: event.target.value })}
+                    disabled={busy}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-micro text-muted-ink">{__t('r551.budget.warningLabel')}</span>
+                  <input
+                    className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+                    value={row.warningPct}
+                    onChange={(event) => updateScope(row.id, { warningPct: event.target.value })}
+                    disabled={busy}
+                  />
+                </label>
+                <div className="flex items-end gap-2">
+                  <label className="block min-w-0 flex-1 space-y-1">
+                    <span className="text-micro text-muted-ink">{__t('r551.budget.modeLabel')}</span>
+                    <select
+                      className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+                      value={row.mode}
+                      onChange={(event) => updateScope(row.id, { mode: event.target.value as ScopeFormRow['mode'] })}
+                      disabled={busy}
+                    >
+                      <option value="">{__t('r551.budget.inherit')}</option>
+                      <option value="enforce">{modeLabel('enforce')}</option>
+                      <option value="log-only">{modeLabel('log-only')}</option>
+                      <option value="report">{modeLabel('report')}</option>
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="rounded-md border border-danger/60 px-2 py-1.5 text-micro text-danger hover:bg-danger/10 disabled:opacity-50"
+                    onClick={() => setScopes((current) => current.filter((item) => item.id !== row.id))}
+                    disabled={busy}
+                  >
+                    {__t('r551.budget.removeScope')}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {error && <p className="rounded-md border border-danger/60 bg-danger/10 px-3 py-2 text-body text-danger" role="alert">{error}</p>}
+      {feedback && <p className="rounded-md border border-ok/60 bg-ok/10 px-3 py-2 text-body text-ink" role="status">{feedback}</p>}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="rounded-md border border-ph/60 bg-panel px-3 py-1.5 text-body text-ink hover:bg-surface disabled:opacity-50"
+          onClick={() => void save()}
+          disabled={busy}
+        >
+          {busy ? __t('r551.budget.saving') : __t('r551.budget.save')}
+        </button>
+        <button
+          type="button"
+          className="rounded-md border border-danger/60 px-3 py-1.5 text-body text-danger hover:bg-danger/10 disabled:opacity-50"
+          onClick={() => void clearBudget()}
+          disabled={busy || !selected.configured}
+        >
+          {__t('r551.budget.clear')}
+        </button>
+      </div>
+    </section>
+  )
+}

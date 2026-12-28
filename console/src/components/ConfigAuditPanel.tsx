@@ -12,6 +12,8 @@ interface Finding {
 
 interface PendingDescription {
   tool: string
+  subject?: string
+  subjectKind?: 'tool' | 'resource' | 'prompt' | 'skill'
   kind: 'new' | 'changed' | 'suspicious'
   hash: string
   previousHash: string | null
@@ -91,14 +93,14 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     void loadData()
   }, [loadData, refreshSignal])
 
-  async function decide(tool: string, decision: 'approve' | 'reject') {
+  async function decide(tool: string, decision: 'approve' | 'reject', kind?: PendingDescription['subjectKind']) {
     setBusyTool(tool)
     setError(null)
     setFeedback(null)
     try {
       await apiRequest(`/api/tool-description-gate/${decision}`, {
         method: 'POST',
-        body: JSON.stringify({ tool, note: note.trim() || null }),
+        body: JSON.stringify({ tool, kind, note: note.trim() || null }),
       })
       setFeedback(
         decision === 'approve'
@@ -202,11 +204,11 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
               />
             </label>
             {pending.map((item) => (
-              <article key={item.tool} className="rounded-md border border-warn/50 bg-canvas/50 p-3 space-y-2 text-xs min-w-0">
+              <article key={`${item.subjectKind ?? 'tool'}-${item.tool}`} className="rounded-md border border-warn/50 bg-canvas/50 p-3 space-y-2 text-xs min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-mono font-semibold text-ink break-words">
-                      {item.tool} <span className="font-normal text-warn">({item.kind})</span>
+                      {item.tool} <span className="font-normal text-warn">({item.subjectKind ?? 'tool'} / {item.kind})</span>
                     </p>
                     <p className="font-mono text-muted-ink break-all">
                       {item.hash.slice(0, 16)}
@@ -217,7 +219,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     <button
                       type="button"
                       disabled={busyTool === item.tool}
-                      onClick={() => void decide(item.tool, 'approve')}
+                      onClick={() => void decide(item.tool, 'approve', item.subjectKind)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                     >
                       <CheckCircle2 className="w-3 h-3" />
@@ -226,7 +228,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     <button
                       type="button"
                       disabled={busyTool === item.tool}
-                      onClick={() => void decide(item.tool, 'reject')}
+                      onClick={() => void decide(item.tool, 'reject', item.subjectKind)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-raised text-ink hover:text-danger disabled:opacity-50 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />

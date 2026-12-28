@@ -1,13 +1,15 @@
 /**
- * R550: approval gate for new or changed tool descriptions.
+ * R550/R551: approval gate for tool, resource, prompt and skill descriptions.
  *
  * The first full catalogue scan seeds approved baseline descriptions. After
- * that, a new tool or a changed description creates a pending record and, in
- * enforce mode, blocks every call until an operator approves it. Log-only mode
- * records the alert and lets the call run, like AWS AgentCore's observe mode.
+ * that, a changed or suspicious description creates a pending record and, in
+ * enforce mode, blocks calls until an operator approves it. Log-only mode
+ * records the alert and lets the call run. Every blocked call records the full
+ * invocation arguments on the pending record.
  *
- * Every blocked call records the full invocation arguments on the pending
- * record, so the consent view shows the parameters and not only the tool name.
+ * R551 adds subject kinds (tool, resource, prompt, skill), per-kind pending
+ * records and configurable pending TTL with startup cleanup. Approved baseline
+ * entries are never removed by cleanup.
  */
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
@@ -20,9 +22,15 @@ import { writeLog } from '../lib/structured-log.js'
 import { scanToolDescription, type ToolDescriptionFinding } from '../lib/tool-description-guard.js'
 
 export type ToolDescriptionGuardMode = 'enforce' | 'log-only'
+export type ToolDescriptionSubjectKind = 'tool' | 'resource' | 'prompt' | 'skill'
+
+export const DEFAULT_PENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 export interface ApprovedToolDescription {
   tool: string
+  subject?: string
+  subjectKind?: ToolDescriptionSubjectKind
+  objectKind?: ToolDescriptionSubjectKind
   hash: string
   description: string
   approvedAt: string
@@ -32,6 +40,9 @@ export interface ApprovedToolDescription {
 
 export interface PendingToolDescription {
   tool: string
+  subject?: string
+  subjectKind?: ToolDescriptionSubjectKind
+  objectKind?: ToolDescriptionSubjectKind
   kind: 'new' | 'changed' | 'suspicious'
   hash: string
   previousHash: string | null
@@ -48,14 +59,27 @@ export interface PendingToolDescription {
     tokenId: string | null
     agent: string | null
     tool: string
+    subjectKind?: ToolDescriptionSubjectKind
+    subject?: string
   } | null
 }
 
 export interface ToolDescriptionAlertRecord {
   id: string
   at: string
-  kind: 'new_tool' | 'description_changed' | 'suspicious_description' | 'log_only_would_block' | 'approved' | 'rejected' | 'mode_changed'
+  kind:
+    | 'new_tool'
+    | 'description_changed'
+    | 'suspicious_description'
+    | 'log_only_would_block'
+    | 'approved'
+    | 'rejected'
+    | 'mode_changed'
+    | 'pending_pruned'
   tool: string | null
+  subject?: string | null
+  subjectKind?: ToolDescriptionSubjectKind | null
+  objectKind?: ToolDescriptionSubjectKind | null
   hash: string | null
   previousHash: string | null
   findings: ToolDescriptionFinding[]
@@ -68,6 +92,7 @@ export interface ToolDescriptionGateState {
   version: 1
   bootstrapped: boolean
   mode: ToolDescriptionGuardMode
+  pendingTtlMs?: number
   approved: Record<string, ApprovedToolDescription>
   pending: Record<string, PendingToolDescription>
   alerts: ToolDescriptionAlertRecord[]
@@ -78,6 +103,9 @@ export interface ToolDescriptionCallDecision {
   action: 'allow' | 'block'
   mode: ToolDescriptionGuardMode
   tool: string
+  subject?: string
+  subjectKind?: ToolDescriptionSubjectKind
+  objectKind?: ToolDescriptionSubjectKind
   hash: string
   reason: 'trusted' | 'new' | 'changed' | 'suspicious' | 'log-only' | null
   findings: ToolDescriptionFinding[]
@@ -91,7 +119,10 @@ export interface ToolDescriptionGateStatus {
   bootstrapped: boolean
   mode: ToolDescriptionGuardMode
   effectiveMode: ToolDescriptionGuardMode
+  pendingTtlMs: number
+  lastStartupPruned: number
   approvedCount: number
+  approvedByKind: Record<ToolDescriptionSubjectKind, number>
   pending: PendingToolDescription[]
   alerts: ToolDescriptionAlertRecord[]
   updatedAt: string
@@ -109,10 +140,39 @@ function parseMode(value: unknown): ToolDescriptionGuardMode | null {
   return null
 }
 
+function parseSubjectKind(value: unknown): ToolDescriptionSubjectKind | null {
+  return value === 'tool' || value === 'resource' || value === 'prompt' || value === 'skill' ? value : null
+}
+
+export function subjectKey(kind: ToolDescriptionSubjectKind, subject: string): string {
+  return kind === 'tool' ? subject : `${kind}:${subject}`
+}
+
+function positiveTtl(value: unknown): number | null {
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : Number.NaN
+  if (!Number.isFinite(parsed) || parsed < 1000 || parsed > 365 * 24 * 60 * 60 * 1000) return null
+  return Math.floor(parsed)
+}
+
+function normalizeEntry(entry: ApprovedToolDescription | PendingToolDescription): ApprovedToolDescription | PendingToolDescription {
+  const kind = parseSubjectKind((entry as { subjectKind?: unknown }).subjectKind) ?? 'tool'
+  const subject = typeof (entry as { subject?: unknown }).subject === 'string' && (entry as { subject: string }).subject
+    ? (entry as { subject: string }).subject
+    : entry.tool
+  return {
+    ...entry,
+    tool: subject,
+    subject,
+    subjectKind: kind,
+    objectKind: kind,
+  }
+}
+
 export class ToolDescriptionGateStore {
   private state: ToolDescriptionGateState = this.emptyState()
   private persistChain: Promise<void> = Promise.resolve()
   private readonly lockDir: string
+  private lastStartupPruned = 0
 
   constructor(private readonly filePath: string) {
     this.lockDir = `${dirname(filePath)}/.locks`
@@ -124,6 +184,7 @@ export class ToolDescriptionGateStore {
       version: 1,
       bootstrapped: false,
       mode: 'enforce',
+      pendingTtlMs: DEFAULT_PENDING_TTL_MS,
       approved: {},
       pending: {},
       alerts: [],
@@ -134,25 +195,52 @@ export class ToolDescriptionGateStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
     const raw = await readFile(this.filePath, 'utf8').catch(() => null)
-    if (!raw) return
-    try {
-      const parsed = JSON.parse(raw) as Partial<ToolDescriptionGateState>
-      if (!parsed || typeof parsed !== 'object') return
-      const mode = parseMode(parsed.mode) ?? 'enforce'
-      this.state = {
-        schemaVersion: 1,
-        version: 1,
-        bootstrapped: parsed.bootstrapped === true,
-        mode,
-        approved: parsed.approved && typeof parsed.approved === 'object' ? parsed.approved : {},
-        pending: parsed.pending && typeof parsed.pending === 'object' ? parsed.pending : {},
-        alerts: Array.isArray(parsed.alerts) ? parsed.alerts.slice(-MAX_ALERTS) : [],
-        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Partial<ToolDescriptionGateState>
+        if (parsed && typeof parsed === 'object') {
+          const mode = parseMode(parsed.mode) ?? 'enforce'
+          const approved: Record<string, ApprovedToolDescription> = {}
+          if (parsed.approved && typeof parsed.approved === 'object') {
+            for (const [key, value] of Object.entries(parsed.approved)) {
+              if (!value || typeof value !== 'object') continue
+              const normalized = normalizeEntry(value as ApprovedToolDescription) as ApprovedToolDescription
+              approved[key] = normalized
+            }
+          }
+          const pending: Record<string, PendingToolDescription> = {}
+          if (parsed.pending && typeof parsed.pending === 'object') {
+            for (const [key, value] of Object.entries(parsed.pending)) {
+              if (!value || typeof value !== 'object') continue
+              const normalized = normalizeEntry(value as PendingToolDescription) as PendingToolDescription
+              pending[key] = normalized
+            }
+          }
+          this.state = {
+            schemaVersion: 1,
+            version: 1,
+            bootstrapped: parsed.bootstrapped === true,
+            mode,
+            pendingTtlMs: positiveTtl(parsed.pendingTtlMs) ?? DEFAULT_PENDING_TTL_MS,
+            approved,
+            pending,
+            alerts: Array.isArray(parsed.alerts) ? parsed.alerts.slice(-MAX_ALERTS) : [],
+            updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+          }
+        }
+      } catch {
+        // A corrupt trust file starts fresh; the baseline scan rebuilds trust.
+        this.state = this.emptyState()
       }
-    } catch {
-      // A corrupt trust file starts fresh; the baseline scan rebuilds trust.
-      this.state = this.emptyState()
     }
+    // R551: startup cleanup removes expired pending entries, never the
+    // approved baseline, and writes the removed count to the structured log.
+    this.lastStartupPruned = this.prunePending(Date.now())
+    writeLog({
+      level: this.lastStartupPruned > 0 ? 'warning' : 'info',
+      msg: `tool description gate: startup cleanup removed ${this.lastStartupPruned} expired pending record(s) ttlMs=${this.effectivePendingTtlMs()}`,
+    })
+    if (this.lastStartupPruned > 0) this.persist()
   }
 
   effectiveMode(): ToolDescriptionGuardMode {
@@ -160,8 +248,27 @@ export class ToolDescriptionGateStore {
     return envMode ?? this.state.mode
   }
 
+  effectivePendingTtlMs(): number {
+    const envValue = positiveTtl(process.env.AGENT_ENV_TOOL_DESCRIPTION_PENDING_TTL_MS)
+    return envValue ?? positiveTtl(this.state.pendingTtlMs) ?? DEFAULT_PENDING_TTL_MS
+  }
+
   isBootstrapped(): boolean {
     return this.state.bootstrapped
+  }
+
+  private prunePending(nowMs: number): number {
+    const ttl = this.effectivePendingTtlMs()
+    let removed = 0
+    for (const [key, pending] of Object.entries(this.state.pending)) {
+      const detected = Date.parse(pending.detectedAt)
+      if (!Number.isFinite(detected) || nowMs - detected >= ttl) {
+        delete this.state.pending[key]
+        removed += 1
+      }
+    }
+    if (removed > 0) this.state.updatedAt = new Date(nowMs).toISOString()
+    return removed
   }
 
   private persist(): void {
@@ -181,6 +288,7 @@ export class ToolDescriptionGateStore {
   private alert(input: {
     kind: ToolDescriptionAlertRecord['kind']
     tool: string | null
+    subjectKind?: ToolDescriptionSubjectKind
     hash: string | null
     previousHash: string | null
     findings: ToolDescriptionFinding[]
@@ -191,6 +299,9 @@ export class ToolDescriptionGateStore {
       at: new Date().toISOString(),
       kind: input.kind,
       tool: input.tool,
+      subject: input.tool,
+      subjectKind: input.subjectKind ?? (input.tool ? 'tool' : null),
+      objectKind: input.subjectKind ?? (input.tool ? 'tool' : null),
       hash: input.hash,
       previousHash: input.previousHash,
       findings: input.findings.slice(0, 20),
@@ -201,28 +312,44 @@ export class ToolDescriptionGateStore {
     if (this.state.alerts.length > MAX_ALERTS) this.state.alerts = this.state.alerts.slice(-MAX_ALERTS)
     this.state.updatedAt = record.at
     writeLog({
-      level: input.kind === 'log_only_would_block' ? 'warning' : 'warning',
-      msg: `tool description guard: alert=${input.kind} tool=${input.tool ?? 'unknown'} mode=${record.mode} ${input.message}`,
+      level: 'warning',
+      msg: `tool description guard: alert=${input.kind} subjectKind=${record.subjectKind ?? 'tool'} subject=${input.tool ?? 'unknown'} mode=${record.mode} ${input.message}`,
       tool: input.tool,
     })
     return record
   }
 
-  /** Synchronous scan used while tools register. */
+  /** R550 compatibility wrapper for tool descriptions. */
   inspectRegistration(tool: string, description: string, knownTools?: string[]): ToolDescriptionCallDecision {
-    const scan = scanToolDescription({ name: tool, description, knownTools })
+    return this.inspectSubject({ subjectKind: 'tool', subject: tool, description, knownTools })
+  }
+
+  /** Synchronous scan used while tools, resources, prompts and skills register. */
+  inspectSubject(input: {
+    subjectKind: ToolDescriptionSubjectKind
+    subject: string
+    description: string
+    knownTools?: string[]
+  }): ToolDescriptionCallDecision {
+    const subjectKind = input.subjectKind
+    const subject = input.subject
+    const key = subjectKey(subjectKind, subject)
+    const scan = scanToolDescription({ name: subject, description: input.description, knownTools: input.knownTools })
     const now = new Date().toISOString()
     const mode = this.effectiveMode()
     if (!this.state.bootstrapped) {
       if (scan.suspicious) {
-        const existing = this.state.pending[tool]
+        const existing = this.state.pending[key]
         if (!existing || existing.hash !== scan.hash) {
-          this.state.pending[tool] = {
-            tool,
+          this.state.pending[key] = {
+            tool: subject,
+            subject,
+            subjectKind,
+            objectKind: subjectKind,
             kind: 'suspicious',
             hash: scan.hash,
             previousHash: null,
-            description,
+            description: input.description,
             previousDescription: null,
             findings: scan.findings,
             detectedAt: now,
@@ -232,21 +359,25 @@ export class ToolDescriptionGateStore {
           }
           this.alert({
             kind: 'suspicious_description',
-            tool,
+            tool: subject,
+            subjectKind,
             hash: scan.hash,
             previousHash: null,
             findings: scan.findings,
-            message: `baseline description has suspicious findings (${scan.classes.join(',')})`,
+            message: `baseline ${subjectKind} description has suspicious findings (${scan.classes.join(',')})`,
           })
           this.persist()
         }
-        return this.decisionFor(tool, scan.hash, scan.findings, mode, 'suspicious')
+        return this.decisionFor({ subjectKind, subject, hash: scan.hash, findings: scan.findings, mode, reason: 'suspicious' })
       }
-      if (!this.state.approved[tool] || this.state.approved[tool]!.hash !== scan.hash) {
-        this.state.approved[tool] = {
-          tool,
+      if (!this.state.approved[key] || this.state.approved[key]!.hash !== scan.hash) {
+        this.state.approved[key] = {
+          tool: subject,
+          subject,
+          subjectKind,
+          objectKind: subjectKind,
           hash: scan.hash,
-          description,
+          description: input.description,
           approvedAt: now,
           approvedBy: 'baseline',
           source: 'baseline',
@@ -256,44 +387,54 @@ export class ToolDescriptionGateStore {
       return {
         action: 'allow',
         mode,
-        tool,
+        tool: subject,
+        subject,
+        subjectKind,
+        objectKind: subjectKind,
         hash: scan.hash,
         reason: 'trusted',
         findings: scan.findings,
         pending: null,
-        message: `Tool "${tool}" description matches the baseline.`,
+        message: `${subjectKind} "${subject}" description matches the baseline.`,
         hint: '',
       }
     }
-    const approved = this.state.approved[tool]
+    this.prunePending(Date.now())
+    const approved = this.state.approved[key]
     if (approved && approved.hash === scan.hash) {
-      if (this.state.pending[tool]) {
-        delete this.state.pending[tool]
+      if (this.state.pending[key]) {
+        delete this.state.pending[key]
         this.persist()
       }
       return {
         action: 'allow',
         mode,
-        tool,
+        tool: subject,
+        subject,
+        subjectKind,
+        objectKind: subjectKind,
         hash: scan.hash,
         reason: 'trusted',
         findings: scan.findings,
         pending: null,
-        message: `Tool "${tool}" description is approved.`,
+        message: `${subjectKind} "${subject}" description is approved.`,
         hint: '',
       }
     }
-    const kind: PendingToolDescription['kind'] = !approved
+    const changeKind: PendingToolDescription['kind'] = !approved
       ? scan.suspicious ? 'suspicious' : 'new'
       : scan.suspicious ? 'suspicious' : 'changed'
-    const existing = this.state.pending[tool]
+    const existing = this.state.pending[key]
     if (!existing || existing.hash !== scan.hash) {
-      this.state.pending[tool] = {
-        tool,
-        kind,
+      this.state.pending[key] = {
+        tool: subject,
+        subject,
+        subjectKind,
+        objectKind: subjectKind,
+        kind: changeKind,
         hash: scan.hash,
         previousHash: approved?.hash ?? null,
-        description,
+        description: input.description,
         previousDescription: approved?.description ?? null,
         findings: scan.findings,
         detectedAt: now,
@@ -304,81 +445,99 @@ export class ToolDescriptionGateStore {
       if (!approved) {
         this.alert({
           kind: 'new_tool',
-          tool,
+          tool: subject,
+          subjectKind,
           hash: scan.hash,
           previousHash: null,
           findings: scan.findings,
           message: scan.suspicious
-            ? `new tool with suspicious description (${scan.classes.join(',')})`
-            : 'new tool is waiting for explicit approval',
+            ? `new ${subjectKind} with suspicious description (${scan.classes.join(',')})`
+            : `new ${subjectKind} is waiting for explicit approval`,
         })
       } else {
         this.alert({
           kind: 'description_changed',
-          tool,
+          tool: subject,
+          subjectKind,
           hash: scan.hash,
           previousHash: approved.hash,
           findings: scan.findings,
           message: scan.suspicious
-            ? `description changed with suspicious findings (${scan.classes.join(',')})`
-            : 'description changed and is waiting for explicit approval',
+            ? `${subjectKind} description changed with suspicious findings (${scan.classes.join(',')})`
+            : `${subjectKind} description changed and is waiting for explicit approval`,
         })
       }
       this.persist()
     }
-    return this.decisionFor(tool, scan.hash, scan.findings, mode, kind === 'suspicious' ? 'suspicious' : approved ? 'changed' : 'new')
+    return this.decisionFor({
+      subjectKind,
+      subject,
+      hash: scan.hash,
+      findings: scan.findings,
+      mode,
+      reason: changeKind === 'suspicious' ? 'suspicious' : approved ? 'changed' : 'new',
+    })
   }
 
-  private decisionFor(
-    tool: string,
-    hash: string,
-    findings: ToolDescriptionFinding[],
-    mode: ToolDescriptionGuardMode,
-    reason: 'new' | 'changed' | 'suspicious',
-  ): ToolDescriptionCallDecision {
-    const pending = this.state.pending[tool] ?? null
+  private decisionFor(input: {
+    subjectKind: ToolDescriptionSubjectKind
+    subject: string
+    hash: string
+    findings: ToolDescriptionFinding[]
+    mode: ToolDescriptionGuardMode
+    reason: 'new' | 'changed' | 'suspicious'
+  }): ToolDescriptionCallDecision {
+    const { subjectKind, subject, hash, findings, mode, reason } = input
+    const pending = this.state.pending[subjectKey(subjectKind, subject)] ?? null
     if (mode === 'log-only') {
       return {
         action: 'allow',
         mode,
-        tool,
+        tool: subject,
+        subject,
+        subjectKind,
+        objectKind: subjectKind,
         hash,
         reason: 'log-only',
         findings,
         pending,
-        message: `Log-only mode: tool "${tool}" would be blocked (${reason}) until an operator approves its description.`,
-        hint: 'Review the tool description approval in the console; switch the guard to enforce to block changed descriptions.',
+        message: `Log-only mode: ${subjectKind} "${subject}" would be blocked (${reason}) until an operator approves its description.`,
+        hint: 'Review the description approval in the console; switch the guard to enforce to block changed descriptions.',
       }
     }
     if (reason === 'new') {
-      // A new clean tool raises an alert and a pending record, but only a
-      // changed or suspicious description blocks the tool.
       return {
         action: 'allow',
         mode,
-        tool,
+        tool: subject,
+        subject,
+        subjectKind,
+        objectKind: subjectKind,
         hash,
         reason: 'new',
         findings,
         pending,
-        message: `New tool "${tool}" is not in the trusted baseline; an alert was recorded.`,
-        hint: 'Review the new tool description in the console and approve it to add it to the trusted baseline.',
+        message: `New ${subjectKind} "${subject}" is not in the trusted baseline; an alert was recorded.`,
+        hint: 'Review the new description in the console and approve it to add it to the trusted baseline.',
       }
     }
     return {
       action: 'block',
       mode,
-      tool,
+      tool: subject,
+      subject,
+      subjectKind,
+      objectKind: subjectKind,
       hash,
       reason,
       findings,
       pending,
-      message: `Tool "${tool}" is blocked: its description is ${reason} and needs explicit operator approval.`,
-      hint: 'Ask the operator to review the full invocation arguments and approve the tool description in the console, then retry the same call.',
+      message: `${subjectKind} "${subject}" is blocked: its description is ${reason} and needs explicit operator approval.`,
+      hint: 'Ask the operator to review the full invocation arguments and approve the description in the console, then retry.',
     }
   }
 
-  /** On-the-fly scan used before every tool call. */
+  /** On-the-fly scan used before every tool call, resource read, prompt get or skill read. */
   async inspectCall(input: {
     tool: string
     description: string
@@ -386,11 +545,20 @@ export class ToolDescriptionGateStore {
     sessionId?: string | null
     tokenId?: string | null
     agent?: string | null
+    subjectKind?: ToolDescriptionSubjectKind
+    subject?: string
   }): Promise<ToolDescriptionCallDecision> {
-    const registration = this.inspectRegistration(input.tool, input.description)
+    const subjectKind = input.subjectKind ?? 'tool'
+    const subject = input.subject ?? input.tool
+    const key = subjectKey(subjectKind, subject)
+    const registration = this.inspectSubject({
+      subjectKind,
+      subject,
+      description: input.description,
+    })
     if (registration.action === 'allow' && registration.reason === 'trusted') return registration
     const now = new Date().toISOString()
-    const pending = this.state.pending[input.tool]
+    const pending = this.state.pending[key]
     if (pending) {
       pending.invocation = {
         arguments: input.arguments,
@@ -398,7 +566,9 @@ export class ToolDescriptionGateStore {
         sessionId: input.sessionId ?? null,
         tokenId: input.tokenId ?? null,
         agent: input.agent ?? null,
-        tool: input.tool,
+        tool: subject,
+        subjectKind,
+        subject,
       }
       pending.firstAttemptAt = pending.firstAttemptAt ?? now
       pending.lastAttemptAt = now
@@ -406,18 +576,17 @@ export class ToolDescriptionGateStore {
     }
     const decision = { ...registration, pending: pending ?? registration.pending }
     if (decision.action === 'allow' && decision.reason === 'log-only') {
-      // Dedupe the alert per (tool, hash); the structured log still records
-      // every call that log-only mode allowed.
-      const key = `${input.tool}:${decision.hash}`
-      if (!this.loggedLogOnly.has(key)) {
-        this.loggedLogOnly.add(key)
+      const logKey = `${key}:${decision.hash}`
+      if (!this.loggedLogOnly.has(logKey)) {
+        this.loggedLogOnly.add(logKey)
         this.alert({
           kind: 'log_only_would_block',
-          tool: input.tool,
+          tool: subject,
+          subjectKind,
           hash: decision.hash,
           previousHash: pending?.previousHash ?? null,
           findings: decision.findings,
-          message: 'log-only mode allowed a call that enforce mode would block',
+          message: `log-only mode allowed a ${subjectKind} call that enforce mode would block`,
         })
       }
     }
@@ -428,48 +597,81 @@ export class ToolDescriptionGateStore {
 
   private loggedLogOnly = new Set<string>()
 
-  async approve(tool: string, actor: string, note?: string | null): Promise<{ ok: boolean; approved?: ApprovedToolDescription; error?: string }> {
+  private findPendingKey(subject: string, subjectKind?: ToolDescriptionSubjectKind): string | null {
+    if (subjectKind) {
+      const key = subjectKey(subjectKind, subject)
+      return this.state.pending[key] ? key : null
+    }
+    if (this.state.pending[subject]) return subject
+    for (const [key, pending] of Object.entries(this.state.pending)) {
+      if (pending.tool === subject || pending.subject === subject) return key
+    }
+    return null
+  }
+
+  async approve(
+    tool: string,
+    actor: string,
+    note?: string | null,
+    subjectKind?: ToolDescriptionSubjectKind,
+  ): Promise<{ ok: boolean; approved?: ApprovedToolDescription; error?: string }> {
     await this.flush()
-    const pending = this.state.pending[tool]
-    if (!pending) return { ok: false, error: 'no-pending-description' }
+    const key = this.findPendingKey(tool, subjectKind)
+    const pending = key ? this.state.pending[key] : undefined
+    if (!key || !pending) return { ok: false, error: 'no-pending-description' }
     const now = new Date().toISOString()
+    const kind = pending.subjectKind ?? subjectKind ?? 'tool'
+    const subject = pending.subject ?? pending.tool
     const approved: ApprovedToolDescription = {
-      tool,
+      tool: subject,
+      subject,
+      subjectKind: kind,
+      objectKind: kind,
       hash: pending.hash,
       description: pending.description,
       approvedAt: now,
       approvedBy: actor,
       source: 'approval',
     }
-    this.state.approved[tool] = approved
-    delete this.state.pending[tool]
+    this.state.approved[key] = approved
+    delete this.state.pending[key]
     this.state.updatedAt = now
     this.alert({
       kind: 'approved',
-      tool,
+      tool: subject,
+      subjectKind: kind,
       hash: pending.hash,
       previousHash: pending.previousHash,
       findings: pending.findings,
-      message: `description approved by ${actor}${note?.trim() ? `: ${note.trim().slice(0, 200)}` : ''}`,
+      message: `${kind} description approved by ${actor}${note?.trim() ? `: ${note.trim().slice(0, 200)}` : ''}`,
     })
     this.persist()
     await this.flush()
     return { ok: true, approved }
   }
 
-  async reject(tool: string, actor: string, note?: string | null): Promise<{ ok: boolean; error?: string }> {
+  async reject(
+    tool: string,
+    actor: string,
+    note?: string | null,
+    subjectKind?: ToolDescriptionSubjectKind,
+  ): Promise<{ ok: boolean; error?: string }> {
     await this.flush()
-    const pending = this.state.pending[tool]
-    if (!pending) return { ok: false, error: 'no-pending-description' }
-    delete this.state.pending[tool]
+    const key = this.findPendingKey(tool, subjectKind)
+    const pending = key ? this.state.pending[key] : undefined
+    if (!key || !pending) return { ok: false, error: 'no-pending-description' }
+    const kind = pending.subjectKind ?? subjectKind ?? 'tool'
+    const subject = pending.subject ?? pending.tool
+    delete this.state.pending[key]
     this.state.updatedAt = new Date().toISOString()
     this.alert({
       kind: 'rejected',
-      tool,
+      tool: subject,
+      subjectKind: kind,
       hash: pending.hash,
       previousHash: pending.previousHash,
       findings: pending.findings,
-      message: `description rejected by ${actor}${note?.trim() ? `: ${note.trim().slice(0, 200)}` : ''}`,
+      message: `${kind} description rejected by ${actor}${note?.trim() ? `: ${note.trim().slice(0, 200)}` : ''}`,
     })
     this.persist()
     await this.flush()
@@ -484,6 +686,7 @@ export class ToolDescriptionGateStore {
     this.alert({
       kind: 'mode_changed',
       tool: null,
+      subjectKind: undefined,
       hash: null,
       previousHash: null,
       findings: [],
@@ -492,6 +695,24 @@ export class ToolDescriptionGateStore {
     this.persist()
     await this.flush()
     return mode
+  }
+
+  async setPendingTtlMs(ttlMs: number, actor: string): Promise<{ ttlMs: number; pruned: number }> {
+    await this.flush()
+    const valid = positiveTtl(ttlMs)
+    if (valid === null) throw new Error('pendingTtlMs must be between 1000 and 31536000000')
+    this.state.pendingTtlMs = valid
+    this.state.updatedAt = new Date().toISOString()
+    const pruned = this.prunePending(Date.now())
+    if (pruned > 0) {
+      writeLog({
+        level: 'warning',
+        msg: `tool description gate: TTL change by ${actor} removed ${pruned} expired pending record(s) ttlMs=${valid}`,
+      })
+    }
+    this.persist()
+    await this.flush()
+    return { ttlMs: valid, pruned }
   }
 
   /**
@@ -509,22 +730,31 @@ export class ToolDescriptionGateStore {
       writeFileSync(temp, JSON.stringify(this.state, null, 2) + '\n', 'utf8')
       renameSync(temp, target)
     } catch {
-      // A failed baseline write must not fail tool registration.
+      // A failed baseline write must not fail registration.
     }
   }
 
   async status(): Promise<ToolDescriptionGateStatus> {
     await this.flush()
+    const approvedByKind: Record<ToolDescriptionSubjectKind, number> = { tool: 0, resource: 0, prompt: 0, skill: 0 }
+    for (const approved of Object.values(this.state.approved)) {
+      const kind = approved.subjectKind ?? 'tool'
+      approvedByKind[kind] += 1
+    }
     return {
       ok: true,
       bootstrapped: this.state.bootstrapped,
       mode: this.state.mode,
       effectiveMode: this.effectiveMode(),
+      pendingTtlMs: this.effectivePendingTtlMs(),
+      lastStartupPruned: this.lastStartupPruned,
       approvedCount: Object.keys(this.state.approved).length,
-      pending: Object.values(this.state.pending).sort((a, b) => a.tool.localeCompare(b.tool)),
+      approvedByKind,
+      pending: Object.values(this.state.pending)
+        .map((pending) => normalizeEntry(pending) as PendingToolDescription)
+        .sort((a, b) => `${a.subjectKind}:${a.tool}`.localeCompare(`${b.subjectKind}:${b.tool}`)),
       alerts: this.state.alerts.slice(-100).reverse(),
       updatedAt: this.state.updatedAt,
     }
   }
-
 }

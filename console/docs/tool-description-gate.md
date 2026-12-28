@@ -1,9 +1,12 @@
-# Tool description approval gate (R550)
+# Tool description approval gate (R550, R551 subject kinds)
 
-A new or changed tool description is a supply-chain change. R550 scans every
-registered description at startup and on the fly, records an alert, and in
-enforce mode blocks the tool until an operator explicitly approves the
-description after reviewing the full invocation parameters.
+A new or changed tool, resource, prompt or skill description is a supply-chain
+change. R550 introduced the gate for tools; R551 extends the same scanner,
+baseline, block code and log-only mode to resources, prompts and installed
+skills. Every registered description is scanned at startup and on the fly,
+records an alert, and in enforce mode blocks access until an operator
+explicitly approves the description after reviewing the full invocation
+parameters.
 
 ## Scanner
 
@@ -28,7 +31,9 @@ Every description gets a SHA-256 hash and a list of findings
 `$AGENT_ENV_HOME/tool-description-gate.json`:
 
 - the first full catalogue registration seeds the approved baseline (397 clean
-  tools at 0.1.75) and sets `bootstrapped: true`;
+  tools at 0.1.75, plus resource, prompt and skill descriptions in R551) and
+  sets `bootstrapped: true`; tool keys stay the tool name, other kinds use
+  `${kind}:${subject}`;
 - a later unseen tool creates a `new` pending record and a `new_tool` alert; a clean new tool is allowed with the alert, a suspicious new tool is blocked;
 - a changed description creates a `changed` (or `suspicious`) pending record, a
   `description_changed` alert and a `suspicious_description` alert when findings
@@ -36,8 +41,10 @@ Every description gets a SHA-256 hash and a list of findings
 - a blocked call records the full invocation arguments, session, token, agent
   and time on the pending record; the refusal body
   (`TOOL_DESCRIPTION_APPROVAL_REQUIRED`) also carries the full arguments;
+- every pending record carries `subjectKind` and `objectKind` (`tool`,
+  `resource`, `prompt` or `skill`) and `subject`; alerts carry the same kind;
 - approval records the new hash/description and removes the pending record;
-  rejection records the alert and leaves the tool blocked.
+  rejection records the alert and leaves the subject blocked.
 
 Mode:
 
@@ -46,23 +53,44 @@ Mode:
   the structured log line is written (AWS AgentCore observe pattern).
 
 Mode can be set with `PUT /api/tool-description-gate/config` (`{ "mode":
-"enforce" | "log-only" }`) or overridden with the
+"enforce" | "log-only", "pendingTtlMs"? }`) or overridden with the
 `AGENT_ENV_TOOL_DESCRIPTION_GUARD` environment variable. Changes are written to
 the configuration audit trail.
+
+## R551 subject kinds and pending TTL
+
+- Tools use the existing `tools/call` gate and `TOOL_DESCRIPTION_APPROVAL_REQUIRED`
+  tool error body.
+- Resources and prompts are wrapped at `registerResource` / `registerPrompt`:
+  the description enters the baseline and `resources/read` or `prompts/get`
+  with a changed or suspicious description answers JSON-RPC `-32000` with
+  `TOOL_DESCRIPTION_APPROVAL_REQUIRED`, the full arguments and `subjectKind`.
+- Installed skills are seeded into the baseline at store startup; `skill_read`,
+  `skill_create` (existing skill description change) and skill resource reads
+  use the same gate and block a changed skill description.
+- Pending TTL: `AGENT_ENV_TOOL_DESCRIPTION_PENDING_TTL_MS` overrides the stored
+  `pendingTtlMs` (default seven days, min 1000 ms, max 365 days). `init()`
+  removes expired pending entries, never the approved baseline, and writes
+  `tool description gate: startup cleanup removed N expired pending record(s)
+  ttlMs=...` to the structured log. `PUT /api/tool-description-gate/config`
+  with `pendingTtlMs` prunes immediately and records the change in the config
+  audit trail.
 
 ## API and console
 
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/tool-description-gate` | Status: mode, approved count, pending descriptions with findings and full `invocation.arguments`, recent alerts. |
-| `POST /api/tool-description-gate/approve` | Body `{ tool, note? }`; approves the pending description. |
-| `POST /api/tool-description-gate/reject` | Body `{ tool, note? }`; rejects the pending description. |
-| `PUT /api/tool-description-gate/config` | Body `{ mode }`; switches enforce / log-only. |
+| `POST /api/tool-description-gate/approve` | Body `{ tool, kind?, note? }`; approves the pending description (`kind`: tool, resource, prompt or skill). |
+| `POST /api/tool-description-gate/reject` | Body `{ tool, kind?, note? }`; rejects the pending description. |
+| `PUT /api/tool-description-gate/config` | Body `{ mode?, pendingTtlMs? }`; switches enforce / log-only and sets pending TTL. |
 
 `console/src/components/ConfigAuditPanel.tsx` (lazy, in the Approvals and
 policies view) shows pending descriptions, findings, the new and previous
 description, the full invocation parameters in a readable JSON block, approve
 and reject buttons, alerts and the mode toggle.
 
-Tests: `tests/tool-description-gate.test.ts`. Proof:
-`console/docs/proof/r550-audit.md`.
+Tests: `tests/tool-description-gate.test.ts` (R550) and
+`tests/r551-subject-gate.test.ts` (subject kinds, pending TTL cleanup, resource,
+prompt and skill blocks and approvals). Proof:
+`console/docs/proof/r550-audit.md` and `console/docs/proof/r551-audit.md`.
