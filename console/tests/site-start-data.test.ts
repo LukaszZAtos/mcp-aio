@@ -2167,6 +2167,7 @@ async function main(): Promise<void> {
     const updateInputs = [
       'console/docs/auto-update.md',
       'console/src/server/auto-update.ts',
+      'console/src/server/auto-update-config.ts',
       'release-public-keys.json',
       'docs/distribution.md',
       'console/src/lib/locales/en.ts',
