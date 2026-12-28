@@ -48,16 +48,18 @@ Plan count unchanged (146), no new file. Extended: `tests/r561-trend-rows.test.t
 - Component budgets: pass — `call-health` 138 852 ≤ 139 799 B, `reflections` 144 827 ≤ 150 363 B; per-route JS gzip budgets 53/53 pass (default overview 130 889 B of 333 587 B).
 - `npm run build:server`: pass (async chunks `agent-health-*.mjs`, `graph-search-*.mjs`, `performance-heatmap-*.mjs` emitted).
 - Root `npm run build`: pass (PL gallery start 77.6 kB of 150 kB, theme switch 74.6 kB of 250 kB, lazy set 66 files 1605.4 kB of 1800 kB; `verify:generated` 22/22 fresh).
-- `node scripts/build-id.mjs --write`: `673be3121d77ea3e` written; root build refreshed.
-- `npm run check:screenshots`: pass — 6 localized screenshots match page languages, hashes and console UI history (`b30b28d28f84`).
-- Full `npm test` (146 planned commands): to record.
+- `node scripts/build-id.mjs --write`: `7de0be75a5084b27` written after the catalog key fix; root build refreshed.
+- `npm run check:screenshots`: pass — 6 localized screenshots match page languages, hashes and console UI history (`dfd96b515b45`).
+- Full `npm test`: pass — 146 commands in 818 s, exit 0 (after the i18n catalog-key fix `dfd96b51` and hero/screenshot refresh `01dbb476`; first run caught the key mismatch in `self-improvement`, second caught stale screenshots in `site-gallery-data`).
 - CI, startup gate (800 ms limit, includes memory trend step) and rolling comparison: to record.
 
 ## Commits
 
 - `b30b28d2` feat(console): R564 coldStartMs 800, lazy UI report helpers, compliance time totals, preset import/export, gate memory trend detail (includes tests, i18n, docs, CHANGELOG, site point and this proof)
 - `ae1cd109` chore(site): refresh build id for R564
-- evidence/docs commits: to record
+- `dfd96b51` fix(console): R564 use the existing r563 rename-conflict catalog key (i18n catalog key mismatch caught by self-improvement suite)
+- `01dbb476` chore(site): refresh build id and screenshots for R564 after catalog key fix
+- evidence/docs commit: record full test results; final CI/gate results commit after push
 
 ## Blockers and R565 candidates
 
