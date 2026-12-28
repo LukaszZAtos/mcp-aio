@@ -117,17 +117,19 @@ Raw lines: `TOOL_GROUP_LATENCY group=... tool=... samples=10 p50Ms=... p95Ms=...
 
 ## Checks and gates
 
-- `npx tsc --noEmit` (console) and `npm run typecheck` (root): to record.
-- `npm test` (146 planned commands): to record.
-- `i18n-build` + `i18n:gate`: 8887 keys, 0 gaps; to record final pass.
-- `security:scan`, `check:facts`, `verify:docs`, `verify:generated`: to record.
-- Budgets: `call-health` <= 139 799 B, `reflections` <= 150 363 B: to record.
-- `build-id`, `check:screenshots`: to record.
-- Root build and `build:server`: build:server passed (server.mjs 1336.2 KiB; chunks `skill-semantic-6ITIZIN6.mjs`, `sla-metrics-export-LRI5AFHT.mjs`, R564 chunks present); root build/build-id pending final source/docs commit.
-- Targeted tests passed: `r560-forecast-30d-persistence`, `r561-trend-rows`, `r562-lazy-modules`, `r561-memory-floor`; `self-improvement` pending result.
+- `npx tsc --noEmit` (console): pass. `npm run typecheck` (root): pass.
+- Full `npm test`: pass — 146 commands in 788 s, exit 0.
+- `i18n-build --check` + `i18n:gate`: pass — 8887 keys, 0 gaps, hardcoded gate OK (137 UI files + server files).
+- `security:scan`: pass; `check:facts`: pass (0.1.75, 397 tools, 53 groups, 88 suites); `verify:docs`: pass; `verify:generated`: 21/22 before build-id refresh, then build-id written (`15e032207cb0be35`) and root build passed; final `verify:generated` pass after commit.
+- Budgets (`node scripts/chunk-report.mjs`): `call-health` 138 837 B <= 139 799 B, `reflections` 144 812 B <= 150 363 B; default overview 130 871 B; all per-route budgets met (0 failures).
+- `build-id`: `15e032207cb0be35` written; `check:screenshots`: PASS (6 localized hero captures from commit `5781f9b47274`, last console UI change `5781f9b4`); root build pass and `check-budget` within budget.
+- Root build and `build:server`: both passed; server.mjs 1336.2 KiB, chunks `skill-semantic-6ITIZIN6.mjs`, `sla-metrics-export-LRI5AFHT.mjs` and R564 chunks present.
+- Targeted tests passed: `r560-forecast-30d-persistence`, `r561-trend-rows`, `r562-lazy-modules`, `r561-memory-floor`, and `self-improvement` (ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED, including golden runner and deploy plan tests after the parallel/dry-run changes).
 - Test plan count unchanged (146), no new test command; extended four existing tests.
 
 ## Commits, CI and gate
 
-- R565 code commit: to record.
+- `5781f9b4` feat(console): R565 code, tests, docs, CHANGELOG, site copy, initial proof
+- `76755d6d` chore(site): refresh build id and screenshots for R565
+- evidence/docs commit after full test; final CI/gate evidence commit pending push
 - CI run and startup gate run IDs after push: to record.
