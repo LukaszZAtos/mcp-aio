@@ -324,7 +324,7 @@ import { storagePressure } from './src/server/storage-pressure.js'
 import { startupTiming } from './src/server/startup-timing.js'
 import { observeDashboardRead } from './src/server/dashboard-read.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
-import { buildMcpServerInstance, createLazyServiceProxy, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { buildMcpServerInstance, createLazyServiceProxy, createUnifiedStores, resetLazyToolCaches, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { ClientRootsRegistry } from './agent-env-mcp-server/src/lib/client-roots.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { readSurfacePin } from './agent-env-mcp-server/src/lib/surface-pin.js'
@@ -5853,6 +5853,7 @@ export async function createMcpAioApp(
       return
     }
     stores.contextGuard.resetSession(parsed.data.sessionId)
+    if (!parsed.data.sessionId) resetLazyToolCaches(stores)
     hub.publish('context_guard_updated', { action: 'reset', sessionId: parsed.data.sessionId ?? null })
     const status = await stores.contextGuard.getStatus()
     sendRedactedJson(res, 200, status)

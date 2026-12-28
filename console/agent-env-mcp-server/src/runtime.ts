@@ -731,6 +731,18 @@ interface LazyToolState {
 
 const lazyToolStates = new WeakMap<UnifiedStores, Map<string, LazyToolState>>()
 
+/**
+ * R560 memory fix: drop the parsed tool catalog and cached tool registrations
+ * for a store set (used by a global guard reset, when clients are between
+ * sessions). The next tool call rebuilds them on demand.
+ */
+export function resetLazyToolCaches(stores: UnifiedStores): void {
+  lazyToolStates.delete(stores)
+  registrationTemplates.delete(stores)
+  lazyToolCatalogCache = undefined
+  lazyToolCatalogMetaCache = undefined
+}
+
 function lazyDiagnostic(message: string): void {
   if (process.env.AGENT_ENV_LAZY_DIAGNOSTICS === '1') {
     process.stderr.write(`[lazy-tools] ${message}\n`)
