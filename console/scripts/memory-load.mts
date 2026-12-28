@@ -608,6 +608,24 @@ async function main(): Promise<void> {
       `MEMORY_SPREAD metric=${metric} samples=${spread.samples} min=${spread.min} median=${spread.median} p95=${spread.p95} max=${spread.max} spread=${spread.spread} stdev=${spread.stdev}`,
     )
   }
+  {
+    const values = reports.map((item) => {
+      const baseline = Math.max(item.rssAfterStartMb, GC_BASELINE_FLOOR_MB)
+      return item.rssAfterStartMb > 0 ? ((item.rssAfterGcMb - baseline) / baseline) * 100 : 0
+    })
+    const rawValues = reports.map((item) =>
+      item.rssAfterStartMb > 0 ? ((item.rssAfterGcMb - item.rssAfterStartMb) / item.rssAfterStartMb) * 100 : 0,
+    )
+    const first = values[0] ?? 0
+    const last = values[values.length - 1] ?? 0
+    const direction = last - first > 0.05 ? 'up' : last - first < -0.05 ? 'down' : 'flat'
+    const rawFirst = rawValues[0] ?? 0
+    const rawLast = rawValues[rawValues.length - 1] ?? 0
+    const rawDirection = rawLast - rawFirst > 0.05 ? 'up' : rawLast - rawFirst < -0.05 ? 'down' : 'flat'
+    console.log(
+      `MEMORY_TREND metric=rssAfterGcVsStartPct samples=${values.length} first=${round(first)} last=${round(last)} direction=${direction} values=${values.map((value) => round(value)).join(',')} rawValues=${rawValues.map((value) => round(value)).join(',')} rawDirection=${rawDirection} baselineFloorMb=${GC_BASELINE_FLOOR_MB}`,
+    )
+  }
   for (const check of report.checks) {
     console.log(`${check.ok ? 'PASS' : 'FAIL'} memory ${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit}${check.baselineMb !== undefined ? `, baseline=max(start,floor)=${check.baselineMb}MB, rawVsStart=${check.rawActual?.toFixed(2)}%` : ''})`)
   }

@@ -177,3 +177,8 @@ The Costs forecast history filter adds a `30d` preset button beside `1h`/`24h`/`
 ## R561 forecast filter reset
 
 The Costs forecast history filter adds a `Reset forecast filter` button (`data-forecast-history-reset`). It sets the scope to all, clears scope name and From/To bounds, returns the preset to `custom`, and removes `mcp-aio.forecastHistoryFilter.v1` from `localStorage`. Default/empty filter state is not persisted, so a reload after reset stays clean; selecting any scope, bound or preset stores the filter again as in R560.
+
+
+## R562 saved forecast filter presets
+
+The Costs forecast filter adds named saved presets in `localStorage` key `mcp-aio.forecastHistoryPresets.v1` (array of `{ id, name, filter }`, last 20 kept). Type a name (`data-forecast-preset-name`), press `Save preset` (`data-forecast-preset-save`) to store the current scope type, scope name, From/To and preset; saved chips (`data-forecast-preset-item`) show apply (`data-forecast-preset-apply="<name>"`) and delete (`data-forecast-preset-delete="<name>"`). Applying a relative preset (`1h`/`24h`/`7d`/`30d`) recomputes its bounds from the current time; `custom`/`all` keep stored bounds. Deleting the last preset removes the storage key; resetting the current filter does not delete saved presets.

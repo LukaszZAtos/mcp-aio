@@ -317,12 +317,13 @@ import { resolveMcpLang, resolveServerLang, st } from './src/server/i18n-server.
 import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { computeBudgetHistoryForecast, summarizeBudgetRange } from './src/lib/budget-history.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
-import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
+import { extendedBrowserEnabled, extendedReportsEnabled, extendedVerifyEnabled, extendedWorkflowsEnabled } from './src/server/consolidated-features.js'
 import { previousAssets } from './src/server/previous-assets.js'
 import { storagePressure } from './src/server/storage-pressure.js'
 import { startupTiming } from './src/server/startup-timing.js'
 import { observeDashboardRead } from './src/server/dashboard-read.js'
-import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
+import type { AutoUpdateManager, AutoUpdateDeps } from './src/server/auto-update.js'
+import { readAutoUpdateConfig, type AutoUpdateConfig } from './src/server/auto-update-config.js'
 import { buildMcpServerInstance, createLazyServiceProxy, createUnifiedStores, resetLazyToolCaches, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { ClientRootsRegistry } from './agent-env-mcp-server/src/lib/client-roots.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
@@ -1357,7 +1358,53 @@ export async function createMcpAioApp(
   let retentionPruneNextRunAt: string | null = null
   let retentionScheduleStartedAt: number | null = null
   let retentionScheduleRuntime: RetentionScheduleConfig | null = null
-  const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)
+  // R562: safe auto-update facade; the 68 KB manager module loads on first use
+  // and config access stays in the tiny auto-update-config module.
+  const autoUpdateConfig: AutoUpdateConfig = {
+    ...readAutoUpdateConfig(options?.autoUpdate?.env ?? process.env, baseConfig.home),
+    ...(options?.autoUpdate?.config ?? {}),
+  }
+  let autoUpdateManagerPromise: Promise<AutoUpdateManager> | null = null
+  let pendingRestartHandler: Parameters<AutoUpdateManager['setRestartHandler']>[0] | null = null
+  const loadAutoUpdateManager = (): Promise<AutoUpdateManager> => {
+    if (!autoUpdateManagerPromise) {
+      autoUpdateManagerPromise = import('./src/server/auto-update.js').then((mod) => {
+        const instance = new mod.AutoUpdateManager(baseConfig.home, options?.autoUpdate)
+        if (pendingRestartHandler) instance.setRestartHandler(pendingRestartHandler)
+        return instance
+      })
+    }
+    return autoUpdateManagerPromise
+  }
+  const autoUpdate = {
+    config: autoUpdateConfig,
+    setRestartHandler(handler: Parameters<AutoUpdateManager['setRestartHandler']>[0]): void {
+      pendingRestartHandler = handler
+      if (autoUpdateManagerPromise) {
+        void autoUpdateManagerPromise.then((instance) => instance.setRestartHandler(handler)).catch((error) => {
+          logSafeError('[auto-update] restart handler failed', error)
+        })
+      }
+    },
+    async loadState() {
+      return (await loadAutoUpdateManager()).loadState()
+    },
+    async snapshot() {
+      return (await loadAutoUpdateManager()).snapshot()
+    },
+    async markBooted(): Promise<void> {
+      if (!autoUpdateConfig.enabled) return
+      await (await loadAutoUpdateManager()).markBooted()
+    },
+    async start(): Promise<void> {
+      if (!autoUpdateConfig.enabled) return
+      await (await loadAutoUpdateManager()).start()
+    },
+    async stop(): Promise<void> {
+      if (!autoUpdateManagerPromise) return
+      await (await autoUpdateManagerPromise).stop()
+    },
+  }
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
   options?.startupPhase?.('seed')
@@ -1784,6 +1831,7 @@ export async function createMcpAioApp(
     newClientDiscrepancyThreshold = 3,
     trendMinutes = 60,
     methodAlertThresholds: Record<string, number> = {},
+    methodMaxMismatchThresholds: Record<string, number> = {},
   ): Record<string, unknown> {
     const trendCutoff = Date.now() - trendMinutes * 60_000
     const rate = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 10000) / 100 : 0)
@@ -1793,22 +1841,36 @@ export async function createMcpAioApp(
       .filter((entry) => entry.requests > 0)
       .map((entry) => {
         const thresholdPct = methodAlertThresholds[entry.method] ?? alertThresholdPct
+        const maxMismatches = methodMaxMismatchThresholds[entry.method] ?? null
         const ratePct = rate(entry.mismatches, entry.requests)
+        const pctOverride = Object.prototype.hasOwnProperty.call(methodAlertThresholds, entry.method)
+        const maxOverride = Object.prototype.hasOwnProperty.call(methodMaxMismatchThresholds, entry.method)
         return {
           method: entry.method,
           thresholdPct,
-          override: Object.prototype.hasOwnProperty.call(methodAlertThresholds, entry.method),
+          thresholdPctOverride: pctOverride,
+          maxMismatches,
+          override: pctOverride || maxOverride,
           mismatchRatePct: ratePct,
           mismatches: entry.mismatches,
           requests: entry.requests,
-          active: Object.prototype.hasOwnProperty.call(methodAlertThresholds, entry.method) && entry.mismatches > 0 && ratePct >= thresholdPct,
+          active:
+            entry.mismatches > 0 &&
+            ((pctOverride && ratePct >= thresholdPct) || (maxOverride && maxMismatches !== null && entry.mismatches >= maxMismatches)),
         }
       })
       .filter((entry) => entry.active)
       .sort((a, b) => b.mismatchRatePct - a.mismatchRatePct || a.method.localeCompare(b.method))
     const globalAlertActive = hasRealMismatches && mismatchRatePct >= alertThresholdPct
     const alertActive = globalAlertActive || methodAlerts.length > 0
-    const methodAlertText = methodAlerts.map((entry) => `${entry.method} ${entry.mismatchRatePct}% >= ${entry.thresholdPct}%`).join(', ')
+    const methodAlertText = methodAlerts
+      .map((entry) => {
+        const parts: string[] = []
+        if (entry.thresholdPctOverride || entry.mismatchRatePct >= entry.thresholdPct) parts.push(`${entry.method} ${entry.mismatchRatePct}% >= ${entry.thresholdPct}%`)
+        if (entry.maxMismatches !== null && entry.mismatches >= entry.maxMismatches) parts.push(`${entry.method} ${entry.mismatches} mismatches >= max ${entry.maxMismatches}`)
+        return parts.length > 0 ? parts.join(' ') : `${entry.method} ${entry.mismatchRatePct}% >= ${entry.thresholdPct}%`
+      })
+      .join(', ')
     const affectedMethods = [...headerCompatibilityMetrics.methods.values()]
       .filter((entry) => entry.mismatches > 0)
       .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method))
@@ -1845,6 +1907,7 @@ export async function createMcpAioApp(
       alertThresholdPct,
       newClientDiscrepancyThreshold,
       methodAlertThresholds,
+      methodMaxMismatchThresholds,
       trendRangeMinutes: trendMinutes,
       alert: {
         active: alertActive,
@@ -1880,6 +1943,7 @@ export async function createMcpAioApp(
           ...entry,
           mismatchRatePct: rate(entry.mismatches, entry.requests),
           alertThresholdPct: methodAlertThresholds[entry.method] ?? alertThresholdPct,
+          alertMaxMismatches: methodMaxMismatchThresholds[entry.method] ?? null,
           trend: methodTrendByMethod.get(entry.method) ?? [],
         }))
         .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.method.localeCompare(b.method)),
@@ -6800,6 +6864,7 @@ export async function createMcpAioApp(
       alertThresholdPct: state.mcpHeaderMismatchAlertThresholdPct,
       newClientDiscrepancyThreshold: state.mcpNewClientDiscrepancyThreshold,
       methodAlertThresholds: state.mcpHeaderMethodMismatchThresholds,
+      methodMaxMismatchThresholds: state.mcpHeaderMethodMaxMismatchThresholds,
       allowedModes: ['error', 'log-only'],
       updatedAt: state.updatedAt,
       updatedBy: state.updatedBy,
@@ -6848,7 +6913,7 @@ export async function createMcpAioApp(
     const headerFromBound = parseHeaderTimeBound(req.query.from ?? req.query.since)
     const headerToBound = parseHeaderTimeBound(req.query.to ?? req.query.until)
     if (
-      modeParam === 'methods' &&
+      (modeParam === 'methods' || modeParam === 'compliance' || (formatParam === 'csv' && modeParam === '')) &&
       (headerFromBound === 'invalid' ||
         headerToBound === 'invalid' ||
         (typeof headerFromBound === 'number' && typeof headerToBound === 'number' && headerFromBound > headerToBound))
@@ -6872,6 +6937,7 @@ export async function createMcpAioApp(
         state.mcpNewClientDiscrepancyThreshold,
         trendMinutes,
         state.mcpHeaderMethodMismatchThresholds,
+        state.mcpHeaderMethodMaxMismatchThresholds,
       )
       const csvCell = (value: unknown): string => {
         let text = value === null || value === undefined ? '' : String(value)
@@ -6937,18 +7003,22 @@ export async function createMcpAioApp(
       const alert = snapshot.alert as { active?: boolean; thresholdPct?: number }
       const suggestion = snapshot.suggestion as { recommendedMode?: string } | null
       const summary = snapshot as Record<string, unknown>
+      const complianceTrendRows = trendFormatParam === 'rows'
+      const complianceHeader = [
+        'scope', 'key', 'requests', 'with_headers', 'headerless', 'mismatches', 'method_mismatches',
+        'name_mismatches', 'log_only_allowed', 'rejected', 'mismatch_rate_pct', 'alert_threshold_pct',
+        'alert_active', 'suggestion', 'last_seen_at', 'last_mismatch_at',
+      ]
+      if (complianceTrendRows) complianceHeader.push('bucket_start', 'trend_requests', 'trend_mismatches')
+      const compliancePad = (): string[] => (complianceTrendRows ? ['', '0', '0'] : [])
       const rows: string[][] = [
-        [
-          'scope', 'key', 'requests', 'with_headers', 'headerless', 'mismatches', 'method_mismatches',
-          'name_mismatches', 'log_only_allowed', 'rejected', 'mismatch_rate_pct', 'alert_threshold_pct',
-          'alert_active', 'suggestion', 'last_seen_at', 'last_mismatch_at',
-        ],
+        complianceHeader,
         [
           'summary', 'all', String(summary.requests ?? 0), String(summary.withHeaders ?? 0), String(summary.headerless ?? 0),
           String(summary.mismatches ?? 0), String(summary.methodMismatches ?? 0), String(summary.nameMismatches ?? 0),
           String(summary.logOnlyAllowed ?? 0), String(summary.rejected ?? 0), String(summary.mismatchRatePct ?? 0),
           String(alert.thresholdPct ?? state.mcpHeaderMismatchAlertThresholdPct), alert.active ? 'true' : 'false',
-          suggestion?.recommendedMode ?? '', String(summary.startedAt ?? ''), '',
+          suggestion?.recommendedMode ?? '', String(summary.startedAt ?? ''), '', ...compliancePad(),
         ],
       ]
       for (const method of (snapshot.byMethod as Array<Record<string, unknown>>) ?? []) {
@@ -6956,15 +7026,41 @@ export async function createMcpAioApp(
           'method', String(method.method ?? ''), String(method.requests ?? 0), String(method.withHeaders ?? 0), String(method.headerless ?? 0),
           String(method.mismatches ?? 0), String(method.methodMismatches ?? 0), String(method.nameMismatches ?? 0),
           String(method.logOnlyAllowed ?? 0), String(method.rejected ?? 0), String(method.mismatchRatePct ?? 0), '',
-          '', '', String(method.lastSeenAt ?? ''), String(method.lastMismatchAt ?? ''),
+          '', '', String(method.lastSeenAt ?? ''), String(method.lastMismatchAt ?? ''), ...compliancePad(),
         ])
+      }
+      if (complianceTrendRows) {
+        const trendMethodRows =
+          headerFromBound !== null || headerToBound !== null
+            ? headerMethodRowsInRange(
+                typeof headerFromBound === 'number' ? headerFromBound : null,
+                typeof headerToBound === 'number' ? headerToBound : null,
+              )
+            : ((snapshot.byMethod as Array<Record<string, unknown>>) ?? [])
+        const ratePct = (part: unknown, whole: unknown): string => {
+          const wholeNum = Number(whole ?? 0)
+          const partNum = Number(part ?? 0)
+          return wholeNum > 0 ? String(Math.round((partNum / wholeNum) * 10000) / 100) : '0'
+        }
+        for (const method of [...trendMethodRows].sort((a, b) => String(a.method ?? '').localeCompare(String(b.method ?? '')))) {
+          const trend = Array.isArray(method.trend) ? (method.trend as Array<Record<string, unknown>>) : []
+          for (const bucket of [...trend].sort((a, b) => String(a.bucketStart ?? '').localeCompare(String(b.bucketStart ?? '')))) {
+            const bucketStart = String(bucket.bucketStart ?? '')
+            const requests = Number(bucket.requests ?? 0)
+            const mismatches = Number(bucket.mismatches ?? 0)
+            rows.push([
+              'trend', String(method.method ?? ''), String(requests), '', '', String(mismatches), '', '', '', '',
+              ratePct(mismatches, requests), '', '', '', bucketStart, '', bucketStart, String(requests), String(mismatches),
+            ])
+          }
+        }
       }
       for (const tool of (snapshot.byTool as Array<Record<string, unknown>>) ?? []) {
         rows.push([
           'tool', String(tool.tool ?? ''), String(tool.requests ?? 0), String(tool.withHeaders ?? 0), String(tool.headerless ?? 0),
           String(tool.mismatches ?? 0), String(tool.methodMismatches ?? 0), String(tool.nameMismatches ?? 0),
           String(tool.logOnlyAllowed ?? 0), String(tool.rejected ?? 0), String(tool.mismatchRatePct ?? 0), '',
-          '', '', String(tool.lastSeenAt ?? ''), String(tool.lastMismatchAt ?? ''),
+          '', '', String(tool.lastSeenAt ?? ''), String(tool.lastMismatchAt ?? ''), ...compliancePad(),
         ])
       }
       for (const client of (snapshot.clients as Array<Record<string, unknown>>) ?? []) {
@@ -6972,7 +7068,7 @@ export async function createMcpAioApp(
           'client', String(client.client ?? ''), String(client.requests ?? 0), String(client.withHeaders ?? 0), String(client.headerless ?? 0),
           String(client.mismatches ?? 0), String(client.methodMismatches ?? 0), String(client.nameMismatches ?? 0),
           String(client.logOnlyAllowed ?? 0), String(client.rejected ?? 0), String(client.mismatchRatePct ?? 0), '',
-          '', '', String(client.lastSeenAt ?? ''), String(client.lastMismatchAt ?? ''),
+          '', '', String(client.lastSeenAt ?? ''), String(client.lastMismatchAt ?? ''), ...compliancePad(),
         ])
       }
       const csv = rows.map((row) => row.map(csvCell).join(',')).join('\n') + '\n'
@@ -6995,6 +7091,7 @@ export async function createMcpAioApp(
         state.mcpNewClientDiscrepancyThreshold,
         trendMinutes,
         state.mcpHeaderMethodMismatchThresholds,
+        state.mcpHeaderMethodMaxMismatchThresholds,
       ),
     })
   })
@@ -7007,6 +7104,7 @@ export async function createMcpAioApp(
       alertThresholdPct: z.number().min(0).max(100).optional(),
       newClientDiscrepancyThreshold: z.number().int().min(1).max(1000).optional(),
       methodAlertThresholds: z.record(z.string(), z.number().min(0).max(100).nullable()).optional(),
+      methodMaxMismatchThresholds: z.record(z.string(), z.number().int().min(1).max(10_000).nullable()).optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (
@@ -7015,23 +7113,30 @@ export async function createMcpAioApp(
         parsed.data.logOnlyUntil === undefined &&
         parsed.data.alertThresholdPct === undefined &&
         parsed.data.newClientDiscrepancyThreshold === undefined &&
-        parsed.data.methodAlertThresholds === undefined)
+        parsed.data.methodAlertThresholds === undefined &&
+        parsed.data.methodMaxMismatchThresholds === undefined)
     ) {
       const thresholdError = !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'alertThresholdPct')
       const discrepancyError =
         !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'newClientDiscrepancyThreshold')
       const methodThresholdError =
         !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'methodAlertThresholds')
+      const methodMaxError =
+        !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'methodMaxMismatchThresholds')
       sendRedactedJson(res, 400, {
         ok: false,
-        error: methodThresholdError
+        error: methodMaxError
+          ? 'invalid-method-max-mismatch-threshold'
+          : methodThresholdError
           ? 'invalid-method-alert-threshold'
           : discrepancyError
             ? 'invalid-new-client-discrepancy-threshold'
             : thresholdError
               ? 'invalid-header-alert-threshold'
               : 'invalid-header-mismatch-mode',
-        message: methodThresholdError
+        message: methodMaxError
+          ? 'methodMaxMismatchThresholds must map MCP method names to integers between 1 and 10000 (or null to remove).'
+          : methodThresholdError
           ? 'methodAlertThresholds must map MCP method names to percentages between 0 and 100 (or null to remove).'
           : discrepancyError
             ? 'newClientDiscrepancyThreshold must be an integer between 1 and 1000.'
@@ -7155,6 +7260,26 @@ export async function createMcpAioApp(
           }
         }
       }
+      if (parsed.data.methodMaxMismatchThresholds !== undefined) {
+        const methodMaxResult = await stores.runtimeSettings.setMcpHeaderMethodMaxMismatchThresholds(
+          parsed.data.methodMaxMismatchThresholds,
+          caller?.label ?? 'operator',
+        )
+        await recordConfigAudit(req, {
+          category: 'flag',
+          action: 'update',
+          target: 'mcp-headers.method-max-mismatch-threshold',
+          before: { methodMaxMismatchThresholds: methodMaxResult.previous },
+          after: { methodMaxMismatchThresholds: methodMaxResult.methodMaxMismatchThresholds },
+        })
+        if (!modeRequested && parsed.data.alertThresholdPct === undefined && parsed.data.newClientDiscrepancyThreshold === undefined && parsed.data.methodAlertThresholds === undefined) {
+          modeResult = {
+            ...modeResult,
+            updatedAt: methodMaxResult.updatedAt,
+            updatedBy: methodMaxResult.updatedBy,
+          }
+        }
+      }
       if (parsed.data.methodAlertThresholds !== undefined) {
         const methodThresholdResult = await stores.runtimeSettings.setMcpHeaderMethodMismatchThresholds(
           parsed.data.methodAlertThresholds,
@@ -7187,6 +7312,7 @@ export async function createMcpAioApp(
         alertThresholdPct: state.mcpHeaderMismatchAlertThresholdPct,
         newClientDiscrepancyThreshold: state.mcpNewClientDiscrepancyThreshold,
         methodAlertThresholds: state.mcpHeaderMethodMismatchThresholds,
+        methodMaxMismatchThresholds: state.mcpHeaderMethodMaxMismatchThresholds,
         allowedModes: ['error', 'log-only'],
         updatedAt: modeResult.updatedAt,
         updatedBy: modeResult.updatedBy,
@@ -29411,7 +29537,7 @@ export async function createMcpAioApp(
       listAllowedProjects(stores.config),
       stores.sources.list(),
       stores.tokens.list(),
-      autoUpdate.config.enabled ? autoUpdate.loadState() : Promise.resolve(null),
+      autoUpdateConfig.enabled ? autoUpdate.loadState() : Promise.resolve(null),
     ])
     const exported = exportSanitizedSettings({
       version: stores.config.version,
@@ -29419,10 +29545,10 @@ export async function createMcpAioApp(
       projects: allowed.projects,
       sources,
       tokens,
-      autoUpdate: autoUpdate.config.enabled
+      autoUpdate: autoUpdateConfig.enabled
         ? {
             enabled: true,
-            branch: autoUpdate.config.branch,
+            branch: autoUpdateConfig.branch,
             currentSha: updateState?.currentSha ?? null,
             lastResult: updateState?.lastResult ?? 'idle',
           }
@@ -29434,7 +29560,7 @@ export async function createMcpAioApp(
   app.get('/api/operator/post-update-check', requireScope('memory:read'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const includeHostCli = req.query.includeHostCli === '1' || req.query.includeHostCli === 'true'
-    const updateState = autoUpdate.config.enabled ? await autoUpdate.loadState() : null
+    const updateState = autoUpdateConfig.enabled ? await autoUpdate.loadState() : null
     const report = await runPostUpdateSelfDiagnostics({
       version: stores.config.version,
       autoUpdate: updateState
@@ -29450,7 +29576,7 @@ export async function createMcpAioApp(
         {
           id: 'auto_update',
           label: 'Auto-update state',
-          enabled: autoUpdate.config.enabled,
+          enabled: autoUpdateConfig.enabled,
           skipReason: 'Auto-update is disabled on this instance.',
           run: async () => ({
             ok: updateState?.lastResult !== 'failure' && updateState?.lastResult !== 'rollback',
@@ -30619,7 +30745,10 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...plan })
   })
 
-  registerConsolidatedRoutes(app, { stores, requireScope, requireOperatorRole, sendRedactedJson })
+  if (extendedBrowserEnabled() || extendedVerifyEnabled() || extendedWorkflowsEnabled() || extendedReportsEnabled()) {
+    const { registerConsolidatedRoutes } = await import('./src/server/consolidated-routes.js')
+    registerConsolidatedRoutes(app, { stores, requireScope, requireOperatorRole, sendRedactedJson })
+  }
 
   app.all('/mcp/*', (_req, res) => {
     res.setHeader('Link', AGENT_FEEDBACK_LINK)
@@ -30633,7 +30762,7 @@ export async function createMcpAioApp(
   })
 
   const stopBackground = async () => {
-    autoUpdate.stop()
+    await autoUpdate.stop()
     skillSync.stop()
     if (slaWatchTimer) clearInterval(slaWatchTimer)
     slaWatchTimer = null
@@ -31087,6 +31216,7 @@ export async function createMcpAioApp(
     dojoSchedulerService,
     hub,
     autoUpdate,
+    autoUpdateConfig,
     stopBackground,
   }
 }
@@ -31200,7 +31330,7 @@ async function startServer() {
   process.on('unhandledRejection', (reason) => {
     logSafeError('[unhandled-rejection]', reason, { includeMessage: true })
   })
-  const { app, requestLimits, stores, autoUpdate, stopBackground, startBackgroundTasks } = await createMcpAioApp(undefined, { startupPhase })
+  const { app, requestLimits, stores, autoUpdate, autoUpdateConfig, stopBackground, startBackgroundTasks } = await createMcpAioApp(undefined, { startupPhase })
   startupPhase('routes')
   startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
@@ -31255,9 +31385,9 @@ async function startServer() {
   } else {
     const distPath = resolve(consoleRoot(), 'dist')
     if (existsSync(distPath)) {
-      const previous = autoUpdate.config.enabled ? (await autoUpdate.loadState()).previousSha : null
+      const previous = autoUpdateConfig.enabled ? (await autoUpdate.loadState()).previousSha : null
       serveConsoleClient(app, distPath, {
-        autoUpdateDir: autoUpdate.config.enabled ? autoUpdate.config.dir : undefined,
+        autoUpdateDir: autoUpdateConfig.enabled ? autoUpdateConfig.dir : undefined,
         previousSha: previous,
       })
     }
@@ -31292,7 +31422,9 @@ async function startServer() {
     void autoUpdate.markBooted().catch((error) => {
       logSafeError('[auto-update] boot mark failed', error)
     })
-    autoUpdate.start()
+    void autoUpdate.start().catch((error) => {
+      logSafeError('[auto-update] start failed', error)
+    })
   })
 }
 

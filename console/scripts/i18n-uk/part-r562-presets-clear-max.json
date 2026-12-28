@@ -1,0 +1,18 @@
+{
+  "r562.budget.savedPresetsTitle": "Zberezheni presety",
+  "r562.budget.presetNamePlaceholder": "Nazva presetu",
+  "r562.budget.presetSave": "Zberihty preset",
+  "r562.budget.presetEmpty": "Nemaie zberezhenykh presetiv",
+  "r562.budget.presetDelete": "Vydalyty",
+  "r562.budget.presetApplied": "Zastosovano preset: {0}",
+  "r562.budget.presetSaved": "Zberezheno preset: {0}",
+  "r562.budget.presetNameRequired": "Vvedit nazvu presetu",
+  "r562.headers.clearOverride": "Ochystyty",
+  "r562.headers.maxMismatchesLabel": "Maks. rozbizhnosti",
+  "r562.headers.maxMismatchesHint": "Neoboviazkovyi lichylnyk: alert koly metod dosiahaie limitu rozbizhnostei (1-10000).",
+  "r562.headers.methodThresholdCleared": "Porih metodu {0} ochyshcheno",
+  "r562.headers.invalidMaxMismatches": "Maks. rozbizhnosti maie buty tsilym chyslom vid 1 do 10000",
+  "r562.headers.methodMaxMismatchesSaved": "Limit rozbizhnostei metodu {0}: {1}",
+  "r562.headers.errorMethodMaxMismatches": "Ne vdalosia zberihty limit rozbizhnostei",
+  "r562.headers.methodMaxMismatchesCleared": "Limit rozbizhnostei metodu {0} ochyshcheno"
+}

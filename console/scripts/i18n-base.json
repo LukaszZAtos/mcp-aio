@@ -13133,5 +13133,85 @@
     "key": "r561.headers.errorMethodThreshold",
     "pl": "Nie udalo sie zapisac progu metody",
     "en": "Could not save the method threshold"
+  },
+  {
+    "key": "r562.budget.savedPresetsTitle",
+    "pl": "Zapisane presety",
+    "en": "Saved presets"
+  },
+  {
+    "key": "r562.budget.presetNamePlaceholder",
+    "pl": "Nazwa presetu",
+    "en": "Preset name"
+  },
+  {
+    "key": "r562.budget.presetSave",
+    "pl": "Zapisz preset",
+    "en": "Save preset"
+  },
+  {
+    "key": "r562.budget.presetEmpty",
+    "pl": "Brak zapisanych presetow",
+    "en": "No saved presets"
+  },
+  {
+    "key": "r562.budget.presetDelete",
+    "pl": "Usun",
+    "en": "Delete"
+  },
+  {
+    "key": "r562.budget.presetApplied",
+    "pl": "Zastosowano preset: {0}",
+    "en": "Applied preset: {0}"
+  },
+  {
+    "key": "r562.budget.presetSaved",
+    "pl": "Zapisano preset: {0}",
+    "en": "Saved preset: {0}"
+  },
+  {
+    "key": "r562.budget.presetNameRequired",
+    "pl": "Podaj nazwe presetu",
+    "en": "Enter a preset name"
+  },
+  {
+    "key": "r562.headers.clearOverride",
+    "pl": "Wyczysc",
+    "en": "Clear"
+  },
+  {
+    "key": "r562.headers.maxMismatchesLabel",
+    "pl": "Maks. rozjazdy",
+    "en": "Max mismatches"
+  },
+  {
+    "key": "r562.headers.maxMismatchesHint",
+    "pl": "Opcjonalny licznik: alert gdy liczba rozjazdow metody osiagnie limit (1-10000).",
+    "en": "Optional counter: alert when a method reaches its mismatch count limit (1-10000)."
+  },
+  {
+    "key": "r562.headers.methodThresholdCleared",
+    "pl": "Wyczyszczono prog metody {0}",
+    "en": "Cleared method threshold {0}"
+  },
+  {
+    "key": "r562.headers.invalidMaxMismatches",
+    "pl": "Licznik musi byc liczba calkowita od 1 do 10000",
+    "en": "Max mismatches must be an integer from 1 to 10000"
+  },
+  {
+    "key": "r562.headers.methodMaxMismatchesSaved",
+    "pl": "Limit rozjazdow metody {0}: {1}",
+    "en": "Method mismatch limit {0}: {1}"
+  },
+  {
+    "key": "r562.headers.errorMethodMaxMismatches",
+    "pl": "Nie udalo sie zapisac limitu rozjazdow",
+    "en": "Could not save the mismatch limit"
+  },
+  {
+    "key": "r562.headers.methodMaxMismatchesCleared",
+    "pl": "Wyczyszczono limit rozjazdow metody {0}",
+    "en": "Cleared mismatch limit for method {0}"
   }
 ]

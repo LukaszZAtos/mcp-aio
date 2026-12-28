@@ -36,6 +36,10 @@ import {
   type ReleaseManifest,
   type TrustedReleaseKey,
 } from './release-manifest.js'
+import { readAutoUpdateConfig, type AutoUpdateConfig } from './auto-update-config.js'
+
+export { readAutoUpdateConfig } from './auto-update-config.js'
+export type { AutoUpdateConfig } from './auto-update-config.js'
 
 export const AUTO_UPDATE_OWNER = 'LukaszZAtos'
 export const AUTO_UPDATE_REPO = 'mcp-aio'
@@ -58,7 +62,6 @@ const GITHUB_RAW = 'https://raw.githubusercontent.com'
 const GITHUB_RELEASES = `${GITHUB_API}/repos/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/releases?per_page=100`
 const SHA_RE = /^[0-9a-f]{40}$/
 const SHA256_RE = /^[0-9a-f]{64}$/
-const BRANCH_RE = /^[A-Za-z0-9._/-]+$/
 const LOOPBACK_HTTP_RE = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/
 
 export type AutoUpdateChecksumStatus = 'matched' | 'missing' | 'mismatch' | 'invalid' | 'not_checked'
@@ -104,15 +107,6 @@ export interface AutoUpdateState {
   lastActualSha256?: string | null
   /** R433: checksum outcome for the last attempt. */
   lastChecksumStatus?: AutoUpdateChecksumStatus | null
-}
-
-export interface AutoUpdateConfig {
-  enabled: boolean
-  intervalHours: number
-  branch: string
-  dir: string
-  /** R433: strict mode; when true a missing published checksum refuses the update. */
-  requireChecksum: boolean
 }
 
 export interface AutoUpdateSnapshot extends AutoUpdateConfig {
@@ -183,34 +177,6 @@ export interface AutoUpdateDeps {
   manifest?: AutoUpdateManifestOptions
   /** R433: test/override cap for the downloaded archive bytes. */
   maxArchiveBytes?: number
-}
-
-function parseAutoUpdateEnabled(raw: string | undefined): boolean {
-  const value = raw?.trim().toLowerCase()
-  if (!value) return true
-  return value === '1' || value === 'true' || value === 'on' || value === 'yes'
-}
-
-function parseIntervalHours(raw: string | undefined): number {
-  const value = Number.parseFloat(raw?.trim() ?? '')
-  if (!Number.isFinite(value) || value <= 0) return 12
-  return Math.min(24 * 30, Math.max(1 / 60, value))
-}
-
-function parseRequireChecksum(raw: string | undefined): boolean {
-  const value = raw?.trim().toLowerCase()
-  return value === '1' || value === 'true' || value === 'on' || value === 'yes'
-}
-
-export function readAutoUpdateConfig(env: NodeJS.ProcessEnv = process.env, home: string): AutoUpdateConfig {
-  const rawBranch = env.AGENT_ENV_AUTO_UPDATE_BRANCH?.trim()
-  return {
-    enabled: parseAutoUpdateEnabled(env.AGENT_ENV_AUTO_UPDATE),
-    intervalHours: parseIntervalHours(env.AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS),
-    branch: rawBranch && BRANCH_RE.test(rawBranch) && !rawBranch.includes('..') ? rawBranch : 'main',
-    dir: env.AGENT_ENV_AUTO_UPDATE_DIR?.trim() || join(home, 'auto-update'),
-    requireChecksum: parseRequireChecksum(env.AGENT_ENV_AUTO_UPDATE_REQUIRE_CHECKSUM),
-  }
 }
 
 export function emptyAutoUpdateState(): AutoUpdateState {

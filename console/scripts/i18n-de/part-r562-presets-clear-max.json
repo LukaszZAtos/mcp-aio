@@ -1,0 +1,18 @@
+{
+  "r562.budget.savedPresetsTitle": "Gespeicherte Vorlagen",
+  "r562.budget.presetNamePlaceholder": "Vorlagenname",
+  "r562.budget.presetSave": "Vorlage speichern",
+  "r562.budget.presetEmpty": "Keine gespeicherten Vorlagen",
+  "r562.budget.presetDelete": "Loeschen",
+  "r562.budget.presetApplied": "Vorlage angewendet: {0}",
+  "r562.budget.presetSaved": "Vorlage gespeichert: {0}",
+  "r562.budget.presetNameRequired": "Vorlagennamen eingeben",
+  "r562.headers.clearOverride": "Leeren",
+  "r562.headers.maxMismatchesLabel": "Max. Abweichungen",
+  "r562.headers.maxMismatchesHint": "Optionaler Zaehler: Alarm wenn eine Methode ihr Abweichungslimit erreicht (1-10000).",
+  "r562.headers.methodThresholdCleared": "Schwelle der Methode {0} geleert",
+  "r562.headers.invalidMaxMismatches": "Max. Abweichungen muessen eine ganze Zahl von 1 bis 10000 sein",
+  "r562.headers.methodMaxMismatchesSaved": "Abweichungslimit der Methode {0}: {1}",
+  "r562.headers.errorMethodMaxMismatches": "Abweichungslimit konnte nicht gespeichert werden",
+  "r562.headers.methodMaxMismatchesCleared": "Abweichungslimit der Methode {0} geleert"
+}

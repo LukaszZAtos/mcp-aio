@@ -119,6 +119,7 @@ function modeLabel(mode: BudgetMode): string {
 
 type ForecastPreset = 'custom' | '1h' | '24h' | '7d' | '30d' | 'all'
 const FORECAST_FILTER_STORAGE_KEY = 'mcp-aio.forecastHistoryFilter.v1'
+const FORECAST_PRESETS_STORAGE_KEY = 'mcp-aio.forecastHistoryPresets.v1'
 const FORECAST_PRESET_DURATIONS_MS: Record<'1h' | '24h' | '7d' | '30d', number> = {
   '1h': 3_600_000,
   '24h': 86_400_000,
@@ -137,6 +138,48 @@ interface ForecastFilterState {
   to: string
   preset: ForecastPreset
 }
+interface SavedForecastPreset {
+  id: string
+  name: string
+  filter: ForecastFilterState
+}
+function loadSavedForecastPresets(): SavedForecastPreset[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(FORECAST_PRESETS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    const out: SavedForecastPreset[] = []
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue
+      const record = item as Partial<SavedForecastPreset>
+      if (typeof record.id !== 'string' || typeof record.name !== 'string' || !record.filter || typeof record.filter !== 'object') continue
+      const filter = record.filter as Partial<ForecastFilterState>
+      const scopeType = ['all', 'key', 'group', 'model', 'tool'].includes(String(filter.scopeType))
+        ? (filter.scopeType as ForecastFilterState['scopeType'])
+        : 'all'
+      const preset = ['custom', '1h', '24h', '7d', '30d', 'all'].includes(String(filter.preset))
+        ? (filter.preset as ForecastPreset)
+        : 'custom'
+      out.push({
+        id: record.id,
+        name: record.name.slice(0, 60),
+        filter: {
+          scopeType,
+          scopeName: typeof filter.scopeName === 'string' ? filter.scopeName : '',
+          from: typeof filter.from === 'string' ? filter.from : '',
+          to: typeof filter.to === 'string' ? filter.to : '',
+          preset,
+        },
+      })
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
 function initialForecastFilterState(): ForecastFilterState {
   const fallback: ForecastFilterState = { scopeType: 'all', scopeName: '', from: '', to: '', preset: 'custom' }
   if (typeof window === 'undefined') return fallback
@@ -253,6 +296,10 @@ export default function TokenBudgetEditor({
   const [forecastPreset, setForecastPreset] = useState<ForecastPreset>(initialForecastFilter.preset)
   const [forecastExportBusy, setForecastExportBusy] = useState(false)
   const [forecastExportError, setForecastExportError] = useState<string | null>(null)
+  const [savedPresets, setSavedPresets] = useState<SavedForecastPreset[]>(loadSavedForecastPresets)
+  const [presetNameInput, setPresetNameInput] = useState('')
+  const [presetFeedback, setPresetFeedback] = useState<string | null>(null)
+  const [presetError, setPresetError] = useState<string | null>(null)
 
   const selected = useMemo(
     () => items.find((item) => item.tokenId === selectedId) ?? items[0] ?? null,
@@ -322,6 +369,64 @@ export default function TokenBudgetEditor({
       // Storage can be unavailable in private contexts; the filter still works in memory.
     }
   }, [forecastScopeType, forecastScopeName, forecastFrom, forecastTo, forecastPreset])
+
+  function persistSavedPresets(next: SavedForecastPreset[]): void {
+    setSavedPresets(next)
+    try {
+      if (next.length === 0) window.localStorage.removeItem(FORECAST_PRESETS_STORAGE_KEY)
+      else window.localStorage.setItem(FORECAST_PRESETS_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Storage can be unavailable in private contexts; presets still work in memory.
+    }
+  }
+
+  function applySavedPreset(preset: SavedForecastPreset): void {
+    const filter = preset.filter
+    setForecastScopeType(filter.scopeType)
+    setForecastScopeName(filter.scopeName)
+    setForecastPreset(filter.preset)
+    if (filter.preset !== 'custom' && filter.preset !== 'all') {
+      const now = Date.now()
+      setForecastFrom(toLocalDateTimeInput(now - FORECAST_PRESET_DURATIONS_MS[filter.preset]))
+      setForecastTo(toLocalDateTimeInput(now))
+    } else {
+      setForecastFrom(filter.from)
+      setForecastTo(filter.to)
+    }
+    setPresetError(null)
+    setPresetFeedback(__t('r562.budget.presetApplied', { 0: preset.name }))
+  }
+
+  function saveForecastPreset(): void {
+    const name = presetNameInput.trim().slice(0, 60)
+    setPresetError(null)
+    setPresetFeedback(null)
+    if (!name) {
+      setPresetError(__t('r562.budget.presetNameRequired'))
+      return
+    }
+    const id = `fp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+    const next = [...savedPresets, {
+      id,
+      name,
+      filter: {
+        scopeType: forecastScopeType,
+        scopeName: forecastScopeName,
+        from: forecastFrom,
+        to: forecastTo,
+        preset: forecastPreset,
+      },
+    }].slice(-20)
+    persistSavedPresets(next)
+    setPresetNameInput('')
+    setPresetFeedback(__t('r562.budget.presetSaved', { 0: name }))
+  }
+
+  function deleteForecastPreset(id: string): void {
+    persistSavedPresets(savedPresets.filter((item) => item.id !== id))
+    setPresetFeedback(null)
+    setPresetError(null)
+  }
 
   function resetForecastFilter(): void {
     setForecastScopeType('all')
@@ -996,6 +1101,56 @@ export default function TokenBudgetEditor({
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="space-y-1" data-forecast-saved-presets>
+              <span className="block text-muted-ink">{__t('r562.budget.savedPresetsTitle')}</span>
+              <div className="flex flex-wrap items-center gap-1">
+                <input
+                  type="text"
+                  data-forecast-preset-name
+                  value={presetNameInput}
+                  onChange={(event) => setPresetNameInput(event.target.value)}
+                  placeholder={__t('r562.budget.presetNamePlaceholder')}
+                  className="w-36 rounded border border-line bg-canvas px-2 py-1 text-ink"
+                />
+                <button
+                  type="button"
+                  data-forecast-preset-save
+                  onClick={saveForecastPreset}
+                  className="rounded border border-line bg-raised px-2 py-1 text-ink hover:bg-surface cursor-pointer"
+                >
+                  {__t('r562.budget.presetSave')}
+                </button>
+              </div>
+              {savedPresets.length === 0 ? (
+                <p className="text-micro text-muted-ink" data-forecast-preset-empty>{__t('r562.budget.presetEmpty')}</p>
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {savedPresets.map((preset) => (
+                    <span key={preset.id} data-forecast-preset-item={preset.name} className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-micro">
+                      <button
+                        type="button"
+                        data-forecast-preset-apply={preset.name}
+                        onClick={() => applySavedPreset(preset)}
+                        className="text-ink hover:text-accent cursor-pointer"
+                      >
+                        {preset.name}
+                      </button>
+                      <button
+                        type="button"
+                        data-forecast-preset-delete={preset.name}
+                        aria-label={`${__t('r562.budget.presetDelete')} ${preset.name}`}
+                        onClick={() => deleteForecastPreset(preset.id)}
+                        className="text-danger hover:opacity-80 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {presetError && <p className="text-micro text-danger" role="alert" data-forecast-preset-error>{presetError}</p>}
+              {presetFeedback && <p className="text-micro text-ok" data-forecast-preset-feedback>{presetFeedback}</p>}
             </div>
             <label className="space-y-1">
               <span className="block text-muted-ink">{__t('r558.budget.from')}</span>

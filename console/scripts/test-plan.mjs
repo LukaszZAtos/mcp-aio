@@ -201,6 +201,7 @@ export const PLAN = [
   'tsx tests/r561-audit-alerts-filter.test.ts',
   'tsx tests/r561-method-threshold.test.ts',
   'tsx tests/r561-memory-floor.test.ts',
+  'tsx tests/r562-lazy-modules.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -369,6 +370,7 @@ export const SHARDS = [
     'tsx tests/r561-audit-alerts-filter.test.ts',
     'tsx tests/r561-method-threshold.test.ts',
     'tsx tests/r561-memory-floor.test.ts',
+    'tsx tests/r562-lazy-modules.test.ts',
   ],
 ]
 

@@ -1,0 +1,18 @@
+{
+  "r562.budget.savedPresetsTitle": "Ajustes guardados",
+  "r562.budget.presetNamePlaceholder": "Nombre del ajuste",
+  "r562.budget.presetSave": "Guardar ajuste",
+  "r562.budget.presetEmpty": "Sin ajustes guardados",
+  "r562.budget.presetDelete": "Eliminar",
+  "r562.budget.presetApplied": "Ajuste aplicado: {0}",
+  "r562.budget.presetSaved": "Ajuste guardado: {0}",
+  "r562.budget.presetNameRequired": "Introduce un nombre de ajuste",
+  "r562.headers.clearOverride": "Limpiar",
+  "r562.headers.maxMismatchesLabel": "Max. desajustes",
+  "r562.headers.maxMismatchesHint": "Contador opcional: alerta cuando un metodo alcanza su limite de desajustes (1-10000).",
+  "r562.headers.methodThresholdCleared": "Umbral del metodo {0} limpiado",
+  "r562.headers.invalidMaxMismatches": "Max. desajustes debe ser un entero de 1 a 10000",
+  "r562.headers.methodMaxMismatchesSaved": "Limite de desajustes del metodo {0}: {1}",
+  "r562.headers.errorMethodMaxMismatches": "No se pudo guardar el limite de desajustes",
+  "r562.headers.methodMaxMismatchesCleared": "Limite de desajustes del metodo {0} limpiado"
+}

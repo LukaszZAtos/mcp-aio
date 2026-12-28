@@ -14,7 +14,7 @@ stability evidence in [measurement-stability.md](measurement-stability.md).
 
 | Gate | Workflow job | Command | Thresholds |
 | --- | --- | --- | --- |
-| `Server startup and memory gate` | `.github/workflows/startup-memory-gate.yml` | `npx tsx scripts/bench-server.mts --startup-gate --no-write` (Node 22 in CI) | `console/scripts/startup-gate-config.json`: `coldStartMs` 950 ms (R557), `rssAfterStartMb` 218 MB, `rssAfter100CallsMb` 270 MB, `warnWithinPct` 10 |
+| `Server startup and memory gate` | `.github/workflows/startup-memory-gate.yml` | `npx tsx scripts/bench-server.mts --startup-gate --no-write` (Node 22 in CI) | `console/scripts/startup-gate-config.json`: `coldStartMs` 850 ms (R562), `rssAfterStartMb` 218 MB, `rssAfter100CallsMb` 270 MB, `warnWithinPct` 10 |
 | `Server speed and memory` | `.github/workflows/ci.yml` | `npm run bench:server` = `npm run build:server && tsx scripts/bench-server.mts` (Node 22 in CI) | `console/scripts/bench-server-config.json`: `coldStartMs` 3000 ms, `rssAfterStartMb` 450 MB, `rssAfter100CallsMb` 700 MB (also used for `rssAfterFirstToolCallMb`), `callP95Ms` 1000 ms, `maxP95RegressionPct` 5 |
 
 `callP95RegressionPct` compares the median p95 at 50 clients with
@@ -268,6 +268,14 @@ Local `bench-server --startup-profile --runs=5` on Node v24.22.1: before (`07cc6
 `coldStartMs` decision: **stays 950 ms**. R560 produced 4 CI profile artifacts for the decision window (`8d3bfebb` run 52323662244, `9f368443` run 52325633909, `359e52de` run 52330226784, `07cc6530` run 52334310418); the R561 rule required 5 after R560, so **1 profile artifact was missing**. R561 adds another profile artifact for R562.
 
 Memory stabilization: `rssAfterGcVsStartPct` keeps its numeric 20% limit, and `memory-load.mts` keeps the 120 MB GC baseline floor introduced in R560 (`baseline = max(start, 120 MB)`). R561 makes the gate log explicit: the check line prints `baseline=max(start,floor)=120MB` and `rawVsStart=<pct>%`, so a floor-floored pass at ~16.9% is never confused with a raw ~20% swing. The report JSON also records `baselineMb` and `rawActual`; all other limits (450 MB, 15%, 218 MB, 270 MB) are unchanged.
+
+### R562 coldStartMs lower to 850 ms, lazy auto-update and consolidated routes, memory trend log
+
+Decision data — five latest CI startup-gate profiles across R560/R561: runs `52330226784` 766.79 ms, `52334310418` 738.93 ms, `52346511124` 728.76 ms, `52348200427` 446.71 ms, `52349948000` 566.13 ms; window median 728.76 ms, max 766.79 ms, min 446.71 ms. R562 lowers `coldStartMs` cautiously from 950 to **850 ms**: about 11% headroom over the worst observed median (766.79 ms) and 16.6% over the window median; memory limits stay unchanged (218 MB after start, 270 MB after 100 calls).
+
+Lazy route modules: `AutoUpdateManager` is wrapped by a lazy facade (the tiny `src/server/auto-update-config.ts` keeps `readAutoUpdateConfig` for `config.enabled` checks), so `auto-update-*.mjs` loads only when an enabled update or update route first needs it; `consolidated-routes-*.mjs` loads at startup only when an extended feature flag is on, and its `verification-*.mjs` / `professional-workflows-*.mjs` helpers load inside their route handlers. Local `bench-server --startup-profile --runs=5` on Node v24.22.1: before (R561 build) total median 899 ms (745–944), `modules` 648 ms (637–834), `init` 36 ms, `routes` 34 ms, CPU 1074 ms; after R562 total 585 ms (472–662), `modules` 482 ms (392–546), `init` 29 ms, `routes` 17 ms, CPU 729 ms. The shared VM is noisy; the structural check is the four emitted async chunks (`auto-update`, `consolidated-routes`, `verification`, `professional-workflows`) plus the R562 lazy-modules test.
+
+Memory log trend: `memory-load.mts` emits `MEMORY_TREND metric=rssAfterGcVsStartPct samples=... first=... last=... direction=... values=... rawValues=... rawDirection=... baselineFloorMb=120` after `MEMORY_SPREAD`, so CI shows the per-sample memory indicator trend next to the 120 MB floored ratio and raw values. Numeric limits stay unchanged.
 
 ## How to read a red run
 

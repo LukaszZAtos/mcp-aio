@@ -5,6 +5,15 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R562 coldStartMs 850 ms, lazy auto-update/consolidated routes, saved presets, compliance trend rows, threshold clear and max mismatch counter (28 December 2026)
+
+- **`coldStartMs` lowered to 850 ms** (`scripts/startup-gate-config.json`): five latest CI startup-gate profiles across R560/R561 measured 766.79, 738.93, 728.76, 446.71 and 566.13 ms (median 728.76, max 766.79); 850 ms keeps about 11% headroom over the worst observed median; memory limits unchanged.
+- **Lazy route modules** (`server.ts`, `auto-update-config.ts`, `consolidated-routes.ts`): lazy auto-update facade (heavy manager module loads on first enabled use or route), consolidated routes only when an extended flag is on, and verification/workflow helpers loaded inside route handlers; four async chunks; local startup profile total 899 -> 585 ms, modules 648 -> 482 ms.
+- **Per-method threshold clear + optional max mismatch counter** (`runtime-settings.ts`, `server.ts`, `HeaderMismatchSettingsPanel.tsx`): clear buttons for rate overrides and `methodMaxMismatchThresholds` count limits (1-10000, `null` removes), audit `mcp-headers.method-max-mismatch-threshold`, metrics `alertMaxMismatches`/`maxMismatches`.
+- **Compliance trend rows** (`server.ts`): `format=csv&trendFormat=rows` adds `bucket_start`/`trend_requests`/`trend_mismatches` and `scope=trend` rows per method bucket, with `from`/`to` time split.
+- **Saved forecast presets** (`TokenBudgetEditor.tsx`): named presets in `mcp-aio.forecastHistoryPresets.v1` with save, apply and delete chips; relative presets recompute bounds.
+- **Memory trend log** (`scripts/memory-load.mts`): `MEMORY_TREND metric=rssAfterGcVsStartPct ... direction=... rawValues=... baselineFloorMb=120` after the spread lines in CI logs.
+
 ### R561 next lazy route stores, trend rows CSV, anchor alert filter/export, per-method thresholds (28 December 2026)
 
 - **Lazy route stores** (`server.ts`): latency monitor, fleet coordinator, model benchmark (+ markdown renderer) and resumable runs load only on first route call; four async chunks; local startup median 598 ms -> 433 ms (`modules` 495 -> 362 ms), details in `docs/proof/r561-audit.md`.

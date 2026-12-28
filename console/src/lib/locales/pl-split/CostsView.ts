@@ -185,4 +185,12 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r559.budget.presets': 'Presety czasu',
   'r560.budget.preset30d': '30d',
   'r561.budget.resetFilter': 'Reset filtra prognoz',
+  'r562.budget.presetApplied': 'Zastosowano preset: {0}',
+  'r562.budget.presetDelete': 'Usun',
+  'r562.budget.presetEmpty': 'Brak zapisanych presetow',
+  'r562.budget.presetNamePlaceholder': 'Nazwa presetu',
+  'r562.budget.presetNameRequired': 'Podaj nazwe presetu',
+  'r562.budget.presetSave': 'Zapisz preset',
+  'r562.budget.presetSaved': 'Zapisano preset: {0}',
+  'r562.budget.savedPresetsTitle': 'Zapisane presety',
 }

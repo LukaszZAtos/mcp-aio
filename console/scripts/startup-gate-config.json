@@ -1,8 +1,8 @@
 {
-  "measuredOn": "2026-12-16; revalidated 2026-12-28 (R557)",
-  "source": "R14 baseline 2026-12-16: cold start 586.78 ms; R557 2026-12-28 measurements: CI Node 22 medians 627.97, 774.22, 816.12, 824.77 ms on shared runners, local median of 31 fresh processes 551.17 ms. coldStartMs 950 = ~15% headroom over the worst observed CI median 824.77 ms; memory thresholds unchanged.",
+  "measuredOn": "2026-12-16; revalidated 2026-12-28 (R562)",
+  "source": "R14 baseline 2026-12-16: cold start 586.78 ms; R557 2026-12-28 set 950 ms after CI medians up to 824.77 ms. R562 decision from the five latest CI startup-gate profiles across R560/R561 (runs 52330226784, 52334310418, 52346511124, 52348200427, 52349948000): coldStartMs medians 766.79, 738.93, 728.76, 446.71, 566.13 ms, median 728.76 ms, max 766.79 ms. Lowered cautiously to 850 ms = about 11% headroom over the worst observed median 766.79 ms and about 16.6% over the window median 728.76 ms; memory thresholds unchanged.",
   "thresholds": {
-    "coldStartMs": 950,
+    "coldStartMs": 850,
     "rssAfterStartMb": 218,
     "rssAfter100CallsMb": 270
   },

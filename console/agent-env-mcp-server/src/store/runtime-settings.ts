@@ -26,6 +26,8 @@ interface RuntimeSettingsState {
   mcpNewClientDiscrepancyThreshold: number
   /** R561: per-method alert threshold percentages overriding the global threshold. */
   mcpHeaderMethodMismatchThresholds: Record<string, number>
+  /** R562: optional per-method max mismatch count thresholds. */
+  mcpHeaderMethodMaxMismatchThresholds: Record<string, number>
   updatedAt: string
   updatedBy: string
 }
@@ -36,6 +38,17 @@ export function parseMcpHeaderMismatchMode(value: unknown): McpHeaderMismatchMod
   if (normalized === 'error' || normalized === 'strict' || normalized === 'block') return 'error'
   if (normalized === 'log-only' || normalized === 'log' || normalized === 'observe') return 'log-only'
   return null
+}
+
+function parseMethodMaxMismatchThresholds(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Record<string, number> = {}
+  for (const [rawMethod, rawCount] of Object.entries(raw as Record<string, unknown>)) {
+    const method = rawMethod.trim()
+    if (!/^[A-Za-z0-9_./:-]{1,80}$/.test(method)) continue
+    if (typeof rawCount === 'number' && Number.isInteger(rawCount) && rawCount >= 1 && rawCount <= 10_000) out[method] = rawCount
+  }
+  return out
 }
 
 function parseMethodThresholds(raw: unknown): Record<string, number> {
@@ -59,6 +72,7 @@ export class RuntimeSettingsStore {
     mcpHeaderMismatchAlertThresholdPct: 5,
     mcpNewClientDiscrepancyThreshold: 3,
     mcpHeaderMethodMismatchThresholds: {},
+    mcpHeaderMethodMaxMismatchThresholds: {},
     updatedAt: new Date(0).toISOString(),
     updatedBy: 'default',
   }
@@ -98,6 +112,7 @@ export class RuntimeSettingsStore {
             ? parsed.mcpNewClientDiscrepancyThreshold
             : 3,
         mcpHeaderMethodMismatchThresholds: parseMethodThresholds(parsed.mcpHeaderMethodMismatchThresholds),
+        mcpHeaderMethodMaxMismatchThresholds: parseMethodMaxMismatchThresholds(parsed.mcpHeaderMethodMaxMismatchThresholds),
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : 'stored',
       }
@@ -110,6 +125,7 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchAlertThresholdPct: 5,
         mcpNewClientDiscrepancyThreshold: 3,
         mcpHeaderMethodMismatchThresholds: {},
+        mcpHeaderMethodMaxMismatchThresholds: {},
         updatedAt: new Date(0).toISOString(),
         updatedBy: 'default',
       }
@@ -117,7 +133,11 @@ export class RuntimeSettingsStore {
   }
 
   getState(): RuntimeSettingsState {
-    return { ...this.state, mcpHeaderMethodMismatchThresholds: { ...this.state.mcpHeaderMethodMismatchThresholds } }
+    return {
+      ...this.state,
+      mcpHeaderMethodMismatchThresholds: { ...this.state.mcpHeaderMethodMismatchThresholds },
+      mcpHeaderMethodMaxMismatchThresholds: { ...this.state.mcpHeaderMethodMaxMismatchThresholds },
+    }
   }
 
   getMcpHeaderMismatchMode(): McpHeaderMismatchMode {
@@ -156,6 +176,7 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchAlertThresholdPct: this.state.mcpHeaderMismatchAlertThresholdPct,
         mcpNewClientDiscrepancyThreshold: this.state.mcpNewClientDiscrepancyThreshold,
         mcpHeaderMethodMismatchThresholds: this.state.mcpHeaderMethodMismatchThresholds,
+        mcpHeaderMethodMaxMismatchThresholds: this.state.mcpHeaderMethodMaxMismatchThresholds,
         updatedAt: now,
         updatedBy: actor || 'operator',
       }
@@ -271,6 +292,55 @@ export class RuntimeSettingsStore {
       }
       await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
       return { previous, methodAlertThresholds: next, updatedAt: now, updatedBy: this.state.updatedBy }
+    })
+  }
+
+  /** R562: merge optional per-method max mismatch count thresholds; null removes one. */
+  async setMcpHeaderMethodMaxMismatchThresholds(
+    patch: Record<string, number | null>,
+    actor: string,
+  ): Promise<{
+    previous: Record<string, number>
+    methodMaxMismatchThresholds: Record<string, number>
+    updatedAt: string
+    updatedBy: string
+  }> {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      throw new Error('methodMaxMismatchThresholds must be an object mapping method names to counts or null.')
+    }
+    const entries = Object.entries(patch)
+    if (entries.length === 0) throw new Error('methodMaxMismatchThresholds must contain at least one method.')
+    const validated: Array<[string, number | null]> = []
+    for (const [rawMethod, rawCount] of entries) {
+      const method = rawMethod.trim()
+      if (!/^[A-Za-z0-9_./:-]{1,80}$/.test(method)) {
+        throw new Error('methodMaxMismatchThresholds keys must be MCP method names of 1 to 80 safe characters.')
+      }
+      if (rawCount === null) {
+        validated.push([method, null])
+        continue
+      }
+      if (typeof rawCount !== 'number' || !Number.isInteger(rawCount) || rawCount < 1 || rawCount > 10_000) {
+        throw new Error('methodMaxMismatchThresholds values must be integers between 1 and 10000 or null.')
+      }
+      validated.push([method, rawCount])
+    }
+    return await withLock(this.lockDir, 'runtime-settings', async () => {
+      const previous = { ...this.state.mcpHeaderMethodMaxMismatchThresholds }
+      const next = { ...previous }
+      for (const [method, count] of validated) {
+        if (count === null) delete next[method]
+        else next[method] = count
+      }
+      const now = new Date().toISOString()
+      this.state = {
+        ...this.state,
+        mcpHeaderMethodMaxMismatchThresholds: next,
+        updatedAt: now,
+        updatedBy: actor || 'operator',
+      }
+      await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
+      return { previous, methodMaxMismatchThresholds: next, updatedAt: now, updatedBy: this.state.updatedBy }
     })
   }
 

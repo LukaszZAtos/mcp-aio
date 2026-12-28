@@ -183,10 +183,42 @@ try {
   assert.equal(emptyText.trim().split('\n').length, 1, 'empty filtered rows export returns header only')
   assert.equal(parseCsvRow(emptyText.trim())[parseCsvRow(emptyText.trim()).length - 1], 'trend_mismatches')
 
+  // R562: compliance export rows variant with time buckets.
+  const complianceDefault = await fetch(`${base}/api/mcp/headers/metrics?format=csv`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  })
+  assert.equal(complianceDefault.status, 200)
+  const complianceDefaultHeader = parseCsvRow((await complianceDefault.text()).trim().split('\n')[0]!)
+  assert.equal(complianceDefaultHeader[complianceDefaultHeader.length - 1], 'last_mismatch_at', 'default compliance CSV header unchanged')
+  const complianceRowsRes = await fetch(`${base}/api/mcp/headers/metrics?format=csv&trendFormat=rows`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  })
+  assert.equal(complianceRowsRes.status, 200)
+  const complianceText = await complianceRowsRes.text()
+  const complianceLines = complianceText.trim().split('\n')
+  const complianceHeader = parseCsvRow(complianceLines[0]!)
+  assert.deepEqual(complianceHeader.slice(-3), ['bucket_start', 'trend_requests', 'trend_mismatches'])
+  const complianceRows = complianceLines.slice(1).map(parseCsvRow)
+  assert.ok(complianceRows.some((row) => row[0] === 'summary'), 'compliance summary row present')
+  assert.ok(complianceRows.some((row) => row[0] === 'method'), 'compliance method rows present')
+  const trendRows = complianceRows.filter((row) => row[0] === 'trend')
+  assert.ok(trendRows.length >= 1, 'compliance trend rows present')
+  const trendCallRows = trendRows.filter((row) => row[complianceHeader.indexOf('key')] === 'tools/call')
+  assert.ok(trendCallRows.every((row) => row[complianceHeader.indexOf('bucket_start')]!.length >= 10))
+  assert.equal(trendCallRows.reduce((sum, row) => sum + Number(row[complianceHeader.indexOf('trend_requests')]), 0), 2)
+  assert.equal(trendCallRows.reduce((sum, row) => sum + Number(row[complianceHeader.indexOf('trend_mismatches')]), 0), 2)
+  for (const row of complianceRows) assert.equal(row.length, complianceHeader.length, 'compliance row width matches header')
+  const complianceFuture = await fetch(`${base}/api/mcp/headers/metrics?format=csv&trendFormat=rows&from=${futureFrom}`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  })
+  assert.equal(complianceFuture.status, 200)
+  const complianceFutureRows = (await complianceFuture.text()).trim().split('\n').slice(1).map(parseCsvRow)
+  assert.equal(complianceFutureRows.filter((row) => row[0] === 'trend').length, 0, 'future compliance time filter has no trend rows')
+
   const source = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
   assert.ok(source.includes('trendFormat=rows') || source.includes("trendFormatParam === 'rows'"))
   assert.ok(source.includes('if (/^[=+\\-@\\t\\r]/.test(text)) text ='), 'methods CSV keeps formula protection')
-  console.log('PASS R561 trend rows: trendFormat=rows bucket rows, RFC 4180 quoting, formula protection and invalid parameter verified')
+  console.log('PASS R561 trend rows: methods and compliance trendFormat=rows, time buckets, RFC 4180 quoting, formula protection and invalid parameter verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

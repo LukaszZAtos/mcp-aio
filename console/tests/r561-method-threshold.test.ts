@@ -197,9 +197,43 @@ try {
   assert.equal(configAfter.alertThresholdPct, 90)
   assert.equal(configAfter.methodAlertThresholds?.['tools/call'], undefined)
 
+  // R562: optional per-method max mismatch counter threshold, audit and clear button source.
+  const maxCfg = await api<Json>('/api/mcp/headers/config', {
+    method: 'PUT',
+    body: JSON.stringify({ methodMaxMismatchThresholds: { 'tools/call': 1 } }),
+  })
+  assert.equal(maxCfg.status, 200, JSON.stringify(maxCfg.body))
+  assert.equal(maxCfg.body.methodMaxMismatchThresholds?.['tools/call'], 1)
+  const metricsMax = (await api<Json>('/api/mcp/headers/metrics')).body
+  assert.equal(metricsMax.alert?.active, true, 'max mismatch count override activates the alert')
+  const methodAlertMax = (metricsMax.alert?.methodAlerts as Json[]).find((item) => item.method === 'tools/call')
+  assert.ok(methodAlertMax, 'methodAlerts lists the count-triggered method')
+  assert.equal(methodAlertMax?.maxMismatches, 1)
+  assert.match(String(metricsMax.alert?.reason), /max 1/)
+  assert.equal((metricsMax.byMethod as Json[]).find((row) => row.method === 'tools/call')?.alertMaxMismatches, 1)
+  const clearMax = await api<Json>('/api/mcp/headers/config', {
+    method: 'PUT',
+    body: JSON.stringify({ methodMaxMismatchThresholds: { 'tools/call': null } }),
+  })
+  assert.equal(clearMax.status, 200, JSON.stringify(clearMax.body))
+  assert.equal(clearMax.body.methodMaxMismatchThresholds?.['tools/call'], undefined)
+  const metricsMaxCleared = (await api<Json>('/api/mcp/headers/metrics')).body
+  assert.equal(metricsMaxCleared.alert?.active, false, 'clearing the max mismatch count disables the alert')
+  const invalidMax = await api<Json>('/api/mcp/headers/config', {
+    method: 'PUT',
+    body: JSON.stringify({ methodMaxMismatchThresholds: { 'tools/call': 0 } }),
+  })
+  assert.equal(invalidMax.status, 400)
+  assert.equal(invalidMax.body.error, 'invalid-method-max-mismatch-threshold')
+  const maxAudit = await api<Json>('/api/config-audit?limit=50&action=update&target=mcp-headers.method-max-mismatch-threshold')
+  assert.ok(Array.isArray(maxAudit.body.entries) && maxAudit.body.entries.length >= 1, 'max mismatch change is audited')
+
   const source = await readFile(join(process.cwd(), 'src', 'components', 'HeaderMismatchSettingsPanel.tsx'), 'utf8')
   assert.ok(source.includes('data-header-method-threshold'))
-  console.log('PASS R561 method threshold: per-method alert override, audit, invalid values, null removal and UI source verified')
+  assert.ok(source.includes('data-header-method-threshold-clear'))
+  assert.ok(source.includes('data-header-method-max-mismatches'))
+  assert.ok(source.includes('data-header-method-max-mismatches-clear'))
+  console.log('PASS R561 method threshold: per-method alert override, audit, invalid values, null removal, max mismatch counter and UI source verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

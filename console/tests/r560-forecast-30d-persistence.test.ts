@@ -307,6 +307,25 @@ try {
     assert.equal(await pointsCount(), 3, '30d preset chart shows 10-day, 2-day and recent samples')
     const stored = await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryFilter.v1'))
     assert.ok(stored && stored.includes('"preset":"30d"') && stored.includes('"scopeType":"key"') && stored.includes(label), 'filter persisted in localStorage')
+    // R562: named saved forecast presets survive reset and reload.
+    await page.locator('[data-forecast-preset-name]').fill('Month window')
+    await page.locator('[data-forecast-preset-save]').click()
+    const savedPresets = await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryPresets.v1'))
+    assert.ok(savedPresets && savedPresets.includes('Month window') && savedPresets.includes('"preset":"30d"'), 'saved preset persisted')
+    await page.locator('[data-forecast-history-reset]').click()
+    await page.waitForFunction(
+      () => document.querySelector('[data-forecast-history-presets]')?.getAttribute('data-preset-active') === 'custom',
+      undefined,
+      { timeout: 10_000 },
+    )
+    await page.locator('[data-forecast-preset-apply="Month window"]').click()
+    await page.waitForFunction(
+      () => document.querySelector('[data-forecast-history-presets]')?.getAttribute('data-preset-active') === '30d',
+      undefined,
+      { timeout: 10_000 },
+    )
+    assert.equal(await page.locator('[data-forecast-history-scope]').first().inputValue(), 'key', 'saved preset restores scope')
+    assert.equal(await page.locator('[data-forecast-history-scope-name]').first().inputValue(), label, 'saved preset restores scope name')
 
     // Reload page (new entry) and check the filter is restored.
     await page.reload({ waitUntil: 'domcontentloaded' })
@@ -334,6 +353,14 @@ try {
     assert.equal(downloaded.length, 3, 'restored 30d key filter exports matching CSV rows')
     assert.ok(downloaded.some((row) => row[atIdx] === oldAt), 'exported 30d CSV includes the 10-day sample')
     assert.ok(downloaded.every((row) => row[header.indexOf('scope_type')] === 'key'), 'exported CSV keeps restored budget scope')
+    assert.ok((await page.locator('[data-forecast-preset-item="Month window"]').count()) === 1, 'saved preset survives reload')
+    await page.locator('[data-forecast-preset-delete="Month window"]').click()
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-forecast-preset-item]').length === 0,
+      undefined,
+      { timeout: 10_000 },
+    )
+    assert.equal(await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryPresets.v1')), null, 'deleting the last preset clears storage')
     // R561: reset button clears the saved filter and restores defaults across a reload.
     await page.locator('[data-forecast-history-reset]').click()
     await page.waitForFunction(
@@ -352,12 +379,14 @@ try {
     assert.equal(await page.locator('[data-forecast-history-presets]').first().getAttribute('data-preset-active'), 'custom')
     assert.equal(await page.locator('[data-forecast-history-scope]').first().inputValue(), 'all')
     assert.equal(await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryFilter.v1')), null)
-    console.log('PASS R560 forecast 30d/persistence: CSV 30d vs 7d and Chromium 30d preset + persisted filter + reset across reload verified')
+    console.log('PASS R560 forecast 30d/persistence: CSV 30d vs 7d and Chromium 30d preset + persisted filter + reset + saved presets across reload verified')
   } else {
     const source = await readFile(join(process.cwd(), 'src', 'components', 'TokenBudgetEditor.tsx'), 'utf8')
     assert.ok(source.includes("'30d'"))
     assert.ok(source.includes('FORECAST_FILTER_STORAGE_KEY'))
     assert.ok(source.includes('data-forecast-history-reset'))
+    assert.ok(source.includes('FORECAST_PRESETS_STORAGE_KEY'))
+    assert.ok(source.includes('data-forecast-preset-save'))
     const reason = !executablePath ? 'Chromium binary unavailable' : 'console client bundle dist/index.html unavailable'
     console.log(`PASS R560 forecast 30d/persistence: CSV 30d vs 7d and UI source fallback (${reason}) verified`)
   }

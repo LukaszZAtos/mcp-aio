@@ -1,0 +1,18 @@
+{
+  "r562.budget.savedPresetsTitle": "Parametres enregistres",
+  "r562.budget.presetNamePlaceholder": "Nom du parametre",
+  "r562.budget.presetSave": "Enregistrer le parametre",
+  "r562.budget.presetEmpty": "Aucun parametre enregistre",
+  "r562.budget.presetDelete": "Supprimer",
+  "r562.budget.presetApplied": "Parametre applique : {0}",
+  "r562.budget.presetSaved": "Parametre enregistre : {0}",
+  "r562.budget.presetNameRequired": "Entrez un nom de parametre",
+  "r562.headers.clearOverride": "Effacer",
+  "r562.headers.maxMismatchesLabel": "Max. ecarts",
+  "r562.headers.maxMismatchesHint": "Compteur optionnel : alerte quand une methode atteint son limite d ecarts (1-10000).",
+  "r562.headers.methodThresholdCleared": "Seuil de la methode {0} efface",
+  "r562.headers.invalidMaxMismatches": "Max. ecarts doit etre un entier de 1 a 10000",
+  "r562.headers.methodMaxMismatchesSaved": "Limite d ecarts de la methode {0} : {1}",
+  "r562.headers.errorMethodMaxMismatches": "Impossible d enregistrer la limite d ecarts",
+  "r562.headers.methodMaxMismatchesCleared": "Limite d ecarts de la methode {0} effacee"
+}

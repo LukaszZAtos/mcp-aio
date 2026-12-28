@@ -3,24 +3,9 @@ import { z } from 'zod'
 
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 import { PathError, resolveInsideReal } from '../../agent-env-mcp-server/src/lib/fsx.js'
-import {
-  matchProfessionalWorkflows,
-  PROFESSIONAL_WORKFLOW_CATALOG,
-  type ProfessionalWorkflowDomain,
-} from '../../agent-env-mcp-server/src/lib/professional-workflows.js'
+import type { ProfessionalWorkflowDomain } from '../../agent-env-mcp-server/src/lib/professional-workflows.js'
 import { describeError } from '../../agent-env-mcp-server/src/lib/result.js'
 import type { Scope } from '../../agent-env-mcp-server/src/store/tokens.js'
-import {
-  runAccessibilityAudit,
-  runBrowserE2EVerification,
-  runBuildVerification,
-  runHttpContractVerification,
-  runMasterWorkGate,
-  runRepoSecretsAndHygieneAudit,
-  runSafeTestSuiteVerification,
-  runSecurityStaticVerification,
-  runTypecheckVerification,
-} from '../../agent-env-mcp-server/src/tools/verification.js'
 import {
   extendedBrowserEnabled,
   extendedReportsEnabled,
@@ -50,6 +35,14 @@ const WORKFLOW_DOMAINS = [
   'architecture_docs',
   'incident_response',
 ] as const
+
+// R562: heavy verification and workflow catalog modules load only inside their routes.
+let verificationModulePromise: Promise<typeof import('../../agent-env-mcp-server/src/tools/verification.js')> | null = null
+const loadVerificationModule = (): Promise<typeof import('../../agent-env-mcp-server/src/tools/verification.js')> =>
+  (verificationModulePromise ??= import('../../agent-env-mcp-server/src/tools/verification.js'))
+let professionalWorkflowsModulePromise: Promise<typeof import('../../agent-env-mcp-server/src/lib/professional-workflows.js')> | null = null
+const loadProfessionalWorkflowsModule = (): Promise<typeof import('../../agent-env-mcp-server/src/lib/professional-workflows.js')> =>
+  (professionalWorkflowsModulePromise ??= import('../../agent-env-mcp-server/src/lib/professional-workflows.js'))
 
 async function insideWorkspace(workspaceDir: string, value: string | undefined): Promise<string | null> {
   if (!value?.trim()) return workspaceDir
@@ -166,6 +159,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         return
       }
       try {
+        const { runMasterWorkGate } = await loadVerificationModule()
         const report = await runMasterWorkGate(
           { config: stores.config, browserSessions: stores.browserSessions },
           parsed.data,
@@ -191,6 +185,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         return
       }
       try {
+        const { runHttpContractVerification } = await loadVerificationModule()
         const report = await runHttpContractVerification(parsed.data)
         sendRedactedJson(res, 200, { report })
       } catch (error) {
@@ -212,6 +207,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         return
       }
       try {
+        const { runBrowserE2EVerification } = await loadVerificationModule()
         const report = await runBrowserE2EVerification(stores.browserSessions, stores.config, parsed.data)
         sendRedactedJson(res, 200, { report })
       } catch (error) {
@@ -227,6 +223,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         return
       }
       try {
+        const { runAccessibilityAudit } = await loadVerificationModule()
         const report = await runAccessibilityAudit(stores.browserSessions, stores.config, parsed.data)
         sendRedactedJson(res, 200, { report })
       } catch (error) {
@@ -247,6 +244,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         return
       }
       try {
+        const { runSecurityStaticVerification } = await loadVerificationModule()
         const report = await runSecurityStaticVerification(stores.config.workspaceDir, { targetDir: parsed.data.targetDir })
         sendRedactedJson(res, 200, { report })
       } catch (error) {
@@ -256,6 +254,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
 
     app.post('/api/verification/repo-hygiene', requireScope('admin'), requireOperatorRole, async (_req, res) => {
       try {
+        const { runRepoSecretsAndHygieneAudit } = await loadVerificationModule()
         const report = await runRepoSecretsAndHygieneAudit(stores.config.workspaceDir)
         sendRedactedJson(res, 200, { report })
       } catch (error) {
@@ -277,6 +276,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         if (parsed.data.runner === 'tsx_file' && parsed.data.testFile) {
           await insideWorkspace(stores.config.workspaceDir, parsed.data.testFile)
         }
+        const { runSafeTestSuiteVerification } = await loadVerificationModule()
         const report = await runSafeTestSuiteVerification(stores.config.workspaceDir, parsed.data)
         sendRedactedJson(res, 200, { report })
       } catch (error) {
@@ -292,6 +292,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         return
       }
       try {
+        const { runBuildVerification } = await loadVerificationModule()
         const report = await runBuildVerification(stores.config.workspaceDir, parsed.data.timeoutMs)
         sendRedactedJson(res, 200, { report })
       } catch (error) {
@@ -307,6 +308,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         return
       }
       try {
+        const { runTypecheckVerification } = await loadVerificationModule()
         const report = await runTypecheckVerification(stores.config.workspaceDir, parsed.data.timeoutMs)
         sendRedactedJson(res, 200, { report })
       } catch (error) {
@@ -317,6 +319,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
 
   if (extendedWorkflowsEnabled()) {
     app.get('/api/workflows/catalog', requireScope('traces:read'), async (_req, res) => {
+      const { PROFESSIONAL_WORKFLOW_CATALOG } = await loadProfessionalWorkflowsModule()
       const saved = await stores.workflows.list()
       sendRedactedJson(res, 200, {
         totalDomains: PROFESSIONAL_WORKFLOW_CATALOG.length,
@@ -336,6 +339,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         sendRedactedJson(res, 400, { error: 'Describe the task (at least 2 characters) to match a workflow.' })
         return
       }
+      const { matchProfessionalWorkflows, PROFESSIONAL_WORKFLOW_CATALOG } = await loadProfessionalWorkflowsModule()
       const matches = matchProfessionalWorkflows(parsed.data.task, {
         domainFilter: parsed.data.domain as ProfessionalWorkflowDomain | 'all',
         limit: parsed.data.limit,
@@ -348,6 +352,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
     })
 
     app.post('/api/workflows/catalog/install', requireScope('admin'), requireOperatorRole, async (req, res) => {
+      const { PROFESSIONAL_WORKFLOW_CATALOG } = await loadProfessionalWorkflowsModule()
       const schema = z.object({
         templateId: z.string().trim().min(1).max(80),
         customName: z.string().max(120).optional(),

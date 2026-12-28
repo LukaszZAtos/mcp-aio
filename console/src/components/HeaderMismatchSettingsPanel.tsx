@@ -14,6 +14,7 @@ interface HeaderMismatchConfig {
   alertThresholdPct?: number
   newClientDiscrepancyThreshold?: number
   methodAlertThresholds?: Record<string, number>
+  methodMaxMismatchThresholds?: Record<string, number>
   allowedModes: Array<'error' | 'log-only'>
   updatedAt: string | null
   updatedBy: string | null
@@ -53,6 +54,7 @@ interface HeaderCompatibilityMetrics {
   alertThresholdPct?: number
   newClientDiscrepancyThreshold?: number
   methodAlertThresholds?: Record<string, number>
+  methodMaxMismatchThresholds?: Record<string, number>
   trendRangeMinutes?: number
   clientAlerts?: Array<{ at: string; client: string; method: string | null; tool: string | null; mismatches?: number; threshold?: number; message: string }>
   alertedClients?: string[]
@@ -90,6 +92,7 @@ interface HeaderCompatibilityMetrics {
     lastMismatchAt: string | null
     trend?: Array<{ bucketStart: string; requests: number; mismatches: number }>
     alertThresholdPct?: number
+    alertMaxMismatches?: number | null
   }>
   byTool?: Array<{
     tool: string
@@ -117,6 +120,7 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
   const [thresholdInput, setThresholdInput] = useState('')
   const [newClientThresholdInput, setNewClientThresholdInput] = useState('3')
   const [methodThresholdInputs, setMethodThresholdInputs] = useState<Record<string, string>>({})
+  const [maxMismatchInputs, setMaxMismatchInputs] = useState<Record<string, string>>({})
   const [trendRange, setTrendRange] = useState('60')
   const [loading, setLoading] = useState(false)
   const [savingThreshold, setSavingThreshold] = useState(false)
@@ -155,6 +159,13 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
       setMethodThresholdInputs((current) => {
         const next: Record<string, string> = {}
         for (const method of Object.keys(methodInputs)) next[method] = current[method] ?? methodInputs[method]!
+        return next
+      })
+      const maxInputs: Record<string, string> = {}
+      for (const [method, count] of Object.entries(configRes.methodMaxMismatchThresholds ?? {})) maxInputs[method] = String(count)
+      setMaxMismatchInputs((current) => {
+        const next: Record<string, string> = {}
+        for (const method of Object.keys(maxInputs)) next[method] = current[method] ?? maxInputs[method]!
         return next
       })
     } catch (err) {
@@ -294,6 +305,59 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
       void load()
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r561.headers.errorMethodThreshold'))
+    }
+  }
+
+  async function clearMethodThreshold(method: string) {
+    setError(null)
+    setFeedback(null)
+    try {
+      const updated = await apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config', {
+        method: 'PUT',
+        body: JSON.stringify({ methodAlertThresholds: { [method]: null } }),
+      })
+      setConfig(updated)
+      setFeedback(__t('r562.headers.methodThresholdCleared', { 0: method }))
+      void load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r561.headers.errorMethodThreshold'))
+    }
+  }
+
+  async function saveMethodMaxMismatches(method: string) {
+    setError(null)
+    setFeedback(null)
+    const value = Number(maxMismatchInputs[method] ?? '')
+    if (!Number.isInteger(value) || value < 1 || value > 10_000) {
+      setError(__t('r562.headers.invalidMaxMismatches'))
+      return
+    }
+    try {
+      const updated = await apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config', {
+        method: 'PUT',
+        body: JSON.stringify({ methodMaxMismatchThresholds: { [method]: value } }),
+      })
+      setConfig(updated)
+      setFeedback(__t('r562.headers.methodMaxMismatchesSaved', { 0: method, 1: String(value) }))
+      void load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r562.headers.errorMethodMaxMismatches'))
+    }
+  }
+
+  async function clearMethodMaxMismatches(method: string) {
+    setError(null)
+    setFeedback(null)
+    try {
+      const updated = await apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config', {
+        method: 'PUT',
+        body: JSON.stringify({ methodMaxMismatchThresholds: { [method]: null } }),
+      })
+      setConfig(updated)
+      setFeedback(__t('r562.headers.methodMaxMismatchesCleared', { 0: method }))
+      void load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r562.headers.errorMethodMaxMismatches'))
     }
   }
 
@@ -482,10 +546,12 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
         <div>
           <h3 className="font-semibold text-ink">{__t('r561.headers.methodThresholdsTitle')}</h3>
           <p className="text-muted-ink">{__t('r561.headers.methodThresholdsHint')}</p>
+          <p className="text-muted-ink">{__t('r562.headers.maxMismatchesHint')}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           {Array.from(new Set([
             ...Object.keys(config?.methodAlertThresholds ?? {}),
+            ...Object.keys(config?.methodMaxMismatchThresholds ?? {}),
             ...(metrics?.byMethod ?? []).map((row) => row.method),
           ])).sort().map((method) => (
             <div key={method} className="flex items-end gap-1 rounded border border-line bg-canvas/50 p-1.5" data-header-method-threshold-row={method}>
@@ -509,6 +575,43 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
                 className="rounded border border-line bg-raised px-2 py-1 text-ink hover:bg-surface cursor-pointer"
               >
                 {__t('r555.headers.thresholdSave')}
+              </button>
+              <button
+                type="button"
+                data-header-method-threshold-clear={method}
+                onClick={() => void clearMethodThreshold(method)}
+                className="rounded border border-line bg-raised px-2 py-1 text-muted-ink hover:bg-surface cursor-pointer"
+              >
+                {__t('r562.headers.clearOverride')}
+              </button>
+              <label className="block w-36 space-y-1">
+                <span className="block truncate text-micro text-muted-ink">{__t('r562.headers.maxMismatchesLabel')}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  step={1}
+                  data-header-method-max-mismatches={method}
+                  value={maxMismatchInputs[method] ?? ''}
+                  onChange={(event) => setMaxMismatchInputs((current) => ({ ...current, [method]: event.target.value }))}
+                  className="w-full rounded border border-line bg-canvas px-2 py-1 font-mono text-ink"
+                />
+              </label>
+              <button
+                type="button"
+                data-header-method-max-mismatches-save={method}
+                onClick={() => void saveMethodMaxMismatches(method)}
+                className="rounded border border-line bg-raised px-2 py-1 text-ink hover:bg-surface cursor-pointer"
+              >
+                {__t('r555.headers.thresholdSave')}
+              </button>
+              <button
+                type="button"
+                data-header-method-max-mismatches-clear={method}
+                onClick={() => void clearMethodMaxMismatches(method)}
+                className="rounded border border-line bg-raised px-2 py-1 text-muted-ink hover:bg-surface cursor-pointer"
+              >
+                {__t('r562.headers.clearOverride')}
               </button>
             </div>
           ))}
