@@ -6198,7 +6198,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/config-audit/verify', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+  app.post('/api/config-audit/verify', requireScope('traces:read'), requireAdminScope, requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       body: z.string().max(5_000_000),
