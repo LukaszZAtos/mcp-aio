@@ -80,6 +80,11 @@ jobs:
         run: |
           set -o pipefail
           npx tsx scripts/bench-server.mts --startup-gate --no-write --json 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Measure memory trend decision for the gate log
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Add startup gate diagnostics to the job summary
         if: always()
         shell: bash
@@ -88,7 +93,7 @@ jobs:
             echo '### Server startup and memory gate diagnostics'
             echo "- Node in this job: \`$(node -v)\`"
             echo '```'
-            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|COLD |BENCH |PASS startup-gate|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
+            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|COLD |BENCH |MEMORY_TREND|PASS startup-gate|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Name the first gate failure (no masking)

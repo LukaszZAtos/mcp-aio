@@ -13238,5 +13238,40 @@
     "key": "r563.budget.presetRenamed",
     "pl": "Zmieniono nazwe presetu na: {0}",
     "en": "Renamed preset to: {0}"
+  },
+  {
+    "key": "r564.budget.presetExport",
+    "pl": "Eksportuj presety",
+    "en": "Export presets"
+  },
+  {
+    "key": "r564.budget.presetImport",
+    "pl": "Importuj presety",
+    "en": "Import presets"
+  },
+  {
+    "key": "r564.budget.presetExported",
+    "pl": "Wyeksportowano presety: {0}",
+    "en": "Exported presets: {0}"
+  },
+  {
+    "key": "r564.budget.presetExportError",
+    "pl": "Eksport presetow nieudany",
+    "en": "Preset export failed"
+  },
+  {
+    "key": "r564.budget.presetImported",
+    "pl": "Zaimportowano presety: {0}",
+    "en": "Imported presets: {0}"
+  },
+  {
+    "key": "r564.budget.presetImportInvalid",
+    "pl": "Nieprawidlowy plik presetow",
+    "en": "Invalid preset file"
+  },
+  {
+    "key": "r564.budget.presetImportVersion",
+    "pl": "Nieobslugiwana wersja schematu presetow: {0}",
+    "en": "Unsupported preset schema version: {0}"
   }
 ]

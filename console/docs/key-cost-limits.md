@@ -187,3 +187,8 @@ The Costs forecast filter adds named saved presets in `localStorage` key `mcp-ai
 ## R563 rename and reorder saved forecast presets
 
 Each saved preset chip has an inline rename input (`data-forecast-preset-rename-input="<name>"`) with a Rename button (`data-forecast-preset-rename="<name>"`) and move up/down buttons (`data-forecast-preset-up`/`data-forecast-preset-down="<name>"`, disabled at the ends). Rename trims to 1–60 characters and rejects a duplicate name (case-insensitive); reorder swaps the item with its neighbor. Both changes persist the same `mcp-aio.forecastHistoryPresets.v1` array order.
+
+
+## R564 saved forecast preset import/export
+
+The preset block adds `Export presets` (`data-forecast-preset-export`) and `Import presets` (`data-forecast-preset-import` with hidden file input `data-forecast-preset-import-input`). Export downloads `mcp-aio-forecast-presets.json` with `{ schemaVersion: 1, kind: 'mcp-aio.forecastHistoryPresets', exportedAt, presets: [{ id, name, filter: { scopeType, scopeName, from, to, preset } }] }`; only these whitelisted fields are written, so no secrets are exported. Import accepts JSON only, requires `schemaVersion === 1` (other versions show `Unsupported preset schema version: <value>` and leave saved presets unchanged), validates names (unique, 1–60 characters), filter scope/preset values and caps at 20 presets; unknown fields such as `secret`/`token` are ignored and never stored. Imported presets replace the saved preset list in `mcp-aio.forecastHistoryPresets.v1`.

@@ -384,8 +384,45 @@ try {
     assert.ok(downloaded.every((row) => row[header.indexOf('scope_type')] === 'key'), 'exported CSV keeps restored budget scope')
     assert.ok((await page.locator('[data-forecast-preset-item="Renamed window"]').count()) === 1, 'renamed preset survives reload')
     assert.ok((await page.locator('[data-forecast-preset-item="Second window"]').count()) === 1, 'second preset survives reload')
-    await page.locator('[data-forecast-preset-delete="Renamed window"]').click()
-    await page.locator('[data-forecast-preset-delete="Second window"]').click()
+    // R564: export presets to JSON and import them with schema/no-secret validation.
+    const exportPromise = page.waitForEvent('download', { timeout: 15_000 })
+    await page.locator('[data-forecast-preset-export]').click()
+    const exportDownload = await exportPromise
+    const exportPath = await exportDownload.path()
+    assert.ok(exportPath)
+    assert.equal(exportDownload.suggestedFilename(), 'mcp-aio-forecast-presets.json')
+    const exportedPresets = JSON.parse(await readFile(exportPath, 'utf8')) as Json
+    assert.equal(exportedPresets.schemaVersion, 1)
+    assert.equal(exportedPresets.kind, 'mcp-aio.forecastHistoryPresets')
+    assert.equal((exportedPresets.presets as Json[]).length, 2)
+    assert.ok(!JSON.stringify(exportedPresets).includes('secret') && !JSON.stringify(exportedPresets).includes('token'), 'export has no secret fields')
+    const importPath = join(workspace, 'import-presets.json')
+    await writeFile(importPath, JSON.stringify({
+      schemaVersion: 1,
+      kind: 'mcp-aio.forecastHistoryPresets',
+      presets: [{
+        id: 'imported_1',
+        name: 'Imported window',
+        secret: 'SENSITIVE_SECRET',
+        filter: { scopeType: 'group', scopeName: 'memory', from: '', to: '', preset: 'all', token: 'SENSITIVE_TOKEN' },
+      }],
+    }))
+    await page.locator('[data-forecast-preset-import-input]').setInputFiles(importPath)
+    await page.waitForFunction(
+      () => document.querySelector('[data-forecast-preset-item="Imported window"]') !== null,
+      undefined,
+      { timeout: 10_000 },
+    )
+    const importedStored = await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryPresets.v1'))
+    assert.ok(importedStored && importedStored.includes('Imported window') && importedStored.includes('"scopeType":"group"'), 'imported preset stored')
+    assert.ok(importedStored && !importedStored.includes('SENSITIVE_SECRET') && !importedStored.includes('SENSITIVE_TOKEN') && !importedStored.includes('"secret"') && !importedStored.includes('"token"'), 'import drops unknown and secret-like fields')
+    assert.equal(await page.locator('[data-forecast-preset-item="Renamed window"]').count(), 0, 'import replaces saved presets')
+    const badVersionPath = join(workspace, 'import-presets-v99.json')
+    await writeFile(badVersionPath, JSON.stringify({ schemaVersion: 99, kind: 'mcp-aio.forecastHistoryPresets', presets: [] }))
+    await page.locator('[data-forecast-preset-import-input]').setInputFiles(badVersionPath)
+    await page.locator('[data-forecast-preset-error]').first().waitFor({ state: 'visible', timeout: 10_000 })
+    assert.equal(await page.locator('[data-forecast-preset-item="Imported window"]').count(), 1, 'unsupported schema version leaves presets unchanged')
+    await page.locator('[data-forecast-preset-delete="Imported window"]').click()
     await page.waitForFunction(
       () => document.querySelectorAll('[data-forecast-preset-item]').length === 0,
       undefined,
@@ -410,7 +447,7 @@ try {
     assert.equal(await page.locator('[data-forecast-history-presets]').first().getAttribute('data-preset-active'), 'custom')
     assert.equal(await page.locator('[data-forecast-history-scope]').first().inputValue(), 'all')
     assert.equal(await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryFilter.v1')), null)
-    console.log('PASS R560 forecast 30d/persistence: CSV 30d vs 7d and Chromium 30d preset + persisted filter + reset + saved presets rename/reorder across reload verified')
+    console.log('PASS R560 forecast 30d/persistence: CSV 30d vs 7d and Chromium 30d preset + persisted filter + reset + saved presets rename/reorder/import/export across reload verified')
   } else {
     const source = await readFile(join(process.cwd(), 'src', 'components', 'TokenBudgetEditor.tsx'), 'utf8')
     assert.ok(source.includes("'30d'"))
@@ -420,6 +457,9 @@ try {
     assert.ok(source.includes('data-forecast-preset-save'))
     assert.ok(source.includes('data-forecast-preset-rename'))
     assert.ok(source.includes('data-forecast-preset-up'))
+    assert.ok(source.includes('FORECAST_PRESETS_SCHEMA_VERSION'))
+    assert.ok(source.includes('data-forecast-preset-export'))
+    assert.ok(source.includes('data-forecast-preset-import'))
     const reason = !executablePath ? 'Chromium binary unavailable' : 'console client bundle dist/index.html unavailable'
     console.log(`PASS R560 forecast 30d/persistence: CSV 30d vs 7d and UI source fallback (${reason}) verified`)
   }

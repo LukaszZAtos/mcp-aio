@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R564 coldStartMs 800 ms, lazy UI report helpers, tool/client compliance time totals, preset import/export, startup gate memory trend detail (28 December 2026)
+
+- **`coldStartMs` lowered to 800 ms** (`scripts/startup-gate-config.json`): five-profile window after R563 has median 488.81 ms, max 668.81 ms, min 451.77 ms; 800 ms gives 19.6% headroom over the worst median (> ~11% used for 850 ms).
+- **Lazy UI report helpers** (`server.ts`): agent health, performance heatmap and graph/search helpers load inside their routes; local startup profile total 523 -> 402 ms, modules 438 -> 326 ms.
+- **Compliance time totals** (`server.ts`): `trendFormat=rows` adds `scope=trend_tool_total` and `trend_client_total` rows summing buckets in range.
+- **Preset import/export** (`TokenBudgetEditor.tsx`): JSON file export/import with `schemaVersion: 1`, whitelisted fields (no secrets), duplicate/name validation and 20-preset cap.
+- **Startup gate memory trend detail** (`.github/workflows/startup-memory-gate.yml`): memory-load runs in the startup gate workflow, appends to `startup-gate.log` and the summary grep includes `MEMORY_TREND`/`MEMORY_TREND_DECISION`.
+
 ### R563 window re-check (850 ms stays), lazy watchdog/browser helpers, tool/client compliance trend rows, preset rename/reorder, memory trend decision (28 December 2026)
 
 - **`coldStartMs` stays 850 ms**: five-profile window after the first 850 ms runs (max 728.76 ms, median 566.13 ms, min 446.71 ms) gives only 9.8% headroom at 800 ms, below the ~11% used for 850; rationale and data in `docs/proof/r563-audit.md`.

@@ -1,0 +1,9 @@
+{
+  "r564.budget.presetExport": "Exporter les parametres",
+  "r564.budget.presetImport": "Importer les parametres",
+  "r564.budget.presetExported": "Parametres exportes : {0}",
+  "r564.budget.presetExportError": "Echec de l export des parametres",
+  "r564.budget.presetImported": "Parametres importes : {0}",
+  "r564.budget.presetImportInvalid": "Fichier de parametres invalide",
+  "r564.budget.presetImportVersion": "Version de schema de parametres non prise en charge : {0}"
+}

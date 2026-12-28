@@ -1,0 +1,9 @@
+{
+  "r564.budget.presetExport": "Exportar ajustes",
+  "r564.budget.presetImport": "Importar ajustes",
+  "r564.budget.presetExported": "Ajustes exportados: {0}",
+  "r564.budget.presetExportError": "Fallo al exportar ajustes",
+  "r564.budget.presetImported": "Ajustes importados: {0}",
+  "r564.budget.presetImportInvalid": "Archivo de ajustes no valido",
+  "r564.budget.presetImportVersion": "Version de esquema de ajustes no soportada: {0}"
+}

@@ -143,3 +143,8 @@ The header panel adds a `Clear` button for each per-method rate threshold (`data
 ## R563 compliance trend rows for tools and clients
 
 With `trendFormat=rows`, compliance CSV now emits `scope=trend_tool` rows (each bucket per `key` = tool name) and `scope=trend_client` rows (each bucket per `key` = client name) next to the existing `scope=trend` method rows. Metrics JSON adds `byTool[].trend` and `clients[].trend` buckets; per-minute tool/client bucket maps are bounded like method buckets (20,000 keys, oldest 5,000 dropped). `from`/`to` filter all three trend scopes by minute range.
+
+
+## R564 tool and client compliance time totals
+
+With `trendFormat=rows`, the compliance CSV also emits `scope=trend_tool_total` and `scope=trend_client_total` rows: for each tool/client that has time buckets in the selected range (`from`/`to` or `trendMinutes`), `key` is the tool/client, `requests`/`trend_requests` are the sum of bucket requests, `mismatches`/`trend_mismatches` are the sum of bucket mismatches, `mismatch_rate_pct` is computed from those totals and `bucket_start` is empty. Bucket rows (`trend_tool`/`trend_client`/`trend`) remain alongside the totals; a future time range returns no trend or total rows.

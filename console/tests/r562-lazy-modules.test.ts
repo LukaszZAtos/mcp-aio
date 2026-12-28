@@ -117,6 +117,19 @@ try {
   assert.equal(httpVerify.status, 400, JSON.stringify(httpVerify.body))
   assert.match(String(httpVerify.body.error), /loopback/, 'HTTP verification function ran after lazy import (loopback URL refused)')
 
+  const agentHealth = await call('/api/agents/health')
+  assert.equal(agentHealth.status, 200, JSON.stringify(agentHealth.body))
+  assert.ok(agentHealth.body && typeof agentHealth.body === 'object', 'agent health report loaded lazily')
+  const heatmap = await call('/api/analytics/performance-heatmap')
+  assert.equal(heatmap.status, 200, JSON.stringify(heatmap.body))
+  assert.ok(heatmap.body && typeof heatmap.body === 'object', 'performance heatmap report loaded lazily')
+  const graph = await call('/api/graph')
+  assert.equal(graph.status, 200, JSON.stringify(graph.body))
+  assert.ok(graph.body && typeof graph.body === 'object', 'graph snapshot loaded lazily')
+  const graphSearch = await call('/api/graph/search', { method: 'POST', body: JSON.stringify({ query: 'memory', limit: 5 }) })
+  assert.equal(graphSearch.status, 200, JSON.stringify(graphSearch.body))
+  assert.ok(graphSearch.body && typeof graphSearch.body === 'object', 'graph search loaded lazily')
+
   const serverSource = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
   assert.ok(serverSource.includes("import('./src/server/auto-update.js')"), 'auto-update dynamic import present')
   assert.ok(serverSource.includes("import('./src/server/consolidated-routes.js')"), 'consolidated routes dynamic import present')
@@ -132,10 +145,16 @@ try {
   const watchdogSource = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-watchdog.ts'), 'utf8')
   assert.ok(watchdogSource.includes('probeServingBuild') && watchdogSource.includes('defaultPostSwitchWatch'))
   assert.ok(serverSource.includes("import('./agent-env-mcp-server/src/browser/engine.js')"), 'browser info helper dynamic import present')
+  assert.ok(serverSource.includes("import('./src/server/agent-health.js')"), 'agent health helper dynamic import present')
+  assert.ok(serverSource.includes("import('./src/server/performance-heatmap.js')"), 'performance heatmap helper dynamic import present')
+  assert.ok(serverSource.includes("import('./src/server/graph-search.js')"), 'graph search helper dynamic import present')
+  assert.ok(!/^import \{ buildAgentHealthReport \}/m.test(serverSource), 'agent health is not statically imported')
+  assert.ok(!/^import \{ buildGraphSnapshot/m.test(serverSource), 'graph search is not statically imported')
+  assert.ok(!/^import \{ buildPerformanceHeatmapReport \}/m.test(serverSource), 'performance heatmap is not statically imported')
   assert.ok(!/^import \{ browserInfo \}/m.test(serverSource), 'browser info is not statically imported')
   const autoConfig = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-config.ts'), 'utf8')
   assert.ok(autoConfig.includes('readAutoUpdateConfig'))
-  console.log('PASS R562/R563 lazy modules: auto-update facade, watchdog fragments, consolidated/browser routes, workflow catalog and verification lazy loads verified')
+  console.log('PASS R562/R563/R564 lazy modules: auto-update facade, watchdog fragments, browser helpers, graph/search and health reports lazy loads verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

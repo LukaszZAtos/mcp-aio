@@ -198,4 +198,11 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r563.budget.presetRename': 'Zmien nazwe',
   'r563.budget.presetRenameConflict': 'Preset o tej nazwie juz istnieje',
   'r563.budget.presetRenamed': 'Zmieniono nazwe presetu na: {0}',
+  'r564.budget.presetExport': 'Eksportuj presety',
+  'r564.budget.presetExportError': 'Eksport presetow nieudany',
+  'r564.budget.presetExported': 'Wyeksportowano presety: {0}',
+  'r564.budget.presetImport': 'Importuj presety',
+  'r564.budget.presetImportInvalid': 'Nieprawidlowy plik presetow',
+  'r564.budget.presetImportVersion': 'Nieobslugiwana wersja schematu presetow: {0}',
+  'r564.budget.presetImported': 'Zaimportowano presety: {0}',
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BudgetHistoryForecast } from '../lib/budget-history'
 
 import { apiRequest, getMemoryBearerToken } from '../lib/api'
@@ -120,6 +120,8 @@ function modeLabel(mode: BudgetMode): string {
 type ForecastPreset = 'custom' | '1h' | '24h' | '7d' | '30d' | 'all'
 const FORECAST_FILTER_STORAGE_KEY = 'mcp-aio.forecastHistoryFilter.v1'
 const FORECAST_PRESETS_STORAGE_KEY = 'mcp-aio.forecastHistoryPresets.v1'
+const FORECAST_PRESETS_SCHEMA_VERSION = 1
+const FORECAST_PRESETS_FILE_KIND = 'mcp-aio.forecastHistoryPresets'
 const FORECAST_PRESET_DURATIONS_MS: Record<'1h' | '24h' | '7d' | '30d', number> = {
   '1h': 3_600_000,
   '24h': 86_400_000,
@@ -299,6 +301,7 @@ export default function TokenBudgetEditor({
   const [savedPresets, setSavedPresets] = useState<SavedForecastPreset[]>(loadSavedForecastPresets)
   const [presetNameInput, setPresetNameInput] = useState('')
   const [presetRenameInputs, setPresetRenameInputs] = useState<Record<string, string>>({})
+  const presetImportRef = useRef<HTMLInputElement | null>(null)
   const [presetFeedback, setPresetFeedback] = useState<string | null>(null)
   const [presetError, setPresetError] = useState<string | null>(null)
 
@@ -427,6 +430,119 @@ export default function TokenBudgetEditor({
     persistSavedPresets(savedPresets.filter((item) => item.id !== id))
     setPresetFeedback(null)
     setPresetError(null)
+  }
+
+  function exportForecastPresets(): void {
+    setPresetError(null)
+    setPresetFeedback(null)
+    try {
+      const payload = {
+        schemaVersion: FORECAST_PRESETS_SCHEMA_VERSION,
+        kind: FORECAST_PRESETS_FILE_KIND,
+        exportedAt: new Date().toISOString(),
+        presets: savedPresets.map((preset) => ({
+          id: preset.id,
+          name: preset.name,
+          filter: {
+            scopeType: preset.filter.scopeType,
+            scopeName: preset.filter.scopeName,
+            from: preset.filter.from,
+            to: preset.filter.to,
+            preset: preset.filter.preset,
+          },
+        })),
+      }
+      const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = 'mcp-aio-forecast-presets.json'
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+      setPresetFeedback(__t('r564.budget.presetExported', { 0: String(savedPresets.length) }))
+    } catch (err) {
+      setPresetError(err instanceof Error ? err.message : __t('r564.budget.presetExportError'))
+    }
+  }
+
+  async function importForecastPresetsFile(file: File): Promise<void> {
+    setPresetError(null)
+    setPresetFeedback(null)
+    try {
+      const text = await file.text()
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(text)
+      } catch {
+        setPresetError(__t('r564.budget.presetImportInvalid'))
+        return
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setPresetError(__t('r564.budget.presetImportInvalid'))
+        return
+      }
+      const payload = parsed as { schemaVersion?: unknown; kind?: unknown; presets?: unknown }
+      if (payload.schemaVersion !== FORECAST_PRESETS_SCHEMA_VERSION) {
+        setPresetError(__t('r564.budget.presetImportVersion', { 0: String(payload.schemaVersion ?? 'none') }))
+        return
+      }
+      if (!Array.isArray(payload.presets)) {
+        setPresetError(__t('r564.budget.presetImportInvalid'))
+        return
+      }
+      const imported: SavedForecastPreset[] = []
+      const seen = new Set<string>()
+      for (const item of payload.presets) {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          setPresetError(__t('r564.budget.presetImportInvalid'))
+          return
+        }
+        const record = item as Record<string, unknown>
+        const rawName = typeof record.name === 'string' ? record.name.trim().slice(0, 60) : ''
+        if (!rawName) {
+          setPresetError(__t('r564.budget.presetImportInvalid'))
+          return
+        }
+        const key = rawName.toLowerCase()
+        if (seen.has(key)) {
+          setPresetError(__t('r562.budget.presetRenameConflict'))
+          return
+        }
+        seen.add(key)
+        const rawFilter = record.filter && typeof record.filter === 'object' && !Array.isArray(record.filter)
+          ? (record.filter as Record<string, unknown>)
+          : null
+        if (!rawFilter) {
+          setPresetError(__t('r564.budget.presetImportInvalid'))
+          return
+        }
+        const scopeType = ['all', 'key', 'group', 'model', 'tool'].includes(String(rawFilter.scopeType))
+          ? (rawFilter.scopeType as ForecastFilterState['scopeType'])
+          : null
+        const preset = ['custom', '1h', '24h', '7d', '30d', 'all'].includes(String(rawFilter.preset))
+          ? (rawFilter.preset as ForecastPreset)
+          : null
+        if (!scopeType || !preset) {
+          setPresetError(__t('r564.budget.presetImportInvalid'))
+          return
+        }
+        const scopeName = typeof rawFilter.scopeName === 'string' ? rawFilter.scopeName : ''
+        const from = typeof rawFilter.from === 'string' ? rawFilter.from : ''
+        const to = typeof rawFilter.to === 'string' ? rawFilter.to : ''
+        // Whitelist only the preset fields; unknown keys such as secrets are ignored.
+        imported.push({
+          id: typeof record.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(record.id) ? record.id : `fp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          name: rawName,
+          filter: { scopeType, scopeName, from, to, preset },
+        })
+      }
+      persistSavedPresets(imported.slice(0, 20))
+      setPresetFeedback(__t('r564.budget.presetImported', { 0: String(imported.slice(0, 20).length) }))
+    } catch (err) {
+      setPresetError(err instanceof Error ? err.message : __t('r564.budget.presetImportInvalid'))
+    }
   }
 
   function renameForecastPreset(id: string): void {
@@ -1157,6 +1273,34 @@ export default function TokenBudgetEditor({
                 >
                   {__t('r562.budget.presetSave')}
                 </button>
+                <button
+                  type="button"
+                  data-forecast-preset-export
+                  onClick={exportForecastPresets}
+                  className="rounded border border-line bg-raised px-2 py-1 text-ink hover:bg-surface cursor-pointer"
+                >
+                  {__t('r564.budget.presetExport')}
+                </button>
+                <button
+                  type="button"
+                  data-forecast-preset-import
+                  onClick={() => presetImportRef.current?.click()}
+                  className="rounded border border-line bg-raised px-2 py-1 text-ink hover:bg-surface cursor-pointer"
+                >
+                  {__t('r564.budget.presetImport')}
+                </button>
+                <input
+                  ref={presetImportRef}
+                  type="file"
+                  accept="application/json,.json"
+                  data-forecast-preset-import-input
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (file) void importForecastPresetsFile(file)
+                  }}
+                  className="hidden"
+                />
               </div>
               {savedPresets.length === 0 ? (
                 <p className="text-micro text-muted-ink" data-forecast-preset-empty>{__t('r562.budget.presetEmpty')}</p>

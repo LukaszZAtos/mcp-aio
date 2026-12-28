@@ -222,13 +222,31 @@ try {
   const clientBadRows = clientTrendRows.filter((row) => row[complianceHeader.indexOf('key')] === 'bad')
   assert.ok(clientBadRows.length >= 1 && clientBadRows.every((row) => row[complianceHeader.indexOf('bucket_start')]!.length >= 10))
   assert.equal(clientBadRows.reduce((sum, row) => sum + Number(row[complianceHeader.indexOf('trend_mismatches')]), 0), 2)
+  const toolTotalRows = complianceRows.filter((row) => row[0] === 'trend_tool_total')
+  const clientTotalRows = complianceRows.filter((row) => row[0] === 'trend_client_total')
+  const toolMemoryTotal = toolTotalRows.find((row) => row[complianceHeader.indexOf('key')] === 'memory_list')
+  assert.ok(toolMemoryTotal, 'tool time total row present for memory_list')
+  assert.equal(
+    Number(toolMemoryTotal![complianceHeader.indexOf('trend_requests')]),
+    toolMemoryRows.reduce((sum, row) => sum + Number(row[complianceHeader.indexOf('trend_requests')]), 0),
+    'tool total equals sum of tool buckets',
+  )
+  assert.equal(toolMemoryTotal![complianceHeader.indexOf('bucket_start')], '', 'total row has no single bucket_start')
+  const clientBadTotal = clientTotalRows.find((row) => row[complianceHeader.indexOf('key')] === 'bad')
+  assert.ok(clientBadTotal, 'client time total row present for bad')
+  assert.equal(Number(clientBadTotal![complianceHeader.indexOf('trend_mismatches')]), 2, 'client total mismatches equal bucket sum')
+  assert.equal(
+    Number(clientBadTotal![complianceHeader.indexOf('trend_requests')]),
+    clientBadRows.reduce((sum, row) => sum + Number(row[complianceHeader.indexOf('trend_requests')]), 0),
+    'client total equals sum of client buckets',
+  )
   const complianceFutureRows = (await complianceFuture.text()).trim().split('\n').slice(1).map(parseCsvRow)
-  assert.equal(complianceFutureRows.filter((row) => ['trend', 'trend_tool', 'trend_client'].includes(row[0]!)).length, 0, 'future compliance time filter has no trend rows')
+  assert.equal(complianceFutureRows.filter((row) => ['trend', 'trend_tool', 'trend_client', 'trend_tool_total', 'trend_client_total'].includes(row[0]!)).length, 0, 'future compliance time filter has no trend rows or totals')
 
   const source = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
   assert.ok(source.includes('trendFormat=rows') || source.includes("trendFormatParam === 'rows'"))
   assert.ok(source.includes('if (/^[=+\\-@\\t\\r]/.test(text)) text ='), 'methods CSV keeps formula protection')
-  console.log('PASS R561 trend rows: methods, tools and clients in compliance trendFormat=rows, time buckets, RFC 4180 quoting, formula protection and invalid parameter verified')
+  console.log('PASS R561 trend rows: methods, tools, clients and tool/client time totals in compliance trendFormat=rows, RFC 4180 quoting, formula protection and invalid parameter verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

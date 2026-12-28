@@ -14,7 +14,7 @@ stability evidence in [measurement-stability.md](measurement-stability.md).
 
 | Gate | Workflow job | Command | Thresholds |
 | --- | --- | --- | --- |
-| `Server startup and memory gate` | `.github/workflows/startup-memory-gate.yml` | `npx tsx scripts/bench-server.mts --startup-gate --no-write` (Node 22 in CI) | `console/scripts/startup-gate-config.json`: `coldStartMs` 850 ms (R562), `rssAfterStartMb` 218 MB, `rssAfter100CallsMb` 270 MB, `warnWithinPct` 10 |
+| `Server startup and memory gate` | `.github/workflows/startup-memory-gate.yml` | `npx tsx scripts/bench-server.mts --startup-gate --no-write` (Node 22 in CI) | `console/scripts/startup-gate-config.json`: `coldStartMs` 800 ms (R564), `rssAfterStartMb` 218 MB, `rssAfter100CallsMb` 270 MB, `warnWithinPct` 10 |
 | `Server speed and memory` | `.github/workflows/ci.yml` | `npm run bench:server` = `npm run build:server && tsx scripts/bench-server.mts` (Node 22 in CI) | `console/scripts/bench-server-config.json`: `coldStartMs` 3000 ms, `rssAfterStartMb` 450 MB, `rssAfter100CallsMb` 700 MB (also used for `rssAfterFirstToolCallMb`), `callP95Ms` 1000 ms, `maxP95RegressionPct` 5 |
 
 `callP95RegressionPct` compares the median p95 at 50 clients with
@@ -284,6 +284,14 @@ Memory log trend: `memory-load.mts` emits `MEMORY_TREND metric=rssAfterGcVsStart
 Lazy route helpers: watchdog/post-switch probes (`probeServingBuild`, `probeTaskList`, `defaultPostSwitchWatch`) move to `auto-update-watchdog-*.mjs` and load on the first watchdog or watch run; consolidated browser routes move to `consolidated-browser-routes-*.mjs` and load only when extended browser flags are on; `browserInfo` (`engine-*.mjs`) loads inside the browser-info route. Local `bench-server --startup-profile --runs=5` (Node v24.22.1, shared VM): before R562 build total median 486 ms (427–526), `modules` 405 ms (340–412), `init` 26 ms, `routes` 21 ms, CPU 626 ms; after R563 total 416 ms (391–511), `modules` 346 ms (319–436), `init` 21 ms, `routes` 17 ms, CPU 530 ms. Chunks `auto-update-watchdog-*.mjs`, `consolidated-browser-routes-*.mjs`, `engine-*.mjs` are emitted.
 
 Gate memory summary: after `MEMORY_TREND`, `memory-load.mts` prints `MEMORY_TREND_DECISION accepted=true|false status=PASS|FAIL metric=rssAfterGcVsStartPct flooredPct=... rawPct=... flooredDirection=... rawDirection=... limit=20 baselineFloorMb=120 reason=floored-check-pass|memory-check-failed`, so the gate summary states whether the memory indicator trend is accepted; the rendered memory section repeats `Memory trend: accepted|rejected`.
+
+### R564 coldStartMs lowered to 800 ms, lazy UI report helpers, gate memory trend decision
+
+Window re-evaluation after R563 profile artifacts: latest five CI startup-gate profile medians `52349948000` 566.13 ms, `52360212178` 451.77 ms, `52362210281` 668.81 ms, `52371866204` 478.12 ms, `52373145177` 488.81 ms; median 488.81 ms, max 668.81 ms, min 451.77 ms. Widen reserve: 800 ms is 19.6% above the worst median 668.81 ms (more than the ~11% used when R562 set 850 ms) and 63.7% above the median, so `coldStartMs` drops from 850 to **800 ms**; memory thresholds unchanged.
+
+Lazy UI-only report helpers: `buildAgentHealthReport` (`agent-health-*.mjs`), `buildPerformanceHeatmapReport` (`performance-heatmap-*.mjs`) and `buildGraphSnapshot`/`searchMemoryGraph` (`graph-search-*.mjs`) load dynamically inside the `/api/agents/health`, `/api/analytics/performance-heatmap`, `/api/graph` and `/api/graph/search` routes. Local `bench-server --startup-profile --runs=5` (Node v24.22.1, shared VM): before R563 build total median 523 ms (516–572), `modules` 438 ms (431–489), `init` 22 ms, `routes` 18 ms, CPU 674 ms; after R564 total 402 ms (365–420), `modules` 326 ms (299–351), `init` 21 ms, `routes` 14 ms, CPU 507 ms. Chunks `agent-health-*.mjs`, `graph-search-*.mjs`, `performance-heatmap-*.mjs` are emitted.
+
+Startup gate memory trend detail: `.github/workflows/startup-memory-gate.yml` now runs `memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json`, appends it to `$RUNNER_TEMP/startup-gate.log`, and the job-summary grep includes `MEMORY_TREND` lines; the gate log and summary therefore contain `MEMORY_TREND` and `MEMORY_TREND_DECISION accepted=...` details together with `STARTUP_GATE_*` lines.
 
 ## How to read a red run
 

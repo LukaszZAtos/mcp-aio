@@ -44,4 +44,9 @@ assert.match(
   /MEMORY_TREND_DECISION accepted=true status=PASS metric=rssAfterGcVsStartPct flooredPct=[0-9.]+ rawPct=[0-9.]+ flooredDirection=(up|down|flat) rawDirection=(up|down|flat) limit=20 baselineFloorMb=120 reason=floored-check-pass/,
   'gate summary marks the memory trend as accepted',
 )
+const workflow = await readFile(join(process.cwd(), '..', '.github', 'workflows', 'startup-memory-gate.yml'), 'utf8')
+assert.ok(workflow.includes('scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json'), 'startup gate runs memory trend measurement')
+assert.ok(workflow.includes('tee -a "$RUNNER_TEMP/startup-gate.log"'), 'memory trend output goes to the gate log')
+assert.ok(workflow.includes("MEMORY_TREND"), 'gate summary grep includes MEMORY_TREND lines')
+assert.ok(workflow.includes('MEMORY_TREND_DECISION') || workflow.includes('MEMORY_TREND|'), 'gate summary captures the memory trend decision line')
 console.log('PASS R561 memory floor: 120 MB GC baseline floor, unchanged limits and clear gate log verified')

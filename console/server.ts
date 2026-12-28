@@ -455,11 +455,8 @@ import {
   applyProfilerSuggestion,
   estimateTaskCost,
 } from './agent-env-mcp-server/src/lib/profiler.js'
-import { buildAgentHealthReport } from './src/server/agent-health.js'
 import type { BatchRunnerManager } from './src/server/batch-runner.js'
 import type { CollaborationRunnerManager } from './src/server/collab-runner.js'
-import { buildGraphSnapshot, searchMemoryGraph } from './src/server/graph-search.js'
-import { buildPerformanceHeatmapReport } from './src/server/performance-heatmap.js'
 import type { InferenceLatencyMonitorStore } from './src/server/latency-monitor.js'
 import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
 import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill-semantic.js'
@@ -7143,26 +7140,38 @@ export async function createMcpAioApp(
         }
         pushTrendRows('trend', 'method', trendMethodRows)
         const hasRange = headerFromBound !== null || headerToBound !== null
-        pushTrendRows(
-          'trend_tool',
-          'tool',
-          hasRange
-            ? headerToolRowsInRange(
-                typeof headerFromBound === 'number' ? headerFromBound : null,
-                typeof headerToBound === 'number' ? headerToBound : null,
-              )
-            : ((snapshot.byTool as Array<Record<string, unknown>>) ?? []),
-        )
-        pushTrendRows(
-          'trend_client',
-          'client',
-          hasRange
-            ? headerClientRowsInRange(
-                typeof headerFromBound === 'number' ? headerFromBound : null,
-                typeof headerToBound === 'number' ? headerToBound : null,
-              )
-            : ((snapshot.clients as Array<Record<string, unknown>>) ?? []),
-        )
+        const toolTrendEntries = hasRange
+          ? headerToolRowsInRange(
+              typeof headerFromBound === 'number' ? headerFromBound : null,
+              typeof headerToBound === 'number' ? headerToBound : null,
+            )
+          : ((snapshot.byTool as Array<Record<string, unknown>>) ?? [])
+        const clientTrendEntries = hasRange
+          ? headerClientRowsInRange(
+              typeof headerFromBound === 'number' ? headerFromBound : null,
+              typeof headerToBound === 'number' ? headerToBound : null,
+            )
+          : ((snapshot.clients as Array<Record<string, unknown>>) ?? [])
+        pushTrendRows('trend_tool', 'tool', toolTrendEntries)
+        pushTrendRows('trend_client', 'client', clientTrendEntries)
+        const pushTrendTotals = (
+          scope: 'trend_tool_total' | 'trend_client_total',
+          keyField: 'tool' | 'client',
+          entries: Array<Record<string, unknown>>,
+        ): void => {
+          for (const entry of [...entries].sort((a, b) => String(a[keyField] ?? '').localeCompare(String(b[keyField] ?? '')))) {
+            const trend = Array.isArray(entry.trend) ? (entry.trend as Array<Record<string, unknown>>) : []
+            if (trend.length === 0) continue
+            const requests = trend.reduce((sum, bucket) => sum + Number(bucket.requests ?? 0), 0)
+            const mismatches = trend.reduce((sum, bucket) => sum + Number(bucket.mismatches ?? 0), 0)
+            rows.push([
+              scope, String(entry[keyField] ?? ''), String(requests), '', '', String(mismatches), '', '', '', '',
+              ratePct(mismatches, requests), '', '', '', '', '', '', String(requests), String(mismatches),
+            ])
+          }
+        }
+        pushTrendTotals('trend_tool_total', 'tool', toolTrendEntries)
+        pushTrendTotals('trend_client_total', 'client', clientTrendEntries)
       }
       for (const tool of (snapshot.byTool as Array<Record<string, unknown>>) ?? []) {
         rows.push([
@@ -19526,6 +19535,7 @@ export async function createMcpAioApp(
       const agent = typeof req.query.agent === 'string' && req.query.agent.trim() ? req.query.agent.trim() : undefined
       const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10)
       const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 7), 90) : 30
+      const { buildAgentHealthReport } = await import('./src/server/agent-health.js')
       const report = await buildAgentHealthReport(stores, { agent, days, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, report)
     } catch (error) {
@@ -19538,6 +19548,7 @@ export async function createMcpAioApp(
       const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10)
       const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 1), 90) : 30
       const skill = typeof req.query.skill === 'string' && req.query.skill.trim() ? req.query.skill.trim() : null
+      const { buildPerformanceHeatmapReport } = await import('./src/server/performance-heatmap.js')
       const report = await buildPerformanceHeatmapReport(stores, { days, skill, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, report)
     } catch (error) {
@@ -19852,6 +19863,7 @@ export async function createMcpAioApp(
 
   // --- Knowledge Graph & Memory ---
   app.get('/api/graph', requireScope('memory:read'), async (_req, res) => {
+    const { buildGraphSnapshot } = await import('./src/server/graph-search.js')
     const snapshot = await buildGraphSnapshot(stores)
     sendRedactedJson(res, 200, snapshot)
   })
@@ -19911,6 +19923,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { error: 'Podaj frazę zapytania.' })
       return
     }
+    const { searchMemoryGraph } = await import('./src/server/graph-search.js')
     const [fullText, lexicalMem, semantic] = await Promise.all([
       searchMemoryGraph(stores, {
         query: parsed.data.query,
