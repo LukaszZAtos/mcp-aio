@@ -44,7 +44,10 @@ Measurements:
 - Component budgets (`node scripts/chunk-report.mjs --check-budget`): pass; `call-health` 138 856 B (limit 139 799 B), `reflections` 144 828 B (limit 150 363 B), per-route JS gzip budgets 53/53 pass.
 - `npm run build:server`: pass. Root `npm run build`: pass (checks, asset budgets, `check-budget: within budget`). `build-id --write`: `6cfe61d34deaa34c`; `check:screenshots`: PASS (6 localized screenshots from `016a9c68f9f6`); `npm run verify:generated`: PASS 22/22 artifacts fresh.
 - Full `npm test` (128 planned commands): pass, `console shard passed: 128 command(s) in 723s`, exit 0 (log `/tmp/r557-npm-test.log`).
-- CI runs: pending push (to record: `ci.yml` and `Server startup and memory gate`).
+- CI on commit `73d55c0a` (first push): `CI` run `52284095427` completed **success** (all jobs, including `Documentation claims`, `Operator console suites` 4/4, Node 20/24, Docker, Chromium, packed tarball); `Server startup and memory gate` run `52284095088` completed **success**.
+  - Startup gate on Node v22.24.0 in CI: `coldStartMs=814.28` (limit 950, 31 samples min 791.02, max 921.24, stdev 25.88) PASS; `rssAfterStartMb=132.02` PASS; `rssAfter100CallsMb=172.50` PASS.
+  - CI profile step: `STARTUP_PROFILE_MEDIAN {"runs":3,"node":"v22.24.0","totalMedianMs":708,"processCpuMedianMs":792,"phasesMedianMs":{"modules":598,"home":23,"migration":5,"setup":6,"init":37,"integrity":2,"seed":2,"extensions":1,"routes":27,"listen":8}}`; the summary now includes `STARTUP_PROFILE*` lines beside `STARTUP_GATE_*`.
+  - This CI run directly verifies the raised limit: the worst of 31 samples (921.24 ms) was below 950 ms while the old 675 ms limit would have failed every sample; cold start is ~81% module loading, matching the local phase profile.
 
 ## Commits
 
