@@ -73,9 +73,27 @@ Round R551 on `main` after R550 (`3190de3c`), version stays 0.1.75.
 | `node scripts/chunk-report.mjs --check-budget` | PASS: 53/53 route budgets, default route 130885 B / 333587 B |
 | `npx tsx tests/test-plan.test.ts` | PASS: 8 checks, plan and shard coverage |
 
-## Pending evidence
+## Full gates and build evidence
 
-- Full `npm test` (104 commands): pending.
-- Root checks (`verify:docs`, `check:facts`, root build, `build-id`,
-  `check:screenshots`): pending.
-- Commit and CI run: pending.
+| Check | Result |
+| --- | --- |
+| `npm test` | PASS: `console shard passed: 104 command(s) in 605s`; all four R551 tests print PASS inside the full plan |
+| `npm run verify:generated` (console) | PASS: 22/22 artifacts fresh |
+| `node scripts/verify-docs.mjs` | PASS: 29 files, 171 links, claims and registry numbers match |
+| `npm run check:facts` | PASS: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
+| `npm run typecheck` (root) | PASS (0 errors) |
+| `node scripts/build-id.mjs --check` | PASS: `8319706fb95e3bc5` matches `src/build-id.ts` |
+| `npm run check:screenshots` | PASS: 6 localized screenshots match page languages, disk hashes and console UI history (`1ab7d73abe82`) |
+| `npm run build` (root) | PASS: page image and gallery budgets within limits |
+
+## Commits
+
+- `1ab7d73a` feat(console): description gate subject kinds, budget editor, audit
+  export/retention and route hooks, header cross-check, docs, changelog, release
+  notes, tests and tests plan.
+- `0bcf8d52` chore(site): refresh hero screenshots and build id for R551.
+
+## CI
+
+Pushed to `main`; CI run result is reported in the round summary. No version
+bump, no npm publish and no tag in this round.
