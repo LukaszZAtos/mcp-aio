@@ -24,8 +24,9 @@ Date: 28 December 2026. Base: `main` after R555 (`4397319d`). Version unchanged 
 - Gates: `npx tsx scripts/i18n-build.mts --check` PASS; `npm run i18n:gate` PASS; `npm run security:scan` PASS (high=0, poisoningBlocking=0); `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS; `npm run check:facts` PASS (0.1.75, 397 tools in 53 groups, 88 test suites); `npm run verify:generated` PASS 22/22 fresh after build-id refresh; `node scripts/chunk-report.mjs --check-budget` PASS 53/53 routes and site budgets.
 - Budgets: `call-health` 138850 B <= 139799 B PASS; `reflections` 144819 B <= 150363 B PASS.
 - Hero/build/screenshots: `capture-hero.mjs` PASS (6 localized captures, commit 3544e36492e1); `node scripts/build-id.mjs --write` produced `e7b9650790d40efa`; root `npm run build` PASS; `npm run check:screenshots` PASS (shots from 3544e36492e1).
-- Commits: `3544e364` feat R556; `88ba6ec5` chore(site) hero/build-id; docs commit follows. Version remains 0.1.75; no publish, tag or force push.
+- Commits: `3544e364` feat R556; `88ba6ec5` chore(site) hero/build-id; `426a17ea` docs R556 evidence; `459ea93f` fix guard in R556 forecast test; follow-up docs commit adds the startup gate diagnosis. Version remains 0.1.75; no publish, tag or force push.
+- CI on `main` for `459ea93f`: run `52265207074` — 32/32 jobs success (includes real Chromium and console suites; CI suites without Chromium used the fallback paths).
 
 ## Blockers
 
-None.
+- The `Server startup and memory gate` workflow remains intermittent on main (passed on R555, failed on earlier R553/R554 runs). On R556 run `52265206985` (job `161628435497`, Node v22.24.0, linux x64, 4 cpus) it failed only on cold start: `TIMING_METRIC gate=startup-memory-gate metric=coldStartMs samples=31 min=745.75 median=774.22 p95=818.12 max=834.08 value=774.22 limit=675 ok=FAIL`, while memory checks pass (`rssAfterStartMb=132.23 limit=218 ok=PASS`, `rssAfter100CallsMb=174.39 limit=270 ok=PASS`, `rssAfterFirstToolCallMb=151.78`). Not changed in R556; the main CI workflow passed 32/32.
