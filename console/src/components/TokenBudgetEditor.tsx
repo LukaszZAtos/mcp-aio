@@ -507,7 +507,7 @@ export default function TokenBudgetEditor({
         }
         const key = rawName.toLowerCase()
         if (seen.has(key)) {
-          setPresetError(__t('r562.budget.presetRenameConflict'))
+          setPresetError(__t('r563.budget.presetRenameConflict'))
           return
         }
         seen.add(key)
