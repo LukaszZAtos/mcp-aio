@@ -1801,7 +1801,7 @@ export async function createMcpAioApp(
           mismatchRatePct: ratePct,
           mismatches: entry.mismatches,
           requests: entry.requests,
-          active: entry.mismatches > 0 && ratePct >= thresholdPct,
+          active: Object.prototype.hasOwnProperty.call(methodAlertThresholds, entry.method) && entry.mismatches > 0 && ratePct >= thresholdPct,
         }
       })
       .filter((entry) => entry.active)
