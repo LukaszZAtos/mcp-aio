@@ -371,11 +371,23 @@ function decodeBase64Text(token: string): string | null {
   }
 }
 
+/** R558: precompiled trigger table shared by detection and neutralisation. */
+function patternTriggersMatch(
+  pattern: { triggers: string[]; looseTrigger?: string },
+  lower: string,
+): boolean {
+  if (pattern.looseTrigger !== undefined) return looseWordPresent(lower, pattern.looseTrigger)
+  if (pattern.triggers.length === 0) return true
+  return pattern.triggers.some((word) => lower.includes(word))
+}
+
 function textHasInjectionSignal(text: string): boolean {
   if (text.replace(HIDDEN_CHARS, '') !== text) return true
-  for (const { re } of getInjectionPatterns()) {
-    re.lastIndex = 0
-    if (re.test(text)) return true
+  const lower = text.toLowerCase()
+  for (const pattern of patternsWithTriggers()) {
+    if (!patternTriggersMatch(pattern, lower)) continue
+    pattern.re.lastIndex = 0
+    if (pattern.re.test(text)) return true
   }
   return false
 }
@@ -393,10 +405,9 @@ export function sanitizeUntrustedText(text: string): string {
   let out = text.replace(HIDDEN_CHARS, '')
   out = neutralizeEncodedInjection(out)
   let lower = out.toLowerCase()
-  for (const { re, replacement, triggers, looseTrigger } of patternsWithTriggers()) {
-    if (looseTrigger !== undefined) {
-      if (!looseWordPresent(lower, looseTrigger)) continue
-    } else if (triggers.length > 0 && !triggers.some((word) => lower.includes(word))) continue
+  for (const pattern of patternsWithTriggers()) {
+    if (!patternTriggersMatch(pattern, lower)) continue
+    const { re, replacement } = pattern
     const replaced = out.replace(re, replacement)
     if (replaced !== out) {
       out = replaced
@@ -458,7 +469,11 @@ export interface UntrustedSignals {
 export function detectUntrustedSignals(text: string): UntrustedSignals {
   const signals = new Set<string>()
   if (text.replace(HIDDEN_CHARS, '') !== text) signals.add('hidden-characters')
-  for (const pattern of getInjectionPatterns()) {
+  const lower = text.toLowerCase()
+  for (const pattern of patternsWithTriggers()) {
+    // R558: skip regexes whose literal trigger words are absent so the first
+    // scan does not compile/test every multilingual pattern per description.
+    if (!patternTriggersMatch(pattern, lower)) continue
     pattern.re.lastIndex = 0
     if (pattern.re.test(text)) signals.add(pattern.signal)
   }
