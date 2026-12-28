@@ -348,6 +348,8 @@ export const plPartial: Partial<Record<keyof typeof pl, string>> = {
   'podaj-wartosc-logiczna-autoinjectindojo-361z10': 'Podaj wartość logiczną autoInjectInDojo.',
   'podaj-wzorzec-wyszukiwania-1-200-ggzczc': 'Podaj wzorzec wyszukiwania (1–200 znaków).',
   'przekroczono-wspolny-budzet-tokenow-sesji-o2qxdg': 'Przekroczono wspólny budżet tokenów sesji ({0}/{0}).',
+  'r550.guard.descriptionLabel': 'Nowy opis',
+  'r550.guard.previousDescriptionLabel': 'Poprzedni opis',
   'sesja-wspolpracy-zostala-zatrzymana-przez-kyntie': 'Sesja współpracy została zatrzymana przez operatora.',
   'sesja-wygasla-serwer-zostal-uruchomiony-sx6a28': 'Sesja wygasła: serwer został uruchomiony ponownie, sesja przekroczyła limit czasu lub została usunięta. Rozpocznij od nowa nowym żądaniem initialize.',
   'sesja-zostala-anulowana-podczas-oczekiwania-z6nfs4': 'Sesja została anulowana podczas oczekiwania na zatwierdzenie narzędzia.',

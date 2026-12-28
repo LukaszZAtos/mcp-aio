@@ -23,6 +23,7 @@ export const TOKEN_BUDGET_DEFAULT_MODE: TokenBudgetMode = 'enforce'
 export const TOKEN_BUDGET_DEFAULT_PERIOD: TokenBudgetPeriod = 'day'
 
 export interface TokenBudgetScopedOverride {
+  enabled?: boolean
   limitTokens?: number | null
   limitUsd?: number | null
   limitCalls?: number | null
@@ -42,6 +43,8 @@ export interface TokenBudgetConfig {
   /** R551: optional per-group and per-model limits; models inherit the group or key limits. */
   groupLimits?: Record<string, TokenBudgetScopedOverride>
   modelLimits?: Record<string, TokenBudgetScopedOverride>
+  /** R552: optional per-tool limits, inherited from the tool group or key budget. */
+  toolLimits?: Record<string, TokenBudgetScopedOverride>
 }
 
 export interface TokenBudgetWindow {
@@ -81,7 +84,7 @@ export interface TokenBudgetSnapshot {
   configured: true
   scope: 'token'
   /** R551: present only for group/model scoped snapshots. */
-  scopeType?: 'group' | 'model'
+  scopeType?: 'group' | 'model' | 'tool'
   scopeName?: string | null
   period: TokenBudgetPeriod
   mode: TokenBudgetMode
@@ -164,11 +167,18 @@ function parsePeriod(value: unknown): TokenBudgetPeriod | null {
   return null
 }
 
-function parseScopedOverride(raw: unknown, scopeType: 'group' | 'model', name: string): { ok: true; value: TokenBudgetScopedOverride } | { ok: false; error: string } {
+function parseScopedOverride(raw: unknown, scopeType: 'group' | 'model' | 'tool', name: string): { ok: true; value: TokenBudgetScopedOverride } | { ok: false; error: string } {
   const record = asRecord(raw)
   if (!record) return { ok: false, error: `Token budget ${scopeType} "${name}" must be an object.` }
   const override: TokenBudgetScopedOverride = {}
   let hasField = false
+  if (record.enabled !== undefined) {
+    if (typeof record.enabled !== 'boolean') {
+      return { ok: false, error: `Token budget ${scopeType} "${name}" enabled must be a boolean.` }
+    }
+    override.enabled = record.enabled
+    hasField = true
+  }
   if (record.limitTokens !== undefined && record.limitTokens !== null && record.limitTokens !== '') {
     const parsed = parsePositiveNumber(record.limitTokens)
     if (parsed === null) return { ok: false, error: `Token budget ${scopeType} "${name}" limitTokens must be a positive number.` }
@@ -213,13 +223,13 @@ function parseScopedOverride(raw: unknown, scopeType: 'group' | 'model', name: s
   if (!hasField) {
     return { ok: false, error: `Token budget ${scopeType} "${name}" must set a limit, mode or warningPct.` }
   }
-  if (scopeType === 'group' && !('limitTokens' in override) && !('limitUsd' in override) && !('limitCalls' in override)) {
+  if (scopeType === 'group' && override.enabled !== false && !('limitTokens' in override) && !('limitUsd' in override) && !('limitCalls' in override)) {
     return { ok: false, error: `Token budget group "${name}" must set limitTokens, limitUsd or limitCalls.` }
   }
   return { ok: true, value: override }
 }
 
-function parseScopedLimits(raw: unknown, scopeType: 'group' | 'model'): { ok: true; value: Record<string, TokenBudgetScopedOverride> | undefined } | { ok: false; error: string } {
+function parseScopedLimits(raw: unknown, scopeType: 'group' | 'model' | 'tool'): { ok: true; value: Record<string, TokenBudgetScopedOverride> | undefined } | { ok: false; error: string } {
   if (raw === undefined || raw === null) return { ok: true, value: undefined }
   const record = asRecord(raw)
   const entries: Array<[string, unknown]> = record
@@ -348,6 +358,8 @@ export function normalizeTokenBudgetConfig(raw: unknown): TokenBudgetParseResult
   if (!parsedGroups.ok) return parsedGroups
   const parsedModels = parseScopedLimits(firstDefined(record, ['modelLimits', 'models']), 'model')
   if (!parsedModels.ok) return parsedModels
+  const parsedTools = parseScopedLimits(firstDefined(record, ['toolLimits', 'perToolLimits']), 'tool')
+  if (!parsedTools.ok) return parsedTools
 
   return {
     ok: true,
@@ -362,6 +374,7 @@ export function normalizeTokenBudgetConfig(raw: unknown): TokenBudgetParseResult
       outputUsdPerMTok,
       ...(parsedGroups.value ? { groupLimits: parsedGroups.value } : {}),
       ...(parsedModels.value ? { modelLimits: parsedModels.value } : {}),
+      ...(parsedTools.value ? { toolLimits: parsedTools.value } : {}),
     },
   }
 }
@@ -373,12 +386,18 @@ export function normalizeTokenBudgetConfig(raw: unknown): TokenBudgetParseResult
  */
 export function resolveTokenBudgetConfig(
   base: TokenBudgetConfig,
-  scopeType: 'group' | 'model',
+  scopeType: 'group' | 'model' | 'tool',
   name: string,
   parent?: TokenBudgetConfig | null,
 ): TokenBudgetConfig | null {
-  const override = scopeType === 'group' ? base.groupLimits?.[name] : base.modelLimits?.[name]
+  const override =
+    scopeType === 'group'
+      ? base.groupLimits?.[name]
+      : scopeType === 'model'
+        ? base.modelLimits?.[name]
+        : base.toolLimits?.[name]
   if (!override) return null
+  if (override.enabled === false) return null
   const inherited = parent ?? base
   return {
     ...inherited,
@@ -389,6 +408,7 @@ export function resolveTokenBudgetConfig(
     mode: override.mode ?? inherited.mode,
     groupLimits: undefined,
     modelLimits: undefined,
+    toolLimits: undefined,
   }
 }
 
@@ -528,7 +548,7 @@ export function buildTokenBudgetSnapshot(input: {
   config: TokenBudgetConfig
   counters: Pick<TokenBudgetCounters, 'windowStart' | 'windowEnd' | 'tokens' | 'usd' | 'calls'>
   nowMs?: number
-  scope?: { type: 'group' | 'model'; name: string } | null
+  scope?: { type: 'group' | 'model' | 'tool'; name: string } | null
 }): TokenBudgetSnapshot {
   const nowMs = input.nowMs ?? Date.now()
   const config = input.config

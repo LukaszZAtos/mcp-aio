@@ -105,6 +105,7 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r551.budget.keyLabel': 'Klucz',
   'r551.budget.kindGroup': 'Grupa',
   'r551.budget.kindModel': 'Model',
+  'r551.budget.kindTool': 'Narzedzie',
   'r551.budget.modeEnforce': 'enforce',
   'r551.budget.modeLabel': 'Tryb',
   'r551.budget.modeLogOnly': 'log-only',
@@ -129,4 +130,10 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r551.budget.unlimitedPlaceholder': 'bez limitu',
   'r551.budget.usdLabel': 'USD',
   'r551.budget.warningLabel': 'Prog %',
+  'r552.budget.addTool': 'Dodaj limit narzedzia',
+  'r552.budget.scopeDisabled': 'Limit wylaczony',
+  'r552.budget.scopeEnabled': 'Wl.',
+  'r552.budget.scopeLive': 'wywolania {calls}/{callLimit} · tokeny {tokens}/{tokenLimit} · USD {usd}/{usdLimit} · {pct}% · {state}',
+  'r552.budget.scopeNoUsage': 'Brak uzycia na zywo',
+  'r552.budget.toolNamePlaceholder': 'Nazwa narzedzia, np. memory_list',
 }

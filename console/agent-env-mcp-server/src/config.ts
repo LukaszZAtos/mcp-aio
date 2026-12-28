@@ -114,6 +114,8 @@ export interface Config {
   samplingEnabled?: boolean
   /** R548: SEP-2792 per-request user language preference; MCP_USER_LANGUAGE=on. */
   mcpUserLanguage?: boolean
+  /** R552: Mcp-Method/Mcp-Name header/body mismatch mode; default error, MCP_HEADER_MISMATCH_MODE=log-only. */
+  mcpHeaderMismatchMode?: 'error' | 'log-only'
   ragIndexFile: string
   testRunsDir: string
   outcomesFile: string
@@ -399,6 +401,10 @@ export const config: Config = {
   inferenceTimeoutMs: intEnv('AGENT_ENV_INFERENCE_TIMEOUT_MS', 90_000),
   samplingEnabled: boolEnv('AGENT_ENV_SAMPLING_ENABLED', false),
   mcpUserLanguage: onOffEnv('MCP_USER_LANGUAGE', false),
+  mcpHeaderMismatchMode: (() => {
+    const raw = (process.env.MCP_HEADER_MISMATCH_MODE ?? process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ?? '').trim().toLowerCase().replace(/_/g, '-')
+    return raw === 'log-only' || raw === 'log' || raw === 'observe' ? 'log-only' as const : 'error' as const
+  })(),
   ragIndexFile: resolve(process.env.AGENT_ENV_RAG_FILE?.trim() || join(home, 'rag-index.json')),
   testRunsDir: resolve(process.env.AGENT_ENV_TEST_RUNS_DIR?.trim() || join(home, 'test-runs')),
   outcomesFile: resolve(process.env.AGENT_ENV_OUTCOMES_FILE?.trim() || join(home, 'outcomes', 'outcomes.jsonl')),

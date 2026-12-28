@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, FileClock, RefreshCw, ShieldAlert, Trash2 
 import { useCallback, useEffect, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import DescriptionDiff from './DescriptionDiff'
 import { __t } from '../lib/i18n'
 
 interface Finding {
@@ -49,6 +50,14 @@ interface GateStatus {
   alerts: GateAlert[]
 }
 
+interface AuditStats {
+  count: number
+  oldest: string | null
+  newest: string | null
+  ttlMs: number
+  expiredCount: number
+}
+
 interface ConfigAuditEntry {
   id: string
   at: string
@@ -71,6 +80,11 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [note, setNote] = useState('')
   const [busyTool, setBusyTool] = useState<string | null>(null)
   const [changingMode, setChangingMode] = useState(false)
+  const [kindFilter, setKindFilter] = useState<'all' | 'tool' | 'resource' | 'prompt' | 'skill'>('all')
+  const [approvingAll, setApprovingAll] = useState(false)
+  const [auditStats, setAuditStats] = useState<AuditStats | null>(null)
+  const [confirmPrune, setConfirmPrune] = useState(false)
+  const [pruning, setPruning] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -78,10 +92,27 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     try {
       const [gateRes, auditRes] = await Promise.all([
         apiRequest<GateStatus>('/api/tool-description-gate'),
-        apiRequest<{ ok: boolean; entries: ConfigAuditEntry[] }>('/api/config-audit?limit=100'),
+        apiRequest<{
+          ok: boolean
+          entries: ConfigAuditEntry[]
+          stats?: AuditStats
+          retentionTtlMs?: number
+          count?: number
+          oldest?: string | null
+          newest?: string | null
+        }>('/api/config-audit?limit=100'),
       ])
       setGate(gateRes)
       setAudit(Array.isArray(auditRes.entries) ? auditRes.entries : [])
+      setAuditStats(
+        auditRes.stats ?? {
+          count: auditRes.count ?? 0,
+          oldest: auditRes.oldest ?? null,
+          newest: auditRes.newest ?? null,
+          ttlMs: auditRes.retentionTtlMs ?? 0,
+          expiredCount: 0,
+        },
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r550.guard.errorLoad'))
     } finally {
@@ -134,7 +165,48 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     }
   }
 
+  async function approveAll() {
+    setApprovingAll(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const result = await apiRequest<{ ok: boolean; approvedCount: number }>('/api/tool-description-gate/approve-all', {
+        method: 'POST',
+        body: JSON.stringify({ ...(kindFilter === 'all' ? {} : { kind: kindFilter }), note: note.trim() || null }),
+      })
+      setFeedback(__t('r552.gate.approvedAll', { 0: String(result.approvedCount ?? 0) }))
+      setNote('')
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
+    } finally {
+      setApprovingAll(false)
+    }
+  }
+
+  async function pruneAudit() {
+    setPruning(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const result = await apiRequest<{ ok: boolean; removed: number }>('/api/config-audit/prune', {
+        method: 'POST',
+        body: JSON.stringify({ confirm: true }),
+      })
+      setFeedback(__t('r552.audit.pruned', { 0: String(result.removed ?? 0) }))
+      setConfirmPrune(false)
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
+    } finally {
+      setPruning(false)
+    }
+  }
+
   const pending = gate?.pending ?? []
+  const filteredPending = kindFilter === 'all'
+    ? pending
+    : pending.filter((item) => (item.subjectKind ?? 'tool') === kindFilter)
 
   return (
     <section className="bg-surface border border-line rounded-lg p-5 space-y-4 min-w-0">
@@ -188,22 +260,52 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
       </div>
 
       <div className="space-y-2 min-w-0">
-        <h3 className="text-xs font-semibold text-ink">{__t('r550.guard.pendingTitle')}</h3>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h3 className="text-xs font-semibold text-ink">{__t('r550.guard.pendingTitle')}</h3>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block space-y-1 text-xs">
+              <span className="text-muted-ink">{__t('r552.gate.kindFilter')}</span>
+              <select
+                value={kindFilter}
+                onChange={(e) => setKindFilter(e.target.value as typeof kindFilter)}
+                className="rounded border border-line bg-canvas px-2 py-1 text-ink"
+              >
+                <option value="all">{__t('r552.gate.kindAll')}</option>
+                <option value="tool">{__t('r552.gate.kindTool')}</option>
+                <option value="resource">{__t('r552.gate.kindResource')}</option>
+                <option value="prompt">{__t('r552.gate.kindPrompt')}</option>
+                <option value="skill">{__t('r552.gate.kindSkill')}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={approvingAll || filteredPending.length === 0}
+              onClick={() => void approveAll()}
+              className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1.5 text-xs text-on-accent disabled:opacity-50 cursor-pointer"
+            >
+              <CheckCircle2 className="h-3 w-3" />
+              {__t('r552.gate.approveAll')}
+              {filteredPending.length > 0 ? ` (${filteredPending.length})` : ''}
+            </button>
+          </div>
+        </div>
+        <label className="block space-y-1">
+          <span className="text-xs text-muted-ink">{__t('r550.guard.noteLabel')}</span>
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={__t('r550.guard.notePlaceholder')}
+            className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
+          />
+        </label>
         {pending.length === 0 ? (
           <p className="text-xs text-muted-ink">{__t('r550.guard.pendingEmpty')}</p>
+        ) : filteredPending.length === 0 ? (
+          <p className="text-xs text-muted-ink">{__t('r552.gate.filterEmpty')}</p>
         ) : (
           <div className="space-y-3">
-            <label className="block space-y-1">
-              <span className="text-xs text-muted-ink">{__t('r550.guard.noteLabel')}</span>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={__t('r550.guard.notePlaceholder')}
-                className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
-              />
-            </label>
-            {pending.map((item) => (
+            {filteredPending.map((item) => (
               <article key={`${item.subjectKind ?? 'tool'}-${item.tool}`} className="rounded-md border border-warn/50 bg-canvas/50 p-3 space-y-2 text-xs min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -248,20 +350,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     ))}
                   </ul>
                 )}
-                <div>
-                  <p className="text-muted-ink">{__t('r550.guard.descriptionLabel')}</p>
-                  <pre className="mt-1 text-ink bg-canvas border border-line rounded p-2 overflow-auto max-h-40 whitespace-pre-wrap break-words">
-                    {item.description}
-                  </pre>
-                </div>
-                {item.previousDescription && (
-                  <div>
-                    <p className="text-muted-ink">{__t('r550.guard.previousDescriptionLabel')}</p>
-                    <pre className="mt-1 text-muted-ink bg-canvas border border-line rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
-                      {item.previousDescription}
-                    </pre>
-                  </div>
-                )}
+                <DescriptionDiff previous={item.previousDescription} current={item.description} />
                 <div>
                   <p className="font-semibold text-ink">{__t('r550.guard.invocationTitle')}</p>
                   {item.invocation ? (
@@ -305,6 +394,59 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           <h3 className="text-xs font-semibold text-ink">{__t('r550.audit.title')}</h3>
         </div>
         <p className="text-xs text-muted-ink">{__t('r550.audit.subtitle')}</p>
+        <div className="rounded-md border border-line bg-canvas/50 p-3 text-xs space-y-2" data-audit-retention-panel>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <p className="font-semibold text-ink">{__t('r552.audit.retentionTitle')}</p>
+              <p className="font-mono text-muted-ink">
+                {__t('r552.audit.count', { 0: String(auditStats?.count ?? 0) })} ·{' '}
+                {__t('r552.audit.expired', { 0: String(auditStats?.expiredCount ?? 0) })}
+              </p>
+              <p className="font-mono text-muted-ink">
+                {__t('r552.audit.ttl', { 0: String(Math.round((auditStats?.ttlMs ?? 0) / 3600000)) })}
+              </p>
+              <p className="font-mono text-muted-ink">
+                {__t('r552.audit.oldest', { 0: auditStats?.oldest ? formatTimestamp(auditStats.oldest) : '-' })}
+              </p>
+              <p className="font-mono text-muted-ink">
+                {__t('r552.audit.newest', { 0: auditStats?.newest ? formatTimestamp(auditStats.newest) : '-' })}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {!confirmPrune ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmPrune(true)}
+                  disabled={pruning}
+                  className="inline-flex items-center gap-1 rounded border border-danger/60 px-2.5 py-1 text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  {__t('r552.audit.clean')}
+                </button>
+              ) : (
+                <>
+                  <span className="text-danger">{__t('r552.audit.confirmPrompt')}</span>
+                  <button
+                    type="button"
+                    onClick={() => void pruneAudit()}
+                    disabled={pruning}
+                    className="rounded bg-danger px-2.5 py-1 text-on-accent disabled:opacity-50 cursor-pointer"
+                  >
+                    {__t('r552.audit.confirmClean')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPrune(false)}
+                    disabled={pruning}
+                    className="rounded border border-line px-2.5 py-1 text-ink disabled:opacity-50 cursor-pointer"
+                  >
+                    {__t('r552.gate.cancel')}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
         {audit.length === 0 ? (
           <p className="text-xs text-muted-ink">{__t('r550.audit.empty')}</p>
         ) : (

@@ -261,7 +261,7 @@ interface PendingTokenBudgetCheck {
   tokenId: string
   config: TokenBudgetConfig
   precheck: TokenBudgetSnapshot
-  scope?: { key: string; type: 'group' | 'model'; name: string }
+  scope?: { key: string; type: 'group' | 'model' | 'tool'; name: string }
 }
 
 function extractBudgetModelFromArgs(args: unknown): string | null {
@@ -4681,6 +4681,15 @@ export function buildMcpServerInstance(
               budgetChecks.push({
                 config: modelConfig,
                 scope: { key: `model:${modelName}`, type: 'model', name: modelName },
+              })
+            }
+          }
+          if (budgetConfig.toolLimits?.[name]) {
+            const toolConfig = resolveTokenBudgetConfig(budgetConfig, 'tool', name, groupConfig ?? budgetConfig)
+            if (toolConfig) {
+              budgetChecks.push({
+                config: toolConfig,
+                scope: { key: `tool:${name}`, type: 'tool', name },
               })
             }
           }

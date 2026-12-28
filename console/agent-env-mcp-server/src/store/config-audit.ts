@@ -7,7 +7,9 @@
  * never included).
  */
 import { randomBytes } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
+import { createInterface } from 'node:readline'
 import { dirname } from 'node:path'
 
 import { withLock } from '../lib/lock.js'
@@ -42,6 +44,24 @@ export interface ConfigAuditListOptions {
   category?: ConfigAuditCategory | null
   target?: string | null
   actor?: string | null
+  /** R552: ISO time or milliseconds bounds on entry.at (inclusive). */
+  from?: string | number | null
+  to?: string | number | null
+}
+
+export interface ConfigAuditStats {
+  count: number
+  oldest: string | null
+  newest: string | null
+  ttlMs: number
+  expiredCount: number
+}
+
+function boundMs(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  const parsed = Date.parse(value)
+  return Number.isFinite(parsed) ? parsed : null
 }
 
 export class ConfigAuditStore {
@@ -171,6 +191,20 @@ export class ConfigAuditStore {
     return entry
   }
 
+  private matchesFilters(entry: ConfigAuditEntry, options: ConfigAuditListOptions, nowMs = Date.now()): boolean {
+    const atMs = Date.parse(entry.at)
+    const cutoff = nowMs - this.effectiveTtlMs()
+    if (Number.isFinite(atMs) && atMs < cutoff) return false
+    const fromMs = boundMs(options.from)
+    const toMs = boundMs(options.to)
+    if (fromMs !== null && (!Number.isFinite(atMs) || atMs < fromMs)) return false
+    if (toMs !== null && (!Number.isFinite(atMs) || atMs > toMs)) return false
+    if (options.category && entry.category !== options.category) return false
+    if (options.target && !entry.target.toLowerCase().includes(options.target.toLowerCase())) return false
+    if (options.actor && !entry.actor.toLowerCase().includes(options.actor.toLowerCase())) return false
+    return true
+  }
+
   async list(options: ConfigAuditListOptions = {}): Promise<ConfigAuditEntry[]> {
     const raw = await readFile(this.filePath, 'utf8').catch(() => '')
     const entries: ConfigAuditEntry[] = []
@@ -186,40 +220,99 @@ export class ConfigAuditStore {
       }
     }
     const limit = Math.min(Math.max(options.limit ?? 200, 1), 1000)
-    const cutoff = Date.now() - this.effectiveTtlMs()
-    const filtered = entries.filter((entry) => {
-      const atMs = Date.parse(entry.at)
-      if (Number.isFinite(atMs) && atMs < cutoff) return false
-      if (options.category && entry.category !== options.category) return false
-      if (options.target && !entry.target.toLowerCase().includes(options.target.toLowerCase())) return false
-      if (options.actor && !entry.actor.toLowerCase().includes(options.actor.toLowerCase())) return false
-      return true
-    })
+    const filtered = entries.filter((entry) => this.matchesFilters(entry, options))
     return filtered.reverse().slice(0, limit)
   }
 
-  /** R551: chronological JSONL export with the same filters and retention. */
-  async exportEntries(options: ConfigAuditListOptions = {}): Promise<ConfigAuditEntry[]> {
-    const raw = await readFile(this.filePath, 'utf8').catch(() => '')
-    const cutoff = Date.now() - this.effectiveTtlMs()
+  /** R552: line-by-line chronological stream with filters and retention. */
+  async *streamEntries(options: ConfigAuditListOptions = {}): AsyncGenerator<ConfigAuditEntry> {
     const max = Math.min(Math.max(options.limit ?? 100_000, 1), 100_000)
+    let yielded = 0
+    let stream: ReturnType<typeof createReadStream>
+    try {
+      stream = createReadStream(this.filePath, { encoding: 'utf8' })
+    } catch {
+      return
+    }
+    const lines = createInterface({ input: stream, crlfDelay: Infinity })
+    try {
+      for await (const line of lines) {
+        const trimmed = line.trim()
+        if (!trimmed) continue
+        let entry: ConfigAuditEntry
+        try {
+          entry = JSON.parse(trimmed) as ConfigAuditEntry
+        } catch {
+          continue
+        }
+        if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string') continue
+        if (!this.matchesFilters(entry, options)) continue
+        yield entry
+        yielded += 1
+        if (yielded >= max) break
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    } finally {
+      lines.close()
+      stream.destroy()
+    }
+  }
+
+  /** R551/R552: chronological export source with time filters and retention. */
+  async exportEntries(options: ConfigAuditListOptions = {}): Promise<ConfigAuditEntry[]> {
     const out: ConfigAuditEntry[] = []
+    for await (const entry of this.streamEntries(options)) out.push(entry)
+    return out
+  }
+
+  /** R552: retention panel counters. */
+  async stats(nowMs = Date.now()): Promise<ConfigAuditStats> {
+    const raw = await readFile(this.filePath, 'utf8').catch(() => '')
+    const cutoff = nowMs - this.effectiveTtlMs()
+    let count = 0
+    let expiredCount = 0
+    let oldestMs: number | null = null
+    let newestMs: number | null = null
+    let oldest: string | null = null
+    let newest: string | null = null
     for (const line of raw.split('\n')) {
       const trimmed = line.trim()
       if (!trimmed) continue
       try {
         const entry = JSON.parse(trimmed) as ConfigAuditEntry
         if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string') continue
+        count += 1
         const atMs = Date.parse(entry.at)
-        if (Number.isFinite(atMs) && atMs < cutoff) continue
-        if (options.category && entry.category !== options.category) continue
-        if (options.target && !entry.target.toLowerCase().includes(options.target.toLowerCase())) continue
-        if (options.actor && !entry.actor.toLowerCase().includes(options.actor.toLowerCase())) continue
-        out.push(entry)
+        if (Number.isFinite(atMs)) {
+          if (atMs < cutoff) expiredCount += 1
+          if (oldestMs === null || atMs < oldestMs) {
+            oldestMs = atMs
+            oldest = entry.at
+          }
+          if (newestMs === null || atMs > newestMs) {
+            newestMs = atMs
+            newest = entry.at
+          }
+        }
       } catch {
-        // Skip corrupt lines; the trail stays readable.
+        // Ignore corrupt lines in statistics.
       }
     }
-    return out.slice(-max)
+    return { count, oldest, newest, ttlMs: this.effectiveTtlMs(), expiredCount }
+  }
+
+  /** R552: manual retention cleanup with confirmation handled by the route. */
+  async pruneNow(nowMs = Date.now()): Promise<{ removed: number; remaining: number; ttlMs: number }> {
+    return await withLock(this.lockDir, 'config-audit', async () => {
+      await mkdir(dirname(this.filePath), { recursive: true })
+      const raw = await readFile(this.filePath, 'utf8').catch(() => '')
+      const before = this.lastPruned
+      const result = await this.pruneLocked(raw, nowMs, 'manual')
+      const removed = before + result.removed > this.lastPruned ? result.removed : result.removed
+      let remaining = 0
+      for (const line of result.raw.split('\n')) if (line.trim()) remaining += 1
+      return { removed, remaining, ttlMs: this.effectiveTtlMs() }
+    })
   }
 }

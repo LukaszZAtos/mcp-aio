@@ -116,6 +116,7 @@ type TokenBudgetPeriod = 'day' | 'week' | 'month'
 type TokenBudgetMode = 'report' | 'enforce' | 'log-only'
 
 interface ScopedBudgetInfo {
+  enabled?: boolean
   limitTokens?: number | null
   limitUsd?: number | null
   limitCalls?: number | null
@@ -132,6 +133,7 @@ interface TokenBudgetConfigInfo {
   mode: TokenBudgetMode
   groupLimits?: Record<string, ScopedBudgetInfo>
   modelLimits?: Record<string, ScopedBudgetInfo>
+  toolLimits?: Record<string, ScopedBudgetInfo>
 }
 
 interface TokenBudgetSnapshotInfo {
@@ -161,6 +163,14 @@ interface TokenBudgetSnapshotInfo {
   blocked: boolean | null
 }
 
+interface TokenBudgetScopedSnapshotInfo {
+  scopeType: 'group' | 'model' | 'tool'
+  scopeName: string
+  scopeKey: string | null
+  enabled: boolean
+  snapshot: TokenBudgetSnapshotInfo | null
+}
+
 interface TokenBudgetRowInfo {
   tokenId: string
   label: string | null
@@ -169,6 +179,7 @@ interface TokenBudgetRowInfo {
   configured: boolean
   budget: TokenBudgetConfigInfo | null
   snapshot: TokenBudgetSnapshotInfo | null
+  scopedSnapshots: TokenBudgetScopedSnapshotInfo[]
 }
 
 interface TokenBudgetsInfo {
@@ -385,6 +396,7 @@ function parseScopedLimits(value: unknown): Record<string, ScopedBudgetInfo> | u
   for (const [name, raw] of Object.entries(value)) {
     if (!isRecord(raw)) continue
     const entry: ScopedBudgetInfo = {
+      enabled: typeof raw.enabled === 'boolean' ? raw.enabled : undefined,
       limitTokens: numOrNull(raw.limitTokens),
       limitUsd: numOrNull(raw.limitUsd),
       limitCalls: numOrNull(raw.limitCalls),
@@ -409,6 +421,7 @@ function parseTokenBudgetConfig(value: unknown): TokenBudgetConfigInfo | null {
     mode: modeOrNull(value.mode) ?? 'report',
     groupLimits: parseScopedLimits(value.groupLimits),
     modelLimits: parseScopedLimits(value.modelLimits),
+    toolLimits: parseScopedLimits(value.toolLimits),
   }
 }
 
@@ -445,6 +458,25 @@ function parseTokenBudgetSnapshot(value: unknown): TokenBudgetSnapshotInfo | nul
   }
 }
 
+function parseScopedSnapshots(value: unknown): TokenBudgetScopedSnapshotInfo[] {
+  if (!Array.isArray(value)) return []
+  const out: TokenBudgetScopedSnapshotInfo[] = []
+  for (const candidate of value) {
+    if (!isRecord(candidate)) continue
+    const scopeType = candidate.scopeType
+    const scopeName = strOrNull(candidate.scopeName)
+    if ((scopeType !== 'group' && scopeType !== 'model' && scopeType !== 'tool') || !scopeName) continue
+    out.push({
+      scopeType,
+      scopeName,
+      scopeKey: strOrNull(candidate.scopeKey),
+      enabled: candidate.enabled !== false,
+      snapshot: parseTokenBudgetSnapshot(candidate.snapshot),
+    })
+  }
+  return out
+}
+
 function parseTokenBudgets(value: unknown): TokenBudgetsInfo | null {
   if (!isRecord(value) || !Array.isArray(value.items)) return null
   const items: TokenBudgetRowInfo[] = []
@@ -461,6 +493,7 @@ function parseTokenBudgets(value: unknown): TokenBudgetsInfo | null {
       configured: candidate.configured === true || budget !== null,
       budget,
       snapshot: parseTokenBudgetSnapshot(candidate.snapshot),
+      scopedSnapshots: parseScopedSnapshots(candidate.scopedSnapshots),
     })
   }
   return {

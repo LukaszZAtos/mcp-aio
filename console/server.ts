@@ -418,6 +418,7 @@ import {
   TOKEN_BUDGET_DEFAULT_MODE,
   TOKEN_BUDGET_DEFAULT_WARNING_PCT,
   forecastTokenBudget,
+  resolveTokenBudgetConfig,
 } from './agent-env-mcp-server/src/lib/token-period-budget.js'
 import {
   CURSOR_TOOL_LIMIT,
@@ -3367,32 +3368,51 @@ export async function createMcpAioApp(
           const safeBodyMethod = bodyMethod ? bodyMethod.slice(0, 200) : null
           const safeHeaderName = rawHeaderName ? rawHeaderName.slice(0, 200) : null
           const safeBodyName = bodyName ? bodyName.slice(0, 200) : null
+          const mismatchModeRaw = (
+            process.env.MCP_HEADER_MISMATCH_MODE ??
+            process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ??
+            stores.config.mcpHeaderMismatchMode ??
+            'error'
+          ).trim().toLowerCase().replace(/_/g, '-')
+          const logOnlyMismatch =
+            mismatchModeRaw === 'log-only' || mismatchModeRaw === 'log' || mismatchModeRaw === 'observe'
           writeStructuredLog({
             level: 'warning',
-            msg: `mcp header/body mismatch: Mcp-Method header=${safeHeaderMethod ?? 'absent'} body=${safeBodyMethod ?? 'absent'} Mcp-Name header=${safeHeaderName ?? 'absent'} body=${safeBodyName ?? 'absent'}`,
+            msg: `mcp header/body mismatch${logOnlyMismatch ? ' (log-only: allowed)' : ''}: Mcp-Method header=${safeHeaderMethod ?? 'absent'} body=${safeBodyMethod ?? 'absent'} Mcp-Name header=${safeHeaderName ?? 'absent'} body=${safeBodyName ?? 'absent'}`,
             method: safeBodyMethod ?? 'mcp',
             tool: safeBodyName ?? undefined,
           })
-          res
-            .status(400)
-            .setHeader('Content-Type', 'application/json; charset=utf-8')
-            .setHeader('Cache-Control', 'no-store')
-            .json({
-              jsonrpc: '2.0',
-              id: bodyObject && 'id' in bodyObject ? bodyObject.id ?? null : null,
-              error: {
-                code: -32020,
-                message: `Header mismatch: Mcp-Method header=${safeHeaderMethod ?? 'absent'} vs body method=${safeBodyMethod ?? 'absent'}; Mcp-Name header=${safeHeaderName ?? 'absent'} vs body name=${safeBodyName ?? 'absent'}. Headers must match the JSON-RPC body.`,
-                data: {
-                  code: 'HEADER_MISMATCH',
-                  mismatch: {
-                    method: { header: safeHeaderMethod, body: safeBodyMethod },
-                    name: { header: safeHeaderName, body: safeBodyName },
+          if (logOnlyMismatch) {
+            // The warning keeps both original values; downstream SDK validation
+            // and metering see the JSON-RPC body values so the request can pass.
+            if (rawHeaderMethod !== null && bodyMethod !== null && rawHeaderMethod !== bodyMethod) {
+              req.headers['mcp-method'] = bodyMethod
+            }
+            if (rawHeaderName !== null && bodyName !== null && rawHeaderName !== bodyName) {
+              req.headers['mcp-name'] = bodyName
+            }
+          } else {
+            res
+              .status(400)
+              .setHeader('Content-Type', 'application/json; charset=utf-8')
+              .setHeader('Cache-Control', 'no-store')
+              .json({
+                jsonrpc: '2.0',
+                id: bodyObject && 'id' in bodyObject ? bodyObject.id ?? null : null,
+                error: {
+                  code: -32020,
+                  message: `Header mismatch: Mcp-Method header=${safeHeaderMethod ?? 'absent'} vs body method=${safeBodyMethod ?? 'absent'}; Mcp-Name header=${safeHeaderName ?? 'absent'} vs body name=${safeBodyName ?? 'absent'}. Headers must match the JSON-RPC body.`,
+                  data: {
+                    code: 'HEADER_MISMATCH',
+                    mismatch: {
+                      method: { header: safeHeaderMethod, body: safeBodyMethod },
+                      name: { header: safeHeaderName, body: safeBodyName },
+                    },
                   },
                 },
-              },
-            })
-          return
+              })
+            return
+          }
         }
       }
       // Describe only the progressive write gate. Tool policy, approvals and
@@ -5945,38 +5965,130 @@ export async function createMcpAioApp(
       const category = typeof req.query.category === 'string' && req.query.category.trim()
         ? req.query.category.trim() as 'key' | 'policy' | 'flag' | 'limit' | 'trusted_description' | 'other'
         : null
+      const parseBound = (raw: unknown): number | null | 'invalid' => {
+        if (typeof raw !== 'string' || !raw.trim()) return null
+        const trimmed = raw.trim()
+        const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+        if (Number.isFinite(numeric)) return numeric
+        const parsed = Date.parse(trimmed)
+        return Number.isFinite(parsed) ? parsed : 'invalid'
+      }
+      const fromBound = parseBound(req.query.from ?? req.query.since)
+      const toBound = parseBound(req.query.to ?? req.query.until)
+      if (fromBound === 'invalid' || toBound === 'invalid') {
+        sendRedactedJson(res, 400, { ok: false, error: 'invalid-config-audit-time-filter' })
+        return
+      }
       const filters = {
         category,
         target: typeof req.query.target === 'string' ? req.query.target : null,
         actor: typeof req.query.actor === 'string' ? req.query.actor : null,
+        from: fromBound,
+        to: toBound,
       }
-      if (req.query.format === 'jsonl' || req.query.format === 'ndjson') {
-        const entries = await stores.configAudit.exportEntries({
-          limit: Number.isFinite(rawLimit) ? Math.max(rawLimit, 1) : 100_000,
-          ...filters,
-        })
-        const lines = entries.map((entry) => redactText(JSON.stringify(entry)))
-        const body = lines.length > 0 ? `${lines.join('\n')}\n` : ''
+      const formatRaw = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (formatRaw === 'jsonl' || formatRaw === 'ndjson' || formatRaw === 'csv') {
+        const isCsv = formatRaw === 'csv'
+        const exportLimit = Number.isFinite(rawLimit) ? Math.max(rawLimit, 1) : 100_000
+        const signingKey =
+          process.env.AGENT_ENV_CONFIG_AUDIT_HMAC_KEY?.trim() ||
+          process.env.CONFIG_AUDIT_HMAC_KEY?.trim() ||
+          process.env.AGENT_ENV_CONFIG_AUDIT_SIGNING_KEY?.trim() ||
+          ''
+        const csvCell = (value: unknown): string => {
+          const text = value === null || value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value)
+          const normalized = typeof text === 'string' ? text : 'null'
+          return /[",\r\n]/.test(normalized) ? `"${normalized.replace(/"/g, '""')}"` : normalized
+        }
+        const exportChunks = async function* (): AsyncGenerator<string> {
+          if (isCsv) {
+            yield 'id,at,actor,actorRole,category,action,target,before,after,note\n'
+            for await (const entry of stores.configAudit.streamEntries({ limit: exportLimit, ...filters })) {
+              const line = [
+                entry.id,
+                entry.at,
+                entry.actor,
+                entry.actorRole ?? '',
+                entry.category,
+                entry.action,
+                entry.target,
+                JSON.stringify(entry.before ?? null),
+                JSON.stringify(entry.after ?? null),
+                entry.note ?? '',
+              ].map(csvCell).join(',')
+              yield redactText(`${line}\n`)
+            }
+            return
+          }
+          for await (const entry of stores.configAudit.streamEntries({ limit: exportLimit, ...filters })) {
+            yield redactText(`${JSON.stringify(entry)}\n`)
+          }
+        }
+        let signature = 'unsigned'
+        if (signingKey) {
+          const hmac = createHmac('sha256', signingKey)
+          for await (const chunk of exportChunks()) hmac.update(chunk, 'utf8')
+          signature = `hmac-sha256=${hmac.digest('hex')}`
+        }
         res.locals.dashboardTiming?.()
         res
           .status(200)
-          .setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
-          .setHeader('Content-Disposition', `attachment; filename="config-audit-${new Date().toISOString().slice(0, 10)}.jsonl"`)
+          .setHeader('Content-Type', isCsv ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8')
+          .setHeader(
+            'Content-Disposition',
+            `attachment; filename="config-audit-${new Date().toISOString().slice(0, 10)}.${isCsv ? 'csv' : 'jsonl'}"`,
+          )
+          .setHeader('X-Config-Audit-Signature', signature)
+          .setHeader('X-Config-Audit-Signature-Algorithm', signingKey ? 'HMAC-SHA256' : 'none')
           .setHeader('Cache-Control', 'no-store')
-          .send(body)
+        for await (const chunk of exportChunks()) {
+          if (res.writableEnded) break
+          res.write(chunk)
+        }
+        res.end()
         return
       }
       const entries = await stores.configAudit.list({
         limit: Number.isFinite(rawLimit) ? rawLimit : 200,
         ...filters,
       })
+      const stats = await stores.configAudit.stats()
       sendRedactedJson(res, 200, {
         ok: true,
         entries,
-        retentionTtlMs: stores.configAudit.effectiveTtlMs(),
+        count: stats.count,
+        oldest: stats.oldest,
+        newest: stats.newest,
+        retentionTtlMs: stats.ttlMs,
         prunedAtStartup: stores.configAudit.lastPrunedCount(),
+        stats,
         categories: ['key', 'policy', 'flag', 'limit', 'trusted_description', 'other'],
       })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/config-audit/prune', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({ confirm: z.literal(true) })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'confirmation-required' })
+      return
+    }
+    try {
+      const beforeStats = await stores.configAudit.stats()
+      const result = await stores.configAudit.pruneNow()
+      await recordConfigAudit(req, {
+        category: 'other',
+        action: 'prune',
+        target: 'config-audit',
+        before: { count: beforeStats.count, expiredCount: beforeStats.expiredCount },
+        after: { removed: result.removed, remaining: result.remaining, ttlMs: result.ttlMs },
+      })
+      const stats = await stores.configAudit.stats()
+      sendRedactedJson(res, 200, { ok: true, ...result, stats })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -6027,6 +6139,55 @@ export async function createMcpAioApp(
       note: parsed.data.note ?? null,
     })
     sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, kind: parsed.data.kind ?? result.approved?.subjectKind ?? 'tool', approved: result.approved, status: await stores.toolDescriptionGate.status() })
+  })
+
+  app.post('/api/tool-description-gate/approve-all', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
+      note: z.string().max(500).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-approve-all-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const beforeStatus = await stores.toolDescriptionGate.status()
+    const matchingBefore = beforeStatus.pending.filter(
+      (item) => !parsed.data.kind || (item.subjectKind ?? 'tool') === parsed.data.kind,
+    ).length
+    const result = await stores.toolDescriptionGate.approveAll(
+      caller?.label ?? 'operator',
+      parsed.data.kind,
+      parsed.data.note ?? null,
+    )
+    const afterStatus = await stores.toolDescriptionGate.status()
+    await recordConfigAudit(req, {
+      category: 'trusted_description',
+      action: 'approve_all',
+      target: 'tool-description-gate.pending',
+      before: { pendingCount: matchingBefore, kind: parsed.data.kind ?? 'all' },
+      after: {
+        approvedCount: result.approvedCount,
+        pendingBefore: result.pendingBefore,
+        filters: { kind: parsed.data.kind ?? 'all' },
+        types: result.approved.map((item) => ({
+          kind: item.subjectKind ?? 'tool',
+          subject: item.subject ?? item.tool,
+          hash: item.hash,
+        })),
+      },
+      note: parsed.data.note ?? null,
+    })
+    sendRedactedJson(res, 200, {
+      ok: true,
+      approvedCount: result.approvedCount,
+      kind: parsed.data.kind ?? null,
+      filters: { kind: parsed.data.kind ?? 'all' },
+      approved: result.approved,
+      status: afterStatus,
+    })
   })
 
   app.post('/api/tool-description-gate/reject', requireScope('admin'), requireOperatorRole, async (req, res) => {
@@ -15855,6 +16016,42 @@ export async function createMcpAioApp(
           snapshot = null
         }
       }
+      const scopedSnapshots: Array<Record<string, unknown>> = []
+      if (row.budget) {
+        const pushScoped = async (
+          scopeType: 'group' | 'model' | 'tool',
+          name: string,
+          parent?: typeof row.budget,
+        ): Promise<void> => {
+          const scopedConfig = resolveTokenBudgetConfig(row.budget!, scopeType, name, parent ?? row.budget)
+          if (!scopedConfig) return
+          const scope = { key: `${scopeType}:${name}`, type: scopeType, name }
+          try {
+            const inspected = await stores.tokenBudgets.inspect(row.record.id, scopedConfig, Date.now(), scope)
+            scopedSnapshots.push({
+              scopeType,
+              scopeName: name,
+              scopeKey: scope.key,
+              enabled: true,
+              config: scopedConfig,
+              snapshot: inspected.snapshot,
+            })
+          } catch {
+            scopedSnapshots.push({ scopeType, scopeName: name, scopeKey: scope.key, enabled: true, config: scopedConfig, snapshot: null })
+          }
+        }
+        for (const name of Object.keys(row.budget.groupLimits ?? {})) {
+          await pushScoped('group', name)
+        }
+        for (const name of Object.keys(row.budget.modelLimits ?? {})) {
+          await pushScoped('model', name)
+        }
+        for (const name of Object.keys(row.budget.toolLimits ?? {})) {
+          const groupName = TOOL_GROUPS.find((entry) => entry.tools.includes(name))?.group
+          const groupConfig = groupName ? resolveTokenBudgetConfig(row.budget, 'group', groupName) : null
+          await pushScoped('tool', name, groupConfig ?? row.budget)
+        }
+      }
       out.push({
         tokenId: row.record.id,
         label: row.record.label,
@@ -15863,6 +16060,7 @@ export async function createMcpAioApp(
         configured: row.budget !== null,
         budget: row.budget,
         snapshot,
+        scopedSnapshots,
         forecast: snapshot ? forecastTokenBudget(snapshot) : null,
       })
     }

@@ -7,6 +7,7 @@ type BudgetPeriod = 'day' | 'week' | 'month'
 type BudgetMode = 'enforce' | 'log-only' | 'report'
 
 interface ScopedOverrideInfo {
+  enabled?: boolean
   limitTokens?: number | null
   limitUsd?: number | null
   limitCalls?: number | null
@@ -23,6 +24,25 @@ interface BudgetConfigInfo {
   mode: BudgetMode
   groupLimits?: Record<string, ScopedOverrideInfo>
   modelLimits?: Record<string, ScopedOverrideInfo>
+  toolLimits?: Record<string, ScopedOverrideInfo>
+}
+
+interface ScopeSnapshotInfo {
+  scopeType: 'group' | 'model' | 'tool'
+  scopeName: string
+  scopeKey: string | null
+  enabled: boolean
+  snapshot: {
+    state: 'ok' | 'warning' | 'stop' | null
+    usedTokens: number | null
+    limitTokens: number | null
+    usedUsd: number | null
+    limitUsd: number | null
+    calls: number | null
+    limitCalls: number | null
+    usedPct: number | null
+    exceededBy: string | null
+  } | null
 }
 
 export interface TokenBudgetEditorRow {
@@ -32,6 +52,7 @@ export interface TokenBudgetEditorRow {
   active: boolean | null
   configured: boolean
   budget: BudgetConfigInfo | null
+  scopedSnapshots?: ScopeSnapshotInfo[]
 }
 
 interface TokenBudgetEditorProps {
@@ -43,7 +64,8 @@ interface TokenBudgetEditorProps {
 
 interface ScopeFormRow {
   id: string
-  kind: 'group' | 'model'
+  kind: 'group' | 'model' | 'tool'
+  enabled: boolean
   name: string
   limitCalls: string
   limitTokens: string
@@ -82,6 +104,7 @@ function scopesFromBudget(budget: BudgetConfigInfo | null): ScopeFormRow[] {
     rows.push({
       id: nextScopeId(),
       kind: 'group',
+      enabled: limit.enabled !== false,
       name,
       limitCalls: inputValue(limit.limitCalls),
       limitTokens: inputValue(limit.limitTokens),
@@ -94,6 +117,20 @@ function scopesFromBudget(budget: BudgetConfigInfo | null): ScopeFormRow[] {
     rows.push({
       id: nextScopeId(),
       kind: 'model',
+      enabled: limit.enabled !== false,
+      name,
+      limitCalls: inputValue(limit.limitCalls),
+      limitTokens: inputValue(limit.limitTokens),
+      limitUsd: inputValue(limit.limitUsd),
+      warningPct: inputValue(limit.warningPct),
+      mode: limit.mode ?? '',
+    })
+  }
+  for (const [name, limit] of Object.entries(budget.toolLimits ?? {})) {
+    rows.push({
+      id: nextScopeId(),
+      kind: 'tool',
+      enabled: limit.enabled !== false,
       name,
       limitCalls: inputValue(limit.limitCalls),
       limitTokens: inputValue(limit.limitTokens),
@@ -111,14 +148,15 @@ export default function TokenBudgetEditor({
   defaultWarningPct,
   onSaved,
 }: TokenBudgetEditorProps) {
+  const initialBudget = items[0]?.budget ?? null
   const [selectedId, setSelectedId] = useState<string>(() => items[0]?.tokenId ?? '')
-  const [period, setPeriod] = useState<BudgetPeriod>('day')
-  const [limitCalls, setLimitCalls] = useState('')
-  const [limitTokens, setLimitTokens] = useState('')
-  const [limitUsd, setLimitUsd] = useState('')
-  const [warningPct, setWarningPct] = useState('80')
-  const [mode, setMode] = useState<BudgetMode>('enforce')
-  const [scopes, setScopes] = useState<ScopeFormRow[]>([])
+  const [period, setPeriod] = useState<BudgetPeriod>(initialBudget?.period ?? 'day')
+  const [limitCalls, setLimitCalls] = useState(inputValue(initialBudget?.limitCalls))
+  const [limitTokens, setLimitTokens] = useState(inputValue(initialBudget?.limitTokens))
+  const [limitUsd, setLimitUsd] = useState(inputValue(initialBudget?.limitUsd))
+  const [warningPct, setWarningPct] = useState(inputValue(initialBudget?.warningPct ?? defaultWarningPct ?? 80))
+  const [mode, setMode] = useState<BudgetMode>(initialBudget?.mode ?? defaultMode ?? 'enforce')
+  const [scopes, setScopes] = useState<ScopeFormRow[]>(() => scopesFromBudget(initialBudget))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -127,6 +165,16 @@ export default function TokenBudgetEditor({
     () => items.find((item) => item.tokenId === selectedId) ?? items[0] ?? null,
     [items, selectedId],
   )
+
+  function liveSnapshot(row: ScopeFormRow): ScopeSnapshotInfo | null {
+    const name = row.name.trim()
+    if (!name || !selected?.scopedSnapshots) return null
+    return (
+      selected.scopedSnapshots.find(
+        (item) => item.scopeType === row.kind && item.scopeName === name && item.enabled,
+      ) ?? null
+    )
+  }
 
   useEffect(() => {
     if (!selected) return
@@ -146,10 +194,10 @@ export default function TokenBudgetEditor({
     setScopes((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)))
   }
 
-  function addScope(kind: 'group' | 'model') {
+  function addScope(kind: 'group' | 'model' | 'tool') {
     setScopes((current) => [
       ...current,
-      { id: nextScopeId(), kind, name: '', limitCalls: '', limitTokens: '', limitUsd: '', warningPct: '', mode: '' },
+      { id: nextScopeId(), kind, enabled: true, name: '', limitCalls: '', limitTokens: '', limitUsd: '', warningPct: '', mode: '' },
     ])
   }
 
@@ -181,10 +229,11 @@ export default function TokenBudgetEditor({
     }
     const groupLimits: Record<string, Record<string, unknown>> = {}
     const modelLimits: Record<string, Record<string, unknown>> = {}
+    const toolLimits: Record<string, Record<string, unknown>> = {}
     for (const row of scopes) {
       const name = row.name.trim()
       if (!name) return __t('r551.budget.errorScopeName')
-      const target = row.kind === 'group' ? groupLimits : modelLimits
+      const target = row.kind === 'group' ? groupLimits : row.kind === 'model' ? modelLimits : toolLimits
       if (target[name]) return __t('r551.budget.errorScopeDuplicate', { 0: name })
       const calls = parseOptionalNumber(row.limitCalls)
       const tokens = parseOptionalNumber(row.limitTokens)
@@ -194,19 +243,22 @@ export default function TokenBudgetEditor({
         return __t('r551.budget.errorNumber')
       }
       const entry: Record<string, unknown> = {}
+      if (!row.enabled) entry.enabled = false
+      else if (row.kind === 'tool') entry.enabled = true
       if (calls !== null) entry.limitCalls = calls
       if (tokens !== null) entry.limitTokens = tokens
       if (usd !== null) entry.limitUsd = usd
       if (warn !== null) entry.warningPct = warn
       if (row.mode) entry.mode = row.mode
       if (Object.keys(entry).length === 0) return __t('r551.budget.errorScopeEmpty', { 0: name })
-      if (row.kind === 'group' && calls === null && tokens === null && usd === null) {
+      if (row.kind === 'group' && row.enabled && calls === null && tokens === null && usd === null) {
         return __t('r551.budget.errorGroupLimit', { 0: name })
       }
       target[name] = entry
     }
     if (Object.keys(groupLimits).length > 0) payload.groupLimits = groupLimits
     if (Object.keys(modelLimits).length > 0) payload.modelLimits = modelLimits
+    if (Object.keys(toolLimits).length > 0) payload.toolLimits = toolLimits
     if (parsedCalls === null && parsedTokens === null && parsedUsd === null) {
       return __t('r551.budget.errorLimit')
     }
@@ -377,6 +429,14 @@ export default function TokenBudgetEditor({
             >
               {__t('r551.budget.addModel')}
             </button>
+            <button
+              type="button"
+              className="rounded-md border border-line px-2 py-1 text-micro text-ink hover:bg-panel disabled:opacity-50"
+              onClick={() => addScope('tool')}
+              disabled={busy}
+            >
+              {__t('r552.budget.addTool')}
+            </button>
           </div>
         </div>
         {scopes.length === 0 ? (
@@ -390,11 +450,12 @@ export default function TokenBudgetEditor({
                   <select
                     className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
                     value={row.kind}
-                    onChange={(event) => updateScope(row.id, { kind: event.target.value as 'group' | 'model' })}
+                    onChange={(event) => updateScope(row.id, { kind: event.target.value as ScopeFormRow['kind'] })}
                     disabled={busy}
                   >
                     <option value="group">{__t('r551.budget.kindGroup')}</option>
                     <option value="model">{__t('r551.budget.kindModel')}</option>
+                    <option value="tool">{__t('r551.budget.kindTool')}</option>
                   </select>
                 </label>
                 <label className="block space-y-1">
@@ -403,7 +464,13 @@ export default function TokenBudgetEditor({
                     className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
                     value={row.name}
                     onChange={(event) => updateScope(row.id, { name: event.target.value })}
-                    placeholder={row.kind === 'group' ? __t('r551.budget.groupNamePlaceholder') : __t('r551.budget.modelNamePlaceholder')}
+                    placeholder={
+                      row.kind === 'group'
+                        ? __t('r551.budget.groupNamePlaceholder')
+                        : row.kind === 'model'
+                          ? __t('r551.budget.modelNamePlaceholder')
+                          : __t('r552.budget.toolNamePlaceholder')
+                    }
                     disabled={busy}
                   />
                 </label>
@@ -444,6 +511,15 @@ export default function TokenBudgetEditor({
                   />
                 </label>
                 <div className="flex items-end gap-2">
+                  <label className="flex items-center gap-1 pb-2 text-micro text-ink">
+                    <input
+                      type="checkbox"
+                      checked={row.enabled}
+                      onChange={(event) => updateScope(row.id, { enabled: event.target.checked })}
+                      disabled={busy}
+                    />
+                    {__t('r552.budget.scopeEnabled')}
+                  </label>
                   <label className="block min-w-0 flex-1 space-y-1">
                     <span className="text-micro text-muted-ink">{__t('r551.budget.modeLabel')}</span>
                     <select
@@ -466,6 +542,25 @@ export default function TokenBudgetEditor({
                   >
                     {__t('r551.budget.removeScope')}
                   </button>
+                </div>
+                <div className="col-span-2 lg:col-span-7 rounded border border-line bg-panel/60 px-2 py-1 font-mono text-micro text-muted-ink" data-scope-live={`${row.kind}:${row.name.trim()}`}>
+                  {!row.enabled
+                    ? __t('r552.budget.scopeDisabled')
+                    : (() => {
+                        const live = liveSnapshot(row)
+                        if (!live?.snapshot) return __t('r552.budget.scopeNoUsage')
+                        const snap = live.snapshot
+                        return __t('r552.budget.scopeLive', {
+                          calls: String(snap.calls ?? 0),
+                          callLimit: snap.limitCalls === null ? '∞' : String(snap.limitCalls),
+                          tokens: String(snap.usedTokens ?? 0),
+                          tokenLimit: snap.limitTokens === null ? '∞' : String(snap.limitTokens),
+                          usd: String(snap.usedUsd ?? 0),
+                          usdLimit: snap.limitUsd === null ? '∞' : String(snap.limitUsd),
+                          pct: String(snap.usedPct ?? 0),
+                          state: snap.state ?? 'ok',
+                        })
+                      })()}
                 </div>
               </div>
             ))}

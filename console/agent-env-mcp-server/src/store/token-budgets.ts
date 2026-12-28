@@ -57,7 +57,7 @@ export interface TokenBudgetInspectResult {
 /** R551: optional group/model counter scope. */
 export interface TokenBudgetScopeRef {
   key: string
-  type: 'group' | 'model'
+  type: 'group' | 'model' | 'tool'
   name: string
 }
 

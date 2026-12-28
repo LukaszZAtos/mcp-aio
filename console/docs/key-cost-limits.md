@@ -74,7 +74,32 @@ in `enforce` mode and any limit is reached:
 - `GET /api/token-budgets` returns the rows and default mode/warning.
 
 Every create, update and delete is written to the configuration audit trail.
-Tests: `tests/key-cost-limits.test.ts`, `tests/token-budget.test.ts` and
-`tests/r551-budget-editor.test.ts` (editor source, validation, log-only,
-group enforcement, model inheritance, config audit). Proof:
-`console/docs/proof/r550-audit.md` and `console/docs/proof/r551-audit.md`.
+## R552 per-tool limits and live scoped preview
+
+- `toolLimits` maps a tool name to an override `{ enabled?, limitCalls?,
+  limitTokens?, limitUsd?, warningPct?, mode? }`. A tool with no own limit
+  inherits the group budget (when present) or the key budget; `enabled: false`
+  turns that tool entry off without deleting its values, and each tool row has
+  an individual toggle in the editor.
+- Active scoped counters use `${tokenId}::group:<name>`, `${tokenId}::model:<name>`
+  and `${tokenId}::tool:<name>`. A refused tool-scope call names
+  `tool "<name>"` and carries `scopeType: "tool"` / `scopeName` in
+  `_meta.tokenBudget`, trace meta and the structured log.
+- `GET /api/token-budgets` returns `scopedSnapshots` beside each row: one
+  `{ scopeType, scopeName, scopeKey, enabled, config, snapshot }` entry per
+  active group, model or tool limit. The snapshot carries live calls, tokens,
+  USD, used/limit values, percent and `state` (`ok`/`warning`/`stop`); disabled
+  tool entries are omitted.
+- The Costs view editor shows each scope row's live counters, percent and status
+  next to the limit inputs, plus the tool enable checkbox. UI proof uses a real
+  Chromium browser (`tests/r552-budget-preview.test.ts`) when Chromium and the
+  built client are present; otherwise it falls back to `renderToStaticMarkup`
+  plus the API test and prints the explicit fallback reason.
+
+Tests: `tests/key-cost-limits.test.ts`, `tests/token-budget.test.ts`,
+`tests/r551-budget-editor.test.ts` (validation, log-only, group enforcement,
+model inheritance, config audit) and `tests/r552-budget-preview.test.ts`
+(per-tool limits, disabled tool limit, live scoped snapshots, browser UI proof
+or explicit renderToStaticMarkup fallback). Proof:
+`console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md` and
+`console/docs/proof/r552-audit.md`.

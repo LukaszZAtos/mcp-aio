@@ -11993,5 +11993,160 @@
     "key": "costs.tokenBudgets.mode.log-only",
     "pl": "tylko log",
     "en": "log-only"
+  },
+  {
+    "key": "r551.budget.kindTool",
+    "pl": "Narzedzie",
+    "en": "Tool"
+  },
+  {
+    "key": "r552.audit.clean",
+    "pl": "Wyczysc wygasle",
+    "en": "Clean expired"
+  },
+  {
+    "key": "r552.audit.confirmClean",
+    "pl": "Tak, wyczysc",
+    "en": "Yes, clean"
+  },
+  {
+    "key": "r552.audit.confirmPrompt",
+    "pl": "Usunac wygasle wpisy?",
+    "en": "Remove expired entries?"
+  },
+  {
+    "key": "r552.audit.count",
+    "pl": "Wpisy: {0}",
+    "en": "Entries: {0}"
+  },
+  {
+    "key": "r552.audit.expired",
+    "pl": "Wygasle: {0}",
+    "en": "Expired: {0}"
+  },
+  {
+    "key": "r552.audit.newest",
+    "pl": "Najnowszy: {0}",
+    "en": "Newest: {0}"
+  },
+  {
+    "key": "r552.audit.oldest",
+    "pl": "Najstarszy: {0}",
+    "en": "Oldest: {0}"
+  },
+  {
+    "key": "r552.audit.pruned",
+    "pl": "Usunieto wygasle wpisy: {0}.",
+    "en": "Removed {0} expired entries."
+  },
+  {
+    "key": "r552.audit.retentionTitle",
+    "pl": "Retencja audytu",
+    "en": "Audit retention"
+  },
+  {
+    "key": "r552.audit.ttl",
+    "pl": "TTL: {0} h",
+    "en": "TTL: {0} h"
+  },
+  {
+    "key": "r552.budget.addTool",
+    "pl": "Dodaj limit narzedzia",
+    "en": "Add tool limit"
+  },
+  {
+    "key": "r552.budget.scopeDisabled",
+    "pl": "Limit wylaczony",
+    "en": "Limit disabled"
+  },
+  {
+    "key": "r552.budget.scopeEnabled",
+    "pl": "Wl.",
+    "en": "On"
+  },
+  {
+    "key": "r552.budget.scopeLive",
+    "pl": "wywolania {calls}/{callLimit} · tokeny {tokens}/{tokenLimit} · USD {usd}/{usdLimit} · {pct}% · {state}",
+    "en": "calls {calls}/{callLimit} · tokens {tokens}/{tokenLimit} · USD {usd}/{usdLimit} · {pct}% · {state}"
+  },
+  {
+    "key": "r552.budget.scopeNoUsage",
+    "pl": "Brak uzycia na zywo",
+    "en": "No live usage yet"
+  },
+  {
+    "key": "r552.budget.toolNamePlaceholder",
+    "pl": "Nazwa narzedzia, np. memory_list",
+    "en": "Tool name, e.g. memory_list"
+  },
+  {
+    "key": "r552.gate.approveAll",
+    "pl": "Zatwierdz wszystkie",
+    "en": "Approve all"
+  },
+  {
+    "key": "r552.gate.approvedAll",
+    "pl": "Zatwierdzono oczekujace opisy: {0}",
+    "en": "Approved pending descriptions: {0}"
+  },
+  {
+    "key": "r552.gate.cancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "r552.gate.current",
+    "pl": "Oczekujacy opis",
+    "en": "Pending description"
+  },
+  {
+    "key": "r552.gate.filterEmpty",
+    "pl": "Brak oczekujacych opisow tego rodzaju.",
+    "en": "No pending descriptions for this kind."
+  },
+  {
+    "key": "r552.gate.hiddenNotice",
+    "pl": "Ukryte znaki sa oznaczone na czerwono.",
+    "en": "Hidden characters are marked in red."
+  },
+  {
+    "key": "r552.gate.kindAll",
+    "pl": "Wszystkie rodzaje",
+    "en": "All kinds"
+  },
+  {
+    "key": "r552.gate.kindFilter",
+    "pl": "Rodzaj",
+    "en": "Kind"
+  },
+  {
+    "key": "r552.gate.kindPrompt",
+    "pl": "Prompt",
+    "en": "Prompt"
+  },
+  {
+    "key": "r552.gate.kindResource",
+    "pl": "Zasob",
+    "en": "Resource"
+  },
+  {
+    "key": "r552.gate.kindSkill",
+    "pl": "Skill",
+    "en": "Skill"
+  },
+  {
+    "key": "r552.gate.kindTool",
+    "pl": "Narzedzie",
+    "en": "Tool"
+  },
+  {
+    "key": "r552.gate.noPrevious",
+    "pl": "Brak poprzedniego opisu (nowy obiekt)",
+    "en": "No previous description (new subject)"
+  },
+  {
+    "key": "r552.gate.previous",
+    "pl": "Poprzedni opis (zaufany)",
+    "en": "Previous description (trusted)"
   }
 ]

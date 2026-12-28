@@ -84,13 +84,33 @@ the configuration audit trail.
 | `POST /api/tool-description-gate/approve` | Body `{ tool, kind?, note? }`; approves the pending description (`kind`: tool, resource, prompt or skill). |
 | `POST /api/tool-description-gate/reject` | Body `{ tool, kind?, note? }`; rejects the pending description. |
 | `PUT /api/tool-description-gate/config` | Body `{ mode?, pendingTtlMs? }`; switches enforce / log-only and sets pending TTL. |
+| `POST /api/tool-description-gate/approve-all` | Body `{ kind?: tool|resource|prompt|skill, note? }`; approves every matching pending record in one call. |
 
 `console/src/components/ConfigAuditPanel.tsx` (lazy, in the Approvals and
 policies view) shows pending descriptions, findings, the new and previous
 description, the full invocation parameters in a readable JSON block, approve
 and reject buttons, alerts and the mode toggle.
 
-Tests: `tests/tool-description-gate.test.ts` (R550) and
+## R552 bulk approval and description diff
+
+- `POST /api/tool-description-gate/approve-all` accepts an optional `kind`
+  filter (`tool`, `resource`, `prompt`, `skill`) and `note`. It approves every
+  matching pending record, returns `approvedCount`, `filters` and updated
+  status, and writes one `trusted_description` config-audit row with
+  `action: approve_all`, `before.pendingCount`, `after.approvedCount`,
+  `after.filters.kind` and the approved types. A filter that matches no pending
+  record returns `approvedCount: 0` and still records the count and filter.
+- The pending queue has a kind filter and an `Approve all` button with the
+  matching count. A rejected / already approved record answers 404
+  `no-pending-description`.
+- `src/components/DescriptionDiff.tsx` and `src/lib/description-diff.ts` render
+  the old trusted description beside the new pending description, mark removed
+  and added words and replace hidden characters with visible labels such as
+  `[ZWSP U+200B]`, `[RLO U+202E]` and `[TAG U+E0041]` in red.
+
+Tests: `tests/tool-description-gate.test.ts` (R550),
 `tests/r551-subject-gate.test.ts` (subject kinds, pending TTL cleanup, resource,
-prompt and skill blocks and approvals). Proof:
-`console/docs/proof/r550-audit.md` and `console/docs/proof/r551-audit.md`.
+prompt and skill blocks and approvals) and `tests/r552-gate-approve-all.test.ts`
+(kind filter approve all, empty filter, reject after approve all, hidden-char diff).
+Proof: `console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`
+and `console/docs/proof/r552-audit.md`.

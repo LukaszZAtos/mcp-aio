@@ -650,6 +650,24 @@ export class ToolDescriptionGateStore {
     return { ok: true, approved }
   }
 
+  /** R552: approve every pending subject, optionally filtered by kind. */
+  async approveAll(
+    actor: string,
+    subjectKind?: ToolDescriptionSubjectKind,
+    note?: string | null,
+  ): Promise<{ ok: true; approvedCount: number; approved: ApprovedToolDescription[]; pendingBefore: number }> {
+    await this.flush()
+    const targets = Object.values(this.state.pending)
+      .filter((pending) => !subjectKind || (pending.subjectKind ?? 'tool') === subjectKind)
+      .map((pending) => ({ subject: pending.subject ?? pending.tool, kind: pending.subjectKind ?? 'tool' }))
+    const approved: ApprovedToolDescription[] = []
+    for (const target of targets) {
+      const result = await this.approve(target.subject, actor, note ?? null, target.kind)
+      if (result.ok && result.approved) approved.push(result.approved)
+    }
+    return { ok: true, approvedCount: approved.length, approved, pendingBefore: targets.length }
+  }
+
   async reject(
     tool: string,
     actor: string,

@@ -40,7 +40,25 @@ with `body.method` and a present `Mcp-Name` header with `params.name` (or
 - clients that send no headers (legacy 2025 clients) skip the check and keep
   working, including `initialize` and `tools/list`.
 
-Tests: `tests/mcp-headers.test.ts` (R550) and
+## R552 configurable mismatch mode
+
+Default mode stays the R551 error: HTTP 400 with `-32020`, `HEADER_MISMATCH`
+and both values. Set `MCP_HEADER_MISMATCH_MODE=log-only` (alias
+`AGENT_ENV_MCP_HEADER_MISMATCH_MODE`; values `log-only`, `log` or `observe`) to
+allow the request instead:
+
+- the warning log still carries both original header and body values and adds
+  `(log-only: allowed)`, for example
+  `mcp header/body mismatch (log-only: allowed): Mcp-Method header=tools/list
+  body=tools/call Mcp-Name header=wrong_tool_name body=memory_list`;
+- after logging, the request headers used by downstream SDK validation and
+  metering are set to the JSON-RPC body values, so the body tool runs and the
+  trace/log metering agrees with the body;
+- matching headers and headerless legacy clients behave exactly as before.
+
+Tests: `tests/mcp-headers.test.ts` (R550),
 `tests/r551-header-crosscheck.test.ts` (mismatch errors and logs with both
-values, matching metering, headerless legacy client). Proof:
-`console/docs/proof/r550-audit.md` and `console/docs/proof/r551-audit.md`.
+values, matching metering, headerless legacy client) and
+`tests/r552-header-log-only.test.ts` (default error, log-only passes with
+warning carrying both values). Proof: `console/docs/proof/r550-audit.md`,
+`console/docs/proof/r551-audit.md` and `console/docs/proof/r552-audit.md`.

@@ -79,7 +79,57 @@ The lazy panel `console/src/components/ConfigAuditPanel.tsx` in the Approvals
 and policies view shows the audit entries with time, actor, category, target
 and before/after JSON next to the tool description approval queue.
 
+## R552 streaming export, HMAC signature, time filter and retention panel
+
+- `GET /api/config-audit?format=jsonl` (also `ndjson`) streams redacted
+  chronological JSONL line by line from the file. `format=csv` streams an
+  RFC4180 CSV with the header
+  `id,at,actor,actorRole,category,action,target,before,after,note`; `before`
+  and `after` are JSON strings. Both formats apply the existing `category`,
+  `target`, `actor` and `limit` filters plus the time window.
+- Time filter: `from` and `to` (aliases `since` / `until`) accept ISO timestamps
+  or numeric milliseconds and are inclusive; an invalid value answers 400
+  `invalid-config-audit-time-filter`.
+- Signature: when `AGENT_ENV_CONFIG_AUDIT_HMAC_KEY` is set (aliases
+  `CONFIG_AUDIT_HMAC_KEY`, `AGENT_ENV_CONFIG_AUDIT_SIGNING_KEY`), every export
+  runs the stream twice: the first pass computes
+  `HMAC-SHA256(key, exact response bytes)` and sets
+  `X-Config-Audit-Signature: hmac-sha256=<hex>` and
+  `X-Config-Audit-Signature-Algorithm: HMAC-SHA256`; the second pass streams
+  the same bytes to the client. Without a key the header is `unsigned` and the
+  algorithm header is `none`. Empty JSONL is signed over the empty byte string;
+  empty CSV is signed over the header line only.
+
+Verification example (Node.js):
+
+```js
+import { createHmac } from 'node:crypto'
+const body = await response.text() // exact bytes received, no re-encoding
+const expected = 'hmac-sha256=' + createHmac('sha256', process.env.AGENT_ENV_CONFIG_AUDIT_HMAC_KEY)
+  .update(body, 'utf8').digest('hex')
+const valid = response.headers.get('x-config-audit-signature') === expected
+```
+
+Any changed byte (tampered body or wrong key) yields a different digest and
+fails verification.
+
+Retention stats and confirmed cleanup:
+
+- `GET /api/config-audit` now also returns `count`, `oldest`, `newest`,
+  `retentionTtlMs` and `stats: { count, oldest, newest, ttlMs, expiredCount }`.
+- `POST /api/config-audit/prune` (admin, operator) requires body
+  `{ "confirm": true }`: without it the answer is 400
+  `confirmation-required`; with it expired entries are removed under the
+  lock, the prune action is written to the audit trail (`action: prune`,
+  `target: config-audit`) and the response carries `removed`, `remaining`,
+  `ttlMs` and fresh `stats`.
+- The configuration audit panel in the Approvals and policies view shows entry
+  count, expired count, TTL in hours, oldest/newest timestamps and a clean
+  button with a two-step confirmation.
+
 Tests: `tests/config-audit.test.ts` (R550), `tests/tool-description-gate.test.ts`
 (trusted-description audit), `tests/r551-config-audit.test.ts` (TTL cleanup,
-JSONL export and remaining route hooks). Proof:
-`console/docs/proof/r550-audit.md` and `console/docs/proof/r551-audit.md`.
+JSONL export and remaining route hooks) and `tests/r552-audit-export.test.ts`
+(valid/wrong/tampered signatures, CSV and JSONL, time filter, empty export,
+retention stats and confirmed prune). Proof: `console/docs/proof/r550-audit.md`,
+`console/docs/proof/r551-audit.md` and `console/docs/proof/r552-audit.md`.

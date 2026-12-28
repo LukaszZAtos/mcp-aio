@@ -160,6 +160,10 @@ export const PLAN = [
   'tsx tests/r551-budget-editor.test.ts',
   'tsx tests/r551-config-audit.test.ts',
   'tsx tests/r551-header-crosscheck.test.ts',
+  'tsx tests/r552-budget-preview.test.ts',
+  'tsx tests/r552-gate-approve-all.test.ts',
+  'tsx tests/r552-audit-export.test.ts',
+  'tsx tests/r552-header-log-only.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -287,6 +291,10 @@ export const SHARDS = [
     'tsx tests/r551-budget-editor.test.ts',
     'tsx tests/r551-config-audit.test.ts',
     'tsx tests/r551-header-crosscheck.test.ts',
+    'tsx tests/r552-budget-preview.test.ts',
+    'tsx tests/r552-gate-approve-all.test.ts',
+    'tsx tests/r552-audit-export.test.ts',
+    'tsx tests/r552-header-log-only.test.ts',
   ],
 ]
 
