@@ -13,11 +13,22 @@ import type { ConfigAuditKey, PersistedAuditKeyring } from '../lib/config-audit-
 import { writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 
+export interface ConfigAuditKeyRotationEntry {
+  at: string
+  actor: string
+  previousActiveKeyId: string | null
+  activeKeyId: string
+  keyIds: string[]
+  transitionUntil: string | null
+}
+
 interface StoredKeyringState {
   version: 1
   activeKeyId: string | null
   keys: ConfigAuditKey[]
   transitionUntil: string | null
+  /** R556: rotation history kept even after expired old keys are removed. */
+  history?: ConfigAuditKeyRotationEntry[]
   /** R555: transition deadline whose old-key expiry was already audited once. */
   oldKeyExpiryAuditedFor?: string | null
   updatedAt: string
@@ -35,6 +46,7 @@ export class ConfigAuditKeyringStore {
     activeKeyId: null,
     keys: [],
     transitionUntil: null,
+    history: [],
     oldKeyExpiryAuditedFor: null,
     updatedAt: new Date(0).toISOString(),
     updatedBy: 'default',
@@ -70,6 +82,11 @@ export class ConfigAuditKeyringStore {
         activeKeyId,
         keys,
         transitionUntil,
+        history: Array.isArray(parsed.history)
+          ? parsed.history
+              .filter((entry): entry is ConfigAuditKeyRotationEntry => Boolean(entry && typeof entry === 'object' && typeof (entry as ConfigAuditKeyRotationEntry).activeKeyId === 'string'))
+              .slice(-100)
+          : [],
         oldKeyExpiryAuditedFor:
           typeof parsed.oldKeyExpiryAuditedFor === 'string' ? parsed.oldKeyExpiryAuditedFor : null,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
@@ -88,11 +105,19 @@ export class ConfigAuditKeyringStore {
     }
   }
 
-  getState(): { activeKeyId: string | null; keyIds: string[]; transitionUntil: string | null; updatedAt: string; updatedBy: string } {
+  getState(): {
+    activeKeyId: string | null
+    keyIds: string[]
+    transitionUntil: string | null
+    history: ConfigAuditKeyRotationEntry[]
+    updatedAt: string
+    updatedBy: string
+  } {
     return {
       activeKeyId: this.state.activeKeyId,
       keyIds: this.state.keys.map((key) => key.id),
       transitionUntil: this.state.transitionUntil,
+      history: (this.state.history ?? []).map((entry) => ({ ...entry, keyIds: [...entry.keyIds] })),
       updatedAt: this.state.updatedAt,
       updatedBy: this.state.updatedBy,
     }
@@ -138,13 +163,26 @@ export class ConfigAuditKeyringStore {
       const previousTransitionUntil = this.state.transitionUntil
       const keys = [...this.state.keys, { id: newKeyId, secret: newSecret! }]
       const activeKeyId = newKeyId
+      const rotatedAt = new Date().toISOString()
+      const history = [
+        ...(this.state.history ?? []),
+        {
+          at: rotatedAt,
+          actor: actor || 'operator',
+          previousActiveKeyId,
+          activeKeyId,
+          keyIds: keys.map((key) => key.id),
+          transitionUntil,
+        },
+      ].slice(-100)
       this.state = {
         version: 1,
         activeKeyId,
         keys,
         transitionUntil,
+        history,
         oldKeyExpiryAuditedFor: null,
-        updatedAt: new Date().toISOString(),
+        updatedAt: rotatedAt,
         updatedBy: actor || 'operator',
       }
       await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
@@ -180,13 +218,17 @@ export class ConfigAuditKeyringStore {
       const transitionUntil = this.state.transitionUntil
       const deadlineMs = transitionUntil ? Date.parse(transitionUntil) : Number.NaN
       const base = { expired: false, alreadyAudited: false, activeKeyId, oldKeyIds, transitionUntil }
-      if (oldKeyIds.length === 0 || !transitionUntil || !Number.isFinite(deadlineMs) || nowMs <= deadlineMs) return base
-      if (this.state.oldKeyExpiryAuditedFor === transitionUntil) return { ...base, alreadyAudited: true }
-      this.state.oldKeyExpiryAuditedFor = transitionUntil
+      if (!transitionUntil || !Number.isFinite(deadlineMs) || nowMs <= deadlineMs) return base
+      const alreadyAudited = this.state.oldKeyExpiryAuditedFor === transitionUntil
+      if (oldKeyIds.length === 0) return { ...base, alreadyAudited }
+      // R556: remove expired old keys after the transition deadline; the
+      // rotation history (including their key ids) stays in the keyring state.
+      this.state.keys = this.state.keys.filter((key) => key.id === activeKeyId)
+      if (!alreadyAudited) this.state.oldKeyExpiryAuditedFor = transitionUntil
       this.state.updatedAt = new Date(nowMs).toISOString()
       this.state.updatedBy = actor
       await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
-      return { ...base, expired: true }
+      return { ...base, expired: !alreadyAudited, alreadyAudited }
     })
   }
 }

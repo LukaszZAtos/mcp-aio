@@ -1,0 +1,20 @@
+{
+  "r556.budget.errorForecastThreshold": "Porih prohnozu ma buty a number between 0 and 100.",
+  "r556.budget.forecastThresholdLabel": "Forecast alert threshold (%) (uk)",
+  "r556.budget.trendTitle": "Scope forecast trend (uk)",
+  "r556.budget.trendHint": "Hrupa, model and instrument exhaustion prohnozy v odnomu vyhliadi.",
+  "r556.budget.trendProjected": "Prohnozovani",
+  "r556.budget.trendInsufficient": "Zanadto malo vybirok",
+  "r556.gate.actionRestoreBatch": "hrupove vidnovlennia",
+  "r556.gate.bulkRestored": "Vidnovleno: {0}, pomylky: {1}.",
+  "r556.gate.editExpiry": "Termin zatverdzhennia",
+  "r556.gate.saveExpiry": "Zberehity termin",
+  "r556.gate.expiryUpdated": "Termin zatverdzhennia onovleno: {0}.",
+  "r556.gate.invalidExpiryEdit": "Vvedit a valid expiry date and time.",
+  "r556.gate.expiringFilter": "Lyshe shcho zakinchuiutsia",
+  "r556.gate.expiringDays": "Dni vikna",
+  "r556.gate.restoreSelected": "Vidnovyty vybrani ({0})",
+  "r556.headers.exportCsv": "Eksport vidpovidnist CSV",
+  "r556.headers.exporting": "Eksporting...",
+  "r556.headers.exportError": "CSV export pomylky"
+}

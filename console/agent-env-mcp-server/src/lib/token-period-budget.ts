@@ -19,6 +19,7 @@ export type TokenBudgetState = 'ok' | 'warning' | 'stop'
 export type TokenBudgetDimension = 'tokens' | 'usd' | 'calls'
 
 export const TOKEN_BUDGET_DEFAULT_WARNING_PCT = 80
+export const TOKEN_BUDGET_DEFAULT_FORECAST_THRESHOLD_PCT = 80
 export const TOKEN_BUDGET_DEFAULT_MODE: TokenBudgetMode = 'enforce'
 export const TOKEN_BUDGET_DEFAULT_PERIOD: TokenBudgetPeriod = 'day'
 
@@ -28,6 +29,8 @@ export interface TokenBudgetScopedOverride {
   limitUsd?: number | null
   limitCalls?: number | null
   warningPct?: number
+  /** R556: per-scope exhaustion forecast alert threshold (0-100). */
+  forecastThresholdPct?: number
   mode?: TokenBudgetMode
 }
 
@@ -37,6 +40,8 @@ export interface TokenBudgetConfig {
   limitUsd: number | null
   limitCalls?: number | null
   warningPct: number
+  /** R556: exhaustion forecast alert threshold (0-100, default 80). */
+  forecastThresholdPct?: number
   mode: TokenBudgetMode
   inputUsdPerMTok: number | null
   outputUsdPerMTok: number | null
@@ -214,6 +219,17 @@ function parseScopedOverride(raw: unknown, scopeType: 'group' | 'model' | 'tool'
     override.warningPct = Math.round(parsed)
     hasField = true
   }
+  if (record.forecastThresholdPct !== undefined && record.forecastThresholdPct !== null && record.forecastThresholdPct !== '') {
+    const parsed =
+      typeof record.forecastThresholdPct === 'number'
+        ? record.forecastThresholdPct
+        : Number(String(record.forecastThresholdPct).trim())
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+      return { ok: false, error: 'invalid-budget-forecast-threshold' }
+    }
+    override.forecastThresholdPct = parsed
+    hasField = true
+  }
   if (record.mode !== undefined && record.mode !== null && record.mode !== '') {
     const parsed = parseBudgetMode(record.mode)
     if (!parsed) return { ok: false, error: `Token budget ${scopeType} "${name}" mode must be enforce, log-only or report.` }
@@ -325,6 +341,17 @@ export function normalizeTokenBudgetConfig(raw: unknown): TokenBudgetParseResult
     warningPct = Math.round(parsed)
   }
 
+  let forecastThresholdPct: number | undefined
+  const rawForecast = firstDefined(record, ['forecastThresholdPct', 'forecastAlertThresholdPct'])
+  if (rawForecast !== undefined && rawForecast !== null && rawForecast !== '') {
+    const parsed =
+      typeof rawForecast === 'number' ? rawForecast : typeof rawForecast === 'string' ? Number(rawForecast.trim()) : Number.NaN
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+      return { ok: false, error: 'invalid-budget-forecast-threshold' }
+    }
+    forecastThresholdPct = parsed
+  }
+
   let mode: TokenBudgetMode = TOKEN_BUDGET_DEFAULT_MODE
   const rawMode = record.mode
   if (rawMode !== undefined && rawMode !== null && rawMode !== '') {
@@ -369,6 +396,7 @@ export function normalizeTokenBudgetConfig(raw: unknown): TokenBudgetParseResult
       limitUsd,
       limitCalls,
       warningPct,
+      ...(forecastThresholdPct !== undefined ? { forecastThresholdPct } : {}),
       mode,
       inputUsdPerMTok,
       outputUsdPerMTok,
@@ -405,6 +433,7 @@ export function resolveTokenBudgetConfig(
     limitUsd: override.limitUsd !== undefined ? override.limitUsd : inherited.limitUsd,
     limitCalls: override.limitCalls !== undefined ? override.limitCalls : inherited.limitCalls ?? null,
     warningPct: override.warningPct ?? inherited.warningPct,
+    forecastThresholdPct: override.forecastThresholdPct ?? inherited.forecastThresholdPct,
     mode: override.mode ?? inherited.mode,
     groupLimits: undefined,
     modelLimits: undefined,

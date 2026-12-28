@@ -1,7 +1,7 @@
 import { RefreshCw, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
-import { apiRequest, formatTimestamp } from '../lib/api'
+import { apiRequest, formatTimestamp, getMemoryBearerToken } from '../lib/api'
 import { __t } from '../lib/i18n'
 
 interface HeaderMismatchConfig {
@@ -107,6 +107,8 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
   const [thresholdInput, setThresholdInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [savingThreshold, setSavingThreshold] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -133,6 +135,33 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
   useEffect(() => {
     void load()
   }, [load, refreshSignal])
+
+  async function exportComplianceCsv(): Promise<void> {
+    setExportBusy(true)
+    setExportError(null)
+    try {
+      const token = getMemoryBearerToken()
+      const response = await fetch('/api/mcp/headers/metrics?format=csv&mode=compliance', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'mcp-header-compliance.csv'
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'CSV export failed')
+    } finally {
+      setExportBusy(false)
+    }
+  }
 
   async function saveThreshold() {
     setSavingThreshold(true)
@@ -317,9 +346,27 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
       </div>
 
       <div className="space-y-2 border-t border-line pt-3 text-xs" data-header-metrics>
-        <div>
-          <h3 className="font-semibold text-ink">{__t('r554.headers.metricsTitle')}</h3>
-          <p className="text-muted-ink">{__t('r554.headers.metricsHint')}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-ink">{__t('r554.headers.metricsTitle')}</h3>
+            <p className="text-muted-ink">{__t('r554.headers.metricsHint')}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-header-export-csv
+              disabled={exportBusy}
+              onClick={() => void exportComplianceCsv()}
+              className="rounded border border-line bg-raised px-2 py-1 text-micro text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+            >
+              {exportBusy ? __t('r556.headers.exporting') : __t('r556.headers.exportCsv')}
+            </button>
+            {exportError && (
+              <span className="text-micro text-danger" role="alert" data-header-export-error>
+                {__t('r556.headers.exportError')}: {exportError}
+              </span>
+            )}
+          </div>
         </div>
         {metrics && (
           <>
@@ -399,9 +446,40 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
                 </div>
               </div>
             )}
-            {metrics.trend && metrics.trend.length > 0 && (
+            {metrics.trend && metrics.trend.length > 0 && (() => {
+              const buckets = metrics.trend!.slice(-12)
+              const maxRequests = Math.max(1, ...buckets.map((bucket) => bucket.requests))
+              const barWidth = Math.max(4, 240 / Math.max(1, buckets.length) - 4)
+              return (
               <div className="space-y-1" data-header-trend>
                 <h4 className="font-semibold text-ink">{__t('r555.headers.trendTitle')}</h4>
+                <svg
+                  data-header-trend-histogram
+                  width="100%"
+                  height={52}
+                  viewBox="0 0 240 52"
+                  role="img"
+                  aria-label={__t('r555.headers.trendTitle')}
+                >
+                  {buckets.map((bucket, index) => {
+                    const barHeight = Math.max(2, Math.round((bucket.requests / maxRequests) * 40))
+                    const x = index * (barWidth + 4) + 2
+                    return (
+                      <rect
+                        key={bucket.bucketStart}
+                        data-histogram-bar={bucket.bucketStart}
+                        data-requests={bucket.requests}
+                        data-mismatches={bucket.mismatches}
+                        x={x}
+                        y={50 - barHeight}
+                        width={barWidth}
+                        height={barHeight}
+                        className={bucket.mismatches > 0 ? 'fill-accent' : 'fill-muted-ink'}
+                        opacity={bucket.mismatches > 0 ? 0.9 : 0.45}
+                      />
+                    )
+                  })}
+                </svg>
                 <div className="flex flex-wrap gap-1">
                   {metrics.trend.slice(-12).map((bucket) => (
                     <span
@@ -414,7 +492,8 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
                   ))}
                 </div>
               </div>
-            )}
+              )
+            })()}
             {metrics.clients.length === 0 ? (
               <p className="text-muted-ink">{__t('r554.headers.clientsEmpty')}</p>
             ) : (

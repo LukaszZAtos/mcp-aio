@@ -1541,6 +1541,8 @@ export async function createMcpAioApp(
     methods: new Map<string, HeaderCompatibilityMethod>(),
     tools: new Map<string, HeaderCompatibilityTool>(),
     trend: new Map<string, HeaderCompatibilityTrendBucket>(),
+    mismatchAlertedClients: new Set<string>(),
+    clientAlerts: [] as Array<{ at: string; client: string; method: string | null; tool: string | null; message: string }>,
   }
   function applyBreakdown(delta: {
     label: string
@@ -1677,6 +1679,23 @@ export async function createMcpAioApp(
     }
     trend.requests += 1
     if (input.mismatch) trend.mismatches += 1
+    if (input.mismatch && !headerCompatibilityMetrics.mismatchAlertedClients.has(name)) {
+      headerCompatibilityMetrics.mismatchAlertedClients.add(name)
+      const alert = {
+        at: nowIso,
+        client: name,
+        method: input.method ?? null,
+        tool: input.tool ?? null,
+        message: `new client ${name} reported a header/body mismatch on ${input.method ?? 'unknown'}${input.tool ? ` (${input.tool})` : ''}`,
+      }
+      headerCompatibilityMetrics.clientAlerts.push(alert)
+      if (headerCompatibilityMetrics.clientAlerts.length > 100) headerCompatibilityMetrics.clientAlerts.splice(0, headerCompatibilityMetrics.clientAlerts.length - 100)
+      writeStructuredLog({
+        level: 'warning',
+        msg: `mcp header mismatch: new client alert client=${name} method=${input.method ?? 'unknown'} tool=${input.tool ?? 'none'} methodMismatch=${input.methodMismatch === true} nameMismatch=${input.nameMismatch === true}`,
+        method: 'mcp',
+      })
+    }
   }
   function headerCompatibilitySnapshot(
     alertThresholdPct = 5,
@@ -1751,6 +1770,8 @@ export async function createMcpAioApp(
         .sort((a, b) => b.mismatches - a.mismatches || b.requests - a.requests || a.tool.localeCompare(b.tool))
         .slice(0, 100),
       trend: [...headerCompatibilityMetrics.trend.values()].sort((a, b) => a.bucketStart.localeCompare(b.bucketStart)),
+      clientAlerts: headerCompatibilityMetrics.clientAlerts.slice(-50),
+      alertedClients: [...headerCompatibilityMetrics.mismatchAlertedClients],
     }
   }
   function envHeaderMismatchModeValue(): 'error' | 'log-only' | null {
@@ -6584,10 +6605,73 @@ export async function createMcpAioApp(
     })
   })
 
-  app.get('/api/mcp/headers/metrics', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+  app.get('/api/mcp/headers/metrics', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const runtime = await resolveHeaderMismatchRuntime(Date.now())
     const state = stores.runtimeSettings.getState()
+    const formatParam = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+    const modeParam = typeof req.query.mode === 'string' ? req.query.mode.trim().toLowerCase() : ''
+    if (modeParam && modeParam !== 'compliance' && formatParam === 'csv') {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-header-metrics-mode', message: 'mode must be "compliance".' })
+      return
+    }
+    if (formatParam === 'csv' || modeParam === 'compliance') {
+      const snapshot = headerCompatibilitySnapshot(state.mcpHeaderMismatchAlertThresholdPct, runtime.mode)
+      const csvCell = (value: unknown): string => {
+        let text = value === null || value === undefined ? '' : String(value)
+        if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+      }
+      const alert = snapshot.alert as { active?: boolean; thresholdPct?: number }
+      const suggestion = snapshot.suggestion as { recommendedMode?: string } | null
+      const summary = snapshot as Record<string, unknown>
+      const rows: string[][] = [
+        [
+          'scope', 'key', 'requests', 'with_headers', 'headerless', 'mismatches', 'method_mismatches',
+          'name_mismatches', 'log_only_allowed', 'rejected', 'mismatch_rate_pct', 'alert_threshold_pct',
+          'alert_active', 'suggestion', 'last_seen_at', 'last_mismatch_at',
+        ],
+        [
+          'summary', 'all', String(summary.requests ?? 0), String(summary.withHeaders ?? 0), String(summary.headerless ?? 0),
+          String(summary.mismatches ?? 0), String(summary.methodMismatches ?? 0), String(summary.nameMismatches ?? 0),
+          String(summary.logOnlyAllowed ?? 0), String(summary.rejected ?? 0), String(summary.mismatchRatePct ?? 0),
+          String(alert.thresholdPct ?? state.mcpHeaderMismatchAlertThresholdPct), alert.active ? 'true' : 'false',
+          suggestion?.recommendedMode ?? '', String(summary.startedAt ?? ''), '',
+        ],
+      ]
+      for (const method of (snapshot.byMethod as Array<Record<string, unknown>>) ?? []) {
+        rows.push([
+          'method', String(method.method ?? ''), String(method.requests ?? 0), String(method.withHeaders ?? 0), String(method.headerless ?? 0),
+          String(method.mismatches ?? 0), String(method.methodMismatches ?? 0), String(method.nameMismatches ?? 0),
+          String(method.logOnlyAllowed ?? 0), String(method.rejected ?? 0), String(method.mismatchRatePct ?? 0), '',
+          '', '', String(method.lastSeenAt ?? ''), String(method.lastMismatchAt ?? ''),
+        ])
+      }
+      for (const tool of (snapshot.byTool as Array<Record<string, unknown>>) ?? []) {
+        rows.push([
+          'tool', String(tool.tool ?? ''), String(tool.requests ?? 0), String(tool.withHeaders ?? 0), String(tool.headerless ?? 0),
+          String(tool.mismatches ?? 0), String(tool.methodMismatches ?? 0), String(tool.nameMismatches ?? 0),
+          String(tool.logOnlyAllowed ?? 0), String(tool.rejected ?? 0), String(tool.mismatchRatePct ?? 0), '',
+          '', '', String(tool.lastSeenAt ?? ''), String(tool.lastMismatchAt ?? ''),
+        ])
+      }
+      for (const client of (snapshot.clients as Array<Record<string, unknown>>) ?? []) {
+        rows.push([
+          'client', String(client.client ?? ''), String(client.requests ?? 0), String(client.withHeaders ?? 0), String(client.headerless ?? 0),
+          String(client.mismatches ?? 0), String(client.methodMismatches ?? 0), String(client.nameMismatches ?? 0),
+          String(client.logOnlyAllowed ?? 0), String(client.rejected ?? 0), String(client.mismatchRatePct ?? 0), '',
+          '', '', String(client.lastSeenAt ?? ''), String(client.lastMismatchAt ?? ''),
+        ])
+      }
+      const csv = rows.map((row) => row.map(csvCell).join(',')).join('\n') + '\n'
+      res
+        .status(200)
+        .setHeader('Content-Type', 'text/csv; charset=utf-8')
+        .setHeader('Content-Disposition', `attachment; filename="mcp-header-compliance-${new Date().toISOString().slice(0, 10)}.csv"`)
+        .setHeader('Cache-Control', 'no-store')
+        .send(csv)
+      return
+    }
     sendRedactedJson(res, 200, {
       ok: true,
       mode: runtime.mode,
@@ -6817,7 +6901,118 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'no-store')
     try {
       await reconcileOldKeyExpiry()
-      sendRedactedJson(res, 200, { ok: true, ...configAuditSigningMetadata(Date.now(), stores.configAuditKeyring.snapshot()) })
+      const state = stores.configAuditKeyring.getState()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...configAuditSigningMetadata(Date.now(), stores.configAuditKeyring.snapshot()),
+        history: state.history,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/config-audit/signing-keys/history', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const state = stores.configAuditKeyring.getState()
+      sendRedactedJson(res, 200, {
+        ok: true,
+        activeKeyId: state.activeKeyId,
+        keyIds: state.keyIds,
+        transitionUntil: state.transitionUntil,
+        history: state.history,
+        updatedAt: state.updatedAt,
+        updatedBy: state.updatedBy,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/config-audit/anchor', requireScope('admin'), requireOperatorRole, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      await reconcileOldKeyExpiry()
+      const chain = await stores.configAudit.verifyChain()
+      if (!chain.valid) {
+        sendRedactedJson(res, 409, { ok: false, error: 'chain-invalid', chain })
+        return
+      }
+      const anchor = { version: 1 as const, count: chain.count, head: chain.head, at: new Date().toISOString() }
+      const sig = signConfigAuditBody(JSON.stringify(anchor), Date.now(), stores.configAuditKeyring.snapshot())
+      await writeFileAtomic(
+        stores.configAudit.anchorPath,
+        `${JSON.stringify({ anchor, signature: sig.signature, keyId: sig.keyId, algorithm: sig.algorithm }, null, 2)}\n`,
+        { mode: 0o600 },
+      )
+      sendRedactedJson(res, 200, {
+        ok: true,
+        anchor,
+        signature: sig.signature,
+        keyId: sig.keyId,
+        algorithm: sig.algorithm,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/config-audit/anchor/verify', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const raw = await readFile(stores.configAudit.anchorPath, 'utf8').catch(() => null)
+      if (!raw) {
+        sendRedactedJson(res, 404, { ok: false, error: 'anchor-missing' })
+        return
+      }
+      type AnchorFileShape = { anchor?: { version?: number; count?: number; head?: string | null; at?: string }; signature?: string; keyId?: string | null }
+      let parsed: AnchorFileShape | null = null
+      try {
+        parsed = JSON.parse(raw) as AnchorFileShape
+      } catch {
+        parsed = null
+      }
+      const anchor = parsed?.anchor
+      if (!anchor || typeof anchor.count !== 'number' || typeof anchor.head !== 'string') {
+        sendRedactedJson(res, 422, { ok: true, valid: false, reason: 'anchor-invalid' })
+        return
+      }
+      const sig = verifyConfigAuditSignature({
+        body: JSON.stringify(anchor),
+        signature: parsed?.signature ?? '',
+        keyId: parsed?.keyId ?? null,
+        persisted: stores.configAuditKeyring.snapshot(),
+      })
+      if (!sig.valid) {
+        sendRedactedJson(res, 200, { ok: true, valid: false, reason: 'signature-invalid', signature: sig })
+        return
+      }
+      const chain = await stores.configAudit.verifyChain()
+      const entries = await stores.configAudit.exportEntries({ limit: 100000 })
+      const currentHead = entries[entries.length - 1]?.hash ?? null
+      const base = {
+        ok: true,
+        anchor,
+        chain,
+        current: { count: entries.length, head: currentHead },
+        keyId: sig.keyId,
+        acceptedOldKey: sig.acceptedOldKey,
+      }
+      if (!chain.valid) {
+        sendRedactedJson(res, 200, { ...base, valid: false, reason: 'chain-invalid' })
+        return
+      }
+      if (entries.length < anchor.count) {
+        sendRedactedJson(res, 200, { ...base, valid: false, reason: 'anchor-count-mismatch' })
+        return
+      }
+      const prefixHead = anchor.count === 0 ? null : entries[anchor.count - 1]?.hash ?? null
+      if (prefixHead !== anchor.head) {
+        sendRedactedJson(res, 200, { ...base, valid: false, reason: 'anchor-head-mismatch' })
+        return
+      }
+      sendRedactedJson(res, 200, { ...base, valid: true, reason: null })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -6979,11 +7174,57 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, kind: parsed.data.kind ?? result.approved?.subjectKind ?? 'tool', approved: result.approved, status: await stores.toolDescriptionGate.status() })
   })
 
-  app.get('/api/tool-description-gate/approved', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+  app.get('/api/tool-description-gate/approved', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
       await reconcileGateExpiry().catch(() => undefined)
-      sendRedactedJson(res, 200, { ok: true, approved: stores.toolDescriptionGate.approvedList() })
+      const filterParam = typeof req.query.filter === 'string' ? req.query.filter.trim().toLowerCase() : ''
+      const expiringRaw = req.query.expiringSoon
+      const expiringRequested =
+        filterParam === 'expiringsoon' ||
+        filterParam === 'expiring' ||
+        expiringRaw === '1' ||
+        expiringRaw === 'true' ||
+        (typeof expiringRaw === 'string' && /^\d+$/.test(expiringRaw.trim()))
+      let windowDays = 7
+      const rawDays =
+        req.query.days !== undefined
+          ? req.query.days
+          : req.query.windowDays !== undefined
+            ? req.query.windowDays
+            : req.query.expiringSoonDays !== undefined
+              ? req.query.expiringSoonDays
+              : typeof expiringRaw === 'string' && /^\d+$/.test(expiringRaw.trim())
+                ? expiringRaw
+                : undefined
+      if (rawDays !== undefined) {
+        const parsed = typeof rawDays === 'string' && /^\d+$/.test(rawDays.trim()) ? Number(rawDays.trim()) : Number.NaN
+        if (!Number.isFinite(parsed) || parsed < 1 || parsed > 3650) {
+          sendRedactedJson(res, 400, {
+            ok: false,
+            error: 'invalid-expiry-window-days',
+            message: 'days must be an integer between 1 and 3650.',
+          })
+          return
+        }
+        windowDays = parsed
+      }
+      let approved = stores.toolDescriptionGate.approvedList()
+      if (expiringRequested) {
+        const horizon = Date.now() + windowDays * 24 * 60 * 60 * 1000
+        approved = approved.filter((item) => {
+          if (!item.expiresAt) return false
+          const ms = Date.parse(item.expiresAt)
+          return Number.isFinite(ms) && ms <= horizon
+        })
+      }
+      sendRedactedJson(res, 200, {
+        ok: true,
+        filter: expiringRequested ? 'expiringSoon' : 'all',
+        windowDays,
+        count: approved.length,
+        approved,
+      })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -7087,6 +7328,133 @@ export async function createMcpAioApp(
       kind: approvedKind,
       removed: result.removed,
       pending: result.pending,
+      status: await stores.toolDescriptionGate.status(),
+    })
+  })
+
+  const patchApprovalExpiryHandler = async (req: Request, res: Response): Promise<void> => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      tool: z.string().min(1).max(300),
+      kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
+      note: z.string().max(500).nullable().optional(),
+      expiresAt: z.string().max(64).nullable(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-expiry-request' })
+      return
+    }
+    await reconcileGateExpiry().catch(() => undefined)
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await stores.toolDescriptionGate.updateApprovalExpiry(
+      parsed.data.tool,
+      caller?.label ?? 'operator',
+      parsed.data.expiresAt,
+      parsed.data.kind,
+    )
+    if (!result.ok) {
+      sendRedactedJson(res, result.error === 'invalid-expires-at' ? 400 : 404, {
+        ok: false,
+        error: result.error === 'invalid-expires-at' ? 'invalid-tool-description-expires-at' : result.error,
+        ...(result.error === 'invalid-expires-at' ? { message: 'expiresAt must be null or a valid future ISO timestamp.' } : {}),
+      })
+      return
+    }
+    const kind = result.approved?.subjectKind ?? parsed.data.kind ?? 'tool'
+    await recordConfigAudit(req, {
+      category: 'trusted_description',
+      action: 'extend',
+      target: kind !== 'tool' ? `${kind}:${parsed.data.tool}` : parsed.data.tool,
+      before: { expiresAt: result.previousExpiresAt ?? null, state: 'approved', hash: result.approved?.hash },
+      after: { expiresAt: result.approved?.expiresAt ?? null, state: 'approved', hash: result.approved?.hash, direction: result.direction },
+      note: parsed.data.note ?? (result.direction ? `expiry ${result.direction}` : null),
+    })
+    sendRedactedJson(res, 200, {
+      ok: true,
+      tool: parsed.data.tool,
+      kind,
+      approved: result.approved,
+      previousExpiresAt: result.previousExpiresAt ?? null,
+      direction: result.direction,
+      status: await stores.toolDescriptionGate.status(),
+    })
+  }
+  app.patch('/api/tool-description-gate/approved/expiry', requireScope('admin'), requireOperatorRole, patchApprovalExpiryHandler)
+  app.patch('/api/tool-description-gate/expiry', requireScope('admin'), requireOperatorRole, patchApprovalExpiryHandler)
+
+  app.post('/api/tool-description-gate/restore-batch', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      items: z.array(z.object({
+        tool: z.string().min(1).max(300),
+        kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
+      })).min(1).max(500),
+      note: z.string().max(500).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-tool-description-restore-batch-request' })
+      return
+    }
+    await reconcileGateExpiry().catch(() => undefined)
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const restored: Array<{ tool: string; kind: 'tool' | 'resource' | 'prompt' | 'skill'; hash: string }> = []
+    const failed: Array<{ tool: string; kind: 'tool' | 'resource' | 'prompt' | 'skill' | null; error: string }> = []
+    for (const item of parsed.data.items) {
+      const result = await stores.toolDescriptionGate.restore(
+        item.tool,
+        caller?.label ?? 'operator',
+        parsed.data.note ?? null,
+        item.kind,
+      )
+      if (!result.ok || !result.approved) {
+        failed.push({ tool: item.tool, kind: item.kind ?? null, error: result.error ?? 'restore-failed' })
+        continue
+      }
+      const kind = result.approved.subjectKind ?? item.kind ?? 'tool'
+      const pending = result.restoredFromPending
+      restored.push({ tool: item.tool, kind, hash: result.approved.hash })
+      await recordConfigAudit(req, {
+        category: 'trusted_description',
+        action: 'restore',
+        target: kind !== 'tool' ? `${kind}:${item.tool}` : item.tool,
+        before: pending
+          ? {
+              pendingKind: pending.kind,
+              hash: pending.hash,
+              previousHash: pending.previousHash,
+              description: pending.description,
+              previousDescription: pending.previousDescription,
+              subjectKind: kind,
+            }
+          : null,
+        after: {
+          approved: true,
+          hash: result.approved.hash,
+          description: result.approved.description,
+          source: 'restore',
+          subjectKind: kind,
+          expiresAt: result.approved.expiresAt ?? null,
+          batch: true,
+        },
+        note: parsed.data.note ?? null,
+      })
+    }
+    await recordConfigAudit(req, {
+      category: 'trusted_description',
+      action: 'restore_batch',
+      target: 'tool-description-gate.pending',
+      before: { selectedCount: parsed.data.items.length, items: parsed.data.items },
+      after: { restoredCount: restored.length, failedCount: failed.length, restored, failed },
+      note: parsed.data.note ?? null,
+    })
+    sendRedactedJson(res, 200, {
+      ok: true,
+      restoredCount: restored.length,
+      failedCount: failed.length,
+      restored,
+      failed,
       status: await stores.toolDescriptionGate.status(),
     })
   })
@@ -17051,7 +17419,7 @@ export async function createMcpAioApp(
                 limitCalls: scopedConfig.limitCalls ?? null,
                 limitTokens: scopedConfig.limitTokens,
                 limitUsd: scopedConfig.limitUsd,
-                warningPct: scopedConfig.warningPct,
+                warningPct: scopedConfig.forecastThresholdPct ?? 80,
                 windowEnd: inspected.snapshot.windowEnd,
               }),
             })
@@ -17069,7 +17437,7 @@ export async function createMcpAioApp(
                 limitCalls: scopedConfig.limitCalls ?? null,
                 limitTokens: scopedConfig.limitTokens,
                 limitUsd: scopedConfig.limitUsd,
-                warningPct: scopedConfig.warningPct,
+                warningPct: scopedConfig.forecastThresholdPct ?? 80,
                 windowEnd: null,
               }),
             })
@@ -17104,7 +17472,7 @@ export async function createMcpAioApp(
               limitCalls: row.budget.limitCalls ?? null,
               limitTokens: row.budget.limitTokens,
               limitUsd: row.budget.limitUsd,
-              warningPct: row.budget.warningPct,
+              warningPct: row.budget.forecastThresholdPct ?? 80,
               windowEnd: snapshot?.windowEnd ?? null,
             })
           : null,
@@ -17273,14 +17641,97 @@ export async function createMcpAioApp(
     try {
       const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
       if (format === 'csv') {
+        const modeParam = typeof req.query.mode === 'string' ? req.query.mode.trim().toLowerCase() : ''
         const comparisonMode =
-          (typeof req.query.mode === 'string' && req.query.mode.trim().toLowerCase() === 'comparison') ||
-          req.query.compare === '1' ||
-          req.query.compare === 'true'
+          modeParam === 'comparison' || req.query.compare === '1' || req.query.compare === 'true'
         const formulaSafeCell = (value: unknown): string => {
           let text = value === null || value === undefined ? '' : String(value)
           if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
           return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+        }
+        if (modeParam === 'forecast') {
+          const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
+          const scopeTypeFilter = rawScopeType === 'scope' ? '' : rawScopeType
+          const scopeNameFilter = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''
+          if (!['', 'key', 'group', 'model', 'tool'].includes(scopeTypeFilter)) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
+            return
+          }
+          const rows: string[][] = [
+            [
+              'token_id', 'token_label', 'scope_type', 'scope_name', 'forecast_threshold_pct', 'forecast_status',
+              'sufficient_data', 'limit_kind', 'limit', 'current_calls', 'current_tokens', 'current_usd',
+              'projected_calls', 'projected_tokens', 'projected_usd', 'projected_pct', 'eta_at', 'window_end',
+              'rate_calls_per_hour', 'rate_tokens_per_hour', 'rate_usd_per_hour', 'trend_alert',
+            ],
+          ]
+          const tokensWithBudgets = await stores.tokens.listWithBudgets()
+          for (const row of tokensWithBudgets) {
+            if (!row.budget) continue
+            const label = row.record.label ?? row.record.id
+            const scopesForToken: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; config: typeof row.budget; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+            if (scopeTypeFilter === '' || scopeTypeFilter === 'key') {
+              if (!scopeNameFilter || scopeNameFilter === label || scopeNameFilter === row.record.id) {
+                scopesForToken.push({ type: 'key', name: label, config: row.budget })
+              }
+            }
+            const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined, parent?: typeof row.budget): void => {
+              if (!map) return
+              for (const name of Object.keys(map)) {
+                if (scopeTypeFilter !== '' && scopeTypeFilter !== type) continue
+                if (scopeNameFilter && scopeNameFilter !== name) continue
+                const scoped = resolveTokenBudgetConfig(row.budget!, type, name, parent ?? row.budget)
+                if (!scoped) continue
+                scopesForToken.push({ type, name, config: scoped, ref: { key: `${type}:${name}`, type, name } })
+              }
+            }
+            appendScopes('group', row.budget.groupLimits)
+            appendScopes('model', row.budget.modelLimits)
+            for (const name of Object.keys(row.budget.toolLimits ?? {})) {
+              if (scopeTypeFilter !== '' && scopeTypeFilter !== 'tool') continue
+              if (scopeNameFilter && scopeNameFilter !== name) continue
+              const groupName = TOOL_GROUPS.find((entry) => entry.tools.includes(name))?.group
+              const groupConfig = groupName ? resolveTokenBudgetConfig(row.budget, 'group', groupName) : null
+              const scoped = resolveTokenBudgetConfig(row.budget, 'tool', name, groupConfig ?? row.budget)
+              if (scoped) scopesForToken.push({ type: 'tool', name, config: scoped, ref: { key: `tool:${name}`, type: 'tool', name } })
+            }
+            for (const scope of scopesForToken) {
+              const history = await stores.tokenBudgets.readHistory(row.record.id, scope.ref).catch(() => [])
+              let windowEnd: string | null = null
+              try {
+                const inspected = await stores.tokenBudgets.inspect(row.record.id, scope.config, Date.now(), scope.ref)
+                windowEnd = inspected.snapshot.windowEnd
+              } catch {
+                windowEnd = null
+              }
+              const threshold = scope.config.forecastThresholdPct ?? 80
+              const forecast = computeBudgetHistoryForecast(history, {
+                limitCalls: scope.config.limitCalls ?? null,
+                limitTokens: scope.config.limitTokens,
+                limitUsd: scope.config.limitUsd,
+                warningPct: threshold,
+                windowEnd,
+              })
+              rows.push([
+                row.record.id, label, scope.type, scope.name, String(threshold), forecast.status,
+                forecast.sufficientData ? 'true' : 'false', forecast.limitKind ?? '', forecast.limit === null ? '' : String(forecast.limit),
+                String(forecast.current.calls), String(forecast.current.tokens), String(forecast.current.usd),
+                String(forecast.projected.calls), String(forecast.projected.tokens), String(forecast.projected.usd),
+                forecast.projectedPct === null ? '' : String(forecast.projectedPct), forecast.etaAt ?? '', forecast.windowEnd ?? '',
+                String(forecast.ratePerHour?.calls ?? ''), String(forecast.ratePerHour?.tokens ?? ''), String(forecast.ratePerHour?.usd ?? ''),
+                forecast.sufficientData && (forecast.status === 'warning' || forecast.status === 'critical') ? 'yes' : 'no',
+              ])
+            }
+          }
+          const forecastCsv = rows.map((row) => row.map(formulaSafeCell).join(',')).join('\n') + '\n'
+          res.locals.dashboardTiming?.()
+          res
+            .status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="token-budget-forecast-${new Date().toISOString().slice(0, 10)}.csv"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(forecastCsv)
+          return
         }
         if (comparisonMode) {
           const boundParam = (names: string[]): number | 'invalid' | null => {

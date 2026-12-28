@@ -1,0 +1,20 @@
+{
+  "r556.budget.errorForecastThreshold": "Schwellenoseschwelle muss sein a number between 0 and 100.",
+  "r556.budget.forecastThresholdLabel": "Forecast alert threshold (%) (de)",
+  "r556.budget.trendTitle": "Scope forecast trend (de)",
+  "r556.budget.trendHint": "Gruppe, Modell and Werkzeug exhaustion Prognosen in einer Ansicht.",
+  "r556.budget.trendProjected": "Projiziert",
+  "r556.budget.trendInsufficient": "Zu wenige Stichproben",
+  "r556.gate.actionRestoreBatch": "Sammelwiederherstellung",
+  "r556.gate.bulkRestored": "Wiederhergestellt: {0}, fehlgeschlagen: {1}.",
+  "r556.gate.editExpiry": "Freigabeablauf",
+  "r556.gate.saveExpiry": "Ablauf speichern",
+  "r556.gate.expiryUpdated": "Freigabeablauf aktualisiert: {0}.",
+  "r556.gate.invalidExpiryEdit": "Gib a valid expiry date and time.",
+  "r556.gate.expiringFilter": "Nur bald ablaufend",
+  "r556.gate.expiringDays": "Fenster Tage",
+  "r556.gate.restoreSelected": "Ausgewaehlte wiederherstellen ({0})",
+  "r556.headers.exportCsv": "Export Konformitaet CSV",
+  "r556.headers.exporting": "Exportiere...",
+  "r556.headers.exportError": "CSV export fehlgeschlagen"
+}

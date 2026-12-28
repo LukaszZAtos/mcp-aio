@@ -12693,5 +12693,95 @@
     "key": "r555.headers.trendTitle",
     "pl": "Trend rozjazdow (zadania/rozjazdy na minute)",
     "en": "Mismatch trend (requests/mismatches per minute)"
+  },
+  {
+    "key": "r556.budget.errorForecastThreshold",
+    "pl": "Prog prognozy musi byc liczba od 0 do 100.",
+    "en": "Forecast threshold must be a number between 0 and 100."
+  },
+  {
+    "key": "r556.budget.forecastThresholdLabel",
+    "pl": "Prog alertu prognozy (%)",
+    "en": "Forecast alert threshold (%)"
+  },
+  {
+    "key": "r556.budget.trendTitle",
+    "pl": "Trend prognozy zakresow",
+    "en": "Scope forecast trend"
+  },
+  {
+    "key": "r556.budget.trendHint",
+    "pl": "Prognozy wyczerpania grup, modeli i narzedzi w jednym widoku.",
+    "en": "Group, model and tool exhaustion forecasts in one view."
+  },
+  {
+    "key": "r556.budget.trendProjected",
+    "pl": "Prognoza",
+    "en": "Projected"
+  },
+  {
+    "key": "r556.budget.trendInsufficient",
+    "pl": "Za malo probek",
+    "en": "Too few samples"
+  },
+  {
+    "key": "r556.gate.actionRestoreBatch",
+    "pl": "przywrocenie zbiorcze",
+    "en": "bulk restore"
+  },
+  {
+    "key": "r556.gate.bulkRestored",
+    "pl": "Przywrocono: {0}, bledy: {1}.",
+    "en": "Restored: {0}, failed: {1}."
+  },
+  {
+    "key": "r556.gate.editExpiry",
+    "pl": "Termin waznosci zatwierdzenia",
+    "en": "Approval expiry"
+  },
+  {
+    "key": "r556.gate.saveExpiry",
+    "pl": "Zapisz termin",
+    "en": "Save expiry"
+  },
+  {
+    "key": "r556.gate.expiryUpdated",
+    "pl": "Zaktualizowano termin waznosci: {0}.",
+    "en": "Approval expiry updated: {0}."
+  },
+  {
+    "key": "r556.gate.invalidExpiryEdit",
+    "pl": "Podaj prawidlowa date waznosci.",
+    "en": "Enter a valid expiry date and time."
+  },
+  {
+    "key": "r556.gate.expiringFilter",
+    "pl": "Tylko wygasajace wkrotce",
+    "en": "Expiring soon only"
+  },
+  {
+    "key": "r556.gate.expiringDays",
+    "pl": "Okno dni",
+    "en": "Window days"
+  },
+  {
+    "key": "r556.gate.restoreSelected",
+    "pl": "Przywroc zaznaczone ({0})",
+    "en": "Restore selected ({0})"
+  },
+  {
+    "key": "r556.headers.exportCsv",
+    "pl": "Eksport CSV zgodnosci",
+    "en": "Export compliance CSV"
+  },
+  {
+    "key": "r556.headers.exporting",
+    "pl": "Eksportowanie...",
+    "en": "Exporting..."
+  },
+  {
+    "key": "r556.headers.exportError",
+    "pl": "Eksport CSV nieudany",
+    "en": "CSV export failed"
   }
 ]

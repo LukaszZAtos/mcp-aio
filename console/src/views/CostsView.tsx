@@ -122,6 +122,7 @@ interface ScopedBudgetInfo {
   limitUsd?: number | null
   limitCalls?: number | null
   warningPct?: number
+  forecastThresholdPct?: number
   mode?: TokenBudgetMode
 }
 
@@ -131,6 +132,7 @@ interface TokenBudgetConfigInfo {
   limitUsd: number | null
   limitCalls: number | null
   warningPct: number | null
+  forecastThresholdPct?: number | null
   mode: TokenBudgetMode
   groupLimits?: Record<string, ScopedBudgetInfo>
   modelLimits?: Record<string, ScopedBudgetInfo>
@@ -421,6 +423,7 @@ function parseScopedLimits(value: unknown): Record<string, ScopedBudgetInfo> | u
       limitUsd: numOrNull(raw.limitUsd),
       limitCalls: numOrNull(raw.limitCalls),
       warningPct: numOrNull(raw.warningPct) ?? undefined,
+      forecastThresholdPct: numOrNull(raw.forecastThresholdPct) ?? undefined,
       mode: modeOrNull(raw.mode) ?? undefined,
     }
     out[name] = entry
@@ -438,6 +441,7 @@ function parseTokenBudgetConfig(value: unknown): TokenBudgetConfigInfo | null {
     limitUsd: numOrNull(value.limitUsd),
     limitCalls: numOrNull(value.limitCalls),
     warningPct: numOrNull(value.warningPct),
+    forecastThresholdPct: numOrNull(value.forecastThresholdPct),
     mode: modeOrNull(value.mode) ?? 'report',
     groupLimits: parseScopedLimits(value.groupLimits),
     modelLimits: parseScopedLimits(value.modelLimits),

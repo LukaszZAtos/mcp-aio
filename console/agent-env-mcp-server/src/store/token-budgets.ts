@@ -365,7 +365,7 @@ export class TokenBudgetStore {
           limitCalls: config.limitCalls ?? null,
           limitTokens: config.limitTokens,
           limitUsd: config.limitUsd,
-          warningPct: config.warningPct,
+          warningPct: config.forecastThresholdPct ?? 80,
           windowEnd: counter.windowEnd,
         })
         if (forecast.sufficientData && (forecast.status === 'warning' || forecast.status === 'critical')) {

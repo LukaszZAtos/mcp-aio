@@ -157,4 +157,10 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r555.budget.statusInsufficient': 'za malo probek',
   'r555.budget.statusOk': 'ok',
   'r555.budget.statusWarning': 'uwaga',
+  'r556.budget.errorForecastThreshold': 'Prog prognozy musi byc liczba od 0 do 100.',
+  'r556.budget.forecastThresholdLabel': 'Prog alertu prognozy (%)',
+  'r556.budget.trendHint': 'Prognozy wyczerpania grup, modeli i narzedzi w jednym widoku.',
+  'r556.budget.trendInsufficient': 'Za malo probek',
+  'r556.budget.trendProjected': 'Prognoza',
+  'r556.budget.trendTitle': 'Trend prognozy zakresow',
 }

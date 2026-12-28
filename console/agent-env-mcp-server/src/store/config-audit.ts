@@ -117,12 +117,21 @@ function boundMs(value: string | number | null | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
+export interface ConfigAuditAnchor {
+  version: 1
+  count: number
+  head: string | null
+  at: string
+}
+
 export class ConfigAuditStore {
   private readonly lockDir: string
   private lastPruned = 0
+  readonly anchorPath: string
 
   constructor(private readonly filePath: string) {
     this.lockDir = `${dirname(filePath)}/.locks`
+    this.anchorPath = `${dirname(filePath)}/config-audit-anchor.json`
   }
 
   /** R551: configurable retention; env wins over the 90-day default. */
@@ -259,6 +268,24 @@ export class ConfigAuditStore {
       await writeFileAtomic(this.filePath, next, { mode: 0o600 })
     })
     return entry
+  }
+
+  /** R556: save a signed chain checkpoint file (signature is verified by the server). */
+  async writeAnchor(anchor: ConfigAuditAnchor): Promise<void> {
+    await writeFileAtomic(this.anchorPath, `${JSON.stringify(anchor, null, 2)}\n`, { mode: 0o600 })
+  }
+
+  /** R556: read the saved anchor file, if any. */
+  async readAnchor(): Promise<ConfigAuditAnchor | null> {
+    const raw = await readFile(this.anchorPath, 'utf8').catch(() => null)
+    if (!raw) return null
+    try {
+      const parsed = JSON.parse(raw) as ConfigAuditAnchor
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.count !== 'number' || typeof parsed.head !== 'string') return null
+      return parsed
+    } catch {
+      return null
+    }
   }
 
   /** R555: verify the hash chain, ordering and per-entry integrity. */

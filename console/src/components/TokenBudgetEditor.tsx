@@ -4,6 +4,7 @@ import type { BudgetHistoryForecast } from '../lib/budget-history'
 import { apiRequest } from '../lib/api'
 import ScopeUsageSparkline from './ScopeUsageSparkline'
 import ScopeUsageComparison from './ScopeUsageComparison'
+import ScopeForecastTrend from './ScopeForecastTrend'
 import { __t } from '../lib/i18n'
 
 type BudgetPeriod = 'day' | 'week' | 'month'
@@ -15,6 +16,7 @@ interface ScopedOverrideInfo {
   limitUsd?: number | null
   limitCalls?: number | null
   warningPct?: number
+  forecastThresholdPct?: number
   mode?: BudgetMode
 }
 
@@ -24,6 +26,7 @@ interface BudgetConfigInfo {
   limitUsd: number | null
   limitCalls: number | null
   warningPct: number | null
+  forecastThresholdPct?: number | null
   mode: BudgetMode
   groupLimits?: Record<string, ScopedOverrideInfo>
   modelLimits?: Record<string, ScopedOverrideInfo>
@@ -93,6 +96,7 @@ interface ScopeFormRow {
   limitTokens: string
   limitUsd: string
   warningPct: string
+  forecastThresholdPct: string
   mode: '' | BudgetMode
 }
 
@@ -132,6 +136,7 @@ function scopesFromBudget(budget: BudgetConfigInfo | null): ScopeFormRow[] {
       limitTokens: inputValue(limit.limitTokens),
       limitUsd: inputValue(limit.limitUsd),
       warningPct: inputValue(limit.warningPct),
+      forecastThresholdPct: inputValue(limit.forecastThresholdPct),
       mode: limit.mode ?? '',
     })
   }
@@ -145,6 +150,7 @@ function scopesFromBudget(budget: BudgetConfigInfo | null): ScopeFormRow[] {
       limitTokens: inputValue(limit.limitTokens),
       limitUsd: inputValue(limit.limitUsd),
       warningPct: inputValue(limit.warningPct),
+      forecastThresholdPct: inputValue(limit.forecastThresholdPct),
       mode: limit.mode ?? '',
     })
   }
@@ -158,6 +164,7 @@ function scopesFromBudget(budget: BudgetConfigInfo | null): ScopeFormRow[] {
       limitTokens: inputValue(limit.limitTokens),
       limitUsd: inputValue(limit.limitUsd),
       warningPct: inputValue(limit.warningPct),
+      forecastThresholdPct: inputValue(limit.forecastThresholdPct),
       mode: limit.mode ?? '',
     })
   }
@@ -177,6 +184,7 @@ export default function TokenBudgetEditor({
   const [limitTokens, setLimitTokens] = useState(inputValue(initialBudget?.limitTokens))
   const [limitUsd, setLimitUsd] = useState(inputValue(initialBudget?.limitUsd))
   const [warningPct, setWarningPct] = useState(inputValue(initialBudget?.warningPct ?? defaultWarningPct ?? 80))
+  const [forecastThresholdPct, setForecastThresholdPct] = useState(inputValue(initialBudget?.forecastThresholdPct ?? 80))
   const [mode, setMode] = useState<BudgetMode>(initialBudget?.mode ?? defaultMode ?? 'enforce')
   const [scopes, setScopes] = useState<ScopeFormRow[]>(() => scopesFromBudget(initialBudget))
   const [busy, setBusy] = useState(false)
@@ -207,6 +215,7 @@ export default function TokenBudgetEditor({
     setLimitTokens(inputValue(budget?.limitTokens))
     setLimitUsd(inputValue(budget?.limitUsd))
     setWarningPct(inputValue(budget?.warningPct ?? defaultWarningPct ?? 80))
+    setForecastThresholdPct(inputValue(budget?.forecastThresholdPct ?? 80))
     setMode(budget?.mode ?? defaultMode ?? 'enforce')
     setScopes(scopesFromBudget(budget))
     setError(null)
@@ -219,7 +228,7 @@ export default function TokenBudgetEditor({
   function addScope(kind: 'group' | 'model' | 'tool') {
     setScopes((current) => [
       ...current,
-      { id: nextScopeId(), kind, enabled: true, name: '', limitCalls: '', limitTokens: '', limitUsd: '', warningPct: '', mode: '' },
+      { id: nextScopeId(), kind, enabled: true, name: '', limitCalls: '', limitTokens: '', limitUsd: '', warningPct: '', forecastThresholdPct: '', mode: '' },
     ])
   }
 
@@ -241,12 +250,22 @@ export default function TokenBudgetEditor({
     if (parsedWarning === null || Number.isNaN(parsedWarning) || parsedWarning < 1 || parsedWarning > 100) {
       return __t('r551.budget.errorWarning')
     }
+    const parsedForecastThreshold = parseOptionalNumber(forecastThresholdPct)
+    if (
+      parsedForecastThreshold === null ||
+      Number.isNaN(parsedForecastThreshold) ||
+      parsedForecastThreshold < 0 ||
+      parsedForecastThreshold > 100
+    ) {
+      return __t('r556.budget.errorForecastThreshold')
+    }
     const payload: Record<string, unknown> = {
       period,
       limitCalls: parsedCalls,
       limitTokens: parsedTokens,
       limitUsd: parsedUsd,
       warningPct: Math.round(parsedWarning),
+      forecastThresholdPct: parsedForecastThreshold,
       mode,
     }
     const groupLimits: Record<string, Record<string, unknown>> = {}
@@ -261,8 +280,18 @@ export default function TokenBudgetEditor({
       const tokens = parseOptionalNumber(row.limitTokens)
       const usd = parseOptionalNumber(row.limitUsd)
       const warn = parseOptionalNumber(row.warningPct)
-      if (Number.isNaN(calls) || Number.isNaN(tokens) || Number.isNaN(usd) || Number.isNaN(warn)) {
+      const forecastThreshold = parseOptionalNumber(row.forecastThresholdPct)
+      if (
+        Number.isNaN(calls) ||
+        Number.isNaN(tokens) ||
+        Number.isNaN(usd) ||
+        Number.isNaN(warn) ||
+        Number.isNaN(forecastThreshold)
+      ) {
         return __t('r551.budget.errorNumber')
+      }
+      if (forecastThreshold !== null && (forecastThreshold < 0 || forecastThreshold > 100)) {
+        return __t('r556.budget.errorForecastThreshold')
       }
       const entry: Record<string, unknown> = {}
       if (!row.enabled) entry.enabled = false
@@ -271,6 +300,7 @@ export default function TokenBudgetEditor({
       if (tokens !== null) entry.limitTokens = tokens
       if (usd !== null) entry.limitUsd = usd
       if (warn !== null) entry.warningPct = warn
+      if (forecastThreshold !== null) entry.forecastThresholdPct = forecastThreshold
       if (row.mode) entry.mode = row.mode
       if (Object.keys(entry).length === 0) return __t('r551.budget.errorScopeEmpty', { 0: name })
       if (row.kind === 'group' && row.enabled && calls === null && tokens === null && usd === null) {
@@ -471,6 +501,20 @@ export default function TokenBudgetEditor({
             disabled={busy}
           />
         </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r556.budget.forecastThresholdLabel')}</span>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            data-budget-forecast-threshold
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+            value={forecastThresholdPct}
+            onChange={(event) => setForecastThresholdPct(event.target.value)}
+            disabled={busy}
+          />
+        </label>
       </div>
 
       <div className="space-y-2">
@@ -577,6 +621,20 @@ export default function TokenBudgetEditor({
                     disabled={busy}
                   />
                 </label>
+                <label className="block min-w-0 flex-1 space-y-1">
+                  <span className="text-micro text-muted-ink">{__t('r556.budget.forecastThresholdLabel')}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    data-scope-forecast-threshold={`${row.kind}:${row.name.trim()}`}
+                    className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+                    value={row.forecastThresholdPct}
+                    onChange={(event) => updateScope(row.id, { forecastThresholdPct: event.target.value })}
+                    disabled={busy}
+                  />
+                </label>
                 <div className="flex items-end gap-2">
                   <label className="flex items-center gap-1 pb-2 text-micro text-ink">
                     <input
@@ -669,6 +727,22 @@ export default function TokenBudgetEditor({
           </div>
         )}
       </div>
+
+      {selected && (selected.scopedSnapshots ?? []).length > 0 && (
+        <ScopeForecastTrend
+          entries={(selected.scopedSnapshots ?? []).map((item) => ({
+            scopeType: item.scopeType,
+            scopeName: item.scopeName,
+            history: item.history ?? [],
+            historyForecast: item.historyForecast ?? null,
+            forecastThresholdPct:
+              item.historyForecast?.warningPct ??
+              (selected.budget
+                ? selected.budget.forecastThresholdPct ?? 80
+                : 80),
+          }))}
+        />
+      )}
 
       {selected && (() => {
         const entries: Array<{ scopeType: 'key' | 'group' | 'model' | 'tool'; scopeName: string; history: ScopeHistoryInfo[] }> = [

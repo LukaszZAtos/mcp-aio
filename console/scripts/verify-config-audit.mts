@@ -22,21 +22,83 @@ function usage(message?: string): never {
   if (message) process.stderr.write(`ERROR ${message}\n`)
   process.stderr.write(
     'USAGE tsx scripts/verify-config-audit.mts --file <path> (--signature <sig> | --signature-file <path>) (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>] [--active-key-id <id>] [--transition-until <iso>]\n' +
-      '   or tsx scripts/verify-config-audit.mts --manifest <package.json> [--dir <export-dir>] (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>] [--active-key-id <id>] [--transition-until <iso>]\n',
+      '   or tsx scripts/verify-config-audit.mts --manifest <package.json> [--dir <export-dir>] (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>] [--active-key-id <id>] [--transition-until <iso>]\n' +
+      '   or tsx scripts/verify-config-audit.mts --file <audit.jsonl> --chain\n' +
+      '   or tsx scripts/verify-config-audit.mts --file <audit.jsonl> --anchor <anchor.json> (--key <secret> | --keyring <json> | --keyring-file <path>) [--key-id <id>]\n',
   )
   process.exit(2)
 }
 
 const args = process.argv.slice(2)
 const opts: Record<string, string> = {}
+const booleanFlags = new Set(['chain'])
 for (let i = 0; i < args.length; i += 1) {
   const arg = args[i]!
   if (!arg.startsWith('--')) usage(`unexpected argument: ${arg}`)
   const key = arg.slice(2)
+  if (booleanFlags.has(key)) {
+    opts[key] = 'true'
+    continue
+  }
   const value = args[i + 1]
   if (value === undefined) usage(`missing value for --${key}`)
   opts[key] = value
   i += 1
+}
+
+function verifyJsonlChainText(raw: string): {
+  valid: boolean
+  count: number
+  head: string | null
+  reason: string | null
+  index: number | null
+  brokenAt: string | null
+  expectedPrev: string | null
+  actualPrev: string | null
+} {
+  const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean)
+  let expectedPrev: string | null = null
+  let head: string | null = null
+  const fail = (reason: string, index: number, brokenAt: string | null, actualPrev: string | null) => ({
+    valid: false,
+    count: lines.length,
+    head,
+    reason,
+    index,
+    brokenAt,
+    expectedPrev,
+    actualPrev,
+  })
+  for (let index = 0; index < lines.length; index += 1) {
+    let entry: Record<string, unknown>
+    try {
+      entry = JSON.parse(lines[index]!) as Record<string, unknown>
+    } catch {
+      return fail('corrupt-entry', index, null, null)
+    }
+    if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string') return fail('corrupt-entry', index, null, null)
+    if (typeof entry.hash !== 'string' || !entry.hash) return fail('missing-hash', index, entry.id, null)
+    const prevHash = typeof entry.prevHash === 'string' ? entry.prevHash : null
+    if (prevHash !== expectedPrev) return fail('broken-link', index, entry.id, prevHash)
+    const payload: string = JSON.stringify({
+      id: entry.id,
+      at: entry.at,
+      actor: entry.actor,
+      actorRole: entry.actorRole ?? null,
+      category: entry.category,
+      action: entry.action,
+      target: entry.target,
+      before: entry.before ?? null,
+      after: entry.after ?? null,
+      note: entry.note ?? null,
+      prevHash,
+    })
+    const computed: string = createHash('sha256').update(payload).digest('hex')
+    if (computed !== entry.hash) return fail('invalid-hash', index, entry.id, prevHash)
+    expectedPrev = entry.hash
+    head = entry.hash
+  }
+  return { valid: true, count: lines.length, head, reason: null, index: null, brokenAt: null, expectedPrev: null, actualPrev: null }
 }
 
 const env = process.env
@@ -94,6 +156,93 @@ async function applyKeyOptions(): Promise<void> {
     return
   }
   usage('--key or --keyring (or --keyring-file) is required')
+}
+
+if (opts.chain) {
+  const chainFile = opts.file
+  if (!chainFile) usage('--chain requires --file <path>')
+  let rawChain: string
+  try {
+    rawChain = await readFile(chainFile, 'utf8')
+  } catch (error) {
+    usage(`cannot read file ${chainFile}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const chainResult = verifyJsonlChainText(rawChain)
+  if (chainResult.valid) {
+    process.stdout.write(`VALID chain file=${chainFile} count=${chainResult.count} head=${chainResult.head ?? 'none'}\n`)
+    process.exit(0)
+  }
+  process.stdout.write(
+    `INVALID chain file=${chainFile} error=${chainResult.reason ?? 'invalid-chain'} index=${chainResult.index ?? 'unknown'} brokenAt=${chainResult.brokenAt ?? 'unknown'} expectedPrev=${chainResult.expectedPrev ?? 'none'} actualPrev=${chainResult.actualPrev ?? 'none'}\n`,
+  )
+  process.exit(1)
+}
+
+if (opts.anchor) {
+  const anchorPath = opts.anchor
+  const dataPath = opts.file
+  if (!dataPath) usage('--anchor requires --file <audit.jsonl>')
+  let rawAnchor: string
+  try {
+    rawAnchor = await readFile(anchorPath, 'utf8')
+  } catch (error) {
+    usage(`cannot read anchor ${anchorPath}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  let rawData: string
+  try {
+    rawData = await readFile(dataPath, 'utf8')
+  } catch (error) {
+    usage(`cannot read file ${dataPath}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  let parsedAnchor: { anchor?: Record<string, unknown>; signature?: string; keyId?: string | null } | null = null
+  try {
+    parsedAnchor = JSON.parse(rawAnchor) as { anchor?: Record<string, unknown>; signature?: string; keyId?: string | null }
+  } catch (error) {
+    usage(`anchor is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const anchor = parsedAnchor?.anchor
+  if (!anchor || typeof anchor.count !== 'number' || (typeof anchor.head !== 'string' && anchor.head !== null)) {
+    process.stdout.write(`INVALID anchor=${anchorPath} error=anchor-invalid\n`)
+    process.exit(1)
+  }
+  await applyKeyOptions()
+  const sigResult = verifyConfigAuditSignature({
+    body: JSON.stringify(anchor),
+    signature: parsedAnchor?.signature ?? '',
+    keyId: opts['key-id'] ?? parsedAnchor?.keyId ?? null,
+  })
+  if (!sigResult.valid) {
+    process.stdout.write(
+      `INVALID anchor=${anchorPath} error=${sigResult.error ?? 'invalid-signature'} keyId=${sigResult.keyId ?? 'unknown'}\n`,
+    )
+    process.exit(1)
+  }
+  const chainResult = verifyJsonlChainText(rawData)
+  if (!chainResult.valid) {
+    process.stdout.write(
+      `INVALID anchor=${anchorPath} error=anchor-chain-invalid chainError=${chainResult.reason ?? 'invalid-chain'} index=${chainResult.index ?? 'unknown'}\n`,
+    )
+    process.exit(1)
+  }
+  if (chainResult.count < anchor.count) {
+    process.stdout.write(
+      `INVALID anchor=${anchorPath} error=anchor-count-mismatch expected=${anchor.count} actual=${chainResult.count}\n`,
+    )
+    process.exit(1)
+  }
+  const lines = rawData.split('\n').map((line) => line.trim()).filter(Boolean)
+  const prefixEntry = anchor.count === 0 ? null : (JSON.parse(lines[anchor.count - 1]!) as { hash?: string })
+  const prefixHead = anchor.count === 0 ? null : prefixEntry?.hash ?? null
+  if (prefixHead !== anchor.head) {
+    process.stdout.write(
+      `INVALID anchor=${anchorPath} error=anchor-head-mismatch expected=${String(anchor.head ?? 'none')} actual=${prefixHead ?? 'none'}\n`,
+    )
+    process.exit(1)
+  }
+  process.stdout.write(
+    `VALID anchor=${anchorPath} file=${dataPath} count=${anchor.count} head=${String(anchor.head ?? 'none')} keyId=${sigResult.keyId} currentCount=${chainResult.count}\n`,
+  )
+  process.exit(0)
 }
 
 if (opts.manifest) {

@@ -1,0 +1,20 @@
+{
+  "r556.budget.errorForecastThreshold": "Umbral de pronostico debe ser a number between 0 and 100.",
+  "r556.budget.forecastThresholdLabel": "Forecast alert threshold (%) (es)",
+  "r556.budget.trendTitle": "Scope forecast trend (es)",
+  "r556.budget.trendHint": "Grupo, modelo and herramienta exhaustion pronosticos en una vista.",
+  "r556.budget.trendProjected": "Proyectado",
+  "r556.budget.trendInsufficient": "Pocas muestras",
+  "r556.gate.actionRestoreBatch": "restauracion masiva",
+  "r556.gate.bulkRestored": "Restaurados: {0}, fallidos: {1}.",
+  "r556.gate.editExpiry": "Caducidad de aprobacion",
+  "r556.gate.saveExpiry": "Guardar caducidad",
+  "r556.gate.expiryUpdated": "Caducidad de aprobacion actualizada: {0}.",
+  "r556.gate.invalidExpiryEdit": "Introduce a valid expiry date and time.",
+  "r556.gate.expiringFilter": "Solo proximos a caducar",
+  "r556.gate.expiringDays": "Dias de ventana",
+  "r556.gate.restoreSelected": "Restaurar seleccionados ({0})",
+  "r556.headers.exportCsv": "Exportar cumplimiento CSV",
+  "r556.headers.exporting": "Exportaring...",
+  "r556.headers.exportError": "CSV export fallidos"
+}

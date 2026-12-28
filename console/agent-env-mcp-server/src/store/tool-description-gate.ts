@@ -805,6 +805,71 @@ export class ToolDescriptionGateStore {
     return events
   }
 
+  /**
+   * R556: change an approved entry's expiry without unapproval. The entry
+   * stays approved and no pending record is created; only the deadline moves.
+   */
+  async updateApprovalExpiry(
+    subject: string,
+    actor: string,
+    expiresAt: string | null,
+    subjectKind?: ToolDescriptionSubjectKind,
+  ): Promise<{
+    ok: boolean
+    error?: string
+    approved?: ApprovedToolDescription
+    previousExpiresAt?: string | null
+    direction?: 'set' | 'extended' | 'shortened' | 'cleared'
+  }> {
+    await this.flush()
+    this.expireDueApprovals(Date.now())
+    let approvedKey: string | null = null
+    if (subjectKind) {
+      const key = subjectKey(subjectKind, subject)
+      if (this.state.approved[key]) approvedKey = key
+    } else if (this.state.approved[subject]) {
+      approvedKey = subject
+    } else {
+      for (const [key, approved] of Object.entries(this.state.approved)) {
+        if ((approved.subject ?? approved.tool) === subject || approved.tool === subject) {
+          approvedKey = key
+          break
+        }
+      }
+    }
+    if (!approvedKey) return { ok: false, error: 'no-approved-description' }
+    const current = this.state.approved[approvedKey]
+    if (!current) return { ok: false, error: 'no-approved-description' }
+    let normalized: string | null = null
+    if (expiresAt !== null && String(expiresAt).trim() !== '') {
+      const ms = Date.parse(String(expiresAt))
+      if (!Number.isFinite(ms) || ms <= Date.now()) return { ok: false, error: 'invalid-expires-at' }
+      normalized = new Date(ms).toISOString()
+    }
+    const previousExpiresAt = current.expiresAt ?? null
+    const previousMs = previousExpiresAt ? Date.parse(previousExpiresAt) : Number.NaN
+    const nextMs = normalized ? Date.parse(normalized) : Number.NaN
+    const direction: 'set' | 'extended' | 'shortened' | 'cleared' =
+      normalized === null
+        ? 'cleared'
+        : !Number.isFinite(previousMs)
+          ? 'set'
+          : nextMs > previousMs
+            ? 'extended'
+            : nextMs < previousMs
+              ? 'shortened'
+              : 'set'
+    const approved: ApprovedToolDescription = {
+      ...current,
+      expiresAt: normalized,
+    }
+    this.state.approved[approvedKey] = approved
+    this.state.updatedAt = new Date().toISOString()
+    this.persist()
+    await this.flush()
+    return { ok: true, approved, previousExpiresAt, direction }
+  }
+
   /** R555: one-click restore of an unapproved/expired description from its previous approved state. */
   async restore(
     tool: string,

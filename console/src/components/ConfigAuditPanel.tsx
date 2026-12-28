@@ -83,6 +83,15 @@ interface ConfigAuditEntry {
   note: string | null
 }
 
+function expiryLocalInput(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) return ''
+  const date = new Date(ms)
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: number }) {
   const [gate, setGate] = useState<GateStatus | null>(null)
   const [audit, setAudit] = useState<ConfigAuditEntry[]>([])
@@ -91,6 +100,13 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [feedback, setFeedback] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [expiryInput, setExpiryInput] = useState('')
+  const [restoreSelected, setRestoreSelected] = useState<Record<string, { tool: string; kind?: PendingDescription['subjectKind'] }>>({})
+  const [restoringBulk, setRestoringBulk] = useState(false)
+  const [restoreFeedback, setRestoreFeedback] = useState<string | null>(null)
+  const [approvedExpiryDrafts, setApprovedExpiryDrafts] = useState<Record<string, string>>({})
+  const [savingExpiryKey, setSavingExpiryKey] = useState<string | null>(null)
+  const [expiringOnly, setExpiringOnly] = useState(false)
+  const [expiryDays, setExpiryDays] = useState('7')
   const [busyTool, setBusyTool] = useState<string | null>(null)
   const [changingMode, setChangingMode] = useState(false)
   const [kindFilter, setKindFilter] = useState<'all' | 'tool' | 'resource' | 'prompt' | 'skill'>('all')
@@ -106,7 +122,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [bulkBusy, setBulkBusy] = useState(false)
   const [gateHistory, setGateHistory] = useState<ConfigAuditEntry[]>([])
   const [historyKind, setHistoryKind] = useState<'all' | 'tool' | 'resource' | 'prompt' | 'skill'>('all')
-  const [historyAction, setHistoryAction] = useState<'all' | 'approve' | 'reject' | 'approve_all' | 'unapprove' | 'unapprove_batch'>('all')
+  const [historyAction, setHistoryAction] = useState<'all' | 'approve' | 'reject' | 'approve_all' | 'unapprove' | 'unapprove_batch' | 'expire' | 'restore' | 'restore_batch'>('all')
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -199,6 +215,75 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
       setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
     } finally {
       setBusyTool(null)
+    }
+  }
+
+  function toggleRestoreSelected(item: PendingDescription): void {
+    const key = `${item.subjectKind ?? 'tool'}:${item.tool}`
+    setRestoreSelected((current) => {
+      const next = { ...current }
+      if (next[key]) delete next[key]
+      else next[key] = { tool: item.tool, kind: item.subjectKind }
+      return next
+    })
+  }
+
+  async function restoreSelectedBulk(): Promise<void> {
+    const items = Object.values(restoreSelected)
+    if (items.length === 0) return
+    setRestoringBulk(true)
+    setError(null)
+    setRestoreFeedback(null)
+    try {
+      const result = await apiRequest<{ ok: boolean; restoredCount: number; failedCount: number; failed: Array<{ tool: string; error: string }> }>(
+        '/api/tool-description-gate/restore-batch',
+        { method: 'POST', body: JSON.stringify({ items, note: note.trim() || null }) },
+      )
+      setRestoreFeedback(
+        __t('r556.gate.bulkRestored', { 0: String(result.restoredCount ?? 0), 1: String(result.failedCount ?? 0) }) +
+          (result.failed?.length ? ` (${result.failed.map((entry) => `${entry.tool}: ${entry.error}`).join(', ')})` : ''),
+      )
+      setRestoreSelected({})
+      setNote('')
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
+    } finally {
+      setRestoringBulk(false)
+    }
+  }
+
+  async function saveApprovedExpiry(item: ApprovedDescription): Promise<void> {
+    const key = approvedKey(item)
+    const raw = approvedExpiryDrafts[key] ?? expiryLocalInput(item.expiresAt)
+    let expiresAt: string | null = null
+    if (raw.trim()) {
+      const ms = Date.parse(raw.trim())
+      if (!Number.isFinite(ms)) {
+        setError(__t('r556.gate.invalidExpiryEdit'))
+        return
+      }
+      expiresAt = new Date(ms).toISOString()
+    }
+    setSavingExpiryKey(key)
+    setError(null)
+    setFeedback(null)
+    try {
+      await apiRequest('/api/tool-description-gate/approved/expiry', {
+        method: 'PATCH',
+        body: JSON.stringify({ tool: item.subject ?? item.tool, kind: item.subjectKind ?? 'tool', expiresAt }),
+      })
+      setFeedback(__t('r556.gate.expiryUpdated', { 0: item.subject ?? item.tool }))
+      setApprovedExpiryDrafts((current) => {
+        const next = { ...current }
+        delete next[key]
+        return next
+      })
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r550.guard.errorDecision'))
+    } finally {
+      setSavingExpiryKey(null)
     }
   }
 
@@ -314,8 +399,18 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     return 'tool'
   }
 
-  const approvedEntries = approved
+  const parsedExpiryDays = Number.parseInt(expiryDays, 10)
+  const expiryWindowDays = Number.isFinite(parsedExpiryDays) && parsedExpiryDays >= 1 ? Math.min(parsedExpiryDays, 3650) : 7
+  const expiryHorizon = Date.now() + expiryWindowDays * 24 * 60 * 60 * 1000
+  const approvedEntries = expiringOnly
+    ? approved.filter((item) => {
+        if (!item.expiresAt) return false
+        const ms = Date.parse(item.expiresAt)
+        return Number.isFinite(ms) && ms <= expiryHorizon
+      })
+    : approved
   const selectedApprovedCount = Object.keys(selectedApproved).length
+  const selectedRestoreCount = Object.keys(restoreSelected).length
   const filteredHistory = gateHistory.filter((entry) => {
     if (historyAction !== 'all' && entry.action !== historyAction) return false
     if (historyKind !== 'all' && entrySubjectKind(entry) !== historyKind) return false
@@ -435,6 +530,23 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
             <span className="block text-micro text-muted-ink">{__t('r555.gate.expiryHint')}</span>
           </label>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-restore-selected
+            disabled={restoringBulk || selectedRestoreCount === 0}
+            onClick={() => void restoreSelectedBulk()}
+            className="inline-flex items-center gap-1 rounded border border-line bg-raised px-2.5 py-1 text-xs text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3" />
+            {__t('r556.gate.restoreSelected', { 0: String(selectedRestoreCount) })}
+          </button>
+          {restoreFeedback && (
+            <span className="text-xs text-ok" role="status" data-restore-batch-feedback>
+              {restoreFeedback}
+            </span>
+          )}
+        </div>
         {pending.length === 0 ? (
           <p className="text-xs text-muted-ink">{__t('r550.guard.pendingEmpty')}</p>
         ) : filteredPending.length === 0 ? (
@@ -454,6 +566,13 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <input
+                      type="checkbox"
+                      data-pending-restore-checkbox={`${item.subjectKind ?? 'tool'}:${item.tool}`}
+                      checked={Boolean(restoreSelected[`${item.subjectKind ?? 'tool'}:${item.tool}`])}
+                      onChange={() => toggleRestoreSelected(item)}
+                      aria-label={`${item.subjectKind ?? 'tool'}:${item.tool}`}
+                    />
                     {item.previousDescription && (
                       <button
                         type="button"
@@ -542,16 +661,40 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
             <h3 className="text-xs font-semibold text-ink">{__t('r554.gate.approvedTitle')}</h3>
             <p className="text-xs text-muted-ink">{__t('r554.gate.approvedHint', { 0: String(approvedEntries.length) })}</p>
           </div>
-          <button
-            type="button"
-            data-unapprove-selected
-            disabled={selectedApprovedCount === 0}
-            onClick={() => setBulkConfirmOpen(true)}
-            className="inline-flex items-center gap-1 rounded border border-danger/60 px-2.5 py-1 text-xs text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
-          >
-            <Trash2 className="h-3 w-3" />
-            {__t('r554.gate.unapproveSelected', { 0: String(selectedApprovedCount) })}
-          </button>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs text-muted-ink">
+              <input
+                type="checkbox"
+                data-approved-expiring-filter
+                checked={expiringOnly}
+                onChange={(event) => setExpiringOnly(event.target.checked)}
+              />
+              {__t('r556.gate.expiringFilter')}
+            </label>
+            <label className="block space-y-1 text-xs">
+              <input
+                type="number"
+                min={1}
+                max={3650}
+                data-approved-expiring-days
+                value={expiryDays}
+                onChange={(event) => setExpiryDays(event.target.value)}
+                disabled={!expiringOnly}
+                aria-label={__t('r556.gate.expiringDays')}
+                className="w-20 rounded border border-line bg-canvas px-2 py-1 font-mono text-ink disabled:opacity-50"
+              />
+            </label>
+            <button
+              type="button"
+              data-unapprove-selected
+              disabled={selectedApprovedCount === 0}
+              onClick={() => setBulkConfirmOpen(true)}
+              className="inline-flex items-center gap-1 rounded border border-danger/60 px-2.5 py-1 text-xs text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
+            >
+              <Trash2 className="h-3 w-3" />
+              {__t('r554.gate.unapproveSelected', { 0: String(selectedApprovedCount) })}
+            </button>
+          </div>
         </div>
         <div className="max-h-56 divide-y divide-line overflow-auto rounded-md border border-line">
           {approvedEntries.length === 0 ? (
@@ -560,7 +703,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
             approvedEntries.map((item) => {
               const key = approvedKey(item)
               return (
-                <label key={key} className="flex items-center gap-2 p-2 text-xs" data-approved-item={key}>
+                <div key={key} className="flex flex-wrap items-center gap-2 p-2 text-xs" data-approved-item={key}>
                   <input
                     type="checkbox"
                     data-approved-checkbox={key}
@@ -572,7 +715,24 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     {item.subjectKind ?? 'tool'} · {item.source}
                     {item.expiresAt ? ` · ${formatTimestamp(item.expiresAt)}` : ''}
                   </span>
-                </label>
+                  <input
+                    type="datetime-local"
+                    data-approved-expiry-input={key}
+                    value={approvedExpiryDrafts[key] ?? expiryLocalInput(item.expiresAt)}
+                    onChange={(event) => setApprovedExpiryDrafts((current) => ({ ...current, [key]: event.target.value }))}
+                    aria-label={`${__t('r556.gate.editExpiry')}: ${item.subject ?? item.tool}`}
+                    className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-micro text-ink"
+                  />
+                  <button
+                    type="button"
+                    data-approved-expiry-save={key}
+                    disabled={savingExpiryKey === key}
+                    onClick={() => void saveApprovedExpiry(item)}
+                    className="rounded border border-line bg-raised px-2 py-0.5 text-micro text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+                  >
+                    {__t('r556.gate.saveExpiry')}
+                  </button>
+                </div>
               )
             })
           )}
@@ -617,6 +777,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                 <option value="unapprove_batch">{__t('r554.gate.actionUnapproveBatch')}</option>
                 <option value="expire">{__t('r555.gate.actionExpire')}</option>
                 <option value="restore">{__t('r555.gate.actionRestore')}</option>
+                <option value="restore_batch">{__t('r556.gate.actionRestoreBatch')}</option>
               </select>
             </label>
           </div>
