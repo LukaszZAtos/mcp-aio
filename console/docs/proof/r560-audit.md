@@ -50,7 +50,7 @@ Existing tests updated for the new methods CSV `trend` column (`r557-headers-...
 - Full `npm test`: pass — 140 commands in 772 s, exit 0.
 - CI run `52323662320` on `8d3bfebb`: success.
 - Startup and memory gate run `52323662244` on `8d3bfebb`: success. `coldStartMs` median 743.55 ms (min 721.82, max 770.22, p95 768.33, stdev 11.35, 31 samples) ≤ 950 ms; `rssAfterStartMb` 116.07 MB ≤ 218 MB; `rssAfter100CallsMb` 163.68 MB ≤ 270 MB; all checks pass, no warnings.
-- Rolling window comparison: `STARTUP_PROFILE_COMPARE status=ok previousRun=52314142031 currentRun=52323662244 windowCount=5 totalDeltaMs=14 modulesDeltaMs=7 initDeltaMs=5 routesDeltaMs=1 windowModulesMedianMs=464 windowModulesStdevMs=69.6 warnings=none`. The window now has 5 profiles total (R558/R559/R560); after this R560 profile the post-R559 count is 3, leaving 2 more required before the next `coldStartMs` decision.
+- Rolling window comparison: `STARTUP_PROFILE_COMPARE status=ok previousRun=52314142031 currentRun=52323662244 windowCount=5 totalDeltaMs=14 modulesDeltaMs=7 initDeltaMs=5 routesDeltaMs=1 windowModulesMedianMs=464 windowModulesStdevMs=69.6 warnings=none`. The window now has 5 profile artifacts total (R558/R559/R560); after this R560 profile the post-R559 count is 3, leaving 2 more required before the next `coldStartMs` decision.
 
 ## Commits
 
@@ -58,7 +58,8 @@ Existing tests updated for the new methods CSV `trend` column (`r557-headers-...
 - `ed31c2c2` feat(console): R560 forecast 30d/persistence, per-method trend, automatic anchor mismatch alerts (includes tests, i18n, docs, CHANGELOG, site point and this proof)
 - `4f427da0` chore(site): refresh hero screenshots and build id for R560
 - `8d3bfebb` docs: record R560 gate results and full test run
-- final proof/CI results commit: to record
+- `77d7c38c` docs: record R560 CI, startup gate and rolling window results
+- final docs fix commit: verify-docs wording (`5 profile artifacts`)
 
 ## Blockers and R561 candidates
 
