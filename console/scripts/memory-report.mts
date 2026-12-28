@@ -3,6 +3,10 @@ export interface MemoryThresholdCheck {
   actual: number
   limit: number
   ok: boolean
+  /** R561: comparison baseline used for the ratio check (e.g. GC baseline floor). */
+  baselineMb?: number
+  /** R561: unfloored ratio percentage for the gate log. */
+  rawActual?: number
 }
 
 export interface MemorySpread {

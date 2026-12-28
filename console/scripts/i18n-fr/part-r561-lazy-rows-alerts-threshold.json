@@ -1,0 +1,13 @@
+{
+  "r561.budget.resetFilter": "Reinitialiser le filtre de prevision",
+  "r561.audit.alertsFilter": "Alertes d ancre uniquement",
+  "r561.audit.alertsFilterActive": "Filtre alertes d ancre : actif",
+  "r561.audit.alertsExport": "Exporter les alertes CSV",
+  "r561.audit.alertsExporting": "Export en cours...",
+  "r561.audit.alertsExportError": "Echec de l export des alertes",
+  "r561.audit.alertsEmpty": "Aucune entree anchor_mismatch_alert",
+  "r561.headers.methodThresholdsTitle": "Seuils d alerte par methode",
+  "r561.headers.methodThresholdsHint": "Remplacer le pourcentage global pour une methode MCP ; vide utilise le global.",
+  "r561.headers.methodThresholdSaved": "Seuil de methode {0} : {1}%",
+  "r561.headers.errorMethodThreshold": "Impossible d enregistrer le seuil de methode"
+}

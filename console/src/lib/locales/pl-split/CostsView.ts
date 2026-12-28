@@ -184,4 +184,5 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r559.budget.presetAll': 'Caly czas',
   'r559.budget.presets': 'Presety czasu',
   'r560.budget.preset30d': '30d',
+  'r561.budget.resetFilter': 'Reset filtra prognoz',
 }

@@ -5,6 +5,15 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R561 next lazy route stores, trend rows CSV, anchor alert filter/export, per-method thresholds (28 December 2026)
+
+- **Lazy route stores** (`server.ts`): latency monitor, fleet coordinator, model benchmark (+ markdown renderer) and resumable runs load only on first route call; four async chunks; local startup median 598 ms -> 433 ms (`modules` 495 -> 362 ms), details in `docs/proof/r561-audit.md`.
+- **`coldStartMs` decision**: stays 950 ms; R560 produced 4 CI profile artifacts and the rule required 5, so 1 was missing.
+- **Memory stability** (`scripts/memory-load.mts`, `scripts/memory-report.mts`): keeps the 120 MB GC baseline floor and 20% limit, logs `baseline=max(start,floor)=120MB, rawVsStart=...%`, and records `baselineMb`/`rawActual` in the report.
+- **Trend rows CSV** (`server.ts`): `mode=methods&trendFormat=rows` outputs one row per method/bucket with `bucket_start`, `trend_requests`, `trend_mismatches`, RFC 4180 + formula protection, 400 `invalid-header-trend-format`.
+- **Anchor alert filter/export and forecast reset** (`server.ts`, `ConfigAuditPanel.tsx`, `TokenBudgetEditor.tsx`): config audit `action` filter for listing/CSV/JSONL/XLSX, panel toggle/export for `anchor_mismatch_alert`, config audit CSV formula guard, Costs reset button clearing `mcp-aio.forecastHistoryFilter.v1`.
+- **Per-method alert thresholds** (`runtime-settings.ts`, `server.ts`, `HeaderMismatchSettingsPanel.tsx`): `methodAlertThresholds` config merge/null overrides, audited at `mcp-headers.method-alert-threshold`, `byMethod[].alertThresholdPct`, `alert.methodAlerts`, alert/suggestion inclusion, panel inputs and save buttons.
+
 ### R560 lazy route stores, forecast 30d/persistence, per-method trend, automatic anchor mismatch alerts (28 December 2026)
 
 - **Lazy route stores** (`server.ts`): memory fusion, trace prompt optimizer and timeline debugger/Dojo replay load as separate async chunks on first route use via dynamic imports and `createLazyServiceProxy`; timeline functions are imported inside routes.

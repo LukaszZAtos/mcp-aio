@@ -1,0 +1,13 @@
+{
+  "r561.budget.resetFilter": "Prognosefilter zuruecksetzen",
+  "r561.audit.alertsFilter": "Nur Ankeralarme",
+  "r561.audit.alertsFilterActive": "Ankeralarmfilter: aktiv",
+  "r561.audit.alertsExport": "Alarme als CSV exportieren",
+  "r561.audit.alertsExporting": "Exportiere...",
+  "r561.audit.alertsExportError": "Alarmexport fehlgeschlagen",
+  "r561.audit.alertsEmpty": "Keine anchor_mismatch_alert-Eintraege",
+  "r561.headers.methodThresholdsTitle": "Schwellen pro Methode",
+  "r561.headers.methodThresholdsHint": "Globalen Alarmschwellenwert fuer eine MCP-Methode ueberschreiben; leer nutzt global.",
+  "r561.headers.methodThresholdSaved": "Methodenschwelle {0}: {1}%",
+  "r561.headers.errorMethodThreshold": "Methodenschwelle konnte nicht gespeichert werden"
+}

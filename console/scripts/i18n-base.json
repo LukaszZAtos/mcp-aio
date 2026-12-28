@@ -13078,5 +13078,60 @@
     "key": "r560.headers.methodTrend",
     "pl": "Trend",
     "en": "Trend"
+  },
+  {
+    "key": "r561.budget.resetFilter",
+    "pl": "Reset filtra prognoz",
+    "en": "Reset forecast filter"
+  },
+  {
+    "key": "r561.audit.alertsFilter",
+    "pl": "Tylko alerty kotwic",
+    "en": "Anchor alerts only"
+  },
+  {
+    "key": "r561.audit.alertsFilterActive",
+    "pl": "Filtr alertow kotwic: wlaczony",
+    "en": "Anchor alerts filter: on"
+  },
+  {
+    "key": "r561.audit.alertsExport",
+    "pl": "Eksport alertow CSV",
+    "en": "Export alerts CSV"
+  },
+  {
+    "key": "r561.audit.alertsExporting",
+    "pl": "Eksportowanie...",
+    "en": "Exporting..."
+  },
+  {
+    "key": "r561.audit.alertsExportError",
+    "pl": "Eksport alertow nieudany",
+    "en": "Alerts export failed"
+  },
+  {
+    "key": "r561.audit.alertsEmpty",
+    "pl": "Brak alertow anchor_mismatch_alert",
+    "en": "No anchor_mismatch_alert entries"
+  },
+  {
+    "key": "r561.headers.methodThresholdsTitle",
+    "pl": "Progi alertu per metoda",
+    "en": "Per-method alert thresholds"
+  },
+  {
+    "key": "r561.headers.methodThresholdsHint",
+    "pl": "Nadpisz globalny procent alertu dla wybranej metody MCP; puste uzywa globalnego progu.",
+    "en": "Override the global alert percentage for a specific MCP method; empty uses the global threshold."
+  },
+  {
+    "key": "r561.headers.methodThresholdSaved",
+    "pl": "Prog metody {0}: {1}%",
+    "en": "Method threshold {0}: {1}%"
+  },
+  {
+    "key": "r561.headers.errorMethodThreshold",
+    "pl": "Nie udalo sie zapisac progu metody",
+    "en": "Could not save the method threshold"
   }
 ]

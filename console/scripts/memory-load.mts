@@ -380,12 +380,18 @@ async function runSingleSample(): Promise<void> {
     const checks: MemoryThresholdCheck[] = [
       { metric: 'rssAfter100Mb', actual: rssAfter100Mb, limit: 450, ok: rssAfter100Mb <= 450 },
       { metric: 'growthFinalVs100Pct', actual: growthFinalVs100Pct, limit: 15, ok: growthFinalVs100Pct <= 15 },
-      {
-        metric: 'rssAfterGcVsStartPct',
-        actual: rssAfterStartMb > 0 ? ((rssAfterGcMb - Math.max(rssAfterStartMb, GC_BASELINE_FLOOR_MB)) / Math.max(rssAfterStartMb, GC_BASELINE_FLOOR_MB)) * 100 : 0,
-        limit: 20,
-        ok: rssAfterGcMb <= Math.max(rssAfterStartMb, GC_BASELINE_FLOOR_MB) * 1.2,
-      },
+      (() => {
+        const baselineMb = Math.max(rssAfterStartMb, GC_BASELINE_FLOOR_MB)
+        const rawActual = rssAfterStartMb > 0 ? ((rssAfterGcMb - rssAfterStartMb) / rssAfterStartMb) * 100 : 0
+        return {
+          metric: 'rssAfterGcVsStartPct',
+          actual: rssAfterStartMb > 0 ? ((rssAfterGcMb - baselineMb) / baselineMb) * 100 : 0,
+          limit: 20,
+          ok: rssAfterGcMb <= baselineMb * 1.2,
+          baselineMb: round(baselineMb),
+          rawActual: round(rawActual),
+        }
+      })(),
     ]
     const report: MemoryLoadReport = {
       generatedAt: new Date().toISOString(),
@@ -426,7 +432,7 @@ async function runSingleSample(): Promise<void> {
       `MEMORY start=${rssAfterStartMb.toFixed(1)}MB rss100=${rssAfter100Mb.toFixed(1)}MB rss500=${rssAfter500Mb?.toFixed(1) ?? '—'}MB rss1000=${rssAfter1000Mb?.toFixed(1) ?? '—'}MB sessions=${rssAfterSessionsMb.toFixed(1)}MB gc=${rssAfterGcMb.toFixed(1)}MB growth=${growthFinalVs100Pct.toFixed(1)}%`,
     )
     for (const check of checks) {
-      console.log(`${check.ok || noCheck ? 'PASS' : 'FAIL'} memory ${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit})`)
+      console.log(`${check.ok || noCheck ? 'PASS' : 'FAIL'} memory ${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit}${check.baselineMb !== undefined ? `, baseline=max(start,floor)=${check.baselineMb}MB, rawVsStart=${check.rawActual?.toFixed(2)}%` : ''})`)
     }
 
     if (!noWrite) {
@@ -493,12 +499,24 @@ function aggregateSamples(reports: MemoryLoadReport[], calls: number, sessions: 
     const baseline = Math.max(report.rssAfterStartMb, GC_BASELINE_FLOOR_MB)
     return report.rssAfterStartMb > 0 ? ((report.rssAfterGcMb - baseline) / baseline) * 100 : 0
   })
+  const rawGcVsStartValues = reports.map((report) =>
+    report.rssAfterStartMb > 0 ? ((report.rssAfterGcMb - report.rssAfterStartMb) / report.rssAfterStartMb) * 100 : 0,
+  )
   const growthFinalVs100Pct = med(growthValues)
-  const gcVsStartPct = med(gcVsStartValues)
+  const gcBaselineMb = Math.max(rssAfterStartMb, GC_BASELINE_FLOOR_MB)
+  const gcVsStartPct = rssAfterStartMb > 0 ? ((rssAfterGcMb - gcBaselineMb) / gcBaselineMb) * 100 : 0
+  const rawGcVsStartPct = med(rawGcVsStartValues)
   const checks: MemoryThresholdCheck[] = [
     { metric: 'rssAfter100Mb', actual: rssAfter100Mb, limit: 450, ok: rssAfter100Mb <= 450 },
     { metric: 'growthFinalVs100Pct', actual: growthFinalVs100Pct, limit: 15, ok: growthFinalVs100Pct <= 15 },
-    { metric: 'rssAfterGcVsStartPct', actual: gcVsStartPct, limit: 20, ok: gcVsStartPct <= 20 },
+    {
+      metric: 'rssAfterGcVsStartPct',
+      actual: gcVsStartPct,
+      limit: 20,
+      ok: rssAfterGcMb <= gcBaselineMb * 1.2,
+      baselineMb: round(gcBaselineMb),
+      rawActual: round(rawGcVsStartPct),
+    },
   ]
   const serialPath = reports[0]?.rssByCall.map((point) => point.calls) ?? []
   const rssByCall = serialPath.map((pointCalls) => ({
@@ -591,7 +609,7 @@ async function main(): Promise<void> {
     )
   }
   for (const check of report.checks) {
-    console.log(`${check.ok ? 'PASS' : 'FAIL'} memory ${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit})`)
+    console.log(`${check.ok ? 'PASS' : 'FAIL'} memory ${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit}${check.baselineMb !== undefined ? `, baseline=max(start,floor)=${check.baselineMb}MB, rawVsStart=${check.rawActual?.toFixed(2)}%` : ''})`)
   }
   if (!noWrite) {
     await mkdir(proofDir, { recursive: true })

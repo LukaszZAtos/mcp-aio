@@ -1,0 +1,13 @@
+{
+  "r561.budget.resetFilter": "Skynuty filtr prohnoziv",
+  "r561.audit.alertsFilter": "Lyshe alery kotvyc",
+  "r561.audit.alertsFilterActive": "Filtr aleriv kotvyc: uvikn",
+  "r561.audit.alertsExport": "Eksport aleriv CSV",
+  "r561.audit.alertsExporting": "Eksport...",
+  "r561.audit.alertsExportError": "Pomylka eksportu aleriv",
+  "r561.audit.alertsEmpty": "Nemaie zapysiv anchor_mismatch_alert",
+  "r561.headers.methodThresholdsTitle": "Porohy aleriv za metodamy",
+  "r561.headers.methodThresholdsHint": "Perevazhyty hlobalnyi vidsotok dlia metodu MCP; porozhnie vykorystovuie hlobalnyi.",
+  "r561.headers.methodThresholdSaved": "Porih metodu {0}: {1}%",
+  "r561.headers.errorMethodThreshold": "Ne vdalosia zberihty porih metodu"
+}

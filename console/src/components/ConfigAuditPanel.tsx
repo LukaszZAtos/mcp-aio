@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, RotateCcw, FileClock, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
-import { apiRequest, formatTimestamp } from '../lib/api'
+import { apiRequest, formatTimestamp, getMemoryBearerToken } from '../lib/api'
 import DescriptionDiff from './DescriptionDiff'
 import { __t } from '../lib/i18n'
 
@@ -175,6 +175,9 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [anchorAutoVerification, setAnchorAutoVerification] = useState<AnchorVerification | null>(null)
   const [anchorVerifyLoading, setAnchorVerifyLoading] = useState(false)
   const [anchorVerifyError, setAnchorVerifyError] = useState<string | null>(null)
+  const [anchorAlertsOnly, setAnchorAlertsOnly] = useState(false)
+  const [anchorExportBusy, setAnchorExportBusy] = useState(false)
+  const [anchorExportError, setAnchorExportError] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -190,7 +193,11 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           count?: number
           oldest?: string | null
           newest?: string | null
-        }>('/api/config-audit?limit=100'),
+        }>(
+          anchorAlertsOnly
+            ? '/api/config-audit?category=other&action=anchor_mismatch_alert&limit=100'
+            : '/api/config-audit?limit=100',
+        ),
         apiRequest<{ ok: boolean; approved: ApprovedDescription[] }>('/api/tool-description-gate/approved'),
         apiRequest<{ ok: boolean; entries: ConfigAuditEntry[] }>('/api/config-audit?category=trusted_description&limit=200'),
         apiRequest<{ ok: boolean; count: number; anchors: AnchorHistoryEntry[]; verification?: AnchorVerification }>('/api/config-audit/anchors'),
@@ -215,7 +222,34 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [anchorAlertsOnly])
+
+  async function exportAnchorAlertsCsv(): Promise<void> {
+    setAnchorExportBusy(true)
+    setAnchorExportError(null)
+    try {
+      const token = getMemoryBearerToken()
+      const response = await fetch('/api/config-audit?category=other&action=anchor_mismatch_alert&format=csv', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'config-audit-anchor-alerts.csv'
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setAnchorExportError(err instanceof Error ? err.message : __t('r561.audit.alertsExportError'))
+    } finally {
+      setAnchorExportBusy(false)
+    }
+  }
 
   async function verifyAnchorChain(): Promise<void> {
     setAnchorVerifyLoading(true)
@@ -991,6 +1025,33 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           <h3 className="text-xs font-semibold text-ink">{__t('r550.audit.title')}</h3>
         </div>
         <p className="text-xs text-muted-ink">{__t('r550.audit.subtitle')}</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            data-audit-alert-filter
+            aria-pressed={anchorAlertsOnly}
+            onClick={() => setAnchorAlertsOnly((value) => !value)}
+            className={`rounded border px-2.5 py-1 cursor-pointer ${
+              anchorAlertsOnly
+                ? 'border-accent bg-accent/10 text-accent'
+                : 'border-line bg-raised text-ink hover:bg-surface'
+            }`}
+          >
+            {anchorAlertsOnly ? __t('r561.audit.alertsFilterActive') : __t('r561.audit.alertsFilter')}
+          </button>
+          <button
+            type="button"
+            data-audit-alert-export
+            disabled={anchorExportBusy}
+            onClick={() => void exportAnchorAlertsCsv()}
+            className="rounded border border-line bg-raised px-2.5 py-1 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
+          >
+            {anchorExportBusy ? __t('r561.audit.alertsExporting') : __t('r561.audit.alertsExport')}
+          </button>
+        </div>
+        {anchorExportError && (
+          <p className="text-micro text-danger" role="alert" data-audit-alert-export-error>{anchorExportError}</p>
+        )}
         <div className="rounded-md border border-line bg-canvas/50 p-3 text-xs space-y-2" data-audit-retention-panel>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-1">
@@ -1203,11 +1264,11 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           )}
         </div>
         {audit.length === 0 ? (
-          <p className="text-xs text-muted-ink">{__t('r550.audit.empty')}</p>
+          <p className="text-xs text-muted-ink">{anchorAlertsOnly ? __t('r561.audit.alertsEmpty') : __t('r550.audit.empty')}</p>
         ) : (
           <div className="divide-y divide-line border border-line rounded-md">
             {audit.map((entry) => (
-              <div key={entry.id} className="p-2.5 text-xs space-y-1 min-w-0">
+              <div key={entry.id} data-config-audit-entry={entry.action} className="p-2.5 text-xs space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-mono text-ink break-words">
                     [{entry.category}] {entry.action} · {entry.target}

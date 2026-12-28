@@ -259,6 +259,16 @@ Local `bench-server --startup-profile --runs=5` before (`4ff4e13d`): total media
 
 The lazy route-store change reduced server startup RSS (around 120 MB to around 117 MB in CI) while post-call GC RSS stayed around 141 MB, so the existing `rssAfterGcVsStartPct` 20% check rose from 17.74% to 19.82% and then 20.01% on the final docs run (run `52325634005`, job `Server memory load`). The first fix commit keeps every numeric threshold (450 MB, 15%, 20%, 218 MB, 270 MB) and makes two changes: a global guard reset (`POST /api/mcp/guards/reset` without `sessionId`) releases the parsed lazy tool catalog and cached registration templates through `resetLazyToolCaches` in `runtime.ts`, and `memory-load.mts` computes the GC/start ratio against `max(rssAfterStartMb, 120 MB)` so intentionally lazy startup below 120 MB does not tighten the ratio; the report records that baseline note. Absolute post-call GC RSS is unchanged or lower than R559.
 
+### R561 lazy route stores, startup profile and memory baseline log
+
+R561 moves four more route-only stores out of the eager server entry: `InferenceLatencyMonitorStore` (`latency-monitor-*.mjs`), `FleetCoordinatorStore` (`fleet-coordinator-*.mjs`), `ModelBenchmarkStore` with `renderLeaderboardMarkdown` (`model-benchmark-*.mjs`) and `ResumableRunStore` (`resumable-run-*.mjs`). Each loads on the first route call through `createLazyServiceProxy` / a cached dynamic import helper; tool registration is unchanged.
+
+Local `bench-server --startup-profile --runs=5` on Node v24.22.1: before (`07cc6530` build) total median 598 ms (586–809), `modules` 495 ms (472–667), `init` 30 ms, `routes` 23 ms, process CPU 755 ms; after the R561 build total 433 ms (388–452), `modules` 362 ms (322–385), `init` 21 ms, `routes` 16 ms, CPU 545 ms. The four async chunks are present in `dist-server/`.
+
+`coldStartMs` decision: **stays 950 ms**. R560 produced 4 CI profile artifacts for the decision window (`8d3bfebb` run 52323662244, `9f368443` run 52325633909, `359e52de` run 52330226784, `07cc6530` run 52334310418); the R561 rule required 5 after R560, so **1 profile artifact was missing**. R561 adds another profile artifact for R562.
+
+Memory stabilization: `rssAfterGcVsStartPct` keeps its numeric 20% limit, and `memory-load.mts` keeps the 120 MB GC baseline floor introduced in R560 (`baseline = max(start, 120 MB)`). R561 makes the gate log explicit: the check line prints `baseline=max(start,floor)=120MB` and `rawVsStart=<pct>%`, so a floor-floored pass at ~16.9% is never confused with a raw ~20% swing. The report JSON also records `baselineMb` and `rawActual`; all other limits (450 MB, 15%, 218 MB, 270 MB) are unchanged.
+
 ## How to read a red run
 
 1. Open the gate's timing report artifact (`timing-startup-gate.json` or

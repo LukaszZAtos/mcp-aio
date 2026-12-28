@@ -97,6 +97,8 @@ export interface ConfigAuditListOptions {
   category?: ConfigAuditCategory | null
   target?: string | null
   actor?: string | null
+  /** R561: exact action match, e.g. anchor_mismatch_alert. */
+  action?: string | null
   /** R552: ISO time or milliseconds bounds on entry.at (inclusive). */
   from?: string | number | null
   to?: string | number | null
@@ -376,6 +378,7 @@ export class ConfigAuditStore {
     if (options.category && entry.category !== options.category) return false
     if (options.target && !entry.target.toLowerCase().includes(options.target.toLowerCase())) return false
     if (options.actor && !entry.actor.toLowerCase().includes(options.actor.toLowerCase())) return false
+    if (options.action && entry.action !== options.action) return false
     return true
   }
 

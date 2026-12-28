@@ -24,6 +24,8 @@ interface RuntimeSettingsState {
   mcpHeaderMismatchAlertThresholdPct: number
   /** R557: mismatches needed before a new client triggers its one-time alert. */
   mcpNewClientDiscrepancyThreshold: number
+  /** R561: per-method alert threshold percentages overriding the global threshold. */
+  mcpHeaderMethodMismatchThresholds: Record<string, number>
   updatedAt: string
   updatedBy: string
 }
@@ -36,6 +38,17 @@ export function parseMcpHeaderMismatchMode(value: unknown): McpHeaderMismatchMod
   return null
 }
 
+function parseMethodThresholds(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Record<string, number> = {}
+  for (const [rawMethod, rawPct] of Object.entries(raw as Record<string, unknown>)) {
+    const method = rawMethod.trim()
+    if (!/^[A-Za-z0-9_./:-]{1,80}$/.test(method)) continue
+    if (typeof rawPct === 'number' && Number.isFinite(rawPct) && rawPct >= 0 && rawPct <= 100) out[method] = rawPct
+  }
+  return out
+}
+
 export class RuntimeSettingsStore {
   private readonly lockDir: string
   private state: RuntimeSettingsState = {
@@ -45,6 +58,7 @@ export class RuntimeSettingsStore {
     mcpHeaderMismatchExpiryAuditedFor: null,
     mcpHeaderMismatchAlertThresholdPct: 5,
     mcpNewClientDiscrepancyThreshold: 3,
+    mcpHeaderMethodMismatchThresholds: {},
     updatedAt: new Date(0).toISOString(),
     updatedBy: 'default',
   }
@@ -83,6 +97,7 @@ export class RuntimeSettingsStore {
           parsed.mcpNewClientDiscrepancyThreshold <= 1000
             ? parsed.mcpNewClientDiscrepancyThreshold
             : 3,
+        mcpHeaderMethodMismatchThresholds: parseMethodThresholds(parsed.mcpHeaderMethodMismatchThresholds),
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
         updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : 'stored',
       }
@@ -94,6 +109,7 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchExpiryAuditedFor: null,
         mcpHeaderMismatchAlertThresholdPct: 5,
         mcpNewClientDiscrepancyThreshold: 3,
+        mcpHeaderMethodMismatchThresholds: {},
         updatedAt: new Date(0).toISOString(),
         updatedBy: 'default',
       }
@@ -101,7 +117,7 @@ export class RuntimeSettingsStore {
   }
 
   getState(): RuntimeSettingsState {
-    return { ...this.state }
+    return { ...this.state, mcpHeaderMethodMismatchThresholds: { ...this.state.mcpHeaderMethodMismatchThresholds } }
   }
 
   getMcpHeaderMismatchMode(): McpHeaderMismatchMode {
@@ -139,6 +155,7 @@ export class RuntimeSettingsStore {
         mcpHeaderMismatchExpiryAuditedFor: null,
         mcpHeaderMismatchAlertThresholdPct: this.state.mcpHeaderMismatchAlertThresholdPct,
         mcpNewClientDiscrepancyThreshold: this.state.mcpNewClientDiscrepancyThreshold,
+        mcpHeaderMethodMismatchThresholds: this.state.mcpHeaderMethodMismatchThresholds,
         updatedAt: now,
         updatedBy: actor || 'operator',
       }
@@ -205,6 +222,55 @@ export class RuntimeSettingsStore {
       }
       await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
       return { previous, newClientDiscrepancyThreshold: threshold, updatedAt: now, updatedBy: this.state.updatedBy }
+    })
+  }
+
+  /** R561: merge per-method alert threshold overrides; null removes one override. */
+  async setMcpHeaderMethodMismatchThresholds(
+    patch: Record<string, number | null>,
+    actor: string,
+  ): Promise<{
+    previous: Record<string, number>
+    methodAlertThresholds: Record<string, number>
+    updatedAt: string
+    updatedBy: string
+  }> {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      throw new Error('methodAlertThresholds must be an object mapping method names to percentages or null.')
+    }
+    const entries = Object.entries(patch)
+    if (entries.length === 0) throw new Error('methodAlertThresholds must contain at least one method.')
+    const validated: Array<[string, number | null]> = []
+    for (const [rawMethod, rawPct] of entries) {
+      const method = rawMethod.trim()
+      if (!/^[A-Za-z0-9_./:-]{1,80}$/.test(method)) {
+        throw new Error('methodAlertThresholds keys must be MCP method names of 1 to 80 safe characters.')
+      }
+      if (rawPct === null) {
+        validated.push([method, null])
+        continue
+      }
+      if (typeof rawPct !== 'number' || !Number.isFinite(rawPct) || rawPct < 0 || rawPct > 100) {
+        throw new Error('methodAlertThresholds values must be between 0 and 100 or null.')
+      }
+      validated.push([method, rawPct])
+    }
+    return await withLock(this.lockDir, 'runtime-settings', async () => {
+      const previous = { ...this.state.mcpHeaderMethodMismatchThresholds }
+      const next = { ...previous }
+      for (const [method, pct] of validated) {
+        if (pct === null) delete next[method]
+        else next[method] = pct
+      }
+      const now = new Date().toISOString()
+      this.state = {
+        ...this.state,
+        mcpHeaderMethodMismatchThresholds: next,
+        updatedAt: now,
+        updatedBy: actor || 'operator',
+      }
+      await writeFileAtomic(this.filePath, `${JSON.stringify(this.state, null, 2)}\n`, { mode: 0o600 })
+      return { previous, methodAlertThresholds: next, updatedAt: now, updatedBy: this.state.updatedBy }
     })
   }
 

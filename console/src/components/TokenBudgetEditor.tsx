@@ -298,6 +298,16 @@ export default function TokenBudgetEditor({
   useEffect(() => {
     if (typeof window === 'undefined') return
     try {
+      const isDefault =
+        forecastScopeType === 'all' &&
+        !forecastScopeName &&
+        !forecastFrom &&
+        !forecastTo &&
+        forecastPreset === 'custom'
+      if (isDefault) {
+        window.localStorage.removeItem(FORECAST_FILTER_STORAGE_KEY)
+        return
+      }
       window.localStorage.setItem(
         FORECAST_FILTER_STORAGE_KEY,
         JSON.stringify({
@@ -312,6 +322,19 @@ export default function TokenBudgetEditor({
       // Storage can be unavailable in private contexts; the filter still works in memory.
     }
   }, [forecastScopeType, forecastScopeName, forecastFrom, forecastTo, forecastPreset])
+
+  function resetForecastFilter(): void {
+    setForecastScopeType('all')
+    setForecastScopeName('')
+    setForecastFrom('')
+    setForecastTo('')
+    setForecastPreset('custom')
+    try {
+      window.localStorage.removeItem(FORECAST_FILTER_STORAGE_KEY)
+    } catch {
+      // Storage can be unavailable in private contexts; the filter still works in memory.
+    }
+  }
 
   function applyForecastPreset(preset: '1h' | '24h' | '7d' | '30d' | 'all'): void {
     setForecastPreset(preset)
@@ -1008,6 +1031,14 @@ export default function TokenBudgetEditor({
               className="rounded border border-line bg-raised px-2.5 py-1 text-ink hover:bg-surface disabled:opacity-50 cursor-pointer"
             >
               {forecastExportBusy ? __t('r558.budget.exporting') : __t('r558.budget.exportHistoryCsv')}
+            </button>
+            <button
+              type="button"
+              data-forecast-history-reset
+              onClick={resetForecastFilter}
+              className="rounded border border-line bg-raised px-2.5 py-1 text-ink hover:bg-surface cursor-pointer"
+            >
+              {__t('r561.budget.resetFilter')}
             </button>
           </div>
           {forecastExportError && (

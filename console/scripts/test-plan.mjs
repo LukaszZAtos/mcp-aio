@@ -196,6 +196,11 @@ export const PLAN = [
   'tsx tests/r560-forecast-30d-persistence.test.ts',
   'tsx tests/r560-method-trend.test.ts',
   'tsx tests/r560-audit-auto-verify.test.ts',
+  'tsx tests/r561-lazy-stores.test.ts',
+  'tsx tests/r561-trend-rows.test.ts',
+  'tsx tests/r561-audit-alerts-filter.test.ts',
+  'tsx tests/r561-method-threshold.test.ts',
+  'tsx tests/r561-memory-floor.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -359,6 +364,11 @@ export const SHARDS = [
     'tsx tests/r560-forecast-30d-persistence.test.ts',
     'tsx tests/r560-method-trend.test.ts',
     'tsx tests/r560-audit-auto-verify.test.ts',
+    'tsx tests/r561-lazy-stores.test.ts',
+    'tsx tests/r561-trend-rows.test.ts',
+    'tsx tests/r561-audit-alerts-filter.test.ts',
+    'tsx tests/r561-method-threshold.test.ts',
+    'tsx tests/r561-memory-floor.test.ts',
   ],
 ]
 

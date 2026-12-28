@@ -172,3 +172,8 @@ The Costs forecast history filter adds `data-forecast-history-presets` buttons f
 `GET /api/token-budgets?format=csv&mode=forecast-history` accepts `preset=30d` beside `1h`/`24h`/`7d` (missing `from` = now - 30 days, missing `to` = now; explicit bounds override; invalid preset 400 `invalid-budget-history-time-preset`).
 
 The Costs forecast history filter adds a `30d` preset button beside `1h`/`24h`/`7d`/`All time` and persists the chosen filter in `localStorage` under `mcp-aio.forecastHistoryFilter.v1` (`scopeType`, `scopeName`, `from`, `to`, `preset`). On the next visit the scope and preset are restored; active relative presets recompute their From/To bounds from the current time, while custom/all ranges keep their stored inputs. CSV export uses the restored bounds, so the view and `mode=forecast-history` stay consistent.
+
+
+## R561 forecast filter reset
+
+The Costs forecast history filter adds a `Reset forecast filter` button (`data-forecast-history-reset`). It sets the scope to all, clears scope name and From/To bounds, returns the preset to `custom`, and removes `mcp-aio.forecastHistoryFilter.v1` from `localStorage`. Default/empty filter state is not persisted, so a reload after reset stays clean; selecting any scope, bound or preset stores the filter again as in R560.

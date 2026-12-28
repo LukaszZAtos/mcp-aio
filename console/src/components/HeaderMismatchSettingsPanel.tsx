@@ -13,6 +13,7 @@ interface HeaderMismatchConfig {
   logOnlyWindowActive?: boolean
   alertThresholdPct?: number
   newClientDiscrepancyThreshold?: number
+  methodAlertThresholds?: Record<string, number>
   allowedModes: Array<'error' | 'log-only'>
   updatedAt: string | null
   updatedBy: string | null
@@ -51,6 +52,7 @@ interface HeaderCompatibilityMetrics {
   headerlessRatePct: number
   alertThresholdPct?: number
   newClientDiscrepancyThreshold?: number
+  methodAlertThresholds?: Record<string, number>
   trendRangeMinutes?: number
   clientAlerts?: Array<{ at: string; client: string; method: string | null; tool: string | null; mismatches?: number; threshold?: number; message: string }>
   alertedClients?: string[]
@@ -72,6 +74,7 @@ interface HeaderCompatibilityMetrics {
     requests: number
     affectedMethods: Array<{ method: string; mismatches: number; requests: number }>
   } | null
+  methodAlerts?: Array<{ method: string; thresholdPct: number; override: boolean; mismatchRatePct: number; mismatches: number; requests: number; active: boolean }>
   byMethod?: Array<{
     method: string
     requests: number
@@ -86,6 +89,7 @@ interface HeaderCompatibilityMetrics {
     lastSeenAt: string
     lastMismatchAt: string | null
     trend?: Array<{ bucketStart: string; requests: number; mismatches: number }>
+    alertThresholdPct?: number
   }>
   byTool?: Array<{
     tool: string
@@ -112,6 +116,7 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
   const [untilInput, setUntilInput] = useState('')
   const [thresholdInput, setThresholdInput] = useState('')
   const [newClientThresholdInput, setNewClientThresholdInput] = useState('3')
+  const [methodThresholdInputs, setMethodThresholdInputs] = useState<Record<string, string>>({})
   const [trendRange, setTrendRange] = useState('60')
   const [loading, setLoading] = useState(false)
   const [savingThreshold, setSavingThreshold] = useState(false)
@@ -139,6 +144,19 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
       setNewClientThresholdInput(
         String(configRes.newClientDiscrepancyThreshold ?? metricsRes.newClientDiscrepancyThreshold ?? 3),
       )
+      const methodInputs: Record<string, string> = {}
+      for (const [method, pct] of Object.entries(configRes.methodAlertThresholds ?? {})) methodInputs[method] = String(pct)
+      for (const row of metricsRes.byMethod ?? []) {
+        if (methodInputs[row.method] === undefined) {
+          const effective = row.alertThresholdPct ?? metricsRes.alertThresholdPct ?? configRes.alertThresholdPct ?? 5
+          methodInputs[row.method] = String(effective)
+        }
+      }
+      setMethodThresholdInputs((current) => {
+        const next: Record<string, string> = {}
+        for (const method of Object.keys(methodInputs)) next[method] = current[method] ?? methodInputs[method]!
+        return next
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r553.headers.errorLoad'))
     } finally {
@@ -254,6 +272,28 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
       setError(err instanceof Error ? err.message : __t('r555.headers.errorThreshold'))
     } finally {
       setSavingThreshold(false)
+    }
+  }
+
+  async function saveMethodThreshold(method: string) {
+    setError(null)
+    setFeedback(null)
+    const raw = methodThresholdInputs[method] ?? ''
+    const value = Number(raw)
+    if (!Number.isFinite(value) || value < 0 || value > 100) {
+      setError(__t('r555.headers.invalidThreshold'))
+      return
+    }
+    try {
+      const updated = await apiRequest<HeaderMismatchConfig>('/api/mcp/headers/config', {
+        method: 'PUT',
+        body: JSON.stringify({ methodAlertThresholds: { [method]: value } }),
+      })
+      setConfig(updated)
+      setFeedback(__t('r561.headers.methodThresholdSaved', { 0: method, 1: String(value) }))
+      void load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : __t('r561.headers.errorMethodThreshold'))
     }
   }
 
@@ -436,6 +476,43 @@ export default function HeaderMismatchSettingsPanel({ refreshSignal }: { refresh
           {__t('r557.headers.newClientThresholdSave')}
         </button>
         <p className="text-micro text-muted-ink">{__t('r555.headers.thresholdHint')}</p>
+      </div>
+
+      <div className="space-y-2 border-t border-line pt-3 text-xs" data-header-method-thresholds>
+        <div>
+          <h3 className="font-semibold text-ink">{__t('r561.headers.methodThresholdsTitle')}</h3>
+          <p className="text-muted-ink">{__t('r561.headers.methodThresholdsHint')}</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          {Array.from(new Set([
+            ...Object.keys(config?.methodAlertThresholds ?? {}),
+            ...(metrics?.byMethod ?? []).map((row) => row.method),
+          ])).sort().map((method) => (
+            <div key={method} className="flex items-end gap-1 rounded border border-line bg-canvas/50 p-1.5" data-header-method-threshold-row={method}>
+              <label className="block w-40 space-y-1">
+                <span className="block truncate font-mono text-micro text-muted-ink">{method}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  data-header-method-threshold={method}
+                  value={methodThresholdInputs[method] ?? ''}
+                  onChange={(event) => setMethodThresholdInputs((current) => ({ ...current, [method]: event.target.value }))}
+                  className="w-full rounded border border-line bg-canvas px-2 py-1 font-mono text-ink"
+                />
+              </label>
+              <button
+                type="button"
+                data-header-method-threshold-save={method}
+                onClick={() => void saveMethodThreshold(method)}
+                className="rounded border border-line bg-raised px-2 py-1 text-ink hover:bg-surface cursor-pointer"
+              >
+                {__t('r555.headers.thresholdSave')}
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-2 border-t border-line pt-3 text-xs" data-header-metrics>

@@ -334,11 +334,30 @@ try {
     assert.equal(downloaded.length, 3, 'restored 30d key filter exports matching CSV rows')
     assert.ok(downloaded.some((row) => row[atIdx] === oldAt), 'exported 30d CSV includes the 10-day sample')
     assert.ok(downloaded.every((row) => row[header.indexOf('scope_type')] === 'key'), 'exported CSV keeps restored budget scope')
-    console.log('PASS R560 forecast 30d/persistence: CSV 30d vs 7d and Chromium 30d preset + persisted filter across reload verified')
+    // R561: reset button clears the saved filter and restores defaults across a reload.
+    await page.locator('[data-forecast-history-reset]').click()
+    await page.waitForFunction(
+      () => document.querySelector('[data-forecast-history-presets]')?.getAttribute('data-preset-active') === 'custom',
+      undefined,
+      { timeout: 10_000 },
+    )
+    assert.equal(await page.locator('[data-forecast-history-scope]').first().inputValue(), 'all')
+    assert.equal(await page.locator('[data-forecast-history-scope-name]').first().inputValue(), '')
+    assert.equal(await page.locator('[data-forecast-history-from]').first().inputValue(), '')
+    assert.equal(await page.locator('[data-forecast-history-to]').first().inputValue(), '')
+    const cleared = await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryFilter.v1'))
+    assert.equal(cleared, null, 'reset button removes the stored filter')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await authenticateAndOpenCosts()
+    assert.equal(await page.locator('[data-forecast-history-presets]').first().getAttribute('data-preset-active'), 'custom')
+    assert.equal(await page.locator('[data-forecast-history-scope]').first().inputValue(), 'all')
+    assert.equal(await page.evaluate(() => window.localStorage.getItem('mcp-aio.forecastHistoryFilter.v1')), null)
+    console.log('PASS R560 forecast 30d/persistence: CSV 30d vs 7d and Chromium 30d preset + persisted filter + reset across reload verified')
   } else {
     const source = await readFile(join(process.cwd(), 'src', 'components', 'TokenBudgetEditor.tsx'), 'utf8')
     assert.ok(source.includes("'30d'"))
     assert.ok(source.includes('FORECAST_FILTER_STORAGE_KEY'))
+    assert.ok(source.includes('data-forecast-history-reset'))
     const reason = !executablePath ? 'Chromium binary unavailable' : 'console client bundle dist/index.html unavailable'
     console.log(`PASS R560 forecast 30d/persistence: CSV 30d vs 7d and UI source fallback (${reason}) verified`)
   }
