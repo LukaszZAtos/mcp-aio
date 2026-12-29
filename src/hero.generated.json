@@ -1,8 +1,8 @@
 {
   "generatedBy": "scripts/capture-hero.mjs",
-  "capturedAt": "2026-12-29T15:18:36.900Z",
-  "commit": "2676813f70232f4487bfdafdc076088d8afcff0a",
-  "consoleUiCommit": "2676813f70232f4487bfdafdc076088d8afcff0a",
+  "capturedAt": "2026-12-29T16:54:42.703Z",
+  "commit": "c88e587bfd60214732abc58d0e2ee70f1db5b8d7",
+  "consoleUiCommit": "c88e587bfd60214732abc58d0e2ee70f1db5b8d7",
   "version": "0.1.75",
   "toolCount": 398,
   "groupCount": 53,
@@ -34,7 +34,7 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "2676813f70232f4487bfdafdc076088d8afcff0a",
+      "commit": "c88e587bfd60214732abc58d0e2ee70f1db5b8d7",
       "bytes": 830270,
       "sha256": "600ae51c8110023c4dd2c6531ce2f801e3b9ad0a17643790577ab776a0775914",
       "width": 2880,
@@ -51,7 +51,7 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "2676813f70232f4487bfdafdc076088d8afcff0a",
+      "commit": "c88e587bfd60214732abc58d0e2ee70f1db5b8d7",
       "bytes": 848302,
       "sha256": "4e7043afb13f92fd5f15bcf0044a59c685be3452d54152d0db27cef76cc62901",
       "width": 2880,
@@ -68,7 +68,7 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "2676813f70232f4487bfdafdc076088d8afcff0a",
+      "commit": "c88e587bfd60214732abc58d0e2ee70f1db5b8d7",
       "bytes": 860280,
       "sha256": "ecdfe484c464d43f5395b27ce55ebf5b00d4b08676e55a991a989b0fd0f9122b",
       "width": 2880,
@@ -85,7 +85,7 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "2676813f70232f4487bfdafdc076088d8afcff0a",
+      "commit": "c88e587bfd60214732abc58d0e2ee70f1db5b8d7",
       "bytes": 855558,
       "sha256": "3bd5007253ff0c25b592e1585627a6fdd56bcd86466502f1bd881261c03faec4",
       "width": 2880,
@@ -102,7 +102,7 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "2676813f70232f4487bfdafdc076088d8afcff0a",
+      "commit": "c88e587bfd60214732abc58d0e2ee70f1db5b8d7",
       "bytes": 859261,
       "sha256": "5251151ee50a55aa6cc40c32f4395e72b285fa5bf11b4f89cc537ab36b180398",
       "width": 2880,
@@ -119,7 +119,7 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "2676813f70232f4487bfdafdc076088d8afcff0a",
+      "commit": "c88e587bfd60214732abc58d0e2ee70f1db5b8d7",
       "bytes": 809711,
       "sha256": "717d770365d164bbae22b67dcbdca11e625234b3a3e148b21f03322a57891be2",
       "width": 2880,
