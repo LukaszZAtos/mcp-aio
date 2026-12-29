@@ -114,7 +114,7 @@ proof fails and matching `R2` proof passes.
   single-spike retry, modulepreload/localized-meta site checks, proof freshness
   job and script, tests, CHANGELOG, docs, site copy in six languages and build
   id refresh.
-- `R573_COMMITS`.
+- `c9b41b2d` docs(R573): record gate three-run stability, CI, proof freshness job, deploy and live checks.
 
 ## CI and deploy
 
