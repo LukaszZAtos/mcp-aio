@@ -388,3 +388,7 @@ R565 loads skill semantic/reindex and SLA metrics export helpers lazily inside t
 ## R570 typed modules, CI checkout retry and eager graph under 2.2 MB
 
 Route modules dropped `@ts-nocheck` and use explicit `R569Deps` interfaces. `Real Chromium` (20 min) and `Console container image` (30 min) cap `actions/checkout` at 4 minutes and retry with a shallow fetch up to 4 times with backoff. `call-health-browser.mjs` verifies the latency-limits endpoint and Call Health panel in six languages. `osiris_report` adds `regressions-csv` and `minZeroRegressionPct`. `server.ts` becomes a 151-line entry over `server-core.ts`; static eager graph is 20,256 bytes.
+
+## R571 server-core modules, workflow lint and font/CSS live check
+
+`server-core.ts` drops to 9,546 lines with three extracted helper/middleware modules and a typed retention prune callback; static eager graph stays 20,256 B. A Workflow lint job checks bounded checkout/retry and runs a local timeout simulation. `check-site-build.mjs` checks `font/woff2` content type and latin-ext `@font-face` unicode-range rules. Audit view exports osiris-lite regressions CSV with `minZeroRegressionPct` validation, covered in six browser languages.

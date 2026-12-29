@@ -149,6 +149,25 @@ jobs:
       - name: verify:hosting --docs-only
         run: npm run verify:hosting -- --docs-only
 
+
+  workflow-lint:
+    name: Workflow lint
+    # R571: guards the bounded checkout and retry/backoff contract for the
+    # Real Chromium and Console container image jobs, then runs the timeout
+    # simulation against the exact retry shell script from this workflow.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Lint checkout and retry contract
+        run: node console/scripts/workflow-lint.mjs
+      - name: Simulate checkout timeout and backoff
+        run: node console/tests/checkout-timeout-sim.mjs
   registry:
     name: MCP Registry entry
     runs-on: ubuntu-latest
@@ -540,6 +559,9 @@ jobs:
         run: node tests/view-recovery-browser.mjs
       - name: Verify Call health queue, SLA and effectiveness in six languages
         run: node tests/call-health-browser.mjs
+      - name: Verify Audit osiris-lite regression CSV export and validation in six languages
+        if: matrix.shard == '1'
+        run: node tests/r571-osiris-browser.mjs
       - name: Verify retention dry-run, confirmation and real prune in the browser
         run: node tests/retention-prune-browser.mjs
       - name: Verify Sources sync diff in six languages

@@ -51,6 +51,15 @@ interface AuditResponse {
   generatedAt: string | null
 }
 
+function validateOsirisMinZeroPct(raw: string): { ok: true; value: number | null } | { ok: false } {
+  const trimmed = raw.trim()
+  if (!trimmed) return { ok: true, value: null }
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return { ok: false }
+  const value = Number(trimmed)
+  if (!Number.isFinite(value) || value < 0 || value > 100000) return { ok: false }
+  return { ok: true, value }
+}
+
 const RANGE_OPTIONS: Array<{ id: RangePreset; labelKey: CatalogKey }> = [
   { id: 'hour', labelKey: 'audit.range.hour' },
   { id: 'day', labelKey: 'audit.range.day' },
@@ -176,6 +185,11 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
   const [live, setLive] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [osirisMinZeroPct, setOsirisMinZeroPct] = useState('')
+  const [osirisExporting, setOsirisExporting] = useState(false)
+  const [osirisError, setOsirisError] = useState<string | null>(null)
+  const [osirisStatus, setOsirisStatus] = useState<string | null>(null)
+  const osirisPct = useMemo(() => validateOsirisMinZeroPct(osirisMinZeroPct), [osirisMinZeroPct])
 
   const requestSeq = useRef(0)
   const inFlightRef = useRef(false)
@@ -337,6 +351,48 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
     }
   }, [queryParams])
 
+  const exportOsirisRegressions = useCallback(async () => {
+    const parsed = validateOsirisMinZeroPct(osirisMinZeroPct)
+    if (!parsed.ok) return
+    setOsirisExporting(true)
+    setOsirisError(null)
+    setOsirisStatus(null)
+    try {
+      const params = new URLSearchParams()
+      if (parsed.value !== null) params.set('minZeroRegressionPct', String(parsed.value))
+      const token = getMemoryBearerToken()
+      const response = await fetch(`/api/audit/osiris-regressions.csv?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response.ok) {
+        let detail = `HTTP ${response.status}`
+        try {
+          const body = (await response.json()) as { error?: unknown }
+          if (typeof body?.error === 'string' && body.error) detail = body.error
+        } catch {
+          // keep the HTTP status as the detail
+        }
+        throw new Error(detail)
+      }
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? 'osiris-regressions.csv'
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      setOsirisStatus(__t('audit.osiris.downloaded'))
+    } catch (err) {
+      setOsirisError(err instanceof Error ? err.message : '')
+    } finally {
+      setOsirisExporting(false)
+    }
+  }, [osirisMinZeroPct])
+
   const hasActiveFilters = Boolean(tool || group || profile || session || result)
   const selected = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId])
 
@@ -416,6 +472,55 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
           {__t('audit.exportError')} {exportError}
         </div>
       )}
+      <section aria-labelledby="audit-osiris-heading" className="space-y-3 rounded-lg border border-line bg-surface p-4">
+        <h3 id="audit-osiris-heading" className="text-lead uppercase tracking-wide text-ink">
+          {__t('audit.osiris.title')}
+        </h3>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 font-mono text-micro text-ink">
+            <span>{__t('audit.osiris.minZero')}</span>
+            <input
+              data-osiris-regressions-input
+              type="text"
+              inputMode="decimal"
+              value={osirisMinZeroPct}
+              onChange={(event) => {
+                setOsirisMinZeroPct(event.target.value)
+                setOsirisError(null)
+                setOsirisStatus(null)
+              }}
+              aria-invalid={!osirisPct.ok}
+              aria-describedby={!osirisPct.ok ? 'audit-osiris-pct-error' : undefined}
+              className="min-h-8 w-36 border-2 border-line bg-surface px-2 py-1 font-mono text-micro text-ink focus:border-ph focus:outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            data-osiris-regressions-export
+            onClick={() => void exportOsirisRegressions()}
+            disabled={osirisExporting || !osirisPct.ok}
+            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-2 border-line px-3 py-1.5 text-body text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{osirisExporting ? __t('audit.exporting') : __t('audit.osiris.export')}</span>
+          </button>
+        </div>
+        {!osirisPct.ok && (
+          <p id="audit-osiris-pct-error" data-osiris-regressions-error role="alert" className="text-body text-danger">
+            {__t('audit.osiris.invalid')}
+          </p>
+        )}
+        {osirisStatus && (
+          <p data-osiris-regressions-status role="status" className="text-body text-ok">
+            {osirisStatus}
+          </p>
+        )}
+        {osirisError && (
+          <p data-osiris-regressions-error-detail role="alert" className="text-body text-danger">
+            {__t('audit.osiris.exportError')} {osirisError}
+          </p>
+        )}
+      </section>
 
       <section aria-labelledby="audit-calls-heading" className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

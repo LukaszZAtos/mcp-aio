@@ -191,6 +191,367 @@ function osirisCiStatus(runs: OsirisRun[]): 'green' | 'red' | 'pending' | 'unkno
   return 'unknown'
 }
 
+const osirisCsvCell = (value: unknown): string => {
+  let text = value === null || value === undefined ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+const osirisCsvRow = (cells: unknown[]): string => cells.map(osirisCsvCell).join(',')
+
+export interface OsirisReportArgs {
+  path?: string
+  file?: string
+  rounds?: Array<string | number>
+  fromRound?: string | number
+  toRound?: string | number
+  roundLimit?: number
+  format?: 'json' | 'csv' | 'regressions-csv'
+  minZeroRegressionPct?: number
+  minRegressionPct?: number
+  regressionMetric?: string
+  regressionMinDelta?: number
+  hasRegression?: boolean
+}
+
+export async function runOsirisReport(args: OsirisReportArgs): Promise<{ content: Array<{ type: 'text'; text: string }>; structuredContent?: Record<string, unknown>; isError?: boolean }> {
+        try {
+          const target = (args.file ?? args.path ?? '').trim()
+          if (!target) return fail('OSIRIS_PATH_REQUIRED: pass path to the osiris-lite checkout or file with one attached JSON file.')
+          if (target.includes('\0')) return fail('OSIRIS_PATH_INVALID: path contains a NUL byte.')
+          const maxBytes = OSIRIS_MAX_FILE_BYTES
+          const entries: Array<{ name: string; text: string; kind: 'bench' | 'live' | 'ci' | 'bundle' }> = []
+          const addFile = async (path: string): Promise<void> => {
+            const info = await stat(path)
+            if (!info.isFile()) return
+            if (info.size > maxBytes) throw new Error(`OSIRIS_FILE_TOO_LARGE: ${path} exceeds ${maxBytes} bytes`)
+            const base = path.split(/[/\\]/).pop() ?? path
+            const kind = /ci-runner-health\.json$/i.test(base) ? 'ci' : /-bench\.json$/i.test(base) ? 'bench' : /-live-proof\.json$/i.test(base) ? 'live' : 'bundle'
+            entries.push({ name: path, text: await readFile(path, 'utf8'), kind })
+          }
+          let info
+          try { info = await stat(target) } catch { return fail(`OSIRIS_NOT_FOUND: no file or directory at "${target}".`) }
+          if (info.isFile()) {
+            await addFile(target)
+          } else {
+            const proofDir = join(target, 'docs', 'proof')
+            const proofInfo = await stat(proofDir).catch(() => null)
+            const roots = proofInfo?.isDirectory() ? [proofDir, target] : [target]
+            let count = 0
+            for (const root of roots) {
+              const names = await readdir(root).catch(() => [])
+              for (const name of names.sort()) {
+                if (count >= OSIRIS_MAX_FILES) break
+                if (!/(^R\d+.*-(bench|live-proof)\.json$|^ci-runner-health\.json$)/i.test(name)) continue
+                await addFile(join(root, name)); count += 1
+              }
+            }
+          }
+          if (entries.length === 0) return fail(`OSIRIS_FILES_NOT_FOUND: no R*-bench.json, R*-live-proof.json or ci-runner-health.json under "${target}".`)
+          const roundMap = new Map<number, OsirisRound>()
+          const bundleRounds: OsirisRound[] = []
+          let runs: OsirisRun[] = []
+          let ciFiles = 0
+          for (const entry of entries) {
+            let parsed: unknown
+            try { parsed = JSON.parse(entry.text) } catch { continue }
+            if (entry.kind === 'ci') {
+              runs = osirisExtractRuns(parsed); ciFiles += 1
+              continue
+            }
+            if (entry.kind === 'bundle') {
+              // Attached single file: accept {bench, liveProof, ciRunnerHealth, runs}, arrays or one record.
+              const root = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+              let matched = false
+              for (const key of ['bench', 'benchmarks', 'benchResults']) {
+                const value = root[key]
+                if (!value) continue
+                const records = Array.isArray(value) ? value : [value]
+                for (const record of records) {
+                  const r = osirisExtractRound(record, `${entry.name}#${key}`, false)
+                  bundleRounds.push(r); matched = true
+                }
+              }
+              for (const key of ['liveProof', 'live', 'liveProofs']) {
+                const value = root[key]
+                if (!value) continue
+                const records = Array.isArray(value) ? value : [value]
+                for (const record of records) {
+                  const r = osirisExtractRound(record, `${entry.name}#${key}`, true)
+                  bundleRounds.push(r); matched = true
+                }
+              }
+              for (const key of ['ciRunnerHealth', 'ci', 'runs', 'ciRuns']) {
+                if (root[key] !== undefined) {
+                  const extracted = osirisExtractRuns(root[key])
+                  if (extracted.length > 0) { runs = extracted; ciFiles += 1; matched = true }
+                }
+              }
+              if (!matched) bundleRounds.push(osirisExtractRound(parsed, entry.name, false))
+              continue
+            }
+            const r = osirisExtractRound(parsed, entry.name, entry.kind === 'live')
+            if (r.round !== null) {
+              const existing = roundMap.get(r.round)
+              if (existing) {
+                existing.read5 ??= r.read5; existing.read50 ??= r.read50; existing.longestLoopGapMs ??= r.longestLoopGapMs
+                existing.sources.push(...r.sources)
+              } else roundMap.set(r.round, r)
+            } else bundleRounds.push(r)
+          }
+          const parsedRounds = [...roundMap.values()].sort((a, b) => (b.round ?? -1) - (a.round ?? -1))
+          bundleRounds.sort((a, b) => (b.round ?? -1) - (a.round ?? -1))
+          const allRounds = [...parsedRounds, ...bundleRounds].map((r) => ({
+            round: r.round,
+            label: r.label,
+            read5: r.read5,
+            read50: r.read50,
+            longestLoopGapMs: r.longestLoopGapMs,
+            sources: r.sources.map((source) => source.split(/[/\\]/).slice(-2).join('/')),
+          }))
+          const roundId = (round: { round: number | null; label: string | null }): string =>
+            round.round !== null ? `R${round.round}` : (round.label ?? '')
+          const roundNumber = (value: string | number): number | null => {
+            if (typeof value === 'number') return Number.isInteger(value) ? value : null
+            const match = /^R?(\d+)$/i.exec(value.trim())
+            return match ? Number.parseInt(match[1]!, 10) : null
+          }
+          const inRoundRange = (round: { round: number | null; label: string | null }, from: string | number | undefined, to: string | number | undefined): boolean => {
+            if (from === undefined && to === undefined) return true
+            const rn = round.round
+            const fn = from === undefined ? null : roundNumber(from)
+            const tn = to === undefined ? null : roundNumber(to)
+            if (rn !== null && (fn !== null || tn !== null)) {
+              if (fn !== null && rn < fn) return false
+              if (tn !== null && rn > tn) return false
+              return true
+            }
+            const id = roundId(round).toLowerCase()
+            if (from !== undefined && roundNumber(from) === null && id < String(from).toLowerCase()) return false
+            if (to !== undefined && roundNumber(to) === null && id > String(to).toLowerCase()) return false
+            return true
+          }
+          const wantedRounds = args.rounds?.map((value) => String(value).trim().toLowerCase()).filter(Boolean) ?? []
+          let selectedRounds = allRounds.filter((round) => {
+            if (wantedRounds.length > 0 && !wantedRounds.includes(roundId(round).toLowerCase()) && !(round.round !== null && wantedRounds.includes(String(round.round)))) return false
+            return inRoundRange(round, args.fromRound, args.toRound)
+          })
+          if (args.roundLimit !== undefined) selectedRounds = selectedRounds.slice(0, args.roundLimit)
+          const filteredRounds = selectedRounds
+          const rounds = filteredRounds
+          const metricValue = (round: OsirisRound, metric: OsirisMetric): number | null => round[metric]
+          const latestWith = (metric: OsirisMetric, skip?: OsirisRound): OsirisRound | null =>
+            filteredRounds.find((round) => round !== skip && metricValue(round, metric) !== null) ?? null
+          const latestRound = filteredRounds.find((round) => OSIRIS_METRICS.some((metric) => round[metric] !== null)) ?? null
+          const regressions: Array<Record<string, unknown>> = []
+          for (const metric of OSIRIS_METRICS) {
+            const currentRound = latestWith(metric)
+            if (!currentRound) continue
+            const previousRound = latestWith(metric, currentRound)
+            if (!previousRound) continue
+            const before = currentRound[metric] as number
+            const after = previousRound[metric] as number
+            // Rounds are sorted newest first: `currentRound` is newer.
+            const current = before
+            const previous = after
+            if (current > previous + 1e-9) {
+              const delta = Math.round((current - previous) * 1000) / 1000
+              const zeroBase = previous === 0
+              regressions.push({
+                metric,
+                previousRound: currentRound.round === previousRound.round ? null : previousRound.round,
+                currentRound: currentRound.round,
+                before: previous,
+                after: current,
+                delta,
+                deltaPct: previous > 0 ? Math.round(((current - previous) / previous) * 10000) / 100 : null,
+                zeroBase,
+                growthFromZeroPct: zeroBase ? Math.round((current - previous) * 100 * 100) / 100 : null,
+                direction: 'higher-is-worse',
+              })
+            }
+          }
+          const regressionFilter = {
+            minRegressionPct: args.minRegressionPct ?? null,
+            minZeroRegressionPct: args.minZeroRegressionPct ?? null,
+            regressionMetric: args.regressionMetric?.trim() || null,
+            regressionMinDelta: args.regressionMinDelta ?? null,
+            hasRegression: args.hasRegression ?? null,
+          }
+          const filteredRegressions = regressions.filter((row) => {
+            if (row.zeroBase === true) {
+              if (regressionFilter.minZeroRegressionPct !== null && regressionFilter.minZeroRegressionPct > 0) {
+                const growth = typeof row.growthFromZeroPct === 'number' ? row.growthFromZeroPct : null
+                if (growth === null || growth < regressionFilter.minZeroRegressionPct) return false
+              }
+            } else if (regressionFilter.minRegressionPct !== null && regressionFilter.minRegressionPct > 0) {
+              const pct = typeof row.deltaPct === 'number' ? row.deltaPct : null
+              if (pct === null || pct < regressionFilter.minRegressionPct) return false
+            }
+            if (regressionFilter.regressionMetric && row.metric !== regressionFilter.regressionMetric) return false
+            if (regressionFilter.regressionMinDelta !== null && regressionFilter.regressionMinDelta !== 0) {
+              const delta = typeof row.delta === 'number' ? row.delta : 0
+              if (Math.abs(delta) < Math.abs(regressionFilter.regressionMinDelta)) return false
+            }
+            return true
+          })
+          const regressionRoundIds = new Set(filteredRegressions.map((row) => (row.currentRound as number | null)))
+          if (args.hasRegression === true) selectedRounds = selectedRounds.filter((round) => round.round !== null && regressionRoundIds.has(round.round))
+          if (args.hasRegression === false) selectedRounds = selectedRounds.filter((round) => round.round === null || !regressionRoundIds.has(round.round))
+          const recentRuns = runs.slice(-5).reverse()
+          const ciStatus = osirisCiStatus(recentRuns.length > 0 ? recentRuns : runs)
+          const latestMetric = (metric: OsirisMetric): number | null => latestWith(metric)?.[metric] ?? null
+          const trendRounds = [...filteredRounds]
+            .filter((round) => OSIRIS_METRICS.some((metric) => round[metric] !== null))
+            .sort((a, b) => {
+              const ar = a.round ?? Number.POSITIVE_INFINITY
+              const br = b.round ?? Number.POSITIVE_INFINITY
+              return ar === br ? roundId(a).localeCompare(roundId(b)) : ar - br
+            })
+          const trendMetrics: Record<string, unknown> = {}
+          for (const metric of OSIRIS_METRICS) {
+            const points = trendRounds
+              .filter((round) => round[metric] !== null)
+              .map((round) => ({ round: round.round, label: round.label, id: roundId(round), value: round[metric] }))
+            const first = points[0] ?? null
+            const last = points[points.length - 1] ?? null
+            const steps: Array<Record<string, unknown>> = []
+            for (let index = 1; index < points.length; index += 1) {
+              const before = points[index - 1]!
+              const after = points[index]!
+              const beforeValue = before.value as number
+              const afterValue = after.value as number
+              steps.push({
+                fromRound: before.id,
+                toRound: after.id,
+                before: beforeValue,
+                after: afterValue,
+                delta: Math.round((afterValue - beforeValue) * 1000) / 1000,
+                deltaPct: beforeValue > 0 ? Math.round(((afterValue - beforeValue) / beforeValue) * 10000) / 100 : null,
+              })
+            }
+            const firstValue = first ? (first.value as number) : null
+            const lastValue = last ? (last.value as number) : null
+            trendMetrics[metric] = {
+              points,
+              firstRound: first?.id ?? null,
+              lastRound: last?.id ?? null,
+              first: firstValue,
+              last: lastValue,
+              delta: firstValue !== null && lastValue !== null ? Math.round((lastValue - firstValue) * 1000) / 1000 : null,
+              deltaPct: firstValue !== null && lastValue !== null && firstValue > 0 ? Math.round(((lastValue - firstValue) / firstValue) * 10000) / 100 : null,
+              direction: 'higher-is-worse',
+              steps,
+            }
+          }
+          const trend = {
+            fromRound: trendRounds[0] ? roundId(trendRounds[0]) : null,
+            toRound: trendRounds.length > 0 ? roundId(trendRounds[trendRounds.length - 1]!) : null,
+            rounds: trendRounds.map((round) => roundId(round)),
+            direction: 'higher-is-worse',
+            metrics: trendMetrics,
+          }
+          const roundFilter = {
+            rounds: wantedRounds,
+            fromRound: args.fromRound ?? null,
+            toRound: args.toRound ?? null,
+            roundLimit: args.roundLimit ?? null,
+            selectedCount: filteredRounds.length,
+          }
+          const csvHeader = ['round', 'label', 'read5', 'read50', 'longestLoopGapMs', 'regressions', 'regressionMetrics', 'sourceCount']
+          const csvRows = selectedRounds.map((round) => {
+            const roundRegressions = filteredRegressions.filter((row) => row.currentRound === round.round)
+            return osirisCsvRow([
+              round.round === null ? '' : round.round,
+              round.label ?? '',
+              round.read5 ?? '',
+              round.read50 ?? '',
+              round.longestLoopGapMs ?? '',
+              roundRegressions.length,
+              roundRegressions.map((row) => row.metric).join(';'),
+              round.sources.length,
+            ])
+          })
+          const csv = [osirisCsvRow(csvHeader), ...csvRows].join('\r\n') + '\r\n'
+          const regressionsCsvHeader = ['metric', 'previousRound', 'currentRound', 'before', 'after', 'delta', 'deltaPct', 'zeroBase', 'growthFromZeroPct', 'direction']
+          const regressionsCsvRows = filteredRegressions.map((row) => osirisCsvRow([
+            row.metric ?? '',
+            row.previousRound ?? '',
+            row.currentRound ?? '',
+            row.before ?? '',
+            row.after ?? '',
+            row.delta ?? '',
+            row.deltaPct ?? '',
+            row.zeroBase === true ? 'true' : 'false',
+            row.growthFromZeroPct ?? '',
+            row.direction ?? '',
+          ]))
+          const regressionsCsv = [osirisCsvRow(regressionsCsvHeader), ...regressionsCsvRows].join('\r\n') + '\r\n'
+          if (args.format === 'regressions-csv') {
+            return {
+              content: [{ type: 'text' as const, text: regressionsCsv }],
+              structuredContent: {
+                ok: true,
+                format: 'regressions-csv',
+                rows: filteredRegressions.length,
+                columns: regressionsCsvHeader,
+                regressionFilter,
+                regressions: filteredRegressions.length,
+                hasRegressions: filteredRegressions.length > 0,
+                secretsReturned: false,
+                networkUsed: false,
+              },
+            }
+          }
+          if (args.format === 'csv') {
+            return {
+              content: [{ type: 'text' as const, text: csv }],
+              structuredContent: {
+                ok: true,
+                format: 'csv',
+                rows: selectedRounds.length,
+                columns: csvHeader,
+                selectedRounds: selectedRounds.length,
+                roundFilter,
+                regressionFilter,
+                regressions: filteredRegressions.length,
+                hasRegressions: filteredRegressions.length > 0,
+                secretsReturned: false,
+                networkUsed: false,
+              },
+            }
+          }
+          return okJson({
+            ok: true,
+            path: target,
+            read5: latestMetric('read5'),
+            read50: latestMetric('read50'),
+            longestLoopGapMs: latestMetric('longestLoopGapMs'),
+            latestRound,
+            rounds,
+            selectedRounds: filteredRounds,
+            roundFilter,
+            trend,
+            ci: {
+              status: ciStatus,
+              recentRuns,
+              totalRunsRead: runs.length,
+              ciFiles,
+            },
+            regressions: filteredRegressions,
+            regressionFilter,
+            hasRegressions: filteredRegressions.length > 0,
+            csv,
+            regressionsCsv,
+            units: 'milliseconds',
+            filesRead: entries.length,
+            secretsReturned: false,
+            networkUsed: false,
+          })
+        } catch (error) {
+          return fail(describeError(error))
+        }
+}
+
 export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void {
   const { config, traces, outcomes, consents, snapshots, context } = deps
   const bundlesDir = join(config.home, 'audit', 'bundles')
@@ -577,12 +938,6 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
     },
   )
 
-  const osirisCsvCell = (value: unknown): string => {
-    let text = value === null || value === undefined ? '' : String(value)
-    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
-    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
-  const osirisCsvRow = (cells: unknown[]): string => cells.map(osirisCsvCell).join(',')
 
   server.registerTool(
     'osiris_report',
@@ -606,343 +961,6 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async (args) => {
-      try {
-        const target = (args.file ?? args.path ?? '').trim()
-        if (!target) return fail('OSIRIS_PATH_REQUIRED: pass path to the osiris-lite checkout or file with one attached JSON file.')
-        if (target.includes('\0')) return fail('OSIRIS_PATH_INVALID: path contains a NUL byte.')
-        const maxBytes = OSIRIS_MAX_FILE_BYTES
-        const entries: Array<{ name: string; text: string; kind: 'bench' | 'live' | 'ci' | 'bundle' }> = []
-        const addFile = async (path: string): Promise<void> => {
-          const info = await stat(path)
-          if (!info.isFile()) return
-          if (info.size > maxBytes) throw new Error(`OSIRIS_FILE_TOO_LARGE: ${path} exceeds ${maxBytes} bytes`)
-          const base = path.split(/[/\\]/).pop() ?? path
-          const kind = /ci-runner-health\.json$/i.test(base) ? 'ci' : /-bench\.json$/i.test(base) ? 'bench' : /-live-proof\.json$/i.test(base) ? 'live' : 'bundle'
-          entries.push({ name: path, text: await readFile(path, 'utf8'), kind })
-        }
-        let info
-        try { info = await stat(target) } catch { return fail(`OSIRIS_NOT_FOUND: no file or directory at "${target}".`) }
-        if (info.isFile()) {
-          await addFile(target)
-        } else {
-          const proofDir = join(target, 'docs', 'proof')
-          const proofInfo = await stat(proofDir).catch(() => null)
-          const roots = proofInfo?.isDirectory() ? [proofDir, target] : [target]
-          let count = 0
-          for (const root of roots) {
-            const names = await readdir(root).catch(() => [])
-            for (const name of names.sort()) {
-              if (count >= OSIRIS_MAX_FILES) break
-              if (!/(^R\d+.*-(bench|live-proof)\.json$|^ci-runner-health\.json$)/i.test(name)) continue
-              await addFile(join(root, name)); count += 1
-            }
-          }
-        }
-        if (entries.length === 0) return fail(`OSIRIS_FILES_NOT_FOUND: no R*-bench.json, R*-live-proof.json or ci-runner-health.json under "${target}".`)
-        const roundMap = new Map<number, OsirisRound>()
-        const bundleRounds: OsirisRound[] = []
-        let runs: OsirisRun[] = []
-        let ciFiles = 0
-        for (const entry of entries) {
-          let parsed: unknown
-          try { parsed = JSON.parse(entry.text) } catch { continue }
-          if (entry.kind === 'ci') {
-            runs = osirisExtractRuns(parsed); ciFiles += 1
-            continue
-          }
-          if (entry.kind === 'bundle') {
-            // Attached single file: accept {bench, liveProof, ciRunnerHealth, runs}, arrays or one record.
-            const root = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
-            let matched = false
-            for (const key of ['bench', 'benchmarks', 'benchResults']) {
-              const value = root[key]
-              if (!value) continue
-              const records = Array.isArray(value) ? value : [value]
-              for (const record of records) {
-                const r = osirisExtractRound(record, `${entry.name}#${key}`, false)
-                bundleRounds.push(r); matched = true
-              }
-            }
-            for (const key of ['liveProof', 'live', 'liveProofs']) {
-              const value = root[key]
-              if (!value) continue
-              const records = Array.isArray(value) ? value : [value]
-              for (const record of records) {
-                const r = osirisExtractRound(record, `${entry.name}#${key}`, true)
-                bundleRounds.push(r); matched = true
-              }
-            }
-            for (const key of ['ciRunnerHealth', 'ci', 'runs', 'ciRuns']) {
-              if (root[key] !== undefined) {
-                const extracted = osirisExtractRuns(root[key])
-                if (extracted.length > 0) { runs = extracted; ciFiles += 1; matched = true }
-              }
-            }
-            if (!matched) bundleRounds.push(osirisExtractRound(parsed, entry.name, false))
-            continue
-          }
-          const r = osirisExtractRound(parsed, entry.name, entry.kind === 'live')
-          if (r.round !== null) {
-            const existing = roundMap.get(r.round)
-            if (existing) {
-              existing.read5 ??= r.read5; existing.read50 ??= r.read50; existing.longestLoopGapMs ??= r.longestLoopGapMs
-              existing.sources.push(...r.sources)
-            } else roundMap.set(r.round, r)
-          } else bundleRounds.push(r)
-        }
-        const parsedRounds = [...roundMap.values()].sort((a, b) => (b.round ?? -1) - (a.round ?? -1))
-        bundleRounds.sort((a, b) => (b.round ?? -1) - (a.round ?? -1))
-        const allRounds = [...parsedRounds, ...bundleRounds].map((r) => ({
-          round: r.round,
-          label: r.label,
-          read5: r.read5,
-          read50: r.read50,
-          longestLoopGapMs: r.longestLoopGapMs,
-          sources: r.sources.map((source) => source.split(/[/\\]/).slice(-2).join('/')),
-        }))
-        const roundId = (round: { round: number | null; label: string | null }): string =>
-          round.round !== null ? `R${round.round}` : (round.label ?? '')
-        const roundNumber = (value: string | number): number | null => {
-          if (typeof value === 'number') return Number.isInteger(value) ? value : null
-          const match = /^R?(\d+)$/i.exec(value.trim())
-          return match ? Number.parseInt(match[1]!, 10) : null
-        }
-        const inRoundRange = (round: { round: number | null; label: string | null }, from: string | number | undefined, to: string | number | undefined): boolean => {
-          if (from === undefined && to === undefined) return true
-          const rn = round.round
-          const fn = from === undefined ? null : roundNumber(from)
-          const tn = to === undefined ? null : roundNumber(to)
-          if (rn !== null && (fn !== null || tn !== null)) {
-            if (fn !== null && rn < fn) return false
-            if (tn !== null && rn > tn) return false
-            return true
-          }
-          const id = roundId(round).toLowerCase()
-          if (from !== undefined && roundNumber(from) === null && id < String(from).toLowerCase()) return false
-          if (to !== undefined && roundNumber(to) === null && id > String(to).toLowerCase()) return false
-          return true
-        }
-        const wantedRounds = args.rounds?.map((value) => String(value).trim().toLowerCase()).filter(Boolean) ?? []
-        let selectedRounds = allRounds.filter((round) => {
-          if (wantedRounds.length > 0 && !wantedRounds.includes(roundId(round).toLowerCase()) && !(round.round !== null && wantedRounds.includes(String(round.round)))) return false
-          return inRoundRange(round, args.fromRound, args.toRound)
-        })
-        if (args.roundLimit !== undefined) selectedRounds = selectedRounds.slice(0, args.roundLimit)
-        const filteredRounds = selectedRounds
-        const rounds = filteredRounds
-        const metricValue = (round: OsirisRound, metric: OsirisMetric): number | null => round[metric]
-        const latestWith = (metric: OsirisMetric, skip?: OsirisRound): OsirisRound | null =>
-          filteredRounds.find((round) => round !== skip && metricValue(round, metric) !== null) ?? null
-        const latestRound = filteredRounds.find((round) => OSIRIS_METRICS.some((metric) => round[metric] !== null)) ?? null
-        const regressions: Array<Record<string, unknown>> = []
-        for (const metric of OSIRIS_METRICS) {
-          const currentRound = latestWith(metric)
-          if (!currentRound) continue
-          const previousRound = latestWith(metric, currentRound)
-          if (!previousRound) continue
-          const before = currentRound[metric] as number
-          const after = previousRound[metric] as number
-          // Rounds are sorted newest first: `currentRound` is newer.
-          const current = before
-          const previous = after
-          if (current > previous + 1e-9) {
-            const delta = Math.round((current - previous) * 1000) / 1000
-            const zeroBase = previous === 0
-            regressions.push({
-              metric,
-              previousRound: currentRound.round === previousRound.round ? null : previousRound.round,
-              currentRound: currentRound.round,
-              before: previous,
-              after: current,
-              delta,
-              deltaPct: previous > 0 ? Math.round(((current - previous) / previous) * 10000) / 100 : null,
-              zeroBase,
-              growthFromZeroPct: zeroBase ? Math.round((current - previous) * 100 * 100) / 100 : null,
-              direction: 'higher-is-worse',
-            })
-          }
-        }
-        const regressionFilter = {
-          minRegressionPct: args.minRegressionPct ?? null,
-          minZeroRegressionPct: args.minZeroRegressionPct ?? null,
-          regressionMetric: args.regressionMetric?.trim() || null,
-          regressionMinDelta: args.regressionMinDelta ?? null,
-          hasRegression: args.hasRegression ?? null,
-        }
-        const filteredRegressions = regressions.filter((row) => {
-          if (row.zeroBase === true) {
-            if (regressionFilter.minZeroRegressionPct !== null && regressionFilter.minZeroRegressionPct > 0) {
-              const growth = typeof row.growthFromZeroPct === 'number' ? row.growthFromZeroPct : null
-              if (growth === null || growth < regressionFilter.minZeroRegressionPct) return false
-            }
-          } else if (regressionFilter.minRegressionPct !== null && regressionFilter.minRegressionPct > 0) {
-            const pct = typeof row.deltaPct === 'number' ? row.deltaPct : null
-            if (pct === null || pct < regressionFilter.minRegressionPct) return false
-          }
-          if (regressionFilter.regressionMetric && row.metric !== regressionFilter.regressionMetric) return false
-          if (regressionFilter.regressionMinDelta !== null && regressionFilter.regressionMinDelta !== 0) {
-            const delta = typeof row.delta === 'number' ? row.delta : 0
-            if (Math.abs(delta) < Math.abs(regressionFilter.regressionMinDelta)) return false
-          }
-          return true
-        })
-        const regressionRoundIds = new Set(filteredRegressions.map((row) => (row.currentRound as number | null)))
-        if (args.hasRegression === true) selectedRounds = selectedRounds.filter((round) => round.round !== null && regressionRoundIds.has(round.round))
-        if (args.hasRegression === false) selectedRounds = selectedRounds.filter((round) => round.round === null || !regressionRoundIds.has(round.round))
-        const recentRuns = runs.slice(-5).reverse()
-        const ciStatus = osirisCiStatus(recentRuns.length > 0 ? recentRuns : runs)
-        const latestMetric = (metric: OsirisMetric): number | null => latestWith(metric)?.[metric] ?? null
-        const trendRounds = [...filteredRounds]
-          .filter((round) => OSIRIS_METRICS.some((metric) => round[metric] !== null))
-          .sort((a, b) => {
-            const ar = a.round ?? Number.POSITIVE_INFINITY
-            const br = b.round ?? Number.POSITIVE_INFINITY
-            return ar === br ? roundId(a).localeCompare(roundId(b)) : ar - br
-          })
-        const trendMetrics: Record<string, unknown> = {}
-        for (const metric of OSIRIS_METRICS) {
-          const points = trendRounds
-            .filter((round) => round[metric] !== null)
-            .map((round) => ({ round: round.round, label: round.label, id: roundId(round), value: round[metric] }))
-          const first = points[0] ?? null
-          const last = points[points.length - 1] ?? null
-          const steps: Array<Record<string, unknown>> = []
-          for (let index = 1; index < points.length; index += 1) {
-            const before = points[index - 1]!
-            const after = points[index]!
-            const beforeValue = before.value as number
-            const afterValue = after.value as number
-            steps.push({
-              fromRound: before.id,
-              toRound: after.id,
-              before: beforeValue,
-              after: afterValue,
-              delta: Math.round((afterValue - beforeValue) * 1000) / 1000,
-              deltaPct: beforeValue > 0 ? Math.round(((afterValue - beforeValue) / beforeValue) * 10000) / 100 : null,
-            })
-          }
-          const firstValue = first ? (first.value as number) : null
-          const lastValue = last ? (last.value as number) : null
-          trendMetrics[metric] = {
-            points,
-            firstRound: first?.id ?? null,
-            lastRound: last?.id ?? null,
-            first: firstValue,
-            last: lastValue,
-            delta: firstValue !== null && lastValue !== null ? Math.round((lastValue - firstValue) * 1000) / 1000 : null,
-            deltaPct: firstValue !== null && lastValue !== null && firstValue > 0 ? Math.round(((lastValue - firstValue) / firstValue) * 10000) / 100 : null,
-            direction: 'higher-is-worse',
-            steps,
-          }
-        }
-        const trend = {
-          fromRound: trendRounds[0] ? roundId(trendRounds[0]) : null,
-          toRound: trendRounds.length > 0 ? roundId(trendRounds[trendRounds.length - 1]!) : null,
-          rounds: trendRounds.map((round) => roundId(round)),
-          direction: 'higher-is-worse',
-          metrics: trendMetrics,
-        }
-        const roundFilter = {
-          rounds: wantedRounds,
-          fromRound: args.fromRound ?? null,
-          toRound: args.toRound ?? null,
-          roundLimit: args.roundLimit ?? null,
-          selectedCount: filteredRounds.length,
-        }
-        const csvHeader = ['round', 'label', 'read5', 'read50', 'longestLoopGapMs', 'regressions', 'regressionMetrics', 'sourceCount']
-        const csvRows = selectedRounds.map((round) => {
-          const roundRegressions = filteredRegressions.filter((row) => row.currentRound === round.round)
-          return osirisCsvRow([
-            round.round === null ? '' : round.round,
-            round.label ?? '',
-            round.read5 ?? '',
-            round.read50 ?? '',
-            round.longestLoopGapMs ?? '',
-            roundRegressions.length,
-            roundRegressions.map((row) => row.metric).join(';'),
-            round.sources.length,
-          ])
-        })
-        const csv = [osirisCsvRow(csvHeader), ...csvRows].join('\r\n') + '\r\n'
-        const regressionsCsvHeader = ['metric', 'previousRound', 'currentRound', 'before', 'after', 'delta', 'deltaPct', 'zeroBase', 'growthFromZeroPct', 'direction']
-        const regressionsCsvRows = filteredRegressions.map((row) => osirisCsvRow([
-          row.metric ?? '',
-          row.previousRound ?? '',
-          row.currentRound ?? '',
-          row.before ?? '',
-          row.after ?? '',
-          row.delta ?? '',
-          row.deltaPct ?? '',
-          row.zeroBase === true ? 'true' : 'false',
-          row.growthFromZeroPct ?? '',
-          row.direction ?? '',
-        ]))
-        const regressionsCsv = [osirisCsvRow(regressionsCsvHeader), ...regressionsCsvRows].join('\r\n') + '\r\n'
-        if (args.format === 'regressions-csv') {
-          return {
-            content: [{ type: 'text' as const, text: regressionsCsv }],
-            structuredContent: {
-              ok: true,
-              format: 'regressions-csv',
-              rows: filteredRegressions.length,
-              columns: regressionsCsvHeader,
-              regressionFilter,
-              regressions: filteredRegressions.length,
-              hasRegressions: filteredRegressions.length > 0,
-              secretsReturned: false,
-              networkUsed: false,
-            },
-          }
-        }
-        if (args.format === 'csv') {
-          return {
-            content: [{ type: 'text' as const, text: csv }],
-            structuredContent: {
-              ok: true,
-              format: 'csv',
-              rows: selectedRounds.length,
-              columns: csvHeader,
-              selectedRounds: selectedRounds.length,
-              roundFilter,
-              regressionFilter,
-              regressions: filteredRegressions.length,
-              hasRegressions: filteredRegressions.length > 0,
-              secretsReturned: false,
-              networkUsed: false,
-            },
-          }
-        }
-        return okJson({
-          ok: true,
-          path: target,
-          read5: latestMetric('read5'),
-          read50: latestMetric('read50'),
-          longestLoopGapMs: latestMetric('longestLoopGapMs'),
-          latestRound,
-          rounds,
-          selectedRounds: filteredRounds,
-          roundFilter,
-          trend,
-          ci: {
-            status: ciStatus,
-            recentRuns,
-            totalRunsRead: runs.length,
-            ciFiles,
-          },
-          regressions: filteredRegressions,
-          regressionFilter,
-          hasRegressions: filteredRegressions.length > 0,
-          csv,
-          regressionsCsv,
-          units: 'milliseconds',
-          filesRead: entries.length,
-          secretsReturned: false,
-          networkUsed: false,
-        })
-      } catch (error) {
-        return fail(describeError(error))
-      }
-    },
+    async (args) => runOsirisReport(args),
   )
 }

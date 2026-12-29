@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R571 server-core modules, Audit osiris regression CSV E2E, workflow lint and font/CSS live check (29 December 2026)
+
+- **R571-001 server-core split**: request middleware/body guards (`src/server/request-middleware.ts`), health/code-health helpers (`src/server/health-helpers.ts`) and HTTP lifecycle helpers (`src/server/http-lifecycle.ts`) move out of `server-core.ts` (10,307 -> 9,546 lines); the last loose `any` (retention prune callback) is typed. New `tests/r571-module-boundaries.test.ts` guards imports and exports; eager graph stays 20,256 B (<2.2 MB).
+- **R571-002 Audit osiris CSV E2E**: exported `runOsirisReport`, new `GET /api/audit/osiris-regressions.csv` with `minZeroRegressionPct` validation and home-only `osiris-lite` path, Audit view panel with validation/download, and six-language browser E2E (`tests/r571-osiris-browser.mjs`) covering download filename, CSV header and zero-base row.
+- **R571-003 workflow lint**: CI job **Workflow lint** runs `console/scripts/workflow-lint.mjs` and `console/tests/checkout-timeout-sim.mjs` to guard bounded checkout/retry/backoff and simulate checkout timeouts locally.
+- **R571-004 live font/CSS check**: `check-site-build.mjs` verifies `*-latin-ext.woff2` `content-type: font/woff2`, file bytes and `@font-face` `unicode-range` latin-ext CSS rules; covered by `tests/r571-site-check.test.ts`.
+
 ### R570 typed route modules, CI checkout resilience, Call Health latency E2E, osiris regression CSV/zero-base filter and eager graph below 2.2 MB (29 December 2026)
 
 - **R570-001 typed route modules**: `@ts-nocheck` removed from all 43 `src/server/routes/r569-routes-*.ts`; each has an explicit `R569Deps` interface (`stores: UnifiedStores`, `z: typeof import('zod').z`, `app?: Express`), shared types exported from `server.ts`/`server-core.ts` and imported as types, plus local typing for implicit-any parameters, request casts and catch variables. `tsc --noEmit` passes.

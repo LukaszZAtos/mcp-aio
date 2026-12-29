@@ -1,5 +1,6 @@
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import { join } from 'node:path'
 import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { SafeDelivery as SafeDelivery } from '../event-deliveries.js'
@@ -239,6 +240,48 @@ export function register(app: Express, deps: R569Deps): void {
         .setHeader('Content-Disposition', `attachment; filename="audit-${stamp}.csv"`)
         .setHeader('Cache-Control', 'no-store')
         .send(csv)
+    } catch (error: any) {
+      res.status(500).json({ ok: false, error: describeError(error) })
+    }
+  })
+
+  // R571: osiris_report regressions CSV export for the audit view. Reads only
+  // the osiris-lite proof directory under the console home, never an arbitrary
+  // path, and validates minZeroRegressionPct before calling the shared report
+  // builder (same output as MCP osiris_report format=regressions-csv).
+  app.get('/api/audit/osiris-regressions.csv', requireScope('traces:read'), async (req, res) => {
+    try {
+      const rawPct = typeof req.query.minZeroRegressionPct === 'string' ? req.query.minZeroRegressionPct.trim() : ''
+      let minZeroRegressionPct: number | undefined
+      if (rawPct) {
+        if (!/^\d+(?:\.\d+)?$/.test(rawPct)) {
+          res.status(400).json({ ok: false, error: 'minZeroRegressionPct must be a number between 0 and 100000.' })
+          return
+        }
+        const parsedPct = Number(rawPct)
+        if (!Number.isFinite(parsedPct) || parsedPct < 0 || parsedPct > 100000) {
+          res.status(400).json({ ok: false, error: 'minZeroRegressionPct must be a number between 0 and 100000.' })
+          return
+        }
+        minZeroRegressionPct = parsedPct
+      }
+      const { runOsirisReport } = await import('../../../agent-env-mcp-server/src/tools/audit.js')
+      const report = await runOsirisReport({
+        path: join(stores.config.home, 'osiris-lite'),
+        format: 'regressions-csv',
+        ...(minZeroRegressionPct !== undefined ? { minZeroRegressionPct } : {}),
+      })
+      const text = report.content.map((part) => part.text).join('\n')
+      if (report.isError) {
+        res.status(404).json({ ok: false, error: text })
+        return
+      }
+      res
+        .status(200)
+        .setHeader('Content-Type', 'text/csv; charset=utf-8')
+        .setHeader('Content-Disposition', 'attachment; filename="osiris-regressions.csv"')
+        .setHeader('Cache-Control', 'no-store')
+        .send(text)
     } catch (error: any) {
       res.status(500).json({ ok: false, error: describeError(error) })
     }

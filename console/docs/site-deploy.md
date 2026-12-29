@@ -203,3 +203,7 @@ commit you published:
 ```bash
 node scripts/check-site-build.mjs            # must exit 0
 ```
+
+## R571 live font and CSS verification
+
+`scripts/check-site-build.mjs` now also fetches the three `*-latin-ext.woff2` files and requires HTTP 200, `content-type: font/woff2`, a non-empty body and `@font-face` `unicode-range: U+100-2BA` rules in the inline or linked CSS. A wrong content type or a missing rule fails the check even with `--allow-stale`.

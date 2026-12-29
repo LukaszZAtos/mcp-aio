@@ -205,6 +205,9 @@ export const PLAN = [
   'tsx tests/r561-method-threshold.test.ts',
   'tsx tests/r561-memory-floor.test.ts',
   'tsx tests/r562-lazy-modules.test.ts',
+  'node tests/checkout-timeout-sim.mjs',
+  'tsx tests/r571-module-boundaries.test.ts',
+  'tsx tests/r571-site-check.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -377,6 +380,9 @@ export const SHARDS = [
     'tsx tests/r561-method-threshold.test.ts',
     'tsx tests/r561-memory-floor.test.ts',
     'tsx tests/r562-lazy-modules.test.ts',
+    'node tests/checkout-timeout-sim.mjs',
+    'tsx tests/r571-module-boundaries.test.ts',
+    'tsx tests/r571-site-check.test.ts',
   ],
 ]
 

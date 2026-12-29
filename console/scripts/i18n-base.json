@@ -3060,6 +3060,36 @@
     "en": "Could not download the CSV file."
   },
   {
+    "key": "audit.osiris.title",
+    "pl": "CSV regresji osiris-lite",
+    "en": "osiris-lite regression CSV"
+  },
+  {
+    "key": "audit.osiris.minZero",
+    "pl": "Min. wzrost z zerowej bazy %",
+    "en": "Min zero-base growth %"
+  },
+  {
+    "key": "audit.osiris.export",
+    "pl": "Pobierz CSV regresji",
+    "en": "Download regressions CSV"
+  },
+  {
+    "key": "audit.osiris.invalid",
+    "pl": "Podaj liczbę od 0 do 100000.",
+    "en": "Enter a number from 0 to 100000."
+  },
+  {
+    "key": "audit.osiris.downloaded",
+    "pl": "Pobrano CSV regresji.",
+    "en": "Regressions CSV downloaded."
+  },
+  {
+    "key": "audit.osiris.exportError",
+    "pl": "Nie udało się pobrać CSV regresji.",
+    "en": "Could not download the regressions CSV."
+  },
+  {
     "key": "audit.section.calls",
     "pl": "Wywołania narzędzi",
     "en": "Tool calls"

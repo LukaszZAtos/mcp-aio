@@ -24847,7 +24847,17 @@ async function runI18nSuite(): Promise<void> {
   const polishing = enKeys.filter((key) => /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(enCatalog[key]!))
   assert.deepEqual(polishing, [], 'the English catalog carries no Polish letters')
 
-  const uiFiles = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => /\.(ts|tsx)$/.test(file) && !file.replace(/\\/g, '/').includes('/src/server/routes/'))
+  // R571: server helper modules split out of server-core.ts are server code,
+  // like server.ts, server-core.ts and the route modules, so their error text
+  // is excluded from the UI Polish-letter backlog scan and included in sources.
+  const serverHelperFiles = new Set(['request-middleware.ts', 'health-helpers.ts', 'http-lifecycle.ts'])
+  const uiFiles = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => {
+    const normalized = file.replace(/\\/g, '/')
+    if (!/\.(ts|tsx)$/.test(file)) return false
+    if (normalized.includes('/src/server/routes/')) return false
+    if (normalized.includes('/src/server/') && serverHelperFiles.has(normalized.split('/').pop() ?? '')) return false
+    return true
+  })
   const uiSources = new Map<string, string>()
   for (const file of uiFiles) {
     const relative = file.replace(process.cwd() + '/', '')
@@ -24859,6 +24869,9 @@ async function runI18nSuite(): Promise<void> {
     ['server-core.ts', await readFile(join(process.cwd(), 'server-core.ts'), 'utf8')],
     ...uiSources,
   ])
+  for (const name of [...serverHelperFiles].sort()) {
+    sources.set(`src/server/${name}`, await readFile(join(process.cwd(), 'src', 'server', name), 'utf8'))
+  }
   // R569: route modules moved out of server.ts are server code, like server.ts for the UI backlog.
   const r569RouteDir = join(process.cwd(), 'src', 'server', 'routes')
   for (const name of (await readdir(r569RouteDir)).filter((entry) => entry.endsWith('.ts')).sort()) {

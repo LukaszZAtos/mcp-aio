@@ -36,6 +36,7 @@ const WAIT_FOR_LIVE = args.includes('--wait-for-live')
 const ALLOW_STALE = args.includes('--allow-stale')
 const WAIT_MS = Number(process.env.SITE_LIVE_WAIT_MS ?? (WAIT_FOR_LIVE ? 300000 : 0))
 const POLL_MS = Number(process.env.SITE_LIVE_POLL_MS ?? 5000)
+const LATIN_EXT_FONTS = ['jetbrains-mono-latin-ext.woff2', 'jost-latin-ext.woff2', 'source-serif-4-latin-ext.woff2']
 
 function expectedOverride() {
   const index = args.indexOf('--expected')
@@ -60,6 +61,63 @@ function fetchUrl(raw) {
   return url
 }
 
+function fontCheckError(message) {
+  return { ok: false, error: message }
+}
+
+async function checkFontsAndCss(pageUrl, html) {
+  // R571: the page must reference the latin-ext font files in CSS rules with
+  // unicode-range, and each font must answer with content-type: font/woff2.
+  const cssParts = []
+  for (const match of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) cssParts.push(match[1])
+  const stylesheets = [...html.matchAll(/<link[^>]+rel=["']stylesheet["'][^>]+href=["']([^"']+\.css[^"']*)["']/gi)].map((m) => m[1])
+  for (const href of stylesheets) {
+    try {
+      const cssUrl = new URL(href, pageUrl)
+      const response = await fetch(cssUrl, {
+        redirect: 'follow',
+        headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+        signal: AbortSignal.timeout(20000),
+      })
+      if (!response.ok) return fontCheckError(`stylesheet ${cssUrl.toString()} answered HTTP ${response.status}`)
+      cssParts.push(await response.text())
+    } catch (error) {
+      return fontCheckError(`could not fetch stylesheet ${href}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  const css = cssParts.join('\n') || html
+  const cssChecks = []
+  for (const font of LATIN_EXT_FONTS) {
+    const base = font.replace(/\.woff2$/, '')
+    const rule = new RegExp(`@font-face\\{[^}]*${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.woff2[^}]*unicode-range\\s*:[^}]*U\\+100-2BA`, 'i')
+    const referenced = new RegExp(`fonts/${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.woff2`, 'i').test(css)
+    const hasRule = rule.test(css.replace(/\s+/g, ' '))
+    if (!referenced) return fontCheckError(`latin-ext CSS missing reference to ${font}`)
+    if (!hasRule) return fontCheckError(`latin-ext CSS missing @font-face unicode-range rule for ${font}`)
+    cssChecks.push(font)
+  }
+  const fontResults = []
+  for (const font of LATIN_EXT_FONTS) {
+    const fontUrl = new URL(`/fonts/${font}`, pageUrl)
+    try {
+      const response = await fetch(fontUrl, {
+        redirect: 'follow',
+        headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+        signal: AbortSignal.timeout(20000),
+      })
+      const contentType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+      const bytes = (await response.arrayBuffer()).byteLength
+      if (!response.ok) return fontCheckError(`${fontUrl.toString()} answered HTTP ${response.status}`)
+      if (contentType !== 'font/woff2') return fontCheckError(`${fontUrl.toString()} content-type is ${contentType || '(missing)'}, expected font/woff2`)
+      if (bytes <= 0) return fontCheckError(`${fontUrl.toString()} returned an empty body`)
+      fontResults.push({ font, bytes, contentType })
+    } catch (error) {
+      return fontCheckError(`could not fetch ${fontUrl.toString()}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  return { ok: true, cssChecks, fontResults }
+}
+
 async function fetchLive(url) {
   let response
   try {
@@ -74,7 +132,7 @@ async function fetchLive(url) {
     }
   }
   if (!response.ok) {
-    return { error: `${url.toString()} answered HTTP ${response.status}` }
+    return { error: `${url.toString()} answered HTTP ${response.status}`, status: response.status }
   }
   const html = await response.text()
   return {
@@ -83,6 +141,8 @@ async function fetchLive(url) {
       html.match(/<script[^>]+src="(\/assets\/[^"]+\.js)"/i)?.[1] ??
       html.match(/(\/assets\/index-[^"]+\.js)/i)?.[1] ??
       '(missing)',
+    pageUrl: url.toString(),
+    html,
   }
 }
 
@@ -122,10 +182,23 @@ for (;;) {
   await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, Math.max(1, deadline - Date.now()))))
 }
 
-const { liveBuild, liveAsset } = live
+const { liveBuild, liveAsset, pageUrl, html } = live
 
 console.log(`  live build id:    ${liveBuild}`)
 console.log(`  live entry asset: ${liveAsset}`)
+
+// R571: check fonts and latin-ext CSS even when the build id is checked with
+// --allow-stale; a broken font response or missing latin-ext rule is a real
+// failure, not a stale deployment.
+const fontCheck = await checkFontsAndCss(pageUrl, html)
+if (!fontCheck.ok) {
+  console.error(`site build check: FAIL: ${fontCheck.error}`)
+  process.exit(1)
+}
+for (const font of fontCheck.fontResults) {
+  console.log(`  latin-ext font:   ${font.font} HTTP 200 content-type=${font.contentType} ${font.bytes} B unicode-range rule ok`)
+}
+console.log(`  latin-ext CSS:    ${fontCheck.cssChecks.length} @font-face rules with unicode-range U+100-2BA verified`)
 
 // A mismatch is the signal this check exists for. With --allow-stale it is
 // reported with the same facts and the exact manual step, but it does not fail
