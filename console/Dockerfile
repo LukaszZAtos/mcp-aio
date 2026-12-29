@@ -42,6 +42,7 @@ COPY console/public ./public
 COPY console/src ./src
 COPY console/agent-env-mcp-server ./agent-env-mcp-server
 COPY console/server.ts ./
+COPY console/server-core.ts ./
 COPY console/audit.ts ./
 COPY console/scripts/build-server.mts ./scripts/build-server.mts
 COPY console/scripts/generate-tool-catalog.mts ./scripts/generate-tool-catalog.mts
