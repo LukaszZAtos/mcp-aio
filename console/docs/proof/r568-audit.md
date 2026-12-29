@@ -1,7 +1,7 @@
 # R568 proof: raw and cached compile targets, eager graph below 3 MB, automatic p95 limits, osiris trends and the date audit
 
 Date: 2026-12-29. Base commit: `fe6c0d4b` (R567). Version unchanged: `0.1.75`.
-Code commit: `96181d12`. CI run: `52497594717`. Startup/memory gate: `52497592147`.
+Code commit: `96181d12`. CI run: `52501631055`. Startup/memory gate: `52501631216`.
 
 ## R568-001: raw and cached compile measurements
 
@@ -26,12 +26,12 @@ cached full-case module_compile median 73.17 ms (earlier local run 35.35 ms)
 server.mjs 1,045,062 bytes (limit 1,150,000)
 ```
 
-CI evidence (gate `52497592147`):
+CI evidence (gate `52501631216`):
 
 ```text
-PASS STARTUP_COMPILE_RAW metric=module_compile medianMs=159.28 limitMs=220 serverBytes=1045062 limitBytes=1150000 ok=true
-PASS STARTUP_COMPILE metric=module_compile medianMs=83.60 limitMs=110 serverBytes=1045062 limitBytes=1150000 ok=true
-STARTUP_COMPILE_COMPARE rawMedianMs=159.28 cachedMedianMs=83.60 deltaMs=75.68 cachedFasterPct=47.51 rawLimitMs=220 cachedLimitMs=110
+PASS STARTUP_COMPILE_RAW metric=module_compile medianMs=156.79 limitMs=220 serverBytes=1045062 limitBytes=1150000 ok=true
+PASS STARTUP_COMPILE metric=module_compile medianMs=81.78 limitMs=110 serverBytes=1045062 limitBytes=1150000 ok=true
+STARTUP_COMPILE_COMPARE rawMedianMs=156.79 cachedMedianMs=81.78 deltaMs=75.01 cachedFasterPct=47.84 rawLimitMs=220 cachedLimitMs=110
 ```
 
 ## R568-002: eager startup graph below 3 MB
@@ -95,8 +95,8 @@ read-only probes and the checks.
 CI verdict and artifact:
 
 ```text
-TOOL_GROUP_LATENCY_VERDICT status=PASS checks=8 failed=0 evaluationP95Ms=455.62 deployP95Ms=41.54 sourcesP95Ms=15.36 medianGroupP95Ms=17.99 auditP95Ms=97.55 environmentP95Ms=76.54 evalCompareP95Ms=41.01 deployStatusP95Ms=383.7 readonlyTools=186 readonlyOk=143
-TOOL_GROUP_LATENCY_LIMITS source=github windowSize=5 observations=5 runs=52467880189|52466501871|52465224197|52461060409|52428936865 formula="ceil5(max(observed) * 1.5); min 25 ms" evaluationP95Ms=735 deployP95Ms=70 medianGroupP95Ms=35 sourcesP95Ms=30 auditP95Ms=165 environmentP95Ms=105 evalCompareP95Ms=105 deployStatusP95Ms=805
+TOOL_GROUP_LATENCY_VERDICT status=PASS checks=8 failed=0 evaluationP95Ms=447.14 deployP95Ms=40.13 sourcesP95Ms=13.5 medianGroupP95Ms=17.71 auditP95Ms=99.49 environmentP95Ms=69.28 evalCompareP95Ms=44.48 deployStatusP95Ms=391.57 readonlyTools=186 readonlyOk=143
+TOOL_GROUP_LATENCY_LIMITS source=github windowSize=5 observations=5 runs=52497592147|52467880189|52466501871|52465224197|52461060409 formula="ceil5(max(observed) * 1.5); min 25 ms" evaluationP95Ms=735 deployP95Ms=70 medianGroupP95Ms=35 sourcesP95Ms=30 auditP95Ms=165 environmentP95Ms=115 evalCompareP95Ms=105 deployStatusP95Ms=805
 `tool-group-latency-52497592147` (id `18135101406`) and `startup-profile-52497592147` (id `18134059229`)
 ```
 
@@ -177,11 +177,12 @@ audit test itself).
   (22/22 artifacts fresh), context-cost check (116 USD figures), root build,
   `build:server`, `check:screenshots` and the full `npm test` plan.
 - Full `npm test` (149 commands): all 149 commands passed locally (plan index 0-145, 147-148 in the plan runner; `self-improvement` passed standalone after the `skillGate.filePath` proxy fix, `r561-memory-floor` passed after the negative-percentage regex fix; the amended `96181d12` is the tested tree for those two fixes).
-- CI run `52497594717`: still in progress at proof time; all jobs except `Console widths (1/4)` are green; that job has not started its checkout step yet.
-- Startup/memory gate `52497592147`: success; cold 554.03 ms (limit 800), rss 101.98 MB (limit 218), rss100 139.75 MB (limit 270); raw 159.28 ms, cached 83.60 ms, delta 75.68 ms, cached faster 47.51%; derived limits from 5 GitHub artifacts (see above).
+- CI run `52501631055` runs on this final proof commit; the previous code-commit run `52497594717` was cancelled when the proof commit superseded it, after 27 of 28 jobs were green (the remaining `Console widths (1/4)` job was still in its checkout step after 27 minutes).
+- Startup/memory gate `52501631216`: success; cold 542.89 ms (limit 800), rss 102.03 MB (limit 218), rss100 139.70 MB (limit 270); raw 156.79 ms, cached 81.78 ms, delta 75.01 ms, cached faster 47.84%; derived limits from 5 GitHub artifacts (see above).
 - Artifacts: `tool-group-latency-52497592147` (id `18135101406`) and `startup-profile-52497592147` (id `18134059229`).
 
 ## Commits
 
 - R568 code/docs/site commit: `96181d12`
-- Final proof commit: the commit that adds this record after `96181d12`.
+- Gate evidence commit (previous proof commit): `bd6e69e0`
+- Final proof commit: the commit that adds this record after `bd6e69e0`.
