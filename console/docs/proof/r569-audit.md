@@ -1,7 +1,7 @@
 # R569 proof: server.ts split into route modules, eager graph <2.5 MB, 10-run p95 window with panel trend, date-audit --fix and osiris_report CSV/regression filters
 
 Date: 2026-12-29. Base commit: `324da70d` (R568). Version unchanged: `0.1.75`.
-Code commit: R569_CODE_COMMIT. CI run: R569_CI_RUN. Startup/memory gate: R569_GATE_RUN.
+Code commit: `9ac3ca00`. CI run: `52531672443` (31/32 jobs success; `Console container image` stuck in checkout on the GitHub runner). Startup/memory gate: `52531672506` (success).
 
 ## R569-001: server.ts split into route modules and eager graph below 2.5 MB
 
@@ -85,6 +85,8 @@ and logs `STARTUP_COLD_CACHE_COST coldCacheCostMs=... rawMedianMs=... cachedMedi
 
 ## CI and gate
 
-- CI run `R569_CI_RUN`: R569_CI_RESULT.
-- Startup/memory gate `R569_GATE_RUN`: R569_GATE_RESULT.
+- CI run `52531672443` on `7611a689`: 31 of 32 jobs success (including Operator console gates/suites, startup/memory, context cost, documentation claims, chunk budget and dependency scan); `Console container image` stayed in `actions/checkout` until the run was cancelled by the final proof commit.
+- Startup/memory gate `52531672506` (success): `STARTUP_COMPILE_RAW medianMs=109.67 limitMs=220`, `STARTUP_COMPILE medianMs=58.53 limitMs=110`, `STARTUP_COMPILE_COMPARE rawMedianMs=109.67 cachedMedianMs=58.53 deltaMs=51.14 cachedFasterPct=46.63 rawLimitMs=220 cachedLimitMs=110 serverLimitBytes=700000`, `STARTUP_COLD_CACHE_COST coldCacheCostMs=51.14 rawMedianMs=109.67 cachedMedianMs=58.53 containerCache=empty`, `PASS STARTUP_SERVER_MJS bytes=542195 limitBytes=700000`, cold 424.31 ms (limit 800), rss 103.79 MB (limit 218), rss100 139.24 MB (limit 270).
+- Tool latency: `TOOL_GROUP_LATENCY_LIMITS source=github windowSize=10 observations=9 runs=52507407624|52503995656|52502435849|52501631216|52497592147|52467880189|52466501871|52465224197|52461060409 evaluationP95Ms=735 deployP95Ms=75 medianGroupP95Ms=35 sourcesP95Ms=30 auditP95Ms=170 environmentP95Ms=115 evalCompareP95Ms=105 deployStatusP95Ms=975`; `TOOL_GROUP_LATENCY_VERDICT status=PASS checks=8 failed=0 evaluationP95Ms=317.39 deployP95Ms=29.92 sourcesP95Ms=15.26 medianGroupP95Ms=13.7 auditP95Ms=76.5 environmentP95Ms=71.31 evalCompareP95Ms=40.76 deployStatusP95Ms=676.43 readonlyTools=186 readonlyOk=143`. Trend sample: evaluation 670->725 (+55, up), deployStatus 640->600 (-40, down).
+- Artifacts: `startup-profile-52531672506` (id `18149161395`), `tool-group-latency-52531672506` (id `18149356245`).
 - Final proof commit: the commit that adds this record after R569_CODE_COMMIT.
