@@ -80,14 +80,20 @@ Test extension in `tests/r562-lazy-modules.test.ts`: default 8, explicit 4, clam
 ## Checks and gates
 
 - `npx tsc --noEmit` (console) and `npm run typecheck` (root): pass.
-- `npm test` (146 planned commands): to record.
+- Full `npm test`: pass — 146 commands in 876 s, exit 0 (after refreshing host-schema report, pinned prefix hash, date-independent retention fixture and profile-token-cost expectations).
 - `i18n-build --check` / `i18n:gate`: pass — 8887 keys, 0 gaps; hardcoded gate OK (137 UI files + server files).
 - `security:scan`: pass; `check:facts`: pass; `verify:docs`: pass; `verify:generated`: 22/22 fresh after generated refresh. Adding optional `concurrency` to the `eval_run` schema adds 28 tokens to the full `tools/list` (206,805 -> 206,833): refreshed `tools-snapshot.json`, `eval.json`, `tasks.json`/`tasks.md` (task-cost eval), `profile-token-cost.generated.json`/`profile-token-cost.md`, context-cost model + prefix hashes, README profile table and site cost data. Context-cost recorded check passes all 7 profiles; local live prefix check passes all 7 profiles byte-identical. The same +28-token schema change refreshed `docs/host-schema-scan.md` (host schema digest) and the pinned prefix-file hash in `tests/execution-security.test.ts`; both targeted tests pass (`tests/tool-surface.test.ts`, `tests/execution-security.test.ts`).
 - Budgets (`node scripts/chunk-report.mjs`): `call-health` 138 837 B <= 139 799 B, `reflections` 144 812 B <= 150 363 B; default overview 130 871 B; all per-route budgets met.
 - `build-id`: `594768d3c5e661cf` written; `check:screenshots`: PASS (shots from `5781f9b47274`, last console UI change `5781f9b4`); root build passed (`check-budget` within budget); `build:server` passed (`server.mjs` 1245.6 KiB, `dist-server` 167 files, 80 `.mjs`; barrel chunk `route-helpers-r566-*.mjs` 135,223 bytes, 18 modules).
-- Targeted tests: `tests/r562-lazy-modules.test.ts` passed (barrel/lazy guards, thresholds, workflow step/artifact, concurrency default/env/clamp, parallel order/timing), `tests/tool-surface.test.ts` passed, `tests/execution-security.test.ts` passed; full `npm test` to record (first run caught stale host-schema report, second run caught the pinned prefix hash, fourth run caught stale profile-token-cost timestamp/token assertions in `tests/site-start-data.test.ts` (23:51:36Z generation, 104,431/183,515, saving 181,245). `tests/console-views.test.ts` also got a date-independent daily-key boundary fixture after a midnight rollover made its hardcoded `2026-12-26` key stale. All targeted tests pass; final full run pending.
+- Targeted tests: `tests/r562-lazy-modules.test.ts` passed (barrel/lazy guards, thresholds, workflow step/artifact, concurrency default/env/clamp, parallel order/timing), `tests/tool-surface.test.ts` passed, `tests/execution-security.test.ts` passed; full `npm test` to record (first run caught stale host-schema report, second run caught the pinned prefix hash, fourth run caught stale profile-token-cost timestamp/token assertions in `tests/site-start-data.test.ts` (23:51:36Z generation, 104,431/183,515, saving 181,245). `tests/console-views.test.ts` also got a date-independent daily-key boundary fixture after a midnight rollover made its hardcoded `2026-12-26` key stale. All targeted tests pass; final full run passed (146 commands, 876 s).
 
 ## Commits, CI and gate
 
-- R566 code/docs commit: to record.
+- `dbb7ecc6` feat(console): R566 code, tests, docs, generated artifact refresh, site copy, initial proof
+- `e6d06044` chore(docs): refresh host schema scan after eval_run concurrency schema change
+- `81bd52b1` test(security): update pinned prefix hash after eval_run schema token change
+- `9fea240b` test(console): make retention prune daily-key fixture date-independent
+- `40071ffa` test(site): update profile token cost expectations after schema refresh
+- `91ba8a6a` test(site): update calculator expectations after eval_run schema token refresh
+- evidence/docs commit after full test; final CI/gate evidence commit pending push
 - CI run and startup gate run IDs, tool latency verdict/thresholds, artifact: to record after push.
