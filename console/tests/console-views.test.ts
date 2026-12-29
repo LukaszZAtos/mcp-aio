@@ -3289,9 +3289,10 @@ async function main(): Promise<void> {
       ],
       backoffs: {},
     }))
+    const r536BoundaryDay = new Date(Date.parse(`${new Date(r536Now).toISOString().slice(0, 10)}T00:00:00.000Z`) - 2 * 86_400_000).toISOString().slice(0, 10)
     await writeFile(r536BackupStallPath, JSON.stringify({
       version: 1,
-      keys: { 'r536_old:2020-01-01': r536StallOld, 'r536_old:2026-12-26': r536StallOld },
+      keys: { 'r536_old:2020-01-01': r536StallOld, [`r536_old:${r536BoundaryDay}`]: r536StallOld },
       tasks: {},
       alerts: [{ at: r536StallOld, taskId: 'otk_r536_old', level: 1 }, { at: new Date(r536Now - 1000).toISOString(), taskId: 'otk_r536_fresh', level: 1 }],
     }))
