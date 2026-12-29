@@ -32,6 +32,7 @@ export async function runGoldenSuite(deps: {
   label?: string
   onlyIds?: string[]
   cwd?: string
+  concurrency?: number
 }): Promise<{
   run: unknown
   stored: boolean
@@ -47,6 +48,7 @@ export async function runGoldenSuite(deps: {
   const execution = await runGoldenTasks(listed.tasks, {
     ...(deps.cwd ? { cwd: deps.cwd } : {}),
     ...(deps.onlyIds ? { onlyIds: deps.onlyIds } : {}),
+    ...(deps.concurrency !== undefined ? { concurrency: deps.concurrency } : {}),
   })
 
   const outcome = execution.total > 0 && execution.passed === execution.total ? 'success' : 'failed'

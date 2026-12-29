@@ -27491,7 +27491,7 @@
     },
     "ops": {
       "count": 229,
-      "hash": "c7116cd2638c4cd3c4ec7099aa7f03ccab9c42795d333f6d920f662a25be49fe",
+      "hash": "4da79385d65b9a9f758d7b95d74a220fe1609ff2e696dcd902c927303f870226",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -35106,6 +35106,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "concurrency": {
+                "description": "Minimum value: 1. Maximum value: 64.",
+                "maximum": 64,
+                "minimum": 1,
+                "type": "integer"
+              },
               "cwd": {
                 "description": "Maximum length: 500.",
                 "maxLength": 500,
@@ -43922,7 +43928,7 @@
     },
     "full": {
       "count": 397,
-      "hash": "44c532cfe893921dc588fde28db38d943ce18c095c550a73e2df11251f443913",
+      "hash": "6f4b73792728b648d7dc2d235c7e599962d2cba4b4473863170806bf10d0acb8",
       "tools": [
         {
           "name": "agent_activity",
@@ -55048,6 +55054,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "concurrency": {
+                "description": "Minimum value: 1. Maximum value: 64.",
+                "maximum": 64,
+                "minimum": 1,
+                "type": "integer"
+              },
               "cwd": {
                 "description": "Maximum length: 500.",
                 "maxLength": 500,

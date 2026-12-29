@@ -63,8 +63,8 @@ export const MEASURED = {
     coding: { tools: 40, groups: 8, tokens: 21713 },
     orchestrator: { tools: 62, tokens: 39226 },
     research: { tools: 181, tokens: 92456 },
-    ops: { tools: 229, tokens: 117451 },
-    full: { tools: 397, tokens: 206805 },
+    ops: { tools: 229, tokens: 117479 },
+    full: { tools: 397, tokens: 206833 },
   },
   selection: {
     ref: 'a051114',

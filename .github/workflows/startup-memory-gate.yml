@@ -85,6 +85,19 @@ jobs:
         run: |
           set -o pipefail
           npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Measure cold-start tool response latency per tool group (R566 gate)
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx scripts/tool-group-latency.mts --samples=20 --readonly-samples=3 --out="$RUNNER_TEMP/tool-group-latency.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Upload tool group latency artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tool-group-latency-${{ github.run_id }}
+          path: ${{ runner.temp }}/tool-group-latency.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Add startup gate diagnostics to the job summary
         if: always()
         shell: bash
@@ -93,7 +106,7 @@ jobs:
             echo '### Server startup and memory gate diagnostics'
             echo "- Node in this job: \`$(node -v)\`"
             echo '```'
-            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|COLD |BENCH |MEMORY_TREND|PASS startup-gate|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
+            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|COLD |BENCH |MEMORY_TREND|TOOL_GROUP_LATENCY|PASS startup-gate|PASS TOOL_GROUP_LATENCY|FAIL TOOL_GROUP_LATENCY|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Name the first gate failure (no masking)

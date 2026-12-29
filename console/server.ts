@@ -14,7 +14,6 @@ import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, deflateRawSync, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
-import { autoRotateTaskArchiveTrustStoreKey, loadTaskArchiveTrustStore } from './agent-env-mcp-server/src/lib/task-archive-stream.js'
 import { workspaceProbe } from './src/server/workspace-probe.js'
 import {
   MarketplaceError,
@@ -24,12 +23,6 @@ import {
   publicMarketplaceEntry,
   uninstallMarketplaceEntry,
 } from './agent-env-mcp-server/src/lib/skill-marketplace.js'
-import {
-  diagnoseProjectBinding,
-  listAllowedProjects,
-  resolveAllowedProjectPath,
-  verifyWriteBinding,
-} from './src/server/project-binding.js'
 import { createCatalogCache } from './src/server/catalog-cache.js'
 import { installAsyncRouteErrorForwarding } from './src/server/async-route-errors.js'
 import type { Client } from '@modelcontextprotocol/client'
@@ -41,7 +34,6 @@ import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
 import { validateWorkspaceConfigs } from './agent-env-mcp-server/src/lib/config-validate.js'
-import { DEV_TOOLKIT_OPS, runDevUtilityAsync } from './agent-env-mcp-server/src/lib/dev-toolkit.js'
 import { buildWorkspaceImportGraph } from './agent-env-mcp-server/src/lib/import-graph.js'
 import { runWorkspaceDoctor } from './agent-env-mcp-server/src/lib/workspace-doctor.js'
 import { validateWorkspaceLinks } from './agent-env-mcp-server/src/lib/workspace-links.js'
@@ -50,38 +42,13 @@ import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-me
 import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
 import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-audit.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
-import {
-  getMcpPreset,
-  inspectPresetSecrets,
-  prepareOrInstallPreset,
-  recommendMcpPresetsForTask,
-  searchMcpCatalog,
-} from './agent-env-mcp-server/src/lib/mcp-catalog.js'
 import type { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
-import {
-  buildAgentPanelReport,
-  buildPeriodValueReport,
-} from './agent-env-mcp-server/src/lib/period-value-report.js'
-import {
-  buildApiContractDocument,
-  diffApiContracts,
-} from './agent-env-mcp-server/src/lib/api-contract.js'
-import {
-  generateHostSetupSnippet,
-  listSupportedSetupHosts,
-  validateHostClientConfig,
-} from './agent-env-mcp-server/src/lib/host-setup-generator.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
   issueEvalReceipt,
   verifyEvalReceipt,
 } from './agent-env-mcp-server/src/lib/eval-receipt.js'
-import {
-  EVAL_V1_GROUPS,
-  loadEvalV1Tasks,
-  scoreEvalV1Results,
-} from './agent-env-mcp-server/src/lib/eval-v1-scorer.js'
 import {
   buildSkillTriggerManifest,
   resolveSkillTriggers,
@@ -104,7 +71,6 @@ import {
 import {
   filterVisibleMemoryRecords,
   isValidTeamMemoryRole,
-  TeamMemoryGovernanceStore,
   type TeamMemoryProposalStatus,
   type TeamMemoryRole,
 } from './agent-env-mcp-server/src/lib/team-memory-policy.js'
@@ -115,19 +81,17 @@ import {
 import {
   inspectToolOutput,
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
-import { evaluateSecurityPosture } from './agent-env-mcp-server/src/lib/security-posture.js'
-import { simulatePolicyImpact } from './agent-env-mcp-server/src/lib/policy-simulator.js'
 import { buildCostForecastReport, type CostForecastBudgetInput } from './agent-env-mcp-server/src/lib/cost-forecast.js'
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
-import { SlaDeliveryService, SLA_DELIVERY_MAX_RECORDS, SLA_QUEUE_HISTORY_MAX, SLA_DELIVERY_RECORD_MAX_AGE_MS, SLA_QUEUE_HISTORY_MAX_AGE_MS, SLA_QUEUE_MAX_JOBS, SLA_DEAD_LETTER_MAX, SLA_DEAD_LETTER_MAX_AGE_MS, SLA_DELIVERY_DEDUPE_TTL_MS, defaultSlaTemplate } from './agent-env-mcp-server/src/lib/sla-delivery.js'
-import { SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_FILE_MAX_COUNT, SLA_EXPORT_ORPHAN_MAX_AGE_MS } from './agent-env-mcp-server/src/lib/sla-metrics-export-limits.js'
+import { SlaDeliveryService, SLA_DELIVERY_MAX_RECORDS, SLA_QUEUE_HISTORY_MAX, SLA_QUEUE_MAX_JOBS, SLA_DEAD_LETTER_MAX, SLA_DEAD_LETTER_MAX_AGE_MS, SLA_DELIVERY_DEDUPE_TTL_MS, defaultSlaTemplate } from './agent-env-mcp-server/src/lib/sla-delivery.js'
+import { SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_FILE_MAX_COUNT } from './agent-env-mcp-server/src/lib/sla-metrics-export-limits.js'
 import type { SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
 // R565: SLA metrics export helpers are route-only; load them on first use so
 // cold start does not parse or execute the signing, hashing and rendering code.
-const loadSlaMetricsExport = () => import('./agent-env-mcp-server/src/lib/sla-metrics-export.js')
-const loadSkillSemantic = () => import('./src/server/skill-semantic.js')
+const loadSlaMetricsExport = () => import('./src/server/route-helpers-r566.js')
+const loadSkillSemantic = () => import('./src/server/route-helpers-r566.js')
 import { resolveSlaRoute } from './agent-env-mcp-server/src/lib/sla-routing.js'
 import { buildOsirisFeedbackReadModel, buildOsirisTaskLoop } from './agent-env-mcp-server/src/lib/osiris-feedback.js'
 import {
@@ -207,11 +171,6 @@ import {
 import { probeHostCli } from './agent-env-mcp-server/src/lib/host-cli-probe.js'
 import { HostCliOpError, HostCliOpLedger } from './agent-env-mcp-server/src/lib/host-cli-ops.js'
 import { previewCronSchedule } from './agent-env-mcp-server/src/lib/schedule-preview.js'
-import {
-  buildClientCompatibilityReport,
-  exportSanitizedSettings,
-  runPostUpdateSelfDiagnostics,
-} from './agent-env-mcp-server/src/lib/operator-export.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
 import { inspectNetworkTarget } from './agent-env-mcp-server/src/lib/net-inspect.js'
@@ -393,7 +352,7 @@ import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.js'
 import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-vectors.js'
 import { catalogSchedule, loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
-import { SKILL_SYNC_MAX_RUNS, SKILL_SYNC_MAX_BACKOFFS, SKILL_SYNC_MAX_STATE_BYTES, SKILL_SYNC_RUNS_MAX_AGE_MS, SKILL_SYNC_BACKOFF_MAX_AGE_MS, SkillSyncService } from './agent-env-mcp-server/src/sources/sync.js'
+import { SKILL_SYNC_MAX_RUNS, SKILL_SYNC_MAX_BACKOFFS, SKILL_SYNC_MAX_STATE_BYTES, SkillSyncService } from './agent-env-mcp-server/src/sources/sync.js'
 import { importFromSource } from './agent-env-mcp-server/src/sources/import.js'
 import { previewRepoSkills } from './agent-env-mcp-server/src/sources/repo.js'
 import {
@@ -1368,7 +1327,7 @@ export async function createMcpAioApp(
   let pendingRestartHandler: Parameters<AutoUpdateManager['setRestartHandler']>[0] | null = null
   const loadAutoUpdateManager = (): Promise<AutoUpdateManager> => {
     if (!autoUpdateManagerPromise) {
-      autoUpdateManagerPromise = import('./src/server/auto-update.js').then((mod) => {
+      autoUpdateManagerPromise = import('./src/server/route-helpers-r566.js').then((mod) => {
         const instance = new mod.AutoUpdateManager(baseConfig.home, options?.autoUpdate)
         if (pendingRestartHandler) instance.setRestartHandler(pendingRestartHandler)
         return instance
@@ -15683,6 +15642,7 @@ export async function createMcpAioApp(
   }
   app.get('/api/observability/retention/tasks-archive/trust-store', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
+      const { loadTaskArchiveTrustStore } = await import('./src/server/route-helpers-r566.js')
       const storePath = join(stores.config.home, TASK_ARCHIVE_TRUST_STORE_FILE)
       const loaded = await loadTaskArchiveTrustStore(storePath)
       if (!loaded.ok) { sendRedactedJson(res, 404, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND', error: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND' }); return }
@@ -15691,6 +15651,7 @@ export async function createMcpAioApp(
   })
   app.post('/api/observability/retention/tasks-archive/trust-store/auto-rotate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
+      const { autoRotateTaskArchiveTrustStoreKey } = await import('./src/server/route-helpers-r566.js')
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
       const storePath = join(stores.config.home, TASK_ARCHIVE_TRUST_STORE_FILE)
       let rawStore: unknown
@@ -19218,7 +19179,7 @@ export async function createMcpAioApp(
           if (!toolGroupByName.has(toolName)) toolGroupByName.set(toolName, entry.group)
         }
       }
-      const { buildProbeCatalog, probeToolSearch } = await import('./src/server/tool-search-probe.js')
+      const { buildProbeCatalog, probeToolSearch } = await import('./src/server/route-helpers-r566.js')
       const result = await withInMemoryMcpClient(async (client) => {
         const { tools } = await client.listTools()
         return probeToolSearch(buildProbeCatalog(tools, toolGroupByName), parsed.data.query, lang)
@@ -19549,7 +19510,7 @@ export async function createMcpAioApp(
       const agent = typeof req.query.agent === 'string' && req.query.agent.trim() ? req.query.agent.trim() : undefined
       const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10)
       const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 7), 90) : 30
-      const { buildAgentHealthReport } = await import('./src/server/agent-health.js')
+      const { buildAgentHealthReport } = await import('./src/server/route-helpers-r566.js')
       const report = await buildAgentHealthReport(stores, { agent, days, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, report)
     } catch (error) {
@@ -19562,7 +19523,7 @@ export async function createMcpAioApp(
       const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10)
       const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 1), 90) : 30
       const skill = typeof req.query.skill === 'string' && req.query.skill.trim() ? req.query.skill.trim() : null
-      const { buildPerformanceHeatmapReport } = await import('./src/server/performance-heatmap.js')
+      const { buildPerformanceHeatmapReport } = await import('./src/server/route-helpers-r566.js')
       const report = await buildPerformanceHeatmapReport(stores, { days, skill, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, report)
     } catch (error) {
@@ -19877,7 +19838,7 @@ export async function createMcpAioApp(
 
   // --- Knowledge Graph & Memory ---
   app.get('/api/graph', requireScope('memory:read'), async (_req, res) => {
-    const { buildGraphSnapshot } = await import('./src/server/graph-search.js')
+    const { buildGraphSnapshot } = await import('./src/server/route-helpers-r566.js')
     const snapshot = await buildGraphSnapshot(stores)
     sendRedactedJson(res, 200, snapshot)
   })
@@ -19937,7 +19898,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { error: 'Podaj frazę zapytania.' })
       return
     }
-    const { searchMemoryGraph } = await import('./src/server/graph-search.js')
+    const { searchMemoryGraph } = await import('./src/server/route-helpers-r566.js')
     const [fullText, lexicalMem, semantic] = await Promise.all([
       searchMemoryGraph(stores, {
         query: parsed.data.query,
@@ -20657,6 +20618,7 @@ export async function createMcpAioApp(
   // --- Workspace Explorer & Sources ---
   app.get('/api/workspace/diagnostics', requireScope('memory:read'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { resolveAllowedProjectPath } = await import('./src/server/route-helpers-r566.js')
     const expected = req.query.revision
     if (expected !== undefined && (typeof expected !== 'string' || !/^[a-f0-9]{40}$/i.test(expected))) {
       sendRedactedJson(res, 400, { error: 'invalid-revision' })
@@ -20681,6 +20643,7 @@ export async function createMcpAioApp(
 
   app.get('/api/workspace/projects', requireScope('memory:read'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { listAllowedProjects } = await import('./src/server/route-helpers-r566.js')
     const result = await listAllowedProjects(stores.config)
     sendRedactedJson(res, 200, result)
   })
@@ -20701,6 +20664,7 @@ export async function createMcpAioApp(
     const requiredScopes = typeof req.query.requiredScopes === 'string' && req.query.requiredScopes.trim()
       ? req.query.requiredScopes.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12)
       : undefined
+    const { diagnoseProjectBinding } = await import('./src/server/route-helpers-r566.js')
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
     const result = await diagnoseProjectBinding({
       config: stores.config,
@@ -20731,6 +20695,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-binding-request' })
       return
     }
+    const { verifyWriteBinding } = await import('./src/server/route-helpers-r566.js')
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
     const result = await verifyWriteBinding({
       config: stores.config,
@@ -22105,7 +22070,8 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/utils/ops', requireScope('traces:read'), (_req, res) => {
+  app.get('/api/utils/ops', requireScope('traces:read'), async (_req, res) => {
+    const { DEV_TOOLKIT_OPS } = await import('./src/server/route-helpers-r566.js')
     sendRedactedJson(res, 200, { ok: true, ops: DEV_TOOLKIT_OPS })
   })
 
@@ -22113,6 +22079,7 @@ export async function createMcpAioApp(
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
       ? (req.body as Record<string, unknown>)
       : {}
+    const { runDevUtilityAsync } = await import('./src/server/route-helpers-r566.js')
     const result = await runDevUtilityAsync(body)
     sendRedactedJson(res, result.ok ? 200 : 400, result)
   })
@@ -29670,6 +29637,8 @@ export async function createMcpAioApp(
   // --- Operator Quality: Secret-Free Export, Post-Update Check & Client Compatibility ---
   app.get('/api/operator/settings-export', requireScope('admin'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { exportSanitizedSettings } = await import('./src/server/route-helpers-r566.js')
+    const { listAllowedProjects } = await import('./src/server/route-helpers-r566.js')
     const [allowed, sources, tokens, updateState] = await Promise.all([
       listAllowedProjects(stores.config),
       stores.sources.list(),
@@ -29696,6 +29665,7 @@ export async function createMcpAioApp(
 
   app.get('/api/operator/post-update-check', requireScope('memory:read'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { runPostUpdateSelfDiagnostics } = await import('./src/server/route-helpers-r566.js')
     const includeHostCli = req.query.includeHostCli === '1' || req.query.includeHostCli === 'true'
     const updateState = autoUpdateConfig.enabled ? await autoUpdate.loadState() : null
     const report = await runPostUpdateSelfDiagnostics({
@@ -29756,6 +29726,7 @@ export async function createMcpAioApp(
           id: 'workspace_projects',
           label: 'Workspace allowlist probe',
           run: async () => {
+            const { listAllowedProjects } = await import('./src/server/route-helpers-r566.js')
             const allowed = await listAllowedProjects(stores.config)
             return { ok: allowed.projects.length > 0, detail: `projects=${allowed.projects.length}` }
           },
@@ -29775,8 +29746,9 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, report)
   })
 
-  app.get('/api/operator/client-compatibility', requireScope('memory:read'), (_req, res) => {
+  app.get('/api/operator/client-compatibility', requireScope('memory:read'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { buildClientCompatibilityReport } = await import('./src/server/route-helpers-r566.js')
     sendRedactedJson(res, 200, buildClientCompatibilityReport({ version: stores.config.version }))
   })
 
@@ -29784,6 +29756,7 @@ export async function createMcpAioApp(
 
   app.get('/api/operator/value-report', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { buildPeriodValueReport } = await import('./src/server/route-helpers-r566.js')
     const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 7
     const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 7
     const [traces, outcomesData, tokensWithBudgets] = await Promise.all([
@@ -29808,6 +29781,7 @@ export async function createMcpAioApp(
 
   app.get('/api/operator/agent-panel', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { buildAgentPanelReport } = await import('./src/server/route-helpers-r566.js')
     const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 7
     const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 7
     const [traces, outcomesData, tokensWithBudgets] = await Promise.all([
@@ -29864,6 +29838,7 @@ export async function createMcpAioApp(
     const includeToolSchemas = req.query.includeToolSchemas === 'true' || req.query.includeToolSchemas === '1'
     const includeStoreAudit = req.query.includeStoreAudit !== 'false' && req.query.includeStoreAudit !== '0'
     try {
+      const { buildApiContractDocument } = await import('./src/server/route-helpers-r566.js')
       const tools = await loadContractTools()
       const contract = await buildApiContractDocument({
         serverName: stores.config.name,
@@ -29913,6 +29888,7 @@ export async function createMcpAioApp(
       return
     }
     try {
+      const { buildApiContractDocument, diffApiContracts } = await import('./src/server/route-helpers-r566.js')
       const tools = await loadContractTools()
       const current = await buildApiContractDocument({
         serverName: stores.config.name,
@@ -29928,8 +29904,9 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/operator/host-setup', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+  app.get('/api/operator/host-setup', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { generateHostSetupSnippet, listSupportedSetupHosts } = await import('./src/server/route-helpers-r566.js')
     const hostParam = typeof req.query.host === 'string' ? req.query.host.trim() : ''
     if (!hostParam) {
       sendRedactedJson(res, 200, {
@@ -29963,8 +29940,9 @@ export async function createMcpAioApp(
     res.status(200).json({ ok: true, setup })
   })
 
-  app.post('/api/operator/host-setup/verify', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+  app.post('/api/operator/host-setup/verify', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { validateHostClientConfig } = await import('./src/server/route-helpers-r566.js')
     const schema = z.object({
       host: z.string().min(1).max(60),
       rawConfig: z.string().min(1).max(64_000),
@@ -30217,6 +30195,7 @@ export async function createMcpAioApp(
       }),
     )
     const traceAnomalies = analyzeTraceAnomalies(recentTraces)
+    const { evaluateSecurityPosture } = await import('./src/server/route-helpers-r566.js')
     const report = evaluateSecurityPosture({
       bridgedServers,
       outputGuardrail,
@@ -30273,6 +30252,7 @@ export async function createMcpAioApp(
     }
     const { limit, ...candidate } = parsed.data
     const events = await stores.traces.read({ limit })
+    const { simulatePolicyImpact } = await import('./src/server/route-helpers-r566.js')
     const report = simulatePolicyImpact(events, candidate)
     sendRedactedJson(res, 200, { ok: true, report })
   })
@@ -30571,6 +30551,7 @@ export async function createMcpAioApp(
     const langFilter = typeof req.query.lang === 'string' ? req.query.lang.trim().toLowerCase() : ''
     const includeVerify = req.query.includeVerify === 'true' || req.query.includeVerify === '1'
     try {
+      const { EVAL_V1_GROUPS, loadEvalV1Tasks } = await import('./src/server/route-helpers-r566.js')
       const allTasks = await loadEvalV1Tasks()
       const filtered = allTasks.filter((t) => {
         if (groupFilter && t.group !== groupFilter) return false
@@ -30627,6 +30608,7 @@ export async function createMcpAioApp(
       return
     }
     try {
+      const { loadEvalV1Tasks, scoreEvalV1Results } = await import('./src/server/route-helpers-r566.js')
       const tasks = await loadEvalV1Tasks()
       const report = scoreEvalV1Results({
         tasks,
@@ -30697,8 +30679,9 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, verification)
   })
 
-  app.get('/api/mcp-catalog', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+  app.get('/api/mcp-catalog', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { searchMcpCatalog } = await import('./src/server/route-helpers-r566.js')
     const query = typeof req.query.q === 'string' ? req.query.q : undefined
     const category = typeof req.query.category === 'string' ? req.query.category : undefined
     const transport = typeof req.query.transport === 'string' ? req.query.transport : undefined
@@ -30750,6 +30733,7 @@ export async function createMcpAioApp(
       }))
       inventorySource = 'bridge_store'
     }
+    const { recommendMcpPresetsForTask } = await import('./src/server/route-helpers-r566.js')
     const result = await recommendMcpPresetsForTask({
       task: parsed.data.task,
       connectedServers,
@@ -30762,6 +30746,7 @@ export async function createMcpAioApp(
 
   app.get('/api/mcp-catalog/:presetId', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { getMcpPreset, inspectPresetSecrets } = await import('./src/server/route-helpers-r566.js')
     const preset = getMcpPreset(req.params.presetId!)
     if (!preset) {
       sendRedactedJson(res, 404, { ok: false, error: 'mcp-preset-not-found' })
@@ -30786,6 +30771,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-mcp-preset-install-request' })
       return
     }
+    const { prepareOrInstallPreset } = await import('./src/server/route-helpers-r566.js')
     const result = await prepareOrInstallPreset({
       presetId: req.params.presetId!,
       ...parsed.data,
@@ -30883,7 +30869,7 @@ export async function createMcpAioApp(
   })
 
   if (extendedBrowserEnabled() || extendedVerifyEnabled() || extendedWorkflowsEnabled() || extendedReportsEnabled()) {
-    const { registerConsolidatedRoutes } = await import('./src/server/consolidated-routes.js')
+    const { registerConsolidatedRoutes } = await import('./src/server/route-helpers-r566.js')
     await registerConsolidatedRoutes(app, { stores, requireScope, requireOperatorRole, sendRedactedJson })
   }
 

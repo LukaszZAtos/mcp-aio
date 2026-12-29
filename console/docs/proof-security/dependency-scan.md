@@ -154,7 +154,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | plain-http-url | `scripts/store-quarantine-audit.mts (matches: 1, 6ddc97364d914ef6)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/sweep-identity-preflight.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/task-cost-eval.mts (matches: 2, 79551fdd7e612c6f)` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/tool-group-latency.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/tool-group-latency.mts (matches: 2, bd88f5d4104b3660)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/trace-ui-proof.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/ui-density.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts (matches: 1, f2f779c200651ea1)` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -188,11 +188,12 @@ written reason, and any unexempted finding fails `security:scan`.
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `626557922df730aa7fdeb31c5a1bbdaf6edecfa9e14b01c8b18da3171f5e9a84`
+- Tool descriptions digest: `f6b2f8c861720f7f9d0da368135b7d93621ea2f538f4b4c2a16e3e9ab756ab6b`
 - Skill texts digest: `295c4cfec308f936be4eaa5840d16e24f550117008e8bdc1d3ea9f1130ebdaa2`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
-- Surface pin `console/surface-pin.json`: matches the current surface
-- Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)
+- Surface pin `console/surface-pin.json`: DIFFERS from the current surface (warning)
+- Release manifest surface entry (R228/T14): 1 warning(s), warn-only
+  - `digest_mismatch` security:scan tools/list: tools digest differs from the release manifest (manifest 626557922df7…, observed f6b2f8c86172…)
 
 | Surface | Name | Class | Severity | Exempted | Reason |
 | --- | --- | --- | --- | --- | --- |

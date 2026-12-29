@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R566 server.mjs compile cut, 800 ms window re-check, tool latency gate thresholds, configurable golden concurrency and read-only latency probes (28 December 2026)
+
+- **R566-001 `server.mjs` compile cut** (`server.ts`, `src/server/route-helpers-r566.ts`): route-only helpers move to one lazy chunk (`route-helpers-r566-*.mjs`, 18 modules, 135 KB), dead imports (the graph store import plus five unused SLA/team/sync names) removed; `server.mjs` 1,368,260 -> 1,275,524 bytes (-92,736, -6.8%), inputs 191 -> 179, eager chunks 39 -> 36, eager bytes 5,347,518 -> 5,254,261, `dist-server` files 185 -> 167 (80 `.mjs` vs 90), local compile phase 183 -> 141 ms (compileSourceTextModule 183 -> 129 ms).
+- **R566-002 `coldStartMs` stays 800 ms**: latest five CI gate profiles after R565 gate runs: 488.81, 758.06, 501.41, 559.96, 712.08 ms; median 559.96, max 758.06, min 488.81; modules ranged 328-520 ms on the shared runner (window compare warnings modules +115/total +144 for run `52402652501`); 800 ms gives 5.53% headroom over the worst median, below the 19.6% R564 threshold.
+- **R566-003 tool latency gate**: `scripts/tool-group-latency.mts` now enforces evaluation p95 <= 450 ms, deploy p95 <= 450 ms, median group p95 < 30 ms and sources p95 <= 100 ms; `startup-memory-gate.yml` runs it (`--samples=20 --readonly-samples=3`), uploads `tool-group-latency-<run>.json`, and the job summary captures `TOOL_GROUP_LATENCY` / `PASS|FAIL TOOL_GROUP_LATENCY` lines.
+- **R566-004 configurable golden concurrency** (`eval/runner.ts`, `eval/nightly.ts`, `tools/evaluation.ts`): `AGENT_ENV_GOLDEN_CONCURRENCY` or `eval_run.concurrency` (1-64), default 8; results keep selected task order; also lower per-task heap reservation (256 MB) and resolve the current Node binary directly.
+- **R566-005 read-only tool probes** (`scripts/tool-group-latency.mts`): every tool with `readOnlyHint=true` (185 read-only entries) gets its own `TOOL_READONLY_LATENCY` p50/p95 line with best-effort schema placeholder args; separate stricter `sources` group threshold (p95 <= 100 ms); JSON report schemaVersion 2.
+
 ### R565 800 ms window re-check, lazy skill semantic/SLA metrics exports, method compliance totals, preset filter/backup export, compact memory trend summary, parallel golden tasks and tool-group latency (28 December 2026)
 
 - **`coldStartMs` stays 800 ms** (`scripts/startup-gate-config.json` unchanged): five latest CI profiles after R564 have max 758.06 ms (first R564 gate run `52386952124`, warning within 10% of 800), median 501.41 ms and min 478.12 ms; 800 ms gives only 5.53% headroom over the worst median, below the 19.6% R564 threshold, so the limit stays and the numbers are recorded in `docs/proof/r565-audit.md`.

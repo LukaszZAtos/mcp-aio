@@ -1,16 +1,22 @@
 #!/usr/bin/env tsx
 /**
- * R565-007: cold-start tool response latency by tool group.
+ * R565-007 / R566-003 / R566-005: cold-start tool response latency.
  *
  * Spawns one fresh production server (dist-server/server.mjs), initializes it
- * once, then calls one safe read-only probe tool per TOOL_GROUPS group on that
- * cold process. Every group prints p50 and p95 response time in milliseconds.
- * The probe is selected from the real tools/list schema: no required fields
- * first, names that look read-only preferred, write-like names skipped when
- * possible. Calls with `{}` only; no workspace files are modified by probes.
+ * once, then measures:
+ * - one safe probe per TOOL_GROUPS group (default 10 samples): p50 and p95;
+ * - every tool whose tools/list annotation says readOnlyHint=true (default 3
+ *   samples each, best-effort placeholder args for required fields): p50/p95.
+ *
+ * Gate thresholds (script exits 1 and prints clear FAIL lines when broken):
+ *   evaluation group p95 <= 450 ms
+ *   deploy group p95 <= 450 ms
+ *   median of all group p95 values < 30 ms
+ *   sources group p95 <= 100 ms (separate stricter threshold for sources)
  *
  * Run from console/:
- *   npm run build:server && npx tsx scripts/tool-group-latency.mts [--samples=10] [--out=/tmp/tool-groups.json]
+ *   npm run build:server && npx tsx scripts/tool-group-latency.mts
+ *   npx tsx scripts/tool-group-latency.mts --samples=10 --readonly-samples=3 --out=/tmp/tool-groups.json
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -22,14 +28,21 @@ import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.ts'
 
 type Json = Record<string, unknown>
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
-const TOKEN = 'r565-tool-latency-token'
+const TOKEN = 'r566-tool-latency-token'
 const LEGACY_PROTOCOL = '2025-11-25'
 const argValue = (name: string): string | null => {
   const hit = process.argv.find((arg) => arg.startsWith(`--${name}=`))
   return hit ? hit.slice(hit.indexOf('=') + 1) : null
 }
 const SAMPLES = Math.max(3, Number.parseInt(argValue('samples') ?? '10', 10) || 10)
+const READONLY_SAMPLES = Math.max(1, Number.parseInt(argValue('readonly-samples') ?? '3', 10) || 3)
 const OUT = argValue('out')
+const LIMITS = {
+  evaluationP95Ms: 450,
+  deployP95Ms: 450,
+  medianGroupP95Ms: 30,
+  sourcesP95Ms: 100,
+} as const
 
 function round(value: number, digits = 2): number {
   const factor = 10 ** digits
@@ -39,6 +52,12 @@ function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0
   const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
   return sorted[index]!
+}
+function median(values: number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
 }
 async function freePort(): Promise<number> {
   return await new Promise((resolve, reject) => {
@@ -55,10 +74,43 @@ function payloadOf(contentType: string, text: string): Json {
   const data = text.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).filter(Boolean)
   return JSON.parse(data[data.length - 1] ?? '{}') as Json
 }
+/** Best-effort placeholder value for a JSON schema property (read-only probes only). */
+function placeholderFor(schema: Json, depth = 0): unknown {
+  if (Array.isArray(schema.enum) && schema.enum.length > 0) return schema.enum[0]
+  if (Array.isArray(schema.anyOf) && schema.anyOf.length > 0) return placeholderFor(schema.anyOf[0] as Json, depth + 1)
+  if (Array.isArray(schema.oneOf) && schema.oneOf.length > 0) return placeholderFor(schema.oneOf[0] as Json, depth + 1)
+  const type = schema.type
+  if (type === 'string') {
+    const min = Number(schema.minLength ?? 1)
+    if (schema.format === 'uri' || schema.format === 'url') return 'http://127.0.0.1/'
+    return 'x'.repeat(Math.min(Math.max(min, 1), 8))
+  }
+  if (type === 'integer' || type === 'number') {
+    const minimum = typeof schema.minimum === 'number' ? schema.minimum : 1
+    return type === 'integer' ? Math.ceil(minimum) : minimum
+  }
+  if (type === 'boolean') return false
+  if (type === 'array') {
+    const minItems = Number(schema.minItems ?? 0)
+    if (minItems > 0 && schema.items && typeof schema.items === 'object') return [placeholderFor(schema.items as Json, depth + 1)]
+    return []
+  }
+  if (type === 'object' && depth < 4) return placeholderArgs(schema, depth + 1)
+  return 'probe'
+}
+function placeholderArgs(schema: Json, depth = 0): Json {
+  const out: Json = {}
+  const properties = schema.properties && typeof schema.properties === 'object' ? schema.properties as Record<string, Json> : {}
+  const required = Array.isArray(schema.required) ? schema.required.filter((v): v is string => typeof v === 'string') : []
+  for (const name of required) {
+    if (properties[name]) out[name] = placeholderFor(properties[name], depth + 1)
+  }
+  return out
+}
 
 const port = await freePort()
-const home = await mkdtemp(join(tmpdir(), 'r565-tool-latency-'))
-const workspace = await mkdtemp(join(tmpdir(), 'r565-tool-latency-ws-'))
+const home = await mkdtemp(join(tmpdir(), 'r566-tool-latency-'))
+const workspace = await mkdtemp(join(tmpdir(), 'r566-tool-latency-ws-'))
 const base = `http://127.0.0.1:${port}`
 const token = TOKEN
 let child: ChildProcess | null = null
@@ -83,19 +135,24 @@ try {
   })
   child.stderr?.on('data', (chunk) => { errText += String(chunk); if (errText.length > 20_000) errText = errText.slice(-20_000) })
 
-  const rpc = async (method: string, params: Json = {}): Promise<{ status: number; payload: Json; ms: number }> => {
+  const rpc = async (method: string, params: Json = {}, timeoutMs = 15_000): Promise<{ status: number; payload: Json; ms: number }> => {
     const started = performance.now()
-    const response = await fetch(`${base}/mcp?profile=full`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json, text/event-stream',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    })
-    const text = await response.text()
-    return { status: response.status, payload: payloadOf(response.headers.get('content-type') ?? '', text), ms: performance.now() - started }
+    try {
+      const response = await fetch(`${base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+      const text = await response.text()
+      return { status: response.status, payload: payloadOf(response.headers.get('content-type') ?? '', text), ms: performance.now() - started }
+    } catch (error) {
+      return { status: 0, payload: { error: { message: error instanceof Error ? error.message : String(error) } }, ms: performance.now() - started }
+    }
   }
 
   const deadline = Date.now() + 60_000
@@ -105,7 +162,7 @@ try {
       const init = await rpc('initialize', {
         protocolVersion: LEGACY_PROTOCOL,
         capabilities: {},
-        clientInfo: { name: 'r565-tool-latency', version: '1.0.0' },
+        clientInfo: { name: 'r566-tool-latency', version: '1.0.0' },
       })
       if (init.status === 200 && (init.payload.result as Json | undefined)?.protocolVersion) { ready = true; break }
     } catch {
@@ -119,31 +176,34 @@ try {
   const tools = (((listed.payload.result as Json | undefined)?.tools as Json[] | undefined) ?? [])
   const schemaByTool = new Map<string, Json>()
   for (const tool of tools) schemaByTool.set(String(tool.name ?? ''), tool)
+  const groupByTool = new Map<string, string>()
+  for (const entry of TOOL_GROUPS) for (const tool of entry.tools) if (!groupByTool.has(tool)) groupByTool.set(tool, entry.group)
 
-  const callTool = async (name: string, args: Json = {}): Promise<{ ok: boolean; ms: number; error?: string }> => {
-    const response = await rpc('tools/call', { name, arguments: args })
+  const callTool = async (name: string, args: Json = {}, timeoutMs = 15_000): Promise<{ ok: boolean; ms: number; error?: string }> => {
+    const response = await rpc('tools/call', { name, arguments: args }, timeoutMs)
     const error = response.payload.error as { message?: string } | undefined
     const result = response.payload.result as { isError?: boolean; content?: Array<{ text?: string }> } | undefined
     const ok = response.status === 200 && !error && !result?.isError
     return { ok, ms: response.ms, error: ok ? undefined : (error?.message ?? result?.content?.[0]?.text ?? `status=${response.status}`).slice(0, 160) }
   }
 
-  const writeLike = /(^|_)(create|delete|remove|update|set|add|save|write|run|exec|execute|install|uninstall|apply|clear|drop|reset|import|deploy|rollback|restore|start|stop|restart|kill|cancel|send|post|put|patch|sync|pull|push|merge|commit|checkout|build|test|navigate|click|type|evaluate|reindex|ingest|consolidate|propose|toggle|move|rename|archive|promote|ack|result)_?/i
-  const readLike = /(list|get|status|overview|report|summary|search|health|context|info|lookup|read|find|inspect|preview|metric|audit|verify|policy|budget|count|describe|neighbors|versions|history|capabilities|whoami|show|plan)/i
   // Explicit valid probe arguments for groups whose read tools need a field.
   // All probes stay local and read-only except feedback (one redacted entry in
   // the temporary home) and agent_self (not-found response, still timed).
   const PROBE_OVERRIDES: Record<string, { tool: string; args: Json }> = {
     discovery: { tool: 'capability_lookup', args: { query: 'memory list' } },
     sources: { tool: 'source_list', args: {} },
-    instincts: { tool: 'instinct_list', args: { projectId: 'r565-probe' } },
+    instincts: { tool: 'instinct_list', args: { projectId: 'r566-probe' } },
     graph: { tool: 'knowledge_context', args: { query: 'memory' } },
-    feedback: { tool: 'submit_feedback', args: { type: 'missing_capability', message: 'R565 latency probe' } },
-    agent_self: { tool: 'agent_inbox', args: { agentId: 'r565-probe' } },
+    feedback: { tool: 'submit_feedback', args: { type: 'missing_capability', message: 'R566 latency probe' } },
+    agent_self: { tool: 'agent_inbox', args: { agentId: 'r566-probe' } },
     http: { tool: 'http_request', args: { url: `${base}/api/health` } },
     web: { tool: 'web_fetch', args: { url: `${base}/api/health` } },
     gateway: { tool: 'tool_describe', args: { tools: ['memory_list'] } },
   }
+  const TOOL_ARG_OVERRIDES: Record<string, Json> = Object.fromEntries(
+    Object.values(PROBE_OVERRIDES).map((entry) => [entry.tool, entry.args]),
+  )
   const groupReports: Array<{ group: string; tool: string; samples: number; p50Ms: number; p95Ms: number; maxMs: number; ok: boolean; probeError?: string }> = []
   for (const entry of TOOL_GROUPS) {
     const override = PROBE_OVERRIDES[entry.group]
@@ -170,6 +230,8 @@ try {
       })
       continue
     }
+    const writeLike = /(^|_)(create|delete|remove|update|set|add|save|write|run|exec|execute|install|uninstall|apply|clear|drop|reset|import|deploy|rollback|restore|start|stop|restart|kill|cancel|send|post|put|patch|sync|pull|push|merge|commit|checkout|build|test|navigate|click|type|evaluate|reindex|ingest|consolidate|propose|toggle|move|rename|archive|promote|ack|result)_?/i
+    const readLike = /(list|get|status|overview|report|summary|search|health|context|info|lookup|read|find|inspect|preview|metric|audit|verify|policy|budget|count|describe|neighbors|versions|history|capabilities|whoami|show|plan)/i
     const candidates = [...entry.tools]
       .filter((name) => schemaByTool.has(name))
       .sort((a, b) => {
@@ -177,6 +239,7 @@ try {
         return required(a) - required(b) || Number(writeLike.test(b)) - Number(writeLike.test(a)) || Number(readLike.test(b)) - Number(readLike.test(a)) || a.localeCompare(b)
       })
     let chosen: string | null = null
+    const chosenArgs: Json = {}
     let probeError: string | undefined
     let firstSample: number | null = null
     for (const candidate of candidates.slice(0, 6)) {
@@ -199,7 +262,7 @@ try {
     }
     const samples = firstSample !== null ? [firstSample] : []
     for (let i = 1; i < SAMPLES; i += 1) {
-      const res = await callTool(chosen)
+      const res = await callTool(chosen, chosenArgs)
       if (res.ok) samples.push(res.ms)
     }
     const sorted = [...samples].sort((a, b) => a - b)
@@ -217,12 +280,70 @@ try {
   for (const row of groupReports) {
     console.log(`TOOL_GROUP_LATENCY group=${row.group} tool=${row.tool} samples=${row.samples} p50Ms=${row.p50Ms} p95Ms=${row.p95Ms} maxMs=${row.maxMs} ok=${row.ok}${row.probeError ? ` probeNote=${JSON.stringify(row.probeError)}` : ''}`)
   }
+
+  // R566-005: every tool annotated readOnlyHint=true gets its own timing line.
+  const readOnlyReports: Array<{ group: string; tool: string; samples: number; p50Ms: number; p95Ms: number; maxMs: number; ok: boolean; probeError?: string }> = []
+  const readOnlyTools = tools
+    .filter((tool) => ((tool.annotations as Json | undefined)?.readOnlyHint === true))
+    .map((tool) => String(tool.name ?? ''))
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b))
+  for (const toolName of readOnlyTools) {
+    const tool = schemaByTool.get(toolName)
+    const args = TOOL_ARG_OVERRIDES[toolName] ?? placeholderArgs((tool?.inputSchema as Json | undefined) ?? {})
+    const samples: number[] = []
+    let ok = true
+    let probeError: string | undefined
+    for (let i = 0; i < READONLY_SAMPLES; i += 1) {
+      const res = await callTool(toolName, args, 3_000)
+      samples.push(res.ms)
+      if (!res.ok) { ok = false; probeError = res.error }
+    }
+    const sorted = [...samples].sort((a, b) => a - b)
+    const row = {
+      group: groupByTool.get(toolName) ?? 'system',
+      tool: toolName,
+      samples: sorted.length,
+      p50Ms: round(percentile(sorted, 50)),
+      p95Ms: round(percentile(sorted, 95)),
+      maxMs: round(Math.max(...sorted)),
+      ok,
+      ...(probeError ? { probeError } : {}),
+    }
+    readOnlyReports.push(row)
+  }
+  readOnlyReports.sort((a, b) => b.p95Ms - a.p95Ms || b.p50Ms - a.p50Ms)
+  for (const row of readOnlyReports) {
+    console.log(`TOOL_READONLY_LATENCY group=${row.group} tool=${row.tool} samples=${row.samples} p50Ms=${row.p50Ms} p95Ms=${row.p95Ms} maxMs=${row.maxMs} ok=${row.ok}${row.probeError ? ` probeNote=${JSON.stringify(row.probeError)}` : ''}`)
+  }
+
+  const byGroup = new Map(groupReports.map((row) => [row.group, row]))
+  const evaluationP95Ms = byGroup.get('evaluation')?.p95Ms ?? Number.POSITIVE_INFINITY
+  const deployP95Ms = byGroup.get('deploy')?.p95Ms ?? Number.POSITIVE_INFINITY
+  const sourcesP95Ms = byGroup.get('sources')?.p95Ms ?? Number.POSITIVE_INFINITY
+  const medianGroupP95Ms = round(median(groupReports.map((row) => row.p95Ms)))
+  const thresholdChecks = [
+    { name: 'evaluationP95Ms', actual: evaluationP95Ms, limit: LIMITS.evaluationP95Ms, mode: 'max' as const },
+    { name: 'deployP95Ms', actual: deployP95Ms, limit: LIMITS.deployP95Ms, mode: 'max' as const },
+    { name: 'medianGroupP95Ms', actual: medianGroupP95Ms, limit: LIMITS.medianGroupP95Ms, mode: 'lt' as const },
+    { name: 'sourcesP95Ms', actual: sourcesP95Ms, limit: LIMITS.sourcesP95Ms, mode: 'max' as const },
+  ].map((check) => ({
+    ...check,
+    ok: check.mode === 'lt' ? check.actual < check.limit : check.actual <= check.limit,
+  }))
+  for (const check of thresholdChecks) {
+    console.log(`${check.ok ? 'PASS' : 'FAIL'} TOOL_GROUP_LATENCY threshold=${check.name} actualMs=${Number.isFinite(check.actual) ? round(check.actual) : 'Infinity'} limitMs=${check.limit} comparison=${check.mode === 'lt' ? '<' : '<='} ok=${check.ok}`)
+  }
+  const verdict = thresholdChecks.every((check) => check.ok)
   const slowest = groupReports[0]
-  console.log(`TOOL_GROUP_LATENCY_SUMMARY groups=${groupReports.length} probesOk=${groupReports.filter((row) => row.ok).length} samplesPerGroup=${SAMPLES} slowestGroup=${slowest?.group ?? 'none'} slowestTool=${slowest?.tool ?? 'none'} slowestP50Ms=${slowest?.p50Ms ?? 0} slowestP95Ms=${slowest?.p95Ms ?? 0}`)
+  const readOnlyOk = readOnlyReports.filter((row) => row.ok).length
+  console.log(`TOOL_GROUP_LATENCY_SUMMARY groups=${groupReports.length} probesOk=${groupReports.filter((row) => row.ok).length} samplesPerGroup=${SAMPLES} slowestGroup=${slowest?.group ?? 'none'} slowestTool=${slowest?.tool ?? 'none'} slowestP50Ms=${slowest?.p50Ms ?? 0} slowestP95Ms=${slowest?.p95Ms ?? 0} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk} medianGroupP95Ms=${medianGroupP95Ms}`)
+  console.log(`TOOL_GROUP_LATENCY_VERDICT status=${verdict ? 'PASS' : 'FAIL'} checks=${thresholdChecks.length} failed=${thresholdChecks.filter((check) => !check.ok).length} evaluationP95Ms=${Number.isFinite(evaluationP95Ms) ? round(evaluationP95Ms) : 'Infinity'} deployP95Ms=${Number.isFinite(deployP95Ms) ? round(deployP95Ms) : 'Infinity'} sourcesP95Ms=${Number.isFinite(sourcesP95Ms) ? round(sourcesP95Ms) : 'Infinity'} medianGroupP95Ms=${medianGroupP95Ms} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk}`)
   if (OUT) {
-    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, groups: groupReports }, null, 2)}\n`, 'utf8')
+    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, limits: LIMITS, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
     console.log(`WROTE ${OUT}`)
   }
+  if (!verdict) process.exitCode = 1
 } finally {
   if (child && child.exitCode === null) {
     await new Promise<void>((resolve) => {

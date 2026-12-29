@@ -12,6 +12,7 @@ import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolveGoldenConcurrency, runGoldenTasks } from '../agent-env-mcp-server/src/eval/runner.js'
 
 type Json = Record<string, any>
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -140,8 +141,12 @@ try {
   await slaMetrics.text()
 
   const serverSource = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
-  assert.ok(serverSource.includes("import('./src/server/auto-update.js')"), 'auto-update dynamic import present')
-  assert.ok(serverSource.includes("import('./src/server/consolidated-routes.js')"), 'consolidated routes dynamic import present')
+  const r566Helpers = await readFile(join(process.cwd(), 'src', 'server', 'route-helpers-r566.ts'), 'utf8')
+  assert.ok(serverSource.includes("import('./src/server/route-helpers-r566.js')"), 'R566 coalesced lazy helper chunk import present')
+  assert.ok(r566Helpers.includes("export { AutoUpdateManager } from './auto-update.js'"), 'barrel re-exports auto-update')
+  assert.ok(r566Helpers.includes("export { registerConsolidatedRoutes } from './consolidated-routes.js'"), 'barrel re-exports consolidated routes')
+  assert.ok(r566Helpers.includes("'../../agent-env-mcp-server/src/lib/security-posture.js'"), 'barrel re-exports security posture')
+  assert.ok(r566Helpers.includes("'../../agent-env-mcp-server/src/lib/mcp-catalog.js'"), 'barrel re-exports MCP catalog helpers')
   assert.ok(!/import \{ AutoUpdateManager/.test(serverSource), 'auto-update manager is type-only imported')
   assert.ok(!/^import \{ registerConsolidatedRoutes \}/m.test(serverSource), 'consolidated routes are not statically imported')
   const consolidatedSource = await readFile(join(process.cwd(), 'src', 'server', 'consolidated-routes.ts'), 'utf8')
@@ -154,11 +159,11 @@ try {
   const watchdogSource = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-watchdog.ts'), 'utf8')
   assert.ok(watchdogSource.includes('probeServingBuild') && watchdogSource.includes('defaultPostSwitchWatch'))
   assert.ok(serverSource.includes("import('./agent-env-mcp-server/src/browser/engine.js')"), 'browser info helper dynamic import present')
-  assert.ok(serverSource.includes("import('./src/server/agent-health.js')"), 'agent health helper dynamic import present')
-  assert.ok(serverSource.includes("import('./src/server/performance-heatmap.js')"), 'performance heatmap helper dynamic import present')
-  assert.ok(serverSource.includes("import('./src/server/graph-search.js')"), 'graph search helper dynamic import present')
-  assert.ok(serverSource.includes("import('./src/server/skill-semantic.js')"), 'skill semantic helper dynamic import present')
-  assert.ok(serverSource.includes("import('./agent-env-mcp-server/src/lib/sla-metrics-export.js')"), 'SLA metrics export helpers dynamic import present')
+  assert.ok(r566Helpers.includes("export { buildAgentHealthReport } from './agent-health.js'"), 'barrel re-exports agent health')
+  assert.ok(r566Helpers.includes("export { buildPerformanceHeatmapReport } from './performance-heatmap.js'"), 'barrel re-exports performance heatmap')
+  assert.ok(r566Helpers.includes("export { buildGraphSnapshot, searchMemoryGraph } from './graph-search.js'"), 'barrel re-exports graph search')
+  assert.ok(r566Helpers.includes("export { semanticSearchSkills, reindexAllSkillVectors } from './skill-semantic.js'"), 'barrel re-exports skill semantic')
+  assert.ok(r566Helpers.includes("'../../agent-env-mcp-server/src/lib/sla-metrics-export.js'"), 'barrel re-exports SLA metrics export helpers')
   assert.ok(!/^import \{ reindexAllSkillVectors/m.test(serverSource), 'skill semantic is not statically imported')
   assert.ok(!/^import \{ buildSlaMetricsExport/m.test(serverSource), 'SLA metrics export helpers are not statically imported')
   assert.ok(!/^import \{ buildAgentHealthReport \}/m.test(serverSource), 'agent health is not statically imported')
@@ -169,12 +174,53 @@ try {
   assert.ok(latencySource.includes('TOOL_GROUPS'), 'tool latency script covers every tool group')
   assert.ok(latencySource.includes('p50Ms=') && latencySource.includes('p95Ms='), 'tool latency script reports p50 and p95')
   assert.ok(latencySource.includes('TOOL_GROUP_LATENCY_SUMMARY'), 'tool latency script prints a summary line')
+  assert.ok(latencySource.includes('evaluationP95Ms: 450') && latencySource.includes('deployP95Ms: 450'), 'R566 gate limits evaluation and deploy p95 at 450 ms')
+  assert.ok(latencySource.includes('medianGroupP95Ms: 30') && latencySource.includes("name: 'medianGroupP95Ms'"), 'R566 gate checks median group p95 below 30 ms')
+  assert.ok(latencySource.includes('sourcesP95Ms: 100'), 'R566 separate sources p95 threshold present')
+  assert.ok(latencySource.includes('TOOL_READONLY_LATENCY') && latencySource.includes('readOnlyHint === true'), 'R566 measures every read-only tool')
+  assert.ok(latencySource.includes('TOOL_GROUP_LATENCY threshold=') && latencySource.includes("'PASS' : 'FAIL'") && latencySource.includes('TOOL_GROUP_LATENCY_VERDICT'), 'R566 prints clear threshold failures and verdict')
+  const gateWorkflow = await readFile(join(consoleRoot, '..', '.github', 'workflows', 'startup-memory-gate.yml'), 'utf8')
+  assert.ok(gateWorkflow.includes('scripts/tool-group-latency.mts'), 'startup gate runs tool group latency measurement')
+  assert.ok(gateWorkflow.includes('tool-group-latency-${{ github.run_id }}') && gateWorkflow.includes('tool-group-latency.json'), 'startup gate uploads tool group latency artifact')
+  assert.ok(gateWorkflow.includes('TOOL_GROUP_LATENCY'), 'gate summary captures tool group latency lines')
   const runnerSource = await readFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'eval', 'runner.ts'), 'utf8')
-  assert.ok(runnerSource.includes('const concurrency = Math.min(8') && runnerSource.includes('Promise.all('), 'golden tasks run with a bounded parallel pool')
+  assert.ok(runnerSource.includes('GOLDEN_CONCURRENCY_DEFAULT = 8') && runnerSource.includes('resolveGoldenConcurrency(options.concurrency)') && runnerSource.includes('Promise.all('), 'golden tasks run with configurable bounded parallel pool (default 8)')
   assert.ok(runnerSource.includes('results[current] = await runOne'), 'golden results keep selected task order')
+  const evalToolSource = await readFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'tools', 'evaluation.ts'), 'utf8')
+  assert.ok(evalToolSource.includes('concurrency: z.number().int().min(1).max(64).optional()'), 'eval_run schema accepts concurrency')
+  const savedConcurrency = process.env.AGENT_ENV_GOLDEN_CONCURRENCY
+  delete process.env.AGENT_ENV_GOLDEN_CONCURRENCY
+  assert.equal(resolveGoldenConcurrency(), 8, 'default golden concurrency is 8')
+  assert.equal(resolveGoldenConcurrency(4), 4)
+  assert.equal(resolveGoldenConcurrency(999), 64)
+  assert.equal(resolveGoldenConcurrency(0), 1)
+  process.env.AGENT_ENV_GOLDEN_CONCURRENCY = '3'
+  assert.equal(resolveGoldenConcurrency(), 3, 'env configures golden concurrency')
+  if (savedConcurrency === undefined) delete process.env.AGENT_ENV_GOLDEN_CONCURRENCY
+  else process.env.AGENT_ENV_GOLDEN_CONCURRENCY = savedConcurrency
+  const sleepTasks = [0, 1, 2, 3].map((i) => ({
+    version: 1 as const,
+    id: `sleep-${i}`,
+    prompt: 'sleep probe',
+    command: `node -e "setTimeout(() => {}, 90)"`,
+    expectExitCode: 0,
+    timeoutMs: 10_000,
+    scope: {},
+  }))
+  const startedParallel = Date.now()
+  const parallel = await runGoldenTasks(sleepTasks, { concurrency: 4 })
+  const parallelMs = Date.now() - startedParallel
+  assert.deepEqual(parallel.results.map((row) => row.id), ['sleep-0', 'sleep-1', 'sleep-2', 'sleep-3'], 'parallel golden results keep task order')
+  assert.ok(parallel.passed === 4, 'parallel golden run passes all probes')
+  const startedSerial = Date.now()
+  const serial = await runGoldenTasks(sleepTasks, { concurrency: 1 })
+  const serialMs = Date.now() - startedSerial
+  assert.ok(serial.passed === 4 && parallel.passed === 4)
+  assert.ok(parallelMs < serialMs, `parallel golden run (${parallelMs} ms) must be faster than serial (${serialMs} ms)`)
+  assert.ok(serialMs >= 250, 'serial golden run still waits for each task')
   const autoConfig = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-config.ts'), 'utf8')
   assert.ok(autoConfig.includes('readAutoUpdateConfig'))
-  console.log('PASS R562/R563/R564/R565 lazy modules: auto-update facade, watchdog fragments, browser helpers, graph/search, health reports, skill semantic and SLA metrics export helper lazy loads plus R565 tool-group latency script and parallel golden runner verified')
+  console.log('PASS R562/R563/R564/R565/R566 lazy modules: coalesced route-helper chunk, auto-update facade, browser helpers, report helpers, tool-group latency thresholds (eval/deploy 450 ms, median <30 ms, sources 100 ms), read-only tool probes and configurable golden concurrency verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

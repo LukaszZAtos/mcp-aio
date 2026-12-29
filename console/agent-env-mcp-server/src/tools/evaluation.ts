@@ -130,6 +130,7 @@ export function registerEvaluationTools(server: McpServer, deps: EvaluationDeps)
         scope: scopeSchema.default({}),
         onlyIds: z.array(z.string().max(120)).max(200).default([]),
         cwd: z.string().max(500).optional(),
+        concurrency: z.number().int().min(1).max(64).optional(),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -142,6 +143,7 @@ export function registerEvaluationTools(server: McpServer, deps: EvaluationDeps)
           label: args.label,
           onlyIds: args.onlyIds,
           ...(args.cwd ? { cwd: args.cwd } : {}),
+          ...(args.concurrency !== undefined ? { concurrency: args.concurrency } : {}),
         })
         return okJson({ ok: true, ...result, file: goldenPaths(config).runs.filePath })
       } catch (error) {

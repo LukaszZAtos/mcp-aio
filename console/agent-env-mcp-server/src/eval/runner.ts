@@ -136,7 +136,9 @@ function runCommand(command: string, cwd: string, timeoutMs: number): Promise<Co
 
     const env = buildScrubbedSandboxEnv(cwd, {
       scrubHostEnv: false,
-      maxMemoryMb: 2048,
+      // R566: short golden checks do not need a 2 GB V8 heap reservation;
+      // a small heap cuts Node child startup on the default 30-task suite.
+      maxMemoryMb: 256,
       networkPolicy: 'loopback-only',
     })
     if (process.env.HOME) env.HOME = process.env.HOME
@@ -148,7 +150,10 @@ function runCommand(command: string, cwd: string, timeoutMs: number): Promise<Co
 
     let child
     try {
-      child = spawn(parsed.argv[0]!, parsed.argv.slice(1), {
+      // Resolve the current Node binary directly for `node ...` tasks; PATH
+      // discovery adds avoidable latency to every short golden check.
+      const program = /^node(\.exe)?$/i.test(parsed.argv[0]!) ? process.execPath : parsed.argv[0]!
+      child = spawn(program, parsed.argv.slice(1), {
         cwd,
         env,
         shell: false,
@@ -201,9 +206,21 @@ export function p95(durations: number[]): number {
   return sorted[index]
 }
 
+export const GOLDEN_CONCURRENCY_DEFAULT = 8
+export const GOLDEN_CONCURRENCY_MAX = 64
+
+/** Resolve the golden task worker count: explicit option, env, then default 8. */
+export function resolveGoldenConcurrency(explicit?: number): number {
+  const envRaw = process.env.AGENT_ENV_GOLDEN_CONCURRENCY
+  const envParsed = envRaw && /^[1-9]\d*$/.test(envRaw.trim()) ? Number.parseInt(envRaw.trim(), 10) : undefined
+  const raw = explicit ?? envParsed ?? GOLDEN_CONCURRENCY_DEFAULT
+  if (!Number.isFinite(raw)) return GOLDEN_CONCURRENCY_DEFAULT
+  return Math.min(GOLDEN_CONCURRENCY_MAX, Math.max(1, Math.trunc(raw)))
+}
+
 export async function runGoldenTasks(
   tasks: GoldenTask[],
-  options: { cwd?: string; onlyIds?: string[] } = {},
+  options: { cwd?: string; onlyIds?: string[]; concurrency?: number } = {},
 ): Promise<GoldenExecution> {
   const startedAt = Date.now()
   const baseCwd = options.cwd ?? process.cwd()
@@ -235,7 +252,7 @@ export async function runGoldenTasks(
     }
     return { id: task.id, passed, durationMs: outcome.durationMs, detail: detail.slice(0, 400) }
   }
-  const concurrency = Math.min(8, Math.max(1, selected.length))
+  const concurrency = Math.min(resolveGoldenConcurrency(options.concurrency), Math.max(1, selected.length))
   const results: GoldenRunResult[] = new Array(selected.length)
   let nextIndex = 0
   const worker = async (): Promise<void> => {
