@@ -1896,7 +1896,7 @@ async function main(): Promise<void> {
   assert.equal(skillData.server.profiles, 7)
   assert.equal(skillData.server.defaultProfile, 'gateway')
   assert.equal(skillData.server.gatewayTools, 5)
-  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 22, coding: 40, orchestrator: 62, research: 181, ops: 229, full: 398 })
+  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 22, coding: 40, orchestrator: 62, research: 181, ops: 230, full: 398 })
   assert.equal(skillData.server.searchTool, 'tool_search')
   assert.equal(skillData.server.describeTool, 'tool_describe')
   assert.equal(skillData.server.dispatchTool, 'tool_dispatch')
