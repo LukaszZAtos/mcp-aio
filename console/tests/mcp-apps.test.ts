@@ -1075,7 +1075,7 @@ async function main(): Promise<void> {
       )
       const appList = await r409Client.listTools({ _meta: APP_CONTEXT_META } as never)
       const appListTools = appList.tools as ToolDefinition[]
-      assert.equal(appListTools.length, 399, 'app-context tools/list includes the two synthetic app-only tools')
+      assert.equal(appListTools.length, 400, 'app-context tools/list includes the two synthetic app-only tools')
       const appHelper = appListTools.find((tool) => tool.name === 'r409_app_only_helper')
       assert.ok(appHelper, 'an app context can list the app-only helper')
       assert.deepEqual(appHelper?._meta?.ui?.visibility, ['app'], 'the app-only tool advertises visibility ["app"]')
