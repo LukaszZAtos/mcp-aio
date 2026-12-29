@@ -79,13 +79,62 @@ runtime chunk loaded by `createMcpAioApp` is a dynamic import.
 
 ## Gates and tests
 
-- Local: `npx tsc --noEmit`, root `typecheck`, full `npm test` plan (149
-  commands), `i18n:gate`, `i18n-build --check`, `security:scan`, `check:facts`,
-  `verify:docs`, `verify:generated`, `context-cost-check`, root build,
-  `build:server`, `check:screenshots`, `call-health-browser.mjs`.
-- Budgets: `call-health` <= 139,799 B; `reflections` <= 150,363 B.
+- Local: `npx tsc --noEmit` (0), root `typecheck` (0), full `npm test` plan
+  **149/149** commands PASS, `i18n:gate` (OK), `i18n-build.mts --check` (8893
+  keys), `security:scan` (high=0, surfacePin=match, manifest=match),
+  `check:facts`, `verify:docs`, `verify:generated` (22/22 fresh),
+  `context-cost-check --live --write-hashes`, root `build`, `build:server`,
+  `check:screenshots` (PASS), `call-health-browser.mjs` in six languages.
+- Budgets: `call-health` 139,276 B <= 139,799 B; `reflections` 144,829 B <=
+  150,363 B.
+- Browser E2E local command passed: latency-limits API observations=10,
+  limits=8, and panel rows in en/pl/de/es/fr/uk.
+- Server build metafile: `server.mjs` 3,924 B + 16,332 B static imports =
+  20,256 B eager; runtime core is dynamic.
+
+## Commits
+
+- `2676813f` feat(R570): typed route modules, CI checkout bounds, Call Health
+  latency E2E, osiris regression CSV/zero-base filter, server-core split,
+  regenerated schema/token/context artifacts, proof, CHANGELOG, docs and site
+  copy in six languages.
+- `8dc9d932` chore(R570): recaptured the six localized console overview
+  screenshots after the Call Health data attributes changed the UI source.
+- `e1c95de6` chore(R570): refreshed site build id
+  `57844fb70dbbc0e9` after the screenshot commit.
+- `4a70b067` fix(R570): copied `server-core.ts` into `console/Dockerfile`.
+  The first CI run on `e1c95de6` (`52551050420`) failed only in the two Docker
+  jobs (`Console container image`, `Host install matrix`) because the image
+  build did not copy `server-core.ts`; adding the COPY line fixed both.
 
 ## CI and deploy
 
-- CI run: `R570_CI_RUN`. Startup/memory gate: `R570_GATE_RUN`.
-- Site deploy: Freebuff Sites `replaceChat` for https://mcp-aio.freebuff.site; live check: `R570_DEPLOY_CHECK`.
+- Final code commit `4a70b067b1b6723c9ed57ba4dcfcaa4afe2904db`.
+- CI run `52552457227`: **success**, 32/32 jobs green (includes `Real Chromium`
+  20 min timeout + checkout retry, `Console container image` 30 min timeout +
+  checkout retry, both Docker builds and `Operator console suites`).
+- Server startup and memory gate run `52552457377`: success.
+- Site version run `52552457389`: success; Lighthouse `52552457281`: success;
+  Distribution `52552457264`: success.
+- Freebuff Sites production deploy:
+  - Site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production environment
+    `cac1aa4b-a1eb-4990-b353-196df700a4a1`, manifest `deploy.json` (workspace
+    root `dist/retro_terminal/index.js` + `dist/client` copied from
+    `mcp-aio/dist` after `npm run build`).
+  - First attempt (`r570-production-20261229-01`) refused with
+    `site_deployed_from_another_chat` (chat `cd509e79-23b1-47eb-bbe6-60baf55afb75`,
+    "Polskie znaki na stronie MCP: czcionki"). As explicitly requested, retried
+    with `replaceChat` set to that id.
+  - Deploy request `r570-production-20261229-02`, operation
+    `db5b6137-af49-413b-b901-258f7691d90b`, state **succeeded**, created
+    `2026-12-29T15:20:54.720Z`, completed `2026-12-29T15:20:57.990Z`.
+- Live verification against https://mcp-aio.freebuff.site:
+  - `scripts/check-site-build.mjs`: PASS; live build id
+    `57844fb70dbbc0e9` equals source build id on `main` (`4a70b067`), live
+    entry asset `/assets/index-CgSjMPSu.js` (HTTP 200).
+  - `/fonts/jetbrains-mono-latin-ext.woff2`, `/fonts/jost-latin-ext.woff2`,
+    `/fonts/source-serif-4-latin-ext.woff2`: HTTP 200,
+    `content-type: font/woff2`, immutable cache.
+  - Inline CSS in the live HTML has 3 `@font-face` entries referencing the
+    three `*-latin-ext.woff2` files, 6 `unicode-range` declarations and
+    `latin-ext` rules (`U+100-2BA,...`).
