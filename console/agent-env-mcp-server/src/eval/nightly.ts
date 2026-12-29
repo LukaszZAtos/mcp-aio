@@ -33,12 +33,16 @@ export async function runGoldenSuite(deps: {
   onlyIds?: string[]
   cwd?: string
   concurrency?: number
+  timeoutMs?: number
 }): Promise<{
   run: unknown
   stored: boolean
   ledger: { id: string; outcome: string; ok: boolean; error?: string }
   skippedFiles: string[]
   seeded: number
+  slowTasks: Array<{ id: string; durationMs: number; passed: boolean }>
+  slowestTasks: Array<{ id: string; durationMs: number; passed: boolean }>
+  slowThresholdMs: number
 }> {
   const { repository, runs } = goldenPaths(deps.config)
   const outcomes = new OutcomeStore(deps.config.outcomesFile)
@@ -49,6 +53,7 @@ export async function runGoldenSuite(deps: {
     ...(deps.cwd ? { cwd: deps.cwd } : {}),
     ...(deps.onlyIds ? { onlyIds: deps.onlyIds } : {}),
     ...(deps.concurrency !== undefined ? { concurrency: deps.concurrency } : {}),
+    ...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),
   })
 
   const outcome = execution.total > 0 && execution.passed === execution.total ? 'success' : 'failed'
@@ -95,6 +100,9 @@ export async function runGoldenSuite(deps: {
     },
     skippedFiles: listed.skippedFiles,
     seeded: listed.seeded,
+    slowTasks: execution.slowTasks,
+    slowestTasks: execution.slowestTasks,
+    slowThresholdMs: execution.slowThresholdMs,
   }
 }
 

@@ -48,7 +48,7 @@ Decision on the gate limit: `coldStartMs` stays at 950 ms in R558. The optimisat
 - `npm run typecheck` (root): pass.
 - `npm run i18n:gate`: pass (137 UI files + server files, 109 allowlisted texts, 4 allowlisted paths); `npx tsx scripts/i18n-build.mts --check`: 8829 keys, 0 gaps.
 - `npm run security:scan`: pass.
-- `npm run check:facts`: pass (0.1.75, 397 tools, 53 groups, 20 hosts).
+- `npm run check:facts`: pass (0.1.75, 398 tools, 53 groups, 20 hosts).
 - `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass.
 - Component budgets (`node scripts/chunk-report.mjs --check-budget`): pass; `call-health` 138 846 B (limit 139 799 B), `reflections` 144 816 B (limit 150 363 B), per-route JS gzip budgets 53/53 pass.
 - `npm run build:server`: pass. Root `npm run build`: pass (`check-budget: within budget`). `build-id --write`: `f710890b9578598a`; `check:screenshots`: PASS (6 localized screenshots from `ed7bfeefafed`); `npm run verify:generated`: PASS 22/22 artifacts fresh.

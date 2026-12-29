@@ -1,3 +1,6 @@
+import type { DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
+import type { SafeDelivery } from './src/server/event-deliveries.js'
+import type { CostForecastBudgetInput } from './agent-env-mcp-server/src/lib/cost-forecast.js'
 import 'dotenv/config'
 import { ComparisonRunNotFoundError } from './agent-env-mcp-server/src/store/dojo-comparison-guardian.js'
 import { indentCompactJson } from './agent-env-mcp-server/src/store/context-guard.js'
@@ -15,14 +18,6 @@ import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, deflateRawSync, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
 import { workspaceProbe } from './src/server/workspace-probe.js'
-import {
-  MarketplaceError,
-  addMarketplaceSource,
-  installMarketplaceEntry,
-  listMarketplace,
-  publicMarketplaceEntry,
-  uninstallMarketplaceEntry,
-} from './agent-env-mcp-server/src/lib/skill-marketplace.js'
 import { createCatalogCache } from './src/server/catalog-cache.js'
 import { installAsyncRouteErrorForwarding } from './src/server/async-route-errors.js'
 import type { Client } from '@modelcontextprotocol/client'
@@ -32,16 +27,6 @@ import { z } from 'zod'
 
 import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
-import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
-import { validateWorkspaceConfigs } from './agent-env-mcp-server/src/lib/config-validate.js'
-import { buildWorkspaceImportGraph } from './agent-env-mcp-server/src/lib/import-graph.js'
-import { runWorkspaceDoctor } from './agent-env-mcp-server/src/lib/workspace-doctor.js'
-import { validateWorkspaceLinks } from './agent-env-mcp-server/src/lib/workspace-links.js'
-import { auditWorkspaceEnvKeys } from './agent-env-mcp-server/src/lib/env-audit.js'
-import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-metrics.js'
-import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
-import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-audit.js'
-import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
 import type { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
@@ -49,15 +34,6 @@ import {
   issueEvalReceipt,
   verifyEvalReceipt,
 } from './agent-env-mcp-server/src/lib/eval-receipt.js'
-import {
-  buildSkillTriggerManifest,
-  resolveSkillTriggers,
-} from './agent-env-mcp-server/src/lib/skill-triggers.js'
-import {
-  compareSkillVersions,
-  computeSkillEffectiveness,
-  filterOutcomesToOwnedSessions,
-} from './agent-env-mcp-server/src/lib/skill-effectiveness.js'
 import {
   applyRepoSkillCandidate,
   evaluateRepoSkillCandidates,
@@ -81,7 +57,6 @@ import {
 import {
   inspectToolOutput,
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
-import { buildCostForecastReport, type CostForecastBudgetInput } from './agent-env-mcp-server/src/lib/cost-forecast.js'
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
@@ -159,10 +134,6 @@ import {
   validateRepoUrlNoEmbeddedCredentials,
 } from './agent-env-mcp-server/src/lib/private-repo-auth.js'
 import {
-  buildOfflineSkillBundle,
-  verifyOfflineSkillBundle,
-} from './agent-env-mcp-server/src/lib/skill-offline-bundle.js'
-import {
   previewSkillUpdateDiff,
   searchUnifiedCatalog,
   type CatalogProvider,
@@ -179,7 +150,6 @@ import { discoverMcpRegistryServers } from './agent-env-mcp-server/src/lib/regis
 import { runWebSearch, type WebSearchProvider } from './agent-env-mcp-server/src/lib/web-search.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
 import { runDueGoldenEvaluations } from './agent-env-mcp-server/src/eval/nightly.js'
-import { renderHostConfig } from './agent-env-mcp-server/src/hostconfig.js'
 import {
   MCP_AUTH,
   MCP_ENDPOINT,
@@ -215,23 +185,9 @@ import {
   type ServerManifestSignatureFields,
 } from './src/server/server-manifest.js'
 import { localDiscoveryBaseUrl, probeDiscovery } from './src/server/discovery.js'
-import {
-  classifyDeliveryListError,
-  classifyReplayError,
-  emptyQueue,
-  emptySummary,
-  parseDeliveriesQuery,
-  parseReplayBody,
-  sanitizeDeliveries,
-  sanitizeQueue,
-  sanitizeSubscription,
-  sanitizeSummary,
-  type SafeDelivery,
-} from './src/server/event-deliveries.js'
 import { encodeEventCursor } from './agent-env-mcp-server/src/store/events.js'
 import { webhooksEnabled } from './agent-env-mcp-server/src/store/webhooks.js'
-import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
-import { dpopRequestUrl } from './src/server/oauth-dpop.js'
+import type { OAuthResult, OAuthSession } from './src/server/oauth.js'
 import {
   DEFAULT_LEGACY_MCP_LIMITS,
   LegacyEventBuffer,
@@ -2512,7 +2468,8 @@ export async function createMcpAioApp(
     const caller = await authenticateTokenString(rawToken)
     if (!caller) return { caller: null }
     if (caller.dpopJkt && caller.role !== 'admin') {
-      const result = await oauthService.verifyDpopForResource({
+      const { dpopRequestUrl } = await import('./src/server/route-helpers-r567.js')
+      const result = await (await getOAuthService()).verifyDpopForResource({
         proof: firstHeaderValue(req.headers.dpop),
         method: req.method,
         url: dpopRequestUrl(req, requestBaseUrl(req)),
@@ -2643,7 +2600,7 @@ export async function createMcpAioApp(
     if (!token) return null
     // OAuth operator sessions live in oauth-state.json, not in this process's
     // memory: a restarted process or another replica sees the same session.
-    return oauthService.sessionFromToken(token)
+    return (await getOAuthService()).sessionFromToken(token)
   }
   const oauthClientKey = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? 'unknown'
   const oauthFormBody = (req: Request): Record<string, unknown> =>
@@ -2664,7 +2621,10 @@ export async function createMcpAioApp(
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.status(result.status).json(result.json ?? {})
   }
-  const oauthService = new OAuthService({
+  let oauthServicePromise: Promise<import('./src/server/oauth.js').OAuthService> | null = null
+  const getOAuthService = () => {
+    if (!oauthServicePromise) {
+      oauthServicePromise = import('./src/server/oauth.js').then(({ OAuthService }) => new OAuthService({
     home: stores.config.home,
     maxClients: stores.config.oauthMaxClients,
     verifyOperatorCredential: async (credential) => {
@@ -2751,7 +2711,10 @@ export async function createMcpAioApp(
       })
       await stores.traces.waitForPending()
     },
-  })
+  }))
+    }
+    return oauthServicePromise
+  }
 
   const app = express()
   const requestLimits = resolveRequestLimits()
@@ -2919,10 +2882,10 @@ export async function createMcpAioApp(
       const grant = memorySessions.get(raw)
       if (grant) {
         memorySessions.delete(raw)
-        if (grant.tokenId) await oauthService.revokeByAccessTokenId(grant.tokenId).catch(() => null)
+        if (grant.tokenId) await (await getOAuthService()).revokeByAccessTokenId(grant.tokenId).catch(() => null)
       } else {
         const caller = await authenticateTokenString(raw).catch(() => null)
-        if (caller?.tokenId) await oauthService.revokeByAccessTokenId(caller.tokenId).catch(() => null)
+        if (caller?.tokenId) await (await getOAuthService()).revokeByAccessTokenId(caller.tokenId).catch(() => null)
       }
     }
     sendRedactedJson(res, 200, { ok: true })
@@ -3316,15 +3279,15 @@ export async function createMcpAioApp(
     const parsed = Number.parseInt(String(raw).trim(), 10)
     return Number.isFinite(parsed) && parsed > 0
   }
-  app.get('/.well-known/oauth-protected-resource', (req, res) =>
-    sendWellKnown(res, 200, oauthService.protectedResourceMetadata(requestBaseUrl(req))),
+  app.get('/.well-known/oauth-protected-resource', async (req, res) =>
+    sendWellKnown(res, 200, (await getOAuthService()).protectedResourceMetadata(requestBaseUrl(req))),
   )
-  app.get('/.well-known/oauth-authorization-server', (req, res) =>
-    sendWellKnown(res, 200, oauthService.authorizationServerMetadata(requestBaseUrl(req))),
+  app.get('/.well-known/oauth-authorization-server', async (req, res) =>
+    sendWellKnown(res, 200, (await getOAuthService()).authorizationServerMetadata(requestBaseUrl(req))),
   )
   app.post('/oauth/register', async (req, res) => {
     try {
-      sendOAuthResult(res, await oauthService.registerClient(req.body, oauthClientKey(req)))
+      sendOAuthResult(res, await (await getOAuthService()).registerClient(req.body, oauthClientKey(req)))
     } catch (error) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
@@ -3334,7 +3297,7 @@ export async function createMcpAioApp(
       const session = await oauthSessionFromCookie(req)
       sendOAuthResult(
         res,
-        await oauthService.beginAuthorization({
+        await (await getOAuthService()).beginAuthorization({
           query: req.query as Record<string, unknown>,
           baseUrl: requestBaseUrl(req),
           clientKey: oauthClientKey(req),
@@ -3349,7 +3312,7 @@ export async function createMcpAioApp(
     try {
       sendOAuthResult(
         res,
-        await oauthService.login({
+        await (await getOAuthService()).login({
           body: oauthFormBody(req),
           clientKey: oauthClientKey(req),
           baseUrl: requestBaseUrl(req),
@@ -3364,7 +3327,7 @@ export async function createMcpAioApp(
       const session = await oauthSessionFromCookie(req)
       sendOAuthResult(
         res,
-        await oauthService.consentPage({
+        await (await getOAuthService()).consentPage({
           requestId: typeof req.query.id === 'string' ? req.query.id : '',
           session,
           clientKey: oauthClientKey(req),
@@ -3379,7 +3342,7 @@ export async function createMcpAioApp(
       const session = await oauthSessionFromCookie(req)
       sendOAuthResult(
         res,
-        await oauthService.decideConsent({
+        await (await getOAuthService()).decideConsent({
           body: oauthFormBody(req),
           session,
           clientKey: oauthClientKey(req),
@@ -3394,7 +3357,7 @@ export async function createMcpAioApp(
     try {
       sendOAuthResult(
         res,
-        await oauthService.exchangeToken({
+        await (await getOAuthService()).exchangeToken({
           body: oauthFormBody(req),
           clientKey: oauthClientKey(req),
           baseUrl: requestBaseUrl(req),
@@ -3410,7 +3373,7 @@ export async function createMcpAioApp(
     try {
       sendOAuthResult(
         res,
-        await oauthService.revokeTokenRequest({
+        await (await getOAuthService()).revokeTokenRequest({
           body: oauthFormBody(req),
           clientKey: oauthClientKey(req),
           baseUrl: requestBaseUrl(req),
@@ -4854,6 +4817,7 @@ export async function createMcpAioApp(
     try {
       const stdioEntryPath = stdioEntry()
       const publicBaseUrl = requestBaseUrl(req)
+      const { renderHostConfig } = await import('./src/server/route-helpers-r567.js')
       const mcpHttpBaseUrl = `${publicBaseUrl.replace(/\/+$/, '')}/mcp`
 
       const extraBridgeToolCount = stores.bridge
@@ -5129,6 +5093,7 @@ export async function createMcpAioApp(
 
       const stdioEntryPath = stdioEntry()
       const publicBaseUrl = requestBaseUrl(req)
+      const { renderHostConfig } = await import('./src/server/route-helpers-r567.js')
 
       const overviewBody = {
         caller,
@@ -9403,6 +9368,7 @@ export async function createMcpAioApp(
       // workspace unavailable — still return hub manifest
     }
 
+    const { buildSkillTriggerManifest } = await import('./src/server/route-helpers-r567.js')
     return buildSkillTriggerManifest(skillInputs)
   }
 
@@ -9426,6 +9392,7 @@ export async function createMcpAioApp(
     const ownedSessionIds = new Set(
       traces.map((trace) => trace.sessionId).filter((id): id is string => typeof id === 'string' && id.length > 0),
     )
+    const { filterOutcomesToOwnedSessions, computeSkillEffectiveness } = await import('./src/server/route-helpers-r567.js')
     const outcomes = filterOutcomesToOwnedSessions(outcomesData.records, ownedSessionIds, access.operator === true)
     const report = computeSkillEffectiveness({
       days,
@@ -9436,7 +9403,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...report })
   })
 
-  app.post('/api/skills/compare-versions', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+  app.post('/api/skills/compare-versions', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       baselineVersion: z.string().min(1).max(80),
@@ -9461,6 +9428,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-skill-compare-request' })
       return
     }
+    const { compareSkillVersions } = await import('./src/server/route-helpers-r567.js')
     const result = compareSkillVersions(parsed.data)
     sendRedactedJson(res, result.ok ? 200 : result.statusCode, result)
   })
@@ -9767,6 +9735,7 @@ export async function createMcpAioApp(
       return
     }
     const manifest = await loadCurrentTriggerManifest()
+    const { resolveSkillTriggers } = await import('./src/server/route-helpers-r567.js')
     const resolved = resolveSkillTriggers(parsed.data.task, manifest, { limit: parsed.data.limit })
     sendRedactedJson(res, 200, { ok: true, ...resolved })
   })
@@ -9784,6 +9753,7 @@ export async function createMcpAioApp(
   app.get('/api/skills/marketplace', requireAnyScope(['skills:read', 'memory:read']), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
+      const { listMarketplace, publicMarketplaceEntry } = await import('./src/server/route-helpers-r567.js')
       const catalog = await listMarketplace(marketplaceDeps())
       sendRedactedJson(res, 200, {
         ok: true,
@@ -9800,6 +9770,7 @@ export async function createMcpAioApp(
   app.get('/api/skills/marketplace/entry/:id', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
+      const { listMarketplace, publicMarketplaceEntry } = await import('./src/server/route-helpers-r567.js')
       const catalog = await listMarketplace(marketplaceDeps())
       const id = decodeURIComponent(req.params.id ?? '')
       const entry = catalog.entries.find((item) => item.id === id || item.slug === id)
@@ -9822,6 +9793,7 @@ export async function createMcpAioApp(
       return
     }
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const { installMarketplaceEntry, MarketplaceError } = await import('./src/server/route-helpers-r567.js')
     try {
       const result = await installMarketplaceEntry({
         id: parsed.data.id,
@@ -9846,6 +9818,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-marketplace-uninstall-request' })
       return
     }
+    const { uninstallMarketplaceEntry, MarketplaceError } = await import('./src/server/route-helpers-r567.js')
     try {
       const result = await uninstallMarketplaceEntry({ slug: parsed.data.slug, skills: stores.skills })
       sendRedactedJson(res, 200, result)
@@ -9860,6 +9833,7 @@ export async function createMcpAioApp(
 
   app.post('/api/skills/marketplace/sources', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    const { addMarketplaceSource, MarketplaceError } = await import('./src/server/route-helpers-r567.js')
     try {
       const result = await addMarketplaceSource({
         sources: stores.sources,
@@ -10047,6 +10021,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { ok: false, error: 'skill-not-found' })
       return
     }
+    const { buildOfflineSkillBundle } = await import('./src/server/route-helpers-r567.js')
     const bundle = await buildOfflineSkillBundle(skill, async (relPath) => {
       const full = await resolveInsideReal(skill.dir, relPath)
       return readTextFile(full)
@@ -10059,6 +10034,7 @@ export async function createMcpAioApp(
     const rawBody = req.body && typeof req.body === 'object' && 'bundle' in req.body
       ? (req.body as { bundle: unknown }).bundle
       : req.body
+    const { verifyOfflineSkillBundle } = await import('./src/server/route-helpers-r567.js')
     const verification = verifyOfflineSkillBundle(rawBody)
     let existingVersion: string | null = null
     let diffPreview: ReturnType<typeof previewSkillUpdateDiff> | null = null
@@ -10092,6 +10068,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-bundle-import-request' })
       return
     }
+    const { verifyOfflineSkillBundle } = await import('./src/server/route-helpers-r567.js')
     const verification = verifyOfflineSkillBundle(parsed.data.bundle)
     if (!verification.ok || !verification.bundle) {
       sendRedactedJson(res, 400, {
@@ -19323,6 +19300,7 @@ export async function createMcpAioApp(
       // the MCP events/subscriptions handler.
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const access = { ownerId: caller.tokenId ?? null, operator: caller.role === 'admin' }
+      const { sanitizeSubscription } = await import('./src/server/route-helpers-r567.js')
       const subscriptions = await stores.webhooks.list(access)
       sendRedactedJson(res, 200, {
         ok: true,
@@ -19333,6 +19311,7 @@ export async function createMcpAioApp(
           .filter((subscription): subscription is NonNullable<typeof subscription> => subscription !== null),
       })
     } catch (error) {
+      const { classifyDeliveryListError } = await import('./src/server/route-helpers-r567.js')
       const mapped = classifyDeliveryListError(error)
       sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
     }
@@ -19340,6 +19319,7 @@ export async function createMcpAioApp(
 
   app.get('/api/events/deliveries', requireScope('traces:read'), async (req, res) => {
     try {
+      const { parseDeliveriesQuery, emptySummary, emptyQueue, sanitizeDeliveries, sanitizeSummary, sanitizeQueue } = await import('./src/server/route-helpers-r567.js')
       const parsed = parseDeliveriesQuery(req.query as Record<string, unknown>)
       if (!parsed.ok) {
         sendRedactedJson(res, 400, { ok: false, error: 'invalid_request' })
@@ -19389,6 +19369,7 @@ export async function createMcpAioApp(
         },
       })
     } catch (error) {
+      const { classifyDeliveryListError } = await import('./src/server/route-helpers-r567.js')
       const mapped = classifyDeliveryListError(error)
       sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
     }
@@ -19396,6 +19377,7 @@ export async function createMcpAioApp(
 
   app.post('/api/events/replay', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
+      const { parseReplayBody, sanitizeDeliveries } = await import('./src/server/route-helpers-r567.js')
       const parsed = parseReplayBody(req.body)
       if (!parsed.ok) {
         sendRedactedJson(res, 400, { ok: false, error: 'invalid_request' })
@@ -19421,6 +19403,7 @@ export async function createMcpAioApp(
         deliveries,
       })
     } catch (error) {
+      const { classifyReplayError } = await import('./src/server/route-helpers-r567.js')
       const mapped = classifyReplayError(error)
       sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
     }
@@ -20926,7 +20909,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { error: 'Nie znaleziono tokenu.' })
       return
     }
-    await oauthService.revokeByAccessTokenId(req.params.id!).catch(() => null)
+    await (await getOAuthService()).revokeByAccessTokenId(req.params.id!).catch(() => null)
     await recordConfigAudit(req, {
       category: 'key',
       action: 'revoke',
@@ -21370,7 +21353,7 @@ export async function createMcpAioApp(
       }
       if (agent.tokenId) {
         await stores.tokens.revoke(agent.tokenId).catch(() => null)
-        await oauthService.revokeByAccessTokenId(agent.tokenId).catch(() => null)
+        await (await getOAuthService()).revokeByAccessTokenId(agent.tokenId).catch(() => null)
       }
       const expiresInDays =
         typeof req.body?.expiresInDays === 'number' && req.body.expiresInDays > 0 ? req.body.expiresInDays : null
@@ -21397,7 +21380,7 @@ export async function createMcpAioApp(
       }
       if (agent.tokenId) {
         await stores.tokens.revoke(agent.tokenId).catch(() => null)
-        await oauthService.revokeByAccessTokenId(agent.tokenId).catch(() => null)
+        await (await getOAuthService()).revokeByAccessTokenId(agent.tokenId).catch(() => null)
       }
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const updated = await stores.agentControl.clearToken(
@@ -21963,7 +21946,7 @@ export async function createMcpAioApp(
     const allowedTools = new Set(['auto', 'tsc', 'ruff', 'pyright', 'go', 'cargo'])
     const tool = (allowedTools.has(rawTool) ? rawTool : 'auto') as DiagnosticsTool
     try {
-      const result = await runCodeDiagnostics(stores.config, { path: pathParam, tool })
+      const result = await (await import('./src/server/route-helpers-r567.js')).runCodeDiagnostics(stores.config, { path: pathParam, tool })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/diagnostics'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -21973,7 +21956,7 @@ export async function createMcpAioApp(
   app.get('/api/code/sbom', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     try {
-      const result = await generateProjectSbom(stores.config, { path: pathParam })
+      const result = await (await import('./src/server/route-helpers-r567.js')).generateProjectSbom(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/sbom'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -21983,7 +21966,7 @@ export async function createMcpAioApp(
   app.get('/api/code/licenses', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     try {
-      const result = await auditWorkspaceLicenses(stores.config, { path: pathParam })
+      const result = await (await import('./src/server/route-helpers-r567.js')).auditWorkspaceLicenses(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/licenses'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -21995,7 +21978,7 @@ export async function createMcpAioApp(
     const rawLimit = Number.parseInt(String(req.query.limit ?? '20'), 10)
     const limit = Number.isFinite(rawLimit) ? rawLimit : 20
     try {
-      const result = await auditWorkspaceDependencies(
+      const result = await (await import('./src/server/route-helpers-r567.js')).auditWorkspaceDependencies(
         stores.config,
         { path: pathParam, limit },
         {
@@ -22013,7 +21996,7 @@ export async function createMcpAioApp(
   app.get('/api/code/env-audit', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     try {
-      const result = await auditWorkspaceEnvKeys(stores.config, { path: pathParam })
+      const result = await (await import('./src/server/route-helpers-r567.js')).auditWorkspaceEnvKeys(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/env-audit'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -22023,7 +22006,7 @@ export async function createMcpAioApp(
   app.get('/api/code/metrics', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     try {
-      const result = await computeProjectMetrics(stores.config, { path: pathParam })
+      const result = await (await import('./src/server/route-helpers-r567.js')).computeProjectMetrics(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/metrics'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -22033,7 +22016,7 @@ export async function createMcpAioApp(
   app.get('/api/code/config-validate', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     try {
-      const result = await validateWorkspaceConfigs(stores.config, { path: pathParam })
+      const result = await (await import('./src/server/route-helpers-r567.js')).validateWorkspaceConfigs(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/config-validate'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -22043,7 +22026,7 @@ export async function createMcpAioApp(
   app.get('/api/code/doctor', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     try {
-      const result = await runWorkspaceDoctor(stores.config, { path: pathParam })
+      const result = await (await import('./src/server/route-helpers-r567.js')).runWorkspaceDoctor(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/doctor'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -22053,7 +22036,7 @@ export async function createMcpAioApp(
   app.get('/api/code/links', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     try {
-      const result = await validateWorkspaceLinks(stores.config, { path: pathParam })
+      const result = await (await import('./src/server/route-helpers-r567.js')).validateWorkspaceLinks(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/links'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -22063,7 +22046,7 @@ export async function createMcpAioApp(
   app.get('/api/code/deps-graph', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     try {
-      const result = await buildWorkspaceImportGraph(stores.config, { path: pathParam })
+      const result = await (await import('./src/server/route-helpers-r567.js')).buildWorkspaceImportGraph(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/deps-graph'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -30295,6 +30278,7 @@ export async function createMcpAioApp(
         // Skip unreadable counter records without failing the whole forecast.
       }
     }
+    const { buildCostForecastReport } = await import('./src/server/route-helpers-r567.js')
     const report = buildCostForecastReport({
       events,
       budgets,

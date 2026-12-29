@@ -131,6 +131,7 @@ export function registerEvaluationTools(server: McpServer, deps: EvaluationDeps)
         onlyIds: z.array(z.string().max(120)).max(200).default([]),
         cwd: z.string().max(500).optional(),
         concurrency: z.number().int().min(1).max(64).optional(),
+        timeoutMs: z.number().int().min(100).max(600000).optional().describe('Optional per-task timeout in ms (100-600000); when omitted each golden task keeps its own timeoutMs'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -144,6 +145,7 @@ export function registerEvaluationTools(server: McpServer, deps: EvaluationDeps)
           onlyIds: args.onlyIds,
           ...(args.cwd ? { cwd: args.cwd } : {}),
           ...(args.concurrency !== undefined ? { concurrency: args.concurrency } : {}),
+          ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
         })
         return okJson({ ok: true, ...result, file: goldenPaths(config).runs.filePath })
       } catch (error) {

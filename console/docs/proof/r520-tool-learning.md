@@ -4,7 +4,7 @@ Date: 2026-12-26
 Base on `main`: `fbda37506d956169a60257d6715dc8d8be44dc84`
 Build id: `c32d90df5734807d` (`node scripts/build-id.mjs --check` matches
 `src/build-id.ts`)
-Version unchanged: `0.1.75`; 397 tools in 53 groups, 88 suites, 20 hosts,
+Version unchanged: `0.1.75`; 398 tools in 53 groups, 88 suites, 20 hosts,
 7 profiles.
 
 ## What was added
@@ -50,7 +50,7 @@ Version unchanged: `0.1.75`; 397 tools in 53 groups, 88 suites, 20 hosts,
 | `cd console && npm run security:scan` | PASS high=0 medium=123 files=482 packages=391; surfacePin=match; surfaceManifest=match |
 | `cd console && npx tsx scripts/i18n-build.mts` | PASS 8191 keys, de/es/uk/fr 8191/8191, 0 gaps |
 | `node scripts/build-id.mjs --check` | PASS `c32d90df5734807d` |
-| `npm run check:facts` | PASS 397 tools / 53 groups / 20 hosts / 88 suites / 7 profiles / 0.1.75 |
+| `npm run check:facts` | PASS 398 tools / 53 groups / 20 hosts / 88 suites / 7 profiles / 0.1.75 |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS 29 files, 171 links, 27 claims |
 | `git diff --check` | PASS |
 | `cd console && npm test` | Known environment failure at `tests/site-accuracy-data.test.ts`: `ERR_MODULE_NOT_FOUND: Cannot find package 'react' imported from .../mcp-aio/src/i18n/index.tsx` (root `node_modules` not installed in this VM). All preceding suites in the chain, including `console-views.test.ts` and the R520 `trace-anomaly` assertions, passed. |

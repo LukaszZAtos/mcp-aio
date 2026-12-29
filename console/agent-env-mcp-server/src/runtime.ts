@@ -4,6 +4,7 @@ import { TeamMemoryGovernanceStore, type TeamMemoryRole } from './lib/team-memor
 import { GatewayResponseCache, resolveMutationTargetTool } from './lib/gateway-cache.js'
 import { OutputGuardrailStore } from './lib/output-guardrail.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { McpServer, ProtocolError, type ServerContext, type ServerExtension } from '@modelcontextprotocol/server'
@@ -545,6 +546,7 @@ const registrationTemplates = new WeakMap<UnifiedStores, Map<string, ToolRegistr
 
 declare const __TOOL_CATALOG_JSON__: string | undefined
 declare const __TOOL_CATALOG_PACKED__: string | undefined
+declare const __TOOL_CATALOG_PACKED_FILE__: string | undefined
 declare const __TOOL_CATALOG_META__: string | undefined
 
 interface LazyToolCatalogMeta {
@@ -590,6 +592,13 @@ function getLazyToolCatalogMeta(): LazyToolCatalogMeta | null {
 }
 
 function parseLazyCatalogPayload(): unknown {
+  // R567: the packed catalog lives in a data file next to the server bundle,
+  // not in a large eager JS string, so V8 compiles a much smaller module graph.
+  if (typeof __TOOL_CATALOG_PACKED_FILE__ === 'string') {
+    const encoded = readFileSync(new URL(__TOOL_CATALOG_PACKED_FILE__, import.meta.url), 'utf8').trim()
+    const packed = Buffer.from(encoded, 'base64')
+    return JSON.parse(gunzipSync(packed).toString('utf8'))
+  }
   if (typeof __TOOL_CATALOG_PACKED__ === 'string') {
     const packed = Buffer.from(__TOOL_CATALOG_PACKED__, 'base64')
     return JSON.parse(gunzipSync(packed).toString('utf8'))

@@ -118,14 +118,14 @@ All four suites are in `scripts/test-plan.mjs` shard 4 at the end of the plan
 | `npm run i18n:gate` (console) | OK: 128 UI files + server files, 109 allowlisted texts, 4 allowlisted paths |
 | `npm run security:scan` (console) | high=0, medium=126, 518 files, surfacePin=match, surfaceManifest=match |
 | `npm run verify:generated` (console) | PASS: 22/22 artifacts fresh |
-| `npm run check:facts` (root) | match: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
+| `npm run check:facts` (root) | match: 0.1.75, 398 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `node agent-env-mcp-server/scripts/verify-docs.mjs` (root) | PASS: every link, anchor and number matches |
 | `node scripts/chunk-report.mjs --check-budget` (console) | PASS: 53/53 routes; `call-health` 138 854 B <= 139 799 B; `reflections` 144 829 B <= 150 363 B |
 | `node scripts/build-id.mjs --write/--check` (root) | written `23370582c200521c`, then `--check` PASS |
 | `npm run check:screenshots` (root) | PASS after capture-hero for the R550 UI commit |
 | root `npm run build` | PASS (vite build, postbuild, inline-css, check-images, check-budget) |
 
-Tool surface after R550: still 397 tools in 53 groups; no new runtime
+Tool surface after R550: still 398 tools in 53 groups; no new runtime
 dependency; tool schemas and `tools/list` remain unchanged. New persisted files
 in `AGENT_ENV_HOME`: `tool-description-gate.json`, `config-audit.jsonl`.
 Console i18n added 34 keys (`r550.guard.*`, `r550.audit.*`,

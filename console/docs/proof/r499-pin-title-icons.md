@@ -10,7 +10,7 @@ definition, but two gaps remained:
    therefore never saw `title`, `outputSchema`, `annotations` or `icons`, and
    `console/surface-pin.json` (`00ace3747d96…`) was a hash of three fields.
 2. The wire collector (`collectWireFullTools`) dropped `title` and `icons`,
-   which the server publishes on all 397 tools in the 2026-07-28 protocol era.
+   which the server publishes on all 398 tools in the 2026-07-28 protocol era.
 
 Consequence: `doctor` compares the pin with the live `tools/list` payload,
 which carries the wrapped schema, annotations, title and icons, so its
@@ -27,7 +27,7 @@ which carries the wrapped schema, annotations, title and icons, so its
 - Regenerated `console/surface-pin.json`:
   `toolDescriptionsDigest=c167b114095b233a208b7ce8f33ca6931da9b454e2370d3fcde42bb5f2ef3b4d`,
   `skillsDigest=295c4cfec308f936be4eaa5840d16e24f550117008e8bdc1d3ea9f1130ebdaa2`,
-  397 tools, 7 skills.
+  398 tools, 7 skills.
 - Site security copy (6 languages) names title and icons; build-id
   `4d328831970f68cd`.
 

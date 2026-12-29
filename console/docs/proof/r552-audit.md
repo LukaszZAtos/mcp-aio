@@ -66,7 +66,7 @@ Round R552 on `main` after R551 (`6d909fc1`), version stays 0.1.75.
 | Full `npm test` | PASS: `console shard passed: 108 command(s) in 749s`; browser line `PASS R552 budget preview: browser Chromium rendered...` appeared in the full run |
 | `npm run verify:generated` (console) | PASS: 22/22 artifacts fresh |
 | `node scripts/verify-docs.mjs` | PASS: 29 files, 171 links, 28 claims |
-| `npm run check:facts` | PASS: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
+| `npm run check:facts` | PASS: 0.1.75, 398 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
 | `node scripts/build-id.mjs --check` | PASS: `8d7fd604cf5cd4f1` matches `src/build-id.ts` |
 | `npm run check:screenshots` | PASS: 6 localized screenshots match page languages, disk hashes and console UI history (`8acd6a061cd4`) |
 | `npm run build` (root) | PASS: page and gallery budgets within limits |

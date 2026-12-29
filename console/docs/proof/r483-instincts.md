@@ -1,12 +1,12 @@
 # R483 — Opt-in project instincts (ECC rollout point 4)
 
-**Date:** 2026-12-23. **Version:** 0.1.75; 397 tools in 53 groups, 88 suites,
+**Date:** 2026-12-23. **Version:** 0.1.75; 398 tools in 53 groups, 88 suites,
 7 client profiles, 20 hosts. **Base:** `main` at `9928abbd` (R482 plus helper
 cleanup). **Scope:** ECC rollout point 4 from `integrations/skill-catalog/README.md`
 (inspired by `affaan-m/ECC` pinned `88e768f5966094ce7ee163d205ce61c0a566ae31`).
 Thresholds (675 ms, p95 5%), budgets (102 400 B gzip, 100 kB main JS), version
 0.1.75 and the existing profiles are unchanged; the five new tools live in the
-new `instincts` group of the `full` profile (397 tools in 53 groups, 400
+new `instincts` group of the `full` profile (398 tools in 53 groups, 400
 registry entries).
 
 ## What was added
@@ -81,7 +81,7 @@ Other checks run for this change:
 - `cd console && npm run lint` — exit 0 (`tsc --noEmit`)
 - `cd console && AGENT_ENV_TOOL_TIMEOUT_MS=30000 npm test` — exit 0; all suites passed, last line `PASS instincts tests (opt-in, Wilson promotion, isolation, redaction, delete, limits, tools, injection, endpoint)` (the local shared VM needed a higher tool timeout for slow fsync; CI runs with the default)
 - `cd console && npm run verify:generated` — `PASS verify:generated: 22/22 artifacts fresh`
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — `facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles`
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — `facts match: 0.1.75 with 398 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles`
 - `cd console && npm run security:scan` — `high=0 medium=123 files=467 packages=391 poisoningTools=397 poisoningSkills=7 poisoningFindings=3 poisoningExempted=3 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`
 - `cd console && npx tsx scripts/context-cost-check.mts --check` — `PASS context cost check: 116 USD figures ... match 59 recomputed values within $0.01`
 - `cd console && npx tsx scripts/context-cost-check.mts --live` — `PASS live prefix check: 7 profiles ... tokens match the profile table within 1 token, hashes match ...`

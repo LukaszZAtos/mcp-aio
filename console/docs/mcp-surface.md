@@ -20,7 +20,7 @@ carry the scope and policy checks described in `docs/capability-map.md`.
 | `evolution` | `skill_versions`, `skill_diff`, `skill_rollback`, `reflection_propose`, `reflection_list`, `eval_suite_save`, `eval_suite_list`, `profiler_analyze`, `profiler_estimate_cost`, `trace_optimize_prompt`, `memory_cross_pollinate`, `snapshot_create`, `snapshot_list`, `snapshot_verify`, `snapshot_restore` |
 | `graph` | `graph_link`, `graph_neighbors`, `knowledge_context` |
 | `governance` | `policy_status`, `policy_simulate` |
-| `audit` | `audit_bundle`, `audit_verify` |
+| `audit` | `audit_bundle`, `audit_verify`, `osiris_report` |
 | `feedback` | `submit_feedback` |
 | `product` | `product_metrics` |
 | `sources` | `source_list`, `source_add`, `source_remove`, `skill_browse`, `skill_import`, `skill_sync`, `tool_search` |

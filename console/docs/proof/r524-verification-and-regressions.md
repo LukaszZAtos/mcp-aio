@@ -2,7 +2,7 @@
 
 Date: 2026-12-26
 Base on `main`: `159bf63bc6dcb0c58f5125500dce80d6a166c558`
-Version unchanged: `0.1.75`; 397 tools in 53 groups, 88 suites, 20 hosts,
+Version unchanged: `0.1.75`; 398 tools in 53 groups, 88 suites, 20 hosts,
 7 profiles. Existing thresholds, gates, budgets and suite count were not
 changed.
 
@@ -97,7 +97,7 @@ changed.
 | `cd console && npm run build && node scripts/chunk-report.mjs --check-budget` | PASS 53/53 routes; call-health 139,779 B gzip vs limit 139,799 B (baseline 133,142 B + 5%, unchanged) |
 | `cd console && npm run i18n:gate` | PASS (122 UI files + server files, 0 hardcoded) |
 | `cd console && npm run security:scan` | PASS high=0 medium=123 files=485 packages=391; surfacePin=match; surfaceManifest=match |
-| `npm run check:facts` | PASS 397 tools / 53 groups / 20 hosts / 88 suites / 7 profiles / 0.1.75 |
+| `npm run check:facts` | PASS 398 tools / 53 groups / 20 hosts / 88 suites / 7 profiles / 0.1.75 |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS all links, anchors, numbers and unpublished versions verified |
 | `node scripts/build-id.mjs --check` | PASS after `--write` and build-id commit on `main` |
 | `git diff --check` | PASS |

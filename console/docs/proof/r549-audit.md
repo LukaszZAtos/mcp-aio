@@ -47,7 +47,7 @@ Files:
   on loopback with a temporary home/workspace and local webhook receiver, then
   runs the complete client path for `claude-code`, `claude-desktop`, `cursor`,
   `vscode`, `mcp-inspector` and `opencode`:
-  `tools/list` (397 tools, MCP Apps `_meta.ui.resourceUri`) -> `mcp_apps_status`
+  `tools/list` (398 tools, MCP Apps `_meta.ui.resourceUri`) -> `mcp_apps_status`
   structured call + `resources/read` (`text/html;profile=mcp-app`, HTML5) ->
   MRTR `memory_delete` (`input_required`, `requestState`, retry with
   `inputResponses.approve`, deleted note confirmed gone) -> OAuth discovery,
@@ -104,16 +104,16 @@ side effect has a dry-run path, enforced by a test whose uncovered list is 0.
 | `npx tsx tests/test-plan.test.ts` | PASS 8/8 (plan now 96 commands) |
 | full `npm test` | PASS: 96 commands in 497 s (exit 0), including dry-run, marketplace and simulator suites |
 | `npm run i18n:gate` (console) | OK: 127 UI files + server files, 109 allowlisted texts, 4 allowlisted paths |
-| `npm run security:scan` (console) | high=0, medium=126, 397 tools, surfacePin=match, surfaceManifest=match |
+| `npm run security:scan` (console) | high=0, medium=126, 398 tools, surfacePin=match, surfaceManifest=match |
 | `npm run verify:generated` (console) | 22/22 fresh after final build-id write |
-| `npm run check:facts` (root) | match: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
+| `npm run check:facts` (root) | match: 0.1.75, 398 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
 | `node agent-env-mcp-server/scripts/verify-docs.mjs` (root) | PASS: every link/anchor/number matches; no unpublished version exposed |
 | `node scripts/chunk-report.mjs --check-budget` (console) | PASS: 53/53 routes; `call-health` 138 787 B <= 139 799 B; `reflections` 144 762 B <= 150 363 B |
 | `node scripts/build-id.mjs --write/--check` (root) | written `5cf7e60460eac30c`, then `--check` PASS after final edits |
 | `npm run check:screenshots` (root) | PASS after capture-hero for the new UI (`R549` commit) |
 | root `npm run build` | PASS (vite build + postbuild + inline-css + check-images + check-budget) |
 
-Tool surface after R549: still 397 tools in 53 groups; `tools/list` bytes,
+Tool surface after R549: still 398 tools in 53 groups; `tools/list` bytes,
 `toolsDigest`, `surface-pin.json`, context-cost prefix hashes and
 `tools-snapshot.json` unchanged (the Standard Schema wrapper returns the
 original JSON schema). No new runtime dependency was added.

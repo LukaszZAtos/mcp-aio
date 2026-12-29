@@ -29,7 +29,7 @@ assert.deepEqual(actual.hosts.map((host) => host.host), [...SIMULATED_HOSTS])
 for (const host of actual.hosts) {
   assert.equal(host.ok, true, `${host.host} must complete every step`)
   assert.equal(host.steps.list.ok, true)
-  assert.equal(host.steps.list.toolCount, 397)
+  assert.equal(host.steps.list.toolCount, 398)
   assert.ok(host.steps.list.uiToolCount >= 3)
   assert.equal(host.steps.call.ok, true)
   assert.equal(host.steps.mcpApps.ok, true)

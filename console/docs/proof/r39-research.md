@@ -50,8 +50,8 @@ Next after the top five: T161/R434 (3.4) Python SDK compatibility note, T170/R44
 
 ## 5. Local gates and CI
 
-- `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (29 files; 171 links, 59 anchors, 27 numeric claims, 88 documented tools for 88 registered, 397 tools in 53 groups, 88 suites, 0 problems). The first run failed on a pre-existing broken cited build path in upstream proof `console/docs/proof/site-auto-update.md:177` (a non-git generated bundle from a local build); both proofs now describe the entry JavaScript bundle without citing the generated filename and `verify:docs` passes. No checker script or allowlist was changed.
-- `MCP_AIO_DIR=. npm run check:facts`: exit 0 (0.1.75, 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles).
+- `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (29 files; 171 links, 59 anchors, 27 numeric claims, 88 documented tools for 88 registered, 398 tools in 53 groups, 88 suites, 0 problems). The first run failed on a pre-existing broken cited build path in upstream proof `console/docs/proof/site-auto-update.md:177` (a non-git generated bundle from a local build); both proofs now describe the entry JavaScript bundle without citing the generated filename and `verify:docs` passes. No checker script or allowlist was changed.
+- `MCP_AIO_DIR=. npm run check:facts`: exit 0 (0.1.75, 398 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles).
 - `cd console && npm run verify:generated`: exit 0 (14/14 artifacts fresh).
 - `cd console && npm run lint`: exit 0 (`tsc --noEmit`).
 - `cd console && npm run security:scan`: exit 0 (`high=0 medium=113 files=391 packages=394` on `55bb5962`; rerun after upstream `c0f2705e` gives `high=0 medium=114 files=389 packages=394`, `poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`).

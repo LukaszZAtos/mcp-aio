@@ -47,7 +47,7 @@ leaves a clean tree.
   tree leaves no diff.
 - `node scripts/build-id.mjs --write` — refreshed `src/build-id.ts` after the
   rebase; `npx tsx scripts/verify-generated.mts` — 21/21 fresh.
-- `bun run check:facts` from repo root — 0.1.75 with 397 tools in 53 groups,
+- `bun run check:facts` from repo root — 0.1.75 with 398 tools in 53 groups,
   20 hosts, 88 suites, 7 profiles.
 - Full `cd console && npm test` — recorded in the follow-up log after commit.
 

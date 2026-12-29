@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 397,
+    "tools": 398,
     "groups": 53,
-    "entries": 400
+    "entries": 401
   },
   "groups": [
     {
@@ -218,6 +218,10 @@
         {
           "name": "audit_verify",
           "summary": "Verify an audit bundle offline"
+        },
+        {
+          "name": "osiris_report",
+          "summary": "Read an osiris-lite proof report without network or secrets"
         }
       ]
     },

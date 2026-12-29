@@ -2328,7 +2328,7 @@ Passed 6 of 5 required (five missing-parameter tools + fallback without capabili
 ## Protocol checks (real MCP SDK client)
 
 - PASS — initialize handshake: io.github.LukaszZAtos/agent-env 0.1.75
-- PASS — tools/list discovery through real client: 397 tools
+- PASS — tools/list discovery through real client: 398 tools
 - PASS — call sequence (read note then list): get=true list=4
 - PASS — helpful error through real client: code=INVALID_ARGUMENTS hint=yes
 - PASS — consent gate refuses destructive call without approval: refused=true intact=true code=IRREVERSIBLE_CONSENT_REQUIRED

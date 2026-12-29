@@ -16,7 +16,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| `server.registerTool(` source matches | 432 |
+| `server.registerTool(` source matches | 433 |
 | `fetch(` call sites | 150 |
 | `shell: false` occurrences | 37 |
 | Files importing `node:child_process` | 62 |
@@ -181,19 +181,18 @@ written reason, and any unexempted finding fails `security:scan`.
 
 | Surface | Scanned | Blocking (unexempted) | Exempted | Warnings |
 | --- | ---: | ---: | ---: | ---: |
-| Tool descriptions and schemas | 397 | 0 | 3 | 0 |
+| Tool descriptions and schemas | 398 | 0 | 3 | 0 |
 | Skill texts | 7 | 0 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `f6b2f8c861720f7f9d0da368135b7d93621ea2f538f4b4c2a16e3e9ab756ab6b`
-- Skill texts digest: `295c4cfec308f936be4eaa5840d16e24f550117008e8bdc1d3ea9f1130ebdaa2`
+- Tool descriptions digest: `91339d4cf8bfa8914d9dd4d9125afd350868abe8aa68d0d1a354423ad1f8cc7f`
+- Skill texts digest: `ef696bf74656ddb6e67be8868d209636b954021722b7e0910ecd217c0f494ba5`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
-- Surface pin `console/surface-pin.json`: DIFFERS from the current surface (warning)
-- Release manifest surface entry (R228/T14): 1 warning(s), warn-only
-  - `digest_mismatch` security:scan tools/list: tools digest differs from the release manifest (manifest 626557922df7…, observed f6b2f8c86172…)
+- Surface pin `console/surface-pin.json`: matches the current surface
+- Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)
 
 | Surface | Name | Class | Severity | Exempted | Reason |
 | --- | --- | --- | --- | --- | --- |

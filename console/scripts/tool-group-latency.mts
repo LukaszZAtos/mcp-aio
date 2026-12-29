@@ -42,6 +42,14 @@ const LIMITS = {
   deployP95Ms: 450,
   medianGroupP95Ms: 30,
   sourcesP95Ms: 100,
+  // R567: data-derived limits. CI run 52427540876: audit 85.97, environment
+  // 56.80; local R566 run: audit 149.23, environment 134.92 -> 300 ms (~2x worst).
+  auditP95Ms: 300,
+  environmentP95Ms: 300,
+  // R567 read-only limits from the same runs: eval_compare CI 35.93 / local 92.04
+  // -> 250 ms; deploy_status CI 441.70 / local 765.31 -> 1500 ms (~2x worst).
+  evalCompareP95Ms: 250,
+  deployStatusP95Ms: 1500,
 } as const
 
 function round(value: number, digits = 2): number {
@@ -321,12 +329,21 @@ try {
   const evaluationP95Ms = byGroup.get('evaluation')?.p95Ms ?? Number.POSITIVE_INFINITY
   const deployP95Ms = byGroup.get('deploy')?.p95Ms ?? Number.POSITIVE_INFINITY
   const sourcesP95Ms = byGroup.get('sources')?.p95Ms ?? Number.POSITIVE_INFINITY
+  const auditP95Ms = byGroup.get('audit')?.p95Ms ?? Number.POSITIVE_INFINITY
+  const environmentP95Ms = byGroup.get('environment')?.p95Ms ?? Number.POSITIVE_INFINITY
+  const readOnlyByTool = new Map(readOnlyReports.map((row) => [row.tool, row]))
+  const evalCompareP95Ms = readOnlyByTool.get('eval_compare')?.p95Ms ?? Number.POSITIVE_INFINITY
+  const deployStatusP95Ms = readOnlyByTool.get('deploy_status')?.p95Ms ?? Number.POSITIVE_INFINITY
   const medianGroupP95Ms = round(median(groupReports.map((row) => row.p95Ms)))
   const thresholdChecks = [
     { name: 'evaluationP95Ms', actual: evaluationP95Ms, limit: LIMITS.evaluationP95Ms, mode: 'max' as const },
     { name: 'deployP95Ms', actual: deployP95Ms, limit: LIMITS.deployP95Ms, mode: 'max' as const },
     { name: 'medianGroupP95Ms', actual: medianGroupP95Ms, limit: LIMITS.medianGroupP95Ms, mode: 'lt' as const },
     { name: 'sourcesP95Ms', actual: sourcesP95Ms, limit: LIMITS.sourcesP95Ms, mode: 'max' as const },
+    { name: 'auditP95Ms', actual: auditP95Ms, limit: LIMITS.auditP95Ms, mode: 'max' as const },
+    { name: 'environmentP95Ms', actual: environmentP95Ms, limit: LIMITS.environmentP95Ms, mode: 'max' as const },
+    { name: 'evalCompareP95Ms', actual: evalCompareP95Ms, limit: LIMITS.evalCompareP95Ms, mode: 'max' as const },
+    { name: 'deployStatusP95Ms', actual: deployStatusP95Ms, limit: LIMITS.deployStatusP95Ms, mode: 'max' as const },
   ].map((check) => ({
     ...check,
     ok: check.mode === 'lt' ? check.actual < check.limit : check.actual <= check.limit,
@@ -338,7 +355,7 @@ try {
   const slowest = groupReports[0]
   const readOnlyOk = readOnlyReports.filter((row) => row.ok).length
   console.log(`TOOL_GROUP_LATENCY_SUMMARY groups=${groupReports.length} probesOk=${groupReports.filter((row) => row.ok).length} samplesPerGroup=${SAMPLES} slowestGroup=${slowest?.group ?? 'none'} slowestTool=${slowest?.tool ?? 'none'} slowestP50Ms=${slowest?.p50Ms ?? 0} slowestP95Ms=${slowest?.p95Ms ?? 0} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk} medianGroupP95Ms=${medianGroupP95Ms}`)
-  console.log(`TOOL_GROUP_LATENCY_VERDICT status=${verdict ? 'PASS' : 'FAIL'} checks=${thresholdChecks.length} failed=${thresholdChecks.filter((check) => !check.ok).length} evaluationP95Ms=${Number.isFinite(evaluationP95Ms) ? round(evaluationP95Ms) : 'Infinity'} deployP95Ms=${Number.isFinite(deployP95Ms) ? round(deployP95Ms) : 'Infinity'} sourcesP95Ms=${Number.isFinite(sourcesP95Ms) ? round(sourcesP95Ms) : 'Infinity'} medianGroupP95Ms=${medianGroupP95Ms} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk}`)
+  console.log(`TOOL_GROUP_LATENCY_VERDICT status=${verdict ? 'PASS' : 'FAIL'} checks=${thresholdChecks.length} failed=${thresholdChecks.filter((check) => !check.ok).length} evaluationP95Ms=${Number.isFinite(evaluationP95Ms) ? round(evaluationP95Ms) : 'Infinity'} deployP95Ms=${Number.isFinite(deployP95Ms) ? round(deployP95Ms) : 'Infinity'} sourcesP95Ms=${Number.isFinite(sourcesP95Ms) ? round(sourcesP95Ms) : 'Infinity'} medianGroupP95Ms=${medianGroupP95Ms} auditP95Ms=${Number.isFinite(auditP95Ms) ? round(auditP95Ms) : 'Infinity'} environmentP95Ms=${Number.isFinite(environmentP95Ms) ? round(environmentP95Ms) : 'Infinity'} evalCompareP95Ms=${Number.isFinite(evalCompareP95Ms) ? round(evalCompareP95Ms) : 'Infinity'} deployStatusP95Ms=${Number.isFinite(deployStatusP95Ms) ? round(deployStatusP95Ms) : 'Infinity'} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk}`)
   if (OUT) {
     await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, limits: LIMITS, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
     console.log(`WROTE ${OUT}`)

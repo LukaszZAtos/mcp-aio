@@ -228,7 +228,8 @@ const serverBuild = await build({
   plugins: [lazyToolRegistrationPlugin()],
   define: {
     ...shared.define,
-    __TOOL_CATALOG_PACKED__: JSON.stringify(packedToolCatalog),
+    __TOOL_CATALOG_PACKED__: 'undefined',
+    __TOOL_CATALOG_PACKED_FILE__: JSON.stringify('./tool-catalog-pack.b64'),
     __TOOL_CATALOG_META__: JSON.stringify(toolCatalogMetaJson),
   },
   // Build both HTTP entries together. Shared modules (SDK, Zod, request state)
@@ -243,6 +244,8 @@ const serverBuild = await build({
 if (process.env.BUILD_METAFILE === '1') {
   await writeFile('/tmp/meta-server.json', JSON.stringify(serverBuild.metafile))
 }
+// R567: ship the packed tools/list catalog as a data file beside the bundle.
+await writeFile(join(outDir, 'tool-catalog-pack.b64'), packedToolCatalog, 'utf8')
 
 // Stdio registers tools at startup and can remain a standalone entry.
 await build({
@@ -252,6 +255,7 @@ await build({
     ...shared.define,
     __TOOL_CATALOG_JSON__: 'undefined',
     __TOOL_CATALOG_PACKED__: 'undefined',
+    __TOOL_CATALOG_PACKED_FILE__: 'undefined',
     __TOOL_CATALOG_META__: 'undefined',
   },
   entryPoints: [join(consoleRoot, 'agent-env-mcp-server', 'src', 'index.ts')],

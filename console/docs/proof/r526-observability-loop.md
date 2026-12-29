@@ -117,7 +117,7 @@ new test files were added.
   8235 keys, de/es/uk/fr 8235/8235, 0 gaps; `security:scan` high=0, surfacePin
   match, surfaceManifest match.
 - `console`: `npm run build` + `chunk-report --check-budget` pass (53/53).
-- Root: `tsc --noEmit` pass; `check:facts` pass (0.1.75, 397 tools in 53
+- Root: `tsc --noEmit` pass; `check:facts` pass (0.1.75, 398 tools in 53
   groups); site build + budget pass (main JS 78.4 kB of 100 kB, EN page
   94.6 kB of 120 kB; all locale/image/gallery budgets within limit).
 - `agent-env-mcp-server`: `npm run verify:docs` pass.

@@ -17,6 +17,6 @@ export const MEASURED = {
   manifest: {
     gateway: { tools: 5, tokens: 2554 },
     coding: { tools: 40, groups: 8, tokens: 21713 },
-    full: { tools: 397, tokens: 206833 },
+    full: { tools: 398, tokens: 207439 },
   },
 } as const

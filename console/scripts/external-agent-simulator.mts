@@ -320,7 +320,7 @@ export async function runExternalAgentSimulation(options: { keepTemp?: boolean }
       const uiTools = tools.filter((tool) => tool._meta?.ui?.resourceUri)
       const statusTool = tools.find((tool) => tool.name === 'mcp_apps_status')
       const listStep = {
-        ok: tools.length === 397 && uiTools.length >= 3 && statusTool?._meta?.ui?.resourceUri === 'ui://mcp-aio/server-status',
+        ok: tools.length === 398 && uiTools.length >= 3 && statusTool?._meta?.ui?.resourceUri === 'ui://mcp-aio/server-status',
         toolCount: tools.length,
         uiToolCount: uiTools.length,
       }

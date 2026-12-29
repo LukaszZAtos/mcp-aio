@@ -120,7 +120,7 @@ Commands run in `mcp-aio` / `mcp-aio/console`:
 - `npm run i18n:gate`: pass (126 UI files + server files).
 - `npx tsx scripts/i18n-build.mts --check`: pass (8383 keys, 4 locales 0 gaps).
 - `npm run security:scan`: high=0, poisoningBlocking=0.
-- `npm run check:facts`: pass (0.1.75, 397 tools, 53 groups, 88 suites).
+- `npm run check:facts`: pass (0.1.75, 398 tools, 53 groups, 88 suites).
 - `cd agent-env-mcp-server && npm run verify:docs`: pass.
 - `npx tsx tests/self-improvement.test.ts`: pass (see run log; unused key gate).
 - `npx tsx tests/route-authz-audit.test.ts`: pass.

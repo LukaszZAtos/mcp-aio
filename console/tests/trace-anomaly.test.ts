@@ -1329,7 +1329,7 @@ try {
   const r526Store = new ObservabilityTaskStore(join(r526Dir, 'observability-tasks.json'))
   const r526Accepted = await r526Store.accept({
     recommendationId: 'high_error_rate:r526_multi', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r526_multi', group: 'other', reason: 'r526', numbers: {}, action: 'Fix it',
-    surfacePin: { toolDescriptionsDigest: 'pin-a', skillsDigest: 'skills-a', toolCount: 397, skillCount: 7, capturedAt: new Date(r526Evidence).toISOString() },
+    surfacePin: { toolDescriptionsDigest: 'pin-a', skillsDigest: 'skills-a', toolCount: 398, skillCount: 7, capturedAt: new Date(r526Evidence).toISOString() },
   }, 'tok-r526', r526Evidence)
   assert.equal(r526Accepted.acceptedSurfacePin?.toolDescriptionsDigest, 'pin-a')
   const r526Queued = await r526Store.queueUpdate(r526Accepted.id, { ownerId: 'tok-r526', operator: false }, { assignee: 'alice', acknowledge: true, snoozeMinutes: 30 }, r526Evidence + 5 * effectMinute)

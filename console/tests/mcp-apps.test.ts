@@ -523,7 +523,7 @@ async function main(): Promise<void> {
     const plainList = await rpc('tools/list', {}, { capabilities: {} })
     assert.equal(plainList.status, 200, 'tools/list without MCP Apps must answer 200')
     const plainTools = (plainList.result.tools ?? []) as ToolDefinition[]
-    assert.equal(plainTools.length, 397, 'tools/list must keep 397 tools without MCP Apps')
+    assert.equal(plainTools.length, 398, 'tools/list must keep 398 tools without MCP Apps')
     assert.equal(
       plainTools.some((tool) => (tool._meta?.ui as Record<string, unknown> | undefined)?.entrypoints !== undefined),
       false,
@@ -553,7 +553,7 @@ async function main(): Promise<void> {
     const appsList = await rpc('tools/list', {}, { capabilities: UI_CAPABILITIES })
     assert.equal(appsList.status, 200, 'tools/list with MCP Apps must answer 200')
     const appsTools = (appsList.result.tools ?? []) as ToolDefinition[]
-    assert.equal(appsTools.length, 397, 'tools/list must keep 397 tools with MCP Apps')
+    assert.equal(appsTools.length, 398, 'tools/list must keep 398 tools with MCP Apps')
     assert.deepEqual(
       Object.keys(MCP_APPS_TOOL_ENTRYPOINTS).sort(),
       Object.keys(EXPECTED_TOOL_ENTRYPOINTS).sort(),
@@ -1062,7 +1062,7 @@ async function main(): Promise<void> {
     try {
       const modelList = await r409Client.listTools()
       const modelListTools = modelList.tools as ToolDefinition[]
-      assert.equal(modelListTools.length, 397, 'model tools/list stays at the existing 397 tools')
+      assert.equal(modelListTools.length, 398, 'model tools/list stays at the existing 398 tools')
       assert.equal(
         modelListTools.some((tool) => tool.name.startsWith('r409_app_only_')),
         false,

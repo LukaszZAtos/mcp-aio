@@ -1,6 +1,6 @@
 # R282 / T74 — executable context-cost checks and carried history (proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 397 tools in 53 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 398 tools in 53 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No version bump, no new MCP
 tool, no threshold, ranking, frozen set, harness or T55/T56/T65 number changed.
 Added `console/scripts/context-cost-check.mts` (internal script, not an MCP
@@ -83,8 +83,8 @@ term); T55/T56/T65 tables are untouched.
   R225 context optimizer ...`, R282 helper check inside).
 - `cd console && npm run lint` -> exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171
-  links, 397 tools in 53 groups, 88 suites).
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 397
+  links, 398 tools in 53 groups, 88 suites).
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 398
   tools in 53 groups, 88 test suites, 7 client profiles).
 - T55/T56/T65 docs and proofs have no diff; no frozen set, harness, threshold
   or profile changed; 382/52/88/7/20/6 unchanged; `console/p3/` untouched.

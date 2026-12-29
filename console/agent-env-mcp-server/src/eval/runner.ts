@@ -17,6 +17,12 @@ import { tmpdir } from 'node:os'
 import { buildScrubbedSandboxEnv } from '../store/sandboxes.js'
 import type { GoldenRunResult, GoldenTask } from '../store/golden.js'
 
+export interface GoldenSlowTask {
+  id: string
+  durationMs: number
+  passed: boolean
+}
+
 export interface GoldenExecution {
   results: GoldenRunResult[]
   total: number
@@ -25,6 +31,11 @@ export interface GoldenExecution {
   passRate: number
   durationMs: number
   p95Ms: number
+  /** R567: tasks at or above the slow threshold (default 500 ms), slowest first, capped at 20. */
+  slowTasks: GoldenSlowTask[]
+  /** R567: five slowest tasks of this run, always present for a quick client summary. */
+  slowestTasks: GoldenSlowTask[]
+  slowThresholdMs: number
 }
 
 interface CommandOutcome {
@@ -208,6 +219,9 @@ export function p95(durations: number[]): number {
 
 export const GOLDEN_CONCURRENCY_DEFAULT = 8
 export const GOLDEN_CONCURRENCY_MAX = 64
+export const GOLDEN_SLOW_TASK_THRESHOLD_MS = 500
+export const GOLDEN_SLOW_TASKS_MAX = 20
+export const GOLDEN_SLOWEST_TASKS_MAX = 5
 
 /** Resolve the golden task worker count: explicit option, env, then default 8. */
 export function resolveGoldenConcurrency(explicit?: number): number {
@@ -220,7 +234,7 @@ export function resolveGoldenConcurrency(explicit?: number): number {
 
 export async function runGoldenTasks(
   tasks: GoldenTask[],
-  options: { cwd?: string; onlyIds?: string[]; concurrency?: number } = {},
+  options: { cwd?: string; onlyIds?: string[]; concurrency?: number; timeoutMs?: number; slowThresholdMs?: number } = {},
 ): Promise<GoldenExecution> {
   const startedAt = Date.now()
   const baseCwd = options.cwd ?? process.cwd()
@@ -230,15 +244,22 @@ export async function runGoldenTasks(
   // R565: golden tasks are independent commands. Run a bounded pool in
   // parallel instead of one by one, and keep the result order equal to the
   // selected task order so readers and tests see the same stable list.
+  const taskTimeoutMs = (task: GoldenTask): number => {
+    if (options.timeoutMs === undefined) return task.timeoutMs
+    const override = Math.trunc(options.timeoutMs)
+    if (!Number.isFinite(override) || override < 1) return task.timeoutMs
+    return override
+  }
   const runOne = async (task: GoldenTask): Promise<GoldenRunResult> => {
     const cwd = task.cwd ? task.cwd : baseCwd
-    const outcome = await runCommand(task.command, cwd, task.timeoutMs)
+    const effectiveTimeoutMs = taskTimeoutMs(task)
+    const outcome = await runCommand(task.command, cwd, effectiveTimeoutMs)
     const exitOk = outcome.exitCode === task.expectExitCode
     const stdoutOk = !task.expectStdoutContains || outcome.stdout.includes(task.expectStdoutContains)
     const passed = exitOk && stdoutOk && !outcome.timedOut
     let detail: string
     if (outcome.timedOut) {
-      detail = `timeout after ${task.timeoutMs} ms`
+      detail = `timeout after ${effectiveTimeoutMs} ms`
     } else if (outcome.exitCode === null && outcome.error) {
       detail = outcome.error
     } else if (!exitOk) {
@@ -267,6 +288,17 @@ export async function runGoldenTasks(
 
   const passed = results.filter((result) => result.passed).length
   const total = results.length
+  const slowThresholdMs = typeof options.slowThresholdMs === 'number' && Number.isFinite(options.slowThresholdMs)
+    ? Math.max(1, Math.trunc(options.slowThresholdMs))
+    : GOLDEN_SLOW_TASK_THRESHOLD_MS
+  const bySlow = [...results].sort((a, b) => b.durationMs - a.durationMs || a.id.localeCompare(b.id))
+  const slowTasks: GoldenSlowTask[] = bySlow
+    .filter((result) => result.durationMs >= slowThresholdMs)
+    .slice(0, GOLDEN_SLOW_TASKS_MAX)
+    .map((result) => ({ id: result.id, durationMs: result.durationMs, passed: result.passed }))
+  const slowestTasks: GoldenSlowTask[] = bySlow
+    .slice(0, GOLDEN_SLOWEST_TASKS_MAX)
+    .map((result) => ({ id: result.id, durationMs: result.durationMs, passed: result.passed }))
   return {
     results,
     total,
@@ -275,5 +307,8 @@ export async function runGoldenTasks(
     passRate: total === 0 ? 0 : passed / total,
     durationMs: Date.now() - startedAt,
     p95Ms: p95(results.map((result) => result.durationMs)),
+    slowTasks,
+    slowestTasks,
+    slowThresholdMs,
   }
 }

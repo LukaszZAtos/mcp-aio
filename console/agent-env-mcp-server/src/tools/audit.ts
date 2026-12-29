@@ -1,5 +1,5 @@
 import { randomBytes, createHash } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -60,6 +60,135 @@ function byTime<T extends Record<string, unknown>>(records: T[], field: string):
     const right = typeof b[field] === 'string' ? (b[field] as string) : ''
     return left.localeCompare(right) || String(a.id ?? '').localeCompare(String(b.id ?? ''))
   })
+}
+
+
+const OSIRIS_MAX_FILE_BYTES = 2 * 1024 * 1024
+const OSIRIS_MAX_FILES = 500
+const OSIRIS_METRICS = ['read5', 'read50', 'longestLoopGapMs'] as const
+type OsirisMetric = (typeof OSIRIS_METRICS)[number]
+interface OsirisRound {
+  round: number | null
+  label: string
+  read5: number | null
+  read50: number | null
+  longestLoopGapMs: number | null
+  sources: string[]
+}
+interface OsirisRun {
+  name: string
+  status: string
+  conclusion: string | null
+  createdAt: string | null
+  runId: string | null
+}
+
+function osirisRoundFromName(name: string): number | null {
+  const match = /(?:^|[/\\])R(\d+)(?:[-_.]|$)/i.exec(name)
+  return match ? Number.parseInt(match[1]!, 10) : null
+}
+
+function osirisNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+}
+
+function osirisFindNumber(node: unknown, patterns: RegExp[], depth = 0): number | null {
+  if (!node || typeof node !== 'object' || depth > 6) return null
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = osirisFindNumber(item, patterns, depth + 1)
+      if (found !== null) return found
+    }
+    return null
+  }
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    if (patterns.some((pattern) => pattern.test(key))) {
+      const direct = osirisNumber(value)
+      if (direct !== null) return direct
+      if (value && typeof value === 'object') {
+        for (const nested of Object.values(value as Record<string, unknown>)) {
+          const num = osirisNumber(nested)
+          if (num !== null) return num
+        }
+      }
+    }
+  }
+  for (const value of Object.values(node as Record<string, unknown>)) {
+    const found = osirisFindNumber(value, patterns, depth + 1)
+    if (found !== null) return found
+  }
+  return null
+}
+
+function osirisExtractRound(parsed: unknown, source: string, isLive: boolean): OsirisRound {
+  const root = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+  const explicitRound = root.round ?? root.roundId ?? root.run
+  const fromJson = typeof explicitRound === 'number' && Number.isInteger(explicitRound)
+    ? explicitRound
+    : typeof explicitRound === 'string' && /^R?\d+$/i.test(explicitRound.trim())
+      ? Number.parseInt(explicitRound.trim().replace(/^R/i, ''), 10)
+      : null
+  const readPatterns = /^(read[_-]?5(?:ms)?|read5ms|read5Ms|p50ReadMs|readP50Ms)$/i
+  const read50Patterns = /^(read[_-]?50(?:ms)?|read50ms|read50Ms|p95ReadMs|readP95Ms)$/i
+  const gapPatterns = /^(longest[_-]?(?:loop[_-]?)?(?:gap|pause|break)(?:ms|Ms)?|max[_-]?(?:loop[_-]?)?(?:gap|pause)(?:ms|Ms)?|loopGapMs|longestLoopGapMs)$/i
+  const read5 = osirisFindNumber(parsed, [readPatterns, /read5/i])
+  const read50 = osirisFindNumber(parsed, [read50Patterns, /read50/i])
+  const longestLoopGapMs = osirisFindNumber(parsed, [gapPatterns, /longest.*gap/i, /loop.*gap/i, /max.*pause/i])
+  return {
+    round: fromJson ?? osirisRoundFromName(source),
+    label: isLive ? 'live-proof' : 'bench',
+    read5,
+    read50,
+    longestLoopGapMs,
+    sources: [source],
+  }
+}
+
+function osirisExtractRuns(parsed: unknown): OsirisRun[] {
+  const candidates: unknown[] = []
+  if (Array.isArray(parsed)) candidates.push(...parsed)
+  else if (parsed && typeof parsed === 'object') {
+    const root = parsed as Record<string, unknown>
+    for (const key of ['runs', 'recentRuns', 'history', 'checks', 'entries', 'jobs']) {
+      if (Array.isArray(root[key])) { candidates.push(...(root[key] as unknown[])); break }
+    }
+    if (candidates.length === 0 && (root.status !== undefined || root.conclusion !== undefined)) candidates.push(root)
+  }
+  const runs: OsirisRun[] = []
+  for (const item of candidates) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const row = item as Record<string, unknown>
+    const rawStatus = String(row.status ?? row.state ?? '').toLowerCase()
+    const rawConclusion = row.conclusion ?? row.result ?? row.outcome
+    const conclusion = rawConclusion === null || rawConclusion === undefined ? null : String(rawConclusion).toLowerCase()
+    let status = 'unknown'
+    if (['failure', 'failed', 'error', 'timed_out', 'timeout', 'cancelled', 'canceled', 'red'].includes(rawStatus) ||
+        (conclusion !== null && ['failure', 'failed', 'error', 'timed_out', 'timeout', 'cancelled', 'canceled', 'red'].includes(conclusion))) {
+      status = 'failed'
+    } else if (['in_progress', 'queued', 'pending', 'running', 'requested', 'waiting'].includes(rawStatus) ||
+      (conclusion === null && ['in_progress', 'queued', 'pending', 'running'].includes(rawStatus))) {
+      status = 'pending'
+    } else if (['success', 'succeeded', 'completed', 'passed', 'pass', 'ok', 'green'].includes(rawStatus) ||
+      (conclusion !== null && ['success', 'succeeded', 'passed', 'pass', 'ok', 'green'].includes(conclusion))) {
+      status = 'success'
+    }
+    runs.push({
+      name: String(row.name ?? row.workflow ?? row.job ?? row.title ?? 'CI run').slice(0, 160),
+      status,
+      conclusion: conclusion ? conclusion.slice(0, 60) : null,
+      createdAt: typeof row.createdAt === 'string' ? row.createdAt.slice(0, 40) : typeof row.updatedAt === 'string' ? row.updatedAt.slice(0, 40) : null,
+      runId: row.id !== undefined ? String(row.id).slice(0, 80) : row.runId !== undefined ? String(row.runId).slice(0, 80) : null,
+    })
+  }
+  return runs
+}
+
+function osirisCiStatus(runs: OsirisRun[]): 'green' | 'red' | 'pending' | 'unknown' {
+  if (runs.length === 0) return 'unknown'
+  if (runs.some((run) => run.status === 'failed')) return 'red'
+  if (runs.some((run) => run.status === 'pending')) return 'pending'
+  if (runs.every((run) => run.status === 'success')) return 'green'
+  return 'unknown'
 }
 
 export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void {
@@ -442,6 +571,171 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           }
         }
         return okJson(payload)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'osiris_report',
+    {
+      title: 'Read an osiris-lite proof report without network or secrets',
+      description:
+        'Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). Returns read5, read50, the longest loop gap, the state of the most recent CI runs and metric regressions against the previous round. Only numeric metrics and CI status fields are extracted; file bodies and secrets are never returned and the tool makes no network call.',
+      inputSchema: z.object({
+        path: z.string().min(1).max(2000).optional().describe('Path to the osiris-lite repo, its docs/proof folder, or one JSON file'),
+        file: z.string().min(1).max(2000).optional().describe('Path to one attached JSON file (bundle or a single bench/live-proof/CI file)'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const target = (args.file ?? args.path ?? '').trim()
+        if (!target) return fail('OSIRIS_PATH_REQUIRED: pass path to the osiris-lite checkout or file with one attached JSON file.')
+        if (target.includes('\0')) return fail('OSIRIS_PATH_INVALID: path contains a NUL byte.')
+        const maxBytes = OSIRIS_MAX_FILE_BYTES
+        const entries: Array<{ name: string; text: string; kind: 'bench' | 'live' | 'ci' | 'bundle' }> = []
+        const addFile = async (path: string): Promise<void> => {
+          const info = await stat(path)
+          if (!info.isFile()) return
+          if (info.size > maxBytes) throw new Error(`OSIRIS_FILE_TOO_LARGE: ${path} exceeds ${maxBytes} bytes`)
+          const base = path.split(/[/\\]/).pop() ?? path
+          const kind = /ci-runner-health\.json$/i.test(base) ? 'ci' : /-bench\.json$/i.test(base) ? 'bench' : /-live-proof\.json$/i.test(base) ? 'live' : 'bundle'
+          entries.push({ name: path, text: await readFile(path, 'utf8'), kind })
+        }
+        let info
+        try { info = await stat(target) } catch { return fail(`OSIRIS_NOT_FOUND: no file or directory at "${target}".`) }
+        if (info.isFile()) {
+          await addFile(target)
+        } else {
+          const proofDir = join(target, 'docs', 'proof')
+          const proofInfo = await stat(proofDir).catch(() => null)
+          const roots = proofInfo?.isDirectory() ? [proofDir, target] : [target]
+          let count = 0
+          for (const root of roots) {
+            const names = await readdir(root).catch(() => [])
+            for (const name of names.sort()) {
+              if (count >= OSIRIS_MAX_FILES) break
+              if (!/(^R\d+.*-(bench|live-proof)\.json$|^ci-runner-health\.json$)/i.test(name)) continue
+              await addFile(join(root, name)); count += 1
+            }
+          }
+        }
+        if (entries.length === 0) return fail(`OSIRIS_FILES_NOT_FOUND: no R*-bench.json, R*-live-proof.json or ci-runner-health.json under "${target}".`)
+        const roundMap = new Map<number, OsirisRound>()
+        const bundleRounds: OsirisRound[] = []
+        let runs: OsirisRun[] = []
+        let ciFiles = 0
+        for (const entry of entries) {
+          let parsed: unknown
+          try { parsed = JSON.parse(entry.text) } catch { continue }
+          if (entry.kind === 'ci') {
+            runs = osirisExtractRuns(parsed); ciFiles += 1
+            continue
+          }
+          if (entry.kind === 'bundle') {
+            // Attached single file: accept {bench, liveProof, ciRunnerHealth, runs}, arrays or one record.
+            const root = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+            let matched = false
+            for (const key of ['bench', 'benchmarks', 'benchResults']) {
+              const value = root[key]
+              if (!value) continue
+              const records = Array.isArray(value) ? value : [value]
+              for (const record of records) {
+                const r = osirisExtractRound(record, `${entry.name}#${key}`, false)
+                bundleRounds.push(r); matched = true
+              }
+            }
+            for (const key of ['liveProof', 'live', 'liveProofs']) {
+              const value = root[key]
+              if (!value) continue
+              const records = Array.isArray(value) ? value : [value]
+              for (const record of records) {
+                const r = osirisExtractRound(record, `${entry.name}#${key}`, true)
+                bundleRounds.push(r); matched = true
+              }
+            }
+            for (const key of ['ciRunnerHealth', 'ci', 'runs', 'ciRuns']) {
+              if (root[key] !== undefined) {
+                const extracted = osirisExtractRuns(root[key])
+                if (extracted.length > 0) { runs = extracted; ciFiles += 1; matched = true }
+              }
+            }
+            if (!matched) bundleRounds.push(osirisExtractRound(parsed, entry.name, false))
+            continue
+          }
+          const r = osirisExtractRound(parsed, entry.name, entry.kind === 'live')
+          if (r.round !== null) {
+            const existing = roundMap.get(r.round)
+            if (existing) {
+              existing.read5 ??= r.read5; existing.read50 ??= r.read50; existing.longestLoopGapMs ??= r.longestLoopGapMs
+              existing.sources.push(...r.sources)
+            } else roundMap.set(r.round, r)
+          } else bundleRounds.push(r)
+        }
+        const parsedRounds = [...roundMap.values()].sort((a, b) => (b.round ?? -1) - (a.round ?? -1))
+        bundleRounds.sort((a, b) => (b.round ?? -1) - (a.round ?? -1))
+        const rounds = [...parsedRounds, ...bundleRounds].map((r) => ({
+          round: r.round,
+          label: r.label,
+          read5: r.read5,
+          read50: r.read50,
+          longestLoopGapMs: r.longestLoopGapMs,
+          sources: r.sources.map((source) => source.split(/[/\\]/).slice(-2).join('/')),
+        }))
+        const metricValue = (round: OsirisRound, metric: OsirisMetric): number | null => round[metric]
+        const latestWith = (metric: OsirisMetric, skip?: OsirisRound): OsirisRound | null =>
+          rounds.find((round) => round !== skip && metricValue(round, metric) !== null) ?? null
+        const latestRound = rounds.find((round) => OSIRIS_METRICS.some((metric) => round[metric] !== null)) ?? null
+        const regressions: Array<Record<string, unknown>> = []
+        for (const metric of OSIRIS_METRICS) {
+          const currentRound = latestWith(metric)
+          if (!currentRound) continue
+          const previousRound = latestWith(metric, currentRound)
+          if (!previousRound) continue
+          const before = currentRound[metric] as number
+          const after = previousRound[metric] as number
+          // Rounds are sorted newest first: `currentRound` is newer.
+          const current = before
+          const previous = after
+          if (current > previous + 1e-9) {
+            regressions.push({
+              metric,
+              previousRound: currentRound.round === previousRound.round ? null : previousRound.round,
+              currentRound: currentRound.round,
+              before: previous,
+              after: current,
+              delta: Math.round((current - previous) * 1000) / 1000,
+              deltaPct: previous > 0 ? Math.round(((current - previous) / previous) * 10000) / 100 : null,
+              direction: 'higher-is-worse',
+            })
+          }
+        }
+        const recentRuns = runs.slice(-5).reverse()
+        const ciStatus = osirisCiStatus(recentRuns.length > 0 ? recentRuns : runs)
+        const latestMetric = (metric: OsirisMetric): number | null => latestWith(metric)?.[metric] ?? null
+        return okJson({
+          ok: true,
+          path: target,
+          read5: latestMetric('read5'),
+          read50: latestMetric('read50'),
+          longestLoopGapMs: latestMetric('longestLoopGapMs'),
+          latestRound,
+          rounds,
+          ci: {
+            status: ciStatus,
+            recentRuns,
+            totalRunsRead: runs.length,
+            ciFiles,
+          },
+          regressions,
+          hasRegressions: regressions.length > 0,
+          units: 'milliseconds',
+          filesRead: entries.length,
+          secretsReturned: false,
+          networkUsed: false,
+        })
       } catch (error) {
         return fail(describeError(error))
       }

@@ -1,7 +1,7 @@
 # R246 / T35 — clean install smoke from the tarball
 
 Date: 2026-12-19. Version stays 0.1.72 (console) / 0.2.0 (standalone package);
-console facts 397 tools in 53 groups, 88 suites, 7 profiles, 20 hosts. No
+console facts 398 tools in 53 groups, 88 suites, 7 profiles, 20 hosts. No
 publish, tag, version bump, gate threshold, ranking, frozen set, limit or tool
 changed.
 
@@ -84,7 +84,7 @@ Additional gates on the working tree:
 - `cd console && npm run lint` → exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` → exit 0; 0 problems.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` → exit 0,
-  `facts match: 0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 398 tools in 53 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 - Remote gateway check: unauthenticated `POST
   https://mcp.zielu.uk/mcp?profile=gateway` with `initialize` returns HTTP 401

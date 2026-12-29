@@ -3068,10 +3068,10 @@
       "correctToolInvocations": 38,
       "toolQueries": 42,
       "invocationRate": 0.9048,
-      "schemaTokens": 152016,
-      "totalScenarioTokens": 7297345,
-      "avgScenarioTokens": 152028,
-      "maxScenarioTokens": 152042
+      "schemaTokens": 152458,
+      "totalScenarioTokens": 7318561,
+      "avgScenarioTokens": 152470,
+      "maxScenarioTokens": 152484
     },
     "costRatio": 66.85,
     "example": {
@@ -3084,9 +3084,9 @@
       "describeTokens": 246
     },
     "gatewayTools": 5,
-    "fullTools": 397,
+    "fullTools": 398,
     "gatewaySchemaTokens": 1876,
-    "fullSchemaTokens": 152016,
+    "fullSchemaTokens": 152458,
     "averageSearchTokens": 92,
     "maxSearchTokens": 200,
     "averageDescribeTokens": 283,

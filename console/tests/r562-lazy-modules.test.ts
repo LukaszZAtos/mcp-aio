@@ -175,6 +175,9 @@ try {
   assert.ok(latencySource.includes('p50Ms=') && latencySource.includes('p95Ms='), 'tool latency script reports p50 and p95')
   assert.ok(latencySource.includes('TOOL_GROUP_LATENCY_SUMMARY'), 'tool latency script prints a summary line')
   assert.ok(latencySource.includes('evaluationP95Ms: 450') && latencySource.includes('deployP95Ms: 450'), 'R566 gate limits evaluation and deploy p95 at 450 ms')
+  assert.ok(latencySource.includes('auditP95Ms: 300') && latencySource.includes('environmentP95Ms: 300'), 'R567 data-derived audit and environment p95 limits present')
+  assert.ok(latencySource.includes('evalCompareP95Ms: 250') && latencySource.includes('deployStatusP95Ms: 1500'), 'R567 read-only limits for eval_compare and deploy_status present')
+  assert.ok(latencySource.includes("name: 'auditP95Ms'") && latencySource.includes("name: 'environmentP95Ms'") && latencySource.includes("name: 'evalCompareP95Ms'") && latencySource.includes("name: 'deployStatusP95Ms'"), 'R567 thresholds are checked in the verdict')
   assert.ok(latencySource.includes('medianGroupP95Ms: 30') && latencySource.includes("name: 'medianGroupP95Ms'"), 'R566 gate checks median group p95 below 30 ms')
   assert.ok(latencySource.includes('sourcesP95Ms: 100'), 'R566 separate sources p95 threshold present')
   assert.ok(latencySource.includes('TOOL_READONLY_LATENCY') && latencySource.includes('readOnlyHint === true'), 'R566 measures every read-only tool')
@@ -183,11 +186,15 @@ try {
   assert.ok(gateWorkflow.includes('scripts/tool-group-latency.mts'), 'startup gate runs tool group latency measurement')
   assert.ok(gateWorkflow.includes('tool-group-latency-${{ github.run_id }}') && gateWorkflow.includes('tool-group-latency.json'), 'startup gate uploads tool group latency artifact')
   assert.ok(gateWorkflow.includes('TOOL_GROUP_LATENCY'), 'gate summary captures tool group latency lines')
+  assert.ok(gateWorkflow.includes('coldstart-profile.mts --runs=3') && gateWorkflow.includes('STARTUP_COMPILE'), 'R567 gate measures V8 compile phase in CI with a 110 ms limit')
+  assert.ok(gateWorkflow.includes('limitBytes=1150000'), 'R567 gate checks server.mjs below 1.15 MB')
   const runnerSource = await readFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'eval', 'runner.ts'), 'utf8')
   assert.ok(runnerSource.includes('GOLDEN_CONCURRENCY_DEFAULT = 8') && runnerSource.includes('resolveGoldenConcurrency(options.concurrency)') && runnerSource.includes('Promise.all('), 'golden tasks run with configurable bounded parallel pool (default 8)')
   assert.ok(runnerSource.includes('results[current] = await runOne'), 'golden results keep selected task order')
   const evalToolSource = await readFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'tools', 'evaluation.ts'), 'utf8')
   assert.ok(evalToolSource.includes('concurrency: z.number().int().min(1).max(64).optional()'), 'eval_run schema accepts concurrency')
+  assert.ok(evalToolSource.includes('timeoutMs: z.number().int().min(100).max(600000).optional()'), 'R567 eval_run schema accepts per-task timeoutMs')
+  assert.ok(runnerSource.includes('GOLDEN_SLOW_TASK_THRESHOLD_MS = 500') && runnerSource.includes('slowTasks') && runnerSource.includes('slowestTasks'), 'R567 golden runner reports slow tasks')
   const savedConcurrency = process.env.AGENT_ENV_GOLDEN_CONCURRENCY
   delete process.env.AGENT_ENV_GOLDEN_CONCURRENCY
   assert.equal(resolveGoldenConcurrency(), 8, 'default golden concurrency is 8')
@@ -218,9 +225,30 @@ try {
   assert.ok(serial.passed === 4 && parallel.passed === 4)
   assert.ok(parallelMs < serialMs, `parallel golden run (${parallelMs} ms) must be faster than serial (${serialMs} ms)`)
   assert.ok(serialMs >= 250, 'serial golden run still waits for each task')
+  const timeoutTasks = [0, 1].map((i) => ({
+    version: 1 as const,
+    id: `timeout-${i}`,
+    prompt: 'timeout probe',
+    command: 'node -e "setTimeout(() => {}, 900)"',
+    expectExitCode: 0,
+    timeoutMs: 10_000,
+    scope: {},
+  }))
+  const defaultTimeoutRun = await runGoldenTasks([timeoutTasks[0]!], { concurrency: 1 })
+  assert.equal(defaultTimeoutRun.passed, 1, 'default task timeout is kept when timeoutMs is omitted')
+  const overridden = await runGoldenTasks([{ ...timeoutTasks[0]!, command: 'node -e "setTimeout(() => {}, 500)"' }], { concurrency: 1, timeoutMs: 100, slowThresholdMs: 50 })
+  assert.equal(overridden.passed, 0, 'R567 timeoutMs override times out a slow task')
+  assert.match(overridden.results[0]!.detail, /timeout after 100 ms/)
+  assert.equal(overridden.slowestTasks.length, 1)
+  const slowRun = await runGoldenTasks(timeoutTasks, { concurrency: 2, slowThresholdMs: 500 })
+  assert.equal(slowRun.passed, 2)
+  assert.equal(slowRun.slowTasks.length, 2, 'R567 slowTasks lists tasks over the threshold')
+  assert.deepEqual(slowRun.slowTasks.map((row) => row.id).sort(), ['timeout-0', 'timeout-1'])
+  assert.ok(slowRun.slowestTasks.length >= 2)
+  assert.equal(slowRun.slowThresholdMs, 500)
   const autoConfig = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-config.ts'), 'utf8')
   assert.ok(autoConfig.includes('readAutoUpdateConfig'))
-  console.log('PASS R562/R563/R564/R565/R566 lazy modules: coalesced route-helper chunk, auto-update facade, browser helpers, report helpers, tool-group latency thresholds (eval/deploy 450 ms, median <30 ms, sources 100 ms), read-only tool probes and configurable golden concurrency verified')
+  console.log('PASS R562/R563/R564/R565/R566 lazy modules: coalesced route-helper chunk, auto-update facade, browser helpers, report helpers, tool-group latency thresholds (eval/deploy 450 ms, median <30 ms, sources 100 ms, audit/environment 300 ms, eval_compare 250 ms, deploy_status 1500 ms), read-only tool probes, configurable golden concurrency, timeout override, slow-task report and CI compile gate verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

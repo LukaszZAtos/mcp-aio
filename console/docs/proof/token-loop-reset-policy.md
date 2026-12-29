@@ -1,7 +1,7 @@
 # Token loop guard reset status policy — proof
 
 Date: 2026-12-24. Repository: `mcp-aio`, branch `main`, based on `fb765999`.
-Console version unchanged (`0.1.75`); this fix adds no tools (397 tools in 53
+Console version unchanged (`0.1.75`); this fix adds no tools (398 tools in 53
 groups on current main).
 
 ## 1. Problem

@@ -1,7 +1,7 @@
 # CIMD mapped IPv6 metadata guard — proof
 
 Date: 2026-12-24. Repository: `mcp-aio`, branch `main`, based on `7505d47d`.
-Console version unchanged (`0.1.75`); this fix adds no tools (397 tools in 53
+Console version unchanged (`0.1.75`); this fix adds no tools (398 tools in 53
 groups on current main).
 
 ## 1. Problem

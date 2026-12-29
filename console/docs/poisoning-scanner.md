@@ -63,7 +63,7 @@ the report with `exempted: true` and the reason; any other finding fails
 
 ## Results on this repository (2026-12-22)
 
-- Tool names, descriptions and schemas: **397 scanned, 0 unexempted, 3 exempted,
+- Tool names, descriptions and schemas: **398 scanned, 0 unexempted, 3 exempted,
   0 warnings** (the three intentional sibling pairs above).
 - Skill texts: **7 scanned, 0 blocking, 0 warnings**.
 - Bridge-pinned tools in the repository home: **0 scanned**; a malicious

@@ -122,7 +122,7 @@ Raw lines: `TOOL_GROUP_LATENCY group=... tool=... samples=10 p50Ms=... p95Ms=...
 - `npx tsc --noEmit` (console): pass. `npm run typecheck` (root): pass.
 - Full `npm test`: pass — 146 commands in 788 s, exit 0.
 - `i18n-build --check` + `i18n:gate`: pass — 8887 keys, 0 gaps, hardcoded gate OK (137 UI files + server files).
-- `security:scan`: pass; `check:facts`: pass (0.1.75, 397 tools, 53 groups, 88 suites); `verify:docs`: pass; `verify:generated`: 21/22 before build-id refresh, then build-id written (`15e032207cb0be35`) and root build passed; final `verify:generated` pass after commit.
+- `security:scan`: pass; `check:facts`: pass (0.1.75, 398 tools, 53 groups, 88 suites); `verify:docs`: pass; `verify:generated`: 21/22 before build-id refresh, then build-id written (`15e032207cb0be35`) and root build passed; final `verify:generated` pass after commit.
 - Budgets (`node scripts/chunk-report.mjs`): `call-health` 138 837 B <= 139 799 B, `reflections` 144 812 B <= 150 363 B; default overview 130 871 B; all per-route budgets met (0 failures).
 - `build-id`: `15e032207cb0be35` written; `check:screenshots`: PASS (6 localized hero captures from commit `5781f9b47274`, last console UI change `5781f9b4`); root build pass and `check-budget` within budget.
 - Root build and `build:server`: both passed; server.mjs 1336.2 KiB, chunks `skill-semantic-6ITIZIN6.mjs`, `sla-metrics-export-LRI5AFHT.mjs` and R564 chunks present.

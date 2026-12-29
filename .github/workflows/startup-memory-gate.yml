@@ -58,6 +58,21 @@ jobs:
         run: |
           set -o pipefail
           npx tsx scripts/bench-server.mts --startup-profile --runs=3 --report="$RUNNER_TEMP/startup-profile.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Measure V8 compile phase in CI (R567 target below 110 ms)
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx scripts/coldstart-profile.mts --runs=3 --report="$RUNNER_TEMP/coldstart-profile.json" > "$RUNNER_TEMP/coldstart-console.log" 2>&1
+          node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/coldstart-profile.json", "utf8"));
+            const c = report.cases.full.cold;
+            const median = c.startupCategories.module_compile.median;
+            const server = fs.statSync("dist-server/server.mjs").size;
+            const ok = median < 110 && server < 1150000;
+            console.log(`${ok ? "PASS" : "FAIL"} STARTUP_COMPILE metric=module_compile medianMs=${median.toFixed(2)} limitMs=110 serverBytes=${server} limitBytes=1150000 ok=${ok}`);
+            if (!ok) process.exit(1);
+          ' 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Compare startup profile with previous run
         shell: bash
         env:
@@ -73,6 +88,7 @@ jobs:
           path: |
             ${{ runner.temp }}/startup-profile.json
             ${{ runner.temp }}/startup-profile-compare.json
+            ${{ runner.temp }}/coldstart-profile.json
           if-no-files-found: ignore
           retention-days: 14
       - name: Measure startup and memory against fixed gate thresholds
@@ -106,7 +122,7 @@ jobs:
             echo '### Server startup and memory gate diagnostics'
             echo "- Node in this job: \`$(node -v)\`"
             echo '```'
-            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|COLD |BENCH |MEMORY_TREND|TOOL_GROUP_LATENCY|PASS startup-gate|PASS TOOL_GROUP_LATENCY|FAIL TOOL_GROUP_LATENCY|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
+            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|STARTUP_COMPILE|COLD |BENCH |MEMORY_TREND|TOOL_GROUP_LATENCY|PASS startup-gate|PASS TOOL_GROUP_LATENCY|PASS STARTUP_COMPILE|FAIL TOOL_GROUP_LATENCY|FAIL STARTUP_COMPILE|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Name the first gate failure (no masking)

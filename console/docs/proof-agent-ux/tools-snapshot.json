@@ -27490,8 +27490,8 @@
       ]
     },
     "ops": {
-      "count": 229,
-      "hash": "4da79385d65b9a9f758d7b95d74a220fe1609ff2e696dcd902c927303f870226",
+      "count": 230,
+      "hash": "dd19cf7f303b6eceab16e56ae8f7be30e0da0c7c8d93596a6673dd44f6c38f7a",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -35156,6 +35156,12 @@
                   }
                 },
                 "type": "object"
+              },
+              "timeoutMs": {
+                "description": "Optional per-task timeout in ms (100-600000); when omitted each golden task keeps its own timeoutMs Minimum value: 100. Maximum value: 600000.",
+                "maximum": 600000,
+                "minimum": 100,
+                "type": "integer"
               }
             },
             "type": "object"
@@ -39033,6 +39039,71 @@
             "idempotentHint": false,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "osiris_report",
+          "title": "Read an osiris-lite proof report without network or secrets",
+          "description": "Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "description": "Path to one attached JSON file (bundle or a single bench/live-proof/CI file) Minimum length: 1. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "path": {
+                "description": "Path to the osiris-lite repo, its docs/proof folder, or one JSON file Minimum length: 1. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {
@@ -43927,8 +43998,8 @@
       ]
     },
     "full": {
-      "count": 397,
-      "hash": "6f4b73792728b648d7dc2d235c7e599962d2cba4b4473863170806bf10d0acb8",
+      "count": 398,
+      "hash": "310bcfeff0fa0fb54c8bce836946c81ef5f3fb38ab9feab9afceb98be0b78ee8",
       "tools": [
         {
           "name": "agent_activity",
@@ -55104,6 +55175,12 @@
                   }
                 },
                 "type": "object"
+              },
+              "timeoutMs": {
+                "description": "Optional per-task timeout in ms (100-600000); when omitted each golden task keeps its own timeoutMs Minimum value: 100. Maximum value: 600000.",
+                "maximum": 600000,
+                "minimum": 100,
+                "type": "integer"
               }
             },
             "type": "object"
@@ -63733,6 +63810,71 @@
               "projectId": {
                 "description": "Maximum length: 80.",
                 "maxLength": 80,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "osiris_report",
+          "title": "Read an osiris-lite proof report without network or secrets",
+          "description": "Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "description": "Path to one attached JSON file (bundle or a single bench/live-proof/CI file) Minimum length: 1. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "path": {
+                "description": "Path to the osiris-lite repo, its docs/proof folder, or one JSON file Minimum length: 1. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 1,
                 "type": "string"
               }
             },

@@ -29,7 +29,7 @@ Extended `tests/r560-forecast-30d-persistence.test.ts` with reset button clearin
 - `npx tsx scripts/i18n-build.mts --check`: pass — 8856 keys (2627 hand-written, 6229 extracted), de/es/uk/fr 8856/8856, 0 gaps.
 - `npm run i18n:gate`: pass — 137 UI files + server files, 109 allowlisted texts, 4 allowlisted paths.
 - `npm run security:scan`: pass (exit 0; documented intentional `workflow_runs` exemption).
-- `npm run check:facts`: pass — 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (github main).
+- `npm run check:facts`: pass — 0.1.75 with 398 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (github main).
 - `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass — every link/anchor/number matches the registry.
 - Component budgets: pass — `call-health` 138 849 ≤ 139 799 B, `reflections` 144 820 ≤ 150 363 B; per-route JS gzip budgets 53/53 pass (default overview 130 880 B of 333 587 B).
 - `npm run build:server`: pass (async chunks `latency-monitor-*.mjs`, `fleet-coordinator-*.mjs`, `model-benchmark-*.mjs`, `resumable-run-*.mjs` emitted).

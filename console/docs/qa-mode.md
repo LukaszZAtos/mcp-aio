@@ -1,6 +1,6 @@
 # Opt-in QA mode (extended verify tools) — R466 / T191
 
-**Date:** 2026-12-22. **Version:** 0.1.75; default surface **397 tools in 53
+**Date:** 2026-12-22. **Version:** 0.1.75; default surface **398 tools in 53
 groups**, 7 profiles, 20 hosts, 88 suites. **Scope:** documentation and an
 operator example only. This page adds no tool, no dependency, no `tools/list`
 byte and no prefix-hash change; it documents an existing opt-in switch.
