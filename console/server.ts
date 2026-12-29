@@ -2,7 +2,6 @@ import type { DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagno
 import type { SafeDelivery } from './src/server/event-deliveries.js'
 import type { CostForecastBudgetInput } from './agent-env-mcp-server/src/lib/cost-forecast.js'
 import 'dotenv/config'
-import { ComparisonRunNotFoundError } from './agent-env-mcp-server/src/store/dojo-comparison-guardian.js'
 import { indentCompactJson } from './agent-env-mcp-server/src/store/context-guard.js'
 import { isLegacySwarmSimulation } from './agent-env-mcp-server/src/store/runs.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -25,7 +24,7 @@ import { createMcpHandler, InMemoryServerEventBus, InMemoryTransport, WebStandar
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 
-import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
+import type { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import type { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
@@ -34,12 +33,7 @@ import {
   issueEvalReceipt,
   verifyEvalReceipt,
 } from './agent-env-mcp-server/src/lib/eval-receipt.js'
-import {
-  applyRepoSkillCandidate,
-  evaluateRepoSkillCandidates,
-  repoSkillSlug,
-  scanSkillInstructions,
-} from './agent-env-mcp-server/src/lib/skill-repo-preview.js'
+import type { applyRepoSkillCandidate, evaluateRepoSkillCandidates, repoSkillSlug, scanSkillInstructions } from './agent-env-mcp-server/src/lib/skill-repo-preview.js'
 import {
   SkillProvenanceStore,
   verifySkillManifest,
@@ -60,7 +54,8 @@ import {
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
-import { SlaDeliveryService, SLA_DELIVERY_MAX_RECORDS, SLA_QUEUE_HISTORY_MAX, SLA_QUEUE_MAX_JOBS, SLA_DEAD_LETTER_MAX, SLA_DEAD_LETTER_MAX_AGE_MS, SLA_DELIVERY_DEDUPE_TTL_MS, defaultSlaTemplate } from './agent-env-mcp-server/src/lib/sla-delivery.js'
+import type { SlaDeliveryService } from './agent-env-mcp-server/src/lib/sla-delivery.js'
+import { SLA_DELIVERY_MAX_RECORDS, SLA_QUEUE_HISTORY_MAX, SLA_QUEUE_MAX_JOBS, SLA_DEAD_LETTER_MAX, SLA_DEAD_LETTER_MAX_AGE_MS, SLA_DELIVERY_DEDUPE_TTL_MS, defaultSlaTemplate } from './agent-env-mcp-server/src/lib/sla-delivery-constants.js'
 import { SLA_EXPORT_CHAIN_MAX_ENTRIES, SLA_EXPORT_CHAIN_MAX_AGE_MS, SLA_EXPORT_DIR_MAX_BYTES, SLA_EXPORT_FILE_MAX_COUNT } from './agent-env-mcp-server/src/lib/sla-metrics-export-limits.js'
 import type { SlaMetricsFormat } from './agent-env-mcp-server/src/lib/sla-metrics-export.js'
 // R565: SLA metrics export helpers are route-only; load them on first use so
@@ -117,37 +112,21 @@ import {
   type ToolSchemaInfo,
 } from './agent-env-mcp-server/src/lib/tool-learning.js'
 import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
-import { listTaskArchiveFiles, readTaskArchiveAnchorFile, readTaskArchiveKeyRing, readTaskArchiveEntries, rotateTaskArchiveSigningKey, resignTaskArchiveManifest, TaskArchiveIntegrityError } from './agent-env-mcp-server/src/lib/task-archive.js'
+import type { listTaskArchiveFiles, readTaskArchiveAnchorFile, readTaskArchiveKeyRing, readTaskArchiveEntries, rotateTaskArchiveSigningKey, resignTaskArchiveManifest, TaskArchiveIntegrityError } from './agent-env-mcp-server/src/lib/task-archive.js'
 import { compareRetentionAuditNewer, encodeRetentionAuditCursor, parseRetentionAuditCursor, retentionAuditFilterContext } from './agent-env-mcp-server/src/lib/retention-audit-cursor.js'
-import {
-  pruneObservabilityTasks,
-  TASK_MAX_STORED,
-  TASK_MAX_AGE_DAYS,
-  validateTaskEvidence,
-  type ObservabilityTask,
-  type TaskQueueInput,
-  type TaskRegressionInput,
-  type TaskSurfacePin,
-} from './agent-env-mcp-server/src/store/observability-tasks.js'
-import {
-  fetchPrivateRepoSkillText,
-  validateRepoUrlNoEmbeddedCredentials,
-} from './agent-env-mcp-server/src/lib/private-repo-auth.js'
-import {
-  previewSkillUpdateDiff,
-  searchUnifiedCatalog,
-  type CatalogProvider,
-  type UnifiedCatalogInput,
-} from './agent-env-mcp-server/src/lib/unified-catalog.js'
+import { TASK_MAX_AGE_DAYS, TASK_MAX_STORED } from './agent-env-mcp-server/src/store/observability-task-constants.js'
+import type { pruneObservabilityTasks, validateTaskEvidence, ObservabilityTask, TaskQueueInput, TaskRegressionInput, TaskSurfacePin } from './agent-env-mcp-server/src/store/observability-tasks.js'
+import type { fetchPrivateRepoSkillText, validateRepoUrlNoEmbeddedCredentials } from './agent-env-mcp-server/src/lib/private-repo-auth.js'
+import type { previewSkillUpdateDiff, searchUnifiedCatalog, CatalogProvider, UnifiedCatalogInput } from './agent-env-mcp-server/src/lib/unified-catalog.js'
 import { probeHostCli } from './agent-env-mcp-server/src/lib/host-cli-probe.js'
 import { HostCliOpError, HostCliOpLedger } from './agent-env-mcp-server/src/lib/host-cli-ops.js'
 import { previewCronSchedule } from './agent-env-mcp-server/src/lib/schedule-preview.js'
-import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
-import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
-import { inspectNetworkTarget } from './agent-env-mcp-server/src/lib/net-inspect.js'
-import { fetchWebIntel } from './agent-env-mcp-server/src/lib/research-feeds.js'
-import { discoverMcpRegistryServers } from './agent-env-mcp-server/src/lib/registry-discover.js'
-import { runWebSearch, type WebSearchProvider } from './agent-env-mcp-server/src/lib/web-search.js'
+import type { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
+import type { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
+import type { inspectNetworkTarget } from './agent-env-mcp-server/src/lib/net-inspect.js'
+import type { fetchWebIntel } from './agent-env-mcp-server/src/lib/research-feeds.js'
+import type { discoverMcpRegistryServers } from './agent-env-mcp-server/src/lib/registry-discover.js'
+import type { runWebSearch, WebSearchProvider } from './agent-env-mcp-server/src/lib/web-search.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
 import { runDueGoldenEvaluations } from './agent-env-mcp-server/src/eval/nightly.js'
 import {
@@ -229,8 +208,8 @@ import {
   newCorrelationId,
 } from './agent-env-mcp-server/src/lib/handler-error.js'
 import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
-import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
-import { evaluateSloAlertChanges } from './agent-env-mcp-server/src/product/slo-alerts.js'
+import type { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
+import type { evaluateSloAlertChanges } from './agent-env-mcp-server/src/product/slo-alerts.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveMcpLang, resolveServerLang, st } from './src/server/i18n-server.js'
 import { isProbeLang } from './src/lib/tool-search-probe.js'
@@ -252,25 +231,14 @@ import { neutralizeDiscoveryValue } from './agent-env-mcp-server/src/lib/discove
 import { bridgeServersForOperator } from './agent-env-mcp-server/src/store/bridge.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
-import { GitService } from './agent-env-mcp-server/src/git/service.js'
-import { analyzeCodeHealth, CODE_HEALTH_ACTIONS, CODE_HEALTH_MAX_FINDINGS } from './agent-env-mcp-server/src/lib/code-health.js'
-import { parseUnifiedDiff } from './agent-env-mcp-server/src/lib/code-intel.js'
+import type { GitService } from './agent-env-mcp-server/src/git/service.js'
+import { CODE_HEALTH_ACTIONS, CODE_HEALTH_MAX_FINDINGS } from './agent-env-mcp-server/src/lib/code-health-constants.js'
+import type { analyzeCodeHealth } from './agent-env-mcp-server/src/lib/code-health.js'
+import type { parseUnifiedDiff } from './agent-env-mcp-server/src/lib/code-intel.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
-import {
-  buildCycleProposals,
-  renderContinuousImprovementReport,
-  IMPROVEMENT_CATEGORIES,
-  IMPROVEMENT_DECISIONS,
-  type ImprovementCategory,
-  type ImprovementDecision,
-} from './agent-env-mcp-server/src/store/continuous-improvement.js'
-import {
-  collectCycleInput,
-  collectKpiReport,
-  type ContinuousImprovementDeps,
-} from './agent-env-mcp-server/src/tools/continuous-improvement.js'
-import { InvalidRagCollectionError } from './agent-env-mcp-server/src/store/rag.js'
+import type { buildCycleProposals, renderContinuousImprovementReport, IMPROVEMENT_CATEGORIES, IMPROVEMENT_DECISIONS, ImprovementCategory, ImprovementDecision } from './agent-env-mcp-server/src/store/continuous-improvement.js'
+import type { collectCycleInput, collectKpiReport, ContinuousImprovementDeps } from './agent-env-mcp-server/src/tools/continuous-improvement.js'
 import { RunAdmissionError } from './agent-env-mcp-server/src/store/runs.js'
 import {
   AGENT_ID_PATTERNS,
@@ -305,22 +273,19 @@ import {
   INSTINCT_TRIGGER_MAX,
 } from './agent-env-mcp-server/src/store/instincts.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
-import { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.js'
-import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-vectors.js'
-import { catalogSchedule, loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
-import { SKILL_SYNC_MAX_RUNS, SKILL_SYNC_MAX_BACKOFFS, SKILL_SYNC_MAX_STATE_BYTES, SkillSyncService } from './agent-env-mcp-server/src/sources/sync.js'
-import { importFromSource } from './agent-env-mcp-server/src/sources/import.js'
-import { previewRepoSkills } from './agent-env-mcp-server/src/sources/repo.js'
+import type { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.js'
+import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-approval.js'
+import type { catalogSchedule, loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
+import { SKILL_SYNC_MAX_RUNS, SKILL_SYNC_MAX_BACKOFFS, SKILL_SYNC_MAX_STATE_BYTES } from './agent-env-mcp-server/src/sources/sync-constants.js'
+import { SkillSyncService } from './agent-env-mcp-server/src/sources/sync.js'
+import type { importFromSource } from './agent-env-mcp-server/src/sources/import.js'
+import type { previewRepoSkills } from './agent-env-mcp-server/src/sources/repo.js'
 import {
   buildAgentExecutiveSummary,
   type DojoTemplateCategory,
 } from './agent-env-mcp-server/src/store/dojo-templates-executive.js'
 import type { CronJobRecord, WebhookRecord } from './agent-env-mcp-server/src/store/automations.js'
-import {
-  GOAL_CRITERION_KINDS,
-  GOAL_PRIORITIES,
-  GOAL_STATUSES,
-} from './agent-env-mcp-server/src/store/goals.js'
+import type { GOAL_CRITERION_KINDS, GOAL_PRIORITIES, GOAL_STATUSES } from './agent-env-mcp-server/src/store/goals.js'
 import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-mcp-server/src/store/graph.js'
 import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
 import { ReflectionTargetChanged } from './agent-env-mcp-server/src/store/reflection-write.js'
@@ -359,22 +324,9 @@ import {
   TOOL_GROUPS,
   type McpProfileId,
 } from './agent-env-mcp-server/src/tools/env.js'
-import { buildUsageBudget, newSessionId } from './agent-env-mcp-server/src/tools/telemetry.js'
-import { executeWorkflowDefinition } from './agent-env-mcp-server/src/tools/workflows.js'
-import {
-  AgentRunnerManager,
-  evaluateRunAgainstSuite,
-  generateSessionReflectionWithGemini,
-  indexEntityEmbedding,
-  isGeminiConfigured,
-  querySemanticEmbeddings,
-  ServerEventHub,
-} from './src/server/ai-engine.js'
-import {
-  analyzeAgentExecutionPatterns,
-  applyProfilerSuggestion,
-  estimateTaskCost,
-} from './agent-env-mcp-server/src/lib/profiler.js'
+import { buildUsageBudget, newSessionId } from './agent-env-mcp-server/src/lib/usage-budget.js'
+import type { executeWorkflowDefinition } from './agent-env-mcp-server/src/tools/workflows.js'
+import type { AgentRunnerManager, evaluateRunAgainstSuite, generateSessionReflectionWithGemini, indexEntityEmbedding, isGeminiConfigured, querySemanticEmbeddings, ServerEventHub } from './src/server/ai-engine.js'
 import type { BatchRunnerManager } from './src/server/batch-runner.js'
 import type { CollaborationRunnerManager } from './src/server/collab-runner.js'
 import type { InferenceLatencyMonitorStore } from './src/server/latency-monitor.js'
@@ -386,6 +338,31 @@ import type { TrainingSessionStore } from './src/server/training-sessions.js'
 import { GlobalResourceGovernorService } from './src/server/resource-governor.js'
 import { DojoTaskSchedulerService } from './src/server/dojo-scheduler.js'
 import { ALL_AUTO_MILESTONES } from './agent-env-mcp-server/src/store/snapshots.js'
+const __lazy568e_0 = () => import('./agent-env-mcp-server/src/lib/code-health.js')
+const __lazy568c_0 = () => import('./agent-env-mcp-server/src/lib/prompt-skill.js')
+const __lazy568b_0 = () => import('./agent-env-mcp-server/src/lib/skill-repo-preview.js')
+const __lazy568b_1 = () => import('./agent-env-mcp-server/src/sources/catalog.js')
+const __lazy568_0 = () => import('./agent-env-mcp-server/src/ai/router.js')
+const __lazy568_1 = () => import('./agent-env-mcp-server/src/lib/private-repo-auth.js')
+const __lazy568_2 = () => import('./agent-env-mcp-server/src/lib/unified-catalog.js')
+const __lazy568_3 = () => import('./agent-env-mcp-server/src/lib/docs-lookup.js')
+const __lazy568_4 = () => import('./agent-env-mcp-server/src/lib/forge-api.js')
+const __lazy568_5 = () => import('./agent-env-mcp-server/src/lib/net-inspect.js')
+const __lazy568_6 = () => import('./agent-env-mcp-server/src/lib/research-feeds.js')
+const __lazy568_7 = () => import('./agent-env-mcp-server/src/lib/registry-discover.js')
+const __lazy568_8 = () => import('./agent-env-mcp-server/src/lib/web-search.js')
+const __lazy568_9 = () => import('./agent-env-mcp-server/src/product/metrics.js')
+const __lazy568_10 = () => import('./agent-env-mcp-server/src/product/slo-alerts.js')
+const __lazy568_11 = () => import('./agent-env-mcp-server/src/lib/code-intel.js')
+const __lazy568_12 = () => import('./agent-env-mcp-server/src/sources/import.js')
+const __lazy568_13 = () => import('./agent-env-mcp-server/src/sources/repo.js')
+const __lazy568_14 = () => import('./agent-env-mcp-server/src/tools/workflows.js')
+const __lazy_0 = () => import('./agent-env-mcp-server/src/lib/task-archive.js')
+const __lazy_1 = () => import('./agent-env-mcp-server/src/store/observability-tasks.js')
+const __lazy_2 = () => import('./agent-env-mcp-server/src/store/continuous-improvement.js')
+const __lazy_3 = () => import('./agent-env-mcp-server/src/tools/continuous-improvement.js')
+const __lazy_4 = () => import('./agent-env-mcp-server/src/store/goals.js')
+const __lazy_5 = () => import('./src/server/ai-engine.js')
 
 
 interface OperatorAuthRecord {
@@ -1197,7 +1174,7 @@ async function changedFilesForHealthRef(git: GitService, ref: string): Promise<S
   const paths = new Set<string>()
   for (const options of [{ range: `${ref}..HEAD` }, { staged: true }, {}] as const) {
     const diff = await git.rangeDiff(options)
-    for (const change of parseUnifiedDiff(diff)) {
+    for (const change of ((await __lazy568_11()).parseUnifiedDiff)(diff)) {
       paths.add(change.path)
       if (change.oldPath) paths.add(change.oldPath)
     }
@@ -1243,7 +1220,10 @@ export async function createMcpAioApp(
     startupPhase: options?.startupPhase,
   })
   stores.webhooks.start()
-  const slaDelivery = new SlaDeliveryService(join(stores.config.home, 'sla-deliveries.json'))
+  const slaDelivery = createLazyServiceProxy<SlaDeliveryService>('slaDelivery', async () => {
+    const mod = await import('./agent-env-mcp-server/src/lib/sla-delivery.js')
+    return new mod.SlaDeliveryService(join(stores.config.home, 'sla-deliveries.json'))
+  })
   const skillSync = new SkillSyncService(stores.sources, stores.config, {
     skills: stores.skills,
     onDiff: async (diff) => {
@@ -1333,8 +1313,8 @@ export async function createMcpAioApp(
   }
   startupDiag('demo-git-done')
 
-  const hub = new ServerEventHub()
-  const runner = new AgentRunnerManager(stores, hub)
+  const hub = new ((await __lazy_5()).ServerEventHub)()
+  const runner = new ((await __lazy_5()).AgentRunnerManager)(stores, hub)
   const collabStore = stores.collaborations
   // R559: batch, collaboration and training route-only managers load on first use.
   const batchRunner = createLazyServiceProxy<BatchRunnerManager>(
@@ -2749,7 +2729,7 @@ export async function createMcpAioApp(
       ok: true,
       name: stores.config.name,
       version: stores.config.version,
-      geminiConfigured: isGeminiConfigured(),
+      geminiConfigured: ((await __lazy_5()).isGeminiConfigured)(),
       aiConfigured: inf.anyConfigured,
       defaultProviderId: inf.defaultProviderId,
       limits: requestLimitsHealthSummary(requestLimits),
@@ -2769,7 +2749,7 @@ export async function createMcpAioApp(
       configured: envTokenConfigured || Boolean(claimed),
       envTokenConfigured,
       claimedAt: claimed?.claimedAt ?? null,
-      geminiConfigured: isGeminiConfigured(),
+      geminiConfigured: ((await __lazy_5()).isGeminiConfigured)(),
       aiConfigured: inf.anyConfigured,
     })
   })
@@ -4956,8 +4936,8 @@ export async function createMcpAioApp(
       }
 
       const settled = await Promise.allSettled(
-        CODE_HEALTH_ACTIONS.map((action) =>
-          analyzeCodeHealth(stores.config.workspaceDir, {
+        CODE_HEALTH_ACTIONS.map(async (action) =>
+          ((await __lazy568e_0()).analyzeCodeHealth)(stores.config.workspaceDir, {
             action,
             changedFiles,
             maxFindings: CODE_HEALTH_MAX_FINDINGS,
@@ -5097,7 +5077,7 @@ export async function createMcpAioApp(
 
       const overviewBody = {
         caller,
-        geminiConfigured: operator ? isGeminiConfigured() : false,
+        geminiConfigured: operator ? ((await __lazy_5()).isGeminiConfigured)() : false,
         aiConfigured: inferenceState?.anyConfigured ?? false,
         activeInferenceProvider:
           operator && defaultProvider
@@ -5225,7 +5205,7 @@ export async function createMcpAioApp(
       const { replayForkId, autoSelectSkill, ...runPayload } = parsed.data
       const automatic = autoSelectSkill && !runPayload.skillSlug && !runPayload.skillVersion
       if (automatic) {
-        const hit = await resolvePromptSkill(stores, runPayload)
+        const hit = await ((await __lazy568c_0()).resolvePromptSkill)(stores, runPayload)
         if (hit) {
           runPayload.skillSlug = hit.slug
           runPayload.skillVersion = hit.version
@@ -6037,7 +6017,7 @@ export async function createMcpAioApp(
   const sloAlertStateFile = join(stores.config.home, 'slo-alert-state.json')
   async function collectProductReportWithAlerts(lang: 'pl' | 'en'): Promise<Awaited<ReturnType<typeof collectProductReport>>> {
     const outcomes = new OutcomeStore(stores.config.outcomesFile)
-    const report = await collectProductReport({
+    const report = await ((await __lazy568_9()).collectProductReport)({
       traces: stores.traces,
       outcomes,
       receipts: new ReceiptStore(stores.config.receiptsFile),
@@ -6045,7 +6025,7 @@ export async function createMcpAioApp(
       reflections: new GroundedReflectionStore(stores.config.groundedReflectionsFile, outcomes, stores.traces),
       promotions: new PromotionStore(stores.config.promotionsFile),
     }, new Date(), lang)
-    const evaluation = await evaluateSloAlertChanges({
+    const evaluation = await ((await __lazy568_10()).evaluateSloAlertChanges)({
       report,
       stateFile: sloAlertStateFile,
       events: stores.events,
@@ -6115,10 +6095,10 @@ export async function createMcpAioApp(
   app.get('/api/continuous-improvement/report', requireScope('admin'), async (_req, res) => {
     try {
       const deps = continuousImprovementDeps()
-      const report = await collectKpiReport(deps)
+      const report = await ((await __lazy_3()).collectKpiReport)(deps)
       sendRedactedJson(res, 200, {
         ...report,
-        markdown: renderContinuousImprovementReport(report),
+        markdown: ((await __lazy_2()).renderContinuousImprovementReport)(report),
         experiments: await stores.continuousImprovement.list({ limit: 100 }),
       })
     } catch (error) {
@@ -6130,11 +6110,11 @@ export async function createMcpAioApp(
     try {
       const rawCategory = typeof req.query.category === 'string' ? req.query.category.trim() : ''
       const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : ''
-      if (rawCategory && !(IMPROVEMENT_CATEGORIES as readonly string[]).includes(rawCategory)) {
+      if (rawCategory && !(((await __lazy_2()).IMPROVEMENT_CATEGORIES) as readonly string[]).includes(rawCategory)) {
         sendRedactedJson(res, 400, { error: `Unknown category: ${rawCategory}` })
         return
       }
-      if (rawStatus && !(IMPROVEMENT_DECISIONS as readonly string[]).includes(rawStatus)) {
+      if (rawStatus && !(((await __lazy_2()).IMPROVEMENT_DECISIONS) as readonly string[]).includes(rawStatus)) {
         sendRedactedJson(res, 400, { error: `Unknown status: ${rawStatus}` })
         return
       }
@@ -6158,8 +6138,8 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { error: parsed.error.issues.map((issue) => issue.message).join('; ') })
         return
       }
-      const input = await collectCycleInput(continuousImprovementDeps())
-      const result = buildCycleProposals(input, parsed.data.limit ?? 3)
+      const input = await ((await __lazy_3()).collectCycleInput)(continuousImprovementDeps())
+      const result = ((await __lazy_2()).buildCycleProposals)(input, parsed.data.limit ?? 3)
       sendRedactedJson(res, 200, { ok: true, ...result })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error), code: 'CONTINUOUS_IMPROVEMENT_CYCLE_UNAVAILABLE' })
@@ -8835,6 +8815,7 @@ export async function createMcpAioApp(
     const limitRaw = typeof req.query.limitRuns === 'string' ? Number.parseInt(req.query.limitRuns, 10) : 80
     const limitRuns = Number.isFinite(limitRaw) ? Math.max(10, Math.min(limitRaw, 200)) : 80
     try {
+      const { analyzeAgentExecutionPatterns } = await import('./agent-env-mcp-server/src/lib/profiler.js')
       const report = await analyzeAgentExecutionPatterns(
         { traces: stores.traces, runs: stores.runs, skills: stores.skills },
         { runId, sessionId, limitRuns, access: ownerAccessFor(req) },
@@ -8863,15 +8844,16 @@ export async function createMcpAioApp(
     }
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const { applyProfilerSuggestion } = await import('./agent-env-mcp-server/src/lib/profiler.js')
       const result = await applyProfilerSuggestion(
         { skills: stores.skills, memory: stores.memory, graph: stores.graph },
         parsed.data,
         caller.label,
       )
-      if (result.appliedKind === 'skill' && isGeminiConfigured()) {
+      if (result.appliedKind === 'skill' && ((await __lazy_5()).isGeminiConfigured)()) {
         const savedSkill = await stores.skills.read(result.target)
         if (savedSkill) {
-          void indexEntityEmbedding(stores, {
+          void ((await __lazy_5()).indexEntityEmbedding)(stores, {
             kind: 'skill',
             id: savedSkill.slug,
             title: savedSkill.name,
@@ -8931,6 +8913,7 @@ export async function createMcpAioApp(
         (sum, g) => sum + g.tools.length,
         0,
       )
+      const { estimateTaskCost } = await import('./agent-env-mcp-server/src/lib/profiler.js')
       const estimate = await estimateTaskCost(
         { runs: stores.runs, traces: stores.traces, skills: stores.skills },
         {
@@ -9456,10 +9439,11 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-repo-preview-request' })
       return
     }
+    const { repoSkillSlug } = await __lazy568b_0()
     const slugs = [...new Set(parsed.data.candidates.map((c) => repoSkillSlug(c)))]
     const loaded = await Promise.all(slugs.map((slug) => stores.skills.read(slug, true).catch(() => null)))
     const installedSkills = loaded.filter((item): item is NonNullable<typeof item> => item !== null)
-    const report = evaluateRepoSkillCandidates({
+    const report = ((await __lazy568b_0()).evaluateRepoSkillCandidates)({
       candidates: parsed.data.candidates,
       installedSkills,
     })
@@ -9489,7 +9473,7 @@ export async function createMcpAioApp(
       return
     }
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
-    const result = await applyRepoSkillCandidate({
+    const result = await ((await __lazy568b_0()).applyRepoSkillCandidate)({
       candidate: parsed.data.candidate,
       skills: stores.skills,
       dryRun: parsed.data.dryRun,
@@ -9521,7 +9505,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const report = await previewRepoSkills(parsed.data, stores.config, stores.skills, stores.secrets)
+      const report = await ((await __lazy568_13()).previewRepoSkills)(parsed.data, stores.config, stores.skills, stores.secrets)
       sendRedactedJson(res, 200, { ok: true, ...report })
     } catch (error) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
@@ -9559,7 +9543,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-private-repo-check-request' })
       return
     }
-    const urlCheck = await validateRepoUrlNoEmbeddedCredentials(parsed.data.url)
+    const urlCheck = await ((await __lazy568_1()).validateRepoUrlNoEmbeddedCredentials)(parsed.data.url)
     if (!urlCheck.ok) {
       sendRedactedJson(res, urlCheck.statusCode, urlCheck)
       return
@@ -9581,7 +9565,7 @@ export async function createMcpAioApp(
       })
       return
     }
-    const fetched = await fetchPrivateRepoSkillText({
+    const fetched = await ((await __lazy568_1()).fetchPrivateRepoSkillText)({
       url: urlCheck.cleanUrl,
       secretName,
       authScheme: parsed.data.authScheme,
@@ -9592,7 +9576,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, fetched.statusCode, fetched)
       return
     }
-    const scan = scanSkillInstructions(fetched.content, 'private-repo-candidate')
+    const scan = ((await __lazy568b_0()).scanSkillInstructions)(fetched.content, 'private-repo-candidate')
     sendRedactedJson(res, 200, {
       ok: true,
       url: fetched.url,
@@ -9901,8 +9885,8 @@ export async function createMcpAioApp(
         author: caller.label,
       })
       await stores.skillGate.registerCandidate(saved.record.name, saved.record.slug)
-      if (isGeminiConfigured()) {
-        void indexEntityEmbedding(stores, {
+      if (((await __lazy_5()).isGeminiConfigured)()) {
+        void ((await __lazy_5()).indexEntityEmbedding)(stores, {
           kind: 'skill',
           id: saved.record.slug,
           title: saved.record.name,
@@ -10042,7 +10026,7 @@ export async function createMcpAioApp(
       const existing = await stores.skills.read(verification.bundle.slug, true)
       if (existing) {
         existingVersion = existing.latestVersion ?? 'v1'
-        diffPreview = previewSkillUpdateDiff(existing.instructions, verification.bundle.instructions)
+        diffPreview = ((await __lazy568_2()).previewSkillUpdateDiff)(existing.instructions, verification.bundle.instructions)
       }
     }
     sendRedactedJson(res, 200, {
@@ -10081,7 +10065,7 @@ export async function createMcpAioApp(
     }
     const bundle = verification.bundle
     const existing = await stores.skills.read(bundle.slug, true)
-    const diffPreview = previewSkillUpdateDiff(existing?.instructions ?? '', bundle.instructions)
+    const diffPreview = ((await __lazy568_2()).previewSkillUpdateDiff)(existing?.instructions ?? '', bundle.instructions)
     if (parsed.data.dryRun !== false) {
       sendRedactedJson(res, 200, {
         ok: true,
@@ -10225,7 +10209,7 @@ export async function createMcpAioApp(
       void runner
         .waitForCompletion(started.run.id, suite.timeoutMs + 15_000)
         .then(async (completedRun) => {
-          const evalRecord = await evaluateRunAgainstSuite(stores, suite, completedRun, evalLang)
+          const evalRecord = await ((await __lazy_5()).evaluateRunAgainstSuite)(stores, suite, completedRun, evalLang)
           hub.publish('eval_completed', { evalId: evalRecord.id, suiteId: suite.id, passed: evalRecord.passed })
         })
         .catch(() => undefined)
@@ -11308,7 +11292,7 @@ export async function createMcpAioApp(
     limits: { maxBytes: number; maxFiles: number }
     overLimit: boolean
   }> {
-    const files = await listTaskArchiveFiles(archiveDir)
+    const files = await ((await __lazy_0()).listTaskArchiveFiles)(archiveDir)
     const sizeBytes = files.reduce((sum, file) => sum + file.sizeBytes, 0)
     const entries = files.reduce((sum, file) => sum + file.entries, 0)
     const times = files.map((file) => file.mtimeMs)
@@ -12785,7 +12769,7 @@ export async function createMcpAioApp(
       } catch { tasksState = {} }
     }
     const rawTasks = Array.isArray(tasksState.tasks) ? tasksState.tasks.filter((row) => Boolean(row) && typeof row === 'object') as ObservabilityTask[] : []
-    const prunedTasks = pruneObservabilityTasks(rawTasks, nowMs)
+    const prunedTasks = ((await __lazy_1()).pruneObservabilityTasks)(rawTasks, nowMs)
     const byOwner: Record<string, number> = {}
     for (const task of prunedTasks.kept) {
       const owner = task.ownerTokenId ?? 'unattributed'
@@ -12798,8 +12782,8 @@ export async function createMcpAioApp(
     })
     let archiveSigning: Record<string, unknown> = { anchorPresent: false, keyCount: 0, activeKeyId: null, activeKeyFingerprint: null, keys: [] }
     try {
-      const anchorRead = await readTaskArchiveAnchorFile(join(archiveDir, 'task-archive-manifest-anchor.json'))
-      const ring = await readTaskArchiveKeyRing(archiveDir)
+      const anchorRead = await ((await __lazy_0()).readTaskArchiveAnchorFile)(join(archiveDir, 'task-archive-manifest-anchor.json'))
+      const ring = await ((await __lazy_0()).readTaskArchiveKeyRing)(archiveDir)
       const activeKey = ring.keys.find((key) => key.validUntil === null) ?? null
       archiveSigning = {
         anchorPresent: Boolean(anchorRead.anchor),
@@ -14660,7 +14644,7 @@ export async function createMcpAioApp(
         archiveIntegrity: result.archiveIntegrity,
       }
     } catch (error) {
-      if (error instanceof TaskArchiveIntegrityError) {
+      if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         integrityFailure = {
           message: error.message,
           codes: error.codes,
@@ -15690,7 +15674,7 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
-      const rotated = await rotateTaskArchiveSigningKey(archiveDir)
+      const rotated = await ((await __lazy_0()).rotateTaskArchiveSigningKey)(archiveDir)
       const at = new Date().toISOString()
       let eventId: string | null = null
       try {
@@ -15725,7 +15709,7 @@ export async function createMcpAioApp(
         resignEventId: resignResult.eventId ?? null,
       })
     } catch (error) {
-      if (error instanceof TaskArchiveIntegrityError) {
+      if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
       }
@@ -15743,8 +15727,8 @@ export async function createMcpAioApp(
       let keyCount = 0
       let activeKeyId: string | null = null
       try {
-        const anchorRead = await readTaskArchiveAnchorFile(join(archiveDir, 'task-archive-manifest-anchor.json'))
-        const ring = await readTaskArchiveKeyRing(archiveDir)
+        const anchorRead = await ((await __lazy_0()).readTaskArchiveAnchorFile)(join(archiveDir, 'task-archive-manifest-anchor.json'))
+        const ring = await ((await __lazy_0()).readTaskArchiveKeyRing)(archiveDir)
         anchorPresent = Boolean(anchorRead.anchor)
         keyCount = ring.keys.length
         activeKeyId = ring.keys.find((key) => key.validUntil === null)?.keyId ?? null
@@ -15786,7 +15770,7 @@ export async function createMcpAioApp(
       await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
       sendRedactedJson(res, 200, result)
     } catch (error) {
-      if (error instanceof TaskArchiveIntegrityError) {
+      if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
       }
@@ -15851,7 +15835,7 @@ export async function createMcpAioApp(
         return
       }
       const archiveDir = join(stores.config.home, 'observability-tasks-archive')
-      const result = await readTaskArchiveEntries(archiveDir, {
+      const result = await ((await __lazy_0()).readTaskArchiveEntries)(archiveDir, {
         fromMs: fromParsed.ms,
         toMs: toParsed.ms,
         ownerTokenId: rawOwner || null,
@@ -15881,7 +15865,7 @@ export async function createMcpAioApp(
         },
       })
     } catch (error) {
-      if (error instanceof TaskArchiveIntegrityError) {
+      if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
       }
@@ -15912,7 +15896,7 @@ export async function createMcpAioApp(
       const refreshUpdatedAt = body.refreshUpdatedAt === true
       const nowMs = Date.now()
       const archiveDir = join(stores.config.home, 'observability-tasks-archive')
-      const result = await readTaskArchiveEntries(archiveDir, {
+      const result = await ((await __lazy_0()).readTaskArchiveEntries)(archiveDir, {
         fromMs: fromParsed.ms,
         toMs: toParsed.ms,
         ownerTokenId: rawOwner || null,
@@ -15939,7 +15923,7 @@ export async function createMcpAioApp(
         ...restored,
       })
     } catch (error) {
-      if (error instanceof TaskArchiveIntegrityError) {
+      if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
       }
@@ -18048,7 +18032,7 @@ export async function createMcpAioApp(
     try {
       const access = ownerAccessFor(req)
       const id = String(req.params.id ?? '')
-      const validation = validateTaskEvidence(req.body)
+      const validation = ((await __lazy_1()).validateTaskEvidence)(req.body)
       if (!validation.ok) {
         sendRedactedJson(res, 400, { ok: false, code: validation.code, error: validation.message })
         return
@@ -19684,7 +19668,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const report = await generateSessionReflectionWithGemini(stores, parsed.data.sessionId, {
+      const report = await ((await __lazy_5()).generateSessionReflectionWithGemini)(stores, parsed.data.sessionId, {
         providerId: parsed.data.providerId,
         model: parsed.data.model,
         mode: parsed.data.mode,
@@ -19889,7 +19873,7 @@ export async function createMcpAioApp(
         limit: parsed.data.limit ?? 40,
       }),
       stores.memory.search({ query: parsed.data.query, limit: 12, offset: 0 }),
-      querySemanticEmbeddings(stores, parsed.data.query, 8).catch(() => ({ usedEmbeddings: false, hits: [] })),
+      ((await __lazy_5()).querySemanticEmbeddings)(stores, parsed.data.query, 8).catch(() => ({ usedEmbeddings: false, hits: [] })),
     ])
     sendRedactedJson(res, 200, {
       ...fullText,
@@ -20203,8 +20187,8 @@ export async function createMcpAioApp(
     const record = await stores.memory.set(parsed.data.key, parsed.data.value, parsed.data.tags, parsed.data.mode, {
       author: caller.label,
     })
-    if (isGeminiConfigured()) {
-      void indexEntityEmbedding(stores, {
+    if (((await __lazy_5()).isGeminiConfigured)()) {
+      void ((await __lazy_5()).indexEntityEmbedding)(stores, {
         kind: 'memory',
         id: record.key,
         title: record.key,
@@ -20404,7 +20388,7 @@ export async function createMcpAioApp(
     try {
       const statusRaw = typeof req.query.status === 'string' ? req.query.status : undefined
       const status =
-        statusRaw && (GOAL_STATUSES as readonly string[]).includes(statusRaw)
+        statusRaw && (((await __lazy_4()).GOAL_STATUSES) as readonly string[]).includes(statusRaw)
           ? (statusRaw as (typeof GOAL_STATUSES)[number])
           : undefined
       const [items, counts] = await Promise.all([stores.goals.list({ status, limit: 100 }), stores.goals.counts()])
@@ -20419,13 +20403,13 @@ export async function createMcpAioApp(
     const schema = z.object({
       title: z.string().min(2).max(160),
       objective: z.string().min(4).max(4000),
-      priority: z.enum(GOAL_PRIORITIES).default('medium'),
+      priority: z.enum(((await __lazy_4()).GOAL_PRIORITIES)).default('medium'),
       tags: z.array(z.string().min(1).max(40)).max(20).optional().default([]),
       criteria: z
         .array(
           z.object({
             title: z.string().min(1).max(240),
-            kind: z.enum(GOAL_CRITERION_KINDS).default('manual'),
+            kind: z.enum(((await __lazy_4()).GOAL_CRITERION_KINDS)).default('manual'),
             target: z.string().max(300).nullable().optional(),
             expectedText: z.string().max(300).nullable().optional(),
           }),
@@ -20487,15 +20471,15 @@ export async function createMcpAioApp(
     const schema = z.object({
       title: z.string().min(2).max(160).optional(),
       objective: z.string().min(4).max(4000).optional(),
-      status: z.enum(GOAL_STATUSES).optional(),
-      priority: z.enum(GOAL_PRIORITIES).optional(),
+      status: z.enum(((await __lazy_4()).GOAL_STATUSES)).optional(),
+      priority: z.enum(((await __lazy_4()).GOAL_PRIORITIES)).optional(),
       tags: z.array(z.string().min(1).max(40)).max(20).optional(),
       nextAction: z.string().max(500).nullable().optional(),
       addCriteria: z
         .array(
           z.object({
             title: z.string().min(1).max(240),
-            kind: z.enum(GOAL_CRITERION_KINDS).default('manual'),
+            kind: z.enum(((await __lazy_4()).GOAL_CRITERION_KINDS)).default('manual'),
             target: z.string().max(300).nullable().optional(),
             expectedText: z.string().max(300).nullable().optional(),
           }),
@@ -20552,7 +20536,7 @@ export async function createMcpAioApp(
       kind: z.enum(['progress', 'decision', 'blocker']).default('progress'),
       summary: z.string().min(2).max(2000),
       nextStep: z.string().max(500).nullable().optional(),
-      status: z.enum(GOAL_STATUSES).optional(),
+      status: z.enum(((await __lazy_4()).GOAL_STATUSES)).optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -20617,6 +20601,7 @@ export async function createMcpAioApp(
         return
       }
       targetDir = resolved
+      const { GitService } = await import('./agent-env-mcp-server/src/git/service.js')
       const git = new GitService({ ...stores.config, workspaceDir: resolved })
       logFn = () => git.log(1)
     }
@@ -20753,6 +20738,7 @@ export async function createMcpAioApp(
       stores.sources.list(),
       stores.sources.catalogInfo(),
     ])
+    const { catalogSchedule } = await __lazy568b_1()
     sendRedactedJson(res, 200, {
       sources: sources.map((s) => ({
         ...s,
@@ -20773,7 +20759,7 @@ export async function createMcpAioApp(
       }
       const query = typeof req.body?.query === 'string' ? req.body.query.trim().toLowerCase() : ''
       const refresh = Boolean(req.body?.refresh)
-      const result = await loadCatalog({
+      const result = await ((await __lazy568b_1()).loadCatalog)({
         source,
         store: stores.sources,
         config: stores.config,
@@ -20817,7 +20803,7 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 404, { error: 'Nie znaleziono źródła.' })
         return
       }
-      const { imported } = await importFromSource({
+      const { imported } = await ((await __lazy568_12()).importFromSource)({
         source,
         sources: stores.sources,
         skills: stores.skills,
@@ -21894,7 +21880,7 @@ export async function createMcpAioApp(
     const provider = (allowedProviders.has(rawProvider) ? rawProvider : 'auto') as WebSearchProvider
     const limit = Number.parseInt(String(req.query.limit ?? '5'), 10) || 5
     const language = typeof req.query.language === 'string' ? req.query.language.trim() : undefined
-    const result = await runWebSearch(
+    const result = await ((await __lazy568_8()).runWebSearch)(
       { query, provider, limit, language },
       {
         timeoutMs: stores.config.fetchTimeoutMs,
@@ -21913,7 +21899,7 @@ export async function createMcpAioApp(
     const ecosystem = (allowedEco.has(rawEco) ? rawEco : 'auto') as 'auto' | 'npm' | 'pypi' | 'crates' | 'url'
     const query = typeof req.query.query === 'string' ? req.query.query.trim() : undefined
     const maxChars = Number.parseInt(String(req.query.maxChars ?? '12000'), 10) || 12_000
-    const result = await lookupLibraryDocs(
+    const result = await ((await __lazy568_3()).lookupLibraryDocs)(
       { library, ecosystem, query, maxChars },
       {
         timeoutMs: stores.config.fetchTimeoutMs,
@@ -21928,7 +21914,7 @@ export async function createMcpAioApp(
     const query = typeof req.query.q === 'string' ? req.query.q.trim() : ''
     const limit = Number.parseInt(String(req.query.limit ?? '8'), 10) || 8
     const cursor = typeof req.query.cursor === 'string' ? req.query.cursor.trim() : undefined
-    const result = await discoverMcpRegistryServers(
+    const result = await ((await __lazy568_7()).discoverMcpRegistryServers)(
       { query, limit, cursor },
       {
         registryBaseUrl: stores.config.mcpRegistry,
@@ -22069,7 +22055,7 @@ export async function createMcpAioApp(
 
   app.get('/api/git/forge', requireScope('traces:read'), async (req, res) => {
     const spec = typeof req.query.spec === 'string' ? req.query.spec.trim() : ''
-    const result = await queryForgeApi(spec, {
+    const result = await ((await __lazy568_4()).queryForgeApi)(spec, {
       timeoutMs: stores.config.fetchTimeoutMs,
       userAgent: `${stores.config.name}/${stores.config.version} forge_api`,
       secrets: stores.secrets,
@@ -22107,7 +22093,7 @@ export async function createMcpAioApp(
 
   app.get('/api/web/intel', requireScope('traces:read'), async (req, res) => {
     const target = typeof req.query.target === 'string' ? req.query.target.trim() : ''
-    const result = await fetchWebIntel(target, {
+    const result = await ((await __lazy568_6()).fetchWebIntel)(target, {
       timeoutMs: stores.config.fetchTimeoutMs,
       userAgent: `${stores.config.name}/${stores.config.version} web_intel`,
       allowLocal: stores.config.ssrfAllowLocal,
@@ -22117,7 +22103,7 @@ export async function createMcpAioApp(
 
   app.get('/api/net/inspect', requireScope('traces:read'), async (req, res) => {
     const target = typeof req.query.target === 'string' ? req.query.target.trim() : ''
-    const result = await inspectNetworkTarget(target, {
+    const result = await ((await __lazy568_5()).inspectNetworkTarget)(target, {
       timeoutMs: Math.min(stores.config.fetchTimeoutMs, 6_000),
       allowLocal: stores.config.ssrfAllowLocal,
     })
@@ -23088,7 +23074,7 @@ export async function createMcpAioApp(
       browserCommand: info.command,
       browserVersion: info.version,
       browserHint: info.available ? null : info.hint,
-      sessions: stores.browserSessions.listSessions(),
+      sessions: await stores.browserSessions.listSessions(),
     })
   })
 
@@ -23288,7 +23274,7 @@ export async function createMcpAioApp(
 
   app.get('/api/inference/providers/:id/models', requireScope('traces:read'), async (req, res) => {
     try {
-      const result = await fetchProviderModels(
+      const result = await ((await __lazy568_0()).fetchProviderModels)(
         stores.inference,
         req.params.id!,
         Math.min(stores.config.inferenceTimeoutMs, 20_000),
@@ -23302,7 +23288,7 @@ export async function createMcpAioApp(
   app.post('/api/inference/providers/:id/test', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
       const prov = await stores.inference.get(req.params.id!)
-      const result = await testInferenceProvider(
+      const result = await ((await __lazy568_0()).testInferenceProvider)(
         stores.inference,
         req.params.id!,
         Math.min(stores.config.inferenceTimeoutMs, 30_000),
@@ -23345,7 +23331,7 @@ export async function createMcpAioApp(
       const resolved = await stores.inference.resolveActiveProvider(parsed.data.providerId)
       const chosenModel = parsed.data.model?.trim() || resolved.provider.defaultModel
       const started = Date.now()
-      const turn = await runInferenceChatTurn({
+      const turn = await ((await __lazy568_0()).runInferenceChatTurn)({
         provider: resolved.provider,
         apiKey: resolved.apiKey,
         model: chosenModel,
@@ -23508,6 +23494,7 @@ export async function createMcpAioApp(
       if (removedCount > 0) hub.publish('rag_updated', { action: 'collection_deleted', collection: req.params.name! })
       sendRedactedJson(res, 200, { removedCount })
     } catch (error) {
+      const { InvalidRagCollectionError } = await import('./agent-env-mcp-server/src/store/rag.js')
       if (!(error instanceof InvalidRagCollectionError)) throw error
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
@@ -23605,7 +23592,7 @@ export async function createMcpAioApp(
         }
       }
 
-      const run = await executeWorkflowDefinition({
+      const run = await ((await __lazy568_14()).executeWorkflowDefinition)({
         workflow: wf,
         inputs: parsed.data.inputs,
         triggeredBy: caller.label,
@@ -26182,6 +26169,7 @@ export async function createMcpAioApp(
       })
       sendRedactedJson(res, 200, report)
     } catch (error) {
+      const { ComparisonRunNotFoundError } = await import('./agent-env-mcp-server/src/store/dojo-comparison-guardian.js')
       if (error instanceof ComparisonRunNotFoundError) {
         const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
         sendRedactedJson(res, 404, {
@@ -26730,7 +26718,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const compiled = stores.dojoMultimodalDrift.buildCompiledGrounderPromptBlock(parsed.data.grounderIds)
+      const compiled = await stores.dojoMultimodalDrift.buildCompiledGrounderPromptBlock(parsed.data.grounderIds)
       const groundedPrompt = compiled.promptBlock
         ? `${parsed.data.basePrompt.trim()}\n\n${compiled.promptBlock}`
         : parsed.data.basePrompt.trim()
@@ -29431,7 +29419,7 @@ export async function createMcpAioApp(
     const parsedLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50
     const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(parsedLimit, 200)) : 50
 
-    const result = await searchUnifiedCatalog({
+    const result = await ((await __lazy568_2()).searchUnifiedCatalog)({
       query,
       license,
       language,
@@ -29534,7 +29522,7 @@ export async function createMcpAioApp(
       }
       current = existing.instructions
     }
-    const diff = previewSkillUpdateDiff(current ?? '', parsed.data.candidateContent)
+    const diff = ((await __lazy568_2()).previewSkillUpdateDiff)(current ?? '', parsed.data.candidateContent)
     sendRedactedJson(res, 200, { ok: true, ...diff })
   })
 
@@ -31214,7 +31202,7 @@ export async function createMcpAioApp(
     const archiveDir = join(stores.config.home, 'observability-tasks-archive')
     const at = new Date().toISOString()
     const previousState = await readTaskArchiveResignState()
-    const resign = await resignTaskArchiveManifest(archiveDir, input.force === true ? { force: true } : {})
+    const resign = await ((await __lazy_0()).resignTaskArchiveManifest)(archiveDir, input.force === true ? { force: true } : {})
     let eventId: string | null = null
     if (resign.resigned) {
       try {

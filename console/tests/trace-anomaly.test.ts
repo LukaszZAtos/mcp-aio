@@ -1145,7 +1145,7 @@ assert.deepEqual(
 const r525TzDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r525-tz-'))
 try {
   const r525TzPath = join(r525TzDir, 'observability-tasks.json')
-  const r525TzDate = new Date(Date.now() - 2 * 24 * 60 * 60_000).toISOString().slice(0, 10)
+  const r525TzDate = new Date(Date.now() - 2 * 24 * 60 * 60_000).toISOString().slice(0, 10) // date-audit: allow relative two-day-old timezone fixture
   await writeFile(r525TzPath, JSON.stringify({
     version: 1,
     tasks: [

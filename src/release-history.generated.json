@@ -728,7 +728,7 @@
           "blocks": [
             {
               "kind": "p",
-              "text": "Measured Node's V8 compile cache (`NODE_COMPILE_CACHE`) on the built server start with `console/scripts/coldstart-profile.mts`: two paired 20-run runs on the same machine show a cold-total median saving of 22 to 116 ms (average about 56 to 78 ms; p95 savings 79 to 149 ms) and a module-load median saving of 52 to 112 ms. The R306 estimate of 100 to 180 ms is not proven at the top on this VM. The cache is **off by default and opt-in** through the standard `NODE_COMPILE_CACHE=<dir>` environment variable; no package script, workflow, Docker image, startup gate, p95 limit, context-cost check, conformance baseline or past proof changed."
+              "text": "Measured Node's V8 compile cache (`NODE_COMPILE_CACHE`) on the built server start with `console/scripts/coldstart-profile.mts`: two paired 20-run runs on the same machine show a cold-total median saving of 22 to 116 ms (average about 56 to 78 ms; p95 savings 79 to 149 ms) and a module-load median saving of 52 to 112 ms. The R306 estimate of 100 to 220 ms is not proven at the top on this VM. The cache is **off by default and opt-in** through the standard `NODE_COMPILE_CACHE=<dir>` environment variable; no package script, workflow, Docker image, startup gate, p95 limit, context-cost check, conformance baseline or past proof changed."
             },
             {
               "kind": "ul",

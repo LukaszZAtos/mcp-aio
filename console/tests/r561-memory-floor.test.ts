@@ -31,22 +31,22 @@ const run = spawnSync(
 assert.equal(run.status, 0, `memory-load samples=1 failed:\n${run.stdout}\n${run.stderr}`)
 assert.match(
   run.stdout,
-  /PASS memory rssAfterGcVsStartPct=[0-9.]+ \(limit 20, baseline=max\(start,floor\)=[0-9.]+MB, rawVsStart=[0-9.]+%\)/,
+  /PASS memory rssAfterGcVsStartPct=-?[0-9.]+ \(limit 20, baseline=max\(start,floor\)=[0-9.]+MB, rawVsStart=[0-9.]+%\)/,
   'gate log shows the 20% limit, 120 MB baseline floor and raw ratio',
 )
 assert.match(
   run.stdout,
-  /MEMORY_TREND metric=rssAfterGcVsStartPct samples=1 first=[0-9.]+ last=[0-9.]+ direction=(up|down|flat) values=[0-9.,]+ rawValues=[0-9.,]+ rawDirection=(up|down|flat) baselineFloorMb=120/,
+  /MEMORY_TREND metric=rssAfterGcVsStartPct samples=1 first=-?[0-9.]+ last=-?[0-9.]+ direction=(up|down|flat) values=-?[0-9.,]+ rawValues=-?[0-9.,]+ rawDirection=(up|down|flat) baselineFloorMb=120/,
   'gate log shows the per-sample memory indicator trend',
 )
 assert.match(
   run.stdout,
-  /MEMORY_TREND_DECISION accepted=true status=PASS metric=rssAfterGcVsStartPct flooredPct=[0-9.]+ rawPct=[0-9.]+ flooredDirection=(up|down|flat) rawDirection=(up|down|flat) limit=20 baselineFloorMb=120 reason=floored-check-pass/,
+  /MEMORY_TREND_DECISION accepted=true status=PASS metric=rssAfterGcVsStartPct flooredPct=-?[0-9.]+ rawPct=-?[0-9.]+ flooredDirection=(up|down|flat) rawDirection=(up|down|flat) limit=20 baselineFloorMb=120 reason=floored-check-pass/,
   'gate summary marks the memory trend as accepted',
 )
 assert.match(
   run.stdout,
-  /MEMORY_TREND_SUMMARY accepted=true status=PASS flooredPct=[0-9.]+ rawPct=[0-9.]+ limit=20 floorMb=120 direction=(up|down|flat) rawDirection=(up|down|flat)/,
+  /MEMORY_TREND_SUMMARY accepted=true status=PASS flooredPct=-?[0-9.]+ rawPct=-?[0-9.]+ limit=20 floorMb=120 direction=(up|down|flat) rawDirection=(up|down|flat)/,
   'gate summary has a compact memory trend decision line',
 )
 const workflow = await readFile(join(process.cwd(), '..', '.github', 'workflows', 'startup-memory-gate.yml'), 'utf8')

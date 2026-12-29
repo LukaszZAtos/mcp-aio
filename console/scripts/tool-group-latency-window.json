@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "windowSize": 5,
+  "source": "R567/R568 CI artifacts",
+  "observations": [
+    {
+      "run": 52461060409,
+      "createdAt": "2026-12-29T06:05:13Z",
+      "values": {
+        "evaluationP95Ms": 446.58,
+        "deployP95Ms": 41.22,
+        "medianGroupP95Ms": 18.98,
+        "sourcesP95Ms": 14.13,
+        "auditP95Ms": 87.67,
+        "environmentP95Ms": 65.31,
+        "evalCompareP95Ms": 41.49,
+        "deployStatusP95Ms": 425.52
+      }
+    },
+    {
+      "run": 52466501871,
+      "createdAt": "2026-12-29T06:45:14Z",
+      "values": {
+        "evaluationP95Ms": 489.42,
+        "deployP95Ms": 46.29,
+        "medianGroupP95Ms": 21.08,
+        "sourcesP95Ms": 19.8,
+        "auditP95Ms": 100.09,
+        "environmentP95Ms": 69.22,
+        "evalCompareP95Ms": 46.14,
+        "deployStatusP95Ms": 447.41
+      }
+    },
+    {
+      "run": 52427540876,
+      "createdAt": "2026-12-29T03:10:00Z",
+      "values": {
+        "evaluationP95Ms": 315.73,
+        "deployP95Ms": 31.99,
+        "medianGroupP95Ms": 14.87,
+        "sourcesP95Ms": 14.46,
+        "auditP95Ms": 85.97,
+        "environmentP95Ms": 56.8,
+        "evalCompareP95Ms": 35.93,
+        "deployStatusP95Ms": 441.7
+      }
+    }
+  ]
+}

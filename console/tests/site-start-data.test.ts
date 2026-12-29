@@ -2839,7 +2839,7 @@ async function main(): Promise<void> {
   const tokenCostData = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
   assert.equal(tokenCostData.script, 'console/scripts/profile-token-cost.mts')
   assert.equal(tokenCostData.tokenEstimate, 'ceil(jsonChars / 4)')
-  assert.equal(tokenCostData.generatedAt, '2026-12-29T02:41:15.278Z')
+  assert.equal(tokenCostData.generatedAt, '2026-12-29T08:48:04.275Z')
   assert.equal(tokenCostData.profiles.length, 7)
   assert.deepEqual(
     tokenCostData.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
@@ -2849,8 +2849,8 @@ async function main(): Promise<void> {
       ['coding', 40, 19299],
       ['orchestrator', 62, 35187],
       ['research', 181, 82548],
-      ['ops', 230, 104956],
-      ['full', 398, 184041],
+      ['ops', 230, 105208],
+      ['full', 398, 184292],
     ],
     'profile token cost artifact has all seven profiles in order',
   )
@@ -2989,14 +2989,14 @@ async function main(): Promise<void> {
     assert.ok(chart, `${lang}: context-cost chart has an accessible label`)
     const chartLabel = chart?.getAttribute('aria-label') ?? ''
     const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
-    const savingPct = `${fmt((1 - 2270 / 184041) * 100, 1)}%`
+    const savingPct = `${fmt((1 - 2270 / 184292) * 100, 1)}%`
     const timesSmaller = fmt(19426 / 2270, 1)
-    for (const term of [fmt(2270), fmt(184041), fmt(19426), fmt(398), fmt(46)]) {
+    for (const term of [fmt(2270), fmt(184292), fmt(19426), fmt(398), fmt(46)]) {
       assert.ok(chartLabel.includes(term), `${lang}: context-cost chart label includes ${term}`)
     }
     const contextRendered = container.textContent ?? ''
     for (const term of [
-      fmt(5), fmt(2270), fmt(398), fmt(184041), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
+      fmt(5), fmt(2270), fmt(398), fmt(184292), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
       'console/docs/profile-token-cost.md', 'console/docs/proof/r447-profile-token-cost.md',
       'console/scripts/profile-token-cost.mts', 'console/docs/research/round20-2026-12.md',
       'Corsair · 2026-12-18', '2026-12-29',
@@ -3012,7 +3012,7 @@ async function main(): Promise<void> {
     assert.ok(contextRendered.includes(copy.docsLink), `${lang}: rendered context-cost docs link is localized`)
     assert.ok(contextRendered.includes(copy.compareNote('Corsair · 2026-12-18')), `${lang}: rendered GitHub MCP note matches copy`)
     assert.ok(contextRendered.includes(copy.compareCaveat), `${lang}: rendered comparison caveat matches copy`)
-    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(184041))), `${lang}: rendered gateway body matches copy`)
+    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(184292))), `${lang}: rendered gateway body matches copy`)
     assert.ok(contextRendered.includes(copy.githubBody(timesSmaller)), `${lang}: rendered GitHub MCP body matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine1(7)), `${lang}: rendered context-cost method line 1 matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine2('ceil(jsonChars / 4)')), `${lang}: rendered context-cost method line 2 matches copy`)
@@ -3957,12 +3957,12 @@ async function main(): Promise<void> {
     ['coding', 40, 19299],
     ['orchestrator', 62, 35187],
     ['research', 181, 82548],
-    ['ops', 230, 104956],
-    ['full', 398, 184041],
+    ['ops', 230, 105208],
+    ['full', 398, 184292],
   ]
   assert.equal(profileCost.profiles.length, 7, 'R465 generated profile report has seven profiles')
   assert.equal(profileCost.tokenEstimate, 'ceil(jsonChars / 4)', 'R465 generated report states the token estimate rule')
-  assert.equal(profileCost.generatedAt, '2026-12-29T02:41:15.278Z', 'R465 generated report has the recorded generation time')
+  assert.equal(profileCost.generatedAt, '2026-12-29T08:48:04.275Z', 'R465 generated report has the recorded generation time')
   assert.deepEqual(
     profileCost.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
     expectedProfileCosts,
@@ -4117,11 +4117,11 @@ async function main(): Promise<void> {
     const worth = container.querySelector('[data-profile-guide-worth]')?.textContent ?? ''
     assert.ok(worth.includes('research') && worth.includes('ops') && worth.includes('full'), `${lang}: worth line names research, ops and full`)
     const savingText = digits(container.querySelector('[data-profile-guide-saving]')?.textContent)
-    assert.ok(savingText.includes('181771') && savingText.includes('81'), `${lang}: saving line shows the real difference and ratio`)
+    assert.ok(savingText.includes('182022') && savingText.includes('81'), `${lang}: saving line shows the real difference and ratio`)
     const chartSvg = container.querySelector('[data-profile-guide-chart] svg')
     assert.ok(chartSvg, `${lang}: saving chart uses the shared Bars SVG`)
     const chartDesc = digits(chartSvg?.querySelector('desc')?.textContent)
-    assert.ok(chartDesc.includes('2270') && chartDesc.includes('184041'), `${lang}: chart desc carries gateway and full token values`)
+    assert.ok(chartDesc.includes('2270') && chartDesc.includes('184292'), `${lang}: chart desc carries gateway and full token values`)
     const tradeoff = container.querySelector('[data-profile-guide-tradeoff]')?.textContent ?? ''
     assert.ok(tradeoff.includes('tool_search') && tradeoff.includes('tool_describe') && tradeoff.includes('tool_dispatch'), `${lang}: trade-off names the gateway reach tools`)
     const sourceLinks = Array.from(container.querySelectorAll('[data-profile-guide-source] a')).map((el) => el.getAttribute('href') ?? '')

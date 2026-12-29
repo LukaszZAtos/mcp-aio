@@ -25,9 +25,8 @@ import { canAccessOwner, type OwnerAccess } from './access.js'
 import { TASK_SLA_TARGET_MINUTES, taskQueueSla, type TaskSla } from '../lib/task-trend.js'
 import { resolveSlaRoute, type SlaRouteMap, type SlaRouteResolution } from '../lib/sla-routing.js'
 
-export const TASK_MAX_STORED = 500
-export const TASK_MAX_AGE_DAYS = 180
-export const TASK_MAX_AGE_MS = TASK_MAX_AGE_DAYS * 24 * 60 * 60_000
+import { TASK_MAX_AGE_DAYS, TASK_MAX_AGE_MS, TASK_MAX_STORED } from './observability-task-constants.js'
+export { TASK_MAX_AGE_DAYS, TASK_MAX_AGE_MS, TASK_MAX_STORED }
 
 export const TASK_STATUSES = ['open', 'accepted', 'resolved', 'verified', 'dismissed'] as const
 export type ObservabilityTaskStatus = (typeof TASK_STATUSES)[number]

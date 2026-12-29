@@ -11,12 +11,12 @@ import { McpServer, ProtocolError, type ServerContext, type ServerExtension } fr
 import { z } from 'zod'
 
 import { AppsManager } from './apps/manager.js'
-import { InteractiveBrowserManager } from './browser/cdp.js'
-import { CloudflarePagesService } from './cloudflare/pages.js'
+import type { InteractiveBrowserManager } from './browser/cdp.js'
+import type { CloudflarePagesService } from './cloudflare/pages.js'
 import { config, type Config } from './config.js'
-import { PullRequestService } from './git/pull-request.js'
-import { DeploymentService } from './deploy/deployment.js'
-import { GitService } from './git/service.js'
+import type { PullRequestService } from './git/pull-request.js'
+import type { DeploymentService } from './deploy/deployment.js'
+import type { GitService } from './git/service.js'
 import { ensureDir, slugify } from './lib/fsx.js'
 import { installDeterministicListings, LIST_CACHE_HINTS } from './lib/list-order.js'
 import {
@@ -110,7 +110,7 @@ import { ConfigAuditStore } from './store/config-audit.js'
 import { RuntimeSettingsStore } from './store/runtime-settings.js'
 import { ConfigAuditKeyringStore } from './store/config-audit-keyring.js'
 import { ObservabilityFeedbackStore } from './store/observability-feedback.js'
-import { ObservabilityTaskStore } from './store/observability-tasks.js'
+import type { ObservabilityTaskStore } from './store/observability-tasks.js'
 import { TokenLoopGuard } from './lib/token-loop-guard.js'
 import {
   resolveTokenBudgetConfig,
@@ -167,32 +167,32 @@ import { CollaborationStore } from './store/collaborations.js'
 import { ContextGuardService, type McpToolRawResult } from './store/context-guard.js'
 import { DojoScheduleStore } from './store/dojo-scheduler.js'
 import { EvalStore } from './store/evals.js'
-import { GoalStore } from './store/goals.js'
+import type { GoalStore } from './store/goals.js'
 import { OptimizationJournalStore } from './store/optimization-journal.js'
 import { AgentPatternAnalyzerStore } from './store/pattern-analyzer.js'
 import { GlobalResourceGovernor } from './store/resource-governor.js'
-import { RoiTelemetryAndCacheStore } from './store/roi-engine.js'
+import type { RoiTelemetryAndCacheStore } from './store/roi-engine.js'
 import { SkillPruningEngine } from './store/skill-pruning.js'
-import { TeamSkillMatrixStore } from './store/team-skill-matrix.js'
+import type { TeamSkillMatrixStore } from './store/team-skill-matrix.js'
 import { McpValueBoosterStore } from './store/mcp-value-booster.js'
-import { AgentCostAttributionStore, KnowledgeVaultStore } from './store/cost-attribution-vault.js'
-import { AgentSetupAssistantStore, ResourceNotificationStore } from './store/resource-notifications-setup.js'
+import type { AgentCostAttributionStore, KnowledgeVaultStore } from './store/cost-attribution-vault.js'
+import type { AgentSetupAssistantStore, ResourceNotificationStore } from './store/resource-notifications-setup.js'
 import { DojoTemplateLibraryStore } from './store/dojo-templates-executive.js'
-import { AgentHealthGuardianStore, DojoComparisonService } from './store/dojo-comparison-guardian.js'
+import type { AgentHealthGuardianStore, DojoComparisonService } from './store/dojo-comparison-guardian.js'
 import type { AgentEfficiencyHubStore } from './store/agent-efficiency-hub.js'
-import { DojoMultimodalDriftStore } from './store/dojo-multimodal-drift.js'
-import { SweeperAndPrioritizerStore } from './store/sweeper-prioritizer.js'
-import { ComplianceAndBrainstormingStore } from './store/compliance-brainstorming.js'
+import type { DojoMultimodalDriftStore } from './store/dojo-multimodal-drift.js'
+import type { SweeperAndPrioritizerStore } from './store/sweeper-prioritizer.js'
+import type { ComplianceAndBrainstormingStore } from './store/compliance-brainstorming.js'
 import type { AgentCoordinationAndEnvHubStore } from './store/agent-coordination-hub.js'
 import { GraphStore } from './store/graph.js'
 import { HandoverStore } from './store/handovers.js'
-import { InferenceProviderStore } from './store/inference.js'
+import type { InferenceProviderStore } from './store/inference.js'
 import { InteractionLogStore } from './store/interaction-log.js'
 import { MemoryStore } from './store/memory.js'
-import { OrchestratorStore } from './store/orchestrator.js'
+import type { OrchestratorStore } from './store/orchestrator.js'
 import { PolicyStore } from './store/policies.js'
 import { PromptStore } from './store/prompts.js'
-import { RagStore } from './store/rag.js'
+import type { RagStore } from './store/rag.js'
 import { ReflectionStore } from './store/reflections.js'
 import { ResumeStore } from './store/resume.js'
 import { RunAdmissionError, RunStore } from './store/runs.js'
@@ -206,7 +206,7 @@ import { corruptionSummary, describeQuarantineForLog } from './store/quarantine.
 import { ConsentStore } from './store/consents.js'
 import { guardIrreversibleCall, type AccessMode, type IrreversibleRefusalReason } from './irreversible/guard.js'
 import { paidPriceFor, priceMetadata } from './paid/catalog.js'
-import { completePaidCall, preflightPaidCall, type PaidAllowedContext, type PaidReceipt } from './paid/guard.js'
+import type { PaidAllowedContext, PaidReceipt } from './paid/guard.js'
 import {
   isModernRequest,
   maybeMrtrConfirmation,
@@ -247,8 +247,8 @@ import { PromotionStore } from './store/promotions.js'
 import { SkillGateService, skillGateThresholdsFromConfig } from './store/skill-gate.js'
 import { CandidateStore } from './store/candidates.js'
 import { GoldenRunStore } from './store/golden.js'
-import { ContinuousImprovementStore } from './store/continuous-improvement.js'
-import { newSessionId } from './tools/telemetry.js'
+import type { ContinuousImprovementStore } from './store/continuous-improvement.js'
+import { newSessionId } from './lib/usage-budget.js'
 import type { RegisteredToolCatalogEntry } from './tools/sources.js'
 import { PlanningNotebookStore } from './store/planning-notebook.js'
 import { FeedbackStore } from './store/feedback.js'
@@ -297,7 +297,7 @@ function extractBudgetModelFromArgs(args: unknown): string | null {
 export function createLazyServiceProxy<T extends object>(
   name: string,
   load: () => Promise<T>,
-  options?: { skipWhenUnloaded?: string[] },
+  options?: { skipWhenUnloaded?: string[]; properties?: Record<string, unknown> },
 ): T {
   let instance: T | null = null
   let pending: Promise<T> | null = null
@@ -314,6 +314,7 @@ export function createLazyServiceProxy<T extends object>(
   return new Proxy({} as T, {
     get(_target, prop) {
       if (prop === 'then') return undefined
+      if (typeof prop === 'string' && options?.properties && prop in options.properties) return options.properties[prop]
       return async (...args: unknown[]) => {
         if (options?.skipWhenUnloaded?.includes(String(prop)) && !instance && !pending) return undefined
         const target = await getInstance()
@@ -1174,16 +1175,21 @@ export async function createUnifiedStores(
     searchSession: () => mcpRequestStateStorage.getStore()?.usageSessionId,
     callerId: () => mcpRequestStateStorage.getStore()?.tokenId ?? mcpRequestStateStorage.getStore()?.callerId ?? null,
   })
-  const skillGate = new SkillGateService(
-    cfg.skillGateFile,
-    traces,
-    skills,
-    skillGateThresholdsFromConfig(cfg),
-    { perCallTokens: cfg.tokenBudgetPerCall },
-  )
-  skillGate.setEventHandler(async (input) => {
-    await events.record(input).catch(() => undefined)
-  })
+  const skillGate = createLazyServiceProxy<SkillGateService>('skillGate', async () => {
+    const mod = await import('./store/skill-gate.js')
+    const instance = new mod.SkillGateService(
+      cfg.skillGateFile,
+      traces,
+      skills,
+      skillGateThresholdsFromConfig(cfg),
+      { perCallTokens: cfg.tokenBudgetPerCall },
+    )
+    instance.setEventHandler(async (input) => {
+      await events.record(input).catch(() => undefined)
+    })
+    await instance.init()
+    return instance
+  }, { properties: { filePath: cfg.skillGateFile } })
   const tokens = new TokenStore(cfg.tokensFile)
   const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
   const toolDescriptionGate = new ToolDescriptionGateStore(join(cfg.home, 'tool-description-gate.json'))
@@ -1191,29 +1197,34 @@ export async function createUnifiedStores(
   const runtimeSettings = new RuntimeSettingsStore(join(cfg.home, 'runtime-settings.json'))
   const configAuditKeyring = new ConfigAuditKeyringStore(join(cfg.home, 'config-audit-keyring.json'))
   const observabilityFeedback = new ObservabilityFeedbackStore(join(cfg.home, 'observability-feedback.json'))
-  const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'), {
-    maxBytes: cfg.observabilityTaskArchiveMaxBytes,
-    maxFiles: cfg.observabilityTaskArchiveMaxFiles,
-    onRotate: async (rotation) => {
-      await events.record({
-        name: 'observability.retention.archive.rotated',
-        ownerId: null,
-        data: {
-          reason: rotation.reason,
-          archiveDir: rotation.archiveDir,
-          maxBytes: rotation.limits.maxBytes,
-          maxFiles: rotation.limits.maxFiles,
-          filesBefore: rotation.filesBefore,
-          filesAfter: rotation.filesAfter,
-          bytesBefore: rotation.bytesBefore,
-          bytesAfter: rotation.bytesAfter,
-          createdFile: rotation.createdFile ?? 'none',
-          removedCount: rotation.removedFiles.length,
-          removedFiles: rotation.removedFiles.map((file) => ({ file: file.file, bytes: file.bytes, entries: file.entries, reason: file.reason })),
-          removedFileList: rotation.removedFiles.map((file) => file.file).join(','),
-        },
-      }).catch(() => undefined)
-    },
+  const observabilityTasks = createLazyServiceProxy<ObservabilityTaskStore>('observabilityTasks', async () => {
+    const mod = await import('./store/observability-tasks.js')
+    const instance = new mod.ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'), {
+      maxBytes: cfg.observabilityTaskArchiveMaxBytes,
+      maxFiles: cfg.observabilityTaskArchiveMaxFiles,
+      onRotate: async (rotation) => {
+        await events.record({
+          name: 'observability.retention.archive.rotated',
+          ownerId: null,
+          data: {
+            reason: rotation.reason,
+            archiveDir: rotation.archiveDir,
+            maxBytes: rotation.limits.maxBytes,
+            maxFiles: rotation.limits.maxFiles,
+            filesBefore: rotation.filesBefore,
+            filesAfter: rotation.filesAfter,
+            bytesBefore: rotation.bytesBefore,
+            bytesAfter: rotation.bytesAfter,
+            createdFile: rotation.createdFile ?? 'none',
+            removedCount: rotation.removedFiles.length,
+            removedFiles: rotation.removedFiles.map((file) => ({ file: file.file, bytes: file.bytes, entries: file.entries, reason: file.reason })),
+            removedFileList: rotation.removedFiles.map((file) => file.file).join(','),
+          },
+        }).catch(() => undefined)
+      },
+    })
+    await instance.init()
+    return instance
   })
   const tokenLoopGuard = new TokenLoopGuard(cfg.home)
   const bridgePolicyStore = new BridgePolicyStore(cfg.home)
@@ -1240,7 +1251,6 @@ export async function createUnifiedStores(
   await taskJobs.init()
   const reflections = new ReflectionStore(cfg.reflectionsFile)
   const evals = new EvalStore(cfg.evalsFile)
-  const costAttribution = new AgentCostAttributionStore(cfg.home)
   const runs = new RunStore(cfg.runsFile, async (run, history) => {
     const id = run.accountingAgentId
     if (!id) return
@@ -1261,8 +1271,14 @@ export async function createUnifiedStores(
   const snapshots = new SnapshotStore(cfg.snapshotsDir ?? `${cfg.home}/snapshots`, cfg.secretKey)
   const sandboxes = new SandboxStore(cfg)
   const pagesStore = new CloudflarePagesStore(cfg.pagesDeploymentsFile)
-  const pages = new CloudflarePagesService(cfg, secrets, pagesStore)
-  const git = new GitService(cfg)
+  const pages = createLazyServiceProxy<CloudflarePagesService>('pages', async () => {
+    const mod = await import('./cloudflare/pages.js')
+    return new mod.CloudflarePagesService(cfg, secrets, pagesStore)
+  })
+  const git = createLazyServiceProxy<GitService>('git', async () => {
+    const mod = await import('./git/service.js')
+    return new mod.GitService(cfg)
+  })
   const sqlite = new SqliteStore(cfg.databasesDir)
   const bridge = new McpBridgeService(cfg, secrets, {
     allowLoopback: options?.allowLocalBridge,
@@ -1272,20 +1288,43 @@ export async function createUnifiedStores(
   // and this store opens no network connection. R361 test options only change
   // DNS/transport/clock; production uses the defaults.
   upstreams.start()
-  const inference = new InferenceProviderStore(cfg, secrets, {
-    allowLoopback: options?.allowLocalInference,
+  const inference = createLazyServiceProxy<InferenceProviderStore>('inference', async () => {
+    const mod = await import('./store/inference.js')
+    const instance = new mod.InferenceProviderStore(cfg, secrets, {
+      allowLoopback: options?.allowLocalInference,
+    })
+    await instance.init()
+    return instance
   })
-  const rag = new RagStore(cfg.ragIndexFile, cfg)
+  const rag = createLazyServiceProxy<RagStore>('rag', async () => {
+    const mod = await import('./store/rag.js')
+    const instance = new mod.RagStore(cfg.ragIndexFile, cfg)
+    await instance.init()
+    return instance
+  })
   const workflows = new WorkflowStore(cfg.workflowsFile)
   const prompts = new PromptStore(cfg.promptsFile)
   const processes = new ProcessManager(cfg)
   const automations = new AutomationStore(cfg.automationsFile)
-  const browserSessions = new InteractiveBrowserManager(cfg)
-  const orchestrator = new OrchestratorStore(cfg.orchestratorFile ?? join(cfg.home, 'orchestrator.json'))
+  const browserSessions = createLazyServiceProxy<InteractiveBrowserManager>('browserSessions', async () => {
+    const mod = await import('./browser/cdp.js')
+    return new mod.InteractiveBrowserManager(cfg)
+  })
+  const orchestrator = createLazyServiceProxy<OrchestratorStore>('orchestrator', async () => {
+    const mod = await import('./store/orchestrator.js')
+    const instance = new mod.OrchestratorStore(cfg.orchestratorFile ?? join(cfg.home, 'orchestrator.json'))
+    await instance.init()
+    return instance
+  })
   const collaborations = new CollaborationStore(cfg.collaborationsFile ?? join(cfg.home, 'collaborations.json'))
   const interactionLogs = new InteractionLogStore(cfg.interactionLogsFile ?? join(cfg.home, 'interaction-logs.json'))
   const dojoScheduler = new DojoScheduleStore(cfg.dojoSchedulesFile ?? join(cfg.home, 'dojo-schedules.json'))
-  const goals = new GoalStore(cfg.goalsFile ?? join(cfg.home, 'goals.json'))
+  const goals = createLazyServiceProxy<GoalStore>('goals', async () => {
+    const mod = await import('./store/goals.js')
+    const instance = new mod.GoalStore(cfg.goalsFile ?? join(cfg.home, 'goals.json'))
+    await instance.init()
+    return instance
+  })
   const artifacts = new ArtifactSpillStore(cfg.artifactsDir ?? join(cfg.home, 'artifacts'), {
     ttlMs: cfg.artifactTtlMs,
     maxArtifactBytes: cfg.artifactMaxBytes,
@@ -1305,21 +1344,61 @@ export async function createUnifiedStores(
     sessionTtlMs: cfg.contextGuardSessionTtlMs,
   })
   const optimizationJournal = new OptimizationJournalStore(join(cfg.home, 'optimization-journal.json'))
-  const continuousImprovement = new ContinuousImprovementStore(join(cfg.home, 'improvement', 'experiments.json'), {
-    workspaceDir: cfg.workspaceDir,
+  const continuousImprovement = createLazyServiceProxy<ContinuousImprovementStore>('continuousImprovement', async () => {
+    const mod = await import('./store/continuous-improvement.js')
+    const instance = new mod.ContinuousImprovementStore(join(cfg.home, 'improvement', 'experiments.json'), {
+      workspaceDir: cfg.workspaceDir,
+    })
+    await instance.init()
+    return instance
   })
   const skillPruning = new SkillPruningEngine()
   const resourceGovernor = new GlobalResourceGovernor(join(cfg.home, 'resource-governor.json'))
   const patternAnalyzer = new AgentPatternAnalyzerStore(join(cfg.home, 'pattern-analyzer.json'))
-  const roiEngine = new RoiTelemetryAndCacheStore(join(cfg.home, 'roi-engine.json'))
-  const teamSkillMatrix = new TeamSkillMatrixStore(join(cfg.home, 'team-skill-matrix.json'))
+  const roiEngine = createLazyServiceProxy<RoiTelemetryAndCacheStore>('roiEngine', async () => {
+    const mod = await import('./store/roi-engine.js')
+    const instance = new mod.RoiTelemetryAndCacheStore(join(cfg.home, 'roi-engine.json'))
+    await instance.init()
+    return instance
+  })
+  const teamSkillMatrix = createLazyServiceProxy<TeamSkillMatrixStore>('teamSkillMatrix', async () => {
+    const mod = await import('./store/team-skill-matrix.js')
+    const instance = new mod.TeamSkillMatrixStore(join(cfg.home, 'team-skill-matrix.json'))
+    await instance.init()
+    return instance
+  })
   const mcpValueBooster = new McpValueBoosterStore(join(cfg.home, 'mcp-value-booster.json'))
-  const knowledgeVault = new KnowledgeVaultStore(cfg.home)
-  const resourceNotifications = new ResourceNotificationStore(cfg.home)
-  const agentSetup = new AgentSetupAssistantStore(cfg.home)
+  const knowledgeVault = createLazyServiceProxy<KnowledgeVaultStore>('knowledgeVault', async () => {
+    const mod = await import('./store/cost-attribution-vault.js')
+    return new mod.KnowledgeVaultStore(cfg.home)
+  })
+  const costAttribution = createLazyServiceProxy<AgentCostAttributionStore>('costAttribution', async () => {
+    const mod = await import('./store/cost-attribution-vault.js')
+    return new mod.AgentCostAttributionStore(cfg.home)
+  })
+  const resourceNotifications = createLazyServiceProxy<ResourceNotificationStore>('resourceNotifications', async () => {
+    const mod = await import('./store/resource-notifications-setup.js')
+    const instance = new mod.ResourceNotificationStore(cfg.home)
+    await instance.init()
+    return instance
+  })
+  const agentSetup = createLazyServiceProxy<AgentSetupAssistantStore>('agentSetup', async () => {
+    const mod = await import('./store/resource-notifications-setup.js')
+    const instance = new mod.AgentSetupAssistantStore(cfg.home)
+    await instance.init()
+    return instance
+  })
   const dojoTemplates = new DojoTemplateLibraryStore(cfg.home)
-  const dojoComparison = new DojoComparisonService()
-  const healthGuardian = new AgentHealthGuardianStore(cfg.home, runs)
+  const dojoComparison = createLazyServiceProxy<DojoComparisonService>('dojoComparison', async () => {
+    const mod = await import('./store/dojo-comparison-guardian.js')
+    return new mod.DojoComparisonService()
+  })
+  const healthGuardian = createLazyServiceProxy<AgentHealthGuardianStore>('healthGuardian', async () => {
+    const mod = await import('./store/dojo-comparison-guardian.js')
+    const instance = new mod.AgentHealthGuardianStore(cfg.home, runs)
+    await instance.init()
+    return instance
+  })
   // R559: load the efficiency hub only when a route or tool first uses it.
   const efficiencyHub = createLazyServiceProxy<AgentEfficiencyHubStore>('efficiencyHub', async () => {
     const mod = await import('./store/agent-efficiency-hub.js')
@@ -1327,9 +1406,24 @@ export async function createUnifiedStores(
     await instance.init()
     return instance
   })
-  const dojoMultimodalDrift = new DojoMultimodalDriftStore(cfg.home)
-  const sweeperPrioritizer = new SweeperAndPrioritizerStore(cfg.home)
-  const complianceBrainstorming = new ComplianceAndBrainstormingStore(join(cfg.home, 'compliance-brainstorming.json'))
+  const dojoMultimodalDrift = createLazyServiceProxy<DojoMultimodalDriftStore>('dojoMultimodalDrift', async () => {
+    const mod = await import('./store/dojo-multimodal-drift.js')
+    const instance = new mod.DojoMultimodalDriftStore(cfg.home)
+    await instance.init()
+    return instance
+  })
+  const sweeperPrioritizer = createLazyServiceProxy<SweeperAndPrioritizerStore>('sweeperPrioritizer', async () => {
+    const mod = await import('./store/sweeper-prioritizer.js')
+    const instance = new mod.SweeperAndPrioritizerStore(cfg.home)
+    await instance.init()
+    return instance
+  })
+  const complianceBrainstorming = createLazyServiceProxy<ComplianceAndBrainstormingStore>('complianceBrainstorming', async () => {
+    const mod = await import('./store/compliance-brainstorming.js')
+    const instance = new mod.ComplianceAndBrainstormingStore(join(cfg.home, 'compliance-brainstorming.json'))
+    await instance.init()
+    return instance
+  })
   // R558: the coordination hub is a large route/tool-only module (about 280 KB).
   // Load it and initialise its file on the first method call instead of at boot.
   const coordinationHubPath = join(cfg.home, 'agent-coordination-hub.json')
@@ -1371,8 +1465,6 @@ export async function createUnifiedStores(
     traces.init(),
     usageLearning.init(),
     observabilityFeedback.init(),
-    observabilityTasks.init(),
-    skillGate.init(),
     feedback.init(),
     promptHistory.init(),
     contextOptimizer.init(),
@@ -1387,8 +1479,6 @@ export async function createUnifiedStores(
     pagesStore.init(),
     sqlite.init(),
     bridge.init(),
-    inference.init(),
-    rag.init(),
     workflows.init(),
     prompts.init(),
     automations.init(),
@@ -1403,28 +1493,17 @@ export async function createUnifiedStores(
     runs.init(),
     // R349: snapshot signing-key setup is lazy; scanCorruption() stays at startup.
     sandboxes.init(),
-    orchestrator.init(),
     collaborations.init(),
     interactionLogs.init(),
     dojoScheduler.init(),
-    goals.init(),
     artifacts.init(),
     contextGuard.init(),
     optimizationJournal.init(),
-    continuousImprovement.init(),
     resourceGovernor.init(),
     patternAnalyzer.init(),
-    roiEngine.init(),
-    teamSkillMatrix.init(),
     mcpValueBooster.init(),
-    resourceNotifications.init(),
-    agentSetup.init(),
     dojoTemplates.init(),
-    healthGuardian.init(),
     planningNotebook.init(),
-    dojoMultimodalDrift.init(),
-    sweeperPrioritizer.init(),
-    complianceBrainstorming.init(),
   ])
   options?.startupPhase?.('init')
 
@@ -2712,6 +2791,7 @@ function installPolicyGuardAndFilter(
       // R116: paid tools pass a preflight before any handler runs. A refusal
       // returns here, so no network request is sent; the switch off or a tool
       // outside the catalog is an ordinary unpaid call.
+      const { preflightPaidCall, completePaidCall } = await import('./paid/guard.js')
       const paidPreflight = await preflightPaidCall({
         config: stores.config,
         tool: name,
@@ -3981,8 +4061,20 @@ export function buildMcpServerInstance(
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
   })
   registerGitTools(server, stores.git, context)
-  registerPullRequestTools(server, new PullRequestService(stores.config, stores.git))
-  registerDeployTools(server, new DeploymentService(stores.config, stores.git))
+  registerPullRequestTools(
+    server,
+    createLazyServiceProxy<PullRequestService>('pullRequests', async () => {
+      const mod = await import('./git/pull-request.js')
+      return new mod.PullRequestService(stores.config, stores.git)
+    }),
+  )
+  registerDeployTools(
+    server,
+    createLazyServiceProxy<DeploymentService>('deployments', async () => {
+      const mod = await import('./deploy/deployment.js')
+      return new mod.DeploymentService(stores.config, stores.git)
+    }),
+  )
   registerTestTools(server, stores.config, outcomeStore, stores.git, {
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
   })

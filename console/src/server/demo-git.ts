@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { Config } from '../../agent-env-mcp-server/src/config.js'
-import { GitService } from '../../agent-env-mcp-server/src/git/service.js'
+import type { GitService } from '../../agent-env-mcp-server/src/git/service.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -108,5 +108,6 @@ export async function createDemoGitService(config: Config): Promise<GitService> 
   await git(dir, ['commit', '-m', 'feat: seed the pipeline demo repository'])
   await writeFile(join(dir, 'docs/architecture.md'), SEED_CHANGE, 'utf8')
   await writeFile(join(dir, 'src/health-check.ts'), SEED_UNTRACKED, 'utf8')
+  const { GitService } = await import('../../agent-env-mcp-server/src/git/service.js')
   return new GitService({ ...config, workspaceDir: dir })
 }

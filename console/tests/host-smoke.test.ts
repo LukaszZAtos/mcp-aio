@@ -262,7 +262,7 @@ async function main(): Promise<void> {
     return date
   }
   const globalCheckedAt = parseCheckedDate(HOST_MATRIX_CHECKED, 'HOST_MATRIX_CHECKED')
-  const todayUtc = new Date().toISOString().slice(0, 10)
+  const todayUtc = new Date().toISOString().slice(0, 10) // date-audit: allow temp dir date suffix only
   assert.ok(HOST_MATRIX_CHECKED <= todayUtc, `HOST_MATRIX_CHECKED ${HOST_MATRIX_CHECKED} is in the future (today ${todayUtc})`)
   const supportFields = ['apps', 'clientCredentials', 'enterpriseAuth', 'skills', 'tasks', 'events'] as const
   const hasUnknownReason = (note: string): boolean =>

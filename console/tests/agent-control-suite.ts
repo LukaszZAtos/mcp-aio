@@ -214,7 +214,7 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
   // 77e. Activity comes from the existing sources, never from a second counter.
   // Anchor at noon UTC: every fixture stays on one UTC day even when the suite
   // runs just after midnight.
-  const today = new Date()
+  const today = new Date() // date-audit: allow daily usage fixture uses today key
   const now = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12, 0, 0)
   const iso = (minutesAgo: number): string => new Date(now - minutesAgo * 60_000).toISOString()
   const sources = {

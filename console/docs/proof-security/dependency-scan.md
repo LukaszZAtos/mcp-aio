@@ -17,7 +17,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | `server.registerTool(` source matches | 433 |
-| `fetch(` call sites | 150 |
+| `fetch(` call sites | 152 |
 | `shell: false` occurrences | 37 |
 | Files importing `node:child_process` | 62 |
 
@@ -89,7 +89,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | child-process-use | `scripts/sweep-identity-preflight.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/task-cost-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/test-plan.mjs (matches: 1, cb293e1e3981a0e5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/tool-group-latency.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/tool-group-latency.mts (matches: 1, 46009524d68b0c57)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/trace-ui-proof.mts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/ui-density.mts (matches: 1, 75d6b001ee93da3f)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/verify-generated.mts (matches: 1, 708ecfd5fd901d27)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -188,7 +188,7 @@ written reason, and any unexempted finding fails `security:scan`.
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `91339d4cf8bfa8914d9dd4d9125afd350868abe8aa68d0d1a354423ad1f8cc7f`
+- Tool descriptions digest: `9a2c97a1522a4dbf9e1553817a6a05511af5425055c0e8402bc57dc70c49b99f`
 - Skill texts digest: `ef696bf74656ddb6e67be8868d209636b954021722b7e0910ecd217c0f494ba5`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface

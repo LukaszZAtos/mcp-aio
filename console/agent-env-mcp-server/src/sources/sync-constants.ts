@@ -1,0 +1,3 @@
+export const SKILL_SYNC_MAX_RUNS = 20
+export const SKILL_SYNC_MAX_BACKOFFS = 200
+export const SKILL_SYNC_MAX_STATE_BYTES = 2 * 1024 * 1024

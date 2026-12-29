@@ -1,4 +1,4 @@
-import { approvedVersion } from './skill-vectors.js'
+import { approvedVersion } from './skill-approval.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
 import type { BridgedServerRecord } from '../store/bridge.js'

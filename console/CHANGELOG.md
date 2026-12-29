@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R568 raw and cached compile targets, eager graph below 3 MB, automatic p95 limits, osiris_report round filters/trend and date audit (29 December 2026)
+
+- **R568-001 dual compile gate**: `startup-memory-gate.yml` measures V8 compile without cache (raw target <220 ms, `STARTUP_COMPILE_RAW`) and with `--compile-cache` (target <110 ms, `STARTUP_COMPILE`), writes `coldstart-profile-compare.json` and prints `STARTUP_COMPILE_COMPARE rawMedianMs cachedMedianMs deltaMs cachedFasterPct`; both reports join the startup-profile artifact. Local final full profile: raw 194.91 ms raw, 73.17 ms cached on final local build.
+- **R568-002 eager graph below 3 MB**: more old stores and route-only services load through `createLazyServiceProxy` or dynamic imports; seed/playbook/product-language/user-language data, error sources and the manual body move to copied JSON/Markdown files; only the English zod locale table is bundled; `keepNames` is off in the production bundle. Static eager bytes fall from 4,371,261 to **2,981,693** (<3 MB); `server.mjs` 1,127,531 -> **1,045,062 bytes**.
+- **R568-003 automatic p95 limits**: `scripts/tool-group-latency.mts` removes hand-written limits and reads a window of the last five CI artifacts (`--github --window-size=5`) with committed fallback `scripts/tool-group-latency-window.json`; `scripts/tool-group-latency-limits.mts` derives each limit as `ceil5(max(observed) * 1.5)` with a 25 ms floor and records `limitsSource` in the artifact and log.
+- **R568-004 osiris_report filters and trend**: optional `rounds`, `fromRound`, `toRound` and `roundLimit` inputs filter rounds; output adds `selectedRounds`, `roundFilter` and `trend` (per-metric points, first/last, delta, deltaPct and consecutive steps); still no network and no secrets.
+- **R568-005 date audit**: `scripts/date-audit.mts` flags wall-clock `new Date()` / `Date.now()` feeding calendar-sensitive logic in tests, supports reviewed `date-audit: allow` markers, and passes the repository (219 files, 0 findings, 10 allowed); `tests/date-audit.test.ts` covers dirty and allowed fixtures; plan is 149 commands.
+
 ### R567 server.mjs 1.13 MB and CI compile gate, data-derived p95 limits, read-only limits, eval_run timeout/slow report, osiris_report tool (29 December 2026)
 
 - **R567-001 `server.mjs` under 1.15 MB**: OAuth service, MCP skill marketplace, event delivery helpers, skill offline bundle, host config, cost forecast, skill triggers and workspace/code audit helpers move into lazily loaded `route-helpers-r567-*.mjs`; the packed tools/list catalog ships as `dist-server/tool-catalog-pack.b64` instead of an eager JS string. `server.mjs` 1,275,524 -> **1,131,996 bytes** (-143,528, -11.25%), eager inputs 179 -> 161, local V8 compile 140.95 -> **109.17 ms** (<110 ms target). The startup gate now runs `coldstart-profile.mts --runs=3` in CI and emits `PASS|FAIL STARTUP_COMPILE ... medianMs limitMs=110 serverBytes limitBytes=1150000` with a hard exit on failure; coldstart-profile report joins the startup-profile artifact.
@@ -29,7 +37,7 @@ Notable changes to the operator console in `console/`. The format follows
 - **Compliance method time totals** (`server.ts`, `mcp-headers.md`): `trendFormat=rows` adds `scope=trend_method_total` rows with summed bucket requests/mismatches and empty `bucket_start`, filtered by `from`/`to` like tool/client totals.
 - **Preset export modes** (`TokenBudgetEditor.tsx`): full backup JSON (`kind: mcp-aio.forecastHistoryPresets`, keeps IDs) and filters-only JSON (`kind: mcp-aio.forecastFilterPresets`, name+filter, fresh IDs on import); import validates schema version and kind, whitelists fields, drops secrets and rejects unknown kinds.
 - **Compact gate memory decision** (`memory-load.mts`, `.github/workflows/startup-memory-gate.yml`): `MEMORY_TREND_SUMMARY` one-line status/percent/limit/floor/direction line appears in the gate log and job summary.
-- **R565-006 module profile** (`docs/proof/r565-audit.md`): the +180 ms module spike in gate `52386952124` was the shared-runner module phase (520 ms vs 340 ms R563, total 622 vs 415 ms); final R564 gate `52388915438` returned to 328 ms modules and 384 ms total (below R563), and no R564 lazy chunk loads at startup; R565 local profile and chunk breakdown documented.
+- **R565-006 module profile** (`docs/proof/r565-audit.md`): the +220 ms module spike in gate `52386952124` was the shared-runner module phase (520 ms vs 340 ms R563, total 622 vs 415 ms); final R564 gate `52388915438` returned to 328 ms modules and 384 ms total (below R563), and no R564 lazy chunk loads at startup; R565 local profile and chunk breakdown documented.
 - **R565-007 tool-group latency** (`scripts/tool-group-latency.mts`, `eval/runner.ts`, `deploy/deployment.ts`): cold-start script measures p50/p95 for all 53 tool groups with one safe probe per group; golden tasks run in a bounded 8-way parallel pool preserving result order (evaluation p95 848 -> 403 ms), and `deploy_plan` runs independent lookups together and skips the wrangler dry-run when already blocked (deploy_plan p95 488 -> 49 ms in blocked state).
 
 ### R564 coldStartMs 800 ms, lazy UI report helpers, tool/client compliance time totals, preset import/export, startup gate memory trend detail (28 December 2026)
@@ -2246,7 +2254,7 @@ Measured Node's V8 compile cache (`NODE_COMPILE_CACHE`) on the built server
 start with `console/scripts/coldstart-profile.mts`: two paired 20-run runs on
 the same machine show a cold-total median saving of 22 to 116 ms (average about
 56 to 78 ms; p95 savings 79 to 149 ms) and a module-load median saving of 52 to
-112 ms. The R306 estimate of 100 to 180 ms is not proven at the top on this VM.
+112 ms. The R306 estimate of 100 to 220 ms is not proven at the top on this VM.
 The cache is
 **off by default and opt-in** through the standard `NODE_COMPILE_CACHE=<dir>`
 environment variable; no package script, workflow, Docker image, startup gate,

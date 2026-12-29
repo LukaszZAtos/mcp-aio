@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 
 import type { Config } from '../../agent-env-mcp-server/src/config.js'
-import { GitService } from '../../agent-env-mcp-server/src/git/service.js'
+import type { GitService } from '../../agent-env-mcp-server/src/git/service.js'
 import { resolveWorkspaceRoots } from '../../agent-env-mcp-server/src/lib/workspace-roots.js'
 import { workspaceProbe } from './workspace-probe.js'
 
@@ -97,7 +97,8 @@ function hasScope(callerScopes: string[], required: string): boolean {
   return callerScopes.includes(required) || callerScopes.includes('admin')
 }
 
-function probeForRoot(config: Config, canonicalPath: string, expectedRevision?: string) {
+async function probeForRoot(config: Config, canonicalPath: string, expectedRevision?: string) {
+  const { GitService } = await import('../../agent-env-mcp-server/src/git/service.js')
   const git = new GitService({ ...config, workspaceDir: canonicalPath })
   return workspaceProbe(canonicalPath, () => git.log(1), expectedRevision)
 }

@@ -2463,7 +2463,7 @@ export function registerOptimizationJournalTools(
       try {
         if (!deps.dojoMultimodalDrift) return fail('DojoMultimodalDriftStore is not initialized.')
         const grounders = deps.dojoMultimodalDrift.listGrounders(args)
-        const compiled = deps.dojoMultimodalDrift.buildCompiledGrounderPromptBlock()
+        const compiled = await deps.dojoMultimodalDrift.buildCompiledGrounderPromptBlock()
         return okJson({
           count: grounders.length,
           pinnedCount: compiled.includedGrounders.length,
@@ -2507,7 +2507,7 @@ export function registerOptimizationJournalTools(
     async (args) => {
       try {
         if (!deps.dojoMultimodalDrift) return fail('DojoMultimodalDriftStore is not initialized.')
-        const compiled = deps.dojoMultimodalDrift.buildCompiledGrounderPromptBlock(args.grounderIds)
+        const compiled = await deps.dojoMultimodalDrift.buildCompiledGrounderPromptBlock(args.grounderIds)
         const groundedPrompt = compiled.promptBlock
           ? `${args.basePrompt.trim()}\n\n${compiled.promptBlock}`
           : args.basePrompt.trim()

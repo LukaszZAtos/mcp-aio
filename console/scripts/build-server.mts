@@ -95,6 +95,13 @@ function esmDepsPlugin(): Plugin {
       pluginBuild.onResolve({ filter: /^@modelcontextprotocol\/core\/internal$/ }, () => ({
         path: join(nm, '@modelcontextprotocol', 'core', 'dist', 'internal.mjs'),
       }))
+      // R568: the app never calls z.locales.*; keep only the English default so
+      // the other 62 locale tables do not inflate the eager bundle.
+      pluginBuild.onLoad({ filter: /zod[\\/]v4[\\/]locales[\\/]index\.js$/ }, (args) => ({
+        contents: `export { default as en } from "./en.js"`,
+        loader: 'js',
+        resolveDir: dirname(args.path),
+      }))
     },
   }
 }
@@ -230,7 +237,7 @@ const shared = {
   sourcesContent: false,
   minify: true,
   charset: 'ascii' as const,
-  keepNames: true,
+  keepNames: false,
   legalComments: 'none' as const,
   // `vite` is imported only in the dev middleware branch (NODE_ENV !== production).
   // Production images do not install node_modules, so keep it external.
@@ -295,6 +302,12 @@ for (const [lang, table] of Object.entries(localeTables)) {
 
 await mkdir(join(outDir, 'routing'), { recursive: true })
 await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'routing', 'prices.json'), join(outDir, 'routing', 'prices.json'))
+await copyFile(join(consoleRoot, 'src', 'server', 'error-sources.json'), join(outDir, 'error-sources.json'))
+await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'product-i18n-data.json'), join(outDir, 'product-i18n-data.json'))
+await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'user-language-catalog-data.json'), join(outDir, 'user-language-catalog-data.json'))
+await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'playbooks-data.json'), join(outDir, 'playbooks-data.json'))
+await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'seed-lang-data.json'), join(outDir, 'seed-lang-data.json'))
+await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'manual-body.md'), join(outDir, 'manual-body.md'))
 await cp(join(consoleRoot, 'agent-env-mcp-server', 'golden', 'tasks'), join(outDir, 'golden', 'tasks'), { recursive: true })
 await mkdir(join(outDir, 'docs', 'proof-agent-ux'), { recursive: true })
 await copyFile(join(consoleRoot, 'docs', 'proof-agent-ux', 'eval.json'), join(outDir, 'docs', 'proof-agent-ux', 'eval.json'))

@@ -14,7 +14,7 @@ import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { Config } from '../config.js'
-import { buildSafeGitEnv, LOCAL_GIT_SAFETY_ARGS } from '../git/service.js'
+import { buildSafeGitEnv, LOCAL_GIT_SAFETY_ARGS } from '../git/safe-env.js'
 import { byteLimitFromEnv } from '../lib/bounded-read.js'
 import { resolveInsideReal, slugify } from '../lib/fsx.js'
 import { sanitizeGitSecrets, validateGitArgv, validateGitRemoteUrl } from '../lib/git-remote.js'

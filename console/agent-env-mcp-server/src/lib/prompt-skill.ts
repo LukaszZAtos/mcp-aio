@@ -1,6 +1,7 @@
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
-import { approvedVersion, recommendSkill } from './skill-vectors.js'
+import { approvedVersion } from './skill-approval.js'
+import { recommendSkill } from './skill-vectors.js'
 
 export async function resolvePromptSkill(
   stores: { skills: SkillStore; skillGate: SkillGateService },

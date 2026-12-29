@@ -58,7 +58,22 @@ jobs:
         run: |
           set -o pipefail
           npx tsx scripts/bench-server.mts --startup-profile --runs=3 --report="$RUNNER_TEMP/startup-profile.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
-      - name: Measure V8 compile phase in CI (R567 target below 110 ms)
+      - name: Measure V8 compile phase without cache (raw target below 220 ms)
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx scripts/coldstart-profile.mts --runs=3 --report="$RUNNER_TEMP/coldstart-profile-raw.json" > "$RUNNER_TEMP/coldstart-console-raw.log" 2>&1
+          node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/coldstart-profile-raw.json", "utf8"));
+            const c = report.cases.full.cold;
+            const median = c.startupCategories.module_compile.median;
+            const server = fs.statSync("dist-server/server.mjs").size;
+            const ok = median < 220 && server < 1150000;
+            console.log(`${ok ? "PASS" : "FAIL"} STARTUP_COMPILE_RAW metric=module_compile medianMs=${median.toFixed(2)} limitMs=220 serverBytes=${server} limitBytes=1150000 ok=${ok}`);
+            if (!ok) process.exit(1);
+          ' 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Measure V8 compile phase in CI with cache (R567 target below 110 ms)
         shell: bash
         run: |
           set -o pipefail
@@ -66,11 +81,27 @@ jobs:
           node -e '
             const fs = require("node:fs");
             const report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/coldstart-profile.json", "utf8"));
+            const rawReport = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/coldstart-profile-raw.json", "utf8"));
             const c = report.cases.full.cold;
             const median = c.startupCategories.module_compile.median;
+            const rawMedian = rawReport.cases.full.cold.startupCategories.module_compile.median;
             const server = fs.statSync("dist-server/server.mjs").size;
-            const ok = median < 110 && server < 1150000;
+            const ok = median < 110 && rawMedian < 220 && server < 1150000;
+            const delta = rawMedian - median;
+            const fasterPct = rawMedian > 0 ? Math.round((delta / rawMedian) * 10000) / 100 : 0;
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/coldstart-profile-compare.json", JSON.stringify({
+              schemaVersion: 1,
+              rawMedianMs: rawMedian,
+              cachedMedianMs: median,
+              deltaMs: Math.round(delta * 100) / 100,
+              cachedFasterPct: fasterPct,
+              rawLimitMs: 220,
+              cachedLimitMs: 110,
+              serverBytes: server,
+              serverLimitBytes: 1150000,
+            }, null, 2) + "\n");
             console.log(`${ok ? "PASS" : "FAIL"} STARTUP_COMPILE metric=module_compile medianMs=${median.toFixed(2)} limitMs=110 serverBytes=${server} limitBytes=1150000 ok=${ok}`);
+            console.log(`STARTUP_COMPILE_COMPARE rawMedianMs=${rawMedian.toFixed(2)} cachedMedianMs=${median.toFixed(2)} deltaMs=${delta.toFixed(2)} cachedFasterPct=${fasterPct} rawLimitMs=220 cachedLimitMs=110`);
             if (!ok) process.exit(1);
           ' 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Compare startup profile with previous run
@@ -89,6 +120,8 @@ jobs:
             ${{ runner.temp }}/startup-profile.json
             ${{ runner.temp }}/startup-profile-compare.json
             ${{ runner.temp }}/coldstart-profile.json
+            ${{ runner.temp }}/coldstart-profile-raw.json
+            ${{ runner.temp }}/coldstart-profile-compare.json
           if-no-files-found: ignore
           retention-days: 14
       - name: Measure startup and memory against fixed gate thresholds
@@ -101,11 +134,13 @@ jobs:
         run: |
           set -o pipefail
           npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
-      - name: Measure cold-start tool response latency per tool group (R566 gate)
+      - name: Measure cold-start tool response latency per tool group (R568 auto limits)
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
-          npx tsx scripts/tool-group-latency.mts --samples=20 --readonly-samples=3 --out="$RUNNER_TEMP/tool-group-latency.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+          npx tsx scripts/tool-group-latency.mts --samples=20 --readonly-samples=3 --github --window-size=5 --out="$RUNNER_TEMP/tool-group-latency.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Upload tool group latency artifact
         if: always()
         uses: actions/upload-artifact@v4

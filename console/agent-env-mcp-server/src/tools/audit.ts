@@ -582,10 +582,14 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
     {
       title: 'Read an osiris-lite proof report without network or secrets',
       description:
-        'Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). Returns read5, read50, the longest loop gap, the state of the most recent CI runs and metric regressions against the previous round. Only numeric metrics and CI status fields are extracted; file bodies and secrets are never returned and the tool makes no network call.',
+        'Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). Returns read5, read50, the longest loop gap, the state of the most recent CI runs and metric regressions against the previous round. Optional round filters (`rounds`, `fromRound`, `toRound`, `roundLimit`) and a multi-round `trend` comparison are supported. Only numeric metrics and CI status fields are extracted; file bodies and secrets are never returned and the tool makes no network call.',
       inputSchema: z.object({
         path: z.string().min(1).max(2000).optional().describe('Path to the osiris-lite repo, its docs/proof folder, or one JSON file'),
         file: z.string().min(1).max(2000).optional().describe('Path to one attached JSON file (bundle or a single bench/live-proof/CI file)'),
+        rounds: z.array(z.union([z.string().max(40), z.number().int().min(0).max(1_000_000_000)])).max(50).optional().describe('Keep only these round ids/labels (for example R11 or 11)'),
+        fromRound: z.union([z.string().max(40), z.number().int().min(0).max(1_000_000_000)]).optional().describe('Oldest round to keep (inclusive)'),
+        toRound: z.union([z.string().max(40), z.number().int().min(0).max(1_000_000_000)]).optional().describe('Newest round to keep (inclusive)'),
+        roundLimit: z.number().int().min(1).max(50).optional().describe('Keep at most this many newest rounds after filtering'),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -676,7 +680,7 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
         }
         const parsedRounds = [...roundMap.values()].sort((a, b) => (b.round ?? -1) - (a.round ?? -1))
         bundleRounds.sort((a, b) => (b.round ?? -1) - (a.round ?? -1))
-        const rounds = [...parsedRounds, ...bundleRounds].map((r) => ({
+        const allRounds = [...parsedRounds, ...bundleRounds].map((r) => ({
           round: r.round,
           label: r.label,
           read5: r.read5,
@@ -684,10 +688,40 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           longestLoopGapMs: r.longestLoopGapMs,
           sources: r.sources.map((source) => source.split(/[/\\]/).slice(-2).join('/')),
         }))
+        const roundId = (round: { round: number | null; label: string | null }): string =>
+          round.round !== null ? `R${round.round}` : (round.label ?? '')
+        const roundNumber = (value: string | number): number | null => {
+          if (typeof value === 'number') return Number.isInteger(value) ? value : null
+          const match = /^R?(\d+)$/i.exec(value.trim())
+          return match ? Number.parseInt(match[1]!, 10) : null
+        }
+        const inRoundRange = (round: { round: number | null; label: string | null }, from: string | number | undefined, to: string | number | undefined): boolean => {
+          if (from === undefined && to === undefined) return true
+          const rn = round.round
+          const fn = from === undefined ? null : roundNumber(from)
+          const tn = to === undefined ? null : roundNumber(to)
+          if (rn !== null && (fn !== null || tn !== null)) {
+            if (fn !== null && rn < fn) return false
+            if (tn !== null && rn > tn) return false
+            return true
+          }
+          const id = roundId(round).toLowerCase()
+          if (from !== undefined && roundNumber(from) === null && id < String(from).toLowerCase()) return false
+          if (to !== undefined && roundNumber(to) === null && id > String(to).toLowerCase()) return false
+          return true
+        }
+        const wantedRounds = args.rounds?.map((value) => String(value).trim().toLowerCase()).filter(Boolean) ?? []
+        let selectedRounds = allRounds.filter((round) => {
+          if (wantedRounds.length > 0 && !wantedRounds.includes(roundId(round).toLowerCase()) && !(round.round !== null && wantedRounds.includes(String(round.round)))) return false
+          return inRoundRange(round, args.fromRound, args.toRound)
+        })
+        if (args.roundLimit !== undefined) selectedRounds = selectedRounds.slice(0, args.roundLimit)
+        const filteredRounds = selectedRounds
+        const rounds = filteredRounds
         const metricValue = (round: OsirisRound, metric: OsirisMetric): number | null => round[metric]
         const latestWith = (metric: OsirisMetric, skip?: OsirisRound): OsirisRound | null =>
-          rounds.find((round) => round !== skip && metricValue(round, metric) !== null) ?? null
-        const latestRound = rounds.find((round) => OSIRIS_METRICS.some((metric) => round[metric] !== null)) ?? null
+          filteredRounds.find((round) => round !== skip && metricValue(round, metric) !== null) ?? null
+        const latestRound = filteredRounds.find((round) => OSIRIS_METRICS.some((metric) => round[metric] !== null)) ?? null
         const regressions: Array<Record<string, unknown>> = []
         for (const metric of OSIRIS_METRICS) {
           const currentRound = latestWith(metric)
@@ -715,6 +749,63 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
         const recentRuns = runs.slice(-5).reverse()
         const ciStatus = osirisCiStatus(recentRuns.length > 0 ? recentRuns : runs)
         const latestMetric = (metric: OsirisMetric): number | null => latestWith(metric)?.[metric] ?? null
+        const trendRounds = [...filteredRounds]
+          .filter((round) => OSIRIS_METRICS.some((metric) => round[metric] !== null))
+          .sort((a, b) => {
+            const ar = a.round ?? Number.POSITIVE_INFINITY
+            const br = b.round ?? Number.POSITIVE_INFINITY
+            return ar === br ? roundId(a).localeCompare(roundId(b)) : ar - br
+          })
+        const trendMetrics: Record<string, unknown> = {}
+        for (const metric of OSIRIS_METRICS) {
+          const points = trendRounds
+            .filter((round) => round[metric] !== null)
+            .map((round) => ({ round: round.round, label: round.label, id: roundId(round), value: round[metric] }))
+          const first = points[0] ?? null
+          const last = points[points.length - 1] ?? null
+          const steps: Array<Record<string, unknown>> = []
+          for (let index = 1; index < points.length; index += 1) {
+            const before = points[index - 1]!
+            const after = points[index]!
+            const beforeValue = before.value as number
+            const afterValue = after.value as number
+            steps.push({
+              fromRound: before.id,
+              toRound: after.id,
+              before: beforeValue,
+              after: afterValue,
+              delta: Math.round((afterValue - beforeValue) * 1000) / 1000,
+              deltaPct: beforeValue > 0 ? Math.round(((afterValue - beforeValue) / beforeValue) * 10000) / 100 : null,
+            })
+          }
+          const firstValue = first ? (first.value as number) : null
+          const lastValue = last ? (last.value as number) : null
+          trendMetrics[metric] = {
+            points,
+            firstRound: first?.id ?? null,
+            lastRound: last?.id ?? null,
+            first: firstValue,
+            last: lastValue,
+            delta: firstValue !== null && lastValue !== null ? Math.round((lastValue - firstValue) * 1000) / 1000 : null,
+            deltaPct: firstValue !== null && lastValue !== null && firstValue > 0 ? Math.round(((lastValue - firstValue) / firstValue) * 10000) / 100 : null,
+            direction: 'higher-is-worse',
+            steps,
+          }
+        }
+        const trend = {
+          fromRound: trendRounds[0] ? roundId(trendRounds[0]) : null,
+          toRound: trendRounds.length > 0 ? roundId(trendRounds[trendRounds.length - 1]!) : null,
+          rounds: trendRounds.map((round) => roundId(round)),
+          direction: 'higher-is-worse',
+          metrics: trendMetrics,
+        }
+        const roundFilter = {
+          rounds: wantedRounds,
+          fromRound: args.fromRound ?? null,
+          toRound: args.toRound ?? null,
+          roundLimit: args.roundLimit ?? null,
+          selectedCount: filteredRounds.length,
+        }
         return okJson({
           ok: true,
           path: target,
@@ -723,6 +814,9 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           longestLoopGapMs: latestMetric('longestLoopGapMs'),
           latestRound,
           rounds,
+          selectedRounds: filteredRounds,
+          roundFilter,
+          trend,
           ci: {
             status: ciStatus,
             recentRuns,

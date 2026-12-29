@@ -8,23 +8,26 @@
  * - every tool whose tools/list annotation says readOnlyHint=true (default 3
  *   samples each, best-effort placeholder args for required fields): p50/p95.
  *
- * Gate thresholds (script exits 1 and prints clear FAIL lines when broken):
- *   evaluation group p95 <= 700 ms
- *   deploy group p95 <= 450 ms
- *   median of all group p95 values < 30 ms
- *   sources group p95 <= 100 ms (separate stricter threshold for sources)
+ * R568: all eight limits are derived from a window of previous CI artifacts
+ * (`--github --window-size=5`, falling back to scripts/tool-group-latency-window.json).
+ * Each limit is 1.5x the worst observed value in the window, rounded up to
+ * 5 ms with a 25 ms floor; no per-metric limit is hand-written. The script
+ * exits 1 and prints clear FAIL lines when a derived limit is broken.
  *
  * Run from console/:
  *   npm run build:server && npx tsx scripts/tool-group-latency.mts
  *   npx tsx scripts/tool-group-latency.mts --samples=10 --readonly-samples=3 --out=/tmp/tool-groups.json
+ *   npx tsx scripts/tool-group-latency.mts --github --window-size=5 --out=/tmp/tool-groups.json
  */
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.ts'
+import { deriveLatencyLimits, observationsFromLatencyHistory, type LatencyObservation } from './tool-group-latency-limits.mts'
 
 type Json = Record<string, unknown>
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -37,20 +40,89 @@ const argValue = (name: string): string | null => {
 const SAMPLES = Math.max(3, Number.parseInt(argValue('samples') ?? '10', 10) || 10)
 const READONLY_SAMPLES = Math.max(1, Number.parseInt(argValue('readonly-samples') ?? '3', 10) || 3)
 const OUT = argValue('out')
-const LIMITS = {
-  evaluationP95Ms: 700,
-  deployP95Ms: 450,
-  medianGroupP95Ms: 30,
-  sourcesP95Ms: 100,
-  // R567: data-derived limits. CI run 52427540876: audit 85.97, environment
-  // 56.80; local R566 run: audit 149.23, environment 134.92 -> 300 ms (~2x worst).
-  auditP95Ms: 300,
-  environmentP95Ms: 300,
-  // R567 read-only limits from the same runs: eval_compare CI 35.93 / local 92.04
-  // -> 250 ms; deploy_status CI 441.70 / local 765.31 -> 1500 ms (~2x worst).
-  evalCompareP95Ms: 250,
-  deployStatusP95Ms: 1500,
-} as const
+const WINDOW_SIZE = Math.max(1, Math.min(20, Number.parseInt(argValue('window-size') ?? '5', 10) || 5))
+const USE_GITHUB = process.argv.includes('--github')
+const HISTORY_FILES = process.argv
+  .filter((arg) => arg.startsWith('--history='))
+  .map((arg) => arg.slice('--history='.length))
+const BASELINE_WINDOW = join(consoleRoot, 'scripts', 'tool-group-latency-window.json')
+
+async function historyFromGitHub(): Promise<LatencyObservation[]> {
+  const token = process.env.GITHUB_TOKEN
+  const repo = process.env.GITHUB_REPOSITORY
+  const currentRun = process.env.GITHUB_RUN_ID
+  if (!token || !repo) return []
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  }
+  const listRes = await fetch(`https://api.github.com/repos/${repo}/actions/artifacts?per_page=100`, { headers })
+  if (!listRes.ok) throw new Error(`artifact list failed: HTTP ${listRes.status}`)
+  const list = (await listRes.json()) as { artifacts?: Array<{ name?: string; expired?: boolean; created_at?: string; archive_download_url?: string; workflow_run?: { id?: number } }> }
+  const candidates = (list.artifacts ?? [])
+    .filter((artifact) => typeof artifact.name === 'string' && artifact.name.startsWith('tool-group-latency-'))
+    .filter((artifact) => !artifact.expired)
+    .filter((artifact) => String(artifact.workflow_run?.id ?? artifact.name!.slice('tool-group-latency-'.length)) !== String(currentRun ?? ''))
+    .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
+    .slice(0, WINDOW_SIZE)
+  const observations: LatencyObservation[] = []
+  for (const artifact of candidates) {
+    if (!artifact.archive_download_url) continue
+    const run = String(artifact.workflow_run?.id ?? artifact.name!.slice('tool-group-latency-'.length))
+    try {
+      const download = await fetch(artifact.archive_download_url, { headers, redirect: 'follow' })
+      if (!download.ok) throw new Error(`HTTP ${download.status}`)
+      const zipPath = join(tmpdir(), `tool-group-latency-history-${process.pid}-${observations.length}.zip`)
+      await writeFile(zipPath, Buffer.from(await download.arrayBuffer()))
+      let content: string
+      try {
+        content = execFileSync('unzip', ['-p', zipPath, 'tool-group-latency.json'], { encoding: 'utf8' })
+      } catch {
+        const entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' })
+          .split(/\r?\n/).map((line) => line.trim()).filter((line) => line.endsWith('.json'))
+        if (entries.length === 0) throw new Error('artifact has no JSON file')
+        content = execFileSync('unzip', ['-p', zipPath, entries[0]!], { encoding: 'utf8' })
+      }
+      const parsed = observationsFromLatencyHistory(JSON.parse(content))
+      for (const row of parsed) observations.push({ ...row, run, createdAt: artifact.created_at ?? null })
+    } catch (error) {
+      process.stderr.write(`tool-group-latency history ${run} unavailable: ${error instanceof Error ? error.message : String(error)}\n`)
+    }
+  }
+  return observations
+}
+
+let latencyWindow: LatencyObservation[] = []
+let latencyWindowSource = 'baseline'
+if (HISTORY_FILES.length > 0) {
+  latencyWindowSource = 'history'
+  for (const file of HISTORY_FILES) latencyWindow.push(...observationsFromLatencyHistory(JSON.parse(readFileSync(file, 'utf8'))))
+} else if (USE_GITHUB) {
+  try {
+    latencyWindow = await historyFromGitHub()
+    if (latencyWindow.length > 0) latencyWindowSource = 'github'
+  } catch (error) {
+    process.stderr.write(`tool-group-latency GitHub window unavailable: ${error instanceof Error ? error.message : String(error)}\n`)
+  }
+}
+if (latencyWindow.length === 0) {
+  latencyWindow = observationsFromLatencyHistory(JSON.parse(readFileSync(BASELINE_WINDOW, 'utf8')))
+  latencyWindowSource = 'baseline'
+}
+latencyWindow = latencyWindow.slice(0, WINDOW_SIZE)
+const latencyLimitData = deriveLatencyLimits(latencyWindow)
+const LIMITS = latencyLimitData.limits
+const limitsSource = {
+  source: latencyWindowSource,
+  windowSize: WINDOW_SIZE,
+  observations: latencyWindow.length,
+  runs: latencyWindow.map((row) => row.run),
+  formula: latencyLimitData.formula,
+  factor: latencyLimitData.factor,
+  minLimitMs: latencyLimitData.minLimitMs,
+  observedMax: latencyLimitData.observedMax,
+}
 
 function round(value: number, digits = 2): number {
   const factor = 10 ** digits
@@ -335,6 +407,7 @@ try {
   const evalCompareP95Ms = readOnlyByTool.get('eval_compare')?.p95Ms ?? Number.POSITIVE_INFINITY
   const deployStatusP95Ms = readOnlyByTool.get('deploy_status')?.p95Ms ?? Number.POSITIVE_INFINITY
   const medianGroupP95Ms = round(median(groupReports.map((row) => row.p95Ms)))
+  console.log(`TOOL_GROUP_LATENCY_LIMITS source=${limitsSource.source} windowSize=${limitsSource.windowSize} observations=${limitsSource.observations} runs=${limitsSource.runs.join('|') || 'none'} formula=${JSON.stringify(limitsSource.formula)} evaluationP95Ms=${LIMITS.evaluationP95Ms} deployP95Ms=${LIMITS.deployP95Ms} medianGroupP95Ms=${LIMITS.medianGroupP95Ms} sourcesP95Ms=${LIMITS.sourcesP95Ms} auditP95Ms=${LIMITS.auditP95Ms} environmentP95Ms=${LIMITS.environmentP95Ms} evalCompareP95Ms=${LIMITS.evalCompareP95Ms} deployStatusP95Ms=${LIMITS.deployStatusP95Ms}`)
   const thresholdChecks = [
     { name: 'evaluationP95Ms', actual: evaluationP95Ms, limit: LIMITS.evaluationP95Ms, mode: 'max' as const },
     { name: 'deployP95Ms', actual: deployP95Ms, limit: LIMITS.deployP95Ms, mode: 'max' as const },
@@ -357,7 +430,7 @@ try {
   console.log(`TOOL_GROUP_LATENCY_SUMMARY groups=${groupReports.length} probesOk=${groupReports.filter((row) => row.ok).length} samplesPerGroup=${SAMPLES} slowestGroup=${slowest?.group ?? 'none'} slowestTool=${slowest?.tool ?? 'none'} slowestP50Ms=${slowest?.p50Ms ?? 0} slowestP95Ms=${slowest?.p95Ms ?? 0} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk} medianGroupP95Ms=${medianGroupP95Ms}`)
   console.log(`TOOL_GROUP_LATENCY_VERDICT status=${verdict ? 'PASS' : 'FAIL'} checks=${thresholdChecks.length} failed=${thresholdChecks.filter((check) => !check.ok).length} evaluationP95Ms=${Number.isFinite(evaluationP95Ms) ? round(evaluationP95Ms) : 'Infinity'} deployP95Ms=${Number.isFinite(deployP95Ms) ? round(deployP95Ms) : 'Infinity'} sourcesP95Ms=${Number.isFinite(sourcesP95Ms) ? round(sourcesP95Ms) : 'Infinity'} medianGroupP95Ms=${medianGroupP95Ms} auditP95Ms=${Number.isFinite(auditP95Ms) ? round(auditP95Ms) : 'Infinity'} environmentP95Ms=${Number.isFinite(environmentP95Ms) ? round(environmentP95Ms) : 'Infinity'} evalCompareP95Ms=${Number.isFinite(evalCompareP95Ms) ? round(evalCompareP95Ms) : 'Infinity'} deployStatusP95Ms=${Number.isFinite(deployStatusP95Ms) ? round(deployStatusP95Ms) : 'Infinity'} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk}`)
   if (OUT) {
-    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, limits: LIMITS, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
+    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, limits: LIMITS, limitsSource, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
     console.log(`WROTE ${OUT}`)
   }
   if (!verdict) process.exitCode = 1

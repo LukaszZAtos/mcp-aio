@@ -1,12 +1,13 @@
 // Translates server error strings into the request language. The server code
 // keeps its Polish source strings; this table maps each one to its catalog key
 // and fills `{0}` slots captured from template messages.
-import ERROR_SOURCES from './error-sources.json' with { type: 'json' }
+import { readFileSync } from 'node:fs'
 import { st, type ServerLang } from './i18n-server.js'
 
 const exact = new Map<string, string>()
 const templated: Array<{ key: string; re: RegExp }> = []
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const ERROR_SOURCES = JSON.parse(readFileSync(new URL('./error-sources.json', import.meta.url), 'utf8')) as Array<[string, string]>
 
 for (const [source, key] of ERROR_SOURCES) {
   if (source.includes('{0}')) {

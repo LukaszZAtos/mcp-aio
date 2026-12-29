@@ -261,10 +261,10 @@ async function runR544ConsoleChecks(input: {
     const parsed = JSON.parse(raw) as AnyRecord
     return [...(Array.isArray(parsed.queue) ? parsed.queue as AnyRecord[] : []), ...(Array.isArray(parsed.deadLetters) ? parsed.deadLetters as AnyRecord[] : []), ...(Array.isArray(parsed.records) ? parsed.records as AnyRecord[] : [])]
   }
-  const r544UtcDay = new Date().getUTCDay()
+  const r544UtcDay = new Date().getUTCDay() // date-audit: allow expectation is computed from the same UTC day
   const r544OtherDay = (r544UtcDay + 1) % 7
   const r544LocalDay = (tz: string): number => {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).formatToParts(new Date())
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).formatToParts(new Date()) // date-audit: allow timezone weekday check derives expected text from same now
     const weekday = parts.find((entry) => entry.type === 'weekday')?.value ?? 'Sun'
     return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekday)
   }
@@ -4490,7 +4490,7 @@ async function main(): Promise<void> {
         assert.ok(r543L3Audit.some((event) => event.id === r543Alarm1.level3EventId && Number((event.data as AnyRecord).suppressedCount) > 0), 'level-3 audit records suppressed channels')
 
         // Outside the quiet window the webhook is delivered again; manual level-3 works outside the escalation window while automatic level-3 does not.
-        const r543UtcDay = new Date().getUTCDay()
+        const r543UtcDay = new Date().getUTCDay() // date-audit: allow expectation is computed from the same UTC day
         const r543OtherDay = (r543UtcDay + 1) % 7
         const r543OutsideQuiet = await apiCall('/api/observability/retention/schedule', {
           method: 'PUT',
@@ -4519,7 +4519,7 @@ async function main(): Promise<void> {
         assert.equal(r543ManualL3Again.json!.level3Sent, false, 'level 3 is not repeated for the same fingerprint')
 
         // Timezone-aware schedule window: evaluate in the configured zone, validate IANA names, and verify next-window UTC mapping.
-        const r543NowParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date())
+        const r543NowParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date()) // date-audit: allow timezone display check derives expected text from same now
         const r543Part = (type: string): string => r543NowParts.find((entry) => entry.type === type)?.value ?? ''
         const r543ZoneDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(r543Part('weekday'))
         const r543ZoneMinute = Number(r543Part('hour')) * 60 + Number(r543Part('minute'))

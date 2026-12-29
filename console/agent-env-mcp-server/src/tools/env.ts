@@ -2,7 +2,6 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { MEASURED_SCHEMA_TOKENS } from '../lib/schema-tokens.generated.js'
-import { manualSetupByHost } from '../setup-installer.js'
 
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
@@ -981,7 +980,7 @@ export function registerEnvTools(
           toolGroupCounts: Object.fromEntries(TOOL_GROUPS.map((g) => [g.group, g.tools.length])),
           more: 'Counts cover the whole hub; your token may allow fewer groups. tools/list names the tools you can call, tool_search finds one by task, skill_list has whole descriptions.',
           // R403: one line per host that has no write plan, so a user knows what to do by hand.
-          manualSetup: manualSetupByHost(),
+          manualSetup: (await import('../setup-installer.js')).manualSetupByHost(),
         })
       } catch (error) {
         return fail(describeError(error))

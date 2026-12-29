@@ -11,7 +11,7 @@
  * (or `enforce: true`). Token budgets are independent from the R9 per-call and
  * per-session budgets and from the R125 in-memory tool rate limiter.
  */
-import { resolveModelPricing } from './profiler.js'
+import { resolveModelPricing } from './model-pricing.js'
 
 export type TokenBudgetPeriod = 'day' | 'week' | 'month'
 export type TokenBudgetMode = 'report' | 'enforce' | 'log-only'

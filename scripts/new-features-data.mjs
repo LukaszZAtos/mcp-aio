@@ -1038,10 +1038,9 @@ const statusDoctor = {
   toolsListChanged: false,
 }
 
-const playbooksSrc = source[PLAYBOOKS_LIB]
-const playbookBlock = mustMatch(playbooksSrc, /export const PLAYBOOKS: Playbook\[\] = \[([\s\S]*?)\n\]\n\nexport const PLAYBOOK_IDS/, PLAYBOOKS_LIB)[1]
-const playbookIds = [...playbookBlock.matchAll(/\n    id: '([^']+)'/g)].map((m) => m[1])
-if (playbookIds.length !== 6) fail(`${PLAYBOOKS_LIB}: expected six playbooks, found ${playbookIds.length}`)
+const playbooksData = JSON.parse(await readFile(join(ROOT, 'console/agent-env-mcp-server/src/lib/playbooks-data.json'), 'utf8'))
+const playbookIds = Array.isArray(playbooksData) ? playbooksData.map((playbook) => playbook.id).filter(Boolean) : []
+if (playbookIds.length !== 6) fail(`${PLAYBOOKS_LIB}: expected six playbooks in playbooks-data.json, found ${playbookIds.length}`)
 const playbookPrefix = mustMatch(source[SKILLS_EXT], /export const PLAYBOOK_SKILL_PREFIX = '([^']+)'/, SKILLS_EXT)[1]
 const skillsBaseUriNew = mustMatch(source[SKILLS_EXT], /export const SKILLS_BASE_URI = '([^']+)'/, SKILLS_EXT)[1]
 for (const needle of ['containsSecret(instructions)', "source: 'builtin'", 'saved ?? builtinSkill', "args.name.startsWith('skill://')", 'if (!saved) return fail(', 'playbookSkillName(playbook.id)']) {

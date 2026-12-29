@@ -129,10 +129,10 @@ export interface BrowserDiagnosticsDeps {
   context?: { sessionId: string; agent: string; ownerId?: string | null }
 }
 
-function resolveBrowserSession(
+async function resolveBrowserSession(
   sessions: InteractiveBrowserManager | undefined,
   requested?: string,
-): { id: string } | { error: ToolTextResult } {
+): Promise<{ id: string } | { error: ToolTextResult }> {
   if (!sessions) {
     return {
       error: fail(
@@ -143,7 +143,7 @@ function resolveBrowserSession(
   }
   const trimmed = requested?.trim()
   if (trimmed) return { id: trimmed }
-  const open = sessions.listSessions()
+  const open = await sessions.listSessions()
   if (open.length === 0) {
     return {
       error: fail(
@@ -310,7 +310,7 @@ export function registerBrowserTools(
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
-      const resolved = resolveBrowserSession(sessions, args.sessionId)
+      const resolved = await resolveBrowserSession(sessions, args.sessionId)
       if ('error' in resolved) return resolved.error
       if (!sessions) {
         return fail('No browser session is attached.', 'Start one with browser_session_start first.')
@@ -385,7 +385,7 @@ export function registerBrowserTools(
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
-      const resolved = resolveBrowserSession(sessions, args.sessionId)
+      const resolved = await resolveBrowserSession(sessions, args.sessionId)
       if ('error' in resolved) return resolved.error
       if (!sessions) {
         return fail('No browser session is attached.', 'Start one with browser_session_start first.')
@@ -451,7 +451,7 @@ export function registerBrowserTools(
         if (pageArgs.error) return pageArgs.error
         const detail = resolveDetail(args.detail)
         const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
-        const page = paginateItems(sessions.listSessions(), pageArgs.window)
+        const page = paginateItems(await sessions.listSessions(), pageArgs.window)
         const rows =
           detail === 'full'
             ? page.items

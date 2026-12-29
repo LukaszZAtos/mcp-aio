@@ -27,7 +27,7 @@ import { DIRECTORY_MIME_TYPE, SkillsExtension, skillEntry } from '@modelcontextp
 import type { DirectoryResource, Skill, SkillReadResult, SkillSource } from '@modelcontextprotocol/server/ext/skills'
 
 import { resolveInsideReal } from './fsx.js'
-import { approvedVersion } from './skill-vectors.js'
+import { approvedVersion } from './skill-approval.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
 import { redactText } from './redact.js'
