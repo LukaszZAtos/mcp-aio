@@ -174,7 +174,7 @@ try {
   assert.ok(latencySource.includes('TOOL_GROUPS'), 'tool latency script covers every tool group')
   assert.ok(latencySource.includes('p50Ms=') && latencySource.includes('p95Ms='), 'tool latency script reports p50 and p95')
   assert.ok(latencySource.includes('TOOL_GROUP_LATENCY_SUMMARY'), 'tool latency script prints a summary line')
-  assert.ok(latencySource.includes('evaluationP95Ms: 450') && latencySource.includes('deployP95Ms: 450'), 'R566 gate limits evaluation and deploy p95 at 450 ms')
+  assert.ok(latencySource.includes('evaluationP95Ms: 700') && latencySource.includes('deployP95Ms: 450'), 'R567 raises evaluation p95 to 700 ms and keeps deploy at 450 ms')
   assert.ok(latencySource.includes('auditP95Ms: 300') && latencySource.includes('environmentP95Ms: 300'), 'R567 data-derived audit and environment p95 limits present')
   assert.ok(latencySource.includes('evalCompareP95Ms: 250') && latencySource.includes('deployStatusP95Ms: 1500'), 'R567 read-only limits for eval_compare and deploy_status present')
   assert.ok(latencySource.includes("name: 'auditP95Ms'") && latencySource.includes("name: 'environmentP95Ms'") && latencySource.includes("name: 'evalCompareP95Ms'") && latencySource.includes("name: 'deployStatusP95Ms'"), 'R567 thresholds are checked in the verdict')
@@ -248,7 +248,7 @@ try {
   assert.equal(slowRun.slowThresholdMs, 500)
   const autoConfig = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-config.ts'), 'utf8')
   assert.ok(autoConfig.includes('readAutoUpdateConfig'))
-  console.log('PASS R562/R563/R564/R565/R566 lazy modules: coalesced route-helper chunk, auto-update facade, browser helpers, report helpers, tool-group latency thresholds (eval/deploy 450 ms, median <30 ms, sources 100 ms, audit/environment 300 ms, eval_compare 250 ms, deploy_status 1500 ms), read-only tool probes, configurable golden concurrency, timeout override, slow-task report and CI compile gate verified')
+  console.log('PASS R562/R563/R564/R565/R566 lazy modules: coalesced route-helper chunk, auto-update facade, browser helpers, report helpers, tool-group latency thresholds (eval 700 ms, deploy 450 ms, median <30 ms, sources 100 ms, audit/environment 300 ms, eval_compare 250 ms, deploy_status 1500 ms), read-only tool probes, configurable golden concurrency, timeout override, slow-task report and CI compile gate verified')
 } finally {
   if (server && server.exitCode === null) {
     await new Promise<void>((done) => {

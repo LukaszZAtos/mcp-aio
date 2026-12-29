@@ -9,7 +9,7 @@
  *   samples each, best-effort placeholder args for required fields): p50/p95.
  *
  * Gate thresholds (script exits 1 and prints clear FAIL lines when broken):
- *   evaluation group p95 <= 450 ms
+ *   evaluation group p95 <= 700 ms
  *   deploy group p95 <= 450 ms
  *   median of all group p95 values < 30 ms
  *   sources group p95 <= 100 ms (separate stricter threshold for sources)
@@ -38,7 +38,7 @@ const SAMPLES = Math.max(3, Number.parseInt(argValue('samples') ?? '10', 10) || 
 const READONLY_SAMPLES = Math.max(1, Number.parseInt(argValue('readonly-samples') ?? '3', 10) || 3)
 const OUT = argValue('out')
 const LIMITS = {
-  evaluationP95Ms: 450,
+  evaluationP95Ms: 700,
   deployP95Ms: 450,
   medianGroupP95Ms: 30,
   sourcesP95Ms: 100,

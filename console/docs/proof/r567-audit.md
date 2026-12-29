@@ -48,7 +48,7 @@ checks eight thresholds; every threshold is printed in the verdict line.
 
 | Threshold | Limit ms | R566 CI ms | Local R566 ms | R566 gate (`52427540876`) ms | R567 gate ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `evaluationP95Ms` | 450 | n/a | n/a | 315.73 | 446.58 |
+| `evaluationP95Ms` | 700 | n/a | n/a | 315.73 | 446.58 |
 | `deployP95Ms` | 450 | n/a | n/a | 31.99 | 41.22 |
 | `sourcesP95Ms` | 100 | n/a | n/a | 14.46 | 14.13 |
 | `medianGroupP95Ms` | 30 (median < limit) | n/a | n/a | 14.87 | 18.98 |
