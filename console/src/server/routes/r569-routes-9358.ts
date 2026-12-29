@@ -1,10 +1,24 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  OutcomeStore: any
+  __lazy568_1: any
+  __lazy568_13: any
+  __lazy568b_0: any
+  describeError: any
+  loadCurrentTriggerManifest: any
+  ownerAccessFor: any
+  requireAnyScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -40,8 +54,8 @@ export function register(app: Express, deps: R569Deps): void {
       stores.traces.read({ limit: 5000, access }),
       outcomesStore.all(),
     ])
-    const ownedSessionIds = new Set(
-      traces.map((trace) => trace.sessionId).filter((id): id is string => typeof id === 'string' && id.length > 0),
+    const ownedSessionIds = new Set<string>(
+      traces.map((trace: any) => trace.sessionId).filter((id: any): id is string => typeof id === 'string' && id.length > 0),
     )
     const { filterOutcomesToOwnedSessions, computeSkillEffectiveness } = await import('../route-helpers-r567.js')
     const outcomes = filterOutcomesToOwnedSessions(outcomesData.records, ownedSessionIds, access.operator === true)
@@ -108,7 +122,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     const { repoSkillSlug } = await __lazy568b_0()
-    const slugs = [...new Set(parsed.data.candidates.map((c) => repoSkillSlug(c)))]
+    const slugs = [...new Set(parsed.data.candidates.map((c: any) => repoSkillSlug(c)))]
     const loaded = await Promise.all(slugs.map((slug) => stores.skills.read(slug, true).catch(() => null)))
     const installedSkills = loaded.filter((item): item is NonNullable<typeof item> => item !== null)
     const report = ((await __lazy568b_0()).evaluateRepoSkillCandidates)({
@@ -140,7 +154,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-repo-apply-request' })
       return
     }
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const result = await ((await __lazy568b_0()).applyRepoSkillCandidate)({
       candidate: parsed.data.candidate,
       skills: stores.skills,
@@ -175,7 +189,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const report = await ((await __lazy568_13()).previewRepoSkills)(parsed.data, stores.config, stores.skills, stores.secrets)
       sendRedactedJson(res, 200, { ok: true, ...report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
     }
   })
@@ -183,7 +197,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.get('/api/skills/installed-sources', requireAnyScope(['skills:read', 'memory:read']), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const list = await stores.skills.list()
-    const items = list.map((skill) => ({
+    const items = list.map((skill: any) => ({
       slug: skill.slug,
       name: skill.name,
       latestVersion: skill.latestVersion ?? 'v1',

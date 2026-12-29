@@ -1,10 +1,20 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import { readFileSync as readFileSync } from 'node:fs'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  collectProductReportWithAlerts: any
+  describeError: any
+  hub: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  shippedAsset: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -25,7 +35,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const report = await collectProductReportWithAlerts(lang)
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error), code: 'PRODUCT_METRICS_UNAVAILABLE' })
     }
   })
@@ -38,7 +48,7 @@ export function register(app: Express, deps: R569Deps): void {
       const file = shippedAsset('docs/proof-agent-ux/eval.json')
       const report = JSON.parse(readFileSync(file, 'utf8')) as unknown
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error), code: 'AGENT_UX_EVAL_UNAVAILABLE' })
     }
   })
@@ -50,7 +60,7 @@ export function register(app: Express, deps: R569Deps): void {
       const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 200) : 50
       const optimizations = await stores.optimizationJournal.list({ skillSlug, limit })
       sendRedactedJson(res, 200, { optimizations })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -60,7 +70,7 @@ export function register(app: Express, deps: R569Deps): void {
       const findings = await stores.optimizationJournal.analyzeTracesAndGenerateInsights(stores.traces)
       hub.publish('optimization_journal_updated', { action: 'analyzed', findingsCount: findings.length })
       sendRedactedJson(res, 200, { analyzedAt: new Date().toISOString(), totalFindings: findings.length, findings })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })

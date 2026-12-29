@@ -4189,7 +4189,7 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
 
     // 5. Prefix hashes and the frozen recall hash are untouched.
     const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
-    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '91ccb370fef3652c49f0fccc8974b78afb604b44101690e130824508eab5bfff')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), 'fd23f87f243fccc1ff2bbfb6026fd9b6a8203d1d2a270005f4a209de462e9e9c')
     const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
     assert.equal(Object.keys(prefix.profiles).length, 7)
     assert.equal(prefix.profiles.gateway?.tools, 5)

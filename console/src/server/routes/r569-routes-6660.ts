@@ -1,10 +1,34 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  buildRetentionAuditXlsx: any
+  configAuditSigningMetadata: any
+  createHash: any
+  createHmac: any
+  describeError: any
+  envLogOnlyUntilValue: any
+  headerClientRowsInRange: any
+  headerCompatibilitySnapshot: any
+  headerMethodRowsInRange: any
+  headerToolRowsInRange: any
+  reconcileGateExpiry: any
+  reconcileOldKeyExpiry: any
+  recordConfigAudit: any
+  redactText: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  resolveConfigAuditKeyring: any
+  resolveHeaderMismatchRuntime: any
+  sendRedactedJson: any
+  signConfigAuditBody: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -174,7 +198,7 @@ export function register(app: Express, deps: R569Deps): void {
         stats,
         categories: ['key', 'policy', 'flag', 'limit', 'trusted_description', 'other'],
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -199,7 +223,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const stats = await stores.configAudit.stats()
       sendRedactedJson(res, 200, { ok: true, ...result, stats })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -521,13 +545,13 @@ export function register(app: Express, deps: R569Deps): void {
         parsed.data.methodAlertThresholds === undefined &&
         parsed.data.methodMaxMismatchThresholds === undefined)
     ) {
-      const thresholdError = !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'alertThresholdPct')
+      const thresholdError = !parsed.success && parsed.error.issues.some((issue: any) => issue.path[0] === 'alertThresholdPct')
       const discrepancyError =
-        !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'newClientDiscrepancyThreshold')
+        !parsed.success && parsed.error.issues.some((issue: any) => issue.path[0] === 'newClientDiscrepancyThreshold')
       const methodThresholdError =
-        !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'methodAlertThresholds')
+        !parsed.success && parsed.error.issues.some((issue: any) => issue.path[0] === 'methodAlertThresholds')
       const methodMaxError =
-        !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'methodMaxMismatchThresholds')
+        !parsed.success && parsed.error.issues.some((issue: any) => issue.path[0] === 'methodMaxMismatchThresholds')
       sendRedactedJson(res, 400, {
         ok: false,
         error: methodMaxError
@@ -559,7 +583,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       return
     }
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const previousState = stores.runtimeSettings.getState()
     const modeRequested = parsed.data.mode !== undefined || parsed.data.logOnlyUntil !== undefined
     const targetMode = parsed.data.mode ?? previousState.mcpHeaderMismatchMode ?? 'error'
@@ -722,7 +746,7 @@ export function register(app: Express, deps: R569Deps): void {
         updatedAt: modeResult.updatedAt,
         updatedBy: modeResult.updatedBy,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-header-mismatch-mode', message: describeError(error) })
     }
   })
@@ -732,7 +756,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       await reconcileGateExpiry().catch(() => undefined)
       sendRedactedJson(res, 200, await stores.configAudit.verifyChain())
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -748,7 +772,7 @@ export function register(app: Express, deps: R569Deps): void {
         const normalized = typeof text === 'string' ? text : 'null'
         return /[",\r\n]/.test(normalized) ? `"${normalized.replace(/"/g, '""')}"` : normalized
       }
-      const jsonlText = entries.map((entry) => redactText(`${JSON.stringify(entry)}\n`)).join('')
+      const jsonlText = entries.map((entry: any) => redactText(`${JSON.stringify(entry)}\n`)).join('')
       const csvLines = ['id,at,actor,actorRole,category,action,target,before,after,note']
       for (const entry of entries) {
         const line = [
@@ -805,7 +829,7 @@ export function register(app: Express, deps: R569Deps): void {
         algorithm: sig.algorithm,
         keyId: sig.keyId,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -820,7 +844,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...configAuditSigningMetadata(Date.now(), stores.configAuditKeyring.snapshot()),
         history: state.history,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

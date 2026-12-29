@@ -1,10 +1,23 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  bridgePolicyStore: any
+  describeError: any
+  hub: any
+  newSessionId: any
+  notifyToolsListChanged: any
+  outputGuardrailStore: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -121,7 +134,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { error: 'Podaj nazwę narzędzia i obiekt argumentów.' })
       return
     }
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     const sessionId = parsed.data.sessionId?.trim() || `bridge_${newSessionId()}`
     const started = Date.now()
     const decision = await bridgePolicyStore.evaluateCall(
@@ -183,8 +196,8 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const rawFinalText =
         (post.result.content ?? [])
-          .filter((c) => c.type === 'text' && typeof c.text === 'string')
-          .map((c) => c.text!)
+          .filter((c: any) => c.type === 'text' && typeof c.text === 'string')
+          .map((c: any) => c.text!)
           .join('\n') || outcome.text
       const guard = await outputGuardrailStore.inspectAndRecord({
         text: rawFinalText,
@@ -255,7 +268,7 @@ export function register(app: Express, deps: R569Deps): void {
           },
         },
       })
-    } catch (error) {
+    } catch (error: any) {
       const durationMs = Date.now() - started
       const errMsg = describeError(error)
       await bridgePolicyStore.recordOutcome(req.params.id!, false, errMsg.slice(0, 200))
@@ -281,7 +294,7 @@ export function register(app: Express, deps: R569Deps): void {
       hub.publish('mcp_bridge_updated', { action: 'removed', serverId: outcome.id })
       notifyToolsListChanged()
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

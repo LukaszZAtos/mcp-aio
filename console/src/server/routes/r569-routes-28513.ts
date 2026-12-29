@@ -1,11 +1,31 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { CatalogProvider as CatalogProvider } from '../../../agent-env-mcp-server/src/lib/unified-catalog.js'
 import type { UnifiedCatalogInput as UnifiedCatalogInput } from '../../../agent-env-mcp-server/src/lib/unified-catalog.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  __lazy568_2: any
+  basename: any
+  describeError: any
+  dirname: any
+  externalMcpSessions: any
+  hub: any
+  mapTrainingCheckpointsForAuditReport: any
+  probeHostCli: any
+  readTextFile: any
+  recordConfigAudit: any
+  requireAdminScope: any
+  requireAnyScope: any
+  requireOperatorRole: any
+  requireScope: any
+  resolveInsideReal: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  walk: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -34,7 +54,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const history = await stores.coordinationHub.listSessionReportExportHistory()
       sendRedactedJson(res, 200, { history })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -82,7 +102,7 @@ export function register(app: Express, deps: R569Deps): void {
         reportSha256: report.reportSha256,
       })
       sendRedactedJson(res, 200, { report, history })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -125,7 +145,7 @@ export function register(app: Express, deps: R569Deps): void {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
       res.setHeader('Content-Disposition', `attachment; filename="${report.markdownFileName}"`)
       res.status(200).send(report.markdownContent)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -144,7 +164,7 @@ export function register(app: Express, deps: R569Deps): void {
         },
       )
       sendRedactedJson(res, 200, { overview })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -179,7 +199,7 @@ export function register(app: Express, deps: R569Deps): void {
         avgProbeRttMs: result.probeReceipt.avgProbeRttMs,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -206,7 +226,7 @@ export function register(app: Express, deps: R569Deps): void {
         })
       }
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -255,7 +275,7 @@ export function register(app: Express, deps: R569Deps): void {
         heartbeatMonitor: overview.heartbeatMonitor,
         overview,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -297,7 +317,7 @@ export function register(app: Express, deps: R569Deps): void {
         disconnectedServersCount: result.heartbeatMonitor.disconnectedServersCount,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -333,7 +353,7 @@ export function register(app: Express, deps: R569Deps): void {
         disconnectedServersCount: result.heartbeatMonitor.disconnectedServersCount,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -361,7 +381,7 @@ export function register(app: Express, deps: R569Deps): void {
         },
       )
       sendRedactedJson(res, 200, { flowchart })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -403,7 +423,7 @@ export function register(app: Express, deps: R569Deps): void {
         currentActiveNodeId: outcome.flowchart.currentActiveNodeId,
       })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -420,7 +440,7 @@ export function register(app: Express, deps: R569Deps): void {
         req.params.id,
       )
       sendRedactedJson(res, 200, { swarm })
-    } catch (error) {
+    } catch (error: any) {
       const message = describeError(error)
       sendRedactedJson(res, message.startsWith('PROJECT_NOT_FOUND:') ? 404 : 500, { error: message })
     }
@@ -470,7 +490,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const projectStatus = await stores.orchestrator.getProject(req.params.id)
       sendRedactedJson(res, 200, { swarm, projectStatus })
-    } catch (error) {
+    } catch (error: any) {
       const message = describeError(error)
       sendRedactedJson(res, message.startsWith('PROJECT_NOT_FOUND:') ? 404 : 500, { error: message })
     }
@@ -490,7 +510,7 @@ export function register(app: Express, deps: R569Deps): void {
         req.params.id,
       )
       sendRedactedJson(res, 200, { telemetry })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -544,7 +564,7 @@ export function register(app: Express, deps: R569Deps): void {
         createdArrowId: outcome.createdArrowId,
         board,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -570,7 +590,7 @@ export function register(app: Express, deps: R569Deps): void {
         projectId,
       )
       sendRedactedJson(res, 200, { analytics })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -586,7 +606,7 @@ export function register(app: Express, deps: R569Deps): void {
         traces: stores.traces,
       })
       sendRedactedJson(res, 200, { overview })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -626,7 +646,7 @@ export function register(app: Express, deps: R569Deps): void {
         benchmarkRun: outcome.benchmarkRun,
         overview: outcome.overview,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -657,7 +677,7 @@ export function register(app: Express, deps: R569Deps): void {
         },
       )
       sendRedactedJson(res, 200, { telemetry })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -697,7 +717,7 @@ export function register(app: Express, deps: R569Deps): void {
         capturedFrame: outcome.capturedFrame,
         telemetry: outcome.telemetry,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -724,7 +744,7 @@ export function register(app: Express, deps: R569Deps): void {
         },
       )
       sendRedactedJson(res, 200, { analytics })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -769,7 +789,7 @@ export function register(app: Express, deps: R569Deps): void {
         report,
         history,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -811,7 +831,7 @@ export function register(app: Express, deps: R569Deps): void {
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Content-Disposition', `attachment; filename="${report.pdfFileName}"`)
       res.status(200).send(pdfBuffer)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -824,7 +844,7 @@ export function register(app: Express, deps: R569Deps): void {
         runs: stores.runs,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -857,7 +877,7 @@ export function register(app: Express, deps: R569Deps): void {
         receiptSha256: report.recentScansHistory[0]?.receiptSha256 ?? null,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -879,7 +899,7 @@ export function register(app: Express, deps: R569Deps): void {
         overallComplianceScorePct: outcome.report.summary.overallComplianceScorePct,
       })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -918,7 +938,7 @@ export function register(app: Express, deps: R569Deps): void {
         config: report.config,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -949,7 +969,7 @@ export function register(app: Express, deps: R569Deps): void {
       limit,
       hubSkills: async (): Promise<UnifiedCatalogInput[]> => {
         const list = await stores.skills.list()
-        return list.map((s) => ({
+        return list.map((s: any) => ({
           name: s.name,
           slug: s.slug,
           description: s.description,
@@ -990,7 +1010,7 @@ export function register(app: Express, deps: R569Deps): void {
       localSkills: async (): Promise<UnifiedCatalogInput[]> => {
         const entries = await walk(stores.config.workspaceDir, { limit: 200, depth: 4, includeHidden: true })
         const skillFiles = entries
-          .filter((e) => e.path.endsWith('/SKILL.md') || e.path === 'SKILL.md')
+          .filter((e: any) => e.path.endsWith('/SKILL.md') || e.path === 'SKILL.md')
           .slice(0, 40)
         const out: UnifiedCatalogInput[] = []
         for (const file of skillFiles) {

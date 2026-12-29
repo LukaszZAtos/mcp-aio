@@ -384,3 +384,7 @@ R565 loads skill semantic/reindex and SLA metrics export helpers lazily inside t
 ## R569 route modules, eager <2.5 MB, 10-run p95 window and server.mjs gate limit
 
 `server.ts` is split into 43 route modules; `server.mjs` is 542,195 bytes and the static eager graph 2,479,936 bytes (<2.5 MB). The latency gate reads 10 CI artifacts, derives limits as `ceil5(max(observed) * 1.5)` with a 25 ms floor, stores `limitsTrend` and prints `TOOL_GROUP_LATENCY_LIMITS_TREND`; the Call Health panel shows first/last limit and direction per metric. The startup gate adds a separate 700,000-byte `server.mjs` limit (`STARTUP_SERVER_MJS`) and logs `STARTUP_COLD_CACHE_COST` from raw vs cached compile medians. `date-audit --fix` proposes `date-audit: allow` markers and CI uploads `date-audit-report.json`.
+
+## R570 typed modules, CI checkout retry and eager graph under 2.2 MB
+
+Route modules dropped `@ts-nocheck` and use explicit `R569Deps` interfaces. `Real Chromium` (20 min) and `Console container image` (30 min) cap `actions/checkout` at 4 minutes and retry with a shallow fetch up to 4 times with backoff. `call-health-browser.mjs` verifies the latency-limits endpoint and Call Health panel in six languages. `osiris_report` adds `regressions-csv` and `minZeroRegressionPct`. `server.ts` becomes a 151-line entry over `server-core.ts`; static eager graph is 20,256 bytes.

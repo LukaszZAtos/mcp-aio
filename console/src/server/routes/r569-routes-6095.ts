@@ -1,13 +1,35 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { ImprovementCategory as ImprovementCategory } from '../../../agent-env-mcp-server/src/store/continuous-improvement.js'
 import type { ImprovementDecision as ImprovementDecision } from '../../../agent-env-mcp-server/src/store/continuous-improvement.js'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import type { Client as Client } from '@modelcontextprotocol/client'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  InMemoryTransport: any
+  OobApprovalStore: any
+  __lazy_2: any
+  __lazy_3: any
+  approvalsOutOfBandEnabled: any
+  buildMcpServerInstance: any
+  consentDenial: any
+  continuousImprovementDeps: any
+  createMcpClient: any
+  describeError: any
+  hub: any
+  newSessionId: any
+  notifyToolsListChanged: any
+  oobApprovalsFileFor: any
+  recordConfigAudit: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -43,7 +65,7 @@ export function register(app: Express, deps: R569Deps): void {
         markdown: ((await __lazy_2()).renderContinuousImprovementReport)(report),
         experiments: await stores.continuousImprovement.list({ limit: 100 }),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error), code: 'CONTINUOUS_IMPROVEMENT_REPORT_UNAVAILABLE' })
     }
   })
@@ -68,7 +90,7 @@ export function register(app: Express, deps: R569Deps): void {
         limit,
       })
       sendRedactedJson(res, 200, { count: experiments.length, experiments })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -77,13 +99,13 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const parsed = z.object({ limit: z.number().int().min(1).max(3).optional() }).safeParse(req.body ?? {})
       if (!parsed.success) {
-        sendRedactedJson(res, 400, { error: parsed.error.issues.map((issue) => issue.message).join('; ') })
+        sendRedactedJson(res, 400, { error: parsed.error.issues.map((issue: any) => issue.message).join('; ') })
         return
       }
       const input = await ((await __lazy_3()).collectCycleInput)(continuousImprovementDeps())
       const result = ((await __lazy_2()).buildCycleProposals)(input, parsed.data.limit ?? 3)
       sendRedactedJson(res, 200, { ok: true, ...result })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error), code: 'CONTINUOUS_IMPROVEMENT_CYCLE_UNAVAILABLE' })
     }
   })
@@ -93,7 +115,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const report = await stores.patternAnalyzer.analyze(stores.traces, stores.runs)
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -140,7 +162,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       let resolvedMacroName = parsed.data.macroName ?? parsed.data.name
       let resolvedTitle = parsed.data.title
       let resolvedDescription = parsed.data.description
@@ -153,7 +175,7 @@ export function register(app: Express, deps: R569Deps): void {
 
       if (parsed.data.patternId && (!resolvedSteps || !resolvedSequence)) {
         const report = await stores.patternAnalyzer.analyze(stores.traces, stores.runs)
-        const pattern = report.patterns.find((p) => p.id === parsed.data.patternId)
+        const pattern = report.patterns.find((p: any) => p.id === parsed.data.patternId)
         if (!pattern) {
           sendRedactedJson(res, 404, { error: `Nie znaleziono wzorca sekwencji "${parsed.data.patternId}".` })
           return
@@ -200,7 +222,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       notifyToolsListChanged()
       sendRedactedJson(res, 201, { macro })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -215,7 +237,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { error: 'Nieprawidłowe argumenty wywołania Macro-Toola.' })
       return
     }
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     const sessionId = parsed.data.sessionId?.trim() || `macro_${newSessionId()}`
     let client: Client | null = null
     let closeServer: (() => Promise<void>) | null = null
@@ -225,19 +247,19 @@ export function register(app: Express, deps: R569Deps): void {
         sessionId,
         agent: `macro:${caller.label}`,
         enforcePolicyGates: true,
-        onApprovalRequired: (approvalId, tool, reason) => {
+        onApprovalRequired: (approvalId: any, tool: any, reason: any) => {
           hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
         },
       })
       await server.connect(serverTransport)
       closeServer = () => server.close()
       client = await createMcpClient({ name: 'macro-tool-executor', version: stores.config.version })
-      await client.connect(clientTransport)
+      await client!.connect(clientTransport)
 
       const outcome = await stores.patternAnalyzer.executeMacroTool(
         req.params.id!,
         parsed.data.args,
-        async (toolName, toolArgs) => {
+        async (toolName: any, toolArgs: any) => {
           const result = await client!.callTool({
             name: toolName,
             arguments: toolArgs,
@@ -252,7 +274,7 @@ export function register(app: Express, deps: R569Deps): void {
         },
       )
       sendRedactedJson(res, 200, { outcome })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     } finally {
       await client?.close().catch(() => undefined)
@@ -265,7 +287,7 @@ export function register(app: Express, deps: R569Deps): void {
       const removed = await stores.patternAnalyzer.deleteMacro(req.params.id!)
       if (removed) notifyToolsListChanged()
       sendRedactedJson(res, removed ? 200 : 404, { removed })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -282,7 +304,7 @@ export function register(app: Express, deps: R569Deps): void {
         goals: stores.goals,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -319,7 +341,7 @@ export function register(app: Express, deps: R569Deps): void {
         goals: stores.goals,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -341,13 +363,13 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const entry = await stores.roiEngine.storeCacheEntry({
         ...parsed.data,
         producerAgent: parsed.data.producerAgent ?? caller.label,
       })
       sendRedactedJson(res, 201, { entry })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -366,13 +388,13 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const lookup = await stores.roiEngine.lookupCache({
         ...parsed.data,
         consumerAgent: parsed.data.consumerAgent ?? caller.label,
       })
       sendRedactedJson(res, 200, lookup)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -384,7 +406,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await stores.roiEngine.invalidateCache({ id, toolName, tag })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -405,7 +427,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const evaluation = await stores.roiEngine.evaluateBudgetGuard(parsed.data, stores.patternAnalyzer)
       sendRedactedJson(res, 200, evaluation)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -421,20 +443,20 @@ export function register(app: Express, deps: R569Deps): void {
       const allApprovals = await store.list({ includeInactive: true })
       const statusCounts = { pending: 0, approved: 0, rejected: 0, expired: 0, consumed: 0 }
       for (const item of allApprovals) {
-        if (item.status in statusCounts) statusCounts[item.status] += 1
+        if (item.status in statusCounts) (statusCounts as Record<string, number>)[item.status] += 1
       }
       const approvals = status
-        ? allApprovals.filter((item) => item.status === status)
+        ? allApprovals.filter((item: any) => item.status === status)
         : includeInactive
           ? allApprovals
-          : allApprovals.filter((item) => item.status === 'pending')
+          : allApprovals.filter((item: any) => item.status === 'pending')
       sendRedactedJson(res, 200, {
         ok: true,
         enabled: approvalsOutOfBandEnabled(stores.config),
         approvals,
         statusCounts,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -451,11 +473,11 @@ export function register(app: Express, deps: R569Deps): void {
     }
     try {
       const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile), {
-        onEvent: async (event) => {
+        onEvent: async (event: any) => {
           await stores.events.record(event).catch(() => undefined)
         },
       })
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const result = await store.decide(req.params.id!, parsed.data.decision, caller?.label ?? 'operator', parsed.data.note ?? null)
       if (!result.ok) {
         const status = result.reason === 'not_found' ? 404 : result.reason === 'expired' ? 409 : 409
@@ -480,7 +502,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('approval_updated', { approvalId: result.record.id, status: result.record.status })
       sendRedactedJson(res, 200, { ok: true, approval: result.record })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

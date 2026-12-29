@@ -1,13 +1,51 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { WebhookRecord as WebhookRecord } from '../../../agent-env-mcp-server/src/store/automations.js'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import type { Client as Client } from '@modelcontextprotocol/client'
 import type { DojoTemplateCategory as DojoTemplateCategory } from '../../../agent-env-mcp-server/src/store/dojo-templates-executive.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  InMemoryTransport: any
+  OutcomeStore: any
+  __lazy568_0: any
+  __lazy568_14: any
+  buildAgentExecutiveSummary: any
+  buildMcpServerInstance: any
+  createMcpClient: any
+  demoMode: any
+  describeError: any
+  dojoReplayStore: any
+  dojoSchedulerService: any
+  executeAutomationTarget: any
+  hasSeedRows: any
+  hub: any
+  latencyMonitor: any
+  loadTimelineDebugger: any
+  localizeSeed: any
+  memoryFusionStore: any
+  newSessionId: any
+  observeDashboardRead: any
+  recordConfigAudit: any
+  renderPromptTemplate: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  resolveServerLang: any
+  resourceGovernor: any
+  runner: any
+  sendRedactedJson: any
+  st: any
+  startWorkflowAgentRun: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  stripSeedEntries: any
+  toolHookStore: any
+  tracePromptOptimizer: any
+  trainingSessions: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -144,7 +182,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const snapshot = await stores.browserSessions.startSession(parsed.data)
       sendRedactedJson(res, 201, { snapshot })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -184,7 +222,7 @@ export function register(app: Express, deps: R569Deps): void {
         snapshot = await stores.browserSessions.inspect(sessionId, { selector: parsed.data.selector })
       }
       sendRedactedJson(res, 200, { snapshot })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -221,7 +259,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       let resolvedSecretName = parsed.data.secretName?.trim() || null
       if (parsed.data.apiKey?.trim()) {
         const autoName =
@@ -251,7 +289,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('inference_updated', { action: 'added', providerId: provider.id })
       sendRedactedJson(res, 201, { provider })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -279,7 +317,7 @@ export function register(app: Express, deps: R569Deps): void {
         sendRedactedJson(res, 404, { error: 'Nie znaleziono dostawcy AI.' })
         return
       }
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       let nextSecretName = parsed.data.secretName
       if (!existing.builtin && parsed.data.apiKey?.trim()) {
         const targetSecretName =
@@ -308,7 +346,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('inference_updated', { action: 'updated', providerId: provider.id })
       sendRedactedJson(res, 200, { provider })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -318,7 +356,7 @@ export function register(app: Express, deps: R569Deps): void {
       const provider = await stores.inference.setDefault(req.params.id!)
       hub.publish('inference_updated', { action: 'default_changed', providerId: provider.id })
       sendRedactedJson(res, 200, { provider })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -331,7 +369,7 @@ export function register(app: Express, deps: R569Deps): void {
         Math.min(stores.config.inferenceTimeoutMs, 20_000),
       )
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -361,7 +399,7 @@ export function register(app: Express, deps: R569Deps): void {
         .catch(() => undefined)
       hub.publish('inference_updated', { action: 'tested', providerId: result.providerId, ok: result.ok })
       sendRedactedJson(res, 200, { result })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -415,7 +453,7 @@ export function register(app: Express, deps: R569Deps): void {
         usageTokens: turn.usageTokens,
         text: turn.text,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -426,7 +464,7 @@ export function register(app: Express, deps: R569Deps): void {
       const limit = Number.isFinite(limitRaw) ? limitRaw : 25
       const report = await latencyMonitor.getMonitorReport(limit)
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -446,7 +484,7 @@ export function register(app: Express, deps: R569Deps): void {
       const report = await latencyMonitor.getMonitorReport(25)
       hub.publish('inference_updated', { action: 'latency_probed', count: samples.length })
       sendRedactedJson(res, 200, { samples, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -456,7 +494,7 @@ export function register(app: Express, deps: R569Deps): void {
       const outcome = await stores.inference.remove(req.params.id!)
       hub.publish('inference_updated', { action: 'removed', providerId: outcome.id })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -466,7 +504,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const state = await stores.rag.listCollections()
       sendRedactedJson(res, 200, state)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -488,7 +526,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.rag.ingestText(parsed.data)
       hub.publish('rag_updated', { action: 'ingested', docId: result.document.id, collection: result.document.collection })
       sendRedactedJson(res, result.replaced ? 200 : 201, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -509,7 +547,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.rag.indexWorkspace(parsed.data)
       hub.publish('rag_updated', { action: 'workspace_indexed', collection: result.collection, indexedFiles: result.indexedFiles })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -528,7 +566,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await stores.rag.search(parsed.data)
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -544,7 +582,7 @@ export function register(app: Express, deps: R569Deps): void {
       const removedCount = await stores.rag.deleteCollection(req.params.name!)
       if (removedCount > 0) hub.publish('rag_updated', { action: 'collection_deleted', collection: req.params.name! })
       sendRedactedJson(res, 200, { removedCount })
-    } catch (error) {
+    } catch (error: any) {
       const { InvalidRagCollectionError } = await import('../../../agent-env-mcp-server/src/store/rag.js')
       if (!(error instanceof InvalidRagCollectionError)) throw error
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -590,11 +628,11 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const workflow = await stores.workflows.save({ ...parsed.data, author: caller.label })
       hub.publish('workflows_updated', { action: 'saved', workflowId: workflow.id })
       sendRedactedJson(res, 201, { workflow })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -614,7 +652,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const invokeTool = async (
         toolName: string,
         toolArgs: Record<string, unknown>,
@@ -633,8 +671,8 @@ export function register(app: Express, deps: R569Deps): void {
           const callRes = await client.callTool({ name: toolName, arguments: toolArgs })
           const content = Array.isArray(callRes.content) ? callRes.content : []
           const text = content
-            .filter((c): c is { type: 'text'; text: string } => c.type === 'text' && typeof c.text === 'string')
-            .map((c) => c.text)
+            .filter((c: any): c is { type: 'text'; text: string } => c.type === 'text' && typeof c.text === 'string')
+            .map((c: any) => c.text)
             .join('\n')
           return { isError: Boolean(callRes.isError), output: text }
         } finally {
@@ -651,7 +689,7 @@ export function register(app: Express, deps: R569Deps): void {
         inference: stores.inference,
         timeoutMs: stores.config.inferenceTimeoutMs,
         invokeTool,
-        onStepProgress: (snapshot) => {
+        onStepProgress: (snapshot: any) => {
           hub.publish('workflows_updated', {
             action: 'step_progress',
             workflowId: snapshot.workflowId,
@@ -665,7 +703,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('workflows_updated', { action: 'ran', workflowId: wf.id, runId: run.id, status: run.status })
       sendRedactedJson(res, 200, { run })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -689,19 +727,19 @@ export function register(app: Express, deps: R569Deps): void {
         { uri: 'agentenv://rag/collections', title: 'Local RAG knowledge collections', mimeType: 'application/json', group: 'rag' },
         { uri: 'agentenv://workflows', title: 'Saved MCP/AI workflows', mimeType: 'application/json', group: 'workflows' },
         { uri: 'agentenv://providers', title: 'Configured AI inference providers', mimeType: 'application/json', group: 'inference' },
-        ...prompts.map((p) => ({
+        ...prompts.map((p: any) => ({
           uri: `agentenv://prompts/${encodeURIComponent(p.slug)}`,
           title: `Prompt: ${p.title}`,
           mimeType: 'application/json',
           group: 'prompts',
         })),
-        ...skills.slice(0, 20).map((s) => ({
+        ...skills.slice(0, 20).map((s: any) => ({
           uri: `agentenv://skills/${encodeURIComponent(s.slug)}`,
           title: `Skill: ${s.name}`,
           mimeType: 'text/markdown',
           group: 'skills',
         })),
-        ...memories.slice(0, 20).map((m) => ({
+        ...memories.slice(0, 20).map((m: any) => ({
           uri: `agentenv://memory/${encodeURIComponent(m.key)}`,
           title: `Memory: ${m.key}`,
           mimeType: 'application/json',
@@ -709,7 +747,7 @@ export function register(app: Express, deps: R569Deps): void {
         })),
       ]
       sendRedactedJson(res, 200, { prompts, resources })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -739,11 +777,11 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const prompt = await stores.prompts.save({ ...parsed.data, author: caller.label })
       hub.publish('prompts_updated', { action: 'saved', slug: prompt.slug })
       sendRedactedJson(res, 201, { prompt })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -770,7 +808,7 @@ export function register(app: Express, deps: R569Deps): void {
       const deleted = await stores.prompts.delete(req.params.slug!)
       if (deleted) hub.publish('prompts_updated', { action: 'deleted', slug: req.params.slug! })
       sendRedactedJson(res, deleted ? 200 : 404, { deleted })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -797,7 +835,7 @@ export function register(app: Express, deps: R569Deps): void {
       const proc = await stores.processes.start(parsed.data)
       hub.publish('processes_updated', { action: 'started', processId: proc.id })
       sendRedactedJson(res, 201, { process: proc })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -808,7 +846,7 @@ export function register(app: Express, deps: R569Deps): void {
       const tail = Number.isFinite(tailRaw) ? tailRaw : 120
       const result = stores.processes.logs(req.params.id!, tail)
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -818,7 +856,7 @@ export function register(app: Express, deps: R569Deps): void {
       const proc = await stores.processes.stop(req.params.id!)
       hub.publish('processes_updated', { action: 'stopped', processId: proc.id })
       sendRedactedJson(res, 200, { process: proc })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -835,7 +873,7 @@ export function register(app: Express, deps: R569Deps): void {
         sandboxes,
         executions,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -859,14 +897,14 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const sandbox = await stores.sandboxes.create({
         ...parsed.data,
         createdBy: caller.label,
       })
       hub.publish('sandboxes_updated', { action: 'created', sandboxId: sandbox.id })
       sendRedactedJson(res, 201, { sandbox })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -885,7 +923,7 @@ export function register(app: Express, deps: R569Deps): void {
         files,
         executions,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -908,7 +946,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const execution = await stores.sandboxes.execute(req.params.id!, {
         ...parsed.data,
         actor: caller.label,
@@ -921,7 +959,7 @@ export function register(app: Express, deps: R569Deps): void {
         status: execution.status,
       })
       sendRedactedJson(res, 200, { execution, files })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -941,7 +979,7 @@ export function register(app: Express, deps: R569Deps): void {
       const files = await stores.sandboxes.listFiles(req.params.id!)
       hub.publish('sandboxes_updated', { action: 'file_written', sandboxId: req.params.id!, path: file.path })
       sendRedactedJson(res, 201, { file, files })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -955,7 +993,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const file = await stores.sandboxes.readFileInSandbox(req.params.id!, relPath)
       sendRedactedJson(res, 200, { file })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -966,7 +1004,7 @@ export function register(app: Express, deps: R569Deps): void {
       const files = await stores.sandboxes.listFiles(sandbox.id)
       hub.publish('sandboxes_updated', { action: 'reset', sandboxId: sandbox.id })
       sendRedactedJson(res, 200, { sandbox, files })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -984,7 +1022,7 @@ export function register(app: Express, deps: R569Deps): void {
         hub.publish('sandboxes_updated', { action: 'destroyed', sandboxId: req.params.id! })
       }
       sendRedactedJson(res, destroyed ? 200 : 404, { destroyed })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -995,7 +1033,7 @@ export function register(app: Express, deps: R569Deps): void {
       const skillSlug = typeof req.query.skill === 'string' && req.query.skill.trim() ? req.query.skill.trim() : undefined
       const overview = await trainingSessions.buildOverview(skillSlug)
       sendRedactedJson(res, 200, overview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1008,7 +1046,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, detail)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1077,14 +1115,14 @@ export function register(app: Express, deps: R569Deps): void {
     }
 
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const checkpoint = await trainingSessions.recordCheckpoint({
         ...parsed.data,
         author: caller.label,
       })
       hub.publish('training_updated', { action: 'checkpoint_recorded', checkpointId: checkpoint.id })
       sendRedactedJson(res, 201, { checkpoint })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1100,7 +1138,7 @@ export function register(app: Express, deps: R569Deps): void {
         goals: stores.goals,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1131,7 +1169,7 @@ export function register(app: Express, deps: R569Deps): void {
         goals: stores.goals,
       })
       sendRedactedJson(res, 201, { requirement, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1149,7 +1187,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const outcome = await stores.teamSkillMatrix.autoAssignTraining(
         {
           ...parsed.data,
@@ -1177,7 +1215,7 @@ export function register(app: Express, deps: R569Deps): void {
         agent: outcome.agent,
         report,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1187,7 +1225,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1207,7 +1245,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const healed = await stores.mcpValueBooster.healToolDocstring(
         {
           ...parsed.data,
@@ -1219,7 +1257,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { healed, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1239,7 +1277,7 @@ export function register(app: Express, deps: R569Deps): void {
       const diagnosis = await stores.mcpValueBooster.diagnoseToolError(parsed.data)
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { diagnosis, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1256,7 +1294,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const transaction = await stores.mcpValueBooster.beginWorkspaceTransaction(
         {
           label: parsed.data.label,
@@ -1268,7 +1306,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { transaction, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1281,7 +1319,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 200, { transaction, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1294,7 +1332,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 200, { ...outcome, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1318,7 +1356,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { packet, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1345,7 +1383,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const sessionId = parsed.data.sessionId || `pipe_${Date.now().toString(36)}`
       const stepOutputs: Array<{
         stepIndex: number
@@ -1369,12 +1407,12 @@ export function register(app: Express, deps: R569Deps): void {
         await server.connect(serverTransport)
         closePipeServer = () => server.close()
         pipeClient = await createMcpClient({ name: 'mcp-batch-pipeline', version: '0.2.0' })
-        await pipeClient.connect(clientTransport)
+        await pipeClient!.connect(clientTransport)
 
         for (let i = 0; i < parsed.data.steps.length; i += 1) {
           const step = parsed.data.steps[i]!
           const stepStart = Date.now()
-          const result = await pipeClient.callTool({
+          const result = await pipeClient!.callTool({
             name: step.toolName,
             arguments: step.args ?? {},
           })
@@ -1416,7 +1454,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { pipeline, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1435,7 +1473,7 @@ export function register(app: Express, deps: R569Deps): void {
       const scan = await stores.mcpValueBooster.scanUntrustedPayloadForInjection(parsed.data)
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { scan, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1456,7 +1494,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { analysis, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1476,7 +1514,7 @@ export function register(app: Express, deps: R569Deps): void {
       const decision = await stores.mcpValueBooster.routeTaskSemantically(parsed.data)
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { decision, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1493,7 +1531,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { scan, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1508,7 +1546,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const report = await stores.mcpValueBooster.buildReport()
       sendRedactedJson(res, 201, { check, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1520,7 +1558,7 @@ export function register(app: Express, deps: R569Deps): void {
         typeof req.query.sessionId === 'string' && req.query.sessionId.trim() ? req.query.sessionId.trim() : undefined
       const forks = await dojoReplayStore.listForks(sessionId)
       sendRedactedJson(res, 200, { forks })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1532,7 +1570,7 @@ export function register(app: Express, deps: R569Deps): void {
       const targetSessionId = detail?.sessionId ?? req.params.id!
       const forks = await dojoReplayStore.listForks(targetSessionId)
       sendRedactedJson(res, 200, { sessionId: targetSessionId, forks })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1559,7 +1597,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const fork = await dojoReplayStore.forkAndSimulate(
         stores,
         req.params.id!,
@@ -1575,7 +1613,7 @@ export function register(app: Express, deps: R569Deps): void {
         replaySessionId: fork.replaySessionId,
       })
       sendRedactedJson(res, 201, { fork })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1585,7 +1623,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const overview = await memoryFusionStore.buildOverview(stores)
       sendRedactedJson(res, 200, overview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1606,7 +1644,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await memoryFusionStore.crossPollinate(stores, {
         ...parsed.data,
         author: caller.label,
@@ -1618,20 +1656,20 @@ export function register(app: Express, deps: R569Deps): void {
         targetNamespace: result.event.targetNamespace,
       })
       sendRedactedJson(res, 201, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
 
   app.post('/api/memory-fusion/auto-fuse', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await memoryFusionStore.autoFuseHighValueMemories(stores, caller.label)
       hub.publish('memory_fusion_updated', {
         autoFusedCount: result.fusedCount,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1641,7 +1679,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const report = await tracePromptOptimizer.buildReport(stores)
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1666,7 +1704,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await tracePromptOptimizer.optimizeFuturePrompt(stores, {
         ...parsed.data,
         author: caller.label,
@@ -1676,7 +1714,7 @@ export function register(app: Express, deps: R569Deps): void {
         tokenSavingsPct: result.optimization.tokenSavingsPct,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1686,7 +1724,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const projects = await stores.orchestrator.listProjects()
       sendRedactedJson(res, 200, { projects })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1731,14 +1769,14 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const project = await stores.orchestrator.createProject({
         ...parsed.data,
         createdBy: caller.label,
       })
       hub.publish('orchestrator_updated', { action: 'project_created', projectId: project.id })
       sendRedactedJson(res, 201, { project })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1764,7 +1802,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('orchestrator_updated', { action: 'project_updated', projectId: project.id })
       sendRedactedJson(res, 200, { project })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1778,7 +1816,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('orchestrator_updated', { action: 'project_deleted', projectId: req.params.id! })
       sendRedactedJson(res, 200, { ok: true })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1815,7 +1853,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('orchestrator_updated', { action: 'workstream_upserted', projectId: project.id })
       sendRedactedJson(res, 200, { project })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1829,7 +1867,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('orchestrator_updated', { action: 'workstream_removed', projectId: project.id })
       sendRedactedJson(res, 200, { project })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1843,7 +1881,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('orchestrator_updated', { action: 'auto_partitioned', projectId: out.project.id })
       sendRedactedJson(res, 200, out)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1863,7 +1901,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const memKey = `orchestrator/contracts/${parsed.data.name
         .trim()
         .toLowerCase()
@@ -1881,7 +1919,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       hub.publish('orchestrator_updated', { action: 'contract_published', projectId: out.project.id })
       sendRedactedJson(res, 201, out)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1900,7 +1938,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const out = await stores.orchestrator.postMessage(req.params.id!, {
         fromAgent: parsed.data.fromAgent ?? caller.label,
         toAgent: parsed.data.toAgent ?? 'all',
@@ -1910,7 +1948,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('orchestrator_updated', { action: 'message_posted', projectId: out.project.id })
       sendRedactedJson(res, 201, out)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1926,7 +1964,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const project = await stores.orchestrator.resolveMessage(req.params.id!, req.params.msgId!, {
         grantAccess: parsed.data.grantAccess,
         note: parsed.data.note,
@@ -1938,7 +1976,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('orchestrator_updated', { action: 'message_resolved', projectId: project.id })
       sendRedactedJson(res, 200, { project })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1947,7 +1985,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const peerReviews = await stores.orchestrator.listTaskPlanReviews(req.params.id!)
       sendRedactedJson(res, 200, { count: peerReviews.length, peerReviews })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1994,7 +2032,7 @@ export function register(app: Express, deps: R569Deps): void {
         status: result.review.status,
       })
       sendRedactedJson(res, 201, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2033,7 +2071,7 @@ export function register(app: Express, deps: R569Deps): void {
           status: result.review.status,
         })
         sendRedactedJson(res, 200, result)
-      } catch (error) {
+      } catch (error: any) {
         sendRedactedJson(res, 400, { error: describeError(error) })
       }
     },
@@ -2058,7 +2096,7 @@ export function register(app: Express, deps: R569Deps): void {
         sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
         return
       }
-      const ws = project.workstreams.find((w) => w.id === req.params.wsId!)
+      const ws = project.workstreams.find((w: any) => w.id === req.params.wsId!)
       if (!ws) {
         sendRedactedJson(res, 404, { error: `Nie znaleziono workstreamu ${req.params.wsId}.` })
         return
@@ -2076,14 +2114,14 @@ export function register(app: Express, deps: R569Deps): void {
       }
 
       const peerDoNotEdit = project.workstreams
-        .filter((peer) => peer.id !== ws.id && peer.status !== 'done')
-        .flatMap((peer) => peer.ownedPaths.map((p) => `${p} (właściciel: ${peer.agentId})`))
+        .filter((peer: any) => peer.id !== ws.id && peer.status !== 'done')
+        .flatMap((peer: any) => peer.ownedPaths.map((p: any) => `${p} (właściciel: ${peer.agentId})`))
 
       const contractsDigest =
         project.contracts.length > 0
           ? project.contracts
               .slice(0, 6)
-              .map((c) => `- [${c.kind} | ${c.status}] ${c.name} v${c.version}: ${c.summary.slice(0, 180)}`)
+              .map((c: any) => `- [${c.kind} | ${c.status}] ${c.name} v${c.version}: ${c.summary.slice(0, 180)}`)
               .join('\n')
           : '(brak opublikowanych kontraktów)'
 
@@ -2092,7 +2130,7 @@ export function register(app: Express, deps: R569Deps): void {
             ``,
             `ZATWIERDZONY PLAN ZADAŃ PEER REVIEW (${gate.activeReview.planTitle} | Receipt SHA-256: ${gate.activeReview.approvalReceiptSha256?.slice(0, 16) ?? 'n/a'}):`,
             ...gate.activeReview.proposedSteps.map(
-              (s) => `${s.stepNumber}. [${s.toolName}${s.targetPath ? ` -> ${s.targetPath}` : ''}] ${s.action} (cel: ${s.expectedOutcome})`,
+              (s: any) => `${s.stepNumber}. [${s.toolName}${s.targetPath ? ` -> ${s.targetPath}` : ''}] ${s.action} (cel: ${s.expectedOutcome})`,
             ),
           ].join('\n')
         : ''
@@ -2157,7 +2195,7 @@ export function register(app: Express, deps: R569Deps): void {
         runId: result.run.id,
       })
       sendRedactedJson(res, 201, { project: updatedProject, run: result.run, peerReview: gate.activeReview })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2168,7 +2206,7 @@ export function register(app: Express, deps: R569Deps): void {
       const projectId = typeof req.query.projectId === 'string' && req.query.projectId.trim() ? req.query.projectId.trim() : undefined
       const report = await resourceGovernor.computeReport(projectId)
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2188,7 +2226,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const preReport = await resourceGovernor.computeReport(req.params.id!)
       const preSnap = preReport.projects[0]
       const updated = await stores.orchestrator.updateResourceBudget(
@@ -2209,7 +2247,7 @@ export function register(app: Express, deps: R569Deps): void {
         snapshot: enforced?.snapshot ?? null,
         actionsTaken: enforced?.actionsTaken ?? [],
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2229,7 +2267,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('orchestrator_updated', { action: 'governor_enforced', projectId: enforced.project.id })
       sendRedactedJson(res, 200, enforced)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2254,7 +2292,7 @@ export function register(app: Express, deps: R569Deps): void {
         restoredCount: restored.restoredCount,
         snapshot: postReport.projects[0] ?? null,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2270,7 +2308,7 @@ export function register(app: Express, deps: R569Deps): void {
         triggerSource: 'orchestrator_offline',
       })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -2287,7 +2325,7 @@ export function register(app: Express, deps: R569Deps): void {
         dojoScheduler: stores.dojoScheduler,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2333,7 +2371,7 @@ export function register(app: Express, deps: R569Deps): void {
         hub.publish('cost_attribution_updated', {
           action: 'budget_alert_triggered',
           alertsCount: report.futureCostPredictor.activeAlerts.length,
-          alerts: report.futureCostPredictor.activeAlerts.map((a) => ({
+          alerts: report.futureCostPredictor.activeAlerts.map((a: any) => ({
             id: a.id,
             projectId: a.projectId,
             severity: a.severity,
@@ -2342,7 +2380,7 @@ export function register(app: Express, deps: R569Deps): void {
         })
       }
       sendRedactedJson(res, 201, { record: { ...record }, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2389,7 +2427,7 @@ export function register(app: Express, deps: R569Deps): void {
         targetId: budget.targetId,
       })
       sendRedactedJson(res, 200, { budget: { ...budget }, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2424,7 +2462,7 @@ export function register(app: Express, deps: R569Deps): void {
         dojoScheduler: stores.dojoScheduler,
       })
       const triggeredForProject = report.futureCostPredictor.activeAlerts.filter(
-        (a) => a.projectId === plannedTask.projectId,
+        (a: any) => a.projectId === plannedTask.projectId,
       )
       hub.publish('cost_attribution_updated', {
         action: triggeredForProject.length > 0 ? 'budget_alert_triggered' : 'planned_dojo_task_added',
@@ -2446,7 +2484,7 @@ export function register(app: Express, deps: R569Deps): void {
         triggeredAlert: triggeredForProject[0] ? { ...triggeredForProject[0] } : null,
         report,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2476,7 +2514,7 @@ export function register(app: Express, deps: R569Deps): void {
         dojoScheduler: stores.dojoScheduler,
       })
       const triggeredForProject = report.futureCostPredictor.activeAlerts.filter(
-        (a) => a.projectId === thresholdConfig.projectId,
+        (a: any) => a.projectId === thresholdConfig.projectId,
       )
       hub.publish('cost_attribution_updated', {
         action: triggeredForProject.length > 0 ? 'budget_alert_triggered' : 'budget_threshold_updated',
@@ -2490,7 +2528,7 @@ export function register(app: Express, deps: R569Deps): void {
         triggeredAlert: triggeredForProject[0] ? { ...triggeredForProject[0] } : null,
         report,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2516,7 +2554,7 @@ export function register(app: Express, deps: R569Deps): void {
         alertId: ackResult.alertId,
         report,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2556,13 +2594,13 @@ export function register(app: Express, deps: R569Deps): void {
       ])
 
       const filtered = query
-        ? entries.filter((e) => {
+        ? entries.filter((e: any) => {
             const q = query.toLowerCase()
             const latest = e.versions[e.versions.length - 1]
             return (
               e.slug.toLowerCase().includes(q) ||
               e.title.toLowerCase().includes(q) ||
-              e.tags.some((t) => t.toLowerCase().includes(q)) ||
+              e.tags.some((t: any) => t.toLowerCase().includes(q)) ||
               (latest &&
                 (latest.content.toLowerCase().includes(q) ||
                   latest.summary.toLowerCase().includes(q) ||
@@ -2579,7 +2617,7 @@ export function register(app: Express, deps: R569Deps): void {
           {
             entries: filtered,
             integrity,
-            ephemeralMemoryCandidates: memoryKeys.slice(0, 25).map((m) => ({
+            ephemeralMemoryCandidates: memoryKeys.slice(0, 25).map((m: any) => ({
               key: m.key,
               excerpt: m.value.slice(0, 180),
               tags: Array.isArray(m.tags) ? m.tags : [],
@@ -2590,7 +2628,7 @@ export function register(app: Express, deps: R569Deps): void {
           lang,
         ),
       )
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2610,7 +2648,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, found)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2647,7 +2685,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const outcome = await stores.knowledgeVault.commitChunk({
         ...parsed.data,
         verifiedByAgent: parsed.data.verifiedByAgent || caller.label || 'operator',
@@ -2662,7 +2700,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...outcome,
         integrity,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2695,7 +2733,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const outcome = await stores.knowledgeVault.promoteFromMemory(stores.memory, {
         ...parsed.data,
         verifiedByAgent: parsed.data.verifiedByAgent || caller.label || 'operator',
@@ -2710,7 +2748,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...outcome,
         integrity,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -2719,7 +2757,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const integrity = await stores.knowledgeVault.verifyIntegrity()
       sendRedactedJson(res, 200, integrity)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2736,7 +2774,7 @@ export function register(app: Express, deps: R569Deps): void {
         collaborations: stores.collaborations,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2779,7 +2817,7 @@ export function register(app: Express, deps: R569Deps): void {
         activeToastCount: report.summary.activeToastCount,
       })
       sendRedactedJson(res, 200, { config: { ...config }, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2829,14 +2867,14 @@ export function register(app: Express, deps: R569Deps): void {
         notification: { ...notification },
         report,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
 
   app.post('/api/resource-notifications/:id/pause-task', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.resourceNotifications.pauseTaskFromNotification(
         req.params.id!,
         {
@@ -2880,7 +2918,7 @@ export function register(app: Express, deps: R569Deps): void {
         confirmationMessage: result.confirmationMessage,
         report,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2909,7 +2947,7 @@ export function register(app: Express, deps: R569Deps): void {
         notification: { ...dismissed },
         report,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2923,7 +2961,7 @@ export function register(app: Express, deps: R569Deps): void {
         orchestrator: stores.orchestrator,
       })
       sendRedactedJson(res, 200, overview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -3021,7 +3059,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...outcome,
         overview,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3036,7 +3074,7 @@ export function register(app: Express, deps: R569Deps): void {
         count: templates.length,
         templates,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -3094,7 +3132,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const template = await stores.dojoTemplates.saveTemplate({
         id: parsed.data.id,
         slug: parsed.data.slug,
@@ -3112,7 +3150,7 @@ export function register(app: Express, deps: R569Deps): void {
         slug: template.slug,
       })
       sendRedactedJson(res, 201, { template })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3127,7 +3165,7 @@ export function register(app: Express, deps: R569Deps): void {
         slug: template.slug,
       })
       sendRedactedJson(res, 201, { template })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3161,7 +3199,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...deployed,
         ...(launchedRun ? { run: launchedRun } : {}),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3178,7 +3216,7 @@ export function register(app: Express, deps: R569Deps): void {
         templateId: req.params.id,
       })
       sendRedactedJson(res, 200, { deleted: true })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3193,7 +3231,7 @@ export function register(app: Express, deps: R569Deps): void {
         teamSkillMatrix: stores.teamSkillMatrix,
       })
       sendRedactedJson(res, 200, summary)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -3219,7 +3257,7 @@ export function register(app: Express, deps: R569Deps): void {
         runBId,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       const { ComparisonRunNotFoundError } = await import('../../../agent-env-mcp-server/src/store/dojo-comparison-guardian.js')
       if (error instanceof ComparisonRunNotFoundError) {
         const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
@@ -3238,7 +3276,7 @@ export function register(app: Express, deps: R569Deps): void {
         autoTriggerResetAndRetry: false,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -3274,7 +3312,7 @@ export function register(app: Express, deps: R569Deps): void {
         skillSlug,
       })
       sendRedactedJson(res, 200, analytics)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -3287,9 +3325,9 @@ export function register(app: Express, deps: R569Deps): void {
       const launchLiveRun = req.body?.launchLiveRun !== false
       const result = await stores.healthGuardian.scanRunsForStuckProcesses(stores.runs, stores.traces, {
         autoTriggerResetAndRetry: autoTrigger,
-        cancelRunHook: (runId) => runner.requestCancel(runId),
+        cancelRunHook: (runId: any) => runner.requestCancel(runId),
         startRunHook: launchLiveRun
-          ? async (payload) => {
+          ? async (payload: any) => {
               const started = await runner.startRun(payload)
               return started.run
             }
@@ -3301,7 +3339,7 @@ export function register(app: Express, deps: R569Deps): void {
         autoRetriedCount: result.autoRetriedResults.length,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3335,7 +3373,7 @@ export function register(app: Express, deps: R569Deps): void {
         autoResetAndRetry: config.autoResetAndRetry,
       })
       sendRedactedJson(res, 200, { config })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3360,9 +3398,9 @@ export function register(app: Express, deps: R569Deps): void {
         customMaxSteps: typeof req.body?.customMaxSteps === 'number' ? req.body.customMaxSteps : undefined,
         customMaxTokenBudget:
           typeof req.body?.customMaxTokenBudget === 'number' ? req.body.customMaxTokenBudget : undefined,
-        cancelRunHook: (id) => runner.requestCancel(id),
+        cancelRunHook: (id: any) => runner.requestCancel(id),
         startRunHook: launchLiveRun
-          ? async (payload) => {
+          ? async (payload: any) => {
               const started = await runner.startRun(payload)
               return started.run
             }
@@ -3379,7 +3417,7 @@ export function register(app: Express, deps: R569Deps): void {
         status: result.retryRun.status,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3397,7 +3435,7 @@ export function register(app: Express, deps: R569Deps): void {
         status: sim.stuckRun.status,
       })
       sendRedactedJson(res, 201, sim)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3410,7 +3448,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const report = await stores.efficiencyHub.getOverviewReport()
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -3432,7 +3470,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.efficiencyHub.fuzzyPatchFile(stores.config, parsed.data)
       hub.publish('agent_efficiency_updated', { pillar: 'fuzzy_ast_patch', id: result.id })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3451,7 +3489,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.efficiencyHub.extractSymbolSkeleton(stores.config, parsed.data)
       hub.publish('agent_efficiency_updated', { pillar: 'symbol_skeleton_indexer', id: result.id })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3486,7 +3524,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       hub.publish('agent_efficiency_updated', { pillar: 'pre_exec_dry_run', id: report.id })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3515,7 +3553,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.efficiencyHub.manageHypothesisLedger(parsed.data)
       hub.publish('agent_efficiency_updated', { pillar: 'hypothesis_ledger', action: parsed.data.action })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3542,7 +3580,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       hub.publish('agent_efficiency_updated', { pillar: 'budgeted_context_packer', id: result.id })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3574,7 +3612,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       hub.publish('agent_efficiency_updated', { pillar: 'anti_hallucination_grounding', id: report.id })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3596,7 +3634,7 @@ export function register(app: Express, deps: R569Deps): void {
       const decision = await stores.efficiencyHub.routeAdaptiveModelTier(parsed.data)
       hub.publish('agent_efficiency_updated', { pillar: 'adaptive_model_tier_router', id: decision.id })
       sendRedactedJson(res, 200, decision)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3615,7 +3653,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.efficiencyHub.repairMalformedJsonPayload(parsed.data)
       hub.publish('agent_efficiency_updated', { pillar: 'malformed_json_auto_repair', id: result.id })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3639,7 +3677,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.efficiencyHub.manageCheckpointCursorQueue(parsed.data)
       hub.publish('agent_efficiency_updated', { pillar: 'resumable_checkpoint_cursor', action: parsed.data.action })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3666,7 +3704,7 @@ export function register(app: Express, deps: R569Deps): void {
         idempotencyKey: result.idempotencyKey,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3682,7 +3720,7 @@ export function register(app: Express, deps: R569Deps): void {
         skills: stores.skills,
       })
       sendRedactedJson(res, 200, overview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -3708,7 +3746,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const grounder = await stores.dojoMultimodalDrift.commitGrounder({
         ...parsed.data,
         createdBy: caller.label,
@@ -3719,7 +3757,7 @@ export function register(app: Express, deps: R569Deps): void {
         modality: grounder.modality,
       })
       sendRedactedJson(res, 201, { grounder })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3740,7 +3778,7 @@ export function register(app: Express, deps: R569Deps): void {
         pinned: grounder.pinnedToActiveContext,
       })
       sendRedactedJson(res, 200, { grounder })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -3753,7 +3791,7 @@ export function register(app: Express, deps: R569Deps): void {
         grounderId: outcome.deletedId,
       })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -3776,11 +3814,11 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 200, {
         includedCount: compiled.includedGrounders.length,
         totalGrounderTokens: compiled.totalTokens,
-        includedGrounderIds: compiled.includedGrounders.map((g) => g.id),
+        includedGrounderIds: compiled.includedGrounders.map((g: any) => g.id),
         promptBlock: compiled.promptBlock,
         groundedPrompt,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3820,7 +3858,7 @@ export function register(app: Express, deps: R569Deps): void {
         alignmentScorePct: report.alignmentScorePct,
       })
       sendRedactedJson(res, 200, { report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3840,7 +3878,7 @@ export function register(app: Express, deps: R569Deps): void {
         reportId: report.id,
       })
       sendRedactedJson(res, 200, { report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -3859,7 +3897,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
       sendRedactedJson(res, 200, localizeSeed(overview, lang))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -3903,7 +3941,7 @@ export function register(app: Express, deps: R569Deps): void {
         reclaimedTokensInCycle: result.cycleLog.reclaimedTokensInCycle,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3930,7 +3968,7 @@ export function register(app: Express, deps: R569Deps): void {
         restoredKey: restored.memoryKey,
       })
       sendRedactedJson(res, 200, { restored, overview })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
@@ -3959,7 +3997,7 @@ export function register(app: Express, deps: R569Deps): void {
         pinnedExempt: pinResult.pinnedExempt,
       })
       sendRedactedJson(res, 200, { ...pinResult, overview })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -3998,7 +4036,7 @@ export function register(app: Express, deps: R569Deps): void {
         config,
       })
       sendRedactedJson(res, 200, overview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4016,7 +4054,7 @@ export function register(app: Express, deps: R569Deps): void {
         { projectId, applyToStores: false },
       )
       sendRedactedJson(res, 200, overview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -4045,7 +4083,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('orchestrator_updated', { action: 'rl_task_prioritizer_applied' })
       sendRedactedJson(res, 200, overview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4084,7 +4122,7 @@ export function register(app: Express, deps: R569Deps): void {
         newQValue: result.updatedArchetype.qValueScore,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4096,7 +4134,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const report = await stores.complianceBrainstorming.getComplianceReport()
       sendRedactedJson(res, 200, localizeSeed(report, lang))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -4125,7 +4163,7 @@ export function register(app: Express, deps: R569Deps): void {
         highlightedRuleIds: report.highlightedRuleIds,
       })
       sendRedactedJson(res, 200, seeded)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4154,7 +4192,7 @@ export function register(app: Express, deps: R569Deps): void {
         complianceScorePct: result.report.complianceScorePct,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4193,7 +4231,7 @@ export function register(app: Express, deps: R569Deps): void {
         intervalSeconds: report.config.intervalSeconds,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4203,7 +4241,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const boards = await stores.complianceBrainstorming.listBoards()
       sendRedactedJson(res, 200, { boards })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -4223,7 +4261,7 @@ export function register(app: Express, deps: R569Deps): void {
       const board = await stores.complianceBrainstorming.createBoard(parsed.data)
       hub.publish('brainstorming_updated', { action: 'board_created', boardId: board.id })
       sendRedactedJson(res, 201, { board })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4246,7 +4284,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('brainstorming_updated', { action: 'board_updated', boardId: board.id })
       sendRedactedJson(res, 200, { board })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4260,7 +4298,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('brainstorming_updated', { action: 'board_deleted', boardId: req.params.id! })
       sendRedactedJson(res, 200, { deleted: true })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4292,7 +4330,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.complianceBrainstorming.addStickyNote(req.params.id!, parsed.data)
       hub.publish('brainstorming_updated', { action: 'note_added', boardId: req.params.id!, noteId: result.note.id })
       sendRedactedJson(res, 201, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4324,7 +4362,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.complianceBrainstorming.updateStickyNote(req.params.id!, req.params.noteId!, parsed.data)
       hub.publish('brainstorming_updated', { action: 'note_updated', boardId: req.params.id!, noteId: result.note.id })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4334,7 +4372,7 @@ export function register(app: Express, deps: R569Deps): void {
       const board = await stores.complianceBrainstorming.deleteStickyNote(req.params.id!, req.params.noteId!)
       hub.publish('brainstorming_updated', { action: 'note_deleted', boardId: req.params.id!, noteId: req.params.noteId! })
       sendRedactedJson(res, 200, { board })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4356,7 +4394,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.complianceBrainstorming.addArrow(req.params.id!, parsed.data)
       hub.publish('brainstorming_updated', { action: 'arrow_added', boardId: req.params.id!, arrowId: result.arrow.id })
       sendRedactedJson(res, 201, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4366,7 +4404,7 @@ export function register(app: Express, deps: R569Deps): void {
       const board = await stores.complianceBrainstorming.deleteArrow(req.params.id!, req.params.arrowId!)
       hub.publish('brainstorming_updated', { action: 'arrow_deleted', boardId: req.params.id!, arrowId: req.params.arrowId! })
       sendRedactedJson(res, 200, { board })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4398,7 +4436,7 @@ export function register(app: Express, deps: R569Deps): void {
         projectId: result.projectId,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4417,7 +4455,7 @@ export function register(app: Express, deps: R569Deps): void {
         tasks: stores.tasks,
       })
       sendRedactedJson(res, 200, overview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4449,7 +4487,7 @@ export function register(app: Express, deps: R569Deps): void {
         status: slot.status,
       })
       sendRedactedJson(res, 200, { slot })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4477,7 +4515,7 @@ export function register(app: Express, deps: R569Deps): void {
         holderAgentId: result.lock.holderAgentId,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4500,7 +4538,7 @@ export function register(app: Express, deps: R569Deps): void {
         promotedNextAgentId: result.promotedNextAgentId,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4540,7 +4578,7 @@ export function register(app: Express, deps: R569Deps): void {
         proposalId: proposal.id,
       })
       sendRedactedJson(res, 201, { proposal })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4569,7 +4607,7 @@ export function register(app: Express, deps: R569Deps): void {
         status: proposal.status,
       })
       sendRedactedJson(res, 200, { proposal })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4601,7 +4639,7 @@ export function register(app: Express, deps: R569Deps): void {
         slug: bundle.slug,
       })
       sendRedactedJson(res, 201, { bundle })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4621,7 +4659,7 @@ export function register(app: Express, deps: R569Deps): void {
         parsed.data.taskObjective,
       )
       sendRedactedJson(res, 200, match)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4651,7 +4689,7 @@ export function register(app: Express, deps: R569Deps): void {
         status: node.status,
       })
       sendRedactedJson(res, 200, { node })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4679,7 +4717,7 @@ export function register(app: Express, deps: R569Deps): void {
         winningAgentId: auction.winningAgentId,
       })
       sendRedactedJson(res, 200, auction)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4688,7 +4726,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const playbooks = await stores.coordinationHub.listPlaybooks()
       sendRedactedJson(res, 200, { playbooks })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4729,7 +4767,7 @@ export function register(app: Express, deps: R569Deps): void {
         slug: playbook.slug,
       })
       sendRedactedJson(res, 201, { playbook })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4767,7 +4805,7 @@ export function register(app: Express, deps: R569Deps): void {
         toAgentId: capsule.toAgentId,
       })
       sendRedactedJson(res, 201, { capsule })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4788,7 +4826,7 @@ export function register(app: Express, deps: R569Deps): void {
         autoProvisionedCount: report.autoProvisionedCount,
       })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4816,7 +4854,7 @@ export function register(app: Express, deps: R569Deps): void {
         requiredToolGroup,
       })
       sendRedactedJson(res, 200, { count: entries.length, entries })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4849,7 +4887,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const entry = await stores.coordinationHub.registerUniversalSkill(
         { skills: stores.skills, memory: stores.memory },
         {
@@ -4864,7 +4902,7 @@ export function register(app: Express, deps: R569Deps): void {
         versionId: entry.latestVersionId,
       })
       sendRedactedJson(res, 201, { entry })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4893,7 +4931,7 @@ export function register(app: Express, deps: R569Deps): void {
         autoInstalledCount: resolution.autoInstalledSlugs.length,
       })
       sendRedactedJson(res, 200, resolution)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4921,7 +4959,7 @@ export function register(app: Express, deps: R569Deps): void {
         effectivenessRankScore: entry.effectivenessRankScore,
       })
       sendRedactedJson(res, 200, { entry })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4952,7 +4990,7 @@ export function register(app: Express, deps: R569Deps): void {
         receiptId: result.receipt.id,
       })
       sendRedactedJson(res, 201, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4973,7 +5011,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const verifierAgentId = parsed.data.verifierAgentId ?? (caller.agentId?.trim() || 'console-' + caller.role)
       const entry = await stores.coordinationHub.verifyUniversalRegistrySkill({ ...parsed.data, verifierAgentId })
       hub.publish('coordination_hub_updated', {
@@ -4982,7 +5020,7 @@ export function register(app: Express, deps: R569Deps): void {
         verificationStatus: entry.verificationStatus,
       })
       sendRedactedJson(res, 200, { entry })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -4991,7 +5029,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const packs = await stores.coordinationHub.listSharedTeamEnvironmentPacks()
       sendRedactedJson(res, 200, { count: packs.length, packs })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5017,7 +5055,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const pack = await stores.coordinationHub.assembleSharedTeamEnvironmentPack(
         { skills: stores.skills },
         {
@@ -5031,7 +5069,7 @@ export function register(app: Express, deps: R569Deps): void {
         resolvedSkillsCount: pack.resolvedTransitiveSkillSlugs.length,
       })
       sendRedactedJson(res, 201, { pack })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5052,7 +5090,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const receipt = await stores.coordinationHub.federateSwarmToolbelt(
         { skills: stores.skills, memory: stores.memory },
         {
@@ -5066,7 +5104,7 @@ export function register(app: Express, deps: R569Deps): void {
         federationSha256: receipt.federationSha256,
       })
       sendRedactedJson(res, 201, { receipt })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5098,7 +5136,7 @@ export function register(app: Express, deps: R569Deps): void {
         parsed.data,
       )
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5135,7 +5173,7 @@ export function register(app: Express, deps: R569Deps): void {
         adoptedSkillSlug: receipt.adoptedSkillSlug,
       })
       sendRedactedJson(res, 201, { receipt })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5169,7 +5207,7 @@ export function register(app: Express, deps: R569Deps): void {
         matchedHelperAgentId: helpRequest.matchedHelperAgentId,
       })
       sendRedactedJson(res, 201, { helpRequest })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5201,7 +5239,7 @@ export function register(app: Express, deps: R569Deps): void {
         blackboardSlotKey: helpRequest.blackboardSlotKey,
       })
       sendRedactedJson(res, 200, { helpRequest })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5220,7 +5258,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const checkpoint = await stores.coordinationHub.createSharedEnvSyncCheckpoint(
         { skills: stores.skills, memory: stores.memory },
         {
@@ -5235,7 +5273,7 @@ export function register(app: Express, deps: R569Deps): void {
         checkpointSha256: checkpoint.checkpointSha256,
       })
       sendRedactedJson(res, 201, { checkpoint })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5260,7 +5298,7 @@ export function register(app: Express, deps: R569Deps): void {
         ? { ...status, ...(hasSeedRows(status) ? { demo: true } : {}) }
         : stripSeedEntries(status)
       sendRedactedJson(res, 200, visible)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -5290,7 +5328,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const tabHeader = typeof req.headers['x-mcp-tab-id'] === 'string' ? req.headers['x-mcp-tab-id'] : undefined
       const outcome = await stores.coordinationHub.recordAgentStateSyncEvent(
         {
@@ -5310,7 +5348,7 @@ export function register(app: Express, deps: R569Deps): void {
         stateVectorSha256: outcome.statusReport.stateVectorSha256,
       })
       sendRedactedJson(res, 201, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5345,7 +5383,7 @@ export function register(app: Express, deps: R569Deps): void {
         lastSyncedRevision: result.subscription.lastSyncedRevision,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5355,7 +5393,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const report = await stores.coordinationHub.getPersonaModelerReport()
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -5374,7 +5412,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const preview = await stores.coordinationHub.parseAndPreviewPersonaYaml(parsed.data.yamlTemplate)
       sendRedactedJson(res, 200, preview)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5402,7 +5440,7 @@ export function register(app: Express, deps: R569Deps): void {
         autoInjectInDojo: persona.autoInjectInDojo,
       })
       sendRedactedJson(res, 201, { persona, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5430,7 +5468,7 @@ export function register(app: Express, deps: R569Deps): void {
         autoInjectInDojo: persona.autoInjectInDojo,
       })
       sendRedactedJson(res, 200, { persona, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5444,7 +5482,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       const report = await stores.coordinationHub.getPersonaModelerReport()
       sendRedactedJson(res, 200, { deleted: true, report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -5454,7 +5492,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const templates = await stores.coordinationHub.listMcpPluginScaffoldTemplates()
       sendRedactedJson(res, 200, { templates })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })

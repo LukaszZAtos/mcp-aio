@@ -1,10 +1,19 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  describeError: any
+  executeRetentionPruneRun: any
+  handleRetentionScheduleRestore: any
+  readRetentionScheduleHistory: any
+  requireOperatorRole: any
+  requireScope: any
+  retentionPruneScheduleStatus: any
+  sendRedactedJson: any
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -41,7 +50,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       const simulateError = body.simulateError === true || body.forceError === true || body.simulateFailure === true || body.fail === true
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const result = await executeRetentionPruneRun({
@@ -57,7 +66,7 @@ export function register(app: Express, deps: R569Deps): void {
         schedule: await retentionPruneScheduleStatus(),
         history: await readRetentionScheduleHistory(),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

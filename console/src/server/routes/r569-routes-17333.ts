@@ -1,14 +1,74 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import type { ObservabilityTask as ObservabilityTask } from '../../../agent-env-mcp-server/src/store/observability-tasks.js'
 import type { TaskTrend as TaskTrend } from '../../../agent-env-mcp-server/src/lib/task-trend.js'
 import type { ToolObservabilityCsvFeedback as ToolObservabilityCsvFeedback } from '../../../agent-env-mcp-server/src/lib/tool-learning.js'
 
 interface RetentionAuditAnnotation { id: string; eventId: string; note: string; actor: string; actorTokenId: string | null; createdAt: string; updatedAt: string; updatedBy: string; updatedByTokenId: string | null }
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  __lazy_1: any
+  buildEffectsExport: any
+  buildFeedbackReadModel: any
+  buildFeedbackSummary: any
+  buildOsirisFeedbackReadModel: any
+  buildOsirisTaskLoop: any
+  buildRecommendationEffectivenessTimeline: any
+  buildSlaDigest: any
+  buildToolObservabilityCsv: any
+  collectObservabilityRows: any
+  collectRecommendationsForExport: any
+  currentTaskSurfacePin: any
+  describeError: any
+  emitTaskOtel: any
+  findRecommendationById: any
+  join: any
+  listTasksWithTrends: any
+  loadSlaMetricsExport: any
+  ownerAccessFor: any
+  parseAfterMinutes: any
+  parseRetentionTimeValue: any
+  queueSummaryRows: any
+  randomBytes: any
+  randomUUID: any
+  readEffectivenessAlertHistory: any
+  readOsirisStallHistory: any
+  readOsirisStallHistoryMeta: any
+  readRetentionAuditAnnotations: any
+  readRetentionAuditShareLinks: any
+  readRetentionAuditViews: any
+  readRetentionStatus: any
+  readSlaDigestHistory: any
+  readSlaMetricsChainState: any
+  readTextFile: any
+  renderRecommendationEffectivenessCsv: any
+  renderRecommendationEffectivenessMarkdown: any
+  renderSlaDigestMarkdown: any
+  requireOperatorRole: any
+  requireScope: any
+  retentionAuditAnomaliesFromEvents: any
+  retentionAuditShareToken: any
+  retentionAuditViewPayload: any
+  retentionPolicyPreview: any
+  sendRedactedJson: any
+  slaDelivery: any
+  slaMetricsExportsDir: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  taskAgeMinutes: any
+  taskQueueSla: any
+  taskRegressionRows: any
+  taskRegressionSummary: any
+  taskSummaryRows: any
+  taskTrendRows: any
+  taskVerifiedRows: any
+  verifyRetentionAuditShareToken: any
+  withTaskAge: any
+  writeRetentionAuditAnnotations: any
+  writeRetentionAuditShareLinks: any
+  writeRetentionAuditViews: any
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -77,9 +137,9 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : ''
       const data = await readRetentionAuditAnnotations()
-      const annotations = eventId ? data.annotations.filter((entry) => entry.eventId === eventId) : data.annotations
+      const annotations = eventId ? data.annotations.filter((entry: any) => entry.eventId === eventId) : data.annotations
       sendRedactedJson(res, 200, { ok: true, count: annotations.length, annotations })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.post('/api/observability/retention/audit/annotations', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
@@ -90,7 +150,7 @@ export function register(app: Express, deps: R569Deps): void {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_RETENTION_AUDIT_ANNOTATION', error: 'INVALID_RETENTION_AUDIT_ANNOTATION' })
         return
       }
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const at = new Date().toISOString()
@@ -104,7 +164,7 @@ export function register(app: Express, deps: R569Deps): void {
       await writeRetentionAuditAnnotations(data)
       const event = await stores.events.record({ name: 'observability.retention.audit.annotation.created', ownerId: null, ts: at, data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: annotation.id, eventId, note: note.slice(0, 200) } }).catch(() => null)
       sendRedactedJson(res, 201, { ok: true, created: true, annotation, eventId: event?.id ?? null })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.put('/api/observability/retention/audit/annotations/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
@@ -117,9 +177,9 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       const data = await readRetentionAuditAnnotations()
-      const index = data.annotations.findIndex((entry) => entry.id === id)
+      const index = data.annotations.findIndex((entry: any) => entry.id === id)
       if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND', error: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND' }); return }
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const at = new Date().toISOString()
@@ -129,22 +189,22 @@ export function register(app: Express, deps: R569Deps): void {
       await writeRetentionAuditAnnotations(data)
       const event = await stores.events.record({ name: 'observability.retention.audit.annotation.updated', ownerId: null, ts: at, data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: id, eventId: annotation.eventId, note: note.slice(0, 200) } }).catch(() => null)
       sendRedactedJson(res, 200, { ok: true, updated: true, annotation, eventId: event?.id ?? null })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.delete('/api/observability/retention/audit/annotations/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
       const data = await readRetentionAuditAnnotations()
-      const index = data.annotations.findIndex((entry) => entry.id === id)
+      const index = data.annotations.findIndex((entry: any) => entry.id === id)
       if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND', error: 'RETENTION_AUDIT_ANNOTATION_NOT_FOUND' }); return }
       const [removed] = data.annotations.splice(index, 1)
       await writeRetentionAuditAnnotations(data)
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const event = await stores.events.record({ name: 'observability.retention.audit.annotation.deleted', ownerId: null, ts: new Date().toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', annotationId: id, eventId: removed?.eventId ?? 'unknown' } }).catch(() => null)
       sendRedactedJson(res, 200, { ok: true, deleted: true, id, eventId: event?.id ?? null })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.get('/api/observability/retention/audit/anomalies', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
@@ -168,16 +228,16 @@ export function register(app: Express, deps: R569Deps): void {
       }
       const result = retentionAuditAnomaliesFromEvents(events, { fromMs, toMs, actorFilter, windowHours, minCount })
       sendRedactedJson(res, 200, { ...result, eventsScanned: events.length, minCount, actor: actorFilter })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.post('/api/observability/retention/audit/views/:id/share-link', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const id = typeof req.params.id === 'string' ? req.params.id.trim() : ''
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
       const data = await readRetentionAuditViews()
-      const index = data.views.findIndex((view) => view.id === id)
+      const index = data.views.findIndex((view: any) => view.id === id)
       if (index < 0) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' }); return }
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const view = data.views[index]!
@@ -212,7 +272,7 @@ export function register(app: Express, deps: R569Deps): void {
       const event = await stores.events.record({ name: 'observability.retention.audit.view.link_created', ownerId: null, ts: new Date().toISOString(), data: { actor, actorTokenId: actorTokenId ?? 'none', trigger: 'operator', viewId: id, name: data.views[index]!.name, expiresAt, readonly: 'true' } }).catch(() => null)
       const url = `/api/observability/retention/audit/shared/${token}`
       sendRedactedJson(res, 201, { ok: true, readonly: true, viewId: id, token, shareToken: token, url, link: url, expiresAt, ttlSeconds: Math.round((expiresMs - Date.now()) / 1000), view: { ...data.views[index]!, readOnly: true, canEdit: false }, eventId: event?.id ?? null, event: 'observability.retention.audit.view.link_created' })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.get('/api/observability/retention/audit/shared/:token', async (req, res) => {
     try {
@@ -221,7 +281,7 @@ export function register(app: Express, deps: R569Deps): void {
       if (!verified.ok) { sendRedactedJson(res, 403, { ok: false, code: verified.code, error: verified.code }); return }
       const expiresMs = Number(verified.payload.exp)
       const links = await readRetentionAuditShareLinks()
-      const link = links.links.find((entry) => entry.token === token)
+      const link = links.links.find((entry: any) => entry.token === token)
       if (link?.revoked === true) { sendRedactedJson(res, 410, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_REVOKED', error: 'RETENTION_AUDIT_SHARE_LINK_REVOKED' }); return }
       if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
         sendRedactedJson(res, 410, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_EXPIRED', error: 'RETENTION_AUDIT_SHARE_LINK_EXPIRED', expiresAt: Number.isFinite(expiresMs) ? new Date(expiresMs).toISOString() : null })
@@ -229,22 +289,22 @@ export function register(app: Express, deps: R569Deps): void {
       }
       const viewId = String(verified.payload.viewId)
       const data = await readRetentionAuditViews()
-      const view = data.views.find((entry) => entry.id === viewId)
+      const view = data.views.find((entry: any) => entry.id === viewId)
       if (!view) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_VIEW_NOT_FOUND', error: 'RETENTION_AUDIT_VIEW_NOT_FOUND' }); return }
       if (view.shared !== true) { sendRedactedJson(res, 403, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_REVOKED', error: 'RETENTION_AUDIT_SHARE_LINK_REVOKED' }); return }
       sendRedactedJson(res, 200, { ok: true, readonly: true, readOnly: true, viewId, expiresAt: new Date(expiresMs).toISOString(), view: { ...view, readOnly: true, canEdit: false }, filters: retentionAuditViewPayload(view as unknown as Record<string, unknown>) })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.delete('/api/observability/retention/audit/share-links/:token', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const token = typeof req.params.token === 'string' ? req.params.token.trim() : ''
       const links = await readRetentionAuditShareLinks()
-      const link = links.links.find((entry) => entry.token === token)
+      const link = links.links.find((entry: any) => entry.token === token)
       if (!link) { sendRedactedJson(res, 404, { ok: false, code: 'RETENTION_AUDIT_SHARE_LINK_NOT_FOUND', error: 'RETENTION_AUDIT_SHARE_LINK_NOT_FOUND' }); return }
       link.revoked = true
       await writeRetentionAuditShareLinks(links)
       sendRedactedJson(res, 200, { ok: true, revoked: true, token, viewId: link.viewId })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
 
   // R537: downloadable orphan-export report in CSV or JSON form (operator only).
@@ -292,7 +352,7 @@ export function register(app: Express, deps: R569Deps): void {
         orphanBytes: Number(exports?.orphanBytes ?? 0),
         orphans,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -368,7 +428,7 @@ export function register(app: Express, deps: R569Deps): void {
         retention: await readRetentionStatus(),
         exports: rows,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -434,7 +494,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...chainMeta,
         entries,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -461,7 +521,7 @@ export function register(app: Express, deps: R569Deps): void {
         .setHeader('Content-Disposition', `attachment; filename="${id}.json"`)
         .setHeader('Cache-Control', 'no-store')
         .send(raw.endsWith('\n') ? raw : `${raw}\n`)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -497,7 +557,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -516,7 +576,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -537,10 +597,10 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       const all = await slaDelivery.history()
-      const filtered = rawOutcome ? all.filter((row) => row.outcome === rawOutcome) : all
+      const filtered = rawOutcome ? all.filter((row: any) => row.outcome === rawOutcome) : all
       const deliveries = filtered.slice(-limit).reverse()
       sendRedactedJson(res, 200, { ok: true, filters: { outcome: rawOutcome || null, limit }, total: filtered.length, deliveries })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -558,7 +618,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 200, {
         ok: true,
         paging: { limit, total: history.length },
-        digests: history.map((entry) => ({
+        digests: history.map((entry: any) => ({
           date: entry.digest.date,
           generatedAt: entry.digest.generatedAt,
           sentAt: entry.sentAt,
@@ -569,7 +629,7 @@ export function register(app: Express, deps: R569Deps): void {
           markdownUrl: `/api/observability/sla/digests/${entry.digest.date}?format=md`,
         })),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -596,7 +656,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, digest })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -613,7 +673,7 @@ export function register(app: Express, deps: R569Deps): void {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_DIGEST_FORMAT', error: 'INVALID_DIGEST_FORMAT' })
         return
       }
-      const entry = (await readSlaDigestHistory()).find((row) => row.digest.date === date) ?? null
+      const entry = (await readSlaDigestHistory()).find((row: any) => row.digest.date === date) ?? null
       if (!entry) {
         sendRedactedJson(res, 404, { ok: false, code: 'DIGEST_NOT_FOUND', error: 'DIGEST_NOT_FOUND' })
         return
@@ -627,7 +687,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, sentAt: entry.sentAt, deliveries: entry.deliveries, digest: entry.digest })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -644,7 +704,7 @@ export function register(app: Express, deps: R569Deps): void {
       const all = await readEffectivenessAlertHistory()
       const alerts = all.slice(-limit).reverse()
       sendRedactedJson(res, 200, { ok: true, paging: { limit, total: all.length }, alerts })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -672,7 +732,7 @@ export function register(app: Express, deps: R569Deps): void {
       const stallHistory = await readOsirisStallHistory(20)
       const stallHistoryMeta = await readOsirisStallHistoryMeta()
       sendRedactedJson(res, 200, { ok: true, ...model, loop, stallHistory, stallHistoryTrimmed: stallHistoryMeta.trimmedStart, stallHistoryTrimmedAt: stallHistoryMeta.trimmedAt, retentionPolicy: retentionPolicyPreview() })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -714,7 +774,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, ...timeline })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -766,7 +826,7 @@ export function register(app: Express, deps: R569Deps): void {
         atMs: nowMs,
       }, task)
       sendRedactedJson(res, 201, { ok: true, task: withTaskAge(task, nowMs), recommendation })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -795,7 +855,7 @@ export function register(app: Express, deps: R569Deps): void {
         atMs: nowMs,
       }, result.task)
       sendRedactedJson(res, 200, { ok: true, task: { ...withTaskAge(result.task, nowMs), sla: taskQueueSla(result.task, nowMs, 60) } })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -838,7 +898,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, task: withTaskAge(result.task) })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -929,7 +989,7 @@ export function register(app: Express, deps: R569Deps): void {
         if (effects) csvExtras.effects = effects.csv
         if (tasksRequested) {
           csvExtras.taskSummary = taskSummary
-          csvExtras.tasks = allTasks.map((task) => ({
+          csvExtras.tasks = allTasks.map((task: any) => ({
             id: task.id,
             recommendationId: task.recommendationId,
             kind: task.kind,
@@ -943,7 +1003,7 @@ export function register(app: Express, deps: R569Deps): void {
             evidenceDescription: task.evidence?.description ?? '',
             verified: task.verified,
           }))
-          csvExtras.regressions = regressions.map((row) => ({
+          csvExtras.regressions = regressions.map((row: any) => ({
             taskId: String(row.taskId ?? ''),
             recommendationId: String(row.recommendationId ?? ''),
             subject: String(row.subject ?? ''),
@@ -983,7 +1043,7 @@ export function register(app: Express, deps: R569Deps): void {
             triggerCounts: summary.triggerCounts as Record<string, number>,
             queue: queueSummaryRows(allTasks, exportNowMs),
           }
-          csvExtras.verified = verifiedRows.map((row) => ({
+          csvExtras.verified = verifiedRows.map((row: any) => ({
             taskId: String(row.taskId ?? ''),
             recommendationId: String(row.recommendationId ?? ''),
             subject: String(row.subject ?? ''),
@@ -1019,7 +1079,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       if (effects) payload.effects = { window: effects.window, summary: effects.summary, recommendations: effects.recommendations, patterns: effects.patterns, tools: effects.tools }
       if (tasksRequested) {
-        payload.tasks = allTasks.map((task) => ({
+        payload.tasks = allTasks.map((task: any) => ({
           ...withTaskAge(task, exportNowMs),
           sla: taskQueueSla(task, exportNowMs, 60),
           trend: tasksWithTrends.trendByTask.get(task.id) ?? null,
@@ -1034,7 +1094,7 @@ export function register(app: Express, deps: R569Deps): void {
         payload.recommendationEffectiveness = buildRecommendationEffectivenessTimeline(allTasks, { nowMs: exportNowMs, days: 30 })
       }
       sendRedactedJson(res, 200, payload)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

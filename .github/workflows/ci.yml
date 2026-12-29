@@ -318,12 +318,35 @@ jobs:
     # image this pin was verified on; bump PLAYWRIGHT_VERSION instead when that
     # image goes away.
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     env:
       # One pin for the install and the cache key: bumping it here downloads a
       # fresh Chromium and stops reusing an entry that holds an older build.
       PLAYWRIGHT_VERSION: '1.56.1'
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout (bounded, retry with backoff below)
+        id: checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 4
+        continue-on-error: true
+      - name: Retry checkout with backoff
+        if: steps.checkout.outcome == 'failure'
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          rm -rf .git
+          git init -q
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          for attempt in 1 2 3 4; do
+            echo "::warning title=Checkout retry::Real Chromium checkout retry ${attempt}/4"
+            if timeout 120 git fetch --depth=1 origin "$GITHUB_SHA" && git checkout --force FETCH_HEAD; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error title=Checkout failed::Real Chromium checkout failed after 4 attempts"
+          exit 1
       - name: Enforce first-attempt gate truth
         uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
@@ -1069,13 +1092,36 @@ jobs:
     # proves the remote /mcp endpoint: the gateway profile lists 5 tools and
     # one tool_search call returns matches.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # The workflow default points at agent-env-mcp-server; the image and its
     # context live under console/ at the repository root.
     defaults:
       run:
         working-directory: .
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout (bounded, retry with backoff below)
+        id: checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 4
+        continue-on-error: true
+      - name: Retry checkout with backoff
+        if: steps.checkout.outcome == 'failure'
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          rm -rf .git
+          git init -q
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          for attempt in 1 2 3 4; do
+            echo "::warning title=Checkout retry::Console container image checkout retry ${attempt}/4"
+            if timeout 120 git fetch --depth=1 origin "$GITHUB_SHA" && git checkout --force FETCH_HEAD; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error title=Checkout failed::Console container image checkout failed after 4 attempts"
+          exit 1
       - name: Enforce first-attempt gate truth
         uses: ./.github/actions/gate-integrity
       - name: Enable arm64 emulation, buildx builder and local registry (R333)

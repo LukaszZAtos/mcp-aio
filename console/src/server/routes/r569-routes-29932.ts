@@ -1,10 +1,27 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { CostForecastBudgetInput as CostForecastBudgetInput } from '../../../agent-env-mcp-server/src/lib/cost-forecast.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  analyzeTraceAnomalies: any
+  bridgePolicyStore: any
+  describeError: any
+  inspectToolOutput: any
+  outputGuardrailStore: any
+  recordConfigAudit: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  skillProvenanceStore: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  teamMemoryGovernanceStore: any
+  tokenLoopGuard: any
+  toolHookStore: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -246,7 +263,7 @@ export function register(app: Express, deps: R569Deps): void {
       stores.gatewayCache.getPolicy(),
     ])
     const bridgedServers = await Promise.all(
-      bridgeList.map(async (srv) => {
+      bridgeList.map(async (srv: any) => {
         const policy = await bridgePolicyStore.getPolicy(srv.id)
         return {
           id: srv.id,
@@ -272,7 +289,7 @@ export function register(app: Express, deps: R569Deps): void {
         trippedTokens: loopGuardSnap.trippedTokens,
       },
       skillProvenance: {
-        trustedKeyCount: trustedKeys.filter((k) => !k.revokedAt).length,
+        trustedKeyCount: trustedKeys.filter((k: any) => !k.revokedAt).length,
         drift,
       },
       memoryGovernance: {
@@ -414,7 +431,7 @@ export function register(app: Express, deps: R569Deps): void {
     }
     try {
       const beforeRules = await toolHookStore.list().catch(() => [])
-      const beforeRule = parsed.data.id ? beforeRules.find((rule) => rule.id === parsed.data.id) ?? null : null
+      const beforeRule = parsed.data.id ? beforeRules.find((rule: any) => rule.id === parsed.data.id) ?? null : null
       const rule = await toolHookStore.upsert(parsed.data)
       await recordConfigAudit(req, {
         category: 'policy',
@@ -424,7 +441,7 @@ export function register(app: Express, deps: R569Deps): void {
         after: rule,
       })
       sendRedactedJson(res, 200, { ok: true, rule })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
     }
   })
@@ -432,7 +449,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.delete('/api/hooks/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const beforeRules = await toolHookStore.list().catch(() => [])
-    const beforeRule = beforeRules.find((rule) => rule.id === req.params.id) ?? null
+    const beforeRule = beforeRules.find((rule: any) => rule.id === req.params.id) ?? null
     const removed = await toolHookStore.remove(req.params.id!)
     if (removed) {
       await recordConfigAudit(req, {

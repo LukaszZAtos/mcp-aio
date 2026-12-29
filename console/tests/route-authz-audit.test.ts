@@ -18,7 +18,7 @@ const { files: routeFiles, routes } = loadMutatingRouteSources(consoleRoot)
 const source = readFileSync(join(consoleRoot, 'server.ts'), 'utf8')
 
 assert.ok(routes.length >= 350, `expected at least 350 mutating routes, found ${routes.length}`)
-assert.ok(routeFiles.includes('server.ts'), 'server.ts must be scanned')
+assert.ok(routeFiles.includes('server-core.ts') || routeFiles.includes('server.ts'), 'server core/entry must be scanned')
 assert.ok(routeFiles.some((file) => file.includes('consolidated-routes')), 'new route files must be scanned')
 
 const unguarded = routes.filter((route) => !route.hasOperatorRole && !route.exempt)

@@ -1,9 +1,16 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  describeError: any
+  pluginScaffoldRequestSchema: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -26,7 +33,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const scaffold = await stores.coordinationHub.generateMcpPluginScaffold(parsed.data)
       sendRedactedJson(res, 200, { scaffold })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -45,7 +52,7 @@ export function register(app: Express, deps: R569Deps): void {
         parsed.data,
       )
       sendRedactedJson(res, 201, { scaffold })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

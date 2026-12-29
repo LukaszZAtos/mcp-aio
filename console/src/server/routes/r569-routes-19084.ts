@@ -1,11 +1,28 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import { FEEDBACK_REVIEW_STATUSES as FEEDBACK_REVIEW_STATUSES } from '../../../agent-env-mcp-server/src/store/feedback.js'
 import type { FeedbackReviewStatus as FeedbackReviewStatus } from '../../../agent-env-mcp-server/src/store/feedback.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  TOOL_GROUPS: any
+  applyTokenBudget: any
+  describeError: any
+  isProbeLang: any
+  localDiscoveryBaseUrl: any
+  markFeedbackEntryForRead: any
+  parseFeedbackQuery: any
+  probeDiscovery: any
+  recordConfigAudit: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  withInMemoryMcpClient: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -57,10 +74,10 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 10
       const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 50) : 10
-      const catalogTools = [...new Set(TOOL_GROUPS.flatMap((group) => group.tools))]
+      const catalogTools: string[] = [...new Set<string>(TOOL_GROUPS.flatMap((group: any) => group.tools as string[]))]
       const report = stores.usageLearning.report({ limit, catalogTools })
       sendRedactedJson(res, 200, { ok: true, ...report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -87,12 +104,12 @@ export function register(app: Express, deps: R569Deps): void {
         }
       }
       const { buildProbeCatalog, probeToolSearch } = await import('../route-helpers-r566.js')
-      const result = await withInMemoryMcpClient(async (client) => {
+      const result = await withInMemoryMcpClient(async (client: any) => {
         const { tools } = await client.listTools()
-        return probeToolSearch(buildProbeCatalog(tools, toolGroupByName), parsed.data.query, lang)
+        return probeToolSearch(buildProbeCatalog(tools, toolGroupByName), parsed.data.query, lang as Parameters<typeof probeToolSearch>[2])
       })
       sendRedactedJson(res, 200, { ok: true, ...result })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -107,7 +124,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       const page = await stores.feedback.query({ ...parsed.query, cursor: parsed.cursor })
-      const items = page.items.map((entry) =>
+      const items = page.items.map((entry: any) =>
         markFeedbackEntryForRead(entry),
       )
       sendRedactedJson(res, 200, {
@@ -123,7 +140,7 @@ export function register(app: Express, deps: R569Deps): void {
           status: parsed.query.reviewStatus ?? null,
         },
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -137,7 +154,7 @@ export function register(app: Express, deps: R569Deps): void {
         sendRedactedJson(res, 400, { ok: false, error: 'Invalid feedback review status (expected new, reviewed or quarantined).' })
         return
       }
-      const caller = (req as Request & { caller?: { tokenId?: string; label?: string; name?: string } }).caller
+      const caller = (req as unknown as Request & { caller?: { tokenId?: string; label?: string; name?: string } }).caller
       const reviewedBy =
         typeof body.reviewedBy === 'string' && body.reviewedBy.trim()
           ? body.reviewedBy.trim()
@@ -148,7 +165,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, item: markFeedbackEntryForRead(updated) })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -165,7 +182,7 @@ export function register(app: Express, deps: R569Deps): void {
         generatedAt: new Date().toISOString(),
         endpoints: result,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

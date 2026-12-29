@@ -1,10 +1,22 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  describeError: any
+  loadCurrentTriggerManifest: any
+  recordConfigAudit: any
+  requireAnyScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  skillProvenanceStore: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  verifySkillManifest: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -43,7 +55,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const key = await skillProvenanceStore.addTrustedKey({
         label: parsed.data.label,
         publicKeyPem: parsed.data.publicKeyPem,
@@ -57,7 +69,7 @@ export function register(app: Express, deps: R569Deps): void {
         after: { id: key.keyId, label: key.label, addedBy: key.addedBy ?? caller?.label ?? 'operator', trusted: true },
       })
       sendRedactedJson(res, 201, { ok: true, key })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
     }
   })
@@ -65,7 +77,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.delete('/api/skills/provenance/keys/:keyId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const beforeKeys = await skillProvenanceStore.listTrustedKeys().catch(() => [])
-    const beforeKey = beforeKeys.find((key) => key.keyId === req.params.keyId) ?? null
+    const beforeKey = beforeKeys.find((key: any) => key.keyId === req.params.keyId) ?? null
     const revoked = await skillProvenanceStore.revokeTrustedKey(req.params.keyId!)
     if (!revoked) {
       sendRedactedJson(res, 404, { ok: false, error: 'provenance-key-not-found' })
@@ -127,7 +139,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-provenance-install-request' })
       return
     }
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const result = await skillProvenanceStore.verifyAndInstallSignedSkill({
       manifest: parsed.data.manifest as Record<string, unknown> | null | undefined,
       candidate: parsed.data.candidate,

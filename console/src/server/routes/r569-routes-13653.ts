@@ -1,13 +1,59 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import { REGRESSION_TRIGGERS as REGRESSION_TRIGGERS } from '../../../agent-env-mcp-server/src/lib/task-trend.js'
 import type { TaskQueueInput as TaskQueueInput } from '../../../agent-env-mcp-server/src/store/observability-tasks.js'
 import type { SlaMetricsFormat as SlaMetricsFormat } from '../../../agent-env-mcp-server/src/lib/sla-metrics-export.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  FEEDBACK_MAX_REPORT_BYTES: any
+  RECOMMENDATION_CSV_HEADER: any
+  RECOMMENDATION_CURSOR_CONTEXT_MESSAGE: any
+  RECOMMENDATION_EXPORT_MAX_PAGE_SIZE: any
+  TOKEN_BUDGET_DEFAULT_MODE: any
+  TOKEN_BUDGET_DEFAULT_WARNING_PCT: any
+  TOOL_LEARNING_FEEDBACK_FORMAT: any
+  buildFeedbackReadModel: any
+  buildOsirisLoopReadModel: any
+  buildRecommendationsCsvRows: any
+  buildTokenBudgetRows: any
+  buildToolObservability: any
+  buildToolRecommendations: any
+  createHash: any
+  describeError: any
+  emitTaskOtel: any
+  encodeRecommendationCursor: any
+  evaluateTaskSlaWatch: any
+  exportSlaMetricsAudit: any
+  getToolSchemaCatalog: any
+  isOsirisLoopEnvelope: any
+  listFeedbackReports: any
+  listTasksWithTrends: any
+  loadSlaMetricsExport: any
+  ownerAccessFor: any
+  parseAfterMinutes: any
+  parseOsirisLoopFeedback: any
+  parseRecommendationCursor: any
+  parseRecommendationFilterQuery: any
+  queueSummaryRows: any
+  readRetentionStatus: any
+  recommendationFilterContext: any
+  recommendationSortKey: any
+  renderTaskInvestigationMarkdown: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  slaDelivery: any
+  sortTasksByRegression: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  taskQueueSla: any
+  taskRegressionSummary: any
+  taskTrendRows: any
+  validateFeedbackReport: any
+  withTaskAge: any
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -81,13 +127,13 @@ export function register(app: Express, deps: R569Deps): void {
         afterMinutes,
       })
       const { tasks: accessibleTasks, trendByTask } = await listTasksWithTrends(access, nowMs, { events, reports })
-      const obsCaller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const obsCaller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const obsAdmin = obsCaller?.role === 'admin' || Boolean(obsCaller?.scopes?.includes('admin'))
       let keyCostLimits: Record<string, unknown>
       if (obsAdmin) {
         const rows = await buildTokenBudgetRows()
-        const configured = rows.filter((row) => row.configured)
-        const items = configured.map((row) => {
+        const configured = rows.filter((row: any) => row.configured)
+        const items = configured.map((row: any) => {
           const snapshot = row.snapshot as Record<string, unknown> | null
           const state = typeof snapshot?.state === 'string' ? snapshot.state : 'ok'
           return {
@@ -104,10 +150,10 @@ export function register(app: Express, deps: R569Deps): void {
           items,
           summary: {
             configured: items.length,
-            ok: items.filter((item) => item.state === 'ok').length,
-            warning: items.filter((item) => item.state === 'warning').length,
-            stopped: items.filter((item) => item.state === 'stop').length,
-            hardCutoff: items.filter((item) => item.hardCutoff).length,
+            ok: items.filter((item: any) => item.state === 'ok').length,
+            warning: items.filter((item: any) => item.state === 'warning').length,
+            stopped: items.filter((item: any) => item.state === 'stop').length,
+            hardCutoff: items.filter((item: any) => item.hardCutoff).length,
           },
         }
       } else {
@@ -128,7 +174,7 @@ export function register(app: Express, deps: R569Deps): void {
         regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
         keyCostLimits,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -221,7 +267,7 @@ export function register(app: Express, deps: R569Deps): void {
       type RecommendationRow = ReturnType<typeof buildToolRecommendations>['recommendations'][number]
       type RecommendationReport = ReturnType<typeof buildToolRecommendations>
       const buildChunk = (after: string | null, offset: number, limit: number): RecommendationReport =>
-        buildToolRecommendations(events, catalog, { ...baseOptions, after, offset, limit: Math.max(1, Math.min(100, limit)) })
+        buildToolRecommendations(events, catalog, { ...(baseOptions as Record<string, unknown>), after, offset, limit: Math.max(1, Math.min(100, limit)) })
 
       const collectRange = (start: number, count: number): { rows: RecommendationRow[]; total: number; first: RecommendationReport } => {
         const rows: RecommendationRow[] = []
@@ -431,7 +477,7 @@ export function register(app: Express, deps: R569Deps): void {
         },
         export: { format: 'json', page: null, pageSize: null, total: all.total, returned: all.rows.length, after: filterParams.after, nextCursor: null, ranking: ['impact', 'severity', 'calls'] },
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -487,7 +533,7 @@ export function register(app: Express, deps: R569Deps): void {
         taskTrends: taskTrendRows(accessibleTasks, trendByTask),
         regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -511,7 +557,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       const allReports = await stores.observabilityFeedback.list(access)
       const scopedReports = sourceRaw
-        ? allReports.filter((report) => report.source.toLowerCase() === sourceRaw.toLowerCase())
+        ? allReports.filter((report: any) => report.source.toLowerCase() === sourceRaw.toLowerCase())
         : allReports
       const events = await stores.traces.read({ limit: 5000, access })
       const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
@@ -533,7 +579,7 @@ export function register(app: Express, deps: R569Deps): void {
         paging: list.paging,
         reports: list.reports,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -586,7 +632,7 @@ export function register(app: Express, deps: R569Deps): void {
         report: { id: saved.id, source: saved.source, receivedAt: saved.receivedAt, calls: saved.calls.length },
         feedback,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -616,7 +662,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       const { tasks: allTasks, trendByTask } = await listTasksWithTrends(access, nowMs)
-      const filtered = allTasks.filter((task) => {
+      const filtered = allTasks.filter((task: any) => {
         if (statusFilter && task.status !== statusFilter) return false
         if (regressedFilter !== null && task.regressed !== regressedFilter) return false
         if (verifiedFilter !== null && task.verified !== verifiedFilter) return false
@@ -653,18 +699,18 @@ export function register(app: Express, deps: R569Deps): void {
         summary: {
           total: allTasks.length,
           ...byStatus,
-          regressed: allTasks.filter((task) => task.regressed).length,
-          verifiedTasks: allTasks.filter((task) => task.verified).length,
+          regressed: allTasks.filter((task: any) => task.regressed).length,
+          verifiedTasks: allTasks.filter((task: any) => task.verified).length,
         },
         regressionSummary: taskRegressionSummary(allTasks, nowMs),
         queue: queueSummaryRows(allTasks, nowMs),
-        tasks: paged.map((task) => ({
+        tasks: paged.map((task: any) => ({
           ...withTaskAge(task, nowMs),
           sla: taskQueueSla(task, nowMs, 60),
           trend: trendByTask.get(task.id) ?? null,
         })),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -677,7 +723,7 @@ export function register(app: Express, deps: R569Deps): void {
       const nowMs = Date.now()
       const id = String(req.params.id ?? '')
       const { tasks, trendByTask } = await listTasksWithTrends(access, nowMs)
-      const task = tasks.find((entry) => entry.id === id)
+      const task = tasks.find((entry: any) => entry.id === id)
       if (!task) {
         sendRedactedJson(res, 404, { ok: false, code: 'TASK_NOT_FOUND', error: 'TASK_NOT_FOUND' })
         return
@@ -686,8 +732,8 @@ export function register(app: Express, deps: R569Deps): void {
       const requestedMeasurement = typeof req.query.measurement === 'string' ? req.query.measurement : null
       const windows = trend?.windows ?? []
       const measurementWindow = requestedMeasurement
-        ? (windows.find((window) => window.measurementId === requestedMeasurement) ?? null)
-        : (trend?.regressionWindow ?? windows.find((window) => window.measurementId === trend?.latestMeasurementId) ?? null)
+        ? (windows.find((window: any) => window.measurementId === requestedMeasurement) ?? null)
+        : (trend?.regressionWindow ?? windows.find((window: any) => window.measurementId === trend?.latestMeasurementId) ?? null)
       sendRedactedJson(res, 200, {
         ok: true,
         taskId: task.id,
@@ -696,7 +742,7 @@ export function register(app: Express, deps: R569Deps): void {
         trend,
         task: { ...withTaskAge(task, nowMs), sla: taskQueueSla(task, nowMs, 60), trend },
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -714,7 +760,7 @@ export function register(app: Express, deps: R569Deps): void {
       const nowMs = Date.now()
       const id = String(req.params.id ?? '')
       const { tasks, trendByTask } = await listTasksWithTrends(access, nowMs)
-      const task = tasks.find((entry) => entry.id === id)
+      const task = tasks.find((entry: any) => entry.id === id)
       if (!task) {
         sendRedactedJson(res, 404, { ok: false, code: 'TASK_NOT_FOUND', error: 'TASK_NOT_FOUND' })
         return
@@ -762,7 +808,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, ...report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -826,7 +872,7 @@ export function register(app: Express, deps: R569Deps): void {
         task: { ...withTaskAge(result.task, nowMs), sla: taskQueueSla(result.task, nowMs, 60) },
         queue: queueSummaryRows(await stores.observabilityTasks.list(access), nowMs),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -841,7 +887,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -870,7 +916,7 @@ export function register(app: Express, deps: R569Deps): void {
         queued: status.queued.slice(0, limit),
         deadLetters: status.deadLetters.slice(0, limit),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -894,7 +940,7 @@ export function register(app: Express, deps: R569Deps): void {
         .setHeader('Content-Type', rendered.contentType)
         .setHeader('Cache-Control', 'no-store')
         .send(rendered.content)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -914,7 +960,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       const result = await exportSlaMetricsAudit(format)
       sendRedactedJson(res, 201, { ok: true, export: result.entry, file: result.file })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -924,7 +970,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const status = await readRetentionStatus()
       sendRedactedJson(res, 200, { ok: true, ...status })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

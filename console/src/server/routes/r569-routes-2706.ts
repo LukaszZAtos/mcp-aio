@@ -1,9 +1,17 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  __lazy_5: any
+  createRequestBodyParser: any
+  createRequestGuard: any
+  requestLimits: any
+  requestLimitsHealthSummary: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {

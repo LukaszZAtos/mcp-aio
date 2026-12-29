@@ -1,10 +1,22 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  describeError: any
+  evalReceiptStore: any
+  hasScope: any
+  issueEvalReceipt: any
+  requireAnyScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  verifyEvalReceipt: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -53,7 +65,7 @@ export function register(app: Express, deps: R569Deps): void {
         groups: EVAL_V1_GROUPS,
         tasks: items,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -93,7 +105,7 @@ export function register(app: Express, deps: R569Deps): void {
         requireEvidence: parsed.data.requireEvidence,
       })
       sendRedactedJson(res, report.ok ? 200 : report.statusCode, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -112,7 +124,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     const results = await stores.evals.listResults({ limit: 500 })
-    const run = results.find((r) => r.id === runId || r.runId === runId)
+    const run = results.find((r: any) => r.id === runId || r.runId === runId)
     if (!run) {
       sendRedactedJson(res, 404, { ok: false, error: 'eval-run-not-found' })
       return
@@ -192,7 +204,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-mcp-catalog-recommend-request' })
       return
     }
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     let connectedServers: Array<string | { id?: string; name: string; enabled?: boolean; url?: string | null; command?: string | null }> | undefined =
       parsed.data.connectedServers
     let inventorySource: 'caller_supplied' | 'bridge_store' | 'not_provided' = 'not_provided'
@@ -200,7 +212,7 @@ export function register(app: Express, deps: R569Deps): void {
       inventorySource = 'caller_supplied'
     } else if (caller && hasScope(caller, 'admin')) {
       const bridgeList = await stores.bridge.list()
-      connectedServers = bridgeList.map((srv) => ({
+      connectedServers = bridgeList.map((srv: any) => ({
         id: srv.id,
         name: srv.name,
         enabled: srv.enabled,

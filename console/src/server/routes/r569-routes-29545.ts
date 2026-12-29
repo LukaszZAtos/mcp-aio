@@ -1,9 +1,22 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  HostCliOpError: any
+  autoUpdate: any
+  autoUpdateConfig: any
+  describeError: any
+  hostCliLedger: any
+  previewCronSchedule: any
+  probeHostCli: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -46,7 +59,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const record = await hostCliLedger.planOperation(parsed.data)
       sendRedactedJson(res, record.replayed ? 200 : 201, { ok: true, ...record })
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof HostCliOpError) {
         sendRedactedJson(res, error.statusCode, { ok: false, error: error.message })
         return
@@ -187,8 +200,8 @@ export function register(app: Express, deps: R569Deps): void {
           enabled: includeHostCli,
           run: async () => {
             const probe = await probeHostCli({ tools: ['node', 'git'] })
-            const ok = probe.tools.every((t) => t.installed)
-            return { ok, detail: probe.tools.map((t) => `${t.tool}=${t.installedVersion ?? 'missing'}`).join(', ') }
+            const ok = probe.tools.every((t: any) => t.installed)
+            return { ok, detail: probe.tools.map((t: any) => `${t.tool}=${t.installedVersion ?? 'missing'}`).join(', ') }
           },
         },
       ],

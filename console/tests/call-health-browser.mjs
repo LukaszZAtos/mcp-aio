@@ -213,6 +213,20 @@ try {
 
   const executablePath = findChromium()
   browser = await chromium.launch({ executablePath })
+  const latencyLimits = await fetch(`${base}/api/observability/tool-group-latency-limits`, {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  })
+  assert.equal(latencyLimits.status, 200, 'R570 latency limits endpoint answers 200')
+  const latencyLimitsBody = await latencyLimits.json()
+  assert.equal(latencyLimitsBody.schemaVersion, 1, 'R570 latency limits schema version')
+  assert.ok(latencyLimitsBody.observations >= 10, 'R570 latency limits uses at least 10 observations')
+  assert.equal(Object.keys(latencyLimitsBody.limits).length, 8, 'R570 latency limits has 8 metrics')
+  assert.equal(Object.keys(latencyLimitsBody.trend).length, 8, 'R570 latency limits trend has 8 metrics')
+  const expectedEvaluation = latencyLimitsBody.trend.evaluationP95Ms
+  assert.ok(expectedEvaluation && typeof expectedEvaluation.firstLimitMs === 'number' && typeof expectedEvaluation.lastLimitMs === 'number', 'R570 evaluation trend has limits')
+  assert.ok(['up', 'down', 'flat'].includes(expectedEvaluation.direction), 'R570 trend direction is valid')
+  console.log(`PASS Call health latency limits API: observations=${latencyLimitsBody.observations} limits=${Object.keys(latencyLimitsBody.limits).length}`)
+
   const seedExport = await fetch(`${base}/api/observability/sla/queue/metrics/export`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
@@ -226,6 +240,24 @@ try {
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     await signIn(page, base, lang)
+    const latencyPanel = page.locator('[data-latency-limits-panel]').first()
+    await latencyPanel.waitFor({ state: 'visible', timeout: 20_000 })
+    assert.equal(Number(await latencyPanel.getAttribute('data-latency-observations')), latencyLimitsBody.observations, `${lang}: latency panel shows API observations`)
+    const latencyHeading = latencyPanel.locator('#latency-limits-heading').first()
+    assert.ok((await latencyHeading.innerText()).trim().length > 0, `${lang}: latency panel heading is localized`)
+    assert.equal((await latencyPanel.locator('[data-latency-limit-row]').count()), 8, `${lang}: latency panel renders 8 metric rows`)
+    const evalRow = latencyPanel.locator('[data-latency-limit-row="evaluationP95Ms"]').first()
+    assert.equal(Number(await evalRow.getAttribute('data-first-limit')), expectedEvaluation.firstLimitMs, `${lang}: panel first limit matches API`)
+    assert.equal(Number(await evalRow.getAttribute('data-last-limit')), expectedEvaluation.lastLimitMs, `${lang}: panel last limit matches API`)
+    assert.equal(await evalRow.getAttribute('data-direction'), expectedEvaluation.direction, `${lang}: panel direction matches API`)
+    const browserLimits = await page.evaluate(async (token) => {
+      const response = await fetch('/api/observability/tool-group-latency-limits', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      return { status: response.status, body: await response.json() }
+    }, TOKEN)
+    assert.equal(browserLimits.status, 200, `${lang}: browser fetch of latency limits endpoint succeeds`)
+    assert.equal(browserLimits.body.trend.evaluationP95Ms.lastLimitMs, expectedEvaluation.lastLimitMs, `${lang}: browser endpoint matches rendered panel`)
 
     const actions = page.locator('[data-queue-actions]').first()
     await actions.waitFor({ state: 'visible' })
@@ -341,7 +373,7 @@ try {
   assert.equal(md.status, 200)
   assert.match(md.headers.get('content-type') ?? '', /^text\/markdown/)
   assert.ok((await md.text()).includes('| high_error_rate |'), 'Markdown export includes the seeded kind')
-  console.log('PASS Call health queue, SLA and effectiveness in all six languages')
+  console.log('PASS Call health queue, SLA, effectiveness and R570 latency limits panel in all six languages')
 } catch (error) {
   process.stderr.write(`Call health browser log:\n${log.replaceAll(TOKEN, '[redacted]')}\n`)
   throw error

@@ -1,10 +1,31 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  TASK_ARCHIVE_TRUST_STORE_FILE: any
+  __lazy_0: any
+  basename: any
+  describeError: any
+  dirname: any
+  isAbsolute: any
+  join: any
+  parseRetentionImportCheckpointProgress: any
+  performRetentionPrune: any
+  performTaskArchiveResign: any
+  readFile: any
+  readTaskArchiveResignState: any
+  readdir: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stat: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  syncRetentionScheduleAlarm: any
+  writeFileAtomic: any
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -37,7 +58,7 @@ export function register(app: Express, deps: R569Deps): void {
       const loaded = await loadTaskArchiveTrustStore(storePath)
       if (!loaded.ok) { sendRedactedJson(res, 404, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND', error: 'TASK_ARCHIVE_TRUST_STORE_NOT_FOUND' }); return }
       sendRedactedJson(res, 200, { ok: true, path: storePath, store: loaded.store })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.post('/api/observability/retention/tasks-archive/trust-store/auto-rotate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
@@ -50,7 +71,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await autoRotateTaskArchiveTrustStoreKey(rawStore, { nowMs, force: body.force === true, newKeyId: typeof body.newKeyId === 'string' ? body.newKeyId : undefined, newKey: typeof body.newKey === 'string' ? body.newKey : undefined })
       if (!result.ok) { sendRedactedJson(res, 400, { ok: false, code: 'TASK_ARCHIVE_TRUST_STORE_AUTO_ROTATE_FAILED', error: 'TASK_ARCHIVE_TRUST_STORE_AUTO_ROTATE_FAILED', detail: result.error }); return }
       if (result.rotated) await writeFileAtomic(storePath, `${JSON.stringify(result.store, null, 2)}\n`, { mode: 0o600 })
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       let eventId: string | null = null
@@ -59,7 +80,7 @@ export function register(app: Express, deps: R569Deps): void {
         eventId = event?.id ?? null
       }
       sendRedactedJson(res, 200, { ok: true, rotated: result.rotated, activeKeyId: result.activeKeyId, previousKeyId: result.previousKeyId, rotatedAt: result.rotatedAt, nextRotationAt: result.nextRotationAt, check: result.check, store: result.store, audit: result.audit ? { ...result.audit, eventId } : null, eventId })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
   app.get('/api/observability/retention/tasks-archive/import-progress', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
@@ -91,7 +112,7 @@ export function register(app: Express, deps: R569Deps): void {
       checkpoints.sort((a, b) => String(b.checkpoint.updatedAt ?? '').localeCompare(String(a.checkpoint.updatedAt ?? '')))
       const latest = checkpoints[0] ?? null
       sendRedactedJson(res, 200, { ok: true, count: checkpoints.length, latest: latest ? { ...latest.progress, checkpointPath: latest.checkpointPath, streamPath: latest.checkpoint.streamPath ?? null } : null, progresses: checkpoints.map((entry) => ({ ...entry.progress, checkpointPath: entry.checkpointPath, streamPath: entry.checkpoint.streamPath ?? null })) })
-    } catch (error) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
+    } catch (error: any) { sendRedactedJson(res, 500, { ok: false, error: describeError(error) }) }
   })
 
   // R540/R541: rotate the archive signing key; old keys stay in the key ring and
@@ -100,7 +121,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.post('/api/observability/retention/tasks-archive/rotate-key', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const archiveDir = join(stores.config.home, 'observability-tasks-archive')
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const rotated = await ((await __lazy_0()).rotateTaskArchiveSigningKey)(archiveDir)
@@ -137,7 +158,7 @@ export function register(app: Express, deps: R569Deps): void {
         resigned: resignResult.resigned === true,
         resignEventId: resignResult.eventId ?? null,
       })
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
@@ -160,7 +181,7 @@ export function register(app: Express, deps: R569Deps): void {
         const ring = await ((await __lazy_0()).readTaskArchiveKeyRing)(archiveDir)
         anchorPresent = Boolean(anchorRead.anchor)
         keyCount = ring.keys.length
-        activeKeyId = ring.keys.find((key) => key.validUntil === null)?.keyId ?? null
+        activeKeyId = ring.keys.find((key: any) => key.validUntil === null)?.keyId ?? null
       } catch { /* archive not initialised */ }
       sendRedactedJson(res, 200, {
         ok: true,
@@ -178,7 +199,7 @@ export function register(app: Express, deps: R569Deps): void {
         lastEventId: state.lastEventId ?? null,
         auditLink: typeof state.lastEventId === 'string' ? `/api/observability/retention/audit?eventId=${encodeURIComponent(state.lastEventId)}` : null,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -190,7 +211,7 @@ export function register(app: Express, deps: R569Deps): void {
         sendRedactedJson(res, 400, { ok: false, code: 'INVALID_TASK_ARCHIVE_RESIGN_FORCE', error: 'INVALID_TASK_ARCHIVE_RESIGN_FORCE' })
         return
       }
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const result = await performTaskArchiveResign({
@@ -198,7 +219,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       await syncRetentionScheduleAlarm(Date.now()).catch(() => null)
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
@@ -217,12 +238,12 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       const dryRun = body.dryRun !== false
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const result = await performRetentionPrune({ dryRun, actor, actorTokenId, nowMs: Date.now(), trigger: 'operator' })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

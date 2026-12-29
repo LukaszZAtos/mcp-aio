@@ -1,10 +1,20 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  describeError: any
+  hub: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  runCronJobNow: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -23,7 +33,7 @@ export function register(app: Express, deps: R569Deps): void {
     const all = await stores.automations.listAll()
     sendRedactedJson(res, 200, {
       ...all,
-      webhooks: all.webhooks.map(({ secretHash: _omit, ...pub }) => pub),
+      webhooks: all.webhooks.map(({ secretHash: _omit, ...pub }: any) => pub),
     })
   })
 
@@ -45,11 +55,11 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const job = await stores.automations.createCronJob({ ...parsed.data, author: caller.label })
       hub.publish('automation_triggered', { action: 'cron_created', sourceId: job.id })
       sendRedactedJson(res, 201, { job })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -65,7 +75,7 @@ export function register(app: Express, deps: R569Deps): void {
       const job = await stores.automations.toggleCronJob(req.params.id!, parsed.data.enabled)
       hub.publish('automation_triggered', { action: 'cron_toggled', sourceId: job.id })
       sendRedactedJson(res, 200, { job })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -85,7 +95,7 @@ export function register(app: Express, deps: R569Deps): void {
       const outcome = await stores.automations.deleteCronJob(req.params.id!)
       hub.publish('automation_triggered', { action: 'cron_deleted', sourceId: outcome.id })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -106,7 +116,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const created = await stores.automations.createWebhook({ ...parsed.data, author: caller.label })
       hub.publish('automation_triggered', { action: 'webhook_created', sourceId: created.webhook.id })
       const { secretHash: _omit, ...publicWebhook } = created.webhook
@@ -115,7 +125,7 @@ export function register(app: Express, deps: R569Deps): void {
         endpointPath: `/api/hooks/${created.webhook.slug}`,
         oneTimeSecret: created.secret,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -125,7 +135,7 @@ export function register(app: Express, deps: R569Deps): void {
       const outcome = await stores.automations.deleteWebhook(req.params.id!)
       hub.publish('automation_triggered', { action: 'webhook_deleted', sourceId: outcome.id })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

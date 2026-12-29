@@ -11,7 +11,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 129 |
+| Medium findings | 128 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
@@ -159,7 +159,6 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | plain-http-url | `scripts/ui-density.mts (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts (matches: 1, f2f779c200651ea1)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs (matches: 1, aab85e7bd1b0005c)` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `server.ts (matches: 24, d0ae1bb63444c722)` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts (matches: 4, ebb3adce049f8f12)` | node:vm context is used for the JavaScript sandbox. |
 | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts (matches: 2, 18b60b9bd5a1ac05)` | node:vm context is used for the JavaScript sandbox. |
 
@@ -188,7 +187,7 @@ written reason, and any unexempted finding fails `security:scan`.
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `9044f47cb0a9b92259e06ef655e29617bc40a83144e62f6eb12a07275d2d5c25`
+- Tool descriptions digest: `8644cecb8c459ae687c70f07ae5b90c2216fc5f87d142f99258faf03e573956a`
 - Skill texts digest: `ef696bf74656ddb6e67be8868d209636b954021722b7e0910ecd217c0f494ba5`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface

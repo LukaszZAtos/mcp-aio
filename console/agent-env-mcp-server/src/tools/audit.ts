@@ -589,7 +589,7 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
     {
       title: 'Read an osiris-lite proof report without network or secrets',
       description:
-        'Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). Returns read5, read50, the longest loop gap, the state of the most recent CI runs and metric regressions against the previous round. Optional round filters (`rounds`, `fromRound`, `toRound`, `roundLimit`) and a multi-round `trend` comparison are supported. `format=csv` returns the selected rounds as RFC 4180 CSV (with formula-injection protection). Optional regression filters (`minRegressionPct`, `regressionMetric`, `regressionMinDelta`, `hasRegression`) narrow the regressions and, with `hasRegression`, the selected rounds. Only numeric metrics and CI status fields are extracted; file bodies and secrets are never returned and the tool makes no network call.',
+        'Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). Returns read5, read50, the longest loop gap, the state of the most recent CI runs and metric regressions against the previous round. Optional round filters (`rounds`, `fromRound`, `toRound`, `roundLimit`) and a multi-round `trend` comparison are supported. `format=csv` returns the selected rounds as RFC 4180 CSV (with formula-injection protection). Optional regression filters (`minRegressionPct`, `minZeroRegressionPct`, `regressionMetric`, `regressionMinDelta`, `hasRegression`) narrow the regressions and, with `hasRegression`, the selected rounds. `format=regressions-csv` exports the filtered regressions as RFC 4180 CSV. Only numeric metrics and CI status fields are extracted; file bodies and secrets are never returned and the tool makes no network call.',
       inputSchema: z.object({
         path: z.string().min(1).max(2000).optional().describe('Path to the osiris-lite repo, its docs/proof folder, or one JSON file'),
         file: z.string().min(1).max(2000).optional().describe('Path to one attached JSON file (bundle or a single bench/live-proof/CI file)'),
@@ -597,7 +597,8 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
         fromRound: z.union([z.string().max(40), z.number().int().min(0).max(1_000_000_000)]).optional().describe('Oldest round to keep (inclusive)'),
         toRound: z.union([z.string().max(40), z.number().int().min(0).max(1_000_000_000)]).optional().describe('Newest round to keep (inclusive)'),
         roundLimit: z.number().int().min(1).max(50).optional().describe('Keep at most this many newest rounds after filtering'),
-        format: z.enum(['json', 'csv']).optional().describe('Response format: json (default) or csv (RFC 4180 table of the selected rounds)'),
+        format: z.enum(['json', 'csv', 'regressions-csv']).optional().describe('Response format: json (default), csv (RFC 4180 selected rounds) or regressions-csv (RFC 4180 filtered regressions)'),
+        minZeroRegressionPct: z.number().min(0).max(100000).optional().describe('R570: for a regression from previous value 0, require growthFromZeroPct = delta*100 to be at least this value (0->1 is 100)'),
         minRegressionPct: z.number().min(0).max(1000).optional().describe('Only report regressions whose deltaPct is at least this value (0 or omitted keeps all)'),
         regressionMetric: z.string().max(60).optional().describe('Only report regressions for this metric (for example read5)'),
         regressionMinDelta: z.number().optional().describe('Only report regressions whose absolute delta is at least this value'),
@@ -746,26 +747,36 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           const current = before
           const previous = after
           if (current > previous + 1e-9) {
+            const delta = Math.round((current - previous) * 1000) / 1000
+            const zeroBase = previous === 0
             regressions.push({
               metric,
               previousRound: currentRound.round === previousRound.round ? null : previousRound.round,
               currentRound: currentRound.round,
               before: previous,
               after: current,
-              delta: Math.round((current - previous) * 1000) / 1000,
+              delta,
               deltaPct: previous > 0 ? Math.round(((current - previous) / previous) * 10000) / 100 : null,
+              zeroBase,
+              growthFromZeroPct: zeroBase ? Math.round((current - previous) * 100 * 100) / 100 : null,
               direction: 'higher-is-worse',
             })
           }
         }
         const regressionFilter = {
           minRegressionPct: args.minRegressionPct ?? null,
+          minZeroRegressionPct: args.minZeroRegressionPct ?? null,
           regressionMetric: args.regressionMetric?.trim() || null,
           regressionMinDelta: args.regressionMinDelta ?? null,
           hasRegression: args.hasRegression ?? null,
         }
         const filteredRegressions = regressions.filter((row) => {
-          if (regressionFilter.minRegressionPct !== null && regressionFilter.minRegressionPct > 0) {
+          if (row.zeroBase === true) {
+            if (regressionFilter.minZeroRegressionPct !== null && regressionFilter.minZeroRegressionPct > 0) {
+              const growth = typeof row.growthFromZeroPct === 'number' ? row.growthFromZeroPct : null
+              if (growth === null || growth < regressionFilter.minZeroRegressionPct) return false
+            }
+          } else if (regressionFilter.minRegressionPct !== null && regressionFilter.minRegressionPct > 0) {
             const pct = typeof row.deltaPct === 'number' ? row.deltaPct : null
             if (pct === null || pct < regressionFilter.minRegressionPct) return false
           }
@@ -854,6 +865,36 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           ])
         })
         const csv = [osirisCsvRow(csvHeader), ...csvRows].join('\r\n') + '\r\n'
+        const regressionsCsvHeader = ['metric', 'previousRound', 'currentRound', 'before', 'after', 'delta', 'deltaPct', 'zeroBase', 'growthFromZeroPct', 'direction']
+        const regressionsCsvRows = filteredRegressions.map((row) => osirisCsvRow([
+          row.metric ?? '',
+          row.previousRound ?? '',
+          row.currentRound ?? '',
+          row.before ?? '',
+          row.after ?? '',
+          row.delta ?? '',
+          row.deltaPct ?? '',
+          row.zeroBase === true ? 'true' : 'false',
+          row.growthFromZeroPct ?? '',
+          row.direction ?? '',
+        ]))
+        const regressionsCsv = [osirisCsvRow(regressionsCsvHeader), ...regressionsCsvRows].join('\r\n') + '\r\n'
+        if (args.format === 'regressions-csv') {
+          return {
+            content: [{ type: 'text' as const, text: regressionsCsv }],
+            structuredContent: {
+              ok: true,
+              format: 'regressions-csv',
+              rows: filteredRegressions.length,
+              columns: regressionsCsvHeader,
+              regressionFilter,
+              regressions: filteredRegressions.length,
+              hasRegressions: filteredRegressions.length > 0,
+              secretsReturned: false,
+              networkUsed: false,
+            },
+          }
+        }
         if (args.format === 'csv') {
           return {
             content: [{ type: 'text' as const, text: csv }],
@@ -893,6 +934,7 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           regressionFilter,
           hasRegressions: filteredRegressions.length > 0,
           csv,
+          regressionsCsv,
           units: 'milliseconds',
           filesRead: entries.length,
           secretsReturned: false,

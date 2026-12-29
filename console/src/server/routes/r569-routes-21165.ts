@@ -1,12 +1,48 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import type { WebSearchProvider as WebSearchProvider } from '../../../agent-env-mcp-server/src/lib/web-search.js'
 import type { DiagnosticsTool as DiagnosticsTool } from '../../../agent-env-mcp-server/src/lib/code-diagnostics.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  MCP_CLIENT_PROFILES: any
+  MCP_PROFILE_IDS: any
+  SWARM_MODES: any
+  TOOL_GROUPS: any
+  __lazy568_3: any
+  __lazy568_4: any
+  __lazy568_5: any
+  __lazy568_6: any
+  __lazy568_7: any
+  __lazy568_8: any
+  agentEvent: any
+  agentLimitState: any
+  agentSources: any
+  bridgeServersForOperator: any
+  collectAgentActivity: any
+  collectFleetReport: any
+  describeError: any
+  discoverComposeFiles: any
+  engineInfo: any
+  getDemoGit: any
+  getOAuthService: any
+  hub: any
+  listHostContainers: any
+  mintAgentToken: any
+  neutralizeDiscoveryValue: any
+  newSessionId: any
+  notifyToolsListChanged: any
+  requireAdminScope: any
+  requireAgentConsent: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  sequentialCommand: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -52,7 +88,7 @@ export function register(app: Express, deps: R569Deps): void {
       if (req.query.view === 'run-quotas') {
         const agents = await stores.agentControl.listAgents()
         sendRedactedJson(res, 200, {
-          agents: agents.filter(agent => agent.status === 'enabled').map(({ id, name }) => ({ id, name })),
+          agents: agents.filter((agent: any) => agent.status === 'enabled').map(({ id, name }: any) => ({ id, name })),
         })
         return
       }
@@ -63,16 +99,16 @@ export function register(app: Express, deps: R569Deps): void {
       ])
       const fleet = await collectFleetReport(agents, agentSources, counts)
       sendRedactedJson(res, 200, {
-        agents: agents.map((agent, index) => ({ agent, stats: fleet.agents[index] })),
+        agents: agents.map((agent: any, index: any) => ({ agent, stats: fleet.agents[index] })),
         totals: fleet.totals,
         stateCounts: fleet.stateCounts,
         commands,
         swarms,
-        groups: TOOL_GROUPS.map((entry) => entry.group),
-        profiles: MCP_CLIENT_PROFILES.map((profile) => ({ id: profile.id, name: profile.name, groups: profile.groups })),
+        groups: TOOL_GROUPS.map((entry: any) => entry.group),
+        profiles: MCP_CLIENT_PROFILES.map((profile: any) => ({ id: profile.id, name: profile.name, groups: profile.groups })),
         empty: agents.length === 0,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -95,7 +131,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const agent = await stores.agentControl.createAgent(
         {
           name: parsed.data.name,
@@ -118,7 +154,7 @@ export function register(app: Express, deps: R569Deps): void {
         tokenRecord: issued.record,
         notice: 'Copy this token now; it cannot be retrieved again.',
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -135,7 +171,7 @@ export function register(app: Express, deps: R569Deps): void {
         empty: agents.length === 0,
         next: agents.length === 0 ? 'Register the first agent to see live numbers.' : null,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -156,9 +192,9 @@ export function register(app: Express, deps: R569Deps): void {
         agent,
         stats,
         commands,
-        swarms: swarms.filter((swarm) => swarm.memberIds.includes(agent.id) || swarm.leadAgentId === agent.id),
+        swarms: swarms.filter((swarm: any) => swarm.memberIds.includes(agent.id) || swarm.leadAgentId === agent.id),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -180,12 +216,12 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const agent = await stores.agentControl.updateAgent(req.params.id!, parsed.data, caller.label)
       agentEvent('updated', { agentId: agent.id })
       const stats = await collectAgentActivity(agent, agentSources, { limit: 1 })
       sendRedactedJson(res, 200, { agent, limitStatus: stats.limitStatus })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -194,22 +230,22 @@ export function register(app: Express, deps: R569Deps): void {
     const args = { agentId: req.params.id!, reason: typeof req.body?.reason === 'string' ? req.body.reason : '' }
     if (!(await requireAgentConsent(req, res, 'agent_disable', args))) return
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const agent = await stores.agentControl.setEnabled(req.params.id!, false, caller.label, args.reason)
       agentEvent('disabled', { agentId: agent.id })
       sendRedactedJson(res, 200, { agent })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
 
   app.post('/api/agents/:id/enable', requireScope('agents:write'), requireOperatorRole, async (req, res) => {
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const agent = await stores.agentControl.setEnabled(req.params.id!, true, caller.label)
       agentEvent('enabled', { agentId: agent.id })
       sendRedactedJson(res, 200, { agent })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -236,7 +272,7 @@ export function register(app: Express, deps: R569Deps): void {
         tokenRecord: issued.record,
         notice: 'Copy this token now; the previous token is revoked.',
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -253,7 +289,7 @@ export function register(app: Express, deps: R569Deps): void {
         await stores.tokens.revoke(agent.tokenId).catch(() => null)
         await (await getOAuthService()).revokeByAccessTokenId(agent.tokenId).catch(() => null)
       }
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const updated = await stores.agentControl.clearToken(
         agent.id,
         caller.label,
@@ -261,7 +297,7 @@ export function register(app: Express, deps: R569Deps): void {
       )
       agentEvent('token_revoked', { agentId: agent.id })
       sendRedactedJson(res, 200, { agent: updated })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -270,7 +306,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const commands = await stores.agentControl.listCommands({ agentId: req.params.id!, limit: 100 })
       sendRedactedJson(res, 200, { commands })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -297,7 +333,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const command = await stores.agentControl.createCommand({
         agentId: req.params.id!,
         text: parsed.data.text,
@@ -307,18 +343,18 @@ export function register(app: Express, deps: R569Deps): void {
       })
       agentEvent('command_sent', { agentId: command.agentId, commandId: command.id })
       sendRedactedJson(res, 201, { command })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
 
   app.post('/api/agent-commands/:id/ack', requireScope('agents:command'), async (req, res) => {
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const command = await stores.agentControl.acknowledgeCommand(req.params.id!, caller.label)
       agentEvent('command_ack', { agentId: command.agentId, commandId: command.id })
       sendRedactedJson(res, 200, { command })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -338,7 +374,7 @@ export function register(app: Express, deps: R569Deps): void {
       const command = await stores.agentControl.finishCommand(req.params.id!, parsed.data)
       agentEvent('command_result', { agentId: command.agentId, commandId: command.id, status: command.status })
       sendRedactedJson(res, 200, { command })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -347,7 +383,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const swarms = await stores.agentControl.listSwarms()
       sendRedactedJson(res, 200, { count: swarms.length, swarms })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -366,11 +402,11 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const swarm = await stores.agentControl.createSwarm(parsed.data, caller.label)
       agentEvent('swarm_created', { swarmId: swarm.id })
       sendRedactedJson(res, 201, { swarm })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -383,7 +419,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, board)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -397,9 +433,9 @@ export function register(app: Express, deps: R569Deps): void {
       }
       const task = typeof req.body?.task === 'string' && req.body.task.trim().length >= 3 ? req.body.task.trim() : existing.task
       const lead = await stores.agentControl.getAgent(existing.leadAgentId)
-      const swarm = await stores.agentControl.startSwarm(existing.id, (member, mode) => {
+      const swarm = await stores.agentControl.startSwarm(existing.id, (member: any, mode: any) => {
         if (mode === 'lead_decides' && lead && member.id === lead.id) {
-          const others = existing.memberIds.filter((id) => id !== lead.id)
+          const others = existing.memberIds.filter((id: any) => id !== lead.id)
           return {
             text: `${task}\n\nYou lead this swarm. Decide which member does what, then send each one a command with agent_command_send. Members: ${others.join(', ')}.`,
             priority: 'high' as const,
@@ -412,7 +448,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       agentEvent('swarm_started', { swarmId: swarm.id })
       sendRedactedJson(res, 200, { swarm })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -423,7 +459,7 @@ export function register(app: Express, deps: R569Deps): void {
       const verify = req.query.verify === '1' || req.query.verify === 'true'
       const status = await stores.pages.getStatus(verify)
       sendRedactedJson(res, 200, { status })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -450,7 +486,7 @@ export function register(app: Express, deps: R569Deps): void {
           localDeployments,
           remoteError: null,
         })
-      } catch (err) {
+      } catch (err: any) {
         const remoteError = describeError(err)
         sendRedactedJson(res, 200, {
           status: { ...status, verified: false, verificationError: remoteError },
@@ -459,7 +495,7 @@ export function register(app: Express, deps: R569Deps): void {
           remoteError,
         })
       }
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -478,7 +514,7 @@ export function register(app: Express, deps: R569Deps): void {
       const project = await stores.pages.createProject(parsed.data.projectName, parsed.data.productionBranch)
       hub.publish('cloudflare_updated', { action: 'project_created', projectName: project.name })
       sendRedactedJson(res, 201, { project })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -487,7 +523,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const data = await stores.pages.listDeployments(req.params.name!)
       sendRedactedJson(res, 200, data)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -508,7 +544,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.pages.deploy({
         projectName: parsed.data.projectName,
         sourcePath: parsed.data.sourcePath,
@@ -546,7 +582,7 @@ export function register(app: Express, deps: R569Deps): void {
         url: result.url,
       })
       sendRedactedJson(res, 201, { result })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -555,7 +591,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const logs = await stores.pages.getDeploymentLogs(req.params.name!, req.params.deploymentId!)
       sendRedactedJson(res, 200, { logs })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -569,7 +605,7 @@ export function register(app: Express, deps: R569Deps): void {
         deploymentId: outcome.deploymentId,
       })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -582,7 +618,7 @@ export function register(app: Express, deps: R569Deps): void {
         projectName: outcome.projectName,
       })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -597,7 +633,7 @@ export function register(app: Express, deps: R569Deps): void {
         demoGit.log(25),
       ])
       sendRedactedJson(res, 200, { status, branches: branches.branches, currentBranch: branches.current, commits: log.commits })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -608,7 +644,7 @@ export function register(app: Express, deps: R569Deps): void {
       const staged = req.query.staged === 'true' || req.query.staged === '1'
       const result = await (await getDemoGit()).diff({ path: pathArg, staged })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -624,7 +660,7 @@ export function register(app: Express, deps: R569Deps): void {
       const outcome = await (await getDemoGit()).initRepo(parsed.data.defaultBranch)
       hub.publish('git_updated', { action: 'init', branch: outcome.branch })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -645,7 +681,7 @@ export function register(app: Express, deps: R569Deps): void {
       const outcome = await (await getDemoGit()).branchMutation(parsed.data)
       hub.publish('git_updated', { action: outcome.action, branch: outcome.branch })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -662,14 +698,14 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const outcome = await (await getDemoGit()).commit({
         ...parsed.data,
         authorName: caller.label,
       })
       hub.publish('git_updated', { action: 'commit', hash: outcome.shortHash, branch: outcome.branch })
       sendRedactedJson(res, 201, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -679,7 +715,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const databases = await stores.sqlite.listDatabases()
       sendRedactedJson(res, 200, { databases })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -695,7 +731,7 @@ export function register(app: Express, deps: R569Deps): void {
       const database = await stores.sqlite.createDatabase(parsed.data.name)
       hub.publish('database_updated', { action: 'created', database: database.name })
       sendRedactedJson(res, 201, { database })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -705,7 +741,7 @@ export function register(app: Express, deps: R569Deps): void {
       const outcome = await stores.sqlite.deleteDatabase(req.params.name!)
       hub.publish('database_updated', { action: 'deleted', database: outcome.name })
       sendRedactedJson(res, 200, outcome)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -714,7 +750,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const schemaView = await stores.sqlite.getSchema(req.params.name!)
       sendRedactedJson(res, 200, { schema: schemaView })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -733,7 +769,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await stores.sqlite.query(req.params.name!, parsed.data.sql, parsed.data.params, parsed.data.limit)
       sendRedactedJson(res, 200, { result })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -752,7 +788,7 @@ export function register(app: Express, deps: R569Deps): void {
       const result = await stores.sqlite.execute(req.params.name!, parsed.data.sql, parsed.data.params)
       hub.publish('database_updated', { action: 'executed', database: result.database, changes: result.changes })
       sendRedactedJson(res, 200, { result })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -819,7 +855,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).runCodeDiagnostics(stores.config, { path: pathParam, tool })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/diagnostics'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -829,7 +865,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).generateProjectSbom(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/sbom'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -839,7 +875,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).auditWorkspaceLicenses(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/licenses'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -859,7 +895,7 @@ export function register(app: Express, deps: R569Deps): void {
         },
       )
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/dep-audit'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -869,7 +905,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).auditWorkspaceEnvKeys(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/env-audit'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -879,7 +915,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).computeProjectMetrics(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/metrics'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -889,7 +925,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).validateWorkspaceConfigs(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/config-validate'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -899,7 +935,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).runWorkspaceDoctor(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/doctor'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -909,7 +945,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).validateWorkspaceLinks(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/links'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -919,7 +955,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await (await import('../route-helpers-r567.js')).buildWorkspaceImportGraph(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/deps-graph'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -971,7 +1007,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await stores.git.releaseNotes({ since, maxCommits })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'git/release-notes'))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1040,7 +1076,7 @@ export function register(app: Express, deps: R569Deps): void {
       if (parsed.data.syncNow) {
         try {
           finalServer = await stores.bridge.sync(created.id)
-        } catch (err) {
+        } catch (err: any) {
           syncWarning = describeError(err)
           finalServer = (await stores.bridge.get(created.id)) ?? created
         }
@@ -1051,7 +1087,7 @@ export function register(app: Express, deps: R569Deps): void {
         server: neutralizeDiscoveryValue(bridgeServersForOperator([finalServer])[0], 'mcp-bridge/server'),
         syncWarning,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1062,7 +1098,7 @@ export function register(app: Express, deps: R569Deps): void {
         enabled: z.boolean().optional(),
         exposeNativeTools: z.boolean().optional(),
       })
-      .refine((v) => v.enabled !== undefined || v.exposeNativeTools !== undefined, {
+      .refine((v: any) => v.enabled !== undefined || v.exposeNativeTools !== undefined, {
         message: 'Podaj przynajmniej jedno pole: "enabled" lub "exposeNativeTools".',
       })
     const parsed = schema.safeParse(req.body)
@@ -1077,7 +1113,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 200, {
         server: neutralizeDiscoveryValue(bridgeServersForOperator([serverRecord])[0], 'mcp-bridge/server'),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1096,7 +1132,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 200, {
         server: neutralizeDiscoveryValue(bridgeServersForOperator([serverRecord])[0], 'mcp-bridge/server'),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1114,7 +1150,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 200, {
         server: neutralizeDiscoveryValue(bridgeServersForOperator([serverRecord])[0], 'mcp-bridge/server'),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

@@ -1514,7 +1514,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
         </div>
       </section>
 
-      <section aria-labelledby="latency-limits-heading" className="space-y-3 border-2 border-ph-faint bg-surface p-4">
+      <section data-latency-limits-panel data-latency-observations={limitTrends ? limitTrends.observations : 0} aria-labelledby="latency-limits-heading" className="space-y-3 border-2 border-ph-faint bg-surface p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 id="latency-limits-heading" className="text-lead uppercase tracking-wide text-ph">
             {__t('callHealth.latencyLimits.title')}
@@ -1536,7 +1536,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
               </thead>
               <tbody>
                 {Object.entries(limitTrends.trend).map(([metric, row]) => (
-                  <tr key={metric} className="border-b border-ph-faint/50">
+                  <tr key={metric} data-latency-limit-row={metric} data-first-limit={row.firstLimitMs} data-last-limit={row.lastLimitMs} data-direction={row.direction} className="border-b border-ph-faint/50">
                     <td className="py-1.5 pr-3 text-ink">{metric}</td>
                     <td className="py-1.5 pr-3 text-right tabular-nums">{row.firstLimitMs} → {row.lastLimitMs} ms</td>
                     <td className={`py-1.5 text-right tabular-nums ${row.direction === 'up' ? 'text-danger' : row.direction === 'down' ? 'text-ph' : 'text-muted-ink'}`}>

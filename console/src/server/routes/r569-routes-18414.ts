@@ -1,11 +1,31 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import type { PrometheusBudgetSample as PrometheusBudgetSample } from '../../../agent-env-mcp-server/src/lib/prometheus-metrics.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  TOOL_GROUPS: any
+  buildTokenBudgetRows: any
+  buildUsageBudget: any
+  computeBudgetHistoryForecast: any
+  describeError: any
+  hasScope: any
+  ownerAccessFor: any
+  reconcileGateExpiry: any
+  renderPrometheusMetrics: any
+  requireAdminScope: any
+  requireScope: any
+  resolveTokenBudgetConfig: any
+  sendRedactedJson: any
+  shortTokenLabel: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  summarizeBudgetRange: any
+  tokenBudgetFromConfig: any
+  tokenBudgetWindow: any
+  tokenBudgetsPayload: any
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -38,9 +58,9 @@ export function register(app: Express, deps: R569Deps): void {
           ? req.query.sessionId.trim()
           : undefined
       const recent = await stores.traces.read({ limit: 2000, access })
-      const latestTool = recent.find((event) => event.kind === 'tool' && event.meta?.dispatched !== true)
+      const latestTool = recent.find((event: any) => event.kind === 'tool' && event.meta?.dispatched !== true)
       let sessionId = requestedSession ?? latestTool?.sessionId ?? null
-      if (requestedSession && !access.operator && !recent.some((event) => event.sessionId === requestedSession)) {
+      if (requestedSession && !access.operator && !recent.some((event: any) => event.sessionId === requestedSession)) {
         const ownSessionEvents = await stores.traces.read({ sessionId: requestedSession, limit: 1, access })
         if (ownSessionEvents.length === 0) sessionId = null
       }
@@ -73,12 +93,12 @@ export function register(app: Express, deps: R569Deps): void {
         access,
         ...(tokenIdFilter ? { tokenId: tokenIdFilter } : {}),
       })
-      if (access.operator && report.byToken.some((row) => row.tokenId !== null)) {
+      if (access.operator && report.byToken.some((row: any) => row.tokenId !== null)) {
         try {
-          const labels = new Map((await stores.tokens.list()).map((token) => [token.id, token.label]))
+          const labels = new Map((await stores.tokens.list()).map((token: any) => [token.id, token.label]))
           report = {
             ...report,
-            byToken: report.byToken.map((row) =>
+            byToken: report.byToken.map((row: any) =>
               row.tokenId === null ? row : { ...row, label: labels.get(row.tokenId) ?? null },
             ),
           }
@@ -86,7 +106,7 @@ export function register(app: Express, deps: R569Deps): void {
           // Token store unavailable: keep tokenId-only rows.
         }
       }
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const canSeeTokenBudgets = Boolean(access.operator && caller && hasScope(caller, 'admin'))
       const tokenBudgets = canSeeTokenBudgets ? tokenBudgetsPayload(await buildTokenBudgetRows()) : undefined
       sendRedactedJson(res, 200, {
@@ -98,7 +118,7 @@ export function register(app: Express, deps: R569Deps): void {
         report,
         ...(tokenBudgets ? { tokenBudgets } : {}),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -113,7 +133,7 @@ export function register(app: Express, deps: R569Deps): void {
         access: { operator: true },
         since: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
         limit: 50,
-        filter: (event) =>
+        filter: (event: any) =>
           event.name === 'budget.warning' ||
           event.name === 'budget.exceeded' ||
           event.name === 'budget.forecast_trend' ||
@@ -127,7 +147,7 @@ export function register(app: Express, deps: R569Deps): void {
         tokenBudgets: tokenBudgetsPayload(await buildTokenBudgetRows()),
         alerts: page.events,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -269,7 +289,7 @@ export function register(app: Express, deps: R569Deps): void {
             for (const name of Object.keys(row.budget.toolLimits ?? {})) {
               if (scopeTypeFilter !== '' && scopeTypeFilter !== 'tool') continue
               if (scopeNameFilter && scopeNameFilter !== name) continue
-              const groupName = TOOL_GROUPS.find((entry) => entry.tools.includes(name))?.group
+              const groupName = TOOL_GROUPS.find((entry: any) => entry.tools.includes(name))?.group
               const groupConfig = groupName ? resolveTokenBudgetConfig(row.budget, 'group', groupName) : null
               const scoped = resolveTokenBudgetConfig(row.budget, 'tool', name, groupConfig ?? row.budget)
               if (scoped) scopesForToken.push({ type: 'tool', name, config: scoped, ref: { key: `tool:${name}`, type: 'tool', name } })
@@ -357,7 +377,7 @@ export function register(app: Express, deps: R569Deps): void {
             for (const name of Object.keys(row.budget.toolLimits ?? {})) {
               if (scopeTypeFilter !== '' && scopeTypeFilter !== 'tool') continue
               if (scopeNameFilter && scopeNameFilter !== name) continue
-              const groupName = TOOL_GROUPS.find((entry) => entry.tools.includes(name))?.group
+              const groupName = TOOL_GROUPS.find((entry: any) => entry.tools.includes(name))?.group
               const groupConfig = groupName ? resolveTokenBudgetConfig(row.budget, 'group', groupName) : null
               const scoped = resolveTokenBudgetConfig(row.budget, 'tool', name, groupConfig ?? row.budget)
               if (scoped) scopesForToken.push({ type: 'tool', name, config: scoped, ref: { key: `tool:${name}`, type: 'tool', name } })
@@ -659,7 +679,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, ...tokenBudgetsPayload(await buildTokenBudgetRows()) })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

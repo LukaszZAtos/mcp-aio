@@ -1,10 +1,37 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  RETENTION_PRUNE_ALARM_STATE_FILE: any
+  RETENTION_STATE_LIMIT_FIELDS: any
+  RETENTION_STATE_NAMES: any
+  buildRetentionScheduleAlarm: any
+  defaultSlaTemplate: any
+  describeError: any
+  getRetentionScheduleConfig: any
+  join: any
+  readRetentionAlarmState: any
+  readRetentionPruneScheduleState: any
+  readRetentionScheduleHistory: any
+  requireOperatorRole: any
+  requireScope: any
+  retentionMergeStateLimits: any
+  retentionPolicyPreview: any
+  retentionPruneScheduleStatus: any
+  retentionScheduleAlarmFingerprint: any
+  retentionScheduleConfigView: any
+  retentionScheduleDiff: any
+  retentionSchedulePreviewHash: any
+  sendRedactedJson: any
+  slaDelivery: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  syncRetentionScheduleAlarm: any
+  validateRetentionSchedulePatch: any
+  writeFileAtomic: any
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -47,7 +74,7 @@ export function register(app: Express, deps: R569Deps): void {
         alarm: schedule.alarm,
         history: await readRetentionScheduleHistory(),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -55,7 +82,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const history = await readRetentionScheduleHistory(50)
       sendRedactedJson(res, 200, { ok: true, history })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -63,7 +90,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.get('/api/observability/retention/schedule/approvals', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const history = await readRetentionScheduleHistory(100)
-      const approvals = history.map((entry) => ({
+      const approvals = history.map((entry: any) => ({
         eventId: entry.eventId, name: entry.name, at: entry.ts, ts: entry.ts,
         actor: entry.actor, actorTokenId: entry.actorTokenId,
         comment: entry.comment ?? null, changed: entry.changed, trigger: entry.trigger,
@@ -71,7 +98,7 @@ export function register(app: Express, deps: R569Deps): void {
         restorable: entry.restorable, before: entry.before, after: entry.after,
       }))
       sendRedactedJson(res, 200, { ok: true, approvals, history })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -106,19 +133,19 @@ export function register(app: Express, deps: R569Deps): void {
         ok: true, merge: true, stateLimits: merged.stateLimits, delta: perStateDelta,
         changed: before !== after, current: current.stateLimits, effectiveLimits: retentionPolicyPreview({ ...current, stateLimits: merged.stateLimits }),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
   // R542: alarm deliveries, retries and level-2 escalation.
   app.get('/api/observability/retention/schedule/alarm/deliveries', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
-      const history = (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2' || record.event === 'retention_schedule_alarm_level3').slice(-100).reverse()
+      const history = (await slaDelivery.history()).filter((record: any) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2' || record.event === 'retention_schedule_alarm_level3').slice(-100).reverse()
       const queue = await slaDelivery.queueStatus(200)
       const isAlarm = (job: { event: string }): boolean => job.event === 'retention_schedule_alarm' || job.event === 'retention_schedule_alarm_level2' || job.event === 'retention_schedule_alarm_level3'
       const queued = queue.queued.filter(isAlarm)
       const deadLetters = queue.deadLetters.filter(isAlarm)
-      const actions = queue.history.filter((entry) => entry.event === 'retention_schedule_alarm' || entry.event === 'retention_schedule_alarm_level2' || entry.event === 'retention_schedule_alarm_level3')
+      const actions = queue.history.filter((entry: any) => entry.event === 'retention_schedule_alarm' || entry.event === 'retention_schedule_alarm_level2' || entry.event === 'retention_schedule_alarm_level3')
       const alarmState = await readRetentionAlarmState()
       sendRedactedJson(res, 200, {
         ok: true,
@@ -145,7 +172,7 @@ export function register(app: Express, deps: R569Deps): void {
           escalationLevel: alarmState.level3Notified === true ? 3 : alarmState.level2Notified === true ? 2 : alarmState.notifiedAt ? 1 : 0,
         },
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -159,17 +186,17 @@ export function register(app: Express, deps: R569Deps): void {
         ok: true,
         alarm: schedule.alarm,
         config: retentionScheduleConfigView(getRetentionScheduleConfig()),
-        deliveries: (await slaDelivery.history()).filter((record) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2' || record.event === 'retention_schedule_alarm_level3').slice(-50).reverse(),
+        deliveries: (await slaDelivery.history()).filter((record: any) => record.event === 'retention_schedule_alarm' || record.event === 'retention_schedule_alarm_level2' || record.event === 'retention_schedule_alarm_level3').slice(-50).reverse(),
         queued: queue.queued.filter(isAlarm),
         deadLetters: queue.deadLetters.filter(isAlarm),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
   app.post('/api/observability/retention/schedule/alarm/escalate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
@@ -181,14 +208,14 @@ export function register(app: Express, deps: R569Deps): void {
       }
       const schedule = await retentionPruneScheduleStatus()
       sendRedactedJson(res, 200, { ok: true, ...result, alarm: schedule.alarm })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
   // R544: operator alarm acknowledgement (audited, no duplicate ack for the same fingerprint).
   app.post('/api/observability/retention/schedule/alarm/ack', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const actor = caller?.label ?? 'operator'
       const actorTokenId = caller?.tokenId ?? null
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
@@ -230,7 +257,7 @@ export function register(app: Express, deps: R569Deps): void {
       await writeFileAtomic(join(stores.config.home, RETENTION_PRUNE_ALARM_STATE_FILE), `${JSON.stringify(nextState, null, 2)}\n`, { mode: 0o600 }).catch(() => undefined)
       const schedule = await retentionPruneScheduleStatus()
       sendRedactedJson(res, 200, { ok: true, acknowledged: true, acknowledgedAt: at, acknowledgedBy: actor, acknowledgedByTokenId: actorTokenId, note: note || null, escalationLevel, fingerprint, eventId, event: 'observability.retention.schedule.alarm.acked', alarm: schedule.alarm, schedule })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -247,7 +274,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, id, record: result.record, job: result.job, queue: { counts: result.queue.counts } })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -266,7 +293,7 @@ export function register(app: Express, deps: R569Deps): void {
         retried.push(result.ok ? { id, ok: true, outcome: result.record.outcome, jobStatus: result.job.status, attempts: result.job.attempts } : { id, ok: false, code: result.code })
       }
       sendRedactedJson(res, 200, { ok: true, requested: ids.length, retried })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -291,7 +318,7 @@ export function register(app: Express, deps: R569Deps): void {
         level3Intervals: config.alarmLevel3Intervals,
         placeholders: ['alarmCodes', 'codes', 'alarmReasons', 'reasons', 'level', 'severity', 'lastStatus', 'lastRunAt', 'thresholdIntervals', 'missedIntervals', 'escalationIntervals', 'auditLink', 'link', 'fingerprint'],
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -318,7 +345,7 @@ export function register(app: Express, deps: R569Deps): void {
         windows: validated.next.windows, stateLimits: validated.next.stateLimits,
         effectiveLimits: retentionPolicyPreview(validated.next),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

@@ -1,11 +1,38 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { GOAL_STATUSES as GOAL_STATUSES } from '../../../agent-env-mcp-server/src/store/goals.js'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  MCP_CLIENT_PROFILES: any
+  MCP_PROFILE_IDS: any
+  PathError: any
+  SCOPES: any
+  __lazy568_12: any
+  __lazy568b_1: any
+  __lazy_4: any
+  basename: any
+  describeError: any
+  getOAuthService: any
+  goalVerifyDeps: any
+  hub: any
+  localizeSeed: any
+  readTextFile: any
+  recordConfigAudit: any
+  requestBaseUrl: any
+  requireOperatorRole: any
+  requireScope: any
+  resolveInsideReal: any
+  resolveServerLang: any
+  sendRedactedJson: any
+  skillSync: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  walk: any
+  workspaceProbe: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -47,7 +74,7 @@ export function register(app: Express, deps: R569Deps): void {
       const [items, counts] = await Promise.all([stores.goals.list({ status, limit: 100 }), stores.goals.counts()])
       const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
       sendRedactedJson(res, 200, localizeSeed({ items, counts }, lang))
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -81,7 +108,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const linkedTaskIds = [...parsed.data.linkedTaskIds]
       if (parsed.data.createTasksFromCriteria && parsed.data.criteria.length > 0) {
         for (const crit of parsed.data.criteria.slice(0, 15)) {
@@ -106,7 +133,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('goals_updated', { action: 'created', goalId: goal.id })
       sendRedactedJson(res, 201, { goal })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -164,14 +191,14 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('goals_updated', { action: 'updated', goalId: updated.id, progressPct: updated.progressPct })
       sendRedactedJson(res, 200, { goal: updated })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
 
   app.post('/api/goals/:id/verify', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.goals.verify(req.params.id!, goalVerifyDeps, caller.label)
       hub.publish('goals_updated', {
         action: result.newlyAchieved ? 'achieved' : 'verified',
@@ -179,7 +206,7 @@ export function register(app: Express, deps: R569Deps): void {
         progressPct: result.progressPct,
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -197,7 +224,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const goal = await stores.goals.logCheckpoint(req.params.id!, {
         kind: parsed.data.kind,
         summary: parsed.data.summary,
@@ -211,7 +238,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       hub.publish('goals_updated', { action: 'checkpoint', goalId: goal.id })
       sendRedactedJson(res, 201, { goal })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -224,7 +251,7 @@ export function register(app: Express, deps: R569Deps): void {
         actor: 'rest-brief',
       })
       sendRedactedJson(res, 200, brief)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -286,7 +313,7 @@ export function register(app: Express, deps: R569Deps): void {
       ? req.query.requiredScopes.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12)
       : undefined
     const { diagnoseProjectBinding } = await import('../route-helpers-r566.js')
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const result = await diagnoseProjectBinding({
       config: stores.config,
       caller: {
@@ -317,7 +344,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     const { verifyWriteBinding } = await import('../route-helpers-r566.js')
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const result = await verifyWriteBinding({
       config: stores.config,
       caller: {
@@ -338,7 +365,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.get('/api/workspace/files', requireScope('memory:read'), async (_req, res) => {
     const entries = await walk(stores.config.workspaceDir, { limit: 250, depth: 3 })
     const filtered = entries.filter(
-      (e) =>
+      (e: any) =>
         !e.path.startsWith('node_modules') &&
         !e.path.startsWith('.git') &&
         !e.path.startsWith('.agent-env/secrets') &&
@@ -376,7 +403,7 @@ export function register(app: Express, deps: R569Deps): void {
         truncated,
         totalChars: content.length,
       })
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof PathError) {
         sendRedactedJson(res, 403, { error: error.message })
         return
@@ -393,7 +420,7 @@ export function register(app: Express, deps: R569Deps): void {
     ])
     const { catalogSchedule } = await __lazy568b_1()
     sendRedactedJson(res, 200, {
-      sources: sources.map((s) => ({
+      sources: sources.map((s: any) => ({
         ...s,
         cachedCount: catalogInfo.get(s.id)?.count ?? null,
         cachedAt: catalogInfo.get(s.id)?.fetchedAt ?? null,
@@ -421,7 +448,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const entries = result.catalog.entries
       const skills = query && source.kind !== 'skills-sh'
-        ? entries.filter((s) => s.name.toLowerCase().includes(query) || s.description.toLowerCase().includes(query))
+        ? entries.filter((s: any) => s.name.toLowerCase().includes(query) || s.description.toLowerCase().includes(query))
         : entries
       sendRedactedJson(res, 200, {
         source: (await stores.sources.get(source.id)) ?? source,
@@ -432,7 +459,7 @@ export function register(app: Express, deps: R569Deps): void {
         fetchedAt: result.catalog.fetchedAt,
         skills: skills.slice(0, 80),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -450,7 +477,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const source = await stores.sources.get(req.params.id!)
       if (!source) {
         sendRedactedJson(res, 404, { error: 'Nie znaleziono źródła.' })
@@ -466,10 +493,10 @@ export function register(app: Express, deps: R569Deps): void {
         query: source.kind === 'skills-sh' ? parsed.data.query : undefined,
         agent: caller.label,
         overwrite: parsed.data.overwrite,
-        onInstalled: (name, slug) => stores.skillGate.registerCandidate(name, slug),
+        onInstalled: (name: any, slug: any) => stores.skillGate.registerCandidate(name, slug),
       })
       sendRedactedJson(res, 201, { imported })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -487,7 +514,7 @@ export function register(app: Express, deps: R569Deps): void {
       secrets,
       scopes: SCOPES,
       apps,
-      mcpProfiles: MCP_CLIENT_PROFILES.map((p) => ({
+      mcpProfiles: MCP_CLIENT_PROFILES.map((p: any) => ({
         id: p.id,
         name: p.name,
         groups: p.groups,
@@ -536,13 +563,13 @@ export function register(app: Express, deps: R569Deps): void {
         record: created.record,
         token: created.token,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
 
   app.delete('/api/tokens/:id', requireScope('admin'), requireOperatorRole, async (req, res) => {
-    const beforeToken = (await stores.tokens.list()).find((token) => token.id === req.params.id!) ?? null
+    const beforeToken = (await stores.tokens.list()).find((token: any) => token.id === req.params.id!) ?? null
     const revoked = await stores.tokens.revoke(req.params.id!)
     if (!revoked) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono tokenu.' })
@@ -574,7 +601,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.secrets.set({
         name: parsed.data.name,
         value: parsed.data.value,
@@ -586,7 +613,7 @@ export function register(app: Express, deps: R569Deps): void {
         status: result.status,
         meta: result.secret,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

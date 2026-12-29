@@ -1,9 +1,24 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  INSTINCT_ACTION_MAX: any
+  INSTINCT_ID_PATTERN: any
+  INSTINCT_PROJECT_PATTERN: any
+  INSTINCT_SOURCES: any
+  INSTINCT_TRIGGER_MAX: any
+  describeError: any
+  instinctOptIn: any
+  instinctOwner: any
+  instinctProjectSchema: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -85,7 +100,7 @@ export function register(app: Express, deps: R569Deps): void {
       const extraSecrets = await stores.secrets.rawValues().catch(() => [] as string[])
       const result = await stores.instincts.save(owner, parsed.data, extraSecrets)
       sendRedactedJson(res, 201, { ok: true, ...result })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -104,7 +119,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await stores.instincts.setProjectEnabled(instinctOwner(req), parsed.data.projectId, parsed.data.enabled)
       sendRedactedJson(res, 200, { ok: true, ...result, hooksEnabled: stores.config.instinctHooksEnabled === true })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -130,7 +145,7 @@ export function register(app: Express, deps: R569Deps): void {
         projectEnabled: master && review.projectEnabled,
         hooksEnabled: stores.config.instinctHooksEnabled === true,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -148,7 +163,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, removed: true, id: req.params.id })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

@@ -1,9 +1,18 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  __lazy_0: any
+  describeError: any
+  join: any
+  parseRetentionTimeValue: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -68,7 +77,7 @@ export function register(app: Express, deps: R569Deps): void {
           nextOffset: offset + result.entries.length < result.total ? offset + result.entries.length : null,
         },
       })
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return
@@ -107,7 +116,7 @@ export function register(app: Express, deps: R569Deps): void {
         limit: 500,
         offset: 0,
       })
-      const restored = await stores.observabilityTasks.restoreArchived(result.entries.map((entry) => entry.task), {
+      const restored = await stores.observabilityTasks.restoreArchived(result.entries.map((entry: any) => entry.task), {
         dryRun,
         refreshUpdatedAt,
         nowMs,
@@ -126,7 +135,7 @@ export function register(app: Express, deps: R569Deps): void {
         skippedArchiveInvalid: result.skippedInvalid,
         ...restored,
       })
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof ((await __lazy_0()).TaskArchiveIntegrityError)) {
         sendRedactedJson(res, 409, { ok: false, code: error.code, error: error.code, message: error.message, codes: error.codes, issues: error.issues })
         return

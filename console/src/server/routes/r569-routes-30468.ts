@@ -1,10 +1,19 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  describeError: any
+  loadModelBenchmarkModule: any
+  modelBenchmarkStore: any
+  requireAnyScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -57,13 +66,13 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const run = await modelBenchmarkStore.recordRun({
         ...parsed.data,
         recordedBy: caller?.label ?? 'operator',
       })
       sendRedactedJson(res, 201, { ok: true, run })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
     }
   })

@@ -1,8 +1,137 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { ScopeElevation } from '../../../server.js'
+import type { McpExchangeState } from '../../../server.js'
+import type { LegacyMcpSession } from '../../../server.js'
+import type { LegacyInFlightEntry } from '../../../server.js'
+import type { ExternalMcpSessionSummary } from '../../../server.js'
+import type { AuthenticatedCaller } from '../../../server.js'
+import type { Client } from '@modelcontextprotocol/client'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  MCP_PROFILE_IDS: any
+  AGENT_FEEDBACK_LINK: any
+  AGENT_FEEDBACK_MEDIA_TYPE: any
+  AGENT_ID_PATTERNS: any
+  APPROVAL_ID_HEADER: any
+  CODE_HEALTH_ACTIONS: any
+  CODE_HEALTH_MAX_FINDINGS: any
+  CURSOR_TOOL_LIMIT: any
+  ESTIMATED_TOKENS_PER_TOOL_SCHEMA: any
+  FEEDBACK_MAX_MESSAGE_CHARS: any
+  FEEDBACK_MAX_PER_HOUR: any
+  FEEDBACK_TYPES: any
+  InMemoryTransport: any
+  LIST_CACHE_HINTS: any
+  LIST_PAGE_SIZE: any
+  MCP_AUTH: any
+  MCP_CLIENT_PROFILES: any
+  MCP_ENDPOINT: any
+  MCP_PROTOCOL_ERAS: any
+  MCP_REGISTRY_NAME: any
+  MCP_SERVER_NAME: any
+  MCP_TRANSPORT: any
+  NEXT_STEP_GATEWAY: any
+  RunAdmissionError: any
+  TOOL_GROUPS: any
+  UNKNOWN_PROFILE_MESSAGE: any
+  WRITE_SCOPE: any
+  WebStandardStreamableHTTPServerTransport: any
+  __lazy568c_0: any
+  __lazy568e_0: any
+  __lazy_5: any
+  activeElevation: any
+  agentFeedbackDiscovery: any
+  artifactAccessFor: any
+  authDenial: any
+  batchRunner: any
+  bearerHash: any
+  buildMcpServerInstance: any
+  changedFilesForHealthRef: any
+  checkToolchain: any
+  clientDeclaresMcpApps: any
+  clientRootsRegistry: any
+  closeLegacySession: any
+  createMcpClient: any
+  createMcpHandler: any
+  describeError: any
+  dojoReplayStore: any
+  dpopChallenge: any
+  elevationLog: any
+  enforceTokenMcpPolicy: any
+  engineInfo: any
+  externalMcpSessions: any
+  extractCallerResult: any
+  firstHeaderValue: any
+  getResilienceService: any
+  guardHostAndOrigin: any
+  hasPostBody: any
+  hasScope: any
+  hasSeedRows: any
+  hasStandingWriteGrant: any
+  hub: any
+  indentCompactJson: any
+  internalErrorResponse: any
+  isExpectedParamHeaderRecovery: any
+  isLegacySwarmSimulation: any
+  isValidChangedSinceRef: any
+  legacyEventBuffer: any
+  legacyInFlight: any
+  legacyInFlightKey: any
+  legacyLimits: any
+  legacySessions: any
+  localizeServerText: any
+  logServerWarning: any
+  makeAuthorizationDenial: any
+  manifestSigningEnabled: any
+  mcpExchangeStorage: any
+  modernBusFor: any
+  newCorrelationId: any
+  newSessionId: any
+  notifyAlertResourceUpdated: any
+  notifyToolsListChanged: any
+  observeDashboardRead: any
+  ownerAccessFor: any
+  protectedResourceMetadataUrl: any
+  pruneLegacySessions: any
+  randomBytes: any
+  readProfileTokenCostArtifact: any
+  recordConfigAudit: any
+  recordHeaderCompatibility: any
+  redactText: any
+  redactTextKeepingFreshToken: any
+  requestBaseUrl: any
+  requestLimits: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  reserveScopeElevation: any
+  resolveHeaderMismatchRuntime: any
+  resolveMcpLang: any
+  resolveMcpProfileSelection: any
+  resolveRequestUserLanguage: any
+  resolveServerLang: any
+  runWithMcpRequestState: any
+  runner: any
+  sanitizeAgentLabel: any
+  sanitizeSessionId: any
+  scopeElevations: any
+  sendConsoleMcpError: any
+  sendDiscoveryDocument: any
+  sendManifestSigningError: any
+  sendRedactedJson: any
+  sendWellKnown: any
+  signedManifest: any
+  st: any
+  stdioEntry: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  trackLegacyInFlight: any
+  unavailableCodeHealthActions: any
+  wellKnownVersion: any
+  writeStructuredLog: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -265,7 +394,7 @@ export function register(app: Express, deps: R569Deps): void {
           expiresAt: new Date(entry.expiresAt).toISOString(),
           hint: `Call the privileged tool again within ${ttlSeconds} seconds. The grant is bound to this Bearer token.`,
         })
-    } catch (error) {
+    } catch (error: any) {
       res.status(500).json({ ok: false, error: describeError(error) })
     }
   })
@@ -315,7 +444,7 @@ export function register(app: Express, deps: R569Deps): void {
           circuitBlocked: analysis.totals.circuitBlocked,
           idempotentReplays: analysis.totals.idempotentReplays,
         },
-        tools: analysis.tools.map((tool) => ({
+        tools: analysis.tools.map((tool: any) => ({
           tool: tool.tool,
           calls: tool.calls,
           errors: tool.errors,
@@ -328,7 +457,7 @@ export function register(app: Express, deps: R569Deps): void {
           p95Ms: tool.p95Ms,
         })),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -567,8 +696,8 @@ export function register(app: Express, deps: R569Deps): void {
 
       const extraBridgeToolCount = stores.bridge
         .listCached()
-        .filter((srv) => srv.enabled && srv.exposeNativeTools && srv.pinStatus !== 'drift_detected')
-        .reduce((sum, srv) => sum + srv.tools.length, 0)
+        .filter((srv: any) => srv.enabled && srv.exposeNativeTools && srv.pinStatus !== 'drift_detected')
+        .reduce((sum: any, srv: any) => sum + srv.tools.length, 0)
 
       const requestedProfile = resolveMcpProfileSelection({
         profile: rawProfile,
@@ -853,25 +982,25 @@ export function register(app: Express, deps: R569Deps): void {
           callerId: resilienceCallerId,
           agentId: caller.agentId ?? null,
           // R155: a denied daily agent limit is visible on the Agent Control Center SSE stream.
-          onAgentLimitDenied: (info) => {
+          onAgentLimitDenied: (info: any) => {
             hub.publish('agents_updated', { action: 'limit_exceeded', ...info })
           },
           // R125: surface the tools/call limit as HTTP 429 + Retry-After. The
           // callback reads the per-exchange state, so a cached legacy session
           // reports the limit on the request that actually hit it.
-          onRateLimited: (info) => {
+          onRateLimited: (info: any) => {
             const current = mcpExchangeStorage.getStore() ?? exchange
             current.rateLimitRetryAfterSec = Math.max(current.rateLimitRetryAfterSec ?? 0, info.retryAfterSeconds)
           },
           // R210: surface a per-token period budget refusal as HTTP 429 + Retry-After.
-          onTokenBudgetExceeded: (info) => {
+          onTokenBudgetExceeded: (info: any) => {
             const current = mcpExchangeStorage.getStore() ?? exchange
             current.tokenBudgetRetryAfterSec = Math.max(current.tokenBudgetRetryAfterSec ?? 0, info.retryAfterSeconds)
           },
           skipToolsDigest,
           clientRootsRegistry,
           resourceSubscriptionMode: requestIsModern ? 'modern' : 'legacy',
-          onResourceUpdated: (uri) => {
+          onResourceUpdated: (uri: any) => {
             modernBusFor(ownerKey).publish({ kind: 'resource_updated', uri })
           },
           onAlertResourceUpdated: notifyAlertResourceUpdated,
@@ -887,7 +1016,7 @@ export function register(app: Express, deps: R569Deps): void {
           // R5 part 2: AGENT_ENV_READONLY=1 hides and refuses every write tool.
           readOnly: stores.config.readOnly,
           // R5 part 2: progressive authorization for privileged write tools.
-          authorizeWrite: (tool) => {
+          authorizeWrite: (tool: any) => {
             const current = mcpExchangeStorage.getStore() ?? exchange
             if (progressiveWriteGate() !== 'elevation_required') return { allowed: true }
             current.scopeChallengeHeader = `Bearer error="insufficient_scope", scope="${WRITE_SCOPE}", resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}", error_description="Call POST /api/mcp/elevate with this Bearer token before a privileged write tool."`
@@ -912,7 +1041,7 @@ export function register(app: Express, deps: R569Deps): void {
             legacy: 'stateless',
             responseMode: 'auto',
             bus: modernBusFor(ownerKey),
-            onerror: (error) => {
+            onerror: (error: any) => {
               if (isExpectedParamHeaderRecovery(error)) return
               void logServerWarning('[mcp] handler error', error)
             },
@@ -1154,7 +1283,7 @@ export function register(app: Express, deps: R569Deps): void {
         const eventView = legacyEventBuffer.view(newLegacySessionId, ownerKey)
         const transport = new WebStandardStreamableHTTPServerTransport({
           sessionIdGenerator: () => newLegacySessionId,
-          onsessionclosed: (closedId) => closeLegacySession(closedId),
+          onsessionclosed: (closedId: any) => closeLegacySession(closedId),
           eventStore: eventView,
           keepAliveMs: 15_000,
         })
@@ -1189,7 +1318,7 @@ export function register(app: Express, deps: R569Deps): void {
         legacySessions.set(newLegacySessionId, sessionRecord)
         try {
           await server.connect(transport)
-        } catch (error) {
+        } catch (error: any) {
           closeLegacySession(newLegacySessionId)
           throw error
         }
@@ -1431,7 +1560,7 @@ export function register(app: Express, deps: R569Deps): void {
       if (!persistentSession) {
         await (lastServer as { close: () => Promise<void> } | null)?.close().catch(() => undefined)
       }
-    } catch (error) {
+    } catch (error: any) {
       cleanupLegacyInFlight()
       if (res.headersSent) {
         if (!res.writableEnded) res.end()
@@ -1480,7 +1609,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.post('/api/tasks/:taskId/cancel', requireScope('traces:write'), async (req, res) => {
     try {
       const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const current = await stores.taskJobs.get(req.params.taskId)
       if (!current) {
         res.status(404).json({ error: localizeServerText('Task not found.', lang) })
@@ -1513,7 +1642,7 @@ export function register(app: Express, deps: R569Deps): void {
           finishedAt: record.finishedAt,
         },
       })
-    } catch (error) {
+    } catch (error: any) {
       res.status(500).json({ error: describeError(error) })
     }
   })
@@ -1527,10 +1656,10 @@ export function register(app: Express, deps: R569Deps): void {
 
       const extraBridgeToolCount = stores.bridge
         .listCached()
-        .filter((srv) => srv.enabled && srv.exposeNativeTools && srv.pinStatus !== 'drift_detected')
-        .reduce((sum, srv) => sum + srv.tools.length, 0)
+        .filter((srv: any) => srv.enabled && srv.exposeNativeTools && srv.pinStatus !== 'drift_detected')
+        .reduce((sum: any, srv: any) => sum + srv.tools.length, 0)
 
-      const profiles = MCP_CLIENT_PROFILES.map((profile) => {
+      const profiles = MCP_CLIENT_PROFILES.map((profile: any) => {
         const resolved = resolveMcpProfileSelection({
           profile: profile.id,
           extraBridgeToolCount,
@@ -1549,7 +1678,7 @@ export function register(app: Express, deps: R569Deps): void {
 
       sendRedactedJson(res, 200, {
         profiles,
-        toolGroups: TOOL_GROUPS.map((g) => ({
+        toolGroups: TOOL_GROUPS.map((g: any) => ({
           group: g.group,
           count: g.tools.length,
           tools: g.tools,
@@ -1569,8 +1698,8 @@ export function register(app: Express, deps: R569Deps): void {
         },
         listCache: Object.entries(LIST_CACHE_HINTS).map(([method, hint]) => ({
           method,
-          ttlMs: hint.ttlMs,
-          cacheScope: hint.cacheScope,
+          ttlMs: (hint as any).ttlMs,
+          cacheScope: (hint as any).cacheScope,
         })),
         extraBridgeToolCount,
         cursorToolLimit: CURSOR_TOOL_LIMIT,
@@ -1578,7 +1707,7 @@ export function register(app: Express, deps: R569Deps): void {
         mcpHttpBaseUrl,
         stdioEntryPath,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1587,11 +1716,11 @@ export function register(app: Express, deps: R569Deps): void {
   // profile is the MCP profile bound to the caller's token or agent, if any.
   app.get('/api/health-cost/profiles', requireScope('traces:read'), async (req, res) => {
     try {
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       let currentProfile: string | null = caller?.mcpProfile ?? null
       if (!currentProfile && caller?.tokenId) {
         try {
-          const record = (await stores.tokens.list()).find((token) => token.id === caller.tokenId)
+          const record = (await stores.tokens.list()).find((token: any) => token.id === caller.tokenId)
           currentProfile = record?.mcpProfile ?? null
         } catch {
           currentProfile = null
@@ -1601,7 +1730,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...readProfileTokenCostArtifact(),
         currentProfile,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1652,7 +1781,7 @@ export function register(app: Express, deps: R569Deps): void {
       if (changedSince) {
         try {
           changedFiles = await changedFilesForHealthRef(stores.git, changedSince)
-        } catch (error) {
+        } catch (error: any) {
           const message = error instanceof Error ? error.message : String(error)
           const isRepo = await stores.git.isRepo().catch(() => false)
           unavailable(message.includes('NOT_A_GIT_REPO') || !isRepo ? 'not-a-git-repo' : 'changed-since-failed')
@@ -1661,7 +1790,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
 
       const settled = await Promise.allSettled(
-        CODE_HEALTH_ACTIONS.map(async (action) =>
+        CODE_HEALTH_ACTIONS.map(async (action: any) =>
           ((await __lazy568e_0()).analyzeCodeHealth)(stores.config.workspaceDir, {
             action,
             changedFiles,
@@ -1719,7 +1848,7 @@ export function register(app: Express, deps: R569Deps): void {
         truncated,
         warnings,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1728,7 +1857,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.get('/api/overview', requireScope('traces:read'), async (req, res) => {
     res.locals.dashboardTiming = observeDashboardRead(res, '/api/overview', { started: res.locals.requestStarted })
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       // R198: operator data in the overview requires the admin scope, not only
       // the admin role; a role-admin token with just traces:read gets its own view.
       const baseAccess = ownerAccessFor(req)
@@ -1777,21 +1906,21 @@ export function register(app: Express, deps: R569Deps): void {
             ...traceOverview.sessionIds,
           ])
       const pendingApprovals = ownSessionIds
-        ? allPendingApprovals.filter((a) => ownSessionIds.has(a.sessionId))
+        ? allPendingApprovals.filter((a: any) => ownSessionIds.has(a.sessionId))
         : allPendingApprovals
       const reflections = ownSessionIds
-        ? allReflections.filter((r) => ownSessionIds.has(r.sessionId))
+        ? allReflections.filter((r: any) => ownSessionIds.has(r.sessionId))
         : allReflections
       // R198: a non-operator sees only sessions, tasks and handovers tied to
       // its own session ids; operator-wide counts (secrets, tokens, sources,
       // evals, handovers) are hidden, not just filtered.
       const handoverCount = ownSessionIds
-        ? handovers.sessionIds.filter(id => ownSessionIds.has(id)).length
+        ? handovers.sessionIds.filter((id: any) => ownSessionIds.has(id)).length
         : handovers.sessionIds.length
       const { counts: visibleTaskCounts, openTasks } = operatorTasks ?? await stores.tasks.overview(ownSessionIds)
 
       const defaultProvider = inferenceState
-        ? (inferenceState.providers.find((p) => p.id === inferenceState.defaultProviderId) ??
+        ? (inferenceState.providers.find((p: any) => p.id === inferenceState.defaultProviderId) ??
           inferenceState.providers[0] ??
           null)
         : null
@@ -1818,7 +1947,7 @@ export function register(app: Express, deps: R569Deps): void {
         // Some tools (agent_inbox, agent_command_ack, agent_command_result) sit
         // in two groups on purpose, so the total is the unique registry count
         // (382), the same number the catalog and the MCP apps summary show.
-        totalTools: new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size,
+        totalTools: new Set(TOOL_GROUPS.flatMap((g: any) => g.tools)).size,
         endpoints: {
           mcpHttpUrl: `${publicBaseUrl.replace(/\/+$/, '')}/mcp`,
           stdioSnippet: operator ? renderHostConfig('json', stdioEntryPath) : '',
@@ -1836,12 +1965,12 @@ export function register(app: Express, deps: R569Deps): void {
           evalSuites: operator ? evalSuites.length : 0,
           evalPassRate:
             operator && evalResults.length > 0
-              ? Math.round((evalResults.filter((r) => r.passed).length / evalResults.length) * 100)
+              ? Math.round((evalResults.filter((r: any) => r.passed).length / evalResults.length) * 100)
               : null,
           graphEdges: graphEdges.length,
           sources: operator ? sources.length : 0,
           secrets: inferenceState?.availableSecrets.length ?? 0,
-          tokens: operator ? tokens.filter((t) => t.active).length : 0,
+          tokens: operator ? tokens.filter((t: any) => t.active).length : 0,
           dockerAvailable,
         },
         recentRuns: runOverview.recent,
@@ -1852,7 +1981,7 @@ export function register(app: Express, deps: R569Deps): void {
       // Sample rows written by the bootstrap seed carry the `_seed_` marker, so the
       // page can label them as demo content instead of showing them as history.
       sendRedactedJson(res, 200, { ...overviewBody, demo: hasSeedRows(overviewBody) })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1868,7 +1997,7 @@ export function register(app: Express, deps: R569Deps): void {
         engineInfo(stores.config.dockerBin, 8_000),
       ])
       sendRedactedJson(res, 200, { toolchain, docker })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -1876,7 +2005,7 @@ export function register(app: Express, deps: R569Deps): void {
   // --- Dojo & Agent Runs + Direct MCP Tool Tester ---
   app.get('/api/runs', requireScope('traces:read'), async (req, res) => {
     const history = await stores.runs.list(60, ownerAccessFor(req), 'history')
-    const runs = history.map(run => isLegacySwarmSimulation(run) ? { ...run, metricSource: 'simulation' } : run)
+    const runs = history.map((run: any) => isLegacySwarmSimulation(run) ? { ...run, metricSource: 'simulation' } : run)
     sendRedactedJson(res, 200, { runs })
   })
 
@@ -1895,8 +2024,8 @@ export function register(app: Express, deps: R569Deps): void {
       stores.evals.listResults({ limit: 120 }),
       stores.artifacts.list({ sessionId: run.sessionId, limit: 50, access: artifactAccessFor(req) }),
     ])
-    const snapshots = allSnapshots.filter((s) => s.runId === run.id || s.sessionId === run.sessionId)
-    const evalRuns = allEvalResults.filter((er) => er.runId === run.id || er.sessionId === run.sessionId)
+    const snapshots = allSnapshots.filter((s: any) => s.runId === run.id || s.sessionId === run.sessionId)
+    const evalRuns = allEvalResults.filter((er: any) => er.runId === run.id || er.sessionId === run.sessionId)
     sendRedactedJson(res, 200, {
       run: isLegacySwarmSimulation(run) ? { ...run, metricSource: 'simulation' } : run,
       traces, approvals, snapshots, reflections, evalRuns, artifacts,
@@ -1936,7 +2065,7 @@ export function register(app: Express, deps: R569Deps): void {
           runPayload.skillVersion = hit.version
         }
       }
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await runner.startRun({
         ...runPayload,
         autoSelectedSkill: Boolean(automatic && runPayload.skillSlug),
@@ -1948,10 +2077,10 @@ export function register(app: Express, deps: R569Deps): void {
         hub.publish('replay_updated', { forkId: replayForkId, liveDojoRunId: result.run.id })
       }
       sendRedactedJson(res, result.created ? 201 : 200, result)
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof RunAdmissionError) {
         const status = { AGENT_NOT_FOUND: 404, AGENT_DISABLED: 403, AGENT_LIMIT_EXCEEDED: 429, AGENT_USAGE_UNAVAILABLE: 503 }
-        sendRedactedJson(res, status[error.code], { error: error.code, code: error.code, resetsAt: error.resetsAt })
+        sendRedactedJson(res, (status as Record<string, number>)[error.code], { error: error.code, code: error.code, resetsAt: error.resetsAt })
         return
       }
       sendRedactedJson(res, 500, { error: describeError(error) })
@@ -1962,7 +2091,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const updated = await runner.requestCancel(req.params.id!)
       sendRedactedJson(res, 200, { run: updated })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -1983,7 +2112,7 @@ export function register(app: Express, deps: R569Deps): void {
         await batchRunner.getActiveBatchesCount(),
       )
       sendRedactedJson(res, 200, { governor: telemetry })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2027,7 +2156,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('batch_updated', { action: 'governor_updated', effectiveLimit: telemetry.effectiveConcurrencyLimit })
       sendRedactedJson(res, 200, { governor: telemetry, runnerConcurrency: runner.getConcurrencyStatus() })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2043,7 +2172,7 @@ export function register(app: Express, deps: R569Deps): void {
         governor: telemetry,
         runnerConcurrency: runner.getConcurrencyStatus(),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2078,7 +2207,7 @@ export function register(app: Express, deps: R569Deps): void {
         governor: telemetry,
         runnerConcurrency: runner.getConcurrencyStatus(),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2108,7 +2237,7 @@ export function register(app: Express, deps: R569Deps): void {
         governor: telemetry,
         runnerConcurrency: runner.getConcurrencyStatus(),
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2173,7 +2302,7 @@ export function register(app: Express, deps: R569Deps): void {
         governor: telemetry,
         dispatchPlan,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -2218,13 +2347,13 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const batch = await batchRunner.createBatch({
         ...parsed.data,
         createdBy: caller.label,
       })
       sendRedactedJson(res, 201, { batch })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2233,7 +2362,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const batch = await batchRunner.startBatch(req.params.id!)
       sendRedactedJson(res, 200, { batch })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2242,7 +2371,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const batch = await batchRunner.cancelBatch(req.params.id!)
       sendRedactedJson(res, 200, { batch })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2251,7 +2380,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const batch = await batchRunner.retryFailed(req.params.id!)
       sendRedactedJson(res, 200, { batch })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2264,7 +2393,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { deleted: true })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -2281,7 +2410,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { error: 'Nieprawidłowe wywołanie narzędzia.' })
       return
     }
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     const sessionId = parsed.data.sessionId?.trim() || `op_${newSessionId()}`
 
     let client: Client | null = null
@@ -2294,17 +2423,17 @@ export function register(app: Express, deps: R569Deps): void {
         guardianOperator: caller.role === 'admin',
         mrtr: { profileId: 'console', tokenId: caller.tokenId ?? null },
         enforcePolicyGates: !parsed.data.bypassApprovalGate,
-        onApprovalRequired: (approvalId, tool, reason) => {
+        onApprovalRequired: (approvalId: any, tool: any, reason: any) => {
           hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
         },
       })
       await server.connect(serverTransport)
       closeServer = () => server.close()
       client = await createMcpClient({ name: 'operator-tool-bench', version: '0.2.0' })
-      await client.connect(clientTransport)
+      await client!.connect(clientTransport)
 
       const started = Date.now()
-      const result = await client.callTool({
+      const result = await client!.callTool({
         name: parsed.data.tool,
         arguments: parsed.data.args,
       })
@@ -2326,7 +2455,7 @@ export function register(app: Express, deps: R569Deps): void {
         durationMs,
         output: text,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendConsoleMcpError(res, error, 500)
     } finally {
       await client?.close().catch(() => undefined)

@@ -1,10 +1,25 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  artifactAccessFor: any
+  describeError: any
+  hub: any
+  neutralizeDiscoveryValue: any
+  recordConfigAudit: any
+  requireAdminScope: any
+  requireOperatorRole: any
+  requireScope: any
+  resetLazyToolCaches: any
+  sendConsoleMcpError: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  withInMemoryMcpClient: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -26,8 +41,8 @@ export function register(app: Express, deps: R569Deps): void {
 
   app.get('/api/mcp/resources', requireScope('traces:read'), async (req, res) => {
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
-      const data = await withInMemoryMcpClient(async (client) => {
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
+      const data = await withInMemoryMcpClient(async (client: any) => {
         const [resList, tmplList] = await Promise.all([
           client.listResources(),
           client.listResourceTemplates().catch(() => ({ resourceTemplates: [] })),
@@ -38,7 +53,7 @@ export function register(app: Express, deps: R569Deps): void {
         }, 'mcp/resources')
       }, caller, req)
       sendRedactedJson(res, 200, data)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -49,7 +64,7 @@ export function register(app: Express, deps: R569Deps): void {
         .string()
         .min(1)
         .max(500)
-        .refine((val) => val.startsWith('agentenv://'), 'Obsługiwane są wyłącznie zasoby agentenv://'),
+        .refine((val: any) => val.startsWith('agentenv://'), 'Obsługiwane są wyłącznie zasoby agentenv://'),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -57,20 +72,20 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
-      const result = await withInMemoryMcpClient((client) => client.readResource({ uri: parsed.data.uri }), caller, req)
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
+      const result = await withInMemoryMcpClient((client: any) => client.readResource({ uri: parsed.data.uri }), caller, req)
       sendRedactedJson(res, 200, { uri: parsed.data.uri, contents: result.contents ?? [] })
-    } catch (error) {
+    } catch (error: any) {
       sendConsoleMcpError(res, error, 404)
     }
   })
 
   app.get('/api/mcp/prompts', requireScope('traces:read'), async (req, res) => {
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
-      const result = await withInMemoryMcpClient((client) => client.listPrompts(), caller, req)
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
+      const result = await withInMemoryMcpClient((client: any) => client.listPrompts(), caller, req)
       sendRedactedJson(res, 200, { prompts: neutralizeDiscoveryValue(result.prompts ?? [], 'mcp/prompts') })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -86,9 +101,9 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await withInMemoryMcpClient(
-        (client) => client.getPrompt({ name: parsed.data.name, arguments: parsed.data.arguments }),
+        (client: any) => client.getPrompt({ name: parsed.data.name, arguments: parsed.data.arguments }),
         caller,
         req,
       )
@@ -97,7 +112,7 @@ export function register(app: Express, deps: R569Deps): void {
         description: result.description ?? null,
         messages: result.messages ?? [],
       })
-    } catch (error) {
+    } catch (error: any) {
       sendConsoleMcpError(res, error, 400)
     }
   })
@@ -107,7 +122,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const status = await stores.contextGuard.getStatus()
       sendRedactedJson(res, 200, status)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -140,7 +155,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('context_guard_updated', { action: 'config_updated' })
       sendRedactedJson(res, 200, { config: updated })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -173,7 +188,7 @@ export function register(app: Express, deps: R569Deps): void {
         stores.artifacts.stats(access),
       ])
       sendRedactedJson(res, 200, { artifacts, stats })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -194,7 +209,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, slice)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -219,7 +234,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -229,7 +244,7 @@ export function register(app: Express, deps: R569Deps): void {
       const removed = await stores.artifacts.remove(req.params.id!)
       if (removed) hub.publish('context_guard_updated', { action: 'artifact_deleted', artifactId: req.params.id })
       sendRedactedJson(res, removed ? 200 : 404, { removed })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

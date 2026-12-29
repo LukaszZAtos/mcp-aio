@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R570 typed route modules, CI checkout resilience, Call Health latency E2E, osiris regression CSV/zero-base filter and eager graph below 2.2 MB (29 December 2026)
+
+- **R570-001 typed route modules**: `@ts-nocheck` removed from all 43 `src/server/routes/r569-routes-*.ts`; each has an explicit `R569Deps` interface (`stores: UnifiedStores`, `z: typeof import('zod').z`, `app?: Express`), shared types exported from `server.ts`/`server-core.ts` and imported as types, plus local typing for implicit-any parameters, request casts and catch variables. `tsc --noEmit` passes.
+- **R570-002 CI checkout resilience**: `Real Chromium` (`timeout-minutes: 20`) and `Console container image` (`timeout-minutes: 30`) get a 4-minute bounded checkout with `continue-on-error` and a fallback retry step doing up to 4 shallow `git fetch --depth=1` attempts with 120 s caps and 10/20/30/40 s backoff.
+- **R570-003 Call Health latency E2E**: `call-health-browser.mjs` checks `GET /api/observability/tool-group-latency-limits` (status 200, schemaVersion 1, >=10 observations, 8 limits/trends) and, in six languages, the rendered `[data-latency-limits-panel]` rows against the API; `CallHealthView` gains matching data attributes.
+- **R570-004 osiris_report regression CSV and zero-base filter**: new `format=regressions-csv`, `minZeroRegressionPct`, per-regression `zeroBase`/`growthFromZeroPct` and `regressionsCsv` in JSON; tests cover 0->2 growth and both filters.
+- **R570-005 server-core split**: `server.ts` is a 151-line entry/re-export module; app factory, middleware and helpers live in `server-core.ts` with routes in route modules. Static eager graph drops to **20,256 bytes** (<2.2 MB).
+
 ### R569 server.ts split into route modules, 10-run p95 window with limit trend, date-audit --fix, osiris CSV/regression filters and separate server.mjs gate limit (29 December 2026)
 
 - **R569-001 server.ts split**: 43 route groups move to `console/src/server/routes/r569-routes-*.ts` and are registered through dynamic imports; `server.ts` drops from 31,534 to 10,422 lines, `server.mjs` from 1,045,062 to **542,195 bytes**, and the static eager graph from 2,981,693 to **2,479,936 bytes** (<2.5 MB). Tests inspect combined route source via `tests/server-source.ts`.

@@ -1,10 +1,25 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { Client as Client } from '@modelcontextprotocol/client'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  InMemoryTransport: any
+  MCP_CLIENT_PROFILES: any
+  TOOL_GROUPS: any
+  bridgeServersForOperator: any
+  buildMcpServerInstance: any
+  catalogDefinitions: any
+  createMcpClient: any
+  describeError: any
+  neutralizeDiscoveryValue: any
+  ownerAccessFor: any
+  requireScope: any
+  resolveMcpProfileSelection: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -48,7 +63,7 @@ export function register(app: Express, deps: R569Deps): void {
           // Only the unfiltered internal registry is invariant across callers.
           // Keep mutable bridge schemas and macro definitions out of the cache.
           const dynamic = stores.patternAnalyzer.listCachedMacros().length > 0 ||
-            stores.bridge.listCached().some(s => s.enabled && s.exposeNativeTools)
+            stores.bridge.listCached().some((s: any) => s.enabled && s.exposeNativeTools)
           const key = dynamic ? null : stores.mcpValueBooster.cachedHealedDocSignature()
           const definitions = catalogDefinitions(key, async () => {
             const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
@@ -76,7 +91,7 @@ export function register(app: Express, deps: R569Deps): void {
           ])
           const traceAnalysis = stores.traces.analyzeSnapshot(scopedEvents)
           const recentTraceEvents = scopedEvents.slice(0, 240)
-          const statsByTool = new Map(traceAnalysis.tools.map((item) => [item.tool, item]))
+          const statsByTool = new Map(traceAnalysis.tools.map((item: any) => [item.tool, item]))
           const recentTracesByTool = new Map<string, typeof recentTraceEvents>()
           for (const ev of recentTraceEvents) {
             if (!ev.tool) continue
@@ -98,22 +113,22 @@ export function register(app: Express, deps: R569Deps): void {
           }
           // The console search shows which client profiles carry a tool, next to
           // its group, so the registry stays the one source of truth for both.
-          const profileSelections = MCP_CLIENT_PROFILES.map((profile) => ({
+          const profileSelections = MCP_CLIENT_PROFILES.map((profile: any) => ({
             id: profile.id,
             resolved: resolveMcpProfileSelection({ profile: profile.id }),
           }))
           const profilesForTool = (name: string, group: string): string[] =>
             profileSelections
-              .filter(({ resolved }) => {
+              .filter(({ resolved }: any) => {
                 if (!resolved.isFiltered) return true
                 const included = resolved.effectiveGroups.includes(group) || resolved.allowedExtraTools.includes(name)
                 return included && !resolved.excludedTools.includes(name)
               })
-              .map(({ id }) => id)
+              .map(({ id }: any) => id)
           return {
             groups: TOOL_GROUPS,
-            bridgeNativeToolsCount: tools.filter((t) => t.name.startsWith('bridge_')).length,
-            tools: tools.map((t) => {
+            bridgeNativeToolsCount: tools.filter((t: any) => t.name.startsWith('bridge_')).length,
+            tools: tools.map((t: any) => {
               const toolStat = statsByTool.get(t.name)
               const healedDoc = stores.mcpValueBooster.getCachedHealedDocstring(t.name)
               const descText = t.description ?? ''
@@ -142,10 +157,10 @@ export function register(app: Express, deps: R569Deps): void {
                 isBridgedNative: t.name.startsWith('bridge_'),
                 stats: toolStat
                   ? {
-                      calls: toolStat.calls,
-                      errors: toolStat.errors,
-                      p50Ms: toolStat.p50Ms,
-                      averageTokens: toolStat.averageTokens,
+                      calls: (toolStat as any).calls,
+                      errors: (toolStat as any).errors,
+                      p50Ms: (toolStat as any).p50Ms,
+                      averageTokens: (toolStat as any).averageTokens,
                     }
                   : null,
                 recentTraces: recentTracesByTool.get(t.name) ?? [],
@@ -159,7 +174,7 @@ export function register(app: Express, deps: R569Deps): void {
         })(),
       ])
       sendRedactedJson(res, 200, payload)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, timedOut ? 503 : 500, { error: describeError(error) })
     } finally {
       lifetime.abort()

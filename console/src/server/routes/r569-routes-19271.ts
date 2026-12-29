@@ -1,13 +1,37 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import type { SafeDelivery as SafeDelivery } from '../event-deliveries.js'
 import type { GraphEntityKind as GraphEntityKind } from '../../../agent-env-mcp-server/src/store/graph.js'
 import type { GraphRelation as GraphRelation } from '../../../agent-env-mcp-server/src/store/graph.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  ALL_AUTO_MILESTONES: any
+  ReflectionTargetChanged: any
+  __lazy_5: any
+  artifactAccessFor: any
+  auditCsv: any
+  buildAudit: any
+  createHash: any
+  describeError: any
+  eventNameResolver: any
+  hub: any
+  localizeSeed: any
+  ownerAccessFor: any
+  parseAuditQuery: any
+  recordConfigAudit: any
+  redactText: any
+  requireOperatorRole: any
+  requireScope: any
+  resolveServerLang: any
+  sendRedactedJson: any
+  st: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  webhooksEnabled: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -50,7 +74,7 @@ export function register(app: Express, deps: R569Deps): void {
       // R186 (L6): a non-admin token sees only its own subscriptions; the
       // operator session (role admin) keeps the full view, the same rule as
       // the MCP events/subscriptions handler.
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const access = { ownerId: caller.tokenId ?? null, operator: caller.role === 'admin' }
       const { sanitizeSubscription } = await import('../route-helpers-r567.js')
       const subscriptions = await stores.webhooks.list(access)
@@ -59,10 +83,10 @@ export function register(app: Express, deps: R569Deps): void {
         enabled: true,
         generatedAt: new Date().toISOString(),
         subscriptions: subscriptions
-          .map((subscription) => sanitizeSubscription(subscription))
-          .filter((subscription): subscription is NonNullable<typeof subscription> => subscription !== null),
+          .map((subscription: any) => sanitizeSubscription(subscription))
+          .filter((subscription: any): subscription is NonNullable<typeof subscription> => subscription !== null),
       })
-    } catch (error) {
+    } catch (error: any) {
       const { classifyDeliveryListError } = await import('../route-helpers-r567.js')
       const mapped = classifyDeliveryListError(error)
       sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
@@ -99,7 +123,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       // R186 (L6): the delivery page, summary, cursor and hasMore are computed
       // on the caller's visible rows; event names resolve with the same scope.
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const access = { ownerId: caller.tokenId ?? null, operator: caller.role === 'admin' }
       const page = await stores.webhooks.listDeliveries({ access, ...parsed.query })
       const rawRows = page.deliveries as unknown as Array<Record<string, unknown>>
@@ -120,7 +144,7 @@ export function register(app: Express, deps: R569Deps): void {
           subscriptionId: parsed.query.subscriptionId ?? null,
         },
       })
-    } catch (error) {
+    } catch (error: any) {
       const { classifyDeliveryListError } = await import('../route-helpers-r567.js')
       const mapped = classifyDeliveryListError(error)
       sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
@@ -154,7 +178,7 @@ export function register(app: Express, deps: R569Deps): void {
         failed: result.failed,
         deliveries,
       })
-    } catch (error) {
+    } catch (error: any) {
       const { classifyReplayError } = await import('../route-helpers-r567.js')
       const mapped = classifyReplayError(error)
       sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
@@ -190,7 +214,7 @@ export function register(app: Express, deps: R569Deps): void {
         },
         ...page,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -215,7 +239,7 @@ export function register(app: Express, deps: R569Deps): void {
         .setHeader('Content-Disposition', `attachment; filename="audit-${stamp}.csv"`)
         .setHeader('Cache-Control', 'no-store')
         .send(csv)
-    } catch (error) {
+    } catch (error: any) {
       res.status(500).json({ ok: false, error: describeError(error) })
     }
   })
@@ -231,7 +255,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     const events = await stores.traces.read({ limit: 2000, access: ownerAccessFor(req) })
-    const event = events.find((e) => e.id === targetId) ?? null
+    const event = events.find((e: any) => e.id === targetId) ?? null
     if (!event) {
       sendRedactedJson(res, 404, { error: `Nie znaleziono śladu ${targetId}.` })
       return
@@ -248,7 +272,7 @@ export function register(app: Express, deps: R569Deps): void {
       const { buildAgentHealthReport } = await import('../route-helpers-r566.js')
       const report = await buildAgentHealthReport(stores, { agent, days, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -261,7 +285,7 @@ export function register(app: Express, deps: R569Deps): void {
       const { buildPerformanceHeatmapReport } = await import('../route-helpers-r566.js')
       const report = await buildPerformanceHeatmapReport(stores, { days, skill, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, report)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -277,7 +301,7 @@ export function register(app: Express, deps: R569Deps): void {
         stores.snapshots.list(limit),
       ])
       sendRedactedJson(res, 200, { config, keyInfo, snapshots })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -302,7 +326,7 @@ export function register(app: Express, deps: R569Deps): void {
       const config = await stores.snapshots.updateConfig({
         ...parsed.data,
         triggers: parsed.data.triggers
-          ? parsed.data.triggers.filter((t) => ALL_AUTO_MILESTONES.includes(t))
+          ? parsed.data.triggers.filter((t: any) => ALL_AUTO_MILESTONES.includes(t))
           : undefined,
       })
       await recordConfigAudit(req, {
@@ -313,7 +337,7 @@ export function register(app: Express, deps: R569Deps): void {
         after: config,
       })
       sendRedactedJson(res, 200, { config })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -328,7 +352,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const created = await stores.snapshots.createCheckpoint(
         { memory: stores.memory, graph: stores.graph, skills: stores.skills },
         {
@@ -344,7 +368,7 @@ export function register(app: Express, deps: R569Deps): void {
         stateRootHash: created.snapshot.envelope.stateRootHash,
       })
       sendRedactedJson(res, 201, created)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -365,7 +389,7 @@ export function register(app: Express, deps: R569Deps): void {
         }),
       ])
       sendRedactedJson(res, 200, { snapshot, verification, diff })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -383,14 +407,14 @@ export function register(app: Express, deps: R569Deps): void {
         skills: stores.skills,
       })
       sendRedactedJson(res, 200, { verification, diff })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
 
   app.post('/api/snapshots/:id/restore', requireScope('admin'), requireOperatorRole, async (req, res) => {
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.snapshots.restoreSnapshot(
         req.params.id!,
         { memory: stores.memory, graph: stores.graph, skills: stores.skills },
@@ -402,7 +426,7 @@ export function register(app: Express, deps: R569Deps): void {
         milestone: 'pre_restore_safety',
       })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -411,7 +435,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const deleted = await stores.snapshots.delete(req.params.id!)
       sendRedactedJson(res, deleted ? 200 : 404, { deleted })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -444,7 +468,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       hub.publish('reflection_created', { reportId: report.id, sessionId: report.sessionId })
       sendRedactedJson(res, 201, { report })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -457,10 +481,10 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.reflections.decideProposal(
         req.params.id!, req.params.proposalId!, parsed.data.decision === 'apply' ? 'applied' : 'rejected',
-        async (report, proposal, prepare) => {
+        async (report: any, proposal: any, prepare: any) => {
           const prior = proposal.preparedWrite
           const author = prior?.author ?? caller.label
           const digest = (record: unknown) => createHash('sha256').update(JSON.stringify(record)).digest('hex')
@@ -481,7 +505,7 @@ export function register(app: Express, deps: R569Deps): void {
               reflectionId: report.id,
               reflectionWriteId: writeId,
               recovery: prior,
-              prepareWrite: write => prepare({ ...write, author }),
+              prepareWrite: (write: any) => prepare({ ...write, author }),
             })
             return { targetId: saved.record.slug, versionId: saved.version.versionId, author }
           }
@@ -495,7 +519,7 @@ export function register(app: Express, deps: R569Deps): void {
               reflection: {
                 id: writeId,
                 recovering: !!prior,
-                prepare: (targetId, previous) => prepare({
+                prepare: (targetId: any, previous: any) => prepare({
                   targetId, versionId: 'memory', author, before: digest(previous), contentHash: writeId,
                 }),
               },
@@ -503,7 +527,7 @@ export function register(app: Express, deps: R569Deps): void {
           )
           return { targetId: mem.key, versionId: 'memory', author }
         },
-        async (report, proposal, receipt) => {
+        async (report: any, proposal: any, receipt: any) => {
           const skill = proposal.kind === 'skill_patch'
           if (skill) {
             await stores.skillGate.registerCandidate(proposal.targetName, receipt.targetId)
@@ -549,7 +573,7 @@ export function register(app: Express, deps: R569Deps): void {
               skillSlug: proposal.kind === 'skill_patch' ? proposal.targetName : null,
             },
           )
-          .then((snap) => {
+          .then((snap: any) => {
             if (snap.created) {
               hub.publish('snapshot_created', {
                 snapshotId: snap.snapshot.id,
@@ -561,7 +585,7 @@ export function register(app: Express, deps: R569Deps): void {
           .catch(() => undefined)
       }
       sendRedactedJson(res, 200, { report, appliedVersionId: proposal.appliedVersionId })
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof ReflectionTargetChanged) {
         const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
         sendRedactedJson(res, 409, { code: 'REFLECTION_TARGET_CHANGED', error: st(lang, 'reflections.targetChanged') })
@@ -601,7 +625,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { error: 'Nieprawidłowa definicja krawędzi grafu.' })
       return
     }
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     const edge = await stores.graph.addEdge({
       fromKind: parsed.data.fromKind as GraphEntityKind,
       fromId: parsed.data.fromId,

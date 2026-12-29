@@ -24295,7 +24295,7 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
       // The gate and the label live in the shipped sources, not only in this test.
       const seedSrc = await readFile(join(process.cwd(), 'src', 'server', 'seed.ts'), 'utf8')
       assert.match(seedSrc, /if \(!demoMode\(\)\) return/)
-      const serverSrc = (await Promise.all([join(process.cwd(), 'server.ts'), ...(await readdir(join(process.cwd(), 'src', 'server', 'routes'))).filter((n) => n.endsWith('.ts')).map((n) => join(process.cwd(), 'src', 'server', 'routes', n))].map((p) => readFile(p, 'utf8')))).join('\n')
+      const serverSrc = (await Promise.all([join(process.cwd(), 'server.ts'), join(process.cwd(), 'server-core.ts'), ...(await readdir(join(process.cwd(), 'src', 'server', 'routes'))).filter((n) => n.endsWith('.ts')).map((n) => join(process.cwd(), 'src', 'server', 'routes', n))].map((p) => readFile(p, 'utf8')))).join('\n')
       assert.match(serverSrc, /demo: hasSeedRows\(overviewBody\)/)
       const overviewView = await readFile(join(process.cwd(), 'src', 'views', 'OverviewView.tsx'), 'utf8')
       assert.match(overviewView, /data-testid="overview-demo-badge"/)
@@ -24856,6 +24856,7 @@ async function runI18nSuite(): Promise<void> {
   }
   const sources = new Map<string, string>([
     ['server.ts', await readFile(join(process.cwd(), 'server.ts'), 'utf8')],
+    ['server-core.ts', await readFile(join(process.cwd(), 'server-core.ts'), 'utf8')],
     ...uiSources,
   ])
   // R569: route modules moved out of server.ts are server code, like server.ts for the UI backlog.

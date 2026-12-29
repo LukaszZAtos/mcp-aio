@@ -13,7 +13,7 @@ surface snapshot, prefix hash, tool count or version.
 | Metric | Value |
 | --- | --- |
 | Tools scanned | 398 |
-| Total schema bytes | 256378 bytes |
+| Total schema bytes | 256683 bytes |
 | `$schema` declared | 398 tools (draft 2020-12: 398; other: 0) |
 | `propertyNames` | 26 schemas / 27 occurrences |
 | `anyOf` | 30 schemas / 52 occurrences |
@@ -24,7 +24,7 @@ surface snapshot, prefix hash, tool count or version.
 | `additionalProperties: false` | 466 object nodes |
 | `additionalProperties: <schema>` | 27 object nodes |
 | `additionalProperties: true` or other | 0 object nodes |
-| Schema `description` keywords | 1528 |
+| Schema `description` keywords | 1529 |
 | Schemas with numeric/length/item bounds | 341 schemas |
 | Regex `pattern` | 9 schemas / 12 occurrences; max length 256; max complexity 528 |
 | Nested object properties (object inside an object property) | 14 schemas / 23 properties |
@@ -32,7 +32,7 @@ surface snapshot, prefix hash, tool count or version.
 | `anyOf` string/object | 1 schema |
 | Maximum schema depth | 9 (`goal_create`, `goal_update`) |
 | Largest schema | 4616 bytes (`continuous_improvement_experiment`) |
-| Metrics digest (SHA-256) | `aca9269c515392bdcffb52f0cb09381812dfb27026b563d1f094ba1d86e0b64c` |
+| Metrics digest (SHA-256) | `fa4266fc625d1e5db287c3d139f59c262af652dffd91e967261b81065c6110ee` |
 
 Depth is the maximum JSON nesting below the root input schema (root = 0;
 every nested object or array, including `properties` maps and `anyOf`
@@ -51,9 +51,9 @@ backreferences). It is a sort key, not a regex safety proof.
 | 2 | `dojo_template_save` | 3365 | 7 | 0 | 0 | 0 | 0 |
 | 3 | `goal_update` | 3223 | 9 | 0 | 4 | 0 | 0 |
 | 4 | `agent_setup_apply_profile` | 3221 | 8 | 0 | 1 | 0 | 0 |
-| 5 | `goal_create` | 2646 | 9 | 0 | 2 | 0 | 0 |
-| 6 | `orchestrator_submit_task_plan` | 2584 | 7 | 0 | 1 | 0 | 0 |
-| 7 | `osiris_report` | 2494 | 7 | 0 | 3 | 0 | 0 |
+| 5 | `osiris_report` | 2799 | 7 | 0 | 3 | 0 | 0 |
+| 6 | `goal_create` | 2646 | 9 | 0 | 2 | 0 | 0 |
+| 7 | `orchestrator_submit_task_plan` | 2584 | 7 | 0 | 1 | 0 | 0 |
 | 8 | `optimization_journal_record` | 2303 | 5 | 0 | 0 | 0 | 0 |
 | 9 | `reflection_propose` | 2165 | 6 | 0 | 0 | 0 | 0 |
 | 10 | `agent_create` | 2160 | 7 | 0 | 4 | 0 | 0 |
@@ -68,8 +68,8 @@ backreferences). It is a sort key, not a regex safety proof.
 | 4 | `skill_builder_sandbox_validate` | 8 | 1986 | 1 | 0 | 1 | 0 |
 | 5 | `continuous_improvement_experiment` | 7 | 4616 | 0 | 0 | 0 | 0 |
 | 6 | `dojo_template_save` | 7 | 3365 | 0 | 0 | 0 | 0 |
-| 7 | `orchestrator_submit_task_plan` | 7 | 2584 | 0 | 1 | 0 | 0 |
-| 8 | `osiris_report` | 7 | 2494 | 0 | 3 | 0 | 0 |
+| 7 | `osiris_report` | 7 | 2799 | 0 | 3 | 0 | 0 |
+| 8 | `orchestrator_submit_task_plan` | 7 | 2584 | 0 | 1 | 0 | 0 |
 | 9 | `agent_create` | 7 | 2160 | 0 | 4 | 0 | 0 |
 | 10 | `agent_update` | 7 | 2015 | 0 | 3 | 0 | 0 |
 

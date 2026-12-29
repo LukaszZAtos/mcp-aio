@@ -1,9 +1,22 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  getAuditDegraded: any
+  UPSTREAM_LIMIT: any
+  UpstreamError: any
+  measureFederationContextCost: any
+  publicUpstreamRecord: any
+  readyUsage: any
+  recordUpstreamAudit: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  sendUpstreamError: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -32,7 +45,7 @@ export function register(app: Express, deps: R569Deps): void {
         action: result.action,
         auditDegraded,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendUpstreamError(res, error)
     }
   })
@@ -49,7 +62,7 @@ export function register(app: Express, deps: R569Deps): void {
       const action = body.approveDigest === undefined ? 'probe' : 'approveDigest'
       const auditDegraded = await recordUpstreamAudit(req, action, upstream)
       sendRedactedJson(res, 200, { upstream, auditDegraded })
-    } catch (error) {
+    } catch (error: any) {
       sendUpstreamError(res, error)
     }
   })
@@ -59,7 +72,7 @@ export function register(app: Express, deps: R569Deps): void {
       const upstream = await stores.upstreams.markSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'suspect', upstream)
       sendRedactedJson(res, 200, { upstream, auditDegraded })
-    } catch (error) {
+    } catch (error: any) {
       sendUpstreamError(res, error)
     }
   })
@@ -69,7 +82,7 @@ export function register(app: Express, deps: R569Deps): void {
       const upstream = await stores.upstreams.markSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'quarantine', upstream)
       sendRedactedJson(res, 200, { upstream, auditDegraded })
-    } catch (error) {
+    } catch (error: any) {
       sendUpstreamError(res, error)
     }
   })
@@ -79,7 +92,7 @@ export function register(app: Express, deps: R569Deps): void {
       const upstream = await stores.upstreams.approveSuspect(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'approve', upstream)
       sendRedactedJson(res, 200, { upstream, auditDegraded })
-    } catch (error) {
+    } catch (error: any) {
       sendUpstreamError(res, error)
     }
   })
@@ -89,7 +102,7 @@ export function register(app: Express, deps: R569Deps): void {
       const upstream = await stores.upstreams.pin(req.params.id!)
       const auditDegraded = await recordUpstreamAudit(req, 'pin', upstream, upstream.pin ?? null)
       sendRedactedJson(res, 200, { upstream, auditDegraded })
-    } catch (error) {
+    } catch (error: any) {
       sendUpstreamError(res, error)
     }
   })
@@ -111,7 +124,7 @@ export function register(app: Express, deps: R569Deps): void {
         auditDegraded: getAuditDegraded(),
         contextCost,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendUpstreamError(res, error)
     }
   })
@@ -122,7 +135,7 @@ export function register(app: Express, deps: R569Deps): void {
       const outcome = await stores.upstreams.remove(req.params.id!)
       const degraded = previous ? await recordUpstreamAudit(req, 'delete', previous) : getAuditDegraded()
       sendRedactedJson(res, 200, { ...outcome, auditDegraded: degraded })
-    } catch (error) {
+    } catch (error: any) {
       sendUpstreamError(res, error)
     }
   })

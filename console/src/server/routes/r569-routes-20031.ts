@@ -1,13 +1,28 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { TeamMemoryProposalStatus as TeamMemoryProposalStatus } from '../../../agent-env-mcp-server/src/lib/team-memory-policy.js'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import type { TeamMemoryRole as TeamMemoryRole } from '../../../agent-env-mcp-server/src/lib/team-memory-policy.js'
 import type { TaskStatus as TaskStatus } from '../../../agent-env-mcp-server/src/store/tasks.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  TASK_STATUSES: any
+  TaskConflictError: any
+  __lazy_5: any
+  filterVisibleMemoryRecords: any
+  hub: any
+  isValidTeamMemoryRole: any
+  localizeSeed: any
+  requireOperatorRole: any
+  requireScope: any
+  resolveServerLang: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  teamMemoryGovernanceStore: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -34,7 +49,7 @@ export function register(app: Express, deps: R569Deps): void {
       rawStatus === 'pending' || rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'auto_approved'
         ? rawStatus
         : undefined
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const isAdmin = caller?.scopes?.includes('admin') ?? false
     const canWrite = caller?.scopes?.includes('memory:write') ?? false
     const effectiveRole: TeamMemoryRole = isAdmin ? 'admin' : canWrite ? 'contributor' : 'viewer'
@@ -72,13 +87,13 @@ export function register(app: Express, deps: R569Deps): void {
 
   app.get('/api/memory/governance/visible', requireScope('memory:read'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const isAdmin = caller?.scopes?.includes('admin') ?? false
     const canWrite = caller?.scopes?.includes('memory:write') ?? false
     const requestedRole = typeof req.query.role === 'string' ? req.query.role.trim() : ''
     const effectiveRole: TeamMemoryRole =
       isAdmin && isValidTeamMemoryRole(requestedRole)
-        ? requestedRole
+        ? (requestedRole as TeamMemoryRole)
         : isAdmin
           ? 'admin'
           : canWrite
@@ -107,7 +122,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-memory-proposal-request' })
       return
     }
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const isAdmin = caller?.scopes?.includes('admin') ?? false
     const authorRole: TeamMemoryRole = isAdmin
       ? (parsed.data.authorRole ?? 'admin')
@@ -138,7 +153,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-memory-review-request' })
       return
     }
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const result = await teamMemoryGovernanceStore.reviewProposal({
       proposalId: req.params.id!,
       reviewer: caller?.label ?? 'operator',
@@ -154,14 +169,14 @@ export function register(app: Express, deps: R569Deps): void {
   app.get('/api/memory', requireScope('memory:read'), async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
     const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const isAdmin = caller?.scopes?.includes('admin') ?? false
     const canWrite = caller?.scopes?.includes('memory:write') ?? false
     const effectiveRole: TeamMemoryRole = isAdmin ? 'admin' : canWrite ? 'contributor' : 'viewer'
     const rules = await teamMemoryGovernanceStore.getRules()
     if (q) {
       const search = await stores.memory.search({ query: q, limit: 50, offset: 0 })
-      const full = await Promise.all(search.hits.map((h) => stores.memory.get(h.key)))
+      const full = await Promise.all(search.hits.map((h: any) => stores.memory.get(h.key)))
       const visible = filterVisibleMemoryRecords(full.filter((record): record is NonNullable<typeof record> => Boolean(record)), effectiveRole, rules)
       sendRedactedJson(res, 200, localizeSeed({ items: visible }, lang))
       return
@@ -182,7 +197,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa notatka pamięci.' })
       return
     }
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     const record = await stores.memory.set(parsed.data.key, parsed.data.value, parsed.data.tags, parsed.data.mode, {
       author: caller.label,
     })
@@ -237,7 +252,7 @@ export function register(app: Express, deps: R569Deps): void {
     const deleted = await stores.memory.delete(key)
     if (deleted) {
       const tabHeader = typeof req.headers['x-mcp-tab-id'] === 'string' ? req.headers['x-mcp-tab-id'] : 'tab_primary_console'
-      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const syncOutcome = await stores.coordinationHub
         .recordAgentStateSyncEvent(
           {
@@ -280,7 +295,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     const { jobFilter, jobOffset, jobLimit, jobQuery } = query.data
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     const [items, counts, handovers] = await Promise.all([
       stores.tasks.list({ limit: 200 }),
       stores.tasks.counts(),
@@ -321,7 +336,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { error: 'Nieprawidłowe zadanie.' })
       return
     }
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     const task = await stores.tasks.add({
       title: parsed.data.title,
       note: parsed.data.note,
@@ -343,11 +358,11 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { error: 'Nieprawidłowa aktualizacja zadania.' })
       return
     }
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     let updated
     try {
       updated = await stores.tasks.update(req.params.id!, { ...parsed.data, agent: caller.label })
-    } catch (error) {
+    } catch (error: any) {
       if (!(error instanceof TaskConflictError)) throw error
       sendRedactedJson(res, 409, { code: 'TASK_CONFLICT', error: error.message })
       return
@@ -368,7 +383,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const removed = await stores.tasks.remove(req.params.id!, revision.data)
       sendRedactedJson(res, removed ? 200 : 404, { removed })
-    } catch (error) {
+    } catch (error: any) {
       if (!(error instanceof TaskConflictError)) throw error
       sendRedactedJson(res, 409, { code: 'TASK_CONFLICT', error: error.message })
     }

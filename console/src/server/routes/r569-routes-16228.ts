@@ -1,10 +1,25 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
 type RetentionAuditGroup = 'actor' | 'trigger' | 'token'
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  buildRetentionAuditXlsx: any
+  compareRetentionAuditNewer: any
+  describeError: any
+  encodeRetentionAuditCursor: any
+  parseRetentionAuditCursor: any
+  parseRetentionTimeValue: any
+  requireOperatorRole: any
+  requireScope: any
+  retentionAuditChangesByActor: any
+  retentionAuditFilterContext: any
+  retentionAuditPeriodsTrendSheet: any
+  retentionAuditTrendSheet: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -727,7 +742,7 @@ export function register(app: Express, deps: R569Deps): void {
             { name: 'Audit Events', rows: eventsSheet },
             retentionAuditTrendSheet([...collected].sort((a, b) => String(a.ts ?? '').localeCompare(String(b.ts ?? '')))),
             { name: 'Changes by Actor', rows: actorSheet },
-            { name: 'Changes', rows: [['field', 'value'], ...changesByActorAudit.map((row) => [row.actor, JSON.stringify(row)])] },
+            { name: 'Changes', rows: [['field', 'value'], ...changesByActorAudit.map((row: any) => [row.actor, JSON.stringify(row)])] },
           ])
           res.status(200)
             .setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -814,7 +829,7 @@ export function register(app: Express, deps: R569Deps): void {
           prevCursor,
         },
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

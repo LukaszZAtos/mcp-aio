@@ -1,9 +1,15 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  describeError: any
+  requireScope: any
+  resumableRunStore: any
+  sendRedactedJson: any
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -48,7 +54,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const run = await resumableRunStore.create(parsed.data)
       sendRedactedJson(res, 201, { ok: true, run })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
     }
   })
@@ -77,7 +83,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, ...result })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 404, { ok: false, error: describeError(error) })
     }
   })

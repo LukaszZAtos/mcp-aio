@@ -1,10 +1,22 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { McpProfileId as McpProfileId } from '../../../agent-env-mcp-server/src/tools/env.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  MCP_PROFILE_IDS: any
+  describeError: any
+  loadContractTools: any
+  requestBaseUrl: any
+  requireAdminScope: any
+  requireAnyScope: any
+  requireOperatorRole: any
+  requireScope: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -37,7 +49,7 @@ export function register(app: Express, deps: R569Deps): void {
         includeStoreAudit,
       })
       sendRedactedJson(res, 200, { ok: true, contract })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -87,7 +99,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       const diff = diffApiContracts(parsed.data.baseline, current)
       sendRedactedJson(res, 200, { ok: true, diff })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })

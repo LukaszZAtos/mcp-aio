@@ -27491,7 +27491,7 @@
     },
     "ops": {
       "count": 230,
-      "hash": "2a69c060ab5012035e07526df44237fcc2ff7e69e536c866576040f03a1c3275",
+      "hash": "4364f83a8ac46461547df7fa9a7c5cdb02d2a09f948e68e939f934b06e4640d3",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -39060,10 +39060,11 @@
                     "type": "string"
                   },
                   "format": {
-                    "description": "Response format: json (default) or csv (RFC 4180 table of the selected rounds)",
+                    "description": "Response format: json (default), csv (RFC 4180 selected rounds) or regressions-csv (RFC 4180 filtered regressions)",
                     "enum": [
                       "json",
-                      "csv"
+                      "csv",
+                      "regressions-csv"
                     ],
                     "type": "string"
                   },
@@ -39090,6 +39091,12 @@
                   "minRegressionPct": {
                     "description": "Only report regressions whose deltaPct is at least this value (0 or omitted keeps all) Minimum value: 0. Maximum value: 1000.",
                     "maximum": 1000,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "minZeroRegressionPct": {
+                    "description": "R570: for a regression from previous value 0, require growthFromZeroPct = delta*100 to be at least this value (0->1 is 100) Minimum value: 0. Maximum value: 100000.",
+                    "maximum": 100000,
                     "minimum": 0,
                     "type": "number"
                   },
@@ -44091,7 +44098,7 @@
     },
     "full": {
       "count": 398,
-      "hash": "999a7f4b9c0ab3edba93a926eec80058c8bca869560ef448e241ac004911a8bf",
+      "hash": "f61cd4a28a036ba102cdfd22a13e87aeddb83493077af0c5913da1b75ff661b0",
       "tools": [
         {
           "name": "agent_activity",
@@ -63968,10 +63975,11 @@
                     "type": "string"
                   },
                   "format": {
-                    "description": "Response format: json (default) or csv (RFC 4180 table of the selected rounds)",
+                    "description": "Response format: json (default), csv (RFC 4180 selected rounds) or regressions-csv (RFC 4180 filtered regressions)",
                     "enum": [
                       "json",
-                      "csv"
+                      "csv",
+                      "regressions-csv"
                     ],
                     "type": "string"
                   },
@@ -63998,6 +64006,12 @@
                   "minRegressionPct": {
                     "description": "Only report regressions whose deltaPct is at least this value (0 or omitted keeps all) Minimum value: 0. Maximum value: 1000.",
                     "maximum": 1000,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "minZeroRegressionPct": {
+                    "description": "R570: for a regression from previous value 0, require growthFromZeroPct = delta*100 to be at least this value (0->1 is 100) Minimum value: 0. Maximum value: 100000.",
+                    "maximum": 100000,
                     "minimum": 0,
                     "type": "number"
                   },

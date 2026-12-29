@@ -1,9 +1,33 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  AI_CATALOG_MEDIA_TYPE: any
+  AI_CATALOG_PATH: any
+  MCP_SETUP_MEDIA_TYPE: any
+  MCP_SETUP_PATH: any
+  SERVER_CARD_MEDIA_TYPE: any
+  SERVER_CARD_PATH: any
+  buildAiCatalog: any
+  buildMcpSetup: any
+  buildServerCard: any
+  describeError: any
+  firstHeaderValue: any
+  getOAuthService: any
+  manifestSigningEnabled: any
+  oauthClientKey: any
+  oauthFormBody: any
+  oauthSessionFromCookie: any
+  requestBaseUrl: any
+  sendDiscoveryDocument: any
+  sendManifestSigningError: any
+  sendOAuthResult: any
+  sendWellKnown: any
+  signedManifest: any
+  wellKnownVersion: any
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -41,7 +65,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.post('/oauth/register', async (req, res) => {
     try {
       sendOAuthResult(res, await (await getOAuthService()).registerClient(req.body, oauthClientKey(req)))
-    } catch (error) {
+    } catch (error: any) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
@@ -57,7 +81,7 @@ export function register(app: Express, deps: R569Deps): void {
           session,
         }),
       )
-    } catch (error) {
+    } catch (error: any) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
@@ -71,7 +95,7 @@ export function register(app: Express, deps: R569Deps): void {
           baseUrl: requestBaseUrl(req),
         }),
       )
-    } catch (error) {
+    } catch (error: any) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
@@ -86,7 +110,7 @@ export function register(app: Express, deps: R569Deps): void {
           clientKey: oauthClientKey(req),
         }),
       )
-    } catch (error) {
+    } catch (error: any) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
@@ -102,7 +126,7 @@ export function register(app: Express, deps: R569Deps): void {
           baseUrl: requestBaseUrl(req),
         }),
       )
-    } catch (error) {
+    } catch (error: any) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
@@ -118,7 +142,7 @@ export function register(app: Express, deps: R569Deps): void {
           authorizationHeader: firstHeaderValue(req.headers.authorization),
         }),
       )
-    } catch (error) {
+    } catch (error: any) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })

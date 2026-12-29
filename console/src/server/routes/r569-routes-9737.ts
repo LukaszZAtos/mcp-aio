@@ -1,11 +1,30 @@
-// @ts-nocheck
 /* R569: route group moved out of server.ts; registered during app creation. */
 import type { Express } from 'express'
+import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
-import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
 import type { previewSkillUpdateDiff as previewSkillUpdateDiff } from '../../../agent-env-mcp-server/src/lib/unified-catalog.js'
 
-export interface R569Deps { [key: string]: any }
+export interface R569Deps {
+  app?: Express
+  AGENT_ID_PATTERNS: any
+  __lazy568_2: any
+  __lazy_5: any
+  describeError: any
+  hub: any
+  localizeSeed: any
+  marketplaceDeps: any
+  ownerAccessFor: any
+  readTextFile: any
+  requireAnyScope: any
+  requireOperatorRole: any
+  requireScope: any
+  resolveInsideReal: any
+  resolveServerLang: any
+  runner: any
+  sendRedactedJson: any
+  stores: import('../../../agent-env-mcp-server/src/runtime.js').UnifiedStores
+  z: typeof import('zod').z
+}
 
 export function register(app: Express, deps: R569Deps): void {
   const {
@@ -41,7 +60,7 @@ export function register(app: Express, deps: R569Deps): void {
         counts: catalog.counts,
         scoreMax: catalog.scoreMax,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -58,7 +77,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, entry: publicMarketplaceEntry(entry, true) })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
@@ -71,7 +90,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-marketplace-install-request' })
       return
     }
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const { installMarketplaceEntry, MarketplaceError } = await import('../route-helpers-r567.js')
     try {
       const result = await installMarketplaceEntry({
@@ -80,7 +99,7 @@ export function register(app: Express, deps: R569Deps): void {
         author: caller?.label ?? 'operator',
       })
       sendRedactedJson(res, result.created ? 201 : 200, result)
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof MarketplaceError) {
         sendRedactedJson(res, error.statusCode, { ok: false, error: error.message })
         return
@@ -101,7 +120,7 @@ export function register(app: Express, deps: R569Deps): void {
     try {
       const result = await uninstallMarketplaceEntry({ slug: parsed.data.slug, skills: stores.skills })
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof MarketplaceError) {
         sendRedactedJson(res, error.statusCode, { ok: false, error: error.message })
         return
@@ -123,7 +142,7 @@ export function register(app: Express, deps: R569Deps): void {
         ref: req.body?.ref,
       })
       sendRedactedJson(res, 201, result)
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof MarketplaceError) {
         sendRedactedJson(res, error.statusCode, { ok: false, error: error.message })
         return
@@ -141,7 +160,7 @@ export function register(app: Express, deps: R569Deps): void {
         return
       }
       sendRedactedJson(res, 200, { ok: true, id: req.params.id!, removed: true })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
     }
   })
@@ -174,7 +193,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const saved = await stores.skills.save({
         ...parsed.data,
         author: caller.label,
@@ -224,7 +243,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...saved,
         stateSyncEvent: syncOutcome?.event ?? null,
       })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -236,7 +255,7 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     const tabHeader = typeof req.headers['x-mcp-tab-id'] === 'string' ? req.headers['x-mcp-tab-id'] : 'tab_skills_studio'
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
     const syncOutcome = await stores.coordinationHub
       .recordAgentStateSyncEvent(
         {
@@ -284,11 +303,11 @@ export function register(app: Express, deps: R569Deps): void {
       return
     }
     try {
-      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.skills.rollback(req.params.slug!, parsed.data.targetVersion, caller.label)
       await stores.skillGate.registerCandidate(result.record.name, result.record.slug)
       sendRedactedJson(res, 200, result)
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
@@ -373,7 +392,7 @@ export function register(app: Express, deps: R569Deps): void {
       })
       return
     }
-    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const caller = (req as unknown as Request & { caller: AuthenticatedCaller }).caller
     const saved = await stores.skills.save(
       {
         name: bundle.name,
@@ -503,14 +522,14 @@ export function register(app: Express, deps: R569Deps): void {
       // Wait asynchronously and persist evaluation assertions when the run finishes
       void runner
         .waitForCompletion(started.run.id, suite.timeoutMs + 15_000)
-        .then(async (completedRun) => {
+        .then(async (completedRun: any) => {
           const evalRecord = await ((await __lazy_5()).evaluateRunAgainstSuite)(stores, suite, completedRun, evalLang)
           hub.publish('eval_completed', { evalId: evalRecord.id, suiteId: suite.id, passed: evalRecord.passed })
         })
         .catch(() => undefined)
 
       sendRedactedJson(res, 202, { run: started.run, suite })
-    } catch (error) {
+    } catch (error: any) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -535,7 +554,7 @@ export function register(app: Express, deps: R569Deps): void {
     ])
     const analysis = await stores.traces.analyze(
       { sessionId, tool, status, traceId, limit: 1000, access },
-      new Set(handoverList.map((h) => h.sessionId)),
+      new Set(handoverList.map((h: any) => h.sessionId)),
     )
     sendRedactedJson(res, 200, { events, analysis })
   })
