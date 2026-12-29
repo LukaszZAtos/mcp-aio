@@ -35,10 +35,11 @@ Latest five CI startup profiles after R565 gate runs (gate runs on `main`):
 | `52388915438` | `fe45a63f` | 501.41 | 384 | 328 | ok (modules -12) |
 | `52400866843` | `c01a401a` | 559.96 | 450 | 372 | ok (modules +32) |
 | `52402652501` | `cf17a0c5` (R565 final) | 712.08 | 559 | 455 | WARN: modules +115 ms > 80, total +144 ms > 120 |
+| `52427540876` | `1ee18020` (R566) | 490.67 | 377 | 318 | ok: modules -54 ms, total -73 ms, window median 372 ms, warnings none |
 
 Five-profile window: `488.81, 758.06, 501.41, 559.96, 712.08` ms — median **559.96 ms**, max **758.06 ms**, min **488.81 ms**. Headroom at 800 ms: `(800 - 758.06) / 758.06 = 5.53%`, below the 19.6% threshold needed to lower; **limit stays 800 ms**.
 
-Runner variance: the `modules` phase moved between 328 and 520 ms across four gate runs on the same code family (window compare `windowModulesMedianMs=340`, `windowModulesStdevMs=83.4`), and `total` moved 384-622 ms. The 758.06 ms and 712.08 ms samples passed inside the 800 ms limit; compare warnings are informational and caused by the shared runner's module phase, not by new eager R564/R565/R566 chunks (R566 shrinks eager bytes and files).
+Runner variance: the `modules` phase moved between 328 and 520 ms across four gate runs on the same code family (window compare `windowModulesMedianMs=340`, `windowModulesStdevMs=83.4`), and `total` moved 384-622 ms. R566 gate run `52427540876` returned to `modules` 318 ms / total 377 ms (below R563 340/415), `coldStartMs=490.67`, compare `status=ok previousRun=52402652501 currentRun=52427540876 windowCount=5 totalDeltaMs=-73 modulesDeltaMs=-54 initDeltaMs=0 routesDeltaMs=-5 windowModulesMedianMs=372 windowModulesStdevMs=82.1 warnings=none`; RSS start 115.48 MB <= 218, after 100 calls 161.27 MB <= 270. The window still includes the historical 758.06 ms max, so the 800 ms limit stays. The 758.06 ms and 712.08 ms samples passed inside the 800 ms limit; compare warnings are informational and caused by the shared runner's module phase, not by new eager R564/R565/R566 chunks (R566 shrinks eager bytes and files).
 
 ## R566-003 — tool-group latency in the startup gate
 
@@ -54,7 +55,7 @@ Hard thresholds in the script (exit code 1 when any fails):
 
 Each check prints `PASS|FAIL TOOL_GROUP_LATENCY threshold=<name> actualMs=<x> limitMs=<limit> comparison=<op> ok=<bool>`; the verdict line `TOOL_GROUP_LATENCY_VERDICT status=PASS|FAIL checks=4 failed=<n> evaluationP95Ms=<x> deployP95Ms=<x> sourcesP95Ms=<x> medianGroupP95Ms=<x> readonlyTools=185 readonlyOk=<n>` makes a broken threshold visible in the gate log and job summary. JSON contains `limits`, `verdict`, `checks`, `groups`, `readonlyTools`.
 
-Local measurement (environment-throttled VM, `--samples=20 --readonly-samples=3`): `evaluation` p95 1029.65 ms (FAIL locally — shared VM had heavy CPU throttling; standalone direct golden suite measured ~430-500 ms and single-server `eval_run` measured 368-525 ms before throttling), `deploy` p95 146.58 ms (PASS), `sources` p95 42.45 ms (PASS), median group p95 60.51 ms (FAIL locally), 53/53 groups measured, 185 read-only tools measured (144 ok; 41 returned expected environment errors such as missing git remote, circuit-open network tools, or missing targets, still timed and logged). CI gate values and pass/fail are recorded below after push.
+Local measurement on the environment-throttled VM (`--samples=20 --readonly-samples=3`) failed two thresholds (`evaluation` p95 1029.65 ms, median group p95 60.51 ms; `deploy` 146.58 ms PASS, `sources` 42.45 ms PASS) while the shared VM had heavy CPU throttling; standalone direct golden suite measured ~430-500 ms and single-server `eval_run` measured 368-525 ms before throttling. This confirmed the failure lines and exit code 1 work. CI gate run `52427540876` on `1ee18020` (GitHub runner) passed all four: `PASS TOOL_GROUP_LATENCY threshold=evaluationP95Ms actualMs=315.73 limitMs=450 comparison=<= ok=true`, `PASS ... deployP95Ms actualMs=31.99 limitMs=450 ...`, `PASS ... medianGroupP95Ms actualMs=14.87 limitMs=30 comparison=< ok=true`, `PASS ... sourcesP95Ms actualMs=14.46 limitMs=100 ...`; `TOOL_GROUP_LATENCY_VERDICT status=PASS checks=4 failed=0 evaluationP95Ms=315.73 deployP95Ms=31.99 sourcesP95Ms=14.46 medianGroupP95Ms=14.87 readonlyTools=185 readonlyOk=144`; `TOOL_GROUP_LATENCY_SUMMARY groups=53 probesOk=50 samplesPerGroup=20 slowestGroup=evaluation slowestTool=eval_run slowestP50Ms=285.84 slowestP95Ms=315.73 readonlyTools=185 readonlyOk=144 medianGroupP95Ms=14.87`. Artifact `tool-group-latency-52427540876` (id `18104633126`, 7,087 bytes) uploaded plus startup-profile artifact `18104677838`; gate log also has `MEMORY_TREND_SUMMARY accepted=true status=PASS flooredPct=17.47 rawPct=18.37 limit=20 floorMb=120 direction=down rawDirection=down`.
 
 ## R566-004 — configurable golden concurrency
 
@@ -95,5 +96,8 @@ Test extension in `tests/r562-lazy-modules.test.ts`: default 8, explicit 4, clam
 - `9fea240b` test(console): make retention prune daily-key fixture date-independent
 - `40071ffa` test(site): update profile token cost expectations after schema refresh
 - `91ba8a6a` test(site): update calculator expectations after eval_run schema token refresh
-- evidence/docs commit after full test; final CI/gate evidence commit pending push
+- `1ee18020` docs: record R566 checks and full test run
+- final evidence/docs commit: record R566 CI run, gate run, tool latency verdicts, artifact and profile numbers
+- CI run `52427540944` on `1ee18020`: success
+- Startup and memory gate run `52427540876` on `1ee18020`: success. `coldStartMs=490.67` (limit 800), `rssAfterStartMb=115.48` (limit 218), `rssAfter100CallsMb=161.27` (limit 270), `MEMORY_TREND_SUMMARY` line above, all four tool latency thresholds PASS (artifact uploaded).
 - CI run and startup gate run IDs, tool latency verdict/thresholds, artifact: to record after push.
