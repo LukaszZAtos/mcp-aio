@@ -37,5 +37,11 @@
   "callHealth.chartCalls": "Aufrufe",
   "callHealth.chartErrors": "Fehler",
   "callHealth.chartPeriod": "Letzte {hours} h: {calls} Aufrufe, {errors} Fehler",
-  "callHealth.chartBucketTitle": "{hour}:00 — {calls} Aufrufe, {errors} Fehler"
+  "callHealth.chartBucketTitle": "{hour}:00 — {calls} Aufrufe, {errors} Fehler",
+  "callHealth.latencyLimits.title": "Trends der Werkzeug-Latenzgrenzen",
+  "callHealth.latencyLimits.subtitle": "p95-Grenzen aus 10 CI-Läufen (1,5x Maximum, auf 5 ms aufgerundet).",
+  "callHealth.latencyLimits.metric": "Metrik",
+  "callHealth.latencyLimits.range": "Erste → letzte Grenze",
+  "callHealth.latencyLimits.delta": "Änderung",
+  "callHealth.latencyLimits.empty": "Noch keine Grenzwert-Historie."
 }

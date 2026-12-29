@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R569 server.ts split into route modules, 10-run p95 window with limit trend, date-audit --fix, osiris CSV/regression filters and separate server.mjs gate limit (29 December 2026)
+
+- **R569-001 server.ts split**: 43 route groups move to `console/src/server/routes/r569-routes-*.ts` and are registered through dynamic imports; `server.ts` drops from 31,534 to 10,422 lines, `server.mjs` from 1,045,062 to **542,195 bytes**, and the static eager graph from 2,981,693 to **2,479,936 bytes** (<2.5 MB). Tests inspect combined route source via `tests/server-source.ts`.
+- **R569-002 10-run p95 window and panel trend**: `scripts/tool-group-latency.mts` defaults to `--window-size=10`, adds `deriveLatencyLimitTrend()`, stores `limitsTrend`, logs `TOOL_GROUP_LATENCY_LIMITS_TREND`, and the gate fetches 10 artifacts; fallback window carries 10 real CI observations. New `GET /api/observability/tool-group-latency-limits` feeds the Call Health panel trend table with first/last limit, delta and direction (six languages).
+- **R569-003 date-audit --fix and CI report**: `--fix` writes `date-audit: allow` markers (`--dry-run` prints proposals only), `--report=<path>` writes JSON, and `ci.yml` uploads `date-audit-report.json`; repository audit is 221 files, 0 findings, 10 allowed.
+- **R569-004 osiris_report CSV and regression filters**: `format=csv` (RFC 4180, formula protection), `minRegressionPct`, `regressionMetric`, `regressionMinDelta`, `hasRegression`, plus `regressionFilter` and `csv` in JSON; no network/secrets.
+- **R569-005 gate server.mjs limit and cold-cache cost**: separate 700,000-byte `server.mjs` limit (`STARTUP_SERVER_MJS`, `serverLimitBytes`) and `STARTUP_COLD_CACHE_COST`/`coldCacheCostMs` from raw vs cached compile medians.
+
 ### R568 raw and cached compile targets, eager graph below 3 MB, automatic p95 limits, osiris_report round filters/trend and date audit (29 December 2026)
 
 - **R568-001 dual compile gate**: `startup-memory-gate.yml` measures V8 compile without cache (raw target <220 ms, `STARTUP_COMPILE_RAW`) and with `--compile-cache` (target <110 ms, `STARTUP_COMPILE`), writes `coldstart-profile-compare.json` and prints `STARTUP_COMPILE_COMPARE rawMedianMs cachedMedianMs deltaMs cachedFasterPct`; both reports join the startup-profile artifact. Local final full profile: raw 194.91 ms raw, 73.17 ms cached on final local build.

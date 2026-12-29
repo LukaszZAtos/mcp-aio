@@ -23,6 +23,7 @@ import { act, createElement } from 'react'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
 import { buildProbeCatalog, probeToolSearch } from '../src/server/tool-search-probe.ts'
 import { isProbeLang, type ToolSearchProbeResponse } from '../src/lib/tool-search-probe.ts'
+import { readServerSource } from './server-source.js'
 
 const consoleRoot = process.cwd()
 
@@ -93,7 +94,7 @@ assert.equal(isProbeLang('xx'), false)
 const probeSource = readFileSync(join(consoleRoot, 'src', 'server', 'tool-search-probe.ts'), 'utf8')
 assert.ok(!probeSource.includes('usageLearning'), 'probe helper has no usage-learning reference')
 assert.ok(!probeSource.includes('usage:'), 'probe does not pass a usage ranking provider')
-const serverSource = readFileSync(join(consoleRoot, 'server.ts'), 'utf8')
+const serverSource = readServerSource(join(consoleRoot, 'server.ts'))
 const routeStart = serverSource.indexOf("app.post('/api/tool-search-probe'")
 assert.ok(routeStart >= 0, 'server registers POST /api/tool-search-probe')
 const routeEnd = serverSource.indexOf('// R13 audit log', routeStart)

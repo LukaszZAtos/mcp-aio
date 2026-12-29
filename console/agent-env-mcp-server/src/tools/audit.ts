@@ -577,12 +577,19 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
     },
   )
 
+  const osirisCsvCell = (value: unknown): string => {
+    let text = value === null || value === undefined ? '' : String(value)
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+  const osirisCsvRow = (cells: unknown[]): string => cells.map(osirisCsvCell).join(',')
+
   server.registerTool(
     'osiris_report',
     {
       title: 'Read an osiris-lite proof report without network or secrets',
       description:
-        'Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). Returns read5, read50, the longest loop gap, the state of the most recent CI runs and metric regressions against the previous round. Optional round filters (`rounds`, `fromRound`, `toRound`, `roundLimit`) and a multi-round `trend` comparison are supported. Only numeric metrics and CI status fields are extracted; file bodies and secrets are never returned and the tool makes no network call.',
+        'Read docs/proof/R*-bench.json, R*-live-proof.json and ci-runner-health.json from an osiris-lite checkout (path) or one attached JSON file (file). Returns read5, read50, the longest loop gap, the state of the most recent CI runs and metric regressions against the previous round. Optional round filters (`rounds`, `fromRound`, `toRound`, `roundLimit`) and a multi-round `trend` comparison are supported. `format=csv` returns the selected rounds as RFC 4180 CSV (with formula-injection protection). Optional regression filters (`minRegressionPct`, `regressionMetric`, `regressionMinDelta`, `hasRegression`) narrow the regressions and, with `hasRegression`, the selected rounds. Only numeric metrics and CI status fields are extracted; file bodies and secrets are never returned and the tool makes no network call.',
       inputSchema: z.object({
         path: z.string().min(1).max(2000).optional().describe('Path to the osiris-lite repo, its docs/proof folder, or one JSON file'),
         file: z.string().min(1).max(2000).optional().describe('Path to one attached JSON file (bundle or a single bench/live-proof/CI file)'),
@@ -590,6 +597,11 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
         fromRound: z.union([z.string().max(40), z.number().int().min(0).max(1_000_000_000)]).optional().describe('Oldest round to keep (inclusive)'),
         toRound: z.union([z.string().max(40), z.number().int().min(0).max(1_000_000_000)]).optional().describe('Newest round to keep (inclusive)'),
         roundLimit: z.number().int().min(1).max(50).optional().describe('Keep at most this many newest rounds after filtering'),
+        format: z.enum(['json', 'csv']).optional().describe('Response format: json (default) or csv (RFC 4180 table of the selected rounds)'),
+        minRegressionPct: z.number().min(0).max(1000).optional().describe('Only report regressions whose deltaPct is at least this value (0 or omitted keeps all)'),
+        regressionMetric: z.string().max(60).optional().describe('Only report regressions for this metric (for example read5)'),
+        regressionMinDelta: z.number().optional().describe('Only report regressions whose absolute delta is at least this value'),
+        hasRegression: z.boolean().optional().describe('When true return only rounds that contain a filtered regression; when false return only rounds without one'),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -746,6 +758,27 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
             })
           }
         }
+        const regressionFilter = {
+          minRegressionPct: args.minRegressionPct ?? null,
+          regressionMetric: args.regressionMetric?.trim() || null,
+          regressionMinDelta: args.regressionMinDelta ?? null,
+          hasRegression: args.hasRegression ?? null,
+        }
+        const filteredRegressions = regressions.filter((row) => {
+          if (regressionFilter.minRegressionPct !== null && regressionFilter.minRegressionPct > 0) {
+            const pct = typeof row.deltaPct === 'number' ? row.deltaPct : null
+            if (pct === null || pct < regressionFilter.minRegressionPct) return false
+          }
+          if (regressionFilter.regressionMetric && row.metric !== regressionFilter.regressionMetric) return false
+          if (regressionFilter.regressionMinDelta !== null && regressionFilter.regressionMinDelta !== 0) {
+            const delta = typeof row.delta === 'number' ? row.delta : 0
+            if (Math.abs(delta) < Math.abs(regressionFilter.regressionMinDelta)) return false
+          }
+          return true
+        })
+        const regressionRoundIds = new Set(filteredRegressions.map((row) => (row.currentRound as number | null)))
+        if (args.hasRegression === true) selectedRounds = selectedRounds.filter((round) => round.round !== null && regressionRoundIds.has(round.round))
+        if (args.hasRegression === false) selectedRounds = selectedRounds.filter((round) => round.round === null || !regressionRoundIds.has(round.round))
         const recentRuns = runs.slice(-5).reverse()
         const ciStatus = osirisCiStatus(recentRuns.length > 0 ? recentRuns : runs)
         const latestMetric = (metric: OsirisMetric): number | null => latestWith(metric)?.[metric] ?? null
@@ -806,6 +839,39 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           roundLimit: args.roundLimit ?? null,
           selectedCount: filteredRounds.length,
         }
+        const csvHeader = ['round', 'label', 'read5', 'read50', 'longestLoopGapMs', 'regressions', 'regressionMetrics', 'sourceCount']
+        const csvRows = selectedRounds.map((round) => {
+          const roundRegressions = filteredRegressions.filter((row) => row.currentRound === round.round)
+          return osirisCsvRow([
+            round.round === null ? '' : round.round,
+            round.label ?? '',
+            round.read5 ?? '',
+            round.read50 ?? '',
+            round.longestLoopGapMs ?? '',
+            roundRegressions.length,
+            roundRegressions.map((row) => row.metric).join(';'),
+            round.sources.length,
+          ])
+        })
+        const csv = [osirisCsvRow(csvHeader), ...csvRows].join('\r\n') + '\r\n'
+        if (args.format === 'csv') {
+          return {
+            content: [{ type: 'text' as const, text: csv }],
+            structuredContent: {
+              ok: true,
+              format: 'csv',
+              rows: selectedRounds.length,
+              columns: csvHeader,
+              selectedRounds: selectedRounds.length,
+              roundFilter,
+              regressionFilter,
+              regressions: filteredRegressions.length,
+              hasRegressions: filteredRegressions.length > 0,
+              secretsReturned: false,
+              networkUsed: false,
+            },
+          }
+        }
         return okJson({
           ok: true,
           path: target,
@@ -823,8 +889,10 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
             totalRunsRead: runs.length,
             ciFiles,
           },
-          regressions,
-          hasRegressions: regressions.length > 0,
+          regressions: filteredRegressions,
+          regressionFilter,
+          hasRegressions: filteredRegressions.length > 0,
+          csv,
           units: 'milliseconds',
           filesRead: entries.length,
           secretsReturned: false,

@@ -866,6 +866,21 @@ jobs:
         run: node --test scripts/host/green-release.test.mjs
       - name: Hardcoded text gate
         run: npm run i18n:gate
+      - name: Date fixture audit report (R569)
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx scripts/date-audit.mts --report="$RUNNER_TEMP/date-audit-report.json" 2>&1 | tee "$RUNNER_TEMP/date-audit.log"
+      - name: Upload date audit report (R569)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: date-audit-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/date-audit-report.json
+            ${{ runner.temp }}/date-audit.log
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build the client bundle
         run: npm run build
       # Twelve seconds of frozen rankings: not worth its own job and its own

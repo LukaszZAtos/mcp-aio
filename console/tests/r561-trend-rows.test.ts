@@ -11,6 +11,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readServerSource } from './server-source.js'
 
 type Json = Record<string, any>
 const MODERN = '2026-07-28'
@@ -258,7 +259,7 @@ try {
   const complianceFutureRows = (await complianceFuture.text()).trim().split('\n').slice(1).map(parseCsvRow)
   assert.equal(complianceFutureRows.filter((row) => ['trend', 'trend_tool', 'trend_client', 'trend_method_total', 'trend_tool_total', 'trend_client_total'].includes(row[0]!)).length, 0, 'future compliance time filter has no trend rows or totals')
 
-  const source = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
+  const source = readServerSource(join(process.cwd(), 'server.ts'))
   assert.ok(source.includes('trendFormat=rows') || source.includes("trendFormatParam === 'rows'"))
   assert.ok(source.includes('if (/^[=+\\-@\\t\\r]/.test(text)) text ='), 'methods CSV keeps formula protection')
   console.log('PASS R561 trend rows: methods, tools, clients and method/tool/client time totals in compliance trendFormat=rows, RFC 4180 quoting, formula protection and invalid parameter verified')

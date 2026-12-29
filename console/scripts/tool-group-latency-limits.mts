@@ -1,5 +1,6 @@
 /**
- * R568: derive tool-group latency limits from a window of previous CI runs.
+ * R568/R569: derive tool-group latency limits from a window of previous CI runs.
+ * R569 widens the window to 10 CI runs and reports a per-metric limit trend.
  *
  * The gate stores one observation per CI artifact (`checks[].actualMs`). The
  * limit for each metric is 1.5x the worst value in the window, rounded up to
@@ -101,4 +102,54 @@ export function deriveLatencyLimits(
     factor,
     minLimitMs,
   }
+}
+
+export interface LatencyLimitTrendMetric {
+  points: Array<{ run: string | number; observedMs: number; limitMs: number }>
+  firstLimitMs: number
+  lastLimitMs: number
+  deltaMs: number
+  deltaPct: number | null
+  direction: 'up' | 'down' | 'flat'
+}
+
+export interface LatencyLimitTrend {
+  windowSize: number
+  observations: number
+  metrics: Record<LatencyMetric, LatencyLimitTrendMetric>
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+/** Per-observation limit (`max(minLimitMs, ceil5(observed * factor))`) in chronological order (oldest first). */
+export function deriveLatencyLimitTrend(
+  observations: LatencyObservation[],
+  options: { factor?: number; minLimitMs?: number } = {},
+): LatencyLimitTrend {
+  const factor = options.factor ?? 1.5
+  const minLimitMs = options.minLimitMs ?? 25
+  const ordered = [...observations].reverse()
+  const metrics = {} as Record<LatencyMetric, LatencyLimitTrendMetric>
+  for (const metric of LATENCY_METRICS) {
+    const points = ordered.flatMap((row) => {
+      const observed = row.values[metric]
+      if (typeof observed !== 'number' || !Number.isFinite(observed)) return []
+      return [{ run: row.run, observedMs: observed, limitMs: Math.max(minLimitMs, Math.ceil((observed * factor) / 5) * 5) }]
+    })
+    if (points.length === 0) throw new Error(`tool-group-latency: no history for ${metric}`)
+    const firstLimitMs = points[0]!.limitMs
+    const lastLimitMs = points[points.length - 1]!.limitMs
+    const deltaMs = lastLimitMs - firstLimitMs
+    metrics[metric] = {
+      points,
+      firstLimitMs,
+      lastLimitMs,
+      deltaMs,
+      deltaPct: firstLimitMs > 0 ? round2((deltaMs / firstLimitMs) * 100) : null,
+      direction: deltaMs > 0 ? 'up' : deltaMs < 0 ? 'down' : 'flat',
+    }
+  }
+  return { windowSize: ordered.length, observations: ordered.length, metrics }
 }

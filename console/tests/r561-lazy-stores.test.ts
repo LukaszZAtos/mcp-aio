@@ -12,6 +12,7 @@ import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readServerSource } from './server-source.js'
 
 type Json = Record<string, any>
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -29,7 +30,7 @@ async function freePort(): Promise<number> {
 }
 
 // Source guard: the three modules must stay dynamic imports.
-const serverSource = await readFile(join(consoleRoot, 'server.ts'), 'utf8')
+const serverSource = readServerSource(join(consoleRoot, 'server.ts'))
 for (const [label, file] of [
   ['timeline debugger', 'timeline-debugger'],
   ['memory fusion', 'memory-fusion'],
@@ -126,7 +127,7 @@ try {
   assert.equal(resume.status, 200, JSON.stringify(resume.body))
   assert.equal(resume.body.ok, true, 'resumable resume plan returned')
 
-  const source = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
+  const source = readServerSource(join(process.cwd(), 'server.ts'))
   for (const spec of [
     "import('./src/server/latency-monitor.js')",
     "import('./agent-env-mcp-server/src/lib/fleet-coordinator.js')",

@@ -30,7 +30,7 @@
     node scripts/new-features-data.mjs
     node scripts/new-features-data.mjs --check
 */
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const ROOT = process.env.MCP_AIO_DIR || '.'
@@ -151,6 +151,14 @@ const source = Object.fromEntries(
     ].map(async ([path, label]) => [path, await read(path, label)]),
   ),
 )
+
+// R569: console/server.ts is split into route modules; read all route source text.
+{
+  const routesDir = join(ROOT, 'console', 'src', 'server', 'routes')
+  for (const name of (await readdir(routesDir)).sort()) {
+    if (name.endsWith('.ts')) source[CONSOLE_SERVER] += '\n' + await readFile(join(routesDir, name), 'utf8')
+  }
+}
 
 /* ------------------------------------------------------- facts and version */
 

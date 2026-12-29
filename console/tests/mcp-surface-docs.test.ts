@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
+import { readServerSource } from './server-source.js'
 
 const root = join(import.meta.dirname, '..')
 const doc = await readFile(join(root, 'docs', 'mcp-surface.md'), 'utf8')
-const server = await readFile(join(root, 'server.ts'), 'utf8')
+const server = readServerSource(join(root, 'server.ts'))
 
 // The Markdown group table must be an exact copy of TOOL_GROUPS: every group,
 // every tool, no extra or missing tool.

@@ -37,5 +37,11 @@
   "callHealth.chartCalls": "Appels",
   "callHealth.chartErrors": "Erreurs",
   "callHealth.chartPeriod": "Dernières {hours} h : {calls} appels, {errors} erreurs",
-  "callHealth.chartBucketTitle": "{hour}:00 — {calls} appels, {errors} erreurs"
+  "callHealth.chartBucketTitle": "{hour}:00 — {calls} appels, {errors} erreurs",
+  "callHealth.latencyLimits.title": "Tendances des limites de latence des outils",
+  "callHealth.latencyLimits.subtitle": "Limites p95 dérivées de 10 exécutions CI (1,5x maximum, arrondi à 5 ms).",
+  "callHealth.latencyLimits.metric": "Métrique",
+  "callHealth.latencyLimits.range": "Première → dernière limite",
+  "callHealth.latencyLimits.delta": "Variation",
+  "callHealth.latencyLimits.empty": "Pas encore d’historique des limites."
 }

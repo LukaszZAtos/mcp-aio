@@ -69,8 +69,9 @@ jobs:
             const c = report.cases.full.cold;
             const median = c.startupCategories.module_compile.median;
             const server = fs.statSync("dist-server/server.mjs").size;
-            const ok = median < 220 && server < 1150000;
-            console.log(`${ok ? "PASS" : "FAIL"} STARTUP_COMPILE_RAW metric=module_compile medianMs=${median.toFixed(2)} limitMs=220 serverBytes=${server} limitBytes=1150000 ok=${ok}`);
+            const serverLimit = 700000;
+            const ok = median < 220 && server <= serverLimit;
+            console.log(`${ok ? "PASS" : "FAIL"} STARTUP_COMPILE_RAW metric=module_compile medianMs=${median.toFixed(2)} limitMs=220 serverBytes=${server} serverLimitBytes=${serverLimit} ok=${ok}`);
             if (!ok) process.exit(1);
           ' 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Measure V8 compile phase in CI with cache (R567 target below 110 ms)
@@ -86,7 +87,8 @@ jobs:
             const median = c.startupCategories.module_compile.median;
             const rawMedian = rawReport.cases.full.cold.startupCategories.module_compile.median;
             const server = fs.statSync("dist-server/server.mjs").size;
-            const ok = median < 110 && rawMedian < 220 && server < 1150000;
+            const serverLimit = 700000;
+            const ok = median < 110 && rawMedian < 220 && server <= serverLimit;
             const delta = rawMedian - median;
             const fasterPct = rawMedian > 0 ? Math.round((delta / rawMedian) * 10000) / 100 : 0;
             fs.writeFileSync(process.env.RUNNER_TEMP + "/coldstart-profile-compare.json", JSON.stringify({
@@ -98,10 +100,13 @@ jobs:
               rawLimitMs: 220,
               cachedLimitMs: 110,
               serverBytes: server,
-              serverLimitBytes: 1150000,
+              serverLimitBytes: serverLimit,
+              coldCacheCostMs: Math.round(delta * 100) / 100,
             }, null, 2) + "\n");
-            console.log(`${ok ? "PASS" : "FAIL"} STARTUP_COMPILE metric=module_compile medianMs=${median.toFixed(2)} limitMs=110 serverBytes=${server} limitBytes=1150000 ok=${ok}`);
-            console.log(`STARTUP_COMPILE_COMPARE rawMedianMs=${rawMedian.toFixed(2)} cachedMedianMs=${median.toFixed(2)} deltaMs=${delta.toFixed(2)} cachedFasterPct=${fasterPct} rawLimitMs=220 cachedLimitMs=110`);
+            console.log(`${ok ? "PASS" : "FAIL"} STARTUP_COMPILE metric=module_compile medianMs=${median.toFixed(2)} limitMs=110 serverBytes=${server} serverLimitBytes=${serverLimit} ok=${ok}`);
+            console.log(`STARTUP_COMPILE_COMPARE rawMedianMs=${rawMedian.toFixed(2)} cachedMedianMs=${median.toFixed(2)} deltaMs=${delta.toFixed(2)} cachedFasterPct=${fasterPct} rawLimitMs=220 cachedLimitMs=110 serverLimitBytes=${serverLimit}`);
+            console.log(`STARTUP_COLD_CACHE_COST coldCacheCostMs=${delta.toFixed(2)} rawMedianMs=${rawMedian.toFixed(2)} cachedMedianMs=${median.toFixed(2)} containerCache=empty source=no-v8-compile-cache`);
+            console.log(`${server <= serverLimit ? "PASS" : "FAIL"} STARTUP_SERVER_MJS bytes=${server} limitBytes=${serverLimit} ok=${server <= serverLimit}`);
             if (!ok) process.exit(1);
           ' 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Compare startup profile with previous run
@@ -134,13 +139,13 @@ jobs:
         run: |
           set -o pipefail
           npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
-      - name: Measure cold-start tool response latency per tool group (R568 auto limits)
+      - name: Measure cold-start tool response latency per tool group (R569 10-run auto limits)
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
-          npx tsx scripts/tool-group-latency.mts --samples=20 --readonly-samples=3 --github --window-size=5 --out="$RUNNER_TEMP/tool-group-latency.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+          npx tsx scripts/tool-group-latency.mts --samples=20 --readonly-samples=3 --github --window-size=10 --out="$RUNNER_TEMP/tool-group-latency.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Upload tool group latency artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -157,7 +162,7 @@ jobs:
             echo '### Server startup and memory gate diagnostics'
             echo "- Node in this job: \`$(node -v)\`"
             echo '```'
-            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|STARTUP_COMPILE|COLD |BENCH |MEMORY_TREND|TOOL_GROUP_LATENCY|PASS startup-gate|PASS TOOL_GROUP_LATENCY|PASS STARTUP_COMPILE|FAIL TOOL_GROUP_LATENCY|FAIL STARTUP_COMPILE|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
+            grep -E '^(STARTUP_GATE_|STARTUP_PROFILE|STARTUP_COMPILE|STARTUP_COLD_CACHE_COST|STARTUP_SERVER_MJS|COLD |BENCH |MEMORY_TREND|TOOL_GROUP_LATENCY|PASS startup-gate|PASS TOOL_GROUP_LATENCY|PASS STARTUP_COMPILE|FAIL TOOL_GROUP_LATENCY|FAIL STARTUP_COMPILE|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Name the first gate failure (no masking)

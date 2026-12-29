@@ -9,6 +9,8 @@ import {
   TeamMemoryGovernanceStore,
 } from '../agent-env-mcp-server/src/lib/team-memory-policy.js'
 import { MemoryStore } from '../agent-env-mcp-server/src/store/memory.js'
+import { fileURLToPath } from 'node:url'
+import { readServerSource } from './server-source.js'
 
 const tempDir = await mkdtemp(join(tmpdir(), 'team-memory-policy-'))
 try {
@@ -251,7 +253,7 @@ try {
   const filteredContributor = await governance.snapshot('rejected', 'contributor')
   assert.equal(filteredContributor.proposals.some((p) => p.key === 'team/sprint'), true)
   // Route wiring: the console snapshot and memory list must both apply the effective role.
-  const serverSource = await readFile(new URL('../server.ts', import.meta.url), 'utf8')
+  const serverSource = readServerSource(fileURLToPath(new URL('../server.ts', import.meta.url)))
   assert.match(serverSource, /teamMemoryGovernanceStore\.snapshot\(validStatus,\s*effectiveRole\)/)
   assert.match(serverSource, /filterVisibleMemoryRecords\(await stores\.memory\.list\(\),\s*effectiveRole,\s*rules\)/)
   assert.match(serverSource, /filterVisibleMemoryRecords\(full\.filter\([^\n]+\),\s*effectiveRole,\s*rules\)/)

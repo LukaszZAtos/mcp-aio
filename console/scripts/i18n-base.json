@@ -13288,5 +13288,35 @@
     "key": "r565.budget.presetImportInvalidKind",
     "pl": "Nieobslugiwany typ pliku presetow",
     "en": "Unsupported preset file kind"
+  },
+  {
+    "key": "callHealth.latencyLimits.title",
+    "pl": "Trendy progów opóźnień narzędzi",
+    "en": "Tool latency limit trends"
+  },
+  {
+    "key": "callHealth.latencyLimits.subtitle",
+    "pl": "Progi p95 wyliczone z 10 biegów CI (1,5x maksimum, zaokrąglenie do 5 ms).",
+    "en": "p95 limits derived from 10 CI runs (1.5x max, rounded to 5 ms)."
+  },
+  {
+    "key": "callHealth.latencyLimits.metric",
+    "pl": "Metryka",
+    "en": "Metric"
+  },
+  {
+    "key": "callHealth.latencyLimits.range",
+    "pl": "Pierwszy → ostatni próg",
+    "en": "First → last limit"
+  },
+  {
+    "key": "callHealth.latencyLimits.delta",
+    "pl": "Zmiana",
+    "en": "Change"
+  },
+  {
+    "key": "callHealth.latencyLimits.empty",
+    "pl": "Brak danych o progach.",
+    "en": "No limit history yet."
   }
 ]

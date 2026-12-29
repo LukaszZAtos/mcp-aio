@@ -24295,7 +24295,7 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
       // The gate and the label live in the shipped sources, not only in this test.
       const seedSrc = await readFile(join(process.cwd(), 'src', 'server', 'seed.ts'), 'utf8')
       assert.match(seedSrc, /if \(!demoMode\(\)\) return/)
-      const serverSrc = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
+      const serverSrc = (await Promise.all([join(process.cwd(), 'server.ts'), ...(await readdir(join(process.cwd(), 'src', 'server', 'routes'))).filter((n) => n.endsWith('.ts')).map((n) => join(process.cwd(), 'src', 'server', 'routes', n))].map((p) => readFile(p, 'utf8')))).join('\n')
       assert.match(serverSrc, /demo: hasSeedRows\(overviewBody\)/)
       const overviewView = await readFile(join(process.cwd(), 'src', 'views', 'OverviewView.tsx'), 'utf8')
       assert.match(overviewView, /data-testid="overview-demo-badge"/)
@@ -24847,7 +24847,7 @@ async function runI18nSuite(): Promise<void> {
   const polishing = enKeys.filter((key) => /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(enCatalog[key]!))
   assert.deepEqual(polishing, [], 'the English catalog carries no Polish letters')
 
-  const uiFiles = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => /\.(ts|tsx)$/.test(file))
+  const uiFiles = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => /\.(ts|tsx)$/.test(file) && !file.replace(/\\/g, '/').includes('/src/server/routes/'))
   const uiSources = new Map<string, string>()
   for (const file of uiFiles) {
     const relative = file.replace(process.cwd() + '/', '')
@@ -24858,6 +24858,11 @@ async function runI18nSuite(): Promise<void> {
     ['server.ts', await readFile(join(process.cwd(), 'server.ts'), 'utf8')],
     ...uiSources,
   ])
+  // R569: route modules moved out of server.ts are server code, like server.ts for the UI backlog.
+  const r569RouteDir = join(process.cwd(), 'src', 'server', 'routes')
+  for (const name of (await readdir(r569RouteDir)).filter((entry) => entry.endsWith('.ts')).sort()) {
+    sources.set(`src/server/routes/${name}`, await readFile(join(r569RouteDir, name), 'utf8'))
+  }
   const everything = [...sources.values()].join('\n')
   assert.ok(sources.has('server.ts'), 'the i18n key scan includes console/server.ts')
 

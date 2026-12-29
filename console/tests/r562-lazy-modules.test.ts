@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveGoldenConcurrency, runGoldenTasks } from '../agent-env-mcp-server/src/eval/runner.js'
+import { readServerSource } from './server-source.js'
 
 type Json = Record<string, any>
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -30,7 +31,7 @@ async function freePort(): Promise<number> {
 }
 
 // Source guard: the three modules must stay dynamic imports.
-const serverSource = await readFile(join(consoleRoot, 'server.ts'), 'utf8')
+const serverSource = readServerSource(join(consoleRoot, 'server.ts'))
 for (const [label, file] of [
   ['timeline debugger', 'timeline-debugger'],
   ['memory fusion', 'memory-fusion'],
@@ -140,7 +141,7 @@ try {
   assert.notEqual(slaMetrics.status, 500, 'SLA metrics export rendering loaded lazily')
   await slaMetrics.text()
 
-  const serverSource = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
+  const serverSource = readServerSource(join(process.cwd(), 'server.ts'))
   const r566Helpers = await readFile(join(process.cwd(), 'src', 'server', 'route-helpers-r566.ts'), 'utf8')
   assert.ok(serverSource.includes("import('./src/server/route-helpers-r566.js')"), 'R566 coalesced lazy helper chunk import present')
   assert.ok(r566Helpers.includes("export { AutoUpdateManager } from './auto-update.js'"), 'barrel re-exports auto-update')
@@ -158,7 +159,7 @@ try {
   assert.ok(autoUpdateSource.includes("import('./auto-update-watchdog.js')"), 'watchdog fragments dynamic import present')
   const watchdogSource = await readFile(join(process.cwd(), 'src', 'server', 'auto-update-watchdog.ts'), 'utf8')
   assert.ok(watchdogSource.includes('probeServingBuild') && watchdogSource.includes('defaultPostSwitchWatch'))
-  assert.ok(serverSource.includes("import('./agent-env-mcp-server/src/browser/engine.js')"), 'browser info helper dynamic import present')
+  assert.ok(/import\('[^']*agent-env-mcp-server\/src\/browser\/engine\.js'\)/.test(serverSource), 'browser info helper dynamic import present')
   assert.ok(r566Helpers.includes("export { buildAgentHealthReport } from './agent-health.js'"), 'barrel re-exports agent health')
   assert.ok(r566Helpers.includes("export { buildPerformanceHeatmapReport } from './performance-heatmap.js'"), 'barrel re-exports performance heatmap')
   assert.ok(r566Helpers.includes("export { buildGraphSnapshot, searchMemoryGraph } from './graph-search.js'"), 'barrel re-exports graph search')
@@ -187,7 +188,8 @@ try {
   assert.ok(gateWorkflow.includes('TOOL_GROUP_LATENCY'), 'gate summary captures tool group latency lines')
   assert.ok(gateWorkflow.includes('coldstart-profile.mts --runs=3') && gateWorkflow.includes('STARTUP_COMPILE_RAW') && gateWorkflow.includes('STARTUP_COMPILE_COMPARE'), 'R568 gate measures raw and cached compile phases and records the difference')
   assert.ok(gateWorkflow.includes('STARTUP_COMPILE_RAW') && gateWorkflow.includes('limitMs=220'), 'R568 raw compile has its own 220 ms target')
-  assert.ok(gateWorkflow.includes('limitBytes=1150000'), 'R567 gate checks server.mjs below 1.15 MB')
+  assert.ok(gateWorkflow.includes('serverLimit = 700000') && gateWorkflow.includes('STARTUP_SERVER_MJS') && gateWorkflow.includes('STARTUP_COLD_CACHE_COST'), 'R569 gate checks server.mjs against its separate 700000-byte limit and reports cold-cache cost')
+  assert.ok(gateWorkflow.includes('--window-size=10'), 'R569 latency gate reads a 10-run window')
   const runnerSource = await readFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'eval', 'runner.ts'), 'utf8')
   assert.ok(runnerSource.includes('GOLDEN_CONCURRENCY_DEFAULT = 8') && runnerSource.includes('resolveGoldenConcurrency(options.concurrency)') && runnerSource.includes('Promise.all('), 'golden tasks run with configurable bounded parallel pool (default 8)')
   assert.ok(runnerSource.includes('results[current] = await runOne'), 'golden results keep selected task order')

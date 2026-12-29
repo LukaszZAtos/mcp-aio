@@ -1,25 +1,95 @@
 {
   "schemaVersion": 1,
-  "windowSize": 5,
-  "source": "R567/R568 CI artifacts",
+  "windowSize": 10,
+  "source": "R569 CI artifacts (10 runs)",
   "observations": [
     {
-      "run": 52461060409,
-      "createdAt": "2026-12-29T06:05:13Z",
+      "run": 52507407624,
+      "createdAt": "2026-12-29T11:07:12Z",
       "values": {
-        "evaluationP95Ms": 446.58,
-        "deployP95Ms": 41.22,
-        "medianGroupP95Ms": 18.98,
-        "sourcesP95Ms": 14.13,
-        "auditP95Ms": 87.67,
-        "environmentP95Ms": 65.31,
-        "evalCompareP95Ms": 41.49,
-        "deployStatusP95Ms": 425.52
+        "evaluationP95Ms": 482.01,
+        "deployP95Ms": 47.28,
+        "medianGroupP95Ms": 20.25,
+        "sourcesP95Ms": 17.32,
+        "auditP95Ms": 110.33,
+        "environmentP95Ms": 75.36,
+        "evalCompareP95Ms": 45.37,
+        "deployStatusP95Ms": 399.69
+      }
+    },
+    {
+      "run": 52503995656,
+      "createdAt": "2026-12-29T10:46:13Z",
+      "values": {
+        "evaluationP95Ms": 446.63,
+        "deployP95Ms": 36.7,
+        "medianGroupP95Ms": 19.49,
+        "sourcesP95Ms": 18.69,
+        "auditP95Ms": 109.11,
+        "environmentP95Ms": 69.04,
+        "evalCompareP95Ms": 45.9,
+        "deployStatusP95Ms": 383.43
+      }
+    },
+    {
+      "run": 52502435849,
+      "createdAt": "2026-12-29T10:36:35Z",
+      "values": {
+        "evaluationP95Ms": 288.66,
+        "deployP95Ms": 24.05,
+        "medianGroupP95Ms": 12.11,
+        "sourcesP95Ms": 9.92,
+        "auditP95Ms": 84.9,
+        "environmentP95Ms": 53.9,
+        "evalCompareP95Ms": 32.79,
+        "deployStatusP95Ms": 648.11
+      }
+    },
+    {
+      "run": 52501631216,
+      "createdAt": "2026-12-29T10:31:36Z",
+      "values": {
+        "evaluationP95Ms": 447.14,
+        "deployP95Ms": 40.13,
+        "medianGroupP95Ms": 17.71,
+        "sourcesP95Ms": 13.5,
+        "auditP95Ms": 99.49,
+        "environmentP95Ms": 69.28,
+        "evalCompareP95Ms": 44.48,
+        "deployStatusP95Ms": 391.57
+      }
+    },
+    {
+      "run": 52497592147,
+      "createdAt": "2026-12-29T10:07:02Z",
+      "values": {
+        "evaluationP95Ms": 455.62,
+        "deployP95Ms": 41.54,
+        "medianGroupP95Ms": 17.99,
+        "sourcesP95Ms": 15.36,
+        "auditP95Ms": 97.55,
+        "environmentP95Ms": 76.54,
+        "evalCompareP95Ms": 41.01,
+        "deployStatusP95Ms": 383.7
+      }
+    },
+    {
+      "run": 52467880189,
+      "createdAt": "2026-12-29T06:52:01Z",
+      "values": {
+        "evaluationP95Ms": 381.41,
+        "deployP95Ms": 33.67,
+        "medianGroupP95Ms": 17.62,
+        "sourcesP95Ms": 17.81,
+        "auditP95Ms": 93.7,
+        "environmentP95Ms": 59.74,
+        "evalCompareP95Ms": 67.92,
+        "deployStatusP95Ms": 536.02
       }
     },
     {
       "run": 52466501871,
-      "createdAt": "2026-12-29T06:45:14Z",
+      "createdAt": "2026-12-29T06:42:07Z",
       "values": {
         "evaluationP95Ms": 489.42,
         "deployP95Ms": 46.29,
@@ -32,17 +102,37 @@
       }
     },
     {
+      "run": 52461060409,
+      "createdAt": "2026-12-29T06:02:16Z",
+      "values": {
+        "evaluationP95Ms": 446.58,
+        "deployP95Ms": 41.22,
+        "medianGroupP95Ms": 18.98,
+        "sourcesP95Ms": 14.13,
+        "auditP95Ms": 87.67,
+        "environmentP95Ms": 65.31,
+        "evalCompareP95Ms": 41.49,
+        "deployStatusP95Ms": 425.52
+      }
+    },
+    {
+      "run": 52428936865,
+      "createdAt": "2026-12-29T01:55:15Z",
+      "values": {
+        "evaluationP95Ms": 306.58,
+        "deployP95Ms": 30.29,
+        "medianGroupP95Ms": 11.69,
+        "sourcesP95Ms": 11.33
+      }
+    },
+    {
       "run": 52427540876,
-      "createdAt": "2026-12-29T03:10:00Z",
+      "createdAt": "2026-12-29T01:44:52Z",
       "values": {
         "evaluationP95Ms": 315.73,
         "deployP95Ms": 31.99,
         "medianGroupP95Ms": 14.87,
-        "sourcesP95Ms": 14.46,
-        "auditP95Ms": 85.97,
-        "environmentP95Ms": 56.8,
-        "evalCompareP95Ms": 35.93,
-        "deployStatusP95Ms": 441.7
+        "sourcesP95Ms": 14.46
       }
     }
   ]

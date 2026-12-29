@@ -12,6 +12,7 @@ import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readServerSource } from './server-source.js'
 
 type Json = Record<string, any>
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -32,7 +33,7 @@ async function freePort(): Promise<number> {
 const runtimeSource = await readFile(join(consoleRoot, 'agent-env-mcp-server/src/runtime.ts'), 'utf8')
 assert.ok(runtimeSource.includes("import('./store/agent-efficiency-hub.js')"), 'efficiency hub is a dynamic import')
 assert.ok(!/import\s+\{[^}]*AgentEfficiencyHubStore[^}]*\}\s+from/.test(runtimeSource), 'efficiency hub has no eager value import')
-const serverSource = await readFile(join(consoleRoot, 'server.ts'), 'utf8')
+const serverSource = readServerSource(join(consoleRoot, 'server.ts'))
 for (const [label, file] of [
   ['batch runner', 'batch-runner'],
   ['collab runner', 'collab-runner'],

@@ -13,7 +13,7 @@ surface snapshot, prefix hash, tool count or version.
 | Metric | Value |
 | --- | --- |
 | Tools scanned | 398 |
-| Total schema bytes | 255380 bytes |
+| Total schema bytes | 256378 bytes |
 | `$schema` declared | 398 tools (draft 2020-12: 398; other: 0) |
 | `propertyNames` | 26 schemas / 27 occurrences |
 | `anyOf` | 30 schemas / 52 occurrences |
@@ -21,10 +21,10 @@ surface snapshot, prefix hash, tool count or version.
 | `allOf` | 0 schemas / 0 occurrences |
 | `$ref` | 0 schemas / 0 occurrences |
 | Open-ended objects (`additionalProperties` not false) | 26 schemas / 27 object nodes |
-| `additionalProperties: false` | 465 object nodes |
+| `additionalProperties: false` | 466 object nodes |
 | `additionalProperties: <schema>` | 27 object nodes |
 | `additionalProperties: true` or other | 0 object nodes |
-| Schema `description` keywords | 1522 |
+| Schema `description` keywords | 1528 |
 | Schemas with numeric/length/item bounds | 341 schemas |
 | Regex `pattern` | 9 schemas / 12 occurrences; max length 256; max complexity 528 |
 | Nested object properties (object inside an object property) | 14 schemas / 23 properties |
@@ -32,7 +32,7 @@ surface snapshot, prefix hash, tool count or version.
 | `anyOf` string/object | 1 schema |
 | Maximum schema depth | 9 (`goal_create`, `goal_update`) |
 | Largest schema | 4616 bytes (`continuous_improvement_experiment`) |
-| Metrics digest (SHA-256) | `884a4edffa00dbb53fe7ba174f6b8076930373caa6b3d22113078ad6abcb4664` |
+| Metrics digest (SHA-256) | `aca9269c515392bdcffb52f0cb09381812dfb27026b563d1f094ba1d86e0b64c` |
 
 Depth is the maximum JSON nesting below the root input schema (root = 0;
 every nested object or array, including `properties` maps and `anyOf`
@@ -53,10 +53,10 @@ backreferences). It is a sort key, not a regex safety proof.
 | 4 | `agent_setup_apply_profile` | 3221 | 8 | 0 | 1 | 0 | 0 |
 | 5 | `goal_create` | 2646 | 9 | 0 | 2 | 0 | 0 |
 | 6 | `orchestrator_submit_task_plan` | 2584 | 7 | 0 | 1 | 0 | 0 |
-| 7 | `optimization_journal_record` | 2303 | 5 | 0 | 0 | 0 | 0 |
-| 8 | `reflection_propose` | 2165 | 6 | 0 | 0 | 0 | 0 |
-| 9 | `agent_create` | 2160 | 7 | 0 | 4 | 0 | 0 |
-| 10 | `mcp_universal_registry_register` | 2125 | 5 | 0 | 0 | 0 | 0 |
+| 7 | `osiris_report` | 2494 | 7 | 0 | 3 | 0 | 0 |
+| 8 | `optimization_journal_record` | 2303 | 5 | 0 | 0 | 0 | 0 |
+| 9 | `reflection_propose` | 2165 | 6 | 0 | 0 | 0 | 0 |
+| 10 | `agent_create` | 2160 | 7 | 0 | 4 | 0 | 0 |
 
 ## Top 10 by schema depth
 
@@ -69,9 +69,9 @@ backreferences). It is a sort key, not a regex safety proof.
 | 5 | `continuous_improvement_experiment` | 7 | 4616 | 0 | 0 | 0 | 0 |
 | 6 | `dojo_template_save` | 7 | 3365 | 0 | 0 | 0 | 0 |
 | 7 | `orchestrator_submit_task_plan` | 7 | 2584 | 0 | 1 | 0 | 0 |
-| 8 | `agent_create` | 7 | 2160 | 0 | 4 | 0 | 0 |
-| 9 | `agent_update` | 7 | 2015 | 0 | 3 | 0 | 0 |
-| 10 | `agent_playbook_compose` | 7 | 1884 | 0 | 2 | 0 | 0 |
+| 8 | `osiris_report` | 7 | 2494 | 0 | 3 | 0 | 0 |
+| 9 | `agent_create` | 7 | 2160 | 0 | 4 | 0 | 0 |
+| 10 | `agent_update` | 7 | 2015 | 0 | 3 | 0 | 0 |
 
 ## Host limits and risk (read 2026-12-22)
 

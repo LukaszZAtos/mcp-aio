@@ -1,0 +1,666 @@
+// @ts-nocheck
+/* R569: route group moved out of server.ts; registered during app creation. */
+import type { Express } from 'express'
+import type { Request, Response, RequestHandler, NextFunction } from 'express'
+import type { AuthenticatedCaller as AuthenticatedCaller } from '../../../server.js'
+import type { PrometheusBudgetSample as PrometheusBudgetSample } from '../../../agent-env-mcp-server/src/lib/prometheus-metrics.js'
+
+export interface R569Deps { [key: string]: any }
+
+export function register(app: Express, deps: R569Deps): void {
+  const {
+    TOOL_GROUPS,
+    buildTokenBudgetRows,
+    buildUsageBudget,
+    computeBudgetHistoryForecast,
+    describeError,
+    hasScope,
+    ownerAccessFor,
+    reconcileGateExpiry,
+    renderPrometheusMetrics,
+    requireAdminScope,
+    requireScope,
+    resolveTokenBudgetConfig,
+    sendRedactedJson,
+    shortTokenLabel,
+    stores,
+    summarizeBudgetRange,
+    tokenBudgetFromConfig,
+    tokenBudgetWindow,
+    tokenBudgetsPayload,
+  } = deps
+
+  app.get('/api/costs', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const requestedSession =
+        typeof req.query.sessionId === 'string' && req.query.sessionId.trim()
+          ? req.query.sessionId.trim()
+          : undefined
+      const recent = await stores.traces.read({ limit: 2000, access })
+      const latestTool = recent.find((event) => event.kind === 'tool' && event.meta?.dispatched !== true)
+      let sessionId = requestedSession ?? latestTool?.sessionId ?? null
+      if (requestedSession && !access.operator && !recent.some((event) => event.sessionId === requestedSession)) {
+        const ownSessionEvents = await stores.traces.read({ sessionId: requestedSession, limit: 1, access })
+        if (ownSessionEvents.length === 0) sessionId = null
+      }
+      const budget = tokenBudgetFromConfig(stores.config)
+      const usageBudget = sessionId ? await buildUsageBudget(stores.traces, stores.config, sessionId, access) : null
+      const lastCall = usageBudget?.lastCall ?? null
+      const session = usageBudget
+        ? {
+            limitTokens: usageBudget.limitTokens,
+            usedTokens: usageBudget.usedTokens,
+            remainingTokens: usageBudget.remainingTokens,
+            usedPct: usageBudget.usedPct,
+            warningAtPct: usageBudget.warningAtPct,
+            hardStopAtPct: usageBudget.hardStopAtPct,
+            warningAtTokens: usageBudget.warningAtTokens,
+            hardStopAtTokens: usageBudget.hardStopAtTokens,
+            state: usageBudget.state,
+            sessionId,
+            calls: usageBudget.sessionCalls,
+            resultTokens: usageBudget.sessionResultTokens,
+            lastAt: lastCall?.ts ?? null,
+          }
+        : null
+      // R199: admin gets the per-token breakdown (and may filter with ?tokenId=
+      // or ?tokenId=unattributed); an ordinary token stays on its own totals.
+      const rawTokenFilter = typeof req.query.tokenId === 'string' ? req.query.tokenId.trim() : ''
+      const tokenIdFilter = access.operator && rawTokenFilter ? rawTokenFilter : undefined
+      let report = await stores.traces.tokenSavingsReport({
+        limit: 50,
+        access,
+        ...(tokenIdFilter ? { tokenId: tokenIdFilter } : {}),
+      })
+      if (access.operator && report.byToken.some((row) => row.tokenId !== null)) {
+        try {
+          const labels = new Map((await stores.tokens.list()).map((token) => [token.id, token.label]))
+          report = {
+            ...report,
+            byToken: report.byToken.map((row) =>
+              row.tokenId === null ? row : { ...row, label: labels.get(row.tokenId) ?? null },
+            ),
+          }
+        } catch {
+          // Token store unavailable: keep tokenId-only rows.
+        }
+      }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const canSeeTokenBudgets = Boolean(access.operator && caller && hasScope(caller, 'admin'))
+      const tokenBudgets = canSeeTokenBudgets ? tokenBudgetsPayload(await buildTokenBudgetRows()) : undefined
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: report.generatedAt,
+        budget,
+        session,
+        lastCall,
+        report,
+        ...(tokenBudgets ? { tokenBudgets } : {}),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R223 (G4): admin-only operator alerts read: recent budget/SLO alert events
+  // plus per-token budgets with the current-rate forecast in each snapshot.
+  // Non-admin callers get 403 from requireScope('admin').
+  app.get('/api/operator-alerts', requireScope('admin'), async (_req, res) => {
+    try {
+      await reconcileGateExpiry().catch(() => undefined)
+      const page = await stores.events.list({
+        access: { operator: true },
+        since: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+        limit: 50,
+        filter: (event) =>
+          event.name === 'budget.warning' ||
+          event.name === 'budget.exceeded' ||
+          event.name === 'budget.forecast_trend' ||
+          event.name === 'approval.expiring' ||
+          event.name === 'slo.warning' ||
+          event.name === 'slo.critical',
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        tokenBudgets: tokenBudgetsPayload(await buildTokenBudgetRows()),
+        alerts: page.events,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R230 (R31 T21): Prometheus text exposition 0.0.4. Admin-protected like the
+  // other operator routes (Bearer admin token, operator session or UI token):
+  // the console often sits behind a TLS reverse proxy or container, so a
+  // loopback-IP check would either trust every forwarded client or block a
+  // real scrape. Call counters, errors, duration, tokens and cost come from
+  // the in-process series filled by the tool tracing; the budget gauge is
+  // computed at scrape time from the existing per-token budgets. Labels carry
+  // names and numbers only (profile, catalog tool group, tool name, status,
+  // budget state/period, short token label) — never arguments, prompts,
+  // results, raw token ids or secrets.
+  app.get('/metrics', requireScope('admin'), async (_req, res) => {
+    try {
+      const budgets: PrometheusBudgetSample[] = []
+      for (const row of await stores.tokens.listWithBudgets()) {
+        if (!row.budget) continue
+        try {
+          const snapshot = (await stores.tokenBudgets.inspect(row.record.id, row.budget)).snapshot
+          budgets.push({
+            tokenLabel: shortTokenLabel(row.record.id),
+            profile: row.record.mcpProfile ?? 'default',
+            period: row.budget.period,
+            state: snapshot.state,
+            usedPct: snapshot.usedPct,
+          })
+        } catch {
+          // A broken counter file must not fail the whole scrape.
+        }
+      }
+      res
+        .status(200)
+        .setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
+        .setHeader('Cache-Control', 'no-store')
+        .send(Buffer.from(renderPrometheusMetrics(budgets), 'utf8'))
+    } catch {
+      res
+        .status(500)
+        .setHeader('Content-Type', 'text/plain; charset=utf-8')
+        .setHeader('Cache-Control', 'no-store')
+        .send('# metrics render failed\n')
+    }
+  })
+
+  // R210: admin-only per-token budget read and configuration endpoints. Budget
+  // config lives on the token record in tokens.json; counters live in the
+  // locked token-budget-state.json file.
+  app.get('/api/token-budgets', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    try {
+      const format = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (format === 'csv') {
+        const modeParam = typeof req.query.mode === 'string' ? req.query.mode.trim().toLowerCase() : ''
+        const comparisonMode =
+          modeParam === 'comparison' || req.query.compare === '1' || req.query.compare === 'true'
+        const formulaSafeCell = (value: unknown): string => {
+          let text = value === null || value === undefined ? '' : String(value)
+          if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+          return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+        }
+        if (modeParam === 'forecast-history') {
+          const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
+          const scopeTypeFilter = rawScopeType === 'scope' ? '' : rawScopeType
+          const scopeNameFilter = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''
+          if (!['', 'key', 'group', 'model', 'tool'].includes(scopeTypeFilter)) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
+            return
+          }
+          const parseForecastBound = (raw: unknown): number | null | 'invalid' => {
+            if (typeof raw !== 'string' || !raw.trim()) return null
+            const trimmed = raw.trim()
+            const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+            if (Number.isFinite(numeric)) return numeric
+            const parsed = Date.parse(trimmed)
+            return Number.isFinite(parsed) ? parsed : 'invalid'
+          }
+          const rawPreset = typeof req.query.preset === 'string' ? req.query.preset.trim().toLowerCase() : ''
+          const presetDurationsMs: Record<string, number> = {
+            '1h': 60 * 60 * 1000,
+            '24h': 24 * 60 * 60 * 1000,
+            '7d': 7 * 24 * 60 * 60 * 1000,
+            '30d': 30 * 24 * 60 * 60 * 1000,
+          }
+          if (rawPreset && !(rawPreset in presetDurationsMs)) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-preset' })
+            return
+          }
+          const parsedFrom = parseForecastBound(req.query.from ?? req.query.since)
+          const parsedTo = parseForecastBound(req.query.to ?? req.query.until)
+          if (parsedFrom === 'invalid' || parsedTo === 'invalid') {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-filter' })
+            return
+          }
+          let forecastFrom: number | null = parsedFrom
+          let forecastTo: number | null = parsedTo
+          if (rawPreset) {
+            const nowMs = Date.now()
+            if (forecastFrom === null) forecastFrom = nowMs - presetDurationsMs[rawPreset]!
+            if (forecastTo === null) forecastTo = nowMs
+          }
+          if (
+            typeof forecastFrom === 'number' &&
+            typeof forecastTo === 'number' &&
+            forecastFrom > forecastTo
+          ) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-filter' })
+            return
+          }
+          const rows: string[][] = [
+            [
+              'token_id', 'token_label', 'scope_type', 'scope_name', 'at', 'period_start', 'forecast_threshold_pct',
+              'current_calls', 'current_tokens', 'current_usd', 'rate_calls_per_hour', 'rate_tokens_per_hour',
+              'rate_usd_per_hour', 'eta_at', 'projected_calls', 'projected_tokens', 'projected_usd', 'projected_pct',
+              'forecast_status', 'trend_alert',
+            ],
+          ]
+          const tokensWithBudgets = await stores.tokens.listWithBudgets()
+          for (const row of tokensWithBudgets) {
+            if (!row.budget) continue
+            const label = row.record.label ?? row.record.id
+            const scopesForToken: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; config: typeof row.budget; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+            if (scopeTypeFilter === '' || scopeTypeFilter === 'key') {
+              if (!scopeNameFilter || scopeNameFilter === label || scopeNameFilter === row.record.id) {
+                scopesForToken.push({ type: 'key', name: label, config: row.budget })
+              }
+            }
+            const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined, parent?: typeof row.budget): void => {
+              if (!map) return
+              for (const name of Object.keys(map)) {
+                if (scopeTypeFilter !== '' && scopeTypeFilter !== type) continue
+                if (scopeNameFilter && scopeNameFilter !== name) continue
+                const scoped = resolveTokenBudgetConfig(row.budget!, type, name, parent ?? row.budget)
+                if (scoped) scopesForToken.push({ type, name, config: scoped, ref: { key: `${type}:${name}`, type, name } })
+              }
+            }
+            appendScopes('group', row.budget.groupLimits)
+            appendScopes('model', row.budget.modelLimits)
+            for (const name of Object.keys(row.budget.toolLimits ?? {})) {
+              if (scopeTypeFilter !== '' && scopeTypeFilter !== 'tool') continue
+              if (scopeNameFilter && scopeNameFilter !== name) continue
+              const groupName = TOOL_GROUPS.find((entry) => entry.tools.includes(name))?.group
+              const groupConfig = groupName ? resolveTokenBudgetConfig(row.budget, 'group', groupName) : null
+              const scoped = resolveTokenBudgetConfig(row.budget, 'tool', name, groupConfig ?? row.budget)
+              if (scoped) scopesForToken.push({ type: 'tool', name, config: scoped, ref: { key: `tool:${name}`, type: 'tool', name } })
+            }
+            for (const scope of scopesForToken) {
+              const history = await stores.tokenBudgets.readHistory(row.record.id, scope.ref).catch(() => [])
+              const ordered = [...history].filter((sample) => Number.isFinite(Date.parse(sample.at))).sort((a, b) => a.at.localeCompare(b.at))
+              const threshold = scope.config.forecastThresholdPct ?? 80
+              for (let index = 0; index < ordered.length; index += 1) {
+                const sample = ordered[index]!
+                const atMs = Date.parse(sample.at)
+                if (typeof forecastFrom === 'number' && atMs < forecastFrom) continue
+                if (typeof forecastTo === 'number' && atMs > forecastTo) continue
+                const windowEnd = tokenBudgetWindow(scope.config.period, atMs).windowEnd
+                const forecast = computeBudgetHistoryForecast(
+                  ordered.slice(0, index + 1).map((point) => ({ at: point.at, periodStart: point.periodStart, calls: point.calls, tokens: point.tokens, usd: point.usd, deltaCalls: point.deltaCalls, deltaTokens: point.deltaTokens, deltaUsd: point.deltaUsd })),
+                  {
+                    nowMs: atMs,
+                    limitCalls: scope.config.limitCalls ?? null,
+                    limitTokens: scope.config.limitTokens,
+                    limitUsd: scope.config.limitUsd,
+                    warningPct: threshold,
+                    windowEnd,
+                  },
+                )
+                rows.push([
+                  row.record.id, label, scope.type, scope.name, sample.at, sample.periodStart ?? windowEnd, String(threshold),
+                  String(sample.calls), String(sample.tokens), String(sample.usd),
+                  String(forecast.ratePerHour?.calls ?? ''), String(forecast.ratePerHour?.tokens ?? ''), String(forecast.ratePerHour?.usd ?? ''),
+                  forecast.etaAt ?? '', String(forecast.projected.calls), String(forecast.projected.tokens), String(forecast.projected.usd),
+                  forecast.projectedPct === null ? '' : String(forecast.projectedPct), forecast.status,
+                  forecast.sufficientData && (forecast.status === 'warning' || forecast.status === 'critical') ? 'yes' : 'no',
+                ])
+              }
+            }
+          }
+          const csv = rows.map((row) => row.map(formulaSafeCell).join(',')).join('\n') + '\n'
+          res.locals.dashboardTiming?.()
+          res
+            .status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="token-budget-forecast-history-${new Date().toISOString().slice(0, 10)}.csv"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(csv)
+          return
+        }
+        if (modeParam === 'forecast') {
+          const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
+          const scopeTypeFilter = rawScopeType === 'scope' ? '' : rawScopeType
+          const scopeNameFilter = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''
+          if (!['', 'key', 'group', 'model', 'tool'].includes(scopeTypeFilter)) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
+            return
+          }
+          const rows: string[][] = [
+            [
+              'token_id', 'token_label', 'scope_type', 'scope_name', 'forecast_threshold_pct', 'forecast_status',
+              'sufficient_data', 'limit_kind', 'limit', 'current_calls', 'current_tokens', 'current_usd',
+              'projected_calls', 'projected_tokens', 'projected_usd', 'projected_pct', 'eta_at', 'window_end',
+              'rate_calls_per_hour', 'rate_tokens_per_hour', 'rate_usd_per_hour', 'trend_alert',
+            ],
+          ]
+          const tokensWithBudgets = await stores.tokens.listWithBudgets()
+          for (const row of tokensWithBudgets) {
+            if (!row.budget) continue
+            const label = row.record.label ?? row.record.id
+            const scopesForToken: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; config: typeof row.budget; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+            if (scopeTypeFilter === '' || scopeTypeFilter === 'key') {
+              if (!scopeNameFilter || scopeNameFilter === label || scopeNameFilter === row.record.id) {
+                scopesForToken.push({ type: 'key', name: label, config: row.budget })
+              }
+            }
+            const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined, parent?: typeof row.budget): void => {
+              if (!map) return
+              for (const name of Object.keys(map)) {
+                if (scopeTypeFilter !== '' && scopeTypeFilter !== type) continue
+                if (scopeNameFilter && scopeNameFilter !== name) continue
+                const scoped = resolveTokenBudgetConfig(row.budget!, type, name, parent ?? row.budget)
+                if (!scoped) continue
+                scopesForToken.push({ type, name, config: scoped, ref: { key: `${type}:${name}`, type, name } })
+              }
+            }
+            appendScopes('group', row.budget.groupLimits)
+            appendScopes('model', row.budget.modelLimits)
+            for (const name of Object.keys(row.budget.toolLimits ?? {})) {
+              if (scopeTypeFilter !== '' && scopeTypeFilter !== 'tool') continue
+              if (scopeNameFilter && scopeNameFilter !== name) continue
+              const groupName = TOOL_GROUPS.find((entry) => entry.tools.includes(name))?.group
+              const groupConfig = groupName ? resolveTokenBudgetConfig(row.budget, 'group', groupName) : null
+              const scoped = resolveTokenBudgetConfig(row.budget, 'tool', name, groupConfig ?? row.budget)
+              if (scoped) scopesForToken.push({ type: 'tool', name, config: scoped, ref: { key: `tool:${name}`, type: 'tool', name } })
+            }
+            for (const scope of scopesForToken) {
+              const history = await stores.tokenBudgets.readHistory(row.record.id, scope.ref).catch(() => [])
+              let windowEnd: string | null = null
+              try {
+                const inspected = await stores.tokenBudgets.inspect(row.record.id, scope.config, Date.now(), scope.ref)
+                windowEnd = inspected.snapshot.windowEnd
+              } catch {
+                windowEnd = null
+              }
+              const threshold = scope.config.forecastThresholdPct ?? 80
+              const forecast = computeBudgetHistoryForecast(history, {
+                limitCalls: scope.config.limitCalls ?? null,
+                limitTokens: scope.config.limitTokens,
+                limitUsd: scope.config.limitUsd,
+                warningPct: threshold,
+                windowEnd,
+              })
+              rows.push([
+                row.record.id, label, scope.type, scope.name, String(threshold), forecast.status,
+                forecast.sufficientData ? 'true' : 'false', forecast.limitKind ?? '', forecast.limit === null ? '' : String(forecast.limit),
+                String(forecast.current.calls), String(forecast.current.tokens), String(forecast.current.usd),
+                String(forecast.projected.calls), String(forecast.projected.tokens), String(forecast.projected.usd),
+                forecast.projectedPct === null ? '' : String(forecast.projectedPct), forecast.etaAt ?? '', forecast.windowEnd ?? '',
+                String(forecast.ratePerHour?.calls ?? ''), String(forecast.ratePerHour?.tokens ?? ''), String(forecast.ratePerHour?.usd ?? ''),
+                forecast.sufficientData && (forecast.status === 'warning' || forecast.status === 'critical') ? 'yes' : 'no',
+              ])
+            }
+          }
+          const forecastCsv = rows.map((row) => row.map(formulaSafeCell).join(',')).join('\n') + '\n'
+          res.locals.dashboardTiming?.()
+          res
+            .status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader('Content-Disposition', `attachment; filename="token-budget-forecast-${new Date().toISOString().slice(0, 10)}.csv"`)
+            .setHeader('Cache-Control', 'no-store')
+            .send(forecastCsv)
+          return
+        }
+        if (comparisonMode) {
+          const boundParam = (names: string[]): number | 'invalid' | null => {
+            let raw: unknown = undefined
+            for (const name of names) {
+              if (req.query[name] !== undefined) {
+                raw = req.query[name]
+                break
+              }
+            }
+            if (typeof raw !== 'string' || !raw.trim()) return null
+            const trimmed = raw.trim()
+            const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+            if (Number.isFinite(numeric)) return numeric
+            const parsed = Date.parse(trimmed)
+            return Number.isFinite(parsed) ? parsed : 'invalid'
+          }
+          const aFrom = boundParam(['aFrom', 'periodAFrom'])
+          const aTo = boundParam(['aTo', 'periodATo'])
+          const bFrom = boundParam(['bFrom', 'periodBFrom'])
+          const bTo = boundParam(['bTo', 'periodBTo'])
+          if (
+            typeof aFrom !== 'number' ||
+            typeof aTo !== 'number' ||
+            typeof bFrom !== 'number' ||
+            typeof bTo !== 'number' ||
+            aTo < aFrom ||
+            bTo < bFrom
+          ) {
+            sendRedactedJson(res, 400, {
+              ok: false,
+              error: 'invalid-budget-comparison-period',
+              message: 'aFrom, aTo, bFrom, bTo must be valid timestamps with each start not after its end.',
+            })
+            return
+          }
+          const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
+          const scopeType = rawScopeType === 'scope' ? '' : rawScopeType
+          const scopeName = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''
+          if (!['', 'key', 'group', 'model', 'tool'].includes(scopeType)) {
+            sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
+            return
+          }
+          const comparisonRows: string[][] = [
+            [
+              'token_id',
+              'token_label',
+              'scope_type',
+              'scope_name',
+              'period',
+              'from',
+              'to',
+              'calls',
+              'tokens',
+              'usd',
+              'delta_calls',
+              'delta_tokens',
+              'delta_usd',
+            ],
+          ]
+          const tokensWithBudgets = await stores.tokens.listWithBudgets()
+          for (const row of tokensWithBudgets) {
+            const label = row.record.label ?? row.record.id
+            const scopesForToken: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+            if (scopeType === '' || scopeType === 'key') {
+              if (!scopeName || scopeName === label || scopeName === row.record.id) {
+                scopesForToken.push({ type: 'key', name: label })
+              }
+            }
+            if (row.budget) {
+              const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined): void => {
+                if (!map) return
+                for (const name of Object.keys(map)) {
+                  if ((scopeType === '' || scopeType === type) && (!scopeName || scopeName === name)) {
+                    scopesForToken.push({ type, name, ref: { key: `${type}:${name}`, type, name } })
+                  }
+                }
+              }
+              appendScopes('group', row.budget.groupLimits)
+              appendScopes('model', row.budget.modelLimits)
+              appendScopes('tool', row.budget.toolLimits)
+            }
+            for (const scope of scopesForToken) {
+              const history = await stores.tokenBudgets.readHistory(row.record.id, scope.ref).catch(() => [])
+              const periodA = summarizeBudgetRange(history, aFrom, aTo)
+              const periodB = summarizeBudgetRange(history, bFrom, bTo)
+              for (const [period, fromMs, toMs, summary] of [
+                ['A', aFrom, aTo, periodA],
+                ['B', bFrom, bTo, periodB],
+              ] as const) {
+                comparisonRows.push([
+                  row.record.id,
+                  label,
+                  scope.type,
+                  scope.name,
+                  period,
+                  new Date(fromMs).toISOString(),
+                  new Date(toMs).toISOString(),
+                  String(summary.calls),
+                  String(summary.tokens),
+                  String(summary.usd),
+                  String(summary.calls),
+                  String(summary.tokens),
+                  String(summary.usd),
+                ])
+              }
+            }
+          }
+          const comparisonCsv = comparisonRows.map((row) => row.map(formulaSafeCell).join(',')).join('\n') + '\n'
+          res.locals.dashboardTiming?.()
+          res
+            .status(200)
+            .setHeader('Content-Type', 'text/csv; charset=utf-8')
+            .setHeader(
+              'Content-Disposition',
+              `attachment; filename="token-budget-comparison-${new Date().toISOString().slice(0, 10)}.csv"`,
+            )
+            .setHeader('Cache-Control', 'no-store')
+            .send(comparisonCsv)
+          return
+        }
+        const rawScopeType = typeof req.query.scopeType === 'string' ? req.query.scopeType.trim().toLowerCase() : ''
+        const scopeType = rawScopeType === 'scope' ? '' : rawScopeType
+        const scopeName = typeof req.query.scopeName === 'string' ? req.query.scopeName.trim() : ''
+        const allowedScopeTypes = ['', 'key', 'group', 'model', 'tool']
+        if (!allowedScopeTypes.includes(scopeType)) {
+          sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-scope' })
+          return
+        }
+        const parseBound = (raw: unknown): number | null | 'invalid' => {
+          if (typeof raw !== 'string' || !raw.trim()) return null
+          const trimmed = raw.trim()
+          const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+          if (Number.isFinite(numeric)) return numeric
+          const parsed = Date.parse(trimmed)
+          return Number.isFinite(parsed) ? parsed : 'invalid'
+        }
+        const fromBound = parseBound(req.query.from ?? req.query.since)
+        const toBound = parseBound(req.query.to ?? req.query.until)
+        if (fromBound === 'invalid' || toBound === 'invalid') {
+          sendRedactedJson(res, 400, { ok: false, error: 'invalid-budget-history-time-filter' })
+          return
+        }
+        const formulaSafe = (value: unknown): string => {
+          let text = value === null || value === undefined ? '' : String(value)
+          if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+          return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+        }
+        const rowsOut: string[][] = [
+          [
+            'token_id',
+            'token_label',
+            'scope_type',
+            'scope_name',
+            'period_start',
+            'at',
+            'calls',
+            'tokens',
+            'usd',
+            'delta_calls',
+            'delta_tokens',
+            'delta_usd',
+          ],
+        ]
+        const inRange = (at: string): boolean => {
+          const atMs = Date.parse(at)
+          if (!Number.isFinite(atMs)) return false
+          if (fromBound !== null && atMs < fromBound) return false
+          if (toBound !== null && atMs > toBound) return false
+          return true
+        }
+        const scopes: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+        const tokensWithBudgets = await stores.tokens.listWithBudgets()
+        for (const row of tokensWithBudgets) {
+          const label = row.record.label ?? row.record.id
+          if (scopeType === '' || scopeType === 'key') {
+            if (!scopeName || scopeName === label || scopeName === row.record.id) {
+              scopes.push({ type: 'key', name: label })
+            }
+          }
+          if (!row.budget) continue
+          const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined): void => {
+            if (!map) return
+            for (const name of Object.keys(map)) {
+              if ((scopeType === '' || scopeType === type) && (!scopeName || scopeName === name)) {
+                scopes.push({ type, name, ref: { key: `${type}:${name}`, type, name } })
+              }
+            }
+          }
+          appendScopes('group', row.budget.groupLimits)
+          appendScopes('model', row.budget.modelLimits)
+          appendScopes('tool', row.budget.toolLimits)
+        }
+        const collected: Array<{ tokenId: string; label: string; sample: Awaited<ReturnType<typeof stores.tokenBudgets.readHistory>>[number]; scopeType: string; scopeName: string }> = []
+        for (const row of tokensWithBudgets) {
+          const label = row.record.label ?? row.record.id
+          const scopesForToken: Array<{ type: 'key' | 'group' | 'model' | 'tool'; name: string; ref?: { key: string; type: 'group' | 'model' | 'tool'; name: string } }> = []
+          if (scopeType === '' || scopeType === 'key') {
+            if (!scopeName || scopeName === label || scopeName === row.record.id) {
+              scopesForToken.push({ type: 'key', name: label })
+            }
+          }
+          if (row.budget) {
+            const appendScopes = (type: 'group' | 'model' | 'tool', map: Record<string, unknown> | undefined): void => {
+              if (!map) return
+              for (const name of Object.keys(map)) {
+                if ((scopeType === '' || scopeType === type) && (!scopeName || scopeName === name)) {
+                  scopesForToken.push({ type, name, ref: { key: `${type}:${name}`, type, name } })
+                }
+              }
+            }
+            appendScopes('group', row.budget.groupLimits)
+            appendScopes('model', row.budget.modelLimits)
+            appendScopes('tool', row.budget.toolLimits)
+          }
+          for (const scope of scopesForToken) {
+            const history = await stores.tokenBudgets.readHistory(row.record.id, scope.ref).catch(() => [])
+            for (const sample of history) {
+              if (!inRange(sample.at)) continue
+              collected.push({
+                tokenId: row.record.id,
+                label,
+                sample,
+                scopeType: scope.type,
+                scopeName: scope.name,
+              })
+            }
+          }
+        }
+        collected.sort((a, b) => a.sample.at.localeCompare(b.sample.at) || a.tokenId.localeCompare(b.tokenId) || `${a.scopeType}:${a.scopeName}`.localeCompare(`${b.scopeType}:${b.scopeName}`))
+        for (const entry of collected) {
+          rowsOut.push([
+            entry.tokenId,
+            entry.label,
+            entry.scopeType,
+            entry.scopeName,
+            entry.sample.periodStart,
+            entry.sample.at,
+            String(entry.sample.calls),
+            String(entry.sample.tokens),
+            String(entry.sample.usd),
+            String(entry.sample.deltaCalls),
+            String(entry.sample.deltaTokens),
+            String(entry.sample.deltaUsd),
+          ])
+        }
+        const csv = rowsOut.map((row) => row.map(formulaSafe).join(',')).join('\n') + '\n'
+        res.locals.dashboardTiming?.()
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader(
+            'Content-Disposition',
+            `attachment; filename="token-budget-history-${new Date().toISOString().slice(0, 10)}.csv"`,
+          )
+          .setHeader('Cache-Control', 'no-store')
+          .send(csv)
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, ...tokenBudgetsPayload(await buildTokenBudgetRows()) })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+}

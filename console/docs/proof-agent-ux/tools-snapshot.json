@@ -27491,7 +27491,7 @@
     },
     "ops": {
       "count": 230,
-      "hash": "9c5a5d115bec85c49f1d06c3f16e61a3feb05c136119f33ba84efa3977f1cadf",
+      "hash": "2a69c060ab5012035e07526df44237fcc2ff7e69e536c866576040f03a1c3275",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -39049,75 +39049,109 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "file": {
-                "description": "Path to one attached JSON file (bundle or a single bench/live-proof/CI file) Minimum length: 1. Maximum length: 2000.",
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              },
-              "fromRound": {
-                "anyOf": [
-                  {
-                    "description": "Maximum length: 40.",
-                    "maxLength": 40,
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "file": {
+                    "description": "Path to one attached JSON file (bundle or a single bench/live-proof/CI file) Minimum length: 1. Maximum length: 2000.",
+                    "maxLength": 2000,
+                    "minLength": 1,
                     "type": "string"
                   },
-                  {
-                    "description": "Minimum value: 0. Maximum value: 1000000000.",
-                    "maximum": 1000000000,
+                  "format": {
+                    "description": "Response format: json (default) or csv (RFC 4180 table of the selected rounds)",
+                    "enum": [
+                      "json",
+                      "csv"
+                    ],
+                    "type": "string"
+                  },
+                  "fromRound": {
+                    "anyOf": [
+                      {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      {
+                        "description": "Minimum value: 0. Maximum value: 1000000000.",
+                        "maximum": 1000000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    ],
+                    "description": "Oldest round to keep (inclusive)"
+                  },
+                  "hasRegression": {
+                    "description": "When true return only rounds that contain a filtered regression; when false return only rounds without one",
+                    "type": "boolean"
+                  },
+                  "minRegressionPct": {
+                    "description": "Only report regressions whose deltaPct is at least this value (0 or omitted keeps all) Minimum value: 0. Maximum value: 1000.",
+                    "maximum": 1000,
                     "minimum": 0,
+                    "type": "number"
+                  },
+                  "path": {
+                    "description": "Path to the osiris-lite repo, its docs/proof folder, or one JSON file Minimum length: 1. Maximum length: 2000.",
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "regressionMetric": {
+                    "description": "Only report regressions for this metric (for example read5) Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "regressionMinDelta": {
+                    "description": "Only report regressions whose absolute delta is at least this value",
+                    "type": "number"
+                  },
+                  "roundLimit": {
+                    "description": "Keep at most this many newest rounds after filtering Minimum value: 1. Maximum value: 50.",
+                    "maximum": 50,
+                    "minimum": 1,
                     "type": "integer"
-                  }
-                ],
-                "description": "Oldest round to keep (inclusive)"
-              },
-              "path": {
-                "description": "Path to the osiris-lite repo, its docs/proof folder, or one JSON file Minimum length: 1. Maximum length: 2000.",
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              },
-              "roundLimit": {
-                "description": "Keep at most this many newest rounds after filtering Minimum value: 1. Maximum value: 50.",
-                "maximum": 50,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "rounds": {
-                "description": "Keep only these round ids/labels (for example R11 or 11) Maximum items: 50.",
-                "items": {
-                  "anyOf": [
-                    {
-                      "description": "Maximum length: 40.",
-                      "maxLength": 40,
-                      "type": "string"
+                  },
+                  "rounds": {
+                    "description": "Keep only these round ids/labels (for example R11 or 11) Maximum items: 50.",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "description": "Maximum length: 40.",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Minimum value: 0. Maximum value: 1000000000.",
+                          "maximum": 1000000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      ]
                     },
-                    {
-                      "description": "Minimum value: 0. Maximum value: 1000000000.",
-                      "maximum": 1000000000,
-                      "minimum": 0,
-                      "type": "integer"
-                    }
-                  ]
-                },
-                "maxItems": 50,
-                "type": "array"
-              },
-              "toRound": {
-                "anyOf": [
-                  {
-                    "description": "Maximum length: 40.",
-                    "maxLength": 40,
-                    "type": "string"
+                    "maxItems": 50,
+                    "type": "array"
                   },
-                  {
-                    "description": "Minimum value: 0. Maximum value: 1000000000.",
-                    "maximum": 1000000000,
-                    "minimum": 0,
-                    "type": "integer"
+                  "toRound": {
+                    "anyOf": [
+                      {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      {
+                        "description": "Minimum value: 0. Maximum value: 1000000000.",
+                        "maximum": 1000000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    ],
+                    "description": "Newest round to keep (inclusive)"
                   }
-                ],
-                "description": "Newest round to keep (inclusive)"
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -44057,7 +44091,7 @@
     },
     "full": {
       "count": 398,
-      "hash": "50e16de3430ac4a417b5718f1628edd906c3f623a303c134e17919bf75d7d6cc",
+      "hash": "999a7f4b9c0ab3edba93a926eec80058c8bca869560ef448e241ac004911a8bf",
       "tools": [
         {
           "name": "agent_activity",
@@ -63923,75 +63957,109 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "file": {
-                "description": "Path to one attached JSON file (bundle or a single bench/live-proof/CI file) Minimum length: 1. Maximum length: 2000.",
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              },
-              "fromRound": {
-                "anyOf": [
-                  {
-                    "description": "Maximum length: 40.",
-                    "maxLength": 40,
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "file": {
+                    "description": "Path to one attached JSON file (bundle or a single bench/live-proof/CI file) Minimum length: 1. Maximum length: 2000.",
+                    "maxLength": 2000,
+                    "minLength": 1,
                     "type": "string"
                   },
-                  {
-                    "description": "Minimum value: 0. Maximum value: 1000000000.",
-                    "maximum": 1000000000,
+                  "format": {
+                    "description": "Response format: json (default) or csv (RFC 4180 table of the selected rounds)",
+                    "enum": [
+                      "json",
+                      "csv"
+                    ],
+                    "type": "string"
+                  },
+                  "fromRound": {
+                    "anyOf": [
+                      {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      {
+                        "description": "Minimum value: 0. Maximum value: 1000000000.",
+                        "maximum": 1000000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    ],
+                    "description": "Oldest round to keep (inclusive)"
+                  },
+                  "hasRegression": {
+                    "description": "When true return only rounds that contain a filtered regression; when false return only rounds without one",
+                    "type": "boolean"
+                  },
+                  "minRegressionPct": {
+                    "description": "Only report regressions whose deltaPct is at least this value (0 or omitted keeps all) Minimum value: 0. Maximum value: 1000.",
+                    "maximum": 1000,
                     "minimum": 0,
+                    "type": "number"
+                  },
+                  "path": {
+                    "description": "Path to the osiris-lite repo, its docs/proof folder, or one JSON file Minimum length: 1. Maximum length: 2000.",
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "regressionMetric": {
+                    "description": "Only report regressions for this metric (for example read5) Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "regressionMinDelta": {
+                    "description": "Only report regressions whose absolute delta is at least this value",
+                    "type": "number"
+                  },
+                  "roundLimit": {
+                    "description": "Keep at most this many newest rounds after filtering Minimum value: 1. Maximum value: 50.",
+                    "maximum": 50,
+                    "minimum": 1,
                     "type": "integer"
-                  }
-                ],
-                "description": "Oldest round to keep (inclusive)"
-              },
-              "path": {
-                "description": "Path to the osiris-lite repo, its docs/proof folder, or one JSON file Minimum length: 1. Maximum length: 2000.",
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              },
-              "roundLimit": {
-                "description": "Keep at most this many newest rounds after filtering Minimum value: 1. Maximum value: 50.",
-                "maximum": 50,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "rounds": {
-                "description": "Keep only these round ids/labels (for example R11 or 11) Maximum items: 50.",
-                "items": {
-                  "anyOf": [
-                    {
-                      "description": "Maximum length: 40.",
-                      "maxLength": 40,
-                      "type": "string"
+                  },
+                  "rounds": {
+                    "description": "Keep only these round ids/labels (for example R11 or 11) Maximum items: 50.",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "description": "Maximum length: 40.",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Minimum value: 0. Maximum value: 1000000000.",
+                          "maximum": 1000000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      ]
                     },
-                    {
-                      "description": "Minimum value: 0. Maximum value: 1000000000.",
-                      "maximum": 1000000000,
-                      "minimum": 0,
-                      "type": "integer"
-                    }
-                  ]
-                },
-                "maxItems": 50,
-                "type": "array"
-              },
-              "toRound": {
-                "anyOf": [
-                  {
-                    "description": "Maximum length: 40.",
-                    "maxLength": 40,
-                    "type": "string"
+                    "maxItems": 50,
+                    "type": "array"
                   },
-                  {
-                    "description": "Minimum value: 0. Maximum value: 1000000000.",
-                    "maximum": 1000000000,
-                    "minimum": 0,
-                    "type": "integer"
+                  "toRound": {
+                    "anyOf": [
+                      {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      {
+                        "description": "Minimum value: 0. Maximum value: 1000000000.",
+                        "maximum": 1000000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    ],
+                    "description": "Newest round to keep (inclusive)"
                   }
-                ],
-                "description": "Newest round to keep (inclusive)"
+                },
+                "type": "object"
               }
             },
             "type": "object"

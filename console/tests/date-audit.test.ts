@@ -4,12 +4,13 @@
  *   npx tsx tests/date-audit.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { auditDateFixtures } from '../scripts/date-audit.mts'
+import { auditDateFixtures, fixDateFixtures } from '../scripts/date-audit.mts'
 
 const root = await mkdtemp(join(tmpdir(), 'date-audit-'))
+const readFileSyncSafe = (path: string) => readFile(path, 'utf8')
 try {
   await mkdir(join(root, 'tests'), { recursive: true })
   await writeFile(join(root, 'tests', 'dirty.test.ts'), "const day = new Date().getUTCDay()\nconst stamp = Date.now()\n") // date-audit: allow fixture source text
@@ -20,6 +21,15 @@ try {
   assert.equal(dirty.findings[0]!.line, 1)
   assert.match(dirty.findings[0]!.reason, /fixed date|date-audit: allow/)
 
+  const dry = fixDateFixtures(root, 'tests', { apply: false })
+  assert.equal(dry.applied, false)
+  assert.equal(dry.fixes.length, 1)
+  assert.match(dry.fixes[0]!.proposed, /date-audit: allow/)
+  assert.equal(auditDateFixtures(root).clean, false, 'dry-run leaves the file unchanged')
+  const fixed = fixDateFixtures(root, 'tests', { apply: true })
+  assert.equal(fixed.applied, true)
+  assert.equal(fixed.result.clean, true, '--fix adds an allow marker that makes the fixture clean')
+  assert.match(await readFileSyncSafe(join(root, 'tests', 'dirty.test.ts')), /date-audit: allow/)
   await rm(join(root, 'tests', 'dirty.test.ts'))
   await writeFile(
     join(root, 'tests', 'allowed.test.ts'),

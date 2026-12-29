@@ -18,6 +18,7 @@ import {
   IMPROVEMENT_TOOLS,
 } from '../../src/improvement-data.ts'
 import { SAMPLE_TOKEN_BUDGET } from '../../src/mcp-apps-data.ts'
+import { readServerSource } from './server-source.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const read = (path: string) => readFile(join(root, path), 'utf8')
@@ -41,7 +42,7 @@ async function main(): Promise<void> {
   const [envSource, serverSource, guide, proof226, runbook, demo, storeSource, runtimeSource, toolsSource, forecastSource, alertsSource, section, layouts, home] =
     await Promise.all([
       read('console/agent-env-mcp-server/src/tools/env.ts'),
-      read('console/server.ts'),
+      readServerSource(join(root, 'console', 'server.ts')),
       read('console/docs/continuous-improvement.md'),
       read('console/docs/proof/r226-continuous-improvement.md'),
       read('console/docs/operator-runbook.md'),

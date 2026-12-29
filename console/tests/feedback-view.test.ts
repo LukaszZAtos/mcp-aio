@@ -14,7 +14,7 @@
  *   npx tsx tests/feedback-view.test.ts
  */
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { JSDOM } from 'jsdom'
@@ -1834,7 +1834,9 @@ for (const key of r188Keys) {
   }
 }
 const r188Missing: string[] = []
-const r188SourceFiles = [join(consoleRoot, 'server.ts'), ...r130SourceFiles]
+const r188RouteDir = join(consoleRoot, 'src', 'server', 'routes')
+const r188RouteFiles = existsSync(r188RouteDir) ? readdirSync(r188RouteDir).filter((name) => name.endsWith('.ts')).map((name) => join(r188RouteDir, name)) : []
+const r188SourceFiles = [join(consoleRoot, 'server.ts'), ...r188RouteFiles, ...r130SourceFiles]
 const r188KeyPatterns = [/(?:__t|\bt)\(\s*'([^'\n]+)'/g, /\bst\(\s*[^,\n]+,\s*'([^'\n]+)'/g]
 for (const file of r188SourceFiles) {
   const source = readFileSync(file, 'utf8')
@@ -1876,7 +1878,7 @@ assert.ok(appSource.includes('navShort.${currentNav.id}'), 'header route title u
 assert.ok(appSource.includes("t('search.lists.placeholder')"), 'header search uses the short placeholder catalog key')
 const r147Css = readFileSync(join(consoleRoot, 'src', 'index.css'), 'utf8')
 assert.ok(r147Css.includes('.route-header h1') && r147Css.includes('.skip-link'), 'CSS keeps the route title on one line and styles the skip link')
-assert.ok(readFileSync(join(consoleRoot, 'server.ts'), 'utf8').includes('new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size'), 'overview tool total counts unique tools')
+assert.ok(readFileSync(join(consoleRoot, 'server.ts'), 'utf8').includes('new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size') || r188SourceFiles.some((file) => file.includes('routes') && readFileSync(file, 'utf8').includes('new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size')), 'overview tool total counts unique tools')
 const { surfaceDescriptionFor } = await import('../agent-env-mcp-server/src/lib/tool-surface.ts')
 const searchDesc = surfaceDescriptionFor({ name: 'tool_search', baseDescription: 'Find tools.', readOnlyHint: true, hasOutputSchema: true })
 assert.ok(searchDesc.includes('use tool_describe'), 'tool_search points to tool_describe next')

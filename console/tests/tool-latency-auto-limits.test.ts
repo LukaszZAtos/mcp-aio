@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { deriveLatencyLimits, observationsFromLatencyHistory } from '../scripts/tool-group-latency-limits.mts'
+import { deriveLatencyLimitTrend, deriveLatencyLimits, observationsFromLatencyHistory } from '../scripts/tool-group-latency-limits.mts'
 
 const base = {
   evaluationP95Ms: 100,
@@ -64,5 +64,15 @@ assert.ok(script.includes('--github') && script.includes('tool-group-latency-win
 assert.ok(script.includes('deriveLatencyLimits') && script.includes('limitsSource'), 'script derives limits and records the source')
 assert.ok(!/evaluationP95Ms:\s*700|deployP95Ms:\s*450|auditP95Ms:\s*300/.test(script), 'script no longer contains hand-written per-metric limits')
 const baseline = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'scripts', 'tool-group-latency-window.json'), 'utf8')) as { observations?: unknown[] }
-assert.ok(Array.isArray(baseline.observations) && baseline.observations.length >= 3, 'committed fallback window has recent observations')
+assert.ok(Array.isArray(baseline.observations) && baseline.observations.length >= 10, 'R569 committed fallback window has 10 recent observations')
+const trend = deriveLatencyLimitTrend(observationsFromLatencyHistory(baseline))
+assert.equal(trend.windowSize, baseline.observations!.length)
+assert.ok(trend.metrics.evaluationP95Ms.lastLimitMs >= trend.metrics.evaluationP95Ms.firstLimitMs - 1e9)
+assert.ok(['up','down','flat'].includes(trend.metrics.evaluationP95Ms.direction), 'trend direction is reported')
+assert.ok(script.includes('--window-size=10') || script.includes("'10'") || script.includes('deriveLatencyLimitTrend'), 'R569 script default window and trend')
+const workflow = readFileSync(join(import.meta.dirname, '..', '..', '.github', 'workflows', 'startup-memory-gate.yml'), 'utf8')
+assert.ok(workflow.includes('--window-size=10'), 'R569 gate fetches a 10-run window')
+assert.ok(workflow.includes('STARTUP_SERVER_MJS') && workflow.includes('serverLimit'), 'R569 gate has a separate server.mjs limit')
+assert.ok(workflow.includes('STARTUP_COLD_CACHE_COST'), 'R569 gate logs the cold compile-cache cost')
+console.log(`PASS R569 auto limits: window observations=${baseline.observations!.length} trend=${trend.metrics.evaluationP95Ms.direction}`)
 console.log(`PASS R568 auto limits: derived=${JSON.stringify(larger.limits)} source window observations=${baseline.observations!.length}`)

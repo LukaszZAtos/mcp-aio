@@ -447,6 +447,10 @@
     {
       "text": "Invalid project or instinct id.",
       "reason": "machine-facing API error from /api/instincts*, not console UI copy; tests assert the exact JSON wording"
+    },
+    {
+      "text": "tool-group-latency-window.json is missing",
+      "reason": "internal R569 server diagnostic for a missing committed window file; not user-facing UI text"
     }
   ],
   "paths": [

@@ -10,6 +10,8 @@ import {
   runWithBridgePolicy,
 } from '../agent-env-mcp-server/src/lib/bridge-policy.js'
 import type { BridgedServerRecord } from '../agent-env-mcp-server/src/store/bridge.js'
+import { fileURLToPath } from 'node:url'
+import { readServerSource } from './server-source.js'
 
 const tempDir = await mkdtemp(join(tmpdir(), 'bridge-policy-'))
 try {
@@ -209,7 +211,7 @@ try {
 
   // 7. Console API and live MCP bridge calls must share one policy store instance
   // (policies persist on disk, but call budgets and circuit state are in memory).
-  const serverSource = await readFile(new URL('../server.ts', import.meta.url), 'utf8')
+  const serverSource = readServerSource(fileURLToPath(new URL('../server.ts', import.meta.url)))
   const runtimeSource = await readFile(new URL('../agent-env-mcp-server/src/runtime.ts', import.meta.url), 'utf8')
   assert.equal(/new BridgePolicyStore\(/.test(serverSource), false, 'console routes must reuse stores.bridgePolicyStore')
   assert.equal((runtimeSource.match(/new BridgePolicyStore\(/g) ?? []).length, 1, 'runtime must construct exactly one shared BridgePolicyStore')

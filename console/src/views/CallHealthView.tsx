@@ -46,6 +46,24 @@ interface CallHealthData {
   tools: ToolMetric[] | null
 }
 
+
+interface LatencyLimitTrendRow {
+  firstLimitMs: number
+  lastLimitMs: number
+  deltaMs: number
+  deltaPct: number | null
+  direction: 'up' | 'down' | 'flat'
+  points: Array<{ run: string | number; observedMs: number; limitMs: number }>
+}
+
+interface LatencyLimitsData {
+  windowSize: number
+  observations: number
+  limits: Record<string, number>
+  trend: Record<string, LatencyLimitTrendRow>
+  formula: string
+}
+
 interface TracePoint {
   ts: string
   kind: string
@@ -721,6 +739,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const [tasksLoading, setTasksLoading] = useState(true)
   const [tasksError, setTasksError] = useState<string | null>(null)
   const [tasksOffset, setTasksOffset] = useState(0)
+  const [limitTrends, setLimitTrends] = useState<LatencyLimitsData | null>(null)
 
   const previousRef = useRef<CallHealthTotals | null>(null)
   const inFlightRef = useRef(false)
@@ -759,6 +778,19 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
       setTasksLoading(false)
     }
   }, [tasksOffset])
+
+  const loadLimitTrends = useCallback(async () => {
+    try {
+      const raw = await apiRequest<LatencyLimitsData>('/api/observability/tool-group-latency-limits')
+      setLimitTrends(raw && typeof raw === 'object' && raw.trend ? raw : null)
+    } catch {
+      setLimitTrends(null)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadLimitTrends()
+  }, [loadLimitTrends, refreshSignal])
 
   useEffect(() => {
     void loadObs()
@@ -814,7 +846,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
       setRecRefresh((value) => value + 1)
     }, AUTO_REFRESH_MS)
     return () => window.clearInterval(timer)
-  }, [load, loadObs, loadTasks])
+  }, [load, loadObs, loadTasks, loadLimitTrends])
 
   const circuitRows = useMemo<CircuitTableRow[]>(() => {
     if (!data) return []
@@ -920,6 +952,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
               void load()
               void loadObs()
               void loadTasks()
+              void loadLimitTrends()
               setRecRefresh((value) => value + 1)
             }}
             className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-3 py-1.5 text-body text-ph hover:bg-ph/15"
@@ -1479,6 +1512,44 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
             <p className="text-body text-ink">{__t('callHealth.chartEmpty')}</p>
           )}
         </div>
+      </section>
+
+      <section aria-labelledby="latency-limits-heading" className="space-y-3 border-2 border-ph-faint bg-surface p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="latency-limits-heading" className="text-lead uppercase tracking-wide text-ph">
+            {__t('callHealth.latencyLimits.title')}
+          </h3>
+          <span className="font-mono text-micro text-muted-ink">
+            {limitTrends ? `n=${limitTrends.observations} · ${limitTrends.formula}` : ''}
+          </span>
+        </div>
+        <p className="text-body text-ink">{__t('callHealth.latencyLimits.subtitle')}</p>
+        {limitTrends && Object.keys(limitTrends.trend).length > 0 ? (
+          <div className="overflow-x-auto" tabIndex={0}>
+            <table className="w-full min-w-[32rem] border-collapse font-mono text-micro">
+              <thead>
+                <tr className="border-b-2 border-ph-faint text-left text-muted-ink">
+                  <th scope="col" className="py-1.5 pr-3">{__t('callHealth.latencyLimits.metric')}</th>
+                  <th scope="col" className="py-1.5 pr-3 text-right">{__t('callHealth.latencyLimits.range')}</th>
+                  <th scope="col" className="py-1.5 text-right">{__t('callHealth.latencyLimits.delta')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(limitTrends.trend).map(([metric, row]) => (
+                  <tr key={metric} className="border-b border-ph-faint/50">
+                    <td className="py-1.5 pr-3 text-ink">{metric}</td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">{row.firstLimitMs} → {row.lastLimitMs} ms</td>
+                    <td className={`py-1.5 text-right tabular-nums ${row.direction === 'up' ? 'text-danger' : row.direction === 'down' ? 'text-ph' : 'text-muted-ink'}`}>
+                      {row.deltaMs > 0 ? '+' : ''}{row.deltaMs} ms ({row.direction})
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-body text-ink">{__t('callHealth.latencyLimits.empty')}</p>
+        )}
       </section>
     </div>
   )

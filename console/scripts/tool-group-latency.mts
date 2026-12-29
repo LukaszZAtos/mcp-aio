@@ -8,8 +8,9 @@
  * - every tool whose tools/list annotation says readOnlyHint=true (default 3
  *   samples each, best-effort placeholder args for required fields): p50/p95.
  *
- * R568: all eight limits are derived from a window of previous CI artifacts
- * (`--github --window-size=5`, falling back to scripts/tool-group-latency-window.json).
+ * R568/R569: all eight limits are derived from a window of previous CI artifacts
+ * (`--github --window-size=10`, falling back to scripts/tool-group-latency-window.json).
+ * R569 also reports a per-metric limit trend over the window.
  * Each limit is 1.5x the worst observed value in the window, rounded up to
  * 5 ms with a 25 ms floor; no per-metric limit is hand-written. The script
  * exits 1 and prints clear FAIL lines when a derived limit is broken.
@@ -27,7 +28,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.ts'
-import { deriveLatencyLimits, observationsFromLatencyHistory, type LatencyObservation } from './tool-group-latency-limits.mts'
+import { deriveLatencyLimitTrend, deriveLatencyLimits, observationsFromLatencyHistory, type LatencyObservation } from './tool-group-latency-limits.mts'
 
 type Json = Record<string, unknown>
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -40,7 +41,7 @@ const argValue = (name: string): string | null => {
 const SAMPLES = Math.max(3, Number.parseInt(argValue('samples') ?? '10', 10) || 10)
 const READONLY_SAMPLES = Math.max(1, Number.parseInt(argValue('readonly-samples') ?? '3', 10) || 3)
 const OUT = argValue('out')
-const WINDOW_SIZE = Math.max(1, Math.min(20, Number.parseInt(argValue('window-size') ?? '5', 10) || 5))
+const WINDOW_SIZE = Math.max(1, Math.min(20, Number.parseInt(argValue('window-size') ?? '10', 10) || 10))
 const USE_GITHUB = process.argv.includes('--github')
 const HISTORY_FILES = process.argv
   .filter((arg) => arg.startsWith('--history='))
@@ -112,6 +113,7 @@ if (latencyWindow.length === 0) {
 }
 latencyWindow = latencyWindow.slice(0, WINDOW_SIZE)
 const latencyLimitData = deriveLatencyLimits(latencyWindow)
+const latencyLimitTrend = deriveLatencyLimitTrend(latencyWindow)
 const LIMITS = latencyLimitData.limits
 const limitsSource = {
   source: latencyWindowSource,
@@ -408,6 +410,10 @@ try {
   const deployStatusP95Ms = readOnlyByTool.get('deploy_status')?.p95Ms ?? Number.POSITIVE_INFINITY
   const medianGroupP95Ms = round(median(groupReports.map((row) => row.p95Ms)))
   console.log(`TOOL_GROUP_LATENCY_LIMITS source=${limitsSource.source} windowSize=${limitsSource.windowSize} observations=${limitsSource.observations} runs=${limitsSource.runs.join('|') || 'none'} formula=${JSON.stringify(limitsSource.formula)} evaluationP95Ms=${LIMITS.evaluationP95Ms} deployP95Ms=${LIMITS.deployP95Ms} medianGroupP95Ms=${LIMITS.medianGroupP95Ms} sourcesP95Ms=${LIMITS.sourcesP95Ms} auditP95Ms=${LIMITS.auditP95Ms} environmentP95Ms=${LIMITS.environmentP95Ms} evalCompareP95Ms=${LIMITS.evalCompareP95Ms} deployStatusP95Ms=${LIMITS.deployStatusP95Ms}`)
+  for (const metric of Object.keys(latencyLimitTrend.metrics) as Array<keyof typeof latencyLimitTrend.metrics>) {
+    const row = latencyLimitTrend.metrics[metric]
+    console.log(`TOOL_GROUP_LATENCY_LIMITS_TREND metric=${metric} firstLimitMs=${row.firstLimitMs} lastLimitMs=${row.lastLimitMs} deltaMs=${row.deltaMs} deltaPct=${row.deltaPct ?? 'null'} direction=${row.direction} points=${row.points.length}`)
+  }
   const thresholdChecks = [
     { name: 'evaluationP95Ms', actual: evaluationP95Ms, limit: LIMITS.evaluationP95Ms, mode: 'max' as const },
     { name: 'deployP95Ms', actual: deployP95Ms, limit: LIMITS.deployP95Ms, mode: 'max' as const },
@@ -430,7 +436,7 @@ try {
   console.log(`TOOL_GROUP_LATENCY_SUMMARY groups=${groupReports.length} probesOk=${groupReports.filter((row) => row.ok).length} samplesPerGroup=${SAMPLES} slowestGroup=${slowest?.group ?? 'none'} slowestTool=${slowest?.tool ?? 'none'} slowestP50Ms=${slowest?.p50Ms ?? 0} slowestP95Ms=${slowest?.p95Ms ?? 0} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk} medianGroupP95Ms=${medianGroupP95Ms}`)
   console.log(`TOOL_GROUP_LATENCY_VERDICT status=${verdict ? 'PASS' : 'FAIL'} checks=${thresholdChecks.length} failed=${thresholdChecks.filter((check) => !check.ok).length} evaluationP95Ms=${Number.isFinite(evaluationP95Ms) ? round(evaluationP95Ms) : 'Infinity'} deployP95Ms=${Number.isFinite(deployP95Ms) ? round(deployP95Ms) : 'Infinity'} sourcesP95Ms=${Number.isFinite(sourcesP95Ms) ? round(sourcesP95Ms) : 'Infinity'} medianGroupP95Ms=${medianGroupP95Ms} auditP95Ms=${Number.isFinite(auditP95Ms) ? round(auditP95Ms) : 'Infinity'} environmentP95Ms=${Number.isFinite(environmentP95Ms) ? round(environmentP95Ms) : 'Infinity'} evalCompareP95Ms=${Number.isFinite(evalCompareP95Ms) ? round(evalCompareP95Ms) : 'Infinity'} deployStatusP95Ms=${Number.isFinite(deployStatusP95Ms) ? round(deployStatusP95Ms) : 'Infinity'} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk}`)
   if (OUT) {
-    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, limits: LIMITS, limitsSource, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
+    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, limits: LIMITS, limitsSource, limitsTrend: latencyLimitTrend, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
     console.log(`WROTE ${OUT}`)
   }
   if (!verdict) process.exitCode = 1

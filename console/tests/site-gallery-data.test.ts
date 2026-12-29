@@ -27,6 +27,7 @@ import { unlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readServerSource } from './server-source.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -168,7 +169,7 @@ async function main(): Promise<void> {
   assert.ok(discoveryViewSource.includes('id="discovery-raw"'), 'Discovery view has raw JSON details')
   assert.ok(discoveryViewSource.includes('copyTextSafe(rawJson)'), 'Discovery view copies raw JSON')
   assert.ok(discoveryViewSource.includes('discovery.raw.copy'), 'Discovery view has the copy label')
-  const serverSource = await readFile(join(root, 'console', 'server.ts'), 'utf8')
+  const serverSource = readServerSource(join(root, 'console', 'server.ts'))
   assert.ok(serverSource.includes("app.get('/api/discovery'"), 'GET /api/discovery route evidence')
 
   // Deliveries tile copy must agree with the R109 evidence in the repository.

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 import { ALERT_FACTS } from '../../src/improvement-data.ts'
 import { PROMETHEUS_FACTS, PROMETHEUS_METRICS } from '../../src/observability-data.ts'
+import { readServerSource } from './server-source.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const read = (path: string) => readFile(join(root, path), 'utf8')
@@ -33,7 +34,7 @@ function shape(value: unknown): unknown {
 
 async function main(): Promise<void> {
   const [serverSource, promSource, otelSource, runbook, proof230, proof223, testSource, section, chart] = await Promise.all([
-    read('console/server.ts'),
+    readServerSource(join(root, 'console', 'server.ts')),
     read('console/agent-env-mcp-server/src/lib/prometheus-metrics.ts'),
     read('console/agent-env-mcp-server/src/lib/otel.ts'),
     read('console/docs/operator-runbook.md'),

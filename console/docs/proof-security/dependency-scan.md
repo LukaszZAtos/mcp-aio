@@ -17,7 +17,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | `server.registerTool(` source matches | 433 |
-| `fetch(` call sites | 152 |
+| `fetch(` call sites | 151 |
 | `shell: false` occurrences | 37 |
 | Files importing `node:child_process` | 62 |
 
@@ -188,7 +188,7 @@ written reason, and any unexempted finding fails `security:scan`.
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `9a2c97a1522a4dbf9e1553817a6a05511af5425055c0e8402bc57dc70c49b99f`
+- Tool descriptions digest: `9044f47cb0a9b92259e06ef655e29617bc40a83144e62f6eb12a07275d2d5c25`
 - Skill texts digest: `ef696bf74656ddb6e67be8868d209636b954021722b7e0910ecd217c0f494ba5`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface

@@ -28,6 +28,8 @@ import { ROUTE_AUTHZ_EXEMPTIONS } from '../agent-env-mcp-server/src/lib/route-au
 import { ROUTE_AUTHZ_EXEMPTION_TESTS } from './route-authz-exemption-contract.js'
 import { verifySlaMetricsExport } from '../agent-env-mcp-server/src/lib/sla-metrics-export.js'
 import { recommendationFilterContext } from '../agent-env-mcp-server/src/lib/tool-learning.js'
+import { fileURLToPath } from 'node:url'
+import { readServerSource } from './server-source.js'
 
 function relativeLuminance(hex: string): number {
   const value = hex.replace('#', '')
@@ -4677,7 +4679,7 @@ async function main(): Promise<void> {
 
     // A1 + R530: every mutating route without a policy exemption rejects an
     // agent token that has the admin scope but not the operator role.
-    const serverSource = await readFile(new URL('../server.ts', import.meta.url), 'utf8')
+    const serverSource = readServerSource(fileURLToPath(new URL('../server.ts', import.meta.url)))
     const scannedRoutes = scanMutatingRoutes(serverSource)
     const gatedRoutes = scannedRoutes.filter((route) => !route.exempt)
     assert.ok(gatedRoutes.length >= 250, `expected at least 250 operator-gated mutating routes, found ${gatedRoutes.length}`)

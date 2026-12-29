@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { HOST_MATRIX } from '../agent-env-mcp-server/src/lib/host-matrix.js'
+import { readServerSource } from './server-source.js'
 import {
   generateHostSetupSnippet,
   listSupportedSetupHosts,
@@ -103,7 +104,7 @@ for (const h of hosts) {
   assert.equal(REAL_SECRET_RE.test(JSON.stringify(snippet)), false, `host ${h.host} must never embed real secret patterns`)
 }
 assert.ok(claude.snippet.includes('Bearer ${MCP_AIO_TOKEN}'))
-const serverSrc = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
+const serverSrc = readServerSource(join(process.cwd(), 'server.ts'))
 assert.equal(
   serverSrc.includes('sendRedactedJson(res, 200, { ok: true, setup })'),
   false,
