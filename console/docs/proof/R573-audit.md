@@ -48,7 +48,16 @@ eager **20,256 B** (< 2.2 MB).
   within limit, two spikes, all-slow samples, fewer than 5 samples and the gate
   command flags; plan is 154 commands.
 
-Gate determinism result: `R573_GATE_RUNS`.
+Gate determinism result: **three consecutive gate runs succeeded** on code commit
+`5845a692`: push run `52617985549` (`environmentP95Ms=61.82`), workflow_dispatch
+run `52619165892` (`environmentP95Ms=67.17`) and workflow_dispatch run
+`52620273578` (`environmentP95Ms=52.93`). All three passed 8/8 thresholds with
+zero failures and 25 samples/group, warmup=2, spike-retry=1, readonly=5. The
+data-derived environment limit in the 10-run window was 305 ms (the window
+now includes R572's 201.39 ms observation); no limit constant was hand-edited
+and the actual values stayed far below it. Spike retry lines appeared only for
+non-gated groups (`workflows`, `gateway`, `optimization_journal`, `mcp_apps`,
+`prompts`), never for `environment`.
 
 ## R573-003: modulepreload and localized meta checks
 
@@ -87,19 +96,49 @@ proof fails and matching `R2` proof passes.
 
 ## Gates and tests
 
-- Local: `npx tsc --noEmit`, root `typecheck`, full `npm test` plan (154/154
-  commands), `i18n:gate`, `i18n-build --check`, `security:scan`, `check:facts`,
-  `verify:docs`, `verify:generated`, `context-cost-check`, root build,
-  `check:screenshots`, `build:server`, budgets `call-health` <= 139,799 B and
-  `reflections` <= 150,363 B, `r571-osiris-browser.mjs`.
-- Results: `R573_GATES`.
+- Local: `npx tsc --noEmit` (0), root `typecheck` (0), full `npm test` plan
+  **154/154** commands PASS, `i18n:gate` (OK), `security:scan` (high=0,
+  surfacePin=match, manifest=match), `check:facts`, `verify:docs`,
+  `verify:generated` (22/22 fresh), `context-cost-check --check` (116 USD
+  figures), root build, `check:screenshots` (PASS), `build:server`,
+  `r571-osiris-browser.mjs` PASS in six languages, workflow lint and checkout
+  timeout simulation PASS.
+- Budgets: `call-health` 139,270 B <= 139,799 B; `reflections` 144,823 B <=
+  150,363 B. Eager graph: `server.mjs` 3,924 B + static imports = **20,256 B**
+  (< 2.2 MB). Version stays `0.1.75`; no publish, tag or version bump needed.
 
 ## Commits
 
+- `5845a692` feat(R573): SLA/retention/osiris helper modules with typed
+  `R569Deps` (server-core 6,864 lines), deterministic latency gate warmup and
+  single-spike retry, modulepreload/localized-meta site checks, proof freshness
+  job and script, tests, CHANGELOG, docs, site copy in six languages and build
+  id refresh.
 - `R573_COMMITS`.
 
 ## CI and deploy
 
-- Final code commit: `R573_COMMIT`.
-- CI run: `R573_CI_RUN`; startup/memory gate: `R573_GATE_RUN`.
-- Freebuff Sites production deploy: `R573_DEPLOY`; live check 6 languages: `R573_LIVE`.
+- Final code commit `5845a6922728169dc2bf9fdd82cf9da09d962518`.
+- CI run `52617985684`: **success, 34/34 jobs green** (includes `Console audit
+  integration`, `Workflow lint`, `Real Chromium`, `Console container image`).
+- Startup/memory gate: push `52617985549`, dispatch `52619165892`, dispatch
+  `52620273578` — all **success** (three consecutive runs).
+- Site version `52617985572`: Deploy production site, **Proof freshness and
+  live build** and Page against the repository all success; Lighthouse
+  `52617985578`, Distribution `52620273549`, Site images `52617985508` success.
+- Freebuff Sites production deploy: operating request
+  `r573-production-20261229-01`, operation `53858c56-e451-480b-af02-86a04a3434b2`,
+  state **succeeded**, created `2026-12-29T21:32:19.151Z`, completed
+  `2026-12-29T21:32:24.087Z`, `replaceChat` `cd509e79-23b1-47eb-bbe6-60baf55afb75`.
+- Live verification against https://mcp-aio.freebuff.site:
+  - `check-site-build.mjs`: PASS, live build id `25127cdc60111527` equals main
+    source build id, live entry asset `/assets/index-BKGXwhC8.js`.
+  - All six `?lang=en|pl|de|es|fr|uk` pages: HTTP 200, same build id, matching
+    `<html lang>`, localized `<title>` and `<meta name="description">` (no
+    English leftovers), preload font `/fonts/jost-latin.woff2` 26,576 B
+    `font/woff2`, and 6 `modulepreload` JavaScript links HTTP 200
+    `content-type: text/javascript`.
+  - Latin-ext fonts `jetbrains-mono-latin-ext.woff2` (11,624 B),
+    `jost-latin-ext.woff2` (17,104 B), `source-serif-4-latin-ext.woff2`
+    (100,872 B): HTTP 200 `font/woff2`; inline CSS has 3 latin-ext references,
+    6 `unicode-range`, 3 `@font-face` rules with `U+100-2BA`.
