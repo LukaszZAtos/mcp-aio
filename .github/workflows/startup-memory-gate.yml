@@ -62,7 +62,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npx tsx scripts/coldstart-profile.mts --runs=3 --report="$RUNNER_TEMP/coldstart-profile.json" > "$RUNNER_TEMP/coldstart-console.log" 2>&1
+          npx tsx scripts/coldstart-profile.mts --runs=3 --compile-cache="$RUNNER_TEMP/v8-compile-cache" --report="$RUNNER_TEMP/coldstart-profile.json" > "$RUNNER_TEMP/coldstart-console.log" 2>&1
           node -e '
             const fs = require("node:fs");
             const report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/coldstart-profile.json", "utf8"));

@@ -74,6 +74,31 @@ export default { encodingExists, getDecoder, decode }
 `
 }
 
+
+// R567: force one module format for shared dependencies. The app imports zod
+// and the MCP server root as ESM while a few transitive CJS files require the
+// CJS builds; bundling both copies adds about 1 MB of eager JavaScript that
+// Node must compile on every cold start. Map both sides to the ESM files.
+function esmDepsPlugin(): Plugin {
+  const nm = join(consoleRoot, 'node_modules')
+  return {
+    name: 'single-format-deps',
+    setup(pluginBuild) {
+      pluginBuild.onResolve({ filter: /^zod$/ }, () => ({ path: join(nm, 'zod', 'index.js') }))
+      pluginBuild.onResolve({ filter: /^zod\/v4$/ }, () => ({ path: join(nm, 'zod', 'v4', 'index.js') }))
+      pluginBuild.onResolve({ filter: /^@modelcontextprotocol\/server$/ }, () => ({
+        path: join(nm, '@modelcontextprotocol', 'server', 'dist', 'index.mjs'),
+      }))
+      pluginBuild.onResolve({ filter: /^@modelcontextprotocol\/server\/_shims$/ }, () => ({
+        path: join(nm, '@modelcontextprotocol', 'server', 'dist', 'shimsNode.mjs'),
+      }))
+      pluginBuild.onResolve({ filter: /^@modelcontextprotocol\/core\/internal$/ }, () => ({
+        path: join(nm, '@modelcontextprotocol', 'core', 'dist', 'internal.mjs'),
+      }))
+    },
+  }
+}
+
 function lazyToolRegistrationPlugin(options: { lazyToolModules?: boolean } = {}): Plugin {
   return {
     name: 'lazy-tool-registration',
@@ -225,7 +250,7 @@ const serverBuild = await build({
   ...shared,
   splitting: true,
   metafile: process.env.BUILD_METAFILE === '1',
-  plugins: [lazyToolRegistrationPlugin()],
+  plugins: [lazyToolRegistrationPlugin(), esmDepsPlugin()],
   define: {
     ...shared.define,
     __TOOL_CATALOG_PACKED__: 'undefined',

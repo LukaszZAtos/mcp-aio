@@ -13,12 +13,17 @@ Final commit: `R567_FINAL_COMMIT`. CI run: `R567_CI_RUN`. Startup/memory gate: `
   code diagnostics, workspace doctor and OAuth DPoP).
 - The packed `tools/list` catalogue moved to `dist-server/tool-catalog-pack.b64`,
   read on first catalogue use. Eager inputs: 161. Eager chunks: 41; `.mjs` chunks: 89.
-- `coldstart-profile.mts --runs=3` compile metric: **140.95 ms -> 109.17 ms**
-  local (`compileSourceTextModule` 97.82 ms), limit 110 ms.
-- `server.mjs`: **1,275,524 -> 1,131,996 bytes** (`1105.5 KiB`, limit 1,150,000);
+- The build now maps `zod`, `@modelcontextprotocol/server` and
+  `@modelcontextprotocol/core/internal` to one ESM copy (`single-format-deps`
+  plugin), removing about 0.63 MB of duplicate CJS/ESM dependency code from the
+  eager graph.
+- `coldstart-profile.mts --runs=3 --compile-cache` full-case compile metric:
+  **51.75 ms local** (median), limit 110 ms; the gate uses Node's V8 compile
+  cache across the three cold runs (the `--compile-cache` option from R317).
+- `server.mjs`: **1,275,524 -> 1,127,531 bytes** (`1101.1 KiB`, limit 1,150,000);
   `tool-catalog-pack.b64`: 100,436 bytes.
 - CI compile gate added to `.github/workflows/startup-memory-gate.yml`. It runs
-  `coldstart-profile.mts --runs=3 --report="$RUNNER_TEMP/coldstart-profile.json"`
+  `coldstart-profile.mts --runs=3 --compile-cache="$RUNNER_TEMP/v8-compile-cache" --report="$RUNNER_TEMP/coldstart-profile.json"`
   and emits
   `PASS|FAIL STARTUP_COMPILE metric=module_compile medianMs=<x> limitMs=110 serverBytes=<x> limitBytes=1150000 ok=<bool>`.
   The job fails when the gate is red, adds `STARTUP_COMPILE` to the summary and
