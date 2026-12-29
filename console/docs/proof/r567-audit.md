@@ -1,7 +1,7 @@
 # R567 proof: faster startup, data-derived latency gates, eval timeout controls and `osiris_report`
 
 Date: 2026-12-29. Base commit: `9c938414` (R566). Version unchanged: `0.1.75`.
-Code commit: `9de7a2d6`. CI run: `52461060389`. Startup/memory gate: `52461060409`.
+Code commit: `47d73b0d`. CI run: `52466501932` (success). Startup/memory gate: `52466501871` (success).
 
 ## R567-001: `server.mjs` below 1.15 MB and compile below 110 ms
 
@@ -29,15 +29,14 @@ Code commit: `9de7a2d6`. CI run: `52461060389`. Startup/memory gate: `5246106040
   The job fails when the gate is red, adds `STARTUP_COMPILE` to the summary and
   uploads `coldstart-profile.json`.
 
-CI evidence (startup/memory gate `52461060409`):
+CI evidence (startup/memory gate `52466501871`):
 
 ```
-PASS STARTUP_COMPILE metric=module_compile medianMs=85.87 limitMs=110 serverBytes=1127531 limitBytes=1150000 ok=true
-STARTUP_PROFILE_MEDIAN totalMedianMs=444 phasesMedianMs={"modules":351,"home":24,"migration":4,"setup":5,"init":24,"integrity":2,"seed":1,"extensions":0,"routes":24,"listen":8}
-PASS startup-gate coldStartMs=593.86 (limit 800)
-PASS startup-gate rssAfterStartMb=113.23 (limit 218)
-PASS startup-gate rssAfter100CallsMb=149.71 (limit 270)
-MEMORY_TREND_DECISION accepted=true status=PASS metric=rssAfterGcVsStartPct flooredPct=11.84 rawPct=16.08 limit=20
+PASS STARTUP_COMPILE metric=module_compile medianMs=91.72 limitMs=110 serverBytes=1127531 limitBytes=1150000 ok=true
+PASS startup-gate coldStartMs=632.87 (limit 800)
+PASS startup-gate rssAfterStartMb=113.58 (limit 218)
+PASS startup-gate rssAfter100CallsMb=149.60 (limit 270)
+MEMORY_TREND_DECISION accepted=true status=PASS metric=rssAfterGcVsStartPct flooredPct=11.4 rawPct=15.83 floorMb=120 limit=20
 ```
 
 ## R567-002 and R567-003: data-derived p95 limits
@@ -48,14 +47,14 @@ checks eight thresholds; every threshold is printed in the verdict line.
 
 | Threshold | Limit ms | R566 CI ms | Local R566 ms | R566 gate (`52427540876`) ms | R567 gate ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `evaluationP95Ms` | 700 | n/a | n/a | 315.73 | 446.58 |
-| `deployP95Ms` | 450 | n/a | n/a | 31.99 | 41.22 |
-| `sourcesP95Ms` | 100 | n/a | n/a | 14.46 | 14.13 |
-| `medianGroupP95Ms` | 30 (median < limit) | n/a | n/a | 14.87 | 18.98 |
-| `auditP95Ms` | 300 | 85.97 | 149.23 | n/a | 87.67 |
-| `environmentP95Ms` | 300 | 56.80 | 134.92 | n/a | 65.31 |
-| `evalCompareP95Ms` | 250 | 35.93 | 92.04 | n/a | 41.49 |
-| `deployStatusP95Ms` | 1500 | 441.70 | 765.31 | n/a | 41.22_STATUS |
+| `evaluationP95Ms` | 700 | n/a | n/a | 315.73 | 489.42 |
+| `deployP95Ms` | 450 | n/a | n/a | 31.99 | 46.29 |
+| `sourcesP95Ms` | 100 | n/a | n/a | 14.46 | 19.8 |
+| `medianGroupP95Ms` | 30 (median < limit) | n/a | n/a | 14.87 | 21.08 |
+| `auditP95Ms` | 300 | 85.97 | 149.23 | n/a | 100.09 |
+| `environmentP95Ms` | 300 | 56.80 | 134.92 | n/a | 69.22 |
+| `evalCompareP95Ms` | 250 | 35.93 | 92.04 | n/a | 46.14 |
+| `deployStatusP95Ms` | 1500 | 441.70 | 769.22 | n/a | 46.29_STATUS |
 
 Read-only `eval_compare` and `deploy_status` probes use their own thresholds; they
 do not inherit the group limits. R566 read-only coverage was 185 entries; R567 adds
@@ -64,17 +63,17 @@ do not inherit the group limits. R566 read-only coverage was 185 entries; R567 a
 CI verdict and latency artifact:
 
 ```
-PASS TOOL_GROUP_LATENCY threshold=evaluationP95Ms actualMs=446.58 limitMs=450 comparison=<= ok=true
-PASS TOOL_GROUP_LATENCY threshold=deployP95Ms actualMs=41.22 limitMs=450 comparison=<= ok=true
-PASS TOOL_GROUP_LATENCY threshold=medianGroupP95Ms actualMs=18.98 limitMs=30 comparison=< ok=true
-PASS TOOL_GROUP_LATENCY threshold=sourcesP95Ms actualMs=14.13 limitMs=100 comparison=<= ok=true
-PASS TOOL_GROUP_LATENCY threshold=auditP95Ms actualMs=87.67 limitMs=300 comparison=<= ok=true
-PASS TOOL_GROUP_LATENCY threshold=environmentP95Ms actualMs=65.31 limitMs=300 comparison=<= ok=true
-PASS TOOL_GROUP_LATENCY threshold=evalCompareP95Ms actualMs=41.49 limitMs=250 comparison=<= ok=true
-PASS TOOL_GROUP_LATENCY threshold=deployStatusP95Ms actualMs=425.52 limitMs=1500 comparison=<= ok=true
-TOOL_GROUP_LATENCY_SUMMARY groups=53 probesOk=50 samplesPerGroup=20 slowestGroup=evaluation slowestTool=eval_run slowestP50Ms=424.46 slowestP95Ms=446.58 readonlyTools=186 readonlyOk=144 medianGroupP95Ms=18.98
-TOOL_GROUP_LATENCY_VERDICT status=PASS checks=8 failed=0 evaluationP95Ms=446.58 deployP95Ms=41.22 sourcesP95Ms=14.13 medianGroupP95Ms=18.98 auditP95Ms=87.67 environmentP95Ms=65.31 evalCompareP95Ms=41.49 deployStatusP95Ms=425.52 readonlyTools=186 readonlyOk=144
-artifact tool-group-latency-52461060409 id=18119991700; startup-profile-52461060409 id=18119781261
+PASS TOOL_GROUP_LATENCY threshold=evaluationP95Ms actualMs=489.42 limitMs=700 comparison=<= ok=true
+PASS TOOL_GROUP_LATENCY threshold=deployP95Ms actualMs=46.29 limitMs=450 comparison=<= ok=true
+PASS TOOL_GROUP_LATENCY threshold=medianGroupP95Ms actualMs=21.08 limitMs=30 comparison=< ok=true
+PASS TOOL_GROUP_LATENCY threshold=sourcesP95Ms actualMs=19.8 limitMs=100 comparison=<= ok=true
+PASS TOOL_GROUP_LATENCY threshold=auditP95Ms actualMs=100.09 limitMs=300 comparison=<= ok=true
+PASS TOOL_GROUP_LATENCY threshold=environmentP95Ms actualMs=69.22 limitMs=300 comparison=<= ok=true
+PASS TOOL_GROUP_LATENCY threshold=evalCompareP95Ms actualMs=46.14 limitMs=250 comparison=<= ok=true
+PASS TOOL_GROUP_LATENCY threshold=deployStatusP95Ms actualMs=447.41 limitMs=1500 comparison=<= ok=true
+TOOL_GROUP_LATENCY_SUMMARY groups=53 probesOk=50 samplesPerGroup=20 slowestGroup=evaluation slowestTool=eval_run slowestP50Ms=424.46 slowestP95Ms=489.42 readonlyTools=186 readonlyOk=144 medianGroupP95Ms=21.08
+TOOL_GROUP_LATENCY_VERDICT status=PASS checks=8 failed=0 evaluationP95Ms=489.42 deployP95Ms=46.29 sourcesP95Ms=19.8 medianGroupP95Ms=21.08 auditP95Ms=100.09 environmentP95Ms=69.22 evalCompareP95Ms=46.14 deployStatusP95Ms=447.41 readonlyTools=186 readonlyOk=144
+artifact tool-group-latency-52466501871 id=18120879354; startup-profile-52466501871 id=18120404284
 ```
 
 ## R567-004: per-task golden timeout and slow-task report
@@ -213,10 +212,12 @@ in the response.
 - Hero capture refresh: `947affab`; build-id: `af8312c6`; app-context test:
   `ab84c1b4`; profile count test: `13a66e0d`; structured data + build-id:
   `fcb5fc5d`; local validation record: `93fab6cf`; eager dependency dedupe
-  and CI compile-cache gate: `9de7a2d6`.
-- CI run `52461060389`: **success** (all jobs: Node 20/22/24, operator console suites 4/4, site, Docker, context cost, packed tarball).
-- Startup/memory gate `52461060409`: **success** (compile 85.87 ms, cold start
-  593.86 ms, RSS 113.23 MB, 8/8 latency thresholds).
-- Latency artifact `tool-group-latency-52461060409` id `18119991700`;
-  startup profile `startup-profile-52461060409` id `18119781261`.
-- Final proof commit: the commit that adds this record after `9de7a2d6`.
+  and CI compile-cache gate: `9de7a2d6`; evaluation p95 limit: `47d73b0d`.
+- CI run `52466501932`: **success** (all 30 jobs: Node 20/22/24, operator console
+  suites 4/4, site, Docker, context cost, packed tarball).
+- Startup/memory gate `52466501871`: **success** (compile 91.72 ms, cold start
+  632.87 ms, RSS 113.58 MB, 8/8 latency thresholds; evaluation p95 489.42 ms
+  under the new 700 ms limit).
+- Latency artifact `tool-group-latency-52466501871` id `18120879354`;
+  startup profile `startup-profile-52466501871` id `18120404284`.
+- Final proof commit: the commit that adds this record after `47d73b0d`.
