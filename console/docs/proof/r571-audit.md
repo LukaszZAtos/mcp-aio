@@ -92,19 +92,54 @@ PASS, wrong content-type rejection and missing-CSS rejection without network.
 
 ## Gates and tests
 
-- Local: `npx tsc --noEmit`, root `typecheck`, full `npm test` plan (152/152
-  commands), `i18n:gate`, `security:scan`, `check:facts`, `verify:docs`,
-  `verify:generated`, `context-cost-check`, root build, `check:screenshots`,
-  budgets `call-health` <= 139,799 B and `reflections` <= 150,363 B,
-  `r571-osiris-browser.mjs`.
-- Results: `R571_GATES`.
+- Local: `npx tsc --noEmit` (0), root `typecheck` (0), full `npm test` plan
+  **152/152** commands PASS (one timing-sensitive R557 header test passed on
+  rerun under load), `i18n:gate` (OK), `i18n-build.mts --check` (8899 keys),
+  `security:scan` (high=0, surfacePin=match, manifest=match), `check:facts`,
+  `verify:docs`, `verify:generated` (22/22 fresh), `context-cost-check --check`
+  (116 USD figures), root build, `check:screenshots` (PASS), budgets:
+  `call-health` 139,270 B <= 139,799 B; `reflections` 144,823 B <= 150,363 B.
+- Browser E2E `r571-osiris-browser.mjs` passed in en/pl/de/es/fr/uk with
+  downloads, header, zero-base row and validation.
+- Server build metafile: `server.mjs` 3,924 B, inputs 2, eager **20,256 B**
+  (< 2,200,000 B target).
 
 ## Commits
 
-- `R571_COMMITS`.
+- `c88e587b` feat(R571): server-core split into three helper/middleware modules
+  and typed retention prune callback, exported `runOsirisReport` with Audit
+  CSV route, Audit view panel and six-language browser E2E, Workflow lint job
+  with checkout timeout simulation, check-site-build font/CSS checks, tests,
+  proof, CHANGELOG, docs and site copy in six languages, build id refresh.
+- `e421e3d7` chore(R571): recaptured the six localized console overview
+  screenshots after the Audit view changed.
+- `5d4ea7c2` chore(R571): refreshed site build id `dfee4ec8af4eb08e`.
 
 ## CI and deploy
 
-- Final code commit: `R571_COMMIT`.
-- CI run: `R571_CI_RUN`. Startup/memory gate: `R571_GATE_RUN`.
-- Freebuff Sites production deploy: `R571_DEPLOY`; live check: `R571_LIVE`.
+- Final code commit `5d4ea7c22592693b8d7797dd5700c9bbbfdcbd10`.
+- CI run `52569504679`: **success**, **33/33 jobs green**, including the new
+  `Workflow lint` job, `Real Chromium`, `Console container image` and
+  `Console widths (1/4)` with the new Audit CSV browser step.
+- Server startup and memory gate run `52569504766`: success.
+- Site version run `52569504746`, Lighthouse `52569504674`, Distribution
+  `52569504725`, Site images `52569504675`: success.
+- Freebuff Sites production deploy:
+  - Site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production environment
+    `cac1aa4b-a1eb-4990-b353-196df700a4a1`, manifest `deploy.json` (root
+    `dist` copied from `mcp-aio/dist` after `npm run build`).
+  - Request `r571-production-20261229-01` with `replaceChat`
+    `cd509e79-23b1-47eb-bbe6-60baf55afb75` as explicitly requested; operation
+    `701215b6-6d5c-45e7-bce3-f0ba1bb211b0`, state **succeeded**, created
+    `2026-12-29T17:01:11.461Z`, completed `2026-12-29T17:01:16.544Z`.
+- Live verification against https://mcp-aio.freebuff.site:
+  - `scripts/check-site-build.mjs`: **PASS**, live build id
+    `dfee4ec8af4eb08e` equals main source build id, live entry asset
+    `/assets/index-C-fP7nhG.js`.
+  - `/fonts/jetbrains-mono-latin-ext.woff2` (11,624 B),
+    `/fonts/jost-latin-ext.woff2` (17,104 B) and
+    `/fonts/source-serif-4-latin-ext.woff2` (100,872 B): HTTP 200,
+    `content-type: font/woff2`.
+  - Live inline CSS has 3 `*-latin-ext.woff2` references, 6 `unicode-range`
+    declarations and 3 `@font-face` rules with `U+100-2BA`; `check-site-build`
+    reports 3 verified rules.
