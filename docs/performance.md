@@ -23,12 +23,17 @@ page code: the bundle size was unchanged and the hero image was already AVIF.
 
 ## What changed
 
-- **Fonts are self-hosted.** `scripts/fetch-fonts.mjs` fetches the three Latin
-  WOFF2 files the page uses (Jost, Source Serif 4, JetBrains Mono) into
-  `public/fonts/` at build time and checks each one by SHA-256; they are
-  declared in `src/styles.css`. The Google Fonts stylesheet and both preconnects
-  are gone, so no third-party CSS blocks rendering and no second origin is on
-  the LCP path. Jost, the H1 face, is preloaded from `index.html`.
+- **Fonts are self-hosted.** `scripts/fetch-fonts.mjs` fetches the six WOFF2
+  files the page uses — Jost, Source Serif 4 and JetBrains Mono, each in the
+  `latin` and `latin-ext` subsets — into `public/fonts/` at build time and
+  checks each one by SHA-256; they are declared in `src/styles.css`. The Google
+  Fonts stylesheet and both preconnects are gone, so no third-party CSS blocks
+  rendering and no second origin is on the LCP path. Jost, the H1 face, is
+  preloaded from `index.html`. A browser downloads only the subsets whose
+  `unicode-range` matches the text: an English, German, Spanish or French page
+  asks for the three `latin` files (180 kB), and a Polish page also asks for
+  the three `latin-ext` files (130 kB), so Polish diacritics use the display,
+  serif and mono faces instead of a system fallback.
 - **CSS is inlined at build time.** `scripts/inline-css.mjs` (part of
   `bun run build`) replaces the hashed stylesheet link with a `<style>` block,
   so the first paint needs only the HTML document.
@@ -52,7 +57,7 @@ Local built site, desktop preset, 3 runs with `npx lighthouse`, same machine:
 | CLS median | 0.003 | 0.000 |
 | JS (gzip) | 104.9 kB | 104.9 kB |
 | Images (all files) | 1042.8 kB | 1042.8 kB |
-| Font bytes requested | 281 kB (4 files, Google) | 180 kB (3 files, same origin) |
+| Font bytes requested | 281 kB (4 files, Google) | 180 kB English (3 files), 310 kB Polish (6 files), same origin |
 | Total transfer | 751 kB | 650 kB |
 
 Live page, desktop preset, 3 runs (`npx lighthouse`, after deploy; before =

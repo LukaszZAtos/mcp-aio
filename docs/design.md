@@ -14,10 +14,18 @@ glance and the long technical paragraphs stay comfortable at 17–18 px.
 
 | Face | Role | Weights | File |
 | --- | --- | --- | --- |
-| Jost | display, H1, H2, H3 | 400, 500, 600 | Google Fonts |
-| Source Serif 4 | body text | 400, 600 | Google Fonts, optical size 8–60 |
-| JetBrains Mono | code, labels, data | 400, 500 | Google Fonts |
+| Jost | display, H1, H2, H3 | 400, 500, 600 | `jost-latin.woff2`, `jost-latin-ext.woff2` |
+| Source Serif 4 | body text | 400, 600 | `source-serif-4-latin.woff2`, `source-serif-4-latin-ext.woff2`, optical size 8–60 |
+| JetBrains Mono | code, labels, data | 400, 500 | `jetbrains-mono-latin.woff2`, `jetbrains-mono-latin-ext.woff2` |
 | Jost Fallback, Serif Fallback, Mono Fallback | the same three roles when a webfont does not arrive | — | `@font-face` in `src/styles.css`, `size-adjust` and ascent/descent set to the real faces |
+
+`scripts/fetch-fonts.mjs` fetches all six WOFF2 files from Google Fonts into
+`public/fonts/` at build time and checks each one by SHA-256. Each family
+declares a `latin` and a `latin-ext` `@font-face` with the same family name and
+weight range in `src/styles.css`, and the browser loads only the subsets the
+page text needs. Polish diacritics (ą, ć, ę, ł, ń, ś, ź, ż and ó) use the same
+three families as the rest of the text; German, Spanish and French letters are
+in `latin`; Ukrainian Cyrillic keeps the system fallback.
 
 ## Type scale
 
