@@ -165,8 +165,8 @@ in the response.
   generated site data.
 - Site copy: R567 paragraph in six languages
   (`src/i18n/copy/lazy-{en,pl,de,es,fr,uk}.ts`); i18n build 8887 keys, 0 gaps.
-- Budgets: `call-health` 138,837 B <= 139,799 B; `reflections` 144,812 B <=
-  150,363 B (verify in final gate log).
+- Budgets (`node scripts/chunk-report.mjs`): `call-health` 138,837 B <= 139,799 B;
+  `reflections` 144,812 B <= 150,363 B.
 
 ## Local checks
 
@@ -181,15 +181,23 @@ in the response.
   set with `NGINX_BIN`/`CADDY_BIN`; all 8 scenarios passed in 17.3 s).
 - `npm run build:server`: `server.mjs` 1,131,996 B, `tool-catalog-pack.b64`
   100,436 B.
-- Full `npm test` (147 commands): R567_FULL_TEST_RESULT.
-- Gates to record after push: i18n gate/build check, security scan, check:facts,
-  verify:docs, verify:generated, chunk budgets, build-id, check:screenshots,
-  root build.
+- Full `npm test`: **PASS, 147 commands in 1862 s** (`console shard passed: 147
+  command(s) in 1862s`, exit 0; run with `NGINX_BIN`/`CADDY_BIN` from the Ubuntu
+  nginx/caddy packages because this VM had no system nginx/caddy).
+- Gates passed on the pushed tree: console TSC, root typecheck, root build,
+  `check:screenshots` (6 localized shots from `881da4d87957`), `i18n:gate`,
+  i18n build check (8887 keys, 0 gaps), `security:scan` (high=0, surfacePin
+  match, surfaceManifest match), `check:facts` (398 tools / 53 groups),
+  `verify:docs`, `verify:generated` (22/22 fresh), `build-id` check, budgets
+  `call-health` 138,837 B and `reflections` 144,812 B.
 
 ## Commits and CI
 
-- R567 code/docs/generated/proof commit: R567_CODE_COMMIT
-- Final proof commit: R567_PROOF_COMMIT
+- R567 code/docs/generated/proof commit: `881da4d8`
+- Hero capture refresh: `947affab`; build-id: `af8312c6`; app-context test:
+  `ab84c1b4`; profile count test: `13a66e0d`; structured data + build-id:
+  `fcb5fc5d`.
+- Local validation/CI record commit: R567_PROOF_COMMIT
 - CI run `R567_CI_RUN`: R567_CI_RESULT
 - Startup/memory gate `R567_GATE_RUN`: R567_GATE_RESULT
 - Latency artifact: R567_CI_ARTIFACT
