@@ -25,6 +25,14 @@ const modules: Record<string, { exports: string[]; minLines: number }> = {
     minLines: 60,
     exports: ['applyHttpServerRequestLimits', 'listenWithUpstreamReprobe', 'consoleBindHost', 'serveConsoleClient'],
   },
+  'src/server/observability-helpers.ts': {
+    minLines: 150,
+    exports: ['createObservabilityHelpers', 'R569Deps'],
+  },
+  'src/server/task-stall-helpers.ts': {
+    minLines: 250,
+    exports: ['createTaskStallHelpers', 'R569Deps', 'OSIRIS_STALL_ALERTS_MAX', 'OSIRIS_STALL_DAILY_KEY_MAX_AGE_MS'],
+  },
 }
 
 for (const [file, spec] of Object.entries(modules)) {
@@ -38,7 +46,7 @@ for (const [file, spec] of Object.entries(modules)) {
   assert.ok(!/r569-routes-/.test(source), `${file} must not import route modules`)
   assert.ok(!/import\(\s*['"][^'"]*server-core/.test(source), `${file} must not dynamically import server-core`)
   for (const name of spec.exports) {
-    assert.ok(new RegExp(`export\\s+(?:async\\s+)?(?:function|const)\\s+${name}\\b`).test(source), `${file} exports ${name}`)
+    assert.ok(new RegExp(`export\\s+(?:async\\s+)?(?:function|const|interface)\\s+${name}\\b`).test(source), `${file} exports ${name}`)
   }
   assert.ok(core.includes(`from './${file.replace(/\.ts$/, '.js')}'`), `server-core imports ${file}`)
 }
@@ -52,7 +60,7 @@ assert.deepEqual(anyLines, [], `server-core.ts has loose any types: ${anyLines.m
 assert.ok(!/@ts-nocheck/.test(core), 'server-core.ts must not use @ts-nocheck')
 
 const coreLines = core.split('\n').length
-assert.ok(coreLines < 9600, `server-core.ts has ${coreLines} lines, expected below 9600 after the split`)
+assert.ok(coreLines < 9200, `server-core.ts has ${coreLines} lines, expected below 9200 after the R572 split`)
 const routeRegistrations = core.match(/await \(await import\('\.\/src\/server\/routes\/r569-routes-[^']+'\)\)\.register\(/g) ?? []
 assert.equal(routeRegistrations.length, 43, 'all 43 route modules stay dynamic imports registered by server-core')
 
@@ -64,4 +72,16 @@ assert.ok(!/^import\s+[^t].*server-core/m.test(entry), 'server.ts has no static 
 assert.ok(core.includes('executeRetentionPruneRun: (...args: [RetentionPruneRunInput]) => executeRetentionPruneRun(...args)'), 'retention prune callback uses the typed input')
 assert.ok(core.includes('interface RetentionPruneRunInput'), 'RetentionPruneRunInput type exists')
 
-console.log(`PASS R571 module boundaries: server-core ${coreLines} lines, 3 helper/middleware modules, 43 dynamic route imports, no loose any`)
+// R572: observability and task helpers are created with typed R569Deps objects.
+for (const [file, factory, argNames] of [
+  ['src/server/observability-helpers.ts', 'createObservabilityHelpers', ['stores', 'slaDelivery', 'maxHistoryFileBytes', 'listTasksWithTrends']],
+  ['src/server/task-stall-helpers.ts', 'createTaskStallHelpers', ['stores', 'slaDelivery', 'maxHistoryFileBytes', 'osirisStallAlertFile']],
+] as const) {
+  const source = read(file)
+  const iface = source.slice(source.indexOf('export interface R569Deps'), source.indexOf('}', source.indexOf('export interface R569Deps')) + 1)
+  for (const arg of argNames) assert.ok(iface.includes(arg), `${file} R569Deps declares ${arg}`)
+  assert.ok(!/\bany\b/.test(iface.replace(/\/\/.*$/gm, '')), `${file} R569Deps has no loose any`)
+  assert.ok(core.includes(`} = ${factory}(`) || core.includes(`} = ${factory}({`), `server-core calls ${factory}`)
+}
+
+console.log(`PASS R571/R572 module boundaries: server-core ${coreLines} lines, 5 helper/middleware modules, typed R569Deps, 43 dynamic route imports, no loose any`)

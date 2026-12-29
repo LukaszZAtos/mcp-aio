@@ -328,31 +328,39 @@ try {
     assert.equal(await rangeSelect.inputValue(), '60', 'histogram range select defaults to 60 minutes')
     const rangeOptions = await rangeSelect.locator('option').evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value))
     assert.deepEqual(rangeOptions, ['15', '60', '240'])
+    const range15Response = page.waitForResponse(
+      (response) => response.url().includes('/api/mcp/headers/metrics') && response.url().includes('trendMinutes=15'),
+    )
     await rangeSelect.selectOption('15')
-    await page.waitForFunction(() => true)
-    for (let attempt = 0; attempt < 60 && !metricsRequests.some((url) => url.includes('trendMinutes=15')); attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    }
+    const range15 = await range15Response
+    assert.equal(range15.ok(), true, 'histogram range 15 metrics response is HTTP 2xx')
     assert.ok(metricsRequests.some((url) => url.includes('trendMinutes=15')), 'histogram range 15 refetches metrics with trendMinutes=15')
+    const range240Response = page.waitForResponse(
+      (response) => response.url().includes('/api/mcp/headers/metrics') && response.url().includes('trendMinutes=240'),
+    )
     await rangeSelect.selectOption('240')
-    for (let attempt = 0; attempt < 60 && !metricsRequests.some((url) => url.includes('trendMinutes=240')); attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    }
+    const range240 = await range240Response
+    assert.equal(range240.ok(), true, 'histogram range 240 metrics response is HTTP 2xx')
     assert.ok(metricsRequests.some((url) => url.includes('trendMinutes=240')), 'histogram range 240 refetches metrics with trendMinutes=240')
+    await page.locator('[data-header-trend-histogram] [data-histogram-bar]').first().waitFor({ state: 'attached', timeout: 20_000 })
     assert.equal(await page.locator('[data-header-trend-histogram] [data-histogram-bar]').count() > 0, true, 'histogram still renders bars for selected range')
 
     const thresholdInput = page.locator('[data-header-new-client-threshold]').first()
     await thresholdInput.waitFor({ state: 'attached', timeout: 20_000 })
     assert.equal(await thresholdInput.inputValue(), '2', 'new-client threshold field loads configured value')
     await thresholdInput.fill('5')
+    const thresholdSaveResponse = page.waitForResponse(
+      (response) => response.url().includes('/api/mcp/headers/config') && response.request().method() === 'PUT' && response.ok(),
+    )
     await page.locator('[data-header-new-client-threshold-save]').first().click()
-    let thresholdSaved = 0
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      thresholdSaved = Number((await api<Json>('/api/mcp/headers/config')).body.newClientDiscrepancyThreshold)
-      if (thresholdSaved === 5) break
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    }
-    assert.equal(thresholdSaved, 5, 'UI saves the new-client threshold')
+    const thresholdSave = await thresholdSaveResponse
+    const savedConfig = (await thresholdSave.json()) as Json
+    assert.equal(Number(savedConfig.newClientDiscrepancyThreshold), 5, 'UI save response carries the new-client threshold')
+    assert.equal(
+      Number((await api<Json>('/api/mcp/headers/config')).body.newClientDiscrepancyThreshold),
+      5,
+      'UI saves the new-client threshold',
+    )
 
     const methodsButton = page.locator('[data-header-export-methods-csv]').first()
     await methodsButton.waitFor({ state: 'attached', timeout: 20_000 })

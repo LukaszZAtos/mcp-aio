@@ -392,3 +392,7 @@ Route modules dropped `@ts-nocheck` and use explicit `R569Deps` interfaces. `Rea
 ## R571 server-core modules, workflow lint and font/CSS live check
 
 `server-core.ts` drops to 9,546 lines with three extracted helper/middleware modules and a typed retention prune callback; static eager graph stays 20,256 B. A Workflow lint job checks bounded checkout/retry and runs a local timeout simulation. `check-site-build.mjs` checks `font/woff2` content type and latin-ext `@font-face` unicode-range rules. Audit view exports osiris-lite regressions CSV with `minZeroRegressionPct` validation, covered in six browser languages.
+
+## R572 observability/task modules, response waits and language page checks
+
+`server-core.ts` drops to 9,059 lines with `observability-helpers.ts` and `task-stall-helpers.ts` using typed `R569Deps` (five helper modules total, boundary test, eager graph 20,256 B). R557 browser checks wait on network responses. `check-site-build.mjs` verifies six language pages, `<html lang>` and font preload links; CI job **Console audit integration** runs `r571-site-check` and the six-language Audit CSV browser E2E.

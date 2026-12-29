@@ -67,6 +67,19 @@ expect(lintBlock.includes('name: Workflow lint'), 'workflow-lint job must be nam
 expect(lintBlock.includes('node console/scripts/workflow-lint.mjs'), 'workflow-lint job must run console/scripts/workflow-lint.mjs')
 expect(lintBlock.includes('node console/tests/checkout-timeout-sim.mjs'), 'workflow-lint job must run console/tests/checkout-timeout-sim.mjs')
 
+// R572: dedicated Console audit integration job runs the site-build contract
+// test and the Audit osiris browser E2E once, not inside a widths shard.
+let integrationBlock = ''
+try { integrationBlock = jobBlock('console-integration') } catch { integrationBlock = '' }
+expect(integrationBlock.includes('name: Console audit integration'), 'console-integration job must be named Console audit integration')
+expect(integrationBlock.includes('npx tsx tests/r571-site-check.test.ts'), 'console-integration job must run r571-site-check.test.ts')
+expect(integrationBlock.includes('node tests/r571-osiris-browser.mjs'), 'console-integration job must run r571-osiris-browser.mjs')
+const integrationTimeout = /^\s{4}timeout-minutes:\s*(\d+)\s*$/m.exec(integrationBlock)
+expect(integrationTimeout && Number(integrationTimeout[1]) >= 1 && Number(integrationTimeout[1]) <= 30, 'console-integration job timeout-minutes must be 1..30')
+const widthsBlock = (() => { try { return jobBlock('widths') } catch { return '' } })()
+expect(!widthsBlock.includes('r571-osiris-browser.mjs'), 'widths shard must not run the Audit browser E2E after R572 moved it out')
+expect(!widthsBlock.includes('r571-site-check.test.ts'), 'widths shard must not run the site-build contract test after R572 moved it out')
+
 const oldCheckout = [...workflow.matchAll(/actions\/checkout@(v\d+)/g)].filter((m) => Number(m[1].slice(1)) < 7)
 expect(oldCheckout.length === 0, `workflow uses actions/checkout older than v7: ${oldCheckout.map((m) => m[0]).join(', ')}`)
 
@@ -74,4 +87,4 @@ if (problems.length > 0) {
   for (const problem of problems) console.error(`FAIL ${problem}`)
   process.exit(1)
 }
-console.log(`PASS workflow lint: ${boundedJobs.length} bounded checkout jobs, retry/backoff contract, workflow-lint job and actions/checkout@v7 verified`)
+console.log(`PASS workflow lint: ${boundedJobs.length} bounded checkout jobs, retry/backoff contract, workflow-lint job, console-integration job and actions/checkout@v7 verified`)

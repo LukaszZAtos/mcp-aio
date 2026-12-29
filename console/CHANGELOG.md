@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R572 observability/task helper modules, R557 event waits, six-language site check and integration CI job (29 December 2026)
+
+- **R572-001 server-core observability/task split**: `src/server/observability-helpers.ts` (SLA digest history, effectiveness alerts, daily SLA digest) and `src/server/task-stall-helpers.ts` (osiris stall history/meta and stall alerts) take typed `R569Deps` objects; `server-core.ts` drops from 9,546 to 9,059 lines. The import-boundary test covers both modules, typed deps, no loose any and the 43 dynamic route registrations; eager graph stays 20,256 B (<2.2 MB).
+- **R572-002 R557 flake removed**: histogram range and new-client threshold checks use Playwright `waitForResponse` (and response body assertions) instead of 60 x 100 ms polling.
+- **R572-003 check-site-build pages and preload**: verifies all six language pages (`?lang=en|pl|de|es|fr|uk`) return 200 with the live build id, matching `<html lang>`, and a font preload link (`as="font" type="font/woff2" crossorigin`) whose file answers HTTP 200 with `content-type: font/woff2`; tests cover missing preload rejection.
+- **R572-004 dedicated integration job**: CI `Console audit integration` (`console-integration`) runs `tests/r571-site-check.test.ts` and `tests/r571-osiris-browser.mjs` once; the Audit browser step no longer rides on a widths shard. Workflow lint checks the new job and its timeout.
+
 ### R571 server-core modules, Audit osiris regression CSV E2E, workflow lint and font/CSS live check (29 December 2026)
 
 - **R571-001 server-core split**: request middleware/body guards (`src/server/request-middleware.ts`), health/code-health helpers (`src/server/health-helpers.ts`) and HTTP lifecycle helpers (`src/server/http-lifecycle.ts`) move out of `server-core.ts` (10,307 -> 9,546 lines); the last loose `any` (retention prune callback) is typed. New `tests/r571-module-boundaries.test.ts` guards imports and exports; eager graph stays 20,256 B (<2.2 MB).

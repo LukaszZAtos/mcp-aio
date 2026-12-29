@@ -37,6 +37,7 @@ const ALLOW_STALE = args.includes('--allow-stale')
 const WAIT_MS = Number(process.env.SITE_LIVE_WAIT_MS ?? (WAIT_FOR_LIVE ? 300000 : 0))
 const POLL_MS = Number(process.env.SITE_LIVE_POLL_MS ?? 5000)
 const LATIN_EXT_FONTS = ['jetbrains-mono-latin-ext.woff2', 'jost-latin-ext.woff2', 'source-serif-4-latin-ext.woff2']
+const SITE_LANGS = ['en', 'pl', 'de', 'es', 'fr', 'uk']
 
 function expectedOverride() {
   const index = args.indexOf('--expected')
@@ -116,6 +117,67 @@ async function checkFontsAndCss(pageUrl, html) {
     }
   }
   return { ok: true, cssChecks, fontResults }
+}
+
+async function checkLanguagePages(baseUrl, expectedLiveBuild) {
+  // R572: every localized page must answer 200 with the same build id, the
+  // matching <html lang>, and a font preload link whose file answers with
+  // content-type: font/woff2.
+  const pages = []
+  const preloadFonts = new Map()
+  for (const lang of SITE_LANGS) {
+    const pageUrl = new URL(baseUrl.toString())
+    pageUrl.searchParams.set('lang', lang)
+    let response
+    try {
+      response = await fetch(pageUrl, {
+        redirect: 'follow',
+        headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+        signal: AbortSignal.timeout(20000),
+      })
+    } catch (error) {
+      return { ok: false, error: `could not fetch ${pageUrl.toString()}: ${error instanceof Error ? error.message : String(error)}` }
+    }
+    if (!response.ok) return { ok: false, error: `${pageUrl.toString()} answered HTTP ${response.status}` }
+    const html = await response.text()
+    const build = html.match(new RegExp(`<meta\\s+name="${META_NAME}"\\s+content="([^"]+)"`, 'i'))?.[1] ?? '(missing)'
+    if (build !== expectedLiveBuild) {
+      return { ok: false, error: `language page ${lang} serves build ${build}, expected ${expectedLiveBuild}` }
+    }
+    const htmlLang = html.match(/<html[^>]*\blang="([^"]+)"/i)?.[1] ?? '(missing)'
+    if (htmlLang.toLowerCase() !== lang) {
+      return { ok: false, error: `language page ${lang} has <html lang="${htmlLang}">, expected "${lang}"` }
+    }
+    const preloadLinks = [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]).filter((tag) => /rel=["']preload["']/i.test(tag))
+    const preload = preloadLinks.find((tag) => /\.woff2/i.test(tag) || /as=["']font["']/i.test(tag)) ?? ''
+    const href = preload.match(/href=["']([^"']*\/fonts\/[^"']+\.woff2[^"']*)["']/i)?.[1] ?? ''
+    const asFont = /\bas=["']font["']/i.test(preload)
+    const typeOk = /\btype=["']font\/woff2["']/i.test(preload)
+    const crossorigin = /\bcrossorigin(?:=["'][^"']*["'])?/i.test(preload)
+    if (!preload || !href || !asFont || !typeOk || !crossorigin) {
+      return { ok: false, error: `language page ${lang} is missing a preload font link (as="font" type="font/woff2" crossorigin)` }
+    }
+    if (!preloadFonts.has(href)) {
+      const fontUrl = new URL(href, baseUrl)
+      try {
+        const fontResponse = await fetch(fontUrl, {
+          redirect: 'follow',
+          headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+          signal: AbortSignal.timeout(20000),
+        })
+        const contentType = (fontResponse.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+        const bytes = (await fontResponse.arrayBuffer()).byteLength
+        if (!fontResponse.ok) return { ok: false, error: `preload font ${fontUrl.toString()} answered HTTP ${fontResponse.status}` }
+        if (contentType !== 'font/woff2') return { ok: false, error: `preload font ${fontUrl.toString()} content-type is ${contentType || '(missing)'}, expected font/woff2` }
+        if (bytes <= 0) return { ok: false, error: `preload font ${fontUrl.toString()} returned an empty body` }
+        preloadFonts.set(href, { href, bytes })
+      } catch (error) {
+        return { ok: false, error: `could not fetch preload font ${fontUrl.toString()}: ${error instanceof Error ? error.message : String(error)}` }
+      }
+    }
+    pages.push({ lang, build, href })
+  }
+  return { ok: true, pages, preloadFonts: [...preloadFonts.values()] }
 }
 
 async function fetchLive(url) {
@@ -199,6 +261,16 @@ for (const font of fontCheck.fontResults) {
   console.log(`  latin-ext font:   ${font.font} HTTP 200 content-type=${font.contentType} ${font.bytes} B unicode-range rule ok`)
 }
 console.log(`  latin-ext CSS:    ${fontCheck.cssChecks.length} @font-face rules with unicode-range U+100-2BA verified`)
+
+const languageCheck = await checkLanguagePages(new URL(SITE_URL), liveBuild)
+if (!languageCheck.ok) {
+  console.error(`site build check: FAIL: ${languageCheck.error}`)
+  process.exit(1)
+}
+for (const font of languageCheck.preloadFonts) {
+  console.log(`  preload font:     ${font.href} HTTP 200 content-type=font/woff2 ${font.bytes} B`)
+}
+console.log(`  language pages:   ${languageCheck.pages.map((page) => `${page.lang}=${page.build}`).join(' ')}`)
 
 // A mismatch is the signal this check exists for. With --allow-stale it is
 // reported with the same facts and the exact manual step, but it does not fail
