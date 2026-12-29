@@ -1,7 +1,7 @@
 # R568 proof: raw and cached compile targets, eager graph below 3 MB, automatic p95 limits, osiris trends and the date audit
 
 Date: 2026-12-29. Base commit: `fe6c0d4b` (R567). Version unchanged: `0.1.75`.
-Code commit: `96181d12`. CI run: `52501631055`. Startup/memory gate: `52501631216`.
+Code commit: `96181d12`. Final CI run: `52502436137` (success, 32/32 jobs on `97736859`). Final startup/memory gate: `52502435849` (success on `97736859`).
 
 ## R568-001: raw and cached compile measurements
 
@@ -177,8 +177,8 @@ audit test itself).
   (22/22 artifacts fresh), context-cost check (116 USD figures), root build,
   `build:server`, `check:screenshots` and the full `npm test` plan.
 - Full `npm test` (149 commands): all 149 commands passed locally (plan index 0-145, 147-148 in the plan runner; `self-improvement` passed standalone after the `skillGate.filePath` proxy fix, `r561-memory-floor` passed after the negative-percentage regex fix; the amended `96181d12` is the tested tree for those two fixes).
-- CI run `52501631055` runs on this final proof commit; the previous code-commit run `52497594717` was cancelled when the proof commit superseded it, after 27 of 28 jobs were green (the remaining `Console widths (1/4)` job was still in its checkout step after 27 minutes).
-- Startup/memory gate `52501631216`: success; cold 542.89 ms (limit 800), rss 102.03 MB (limit 218), rss100 139.70 MB (limit 270); raw 156.79 ms, cached 81.78 ms, delta 75.01 ms, cached faster 47.84%; derived limits from 5 GitHub artifacts (see above).
+- CI run `52502436137` on `97736859`: success, 32 of 32 jobs green. The earlier code-commit run `52497594717` was cancelled when a proof commit superseded it, after 27 of 28 jobs were green.
+- Startup/memory gate `52501631216` (on `bd6e69e0`) and `52502435849` (on `97736859`, success): cold 542.89 ms (limit 800), rss 102.03 MB (limit 218), rss100 139.70 MB (limit 270); raw 156.79 ms, cached 81.78 ms, delta 75.01 ms, cached faster 47.84%; derived limits from 5 GitHub artifacts (see above).
 - Artifacts: `tool-group-latency-52497592147` (id `18135101406`) and `startup-profile-52497592147` (id `18134059229`).
 
 ## Commits
