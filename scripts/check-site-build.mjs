@@ -38,6 +38,7 @@ const WAIT_MS = Number(process.env.SITE_LIVE_WAIT_MS ?? (WAIT_FOR_LIVE ? 300000 
 const POLL_MS = Number(process.env.SITE_LIVE_POLL_MS ?? 5000)
 const LATIN_EXT_FONTS = ['jetbrains-mono-latin-ext.woff2', 'jost-latin-ext.woff2', 'source-serif-4-latin-ext.woff2']
 const SITE_LANGS = ['en', 'pl', 'de', 'es', 'fr', 'uk']
+const ENGLISH_LEFTOVERS = ['the most complete working environment for an mcp agent', 'one mcp server with', 'console routes', 'translation keys', 'tools in 53 groups']
 
 function expectedOverride() {
   const index = args.indexOf('--expected')
@@ -119,12 +120,51 @@ async function checkFontsAndCss(pageUrl, html) {
   return { ok: true, cssChecks, fontResults }
 }
 
+function metaDescription(html) {
+  const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map((match) => match[0])
+  const tag = tags.find((candidate) => /\bname=["']description["']/i.test(candidate))
+  if (!tag) return ''
+  return tag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? ''
+}
+
+async function fetchModulePreload(baseUrl, href, cache) {
+  if (cache.has(href)) return cache.get(href)
+  const url = new URL(href, baseUrl)
+  const result = await (async () => {
+    let response
+    try {
+      response = await fetch(url, {
+        redirect: 'follow',
+        headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+        signal: AbortSignal.timeout(20000),
+      })
+    } catch (error) {
+      return { ok: false, error: `could not fetch modulepreload ${url.toString()}: ${error instanceof Error ? error.message : String(error)}` }
+    }
+    const contentType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+    const bytes = (await response.arrayBuffer()).byteLength
+    if (!response.ok) return { ok: false, error: `modulepreload ${url.toString()} answered HTTP ${response.status}` }
+    if (!['text/javascript', 'application/javascript', 'application/ecmascript', 'text/ecmascript'].includes(contentType)) {
+      return { ok: false, error: `modulepreload ${url.toString()} content-type is ${contentType || '(missing)'}, expected text/javascript` }
+    }
+    if (bytes <= 0) return { ok: false, error: `modulepreload ${url.toString()} returned an empty body` }
+    return { ok: true, href, bytes, contentType }
+  })()
+  cache.set(href, result)
+  return result
+}
+
 async function checkLanguagePages(baseUrl, expectedLiveBuild) {
-  // R572: every localized page must answer 200 with the same build id, the
-  // matching <html lang>, and a font preload link whose file answers with
-  // content-type: font/woff2.
+  // R572/R573: every localized page must answer 200 with the same build id,
+  // matching <html lang>, a font preload link and modulepreload links that
+  // answer with a JavaScript content type; title and description must be
+  // localized (no English leftovers on pl/de/es/fr/uk).
   const pages = []
   const preloadFonts = new Map()
+  const modulePreloadCache = new Map()
+  const modulePreloadHrefs = new Set()
+  let englishTitle = null
+  let englishDescription = null
   for (const lang of SITE_LANGS) {
     const pageUrl = new URL(baseUrl.toString())
     pageUrl.searchParams.set('lang', lang)
@@ -147,6 +187,24 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
     const htmlLang = html.match(/<html[^>]*\blang="([^"]+)"/i)?.[1] ?? '(missing)'
     if (htmlLang.toLowerCase() !== lang) {
       return { ok: false, error: `language page ${lang} has <html lang="${htmlLang}">, expected "${lang}"` }
+    }
+    const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').trim()
+    const description = metaDescription(html).trim()
+    if (!title) return { ok: false, error: `language page ${lang} is missing <title>` }
+    if (!description) return { ok: false, error: `language page ${lang} is missing <meta name="description">` }
+    if (lang === 'en') {
+      englishTitle = title
+      englishDescription = description
+    } else {
+      if (title === englishTitle) return { ok: false, error: `language page ${lang} title is still English: ${title}` }
+      if (description === englishDescription) return { ok: false, error: `language page ${lang} meta description is still English` }
+      const haystack = `${title}\n${description}`.toLowerCase()
+      for (const marker of ENGLISH_LEFTOVERS) {
+        if (haystack.includes(marker)) return { ok: false, error: `language page ${lang} has English leftovers in title/description: "${marker}"` }
+      }
+      if (!/[^\x00-\x7F]/.test(title) && !/[^\x00-\x7F]/.test(description)) {
+        return { ok: false, error: `language page ${lang} title and description look untranslated (ASCII only)` }
+      }
     }
     const preloadLinks = [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]).filter((tag) => /rel=["']preload["']/i.test(tag))
     const preload = preloadLinks.find((tag) => /\.woff2/i.test(tag) || /as=["']font["']/i.test(tag)) ?? ''
@@ -175,9 +233,23 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
         return { ok: false, error: `could not fetch preload font ${fontUrl.toString()}: ${error instanceof Error ? error.message : String(error)}` }
       }
     }
-    pages.push({ lang, build, href })
+    const modulepreloadTags = [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]).filter((tag) => /rel=["']modulepreload["']/i.test(tag))
+    if (modulepreloadTags.length === 0) return { ok: false, error: `language page ${lang} is missing modulepreload links` }
+    for (const tag of modulepreloadTags) {
+      const moduleHref = tag.match(/\bhref=["']([^"']+\.js[^"']*)["']/i)?.[1] ?? ''
+      if (!moduleHref) return { ok: false, error: `language page ${lang} has a modulepreload link without a .js href` }
+      const result = await fetchModulePreload(baseUrl, moduleHref, modulePreloadCache)
+      if (!result.ok) return { ok: false, error: result.error }
+      modulePreloadHrefs.add(moduleHref)
+    }
+    pages.push({ lang, build, href, title, description })
   }
-  return { ok: true, pages, preloadFonts: [...preloadFonts.values()] }
+  return {
+    ok: true,
+    pages,
+    preloadFonts: [...preloadFonts.values()],
+    modulePreloads: [...modulePreloadHrefs].map((href) => modulePreloadCache.get(href)).filter((entry) => entry && entry.ok),
+  }
 }
 
 async function fetchLive(url) {
@@ -271,6 +343,8 @@ for (const font of languageCheck.preloadFonts) {
   console.log(`  preload font:     ${font.href} HTTP 200 content-type=font/woff2 ${font.bytes} B`)
 }
 console.log(`  language pages:   ${languageCheck.pages.map((page) => `${page.lang}=${page.build}`).join(' ')}`)
+console.log(`  modulepreloads:   ${languageCheck.modulePreloads.length} JavaScript link(s) HTTP 200 content-type=${languageCheck.modulePreloads[0]?.contentType ?? 'none'} verified`)
+console.log(`  localized meta:  ${languageCheck.pages.map((page) => `${page.lang}=${page.title.slice(0, 24)}`).join(' | ')}`)
 
 // A mismatch is the signal this check exists for. With --allow-stale it is
 // reported with the same facts and the exact manual step, but it does not fail

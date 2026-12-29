@@ -24850,7 +24850,7 @@ async function runI18nSuite(): Promise<void> {
   // R571: server helper modules split out of server-core.ts are server code,
   // like server.ts, server-core.ts and the route modules, so their error text
   // is excluded from the UI Polish-letter backlog scan and included in sources.
-  const serverHelperFiles = new Set(['request-middleware.ts', 'health-helpers.ts', 'http-lifecycle.ts', 'observability-helpers.ts', 'task-stall-helpers.ts'])
+  const serverHelperFiles = new Set(['request-middleware.ts', 'health-helpers.ts', 'http-lifecycle.ts', 'observability-helpers.ts', 'task-stall-helpers.ts', 'sla-metrics-helpers.ts', 'retention-helpers.ts', 'task-sla-helpers.ts'])
   const uiFiles = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => {
     const normalized = file.replace(/\\/g, '/')
     if (!/\.(ts|tsx)$/.test(file)) return false

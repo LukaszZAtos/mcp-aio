@@ -131,6 +131,35 @@ jobs:
           SITE_URL: https://mcp-aio.freebuff.site/
         run: node scripts/check-site-build.mjs --wait-for-live
 
+
+  proof-and-live:
+    name: Proof freshness and live build
+    # R573: proof in console/docs/proof/ must cover the newest functional commit,
+    # and the live build id must match this checkout after a deploy.
+    needs: deploy
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Proof matches the newest functional commit
+        run: node console/scripts/check-proof-freshness.mjs
+      - name: Live build id matches main
+        env:
+          SITE_URL: https://mcp-aio.freebuff.site/
+          DEPLOY_OUTCOME: ${{ needs.deploy.outputs.deploy_outcome }}
+        run: |
+          set -euo pipefail
+          echo "deploy outcome of this run: ${DEPLOY_OUTCOME:-<none>}"
+          if [ "${DEPLOY_OUTCOME:-}" = "success" ]; then
+            node scripts/check-site-build.mjs
+          else
+            node scripts/check-site-build.mjs --allow-stale
+          fi
   drift:
     name: Page against the repository
     # Runs after the deploy job of this commit finishes (or is skipped on the

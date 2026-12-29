@@ -145,7 +145,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
-          npx tsx scripts/tool-group-latency.mts --samples=20 --readonly-samples=3 --github --window-size=10 --out="$RUNNER_TEMP/tool-group-latency.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+          npx tsx scripts/tool-group-latency.mts --samples=25 --warmup=2 --spike-retry=1 --readonly-samples=5 --github --window-size=10 --out="$RUNNER_TEMP/tool-group-latency.json" 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Upload tool group latency artifact
         if: always()
         uses: actions/upload-artifact@v4

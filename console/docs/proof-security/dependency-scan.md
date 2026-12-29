@@ -11,7 +11,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 128 |
+| Medium findings | 129 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
@@ -19,7 +19,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | `server.registerTool(` source matches | 433 |
 | `fetch(` call sites | 151 |
 | `shell: false` occurrences | 37 |
-| Files importing `node:child_process` | 62 |
+| Files importing `node:child_process` | 63 |
 
 ## High findings
 
@@ -60,6 +60,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | child-process-use | `scripts/auth-extension-evidence.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/axe-scan.mts (matches: 1, 244a2448c823c419)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/bench-server.mts (matches: 2, 06424d03372bc9a5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/check-proof-freshness.mjs (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/clean-machine.mjs (matches: 1, bd128cc89d971f88)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/code-mode-eval.mts (matches: 1, b1434a757d8974d5)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/coldstart-profile.mts (matches: 1, bd128cc89d971f88)` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |

@@ -396,3 +396,7 @@ Route modules dropped `@ts-nocheck` and use explicit `R569Deps` interfaces. `Rea
 ## R572 observability/task modules, response waits and language page checks
 
 `server-core.ts` drops to 9,059 lines with `observability-helpers.ts` and `task-stall-helpers.ts` using typed `R569Deps` (five helper modules total, boundary test, eager graph 20,256 B). R557 browser checks wait on network responses. `check-site-build.mjs` verifies six language pages, `<html lang>` and font preload links; CI job **Console audit integration** runs `r571-site-check` and the six-language Audit CSV browser E2E.
+
+## R573 SLA/retention/osiris modules, deterministic latency gate and proof freshness
+
+`server-core.ts` is 6,864 lines after extracting `sla-metrics-helpers.ts`, `retention-helpers.ts` and `task-sla-helpers.ts` with typed `R569Deps`; the eager graph stays 20,256 B. The latency gate uses warmup=2, 25 samples, readonly=5 and one spike retry only when all other samples are within the unchanged limit. `check-site-build.mjs` checks modulepreload links and six-language localized title/description. The **Proof freshness and live build** CI job fails when the newest proof is older than the newest functional commit.

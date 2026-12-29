@@ -208,6 +208,8 @@ export const PLAN = [
   'node tests/checkout-timeout-sim.mjs',
   'tsx tests/r571-module-boundaries.test.ts',
   'tsx tests/r571-site-check.test.ts',
+  'tsx tests/r573-latency-stability.test.ts',
+  'tsx tests/r573-proof-freshness.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -383,6 +385,8 @@ export const SHARDS = [
     'node tests/checkout-timeout-sim.mjs',
     'tsx tests/r571-module-boundaries.test.ts',
     'tsx tests/r571-site-check.test.ts',
+    'tsx tests/r573-latency-stability.test.ts',
+    'tsx tests/r573-proof-freshness.test.ts',
   ],
 ]
 

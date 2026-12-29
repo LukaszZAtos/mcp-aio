@@ -1,0 +1,48 @@
+/**
+ * R573: proof freshness guard fails when the newest proof is older than the
+ * newest functional commit and passes after a matching proof commit.
+ * Run from console/: npx tsx tests/r573-proof-freshness.test.ts
+ */
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const consoleRoot = dirname(dirname(fileURLToPath(import.meta.url)))
+const script = join(consoleRoot, 'scripts', 'check-proof-freshness.mjs')
+const root = mkdtempSync(join(tmpdir(), 'r573-proof-freshness-'))
+const git = (args: string[]) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim()
+const run = () => spawnSync(process.execPath, [script, '--root', root], { encoding: 'utf8' })
+try {
+  git(['init', '-q', '-b', 'main'])
+  git(['config', 'user.email', 'r573@example.invalid'])
+  git(['config', 'user.name', 'R573'])
+  mkdirSync(join(root, 'console/src'), { recursive: true })
+  mkdirSync(join(root, 'console/docs/proof'), { recursive: true })
+  writeFileSync(join(root, 'console/src/app.ts'), 'export const a = 1\n')
+  writeFileSync(join(root, 'console/docs/proof/R1-audit.md'), '# R1\n')
+  git(['add', '.'])
+  git(['commit', '-q', '-m', 'feat(R1): first change'])
+  const first = run()
+  assert.equal(first.status, 0, first.stderr || first.stdout)
+
+  writeFileSync(join(root, 'console/src/app.ts'), 'export const a = 2\n')
+  git(['add', '.'])
+  git(['commit', '-q', '-m', 'feat(R2): second change'])
+  const stale = run()
+  assert.equal(stale.status, 1, 'code commit without matching proof fails')
+  assert.ok(stale.stderr.includes('newest proof is R1-audit.md'), stale.stderr)
+  const codeHash = git(['rev-parse', 'HEAD']).slice(0, 8)
+
+  writeFileSync(join(root, 'console/docs/proof/R2-audit.md'), `# R2\n\nCode: ${codeHash}\n`)
+  git(['add', '.'])
+  git(['commit', '-q', '-m', 'docs(R2): proof'])
+  const fresh = run()
+  assert.equal(fresh.status, 0, fresh.stderr || fresh.stdout)
+  assert.ok(fresh.stdout.includes('PASS proof freshness: R2-audit.md'), fresh.stdout)
+  console.log(`PASS R573 proof freshness: stale proof rejected and R2 proof for ${codeHash} accepted`)
+} finally {
+  rmSync(root, { recursive: true, force: true })
+}

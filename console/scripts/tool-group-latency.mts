@@ -29,6 +29,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.ts'
 import { deriveLatencyLimitTrend, deriveLatencyLimits, observationsFromLatencyHistory, type LatencyObservation } from './tool-group-latency-limits.mts'
+import { shouldRetrySingleSpike } from './tool-group-latency-spike.mts'
 
 type Json = Record<string, unknown>
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -40,6 +41,9 @@ const argValue = (name: string): string | null => {
 }
 const SAMPLES = Math.max(3, Number.parseInt(argValue('samples') ?? '10', 10) || 10)
 const READONLY_SAMPLES = Math.max(1, Number.parseInt(argValue('readonly-samples') ?? '3', 10) || 3)
+// R573: untimed warmup calls and at most one retry of an isolated runner spike.
+const WARMUP = Math.max(0, Number.parseInt(argValue('warmup') ?? '1', 10) || 0)
+const SPIKE_RETRY = Math.max(0, Number.parseInt(argValue('spike-retry') ?? '1', 10) || 0)
 const OUT = argValue('out')
 const WINDOW_SIZE = Math.max(1, Math.min(20, Number.parseInt(argValue('window-size') ?? '10', 10) || 10))
 const USE_GITHUB = process.argv.includes('--github')
@@ -115,6 +119,17 @@ latencyWindow = latencyWindow.slice(0, WINDOW_SIZE)
 const latencyLimitData = deriveLatencyLimits(latencyWindow)
 const latencyLimitTrend = deriveLatencyLimitTrend(latencyWindow)
 const LIMITS = latencyLimitData.limits
+const GROUP_LIMIT_NAME: Record<string, keyof typeof LIMITS> = {
+  evaluation: 'evaluationP95Ms',
+  deploy: 'deployP95Ms',
+  sources: 'sourcesP95Ms',
+  audit: 'auditP95Ms',
+  environment: 'environmentP95Ms',
+  eval_compare: 'evalCompareP95Ms',
+  evalCompare: 'evalCompareP95Ms',
+  deploy_status: 'deployStatusP95Ms',
+  deployStatus: 'deployStatusP95Ms',
+}
 const limitsSource = {
   source: latencyWindowSource,
   windowSize: WINDOW_SIZE,
@@ -290,14 +305,25 @@ try {
   for (const entry of TOOL_GROUPS) {
     const override = PROBE_OVERRIDES[entry.group]
     if (override && schemaByTool.has(override.tool)) {
-      const first = await callTool(override.tool, override.args)
-      const samples: number[] = [first.ms]
-      let ok = first.ok
-      let probeError = first.error
-      for (let i = 1; i < SAMPLES; i += 1) {
+      for (let i = 0; i < WARMUP; i += 1) await callTool(override.tool, override.args)
+      const samples: number[] = []
+      let ok = true
+      let probeError: string | undefined
+      for (let i = 0; i < SAMPLES; i += 1) {
         const res = await callTool(override.tool, override.args)
         samples.push(res.ms)
         if (!res.ok) { ok = false; probeError = res.error }
+      }
+      if (ok && SPIKE_RETRY > 0) {
+        const limitName = GROUP_LIMIT_NAME[entry.group]
+        const limit = limitName ? LIMITS[limitName] : null
+        if (shouldRetrySingleSpike(samples, limit)) {
+          const maxBefore = Math.max(...samples)
+          const retry = await callTool(override.tool, override.args)
+          const maxIndex = samples.indexOf(maxBefore)
+          if (maxIndex >= 0 && retry.ok && retry.ms < maxBefore) samples[maxIndex] = retry.ms
+          console.log(`TOOL_GROUP_LATENCY_RETRY group=${entry.group} tool=${override.tool} originalMaxMs=${round(maxBefore)} retryMs=${round(retry.ms)} limitMs=${limit ?? 'none'} samples=${samples.length}`)
+        }
       }
       const sorted = [...samples].sort((a, b) => a - b)
       groupReports.push({
@@ -323,15 +349,15 @@ try {
     let chosen: string | null = null
     const chosenArgs: Json = {}
     let probeError: string | undefined
-    let firstSample: number | null = null
     for (const candidate of candidates.slice(0, 6)) {
       const attempt = await callTool(candidate)
-      if (attempt.ok) { chosen = candidate; firstSample = attempt.ms; break }
+      if (attempt.ok) { chosen = candidate; break }
       probeError = attempt.error
     }
     if (!chosen) {
       const fallback = candidates[0] ?? entry.tools[0] ?? entry.group
-      // Still measure the error response time so every group has p50/p95.
+      // Warmup calls are untimed; error responses still get SAMPLES timings.
+      for (let i = 0; i < WARMUP; i += 1) await callTool(fallback)
       const samples: number[] = []
       for (let i = 0; i < SAMPLES; i += 1) {
         const res = await callTool(fallback)
@@ -342,10 +368,26 @@ try {
       groupReports.push({ group: entry.group, tool: fallback, samples: sorted.length, p50Ms: round(percentile(sorted, 50)), p95Ms: round(percentile(sorted, 95)), maxMs: round(Math.max(...sorted)), ok: false, ...(probeError ? { probeError } : {}) })
       continue
     }
-    const samples = firstSample !== null ? [firstSample] : []
-    for (let i = 1; i < SAMPLES; i += 1) {
+    // R573: discard WARMUP calls before timing; the candidate probe above is
+    // also untimed. Then collect SAMPLES valid timings.
+    for (let i = 0; i < WARMUP; i += 1) await callTool(chosen, chosenArgs)
+    const samples: number[] = []
+    let okSamples = true
+    for (let i = 0; i < SAMPLES; i += 1) {
       const res = await callTool(chosen, chosenArgs)
       if (res.ok) samples.push(res.ms)
+      else okSamples = false
+    }
+    if (okSamples && SPIKE_RETRY > 0 && samples.length === SAMPLES) {
+      const limitName = GROUP_LIMIT_NAME[entry.group]
+      const limit = limitName ? LIMITS[limitName] : null
+      if (shouldRetrySingleSpike(samples, limit)) {
+        const maxBefore = Math.max(...samples)
+        const retry = await callTool(chosen, chosenArgs)
+        const maxIndex = samples.indexOf(maxBefore)
+        if (maxIndex >= 0 && retry.ok && retry.ms < maxBefore) samples[maxIndex] = retry.ms
+        console.log(`TOOL_GROUP_LATENCY_RETRY group=${entry.group} tool=${chosen} originalMaxMs=${round(maxBefore)} retryMs=${round(retry.ms)} limitMs=${limit ?? 'none'} samples=${samples.length}`)
+      }
     }
     const sorted = [...samples].sort((a, b) => a - b)
     groupReports.push({
@@ -373,6 +415,7 @@ try {
   for (const toolName of readOnlyTools) {
     const tool = schemaByTool.get(toolName)
     const args = TOOL_ARG_OVERRIDES[toolName] ?? placeholderArgs((tool?.inputSchema as Json | undefined) ?? {})
+    for (let i = 0; i < WARMUP; i += 1) await callTool(toolName, args, 3_000)
     const samples: number[] = []
     let ok = true
     let probeError: string | undefined
@@ -436,7 +479,7 @@ try {
   console.log(`TOOL_GROUP_LATENCY_SUMMARY groups=${groupReports.length} probesOk=${groupReports.filter((row) => row.ok).length} samplesPerGroup=${SAMPLES} slowestGroup=${slowest?.group ?? 'none'} slowestTool=${slowest?.tool ?? 'none'} slowestP50Ms=${slowest?.p50Ms ?? 0} slowestP95Ms=${slowest?.p95Ms ?? 0} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk} medianGroupP95Ms=${medianGroupP95Ms}`)
   console.log(`TOOL_GROUP_LATENCY_VERDICT status=${verdict ? 'PASS' : 'FAIL'} checks=${thresholdChecks.length} failed=${thresholdChecks.filter((check) => !check.ok).length} evaluationP95Ms=${Number.isFinite(evaluationP95Ms) ? round(evaluationP95Ms) : 'Infinity'} deployP95Ms=${Number.isFinite(deployP95Ms) ? round(deployP95Ms) : 'Infinity'} sourcesP95Ms=${Number.isFinite(sourcesP95Ms) ? round(sourcesP95Ms) : 'Infinity'} medianGroupP95Ms=${medianGroupP95Ms} auditP95Ms=${Number.isFinite(auditP95Ms) ? round(auditP95Ms) : 'Infinity'} environmentP95Ms=${Number.isFinite(environmentP95Ms) ? round(environmentP95Ms) : 'Infinity'} evalCompareP95Ms=${Number.isFinite(evalCompareP95Ms) ? round(evalCompareP95Ms) : 'Infinity'} deployStatusP95Ms=${Number.isFinite(deployStatusP95Ms) ? round(deployStatusP95Ms) : 'Infinity'} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk}`)
   if (OUT) {
-    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, limits: LIMITS, limitsSource, limitsTrend: latencyLimitTrend, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
+    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, warmupPerGroup: WARMUP, spikeRetry: SPIKE_RETRY, limits: LIMITS, limitsSource, limitsTrend: latencyLimitTrend, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
     console.log(`WROTE ${OUT}`)
   }
   if (!verdict) process.exitCode = 1

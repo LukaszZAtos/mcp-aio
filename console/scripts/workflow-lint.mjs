@@ -80,6 +80,13 @@ const widthsBlock = (() => { try { return jobBlock('widths') } catch { return ''
 expect(!widthsBlock.includes('r571-osiris-browser.mjs'), 'widths shard must not run the Audit browser E2E after R572 moved it out')
 expect(!widthsBlock.includes('r571-site-check.test.ts'), 'widths shard must not run the site-build contract test after R572 moved it out')
 
+// R573: Site version runs the proof freshness and live build job after deploy.
+const siteWorkflow = readFileSync(join(repoRoot, '.github', 'workflows', 'site-version.yml'), 'utf8')
+expect(siteWorkflow.includes('proof-and-live:') && siteWorkflow.includes('name: Proof freshness and live build'), 'site-version.yml must define the proof-and-live job')
+expect(siteWorkflow.includes('node console/scripts/check-proof-freshness.mjs'), 'proof-and-live job must run check-proof-freshness.mjs')
+expect(siteWorkflow.includes('fetch-depth: 0'), 'proof-and-live checkout must fetch full history')
+expect(siteWorkflow.includes('node scripts/check-site-build.mjs'), 'proof-and-live job must check the live build id')
+
 const oldCheckout = [...workflow.matchAll(/actions\/checkout@(v\d+)/g)].filter((m) => Number(m[1].slice(1)) < 7)
 expect(oldCheckout.length === 0, `workflow uses actions/checkout older than v7: ${oldCheckout.map((m) => m[0]).join(', ')}`)
 

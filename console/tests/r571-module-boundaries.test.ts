@@ -33,6 +33,18 @@ const modules: Record<string, { exports: string[]; minLines: number }> = {
     minLines: 250,
     exports: ['createTaskStallHelpers', 'R569Deps', 'OSIRIS_STALL_ALERTS_MAX', 'OSIRIS_STALL_DAILY_KEY_MAX_AGE_MS'],
   },
+  'src/server/sla-metrics-helpers.ts': {
+    minLines: 250,
+    exports: ['createSlaMetricsHelpers', 'R569Deps', 'SlaMetricsChainState'],
+  },
+  'src/server/retention-helpers.ts': {
+    minLines: 1500,
+    exports: ['createRetentionHelpers', 'R569Deps', 'RetentionScheduleConfig', 'RetentionRuntimeState'],
+  },
+  'src/server/task-sla-helpers.ts': {
+    minLines: 220,
+    exports: ['createTaskSlaHelpers', 'R569Deps'],
+  },
 }
 
 for (const [file, spec] of Object.entries(modules)) {
@@ -60,7 +72,7 @@ assert.deepEqual(anyLines, [], `server-core.ts has loose any types: ${anyLines.m
 assert.ok(!/@ts-nocheck/.test(core), 'server-core.ts must not use @ts-nocheck')
 
 const coreLines = core.split('\n').length
-assert.ok(coreLines < 9200, `server-core.ts has ${coreLines} lines, expected below 9200 after the R572 split`)
+assert.ok(coreLines < 7000, `server-core.ts has ${coreLines} lines, expected below 7000 after the R573 split`)
 const routeRegistrations = core.match(/await \(await import\('\.\/src\/server\/routes\/r569-routes-[^']+'\)\)\.register\(/g) ?? []
 assert.equal(routeRegistrations.length, 43, 'all 43 route modules stay dynamic imports registered by server-core')
 
@@ -76,6 +88,9 @@ assert.ok(core.includes('interface RetentionPruneRunInput'), 'RetentionPruneRunI
 for (const [file, factory, argNames] of [
   ['src/server/observability-helpers.ts', 'createObservabilityHelpers', ['stores', 'slaDelivery', 'maxHistoryFileBytes', 'listTasksWithTrends']],
   ['src/server/task-stall-helpers.ts', 'createTaskStallHelpers', ['stores', 'slaDelivery', 'maxHistoryFileBytes', 'osirisStallAlertFile']],
+  ['src/server/sla-metrics-helpers.ts', 'createSlaMetricsHelpers', ['stores', 'slaDelivery', 'slaMetricsExportsDir', 'slaMetricsChainFile', 'maxHistoryFileBytes', 'loadSlaMetricsExport']],
+  ['src/server/retention-helpers.ts', 'createRetentionHelpers', ['stores', 'slaDelivery', 'maxHistoryFileBytes', 'osirisStallAlertFile', 'readSlaMetricsChainState', 'readTaskArchiveResignState', 'retentionRuntime']],
+  ['src/server/task-sla-helpers.ts', 'createTaskSlaHelpers', ['stores', 'slaDelivery', 'currentTaskSurfacePin', 'emitTaskOtel', 'maybeEmitSlaDigest', 'maybeEmitOsirisStalled']],
 ] as const) {
   const source = read(file)
   const iface = source.slice(source.indexOf('export interface R569Deps'), source.indexOf('}', source.indexOf('export interface R569Deps')) + 1)
@@ -84,4 +99,4 @@ for (const [file, factory, argNames] of [
   assert.ok(core.includes(`} = ${factory}(`) || core.includes(`} = ${factory}({`), `server-core calls ${factory}`)
 }
 
-console.log(`PASS R571/R572 module boundaries: server-core ${coreLines} lines, 5 helper/middleware modules, typed R569Deps, 43 dynamic route imports, no loose any`)
+console.log(`PASS R571/R572/R573 module boundaries: server-core ${coreLines} lines, 8 helper/middleware modules, typed R569Deps, 43 dynamic route imports, no loose any`)

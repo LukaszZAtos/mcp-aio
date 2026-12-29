@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R573 SLA/retention/osiris modules below 7k lines, deterministic latency gate, modulepreload/meta site checks and proof freshness job (29 December 2026)
+
+- **R573-001 server-core below 7,000 lines**: `src/server/sla-metrics-helpers.ts`, `src/server/retention-helpers.ts` and `src/server/task-sla-helpers.ts` take typed `R569Deps`; `server-core.ts` drops from 9,058 to 6,864 lines (eight helper modules total). Import-boundary test covers all modules, typed deps, no loose any, 43 dynamic routes and the new line limit; eager graph stays 20,256 B (<2.2 MB).
+- **R573-002 deterministic latency gate**: `tool-group-latency.mts` adds untimed warmup calls (`--warmup`), more samples and a single-spike guard (`tool-group-latency-spike.mts`, `--spike-retry`): one sample is retried only when it is the sole spike and all other samples are within the limit; no limit was raised. Gate runs `--samples=25 --warmup=2 --spike-retry=1 --readonly-samples=5`.
+- **R573-003 site checks**: `check-site-build.mjs` verifies every `modulepreload` link returns HTTP 200 with a JavaScript content type, and checks `title` and `meta description` on six languages for missing/English-leftover localization.
+- **R573-004 proof freshness job**: new Site version job **Proof freshness and live build** runs `check-proof-freshness.mjs` (newest `R*-` proof must match newest functional commit and mention its hash) and checks live build id after deploy; `check-proof-freshness.mjs` tested with a stale-proof temp repo.
+
 ### R572 observability/task helper modules, R557 event waits, six-language site check and integration CI job (29 December 2026)
 
 - **R572-001 server-core observability/task split**: `src/server/observability-helpers.ts` (SLA digest history, effectiveness alerts, daily SLA digest) and `src/server/task-stall-helpers.ts` (osiris stall history/meta and stall alerts) take typed `R569Deps` objects; `server-core.ts` drops from 9,546 to 9,059 lines. The import-boundary test covers both modules, typed deps, no loose any and the 43 dynamic route registrations; eager graph stays 20,256 B (<2.2 MB).

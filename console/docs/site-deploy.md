@@ -207,3 +207,7 @@ node scripts/check-site-build.mjs            # must exit 0
 ## R571 live font and CSS verification
 
 `scripts/check-site-build.mjs` now also fetches the three `*-latin-ext.woff2` files and requires HTTP 200, `content-type: font/woff2`, a non-empty body and `@font-face` `unicode-range: U+100-2BA` rules in the inline or linked CSS. A wrong content type or a missing rule fails the check even with `--allow-stale`.
+
+## R573 proof freshness and live build job
+
+`site-version.yml` adds job **Proof freshness and live build** after `deploy`: it fetches full history, runs `console/scripts/check-proof-freshness.mjs` (the newest `R*-` proof must be at/after the newest functional commit, match its round and mention its commit hash) and runs `check-site-build.mjs` strictly after a deploy or with `--allow-stale` when no deploy credential was present. The site check now verifies all `modulepreload` links (HTTP 200, JavaScript content type) and localized `title`/`meta description` on all six languages.
