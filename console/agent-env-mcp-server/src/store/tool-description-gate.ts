@@ -19,12 +19,29 @@ import { dirname } from 'node:path'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import { writeLog } from '../lib/structured-log.js'
-import { scanToolDescription, type ToolDescriptionFinding } from '../lib/tool-description-guard.js'
+import {
+  changedToolDefinitionFields,
+  scanToolDescription,
+  toolDefinitionMetadataHash,
+  toolDefinitionMetadataParts,
+  type ToolDescriptionFinding,
+  type ToolDefinitionMetadata,
+} from '../lib/tool-description-guard.js'
 
 export type ToolDescriptionGuardMode = 'enforce' | 'log-only'
 export type ToolDescriptionSubjectKind = 'tool' | 'resource' | 'prompt' | 'skill'
 
 export const DEFAULT_PENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+/** R581: opt-in flag for hashing the whole tool definition (default off, old behavior). */
+export const TOOL_GATE_METADATA_ENV = 'MCP_TOOL_GATE_METADATA'
+
+export function toolGateMetadataEnabled(): boolean {
+  const raw = (process.env[TOOL_GATE_METADATA_ENV] ?? process.env.AGENT_ENV_TOOL_DESCRIPTION_METADATA ?? '')
+    .trim()
+    .toLowerCase()
+  return raw === '1' || raw === 'true' || raw === 'on' || raw === 'yes'
+}
 
 export interface ApprovedToolDescription {
   tool: string
@@ -32,6 +49,12 @@ export interface ApprovedToolDescription {
   subjectKind?: ToolDescriptionSubjectKind
   objectKind?: ToolDescriptionSubjectKind
   hash: string
+  /** R581: description-only digest kept so flag-off mode and legacy migration stay compatible. */
+  descriptionHash?: string
+  /** R581: full definition digest (description + title + annotations + schemas) when metadata mode is on. */
+  metadataHash?: string
+  /** R581: per-field digests used to report which definition field changed. */
+  metadataParts?: Record<string, string>
   description: string
   approvedAt: string
   approvedBy: string
@@ -48,6 +71,13 @@ export interface PendingToolDescription {
   kind: 'new' | 'changed' | 'suspicious'
   hash: string
   previousHash: string | null
+  /** R581: metadata-mode digests and changed field names for the approval diff. */
+  descriptionHash?: string
+  previousDescriptionHash?: string
+  metadataHash?: string
+  metadataParts?: Record<string, string>
+  previousMetadataParts?: Record<string, string>
+  changedFields?: string[]
   description: string
   previousDescription: string | null
   findings: ToolDescriptionFinding[]
@@ -107,6 +137,8 @@ export interface ToolDescriptionGateState {
   expiryTemplates?: number[]
   /** R557: how long before expiry an operator notification fires. */
   expiryNoticeLeadMs?: number
+  /** R581: count of legacy description-hash approvals migrated into metadata hashes. */
+  metadataMigrations?: number
   /** R557: key -> expiresAt already notified, so each entry notifies once. */
   expiryNotifications?: Record<string, string>
   approved: Record<string, ApprovedToolDescription>
@@ -140,6 +172,8 @@ export interface ToolDescriptionGateStatus {
   expiryTemplates: number[]
   expiryNoticeLeadMs: number
   lastStartupPruned: number
+  metadataHashEnabled: boolean
+  metadataMigrations: number
   approvedCount: number
   approvedByKind: Record<ToolDescriptionSubjectKind, number>
   pending: PendingToolDescription[]
@@ -236,6 +270,7 @@ export class ToolDescriptionGateStore {
       defaultExpiryDays: null,
       expiryTemplates: [7, 30],
       expiryNoticeLeadMs: 24 * 60 * 60 * 1000,
+      metadataMigrations: 0,
       expiryNotifications: {},
       approved: {},
       pending: {},
@@ -283,6 +318,10 @@ export class ToolDescriptionGateStore {
               parsed.expiryNoticeLeadMs <= 8760 * 60 * 60 * 1000
                 ? Math.round(parsed.expiryNoticeLeadMs)
                 : 24 * 60 * 60 * 1000,
+            metadataMigrations:
+              typeof parsed.metadataMigrations === 'number' && Number.isFinite(parsed.metadataMigrations)
+                ? Math.max(0, Math.floor(parsed.metadataMigrations))
+                : 0,
             expiryNotifications:
               parsed.expiryNotifications && typeof parsed.expiryNotifications === 'object'
                 ? Object.fromEntries(
@@ -404,9 +443,14 @@ export class ToolDescriptionGateStore {
     return record
   }
 
-  /** R550 compatibility wrapper for tool descriptions. */
-  inspectRegistration(tool: string, description: string, knownTools?: string[]): ToolDescriptionCallDecision {
-    return this.inspectSubject({ subjectKind: 'tool', subject: tool, description, knownTools })
+  /** R550 compatibility wrapper for tool descriptions; R581 adds optional definition metadata. */
+  inspectRegistration(
+    tool: string,
+    description: string,
+    knownTools?: string[],
+    metadata?: ToolDefinitionMetadata,
+  ): ToolDescriptionCallDecision {
+    return this.inspectSubject({ subjectKind: 'tool', subject: tool, description, knownTools, metadata })
   }
 
   /** Synchronous scan used while tools, resources, prompts and skills register. */
@@ -415,25 +459,36 @@ export class ToolDescriptionGateStore {
     subject: string
     description: string
     knownTools?: string[]
+    metadata?: ToolDefinitionMetadata
   }): ToolDescriptionCallDecision {
     const subjectKind = input.subjectKind
     const subject = input.subject
     const key = subjectKey(subjectKind, subject)
     const scan = scanToolDescription({ name: subject, description: input.description, knownTools: input.knownTools })
+    const descriptionHash = scan.hash
+    const metadataMode = subjectKind === 'tool' && toolGateMetadataEnabled()
+    const metadataParts = metadataMode
+      ? toolDefinitionMetadataParts({ description: input.description, ...(input.metadata ?? {}) })
+      : undefined
+    const activeHash = metadataParts ? toolDefinitionMetadataHash(metadataParts) : descriptionHash
     const now = new Date().toISOString()
     const mode = this.effectiveMode()
     if (!this.state.bootstrapped) {
       if (scan.suspicious) {
         const existing = this.state.pending[key]
-        if (!existing || existing.hash !== scan.hash) {
+        if (!existing || existing.hash !== activeHash) {
           this.state.pending[key] = {
             tool: subject,
             subject,
             subjectKind,
             objectKind: subjectKind,
             kind: 'suspicious',
-            hash: scan.hash,
+            hash: activeHash,
             previousHash: null,
+            descriptionHash,
+            ...(metadataParts
+              ? { metadataHash: activeHash, metadataParts, changedFields: ['description'] }
+              : {}),
             description: input.description,
             previousDescription: null,
             findings: scan.findings,
@@ -446,22 +501,24 @@ export class ToolDescriptionGateStore {
             kind: 'suspicious_description',
             tool: subject,
             subjectKind,
-            hash: scan.hash,
+            hash: activeHash,
             previousHash: null,
             findings: scan.findings,
             message: `baseline ${subjectKind} description has suspicious findings (${scan.classes.join(',')})`,
           })
           this.persist()
         }
-        return this.decisionFor({ subjectKind, subject, hash: scan.hash, findings: scan.findings, mode, reason: 'suspicious' })
+        return this.decisionFor({ subjectKind, subject, hash: activeHash, findings: scan.findings, mode, reason: 'suspicious' })
       }
-      if (!this.state.approved[key] || this.state.approved[key]!.hash !== scan.hash) {
+      if (!this.state.approved[key] || this.state.approved[key]!.hash !== activeHash) {
         this.state.approved[key] = {
           tool: subject,
           subject,
           subjectKind,
           objectKind: subjectKind,
-          hash: scan.hash,
+          hash: activeHash,
+          descriptionHash,
+          ...(metadataParts ? { metadataHash: activeHash, metadataParts } : {}),
           description: input.description,
           approvedAt: now,
           approvedBy: 'baseline',
@@ -476,7 +533,7 @@ export class ToolDescriptionGateStore {
         subject,
         subjectKind,
         objectKind: subjectKind,
-        hash: scan.hash,
+        hash: activeHash,
         reason: 'trusted',
         findings: scan.findings,
         pending: null,
@@ -486,8 +543,45 @@ export class ToolDescriptionGateStore {
     }
     this.prunePending(Date.now())
     this.expireDueApprovals(Date.now())
-    const approved = this.state.approved[key]
-    if (approved && approved.hash === scan.hash) {
+    let approved = this.state.approved[key]
+    // R581: when metadata mode is enabled, migrate a legacy description-only
+    // approval once, without creating a pending block or an alert. The migration
+    // is idempotent: after the first write metadataHash matches on every later
+    // registration and on restart.
+    if (
+      metadataMode &&
+      approved &&
+      !approved.metadataHash &&
+      (approved.hash === descriptionHash || approved.descriptionHash === descriptionHash)
+    ) {
+      const migrated: ApprovedToolDescription = {
+        ...approved,
+        hash: activeHash,
+        descriptionHash,
+        metadataHash: activeHash,
+        metadataParts,
+      }
+      this.state.approved[key] = migrated
+      this.state.metadataMigrations = (this.state.metadataMigrations ?? 0) + 1
+      this.state.updatedAt = now
+      this.persist()
+      approved = migrated
+      writeLog({
+        level: 'info',
+        msg: `tool description gate: migrated legacy hash for ${subjectKind} ${subject} to metadata digest`,
+        tool: subject,
+      })
+    }
+    const approvedMatches = metadataMode
+      ? Boolean(approved && (approved.metadataHash === activeHash || approved.hash === activeHash))
+      : Boolean(
+          approved &&
+            (approved.hash === descriptionHash ||
+              // A metadata-mode approval carries a metadata hash; its stored
+              // descriptionHash keeps it trusted when the flag is turned off.
+              (Boolean(approved.metadataHash) && approved.descriptionHash === descriptionHash)),
+        )
+    if (approvedMatches) {
       if (this.state.pending[key]) {
         delete this.state.pending[key]
         this.persist()
@@ -499,7 +593,7 @@ export class ToolDescriptionGateStore {
         subject,
         subjectKind,
         objectKind: subjectKind,
-        hash: scan.hash,
+        hash: activeHash,
         reason: 'trusted',
         findings: scan.findings,
         pending: null,
@@ -511,15 +605,26 @@ export class ToolDescriptionGateStore {
       ? scan.suspicious ? 'suspicious' : 'new'
       : scan.suspicious ? 'suspicious' : 'changed'
     const existing = this.state.pending[key]
-    if (!existing || existing.hash !== scan.hash) {
+    if (!existing || existing.hash !== activeHash) {
+      const changedFields = metadataParts
+        ? approved?.metadataParts
+          ? changedToolDefinitionFields(approved.metadataParts, metadataParts)
+          : ['description']
+        : undefined
       this.state.pending[key] = {
         tool: subject,
         subject,
         subjectKind,
         objectKind: subjectKind,
         kind: changeKind,
-        hash: scan.hash,
+        hash: activeHash,
         previousHash: approved?.hash ?? null,
+        descriptionHash,
+        ...(approved ? { previousDescriptionHash: approved.descriptionHash ?? (approved.metadataHash ? undefined : approved.hash) } : {}),
+        ...(metadataParts
+          ? { metadataHash: activeHash, metadataParts, ...(changedFields ? { changedFields } : {}) }
+          : {}),
+        ...(approved?.metadataParts ? { previousMetadataParts: approved.metadataParts } : {}),
         description: input.description,
         previousDescription: approved?.description ?? null,
         findings: scan.findings,
@@ -533,7 +638,7 @@ export class ToolDescriptionGateStore {
           kind: 'new_tool',
           tool: subject,
           subjectKind,
-          hash: scan.hash,
+          hash: activeHash,
           previousHash: null,
           findings: scan.findings,
           message: scan.suspicious
@@ -541,26 +646,30 @@ export class ToolDescriptionGateStore {
             : `new ${subjectKind} is waiting for explicit approval`,
         })
       } else {
+        const fieldSuffix =
+          changedFields && changedFields.length > 0 && changedFields.some((field) => field !== 'description')
+            ? ` (${changedFields.join(', ')})`
+            : ''
         this.alert({
           kind: 'description_changed',
           tool: subject,
           subjectKind,
-          hash: scan.hash,
+          hash: activeHash,
           previousHash: approved.hash,
           findings: scan.findings,
           message: scan.suspicious
             ? `${subjectKind} description changed with suspicious findings (${scan.classes.join(',')})`
-            : `${subjectKind} description changed and is waiting for explicit approval`,
+            : `${subjectKind} description changed${fieldSuffix} and is waiting for explicit approval`,
         })
       }
       this.persist()
     }
     const pendingNow = this.state.pending[key]
-    const effectiveKind = pendingNow && pendingNow.hash === scan.hash ? pendingNow.kind : changeKind
+    const effectiveKind = pendingNow && pendingNow.hash === activeHash ? pendingNow.kind : changeKind
     return this.decisionFor({
       subjectKind,
       subject,
-      hash: scan.hash,
+      hash: activeHash,
       findings: scan.findings,
       mode,
       reason: effectiveKind === 'suspicious' ? 'suspicious' : effectiveKind === 'changed' ? 'changed' : 'new',
@@ -629,6 +738,7 @@ export class ToolDescriptionGateStore {
   async inspectCall(input: {
     tool: string
     description: string
+    metadata?: ToolDefinitionMetadata
     arguments: unknown
     sessionId?: string | null
     tokenId?: string | null
@@ -643,6 +753,7 @@ export class ToolDescriptionGateStore {
       subjectKind,
       subject,
       description: input.description,
+      metadata: input.metadata,
     })
     if (registration.action === 'allow' && registration.reason === 'trusted') return registration
     const now = new Date().toISOString()
@@ -727,6 +838,9 @@ export class ToolDescriptionGateStore {
       objectKind: kind,
       hash: pending.hash,
       description: pending.description,
+      ...(pending.descriptionHash ? { descriptionHash: pending.descriptionHash } : {}),
+      ...(pending.metadataHash ? { metadataHash: pending.metadataHash } : {}),
+      ...(pending.metadataParts ? { metadataParts: pending.metadataParts } : {}),
       approvedAt: now,
       approvedBy: actor,
       expiresAt: normalizedExpiry,
@@ -805,6 +919,9 @@ export class ToolDescriptionGateStore {
       kind: 'changed',
       hash: approved.hash,
       previousHash: approved.hash,
+      ...(approved.descriptionHash ? { descriptionHash: approved.descriptionHash, previousDescriptionHash: approved.descriptionHash } : {}),
+      ...(approved.metadataHash ? { metadataHash: approved.metadataHash } : {}),
+      ...(approved.metadataParts ? { metadataParts: approved.metadataParts, previousMetadataParts: approved.metadataParts } : {}),
       description: approved.description,
       previousDescription: approved.description,
       findings: [],
@@ -853,6 +970,9 @@ export class ToolDescriptionGateStore {
         kind: 'changed',
         hash: approved.hash,
         previousHash: approved.hash,
+        ...(approved.descriptionHash ? { descriptionHash: approved.descriptionHash, previousDescriptionHash: approved.descriptionHash } : {}),
+        ...(approved.metadataHash ? { metadataHash: approved.metadataHash } : {}),
+        ...(approved.metadataParts ? { metadataParts: approved.metadataParts, previousMetadataParts: approved.metadataParts } : {}),
         description: approved.description,
         previousDescription: approved.description,
         findings: [],
@@ -981,6 +1101,8 @@ export class ToolDescriptionGateStore {
       subjectKind: kind,
       objectKind: kind,
       hash,
+      ...(pending.previousMetadataParts ? { metadataHash: hash, metadataParts: pending.previousMetadataParts } : {}),
+      ...(pending.previousDescriptionHash ? { descriptionHash: pending.previousDescriptionHash } : {}),
       description,
       approvedAt: now,
       approvedBy: actor,
@@ -1252,6 +1374,8 @@ export class ToolDescriptionGateStore {
       expiryTemplates: this.effectiveExpiryTemplates(),
       expiryNoticeLeadMs: this.effectiveExpiryNoticeLeadMs(),
       lastStartupPruned: this.lastStartupPruned,
+      metadataHashEnabled: toolGateMetadataEnabled(),
+      metadataMigrations: this.state.metadataMigrations ?? 0,
       approvedCount: Object.keys(this.state.approved).length,
       approvedByKind,
       pending: Object.values(this.state.pending)

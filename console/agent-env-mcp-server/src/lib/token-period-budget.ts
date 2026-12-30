@@ -23,6 +23,27 @@ export const TOKEN_BUDGET_DEFAULT_FORECAST_THRESHOLD_PCT = 80
 export const TOKEN_BUDGET_DEFAULT_MODE: TokenBudgetMode = 'enforce'
 export const TOKEN_BUDGET_DEFAULT_PERIOD: TokenBudgetPeriod = 'day'
 
+/**
+ * R581: built-in default budget policy applied to new keys when the owner has
+ * not configured a policy and the token request does not opt out. Existing
+ * keys are never rewritten by this policy. It is a safety cap with hard
+ * cutoff, deliberately large for normal local use.
+ */
+export const BUILTIN_DEFAULT_TOKEN_BUDGET: Readonly<TokenBudgetConfig> = Object.freeze({
+  period: 'day',
+  limitTokens: 1_000_000,
+  limitUsd: 10,
+  limitCalls: 1000,
+  warningPct: 80,
+  mode: 'enforce',
+  inputUsdPerMTok: null,
+  outputUsdPerMTok: null,
+})
+
+export function builtinDefaultTokenBudget(): TokenBudgetConfig {
+  return { ...BUILTIN_DEFAULT_TOKEN_BUDGET }
+}
+
 export interface TokenBudgetScopedOverride {
   enabled?: boolean
   limitTokens?: number | null

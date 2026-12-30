@@ -115,10 +115,15 @@ async function buildTokenBudgetRows(): Promise<Array<Record<string, unknown>>> {
   return out
 }
 
-function tokenBudgetsPayload(items: Array<Record<string, unknown>>) {
+async function tokenBudgetsPayload(items: Array<Record<string, unknown>>) {
+  const defaultPolicy = await stores.tokens.getDefaultBudgetPolicy().catch(() => null)
   return {
     defaultMode: TOKEN_BUDGET_DEFAULT_MODE,
     defaultWarningPct: TOKEN_BUDGET_DEFAULT_WARNING_PCT,
+    defaultPolicy: defaultPolicy?.policy ?? null,
+    defaultPolicySource: defaultPolicy?.source ?? 'disabled',
+    defaultPolicyEnabled: defaultPolicy?.enabled === true,
+    defaultPolicyBuiltin: defaultPolicy?.builtin ?? null,
     items,
   }
 }

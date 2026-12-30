@@ -6,6 +6,9 @@ owner decision.
 
 ## Highlights
 
+- **Tool definition gate v2 (R581)**: `MCP_TOOL_GATE_METADATA=on` (default off) covers description, title, annotations and input/output schemas with a canonical digest; any field change blocks with `changedFields` until approval; legacy description hashes migrate once and idempotently without blocking startup; flag off is unchanged. Tests: `console/tests/r581-gate-metadata.test.ts`.
+- **Default per-key budget policy (R581)**: new keys receive a hard-cutoff default budget (`day`, 1,000 calls, 1,000,000 tokens, USD 10, warning 80%, enforce) unless they opt out (`budget: null` or `useDefaultBudget: false`); admins can read/change/disable/restore it via `/api/token-budgets/defaults`; existing keys are unchanged; visible in `/api/token-budgets`, `keyCostLimits`, `_meta.tokenBudget` and the Costs `Default key budget` panel. Tests: `console/tests/r581-default-budget-policy.test.ts`.
+- **Queue R582-R586**: updated with R581 findings in `console/docs/research/round43-task-queue.md` (conformance A-F scorecard, header-keyed metering, public site demo, metadata poisoning scan/diff UI, Access-view policy opt-out/history).
 - **2027-03-30 readiness research (R580)**: fresh 2026-12-30 sources in `console/docs/research/round43-2026-12-30.md`, the compliance plan in `docs/architecture/SPEC-2027-03-30-READINESS.md`, and the selected R581-R585 queue in `console/docs/research/round43-task-queue.md`. All six named SEPs are still open/unmerged; SEP-3498, SEP-2792 and SEP-3371 are on the 2027-03-30 targeted list (soft freeze 2027-01-15, SDK beta 2027-02-13, hard freeze 2027-02-28). SEP-2792 stays opt-in behind `MCP_USER_LANGUAGE=on`; no draft SEP is implemented and no code, version or dependency changed in R580.
 - **osiris next-round brief history**: `osiris_round_results` in `brief` mode
   now saves each round as `osiris-round-brief-R<round>.json`, updates

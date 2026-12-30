@@ -43,6 +43,75 @@ export function toolDescriptionHash(text: string): string {
   return createHash('sha256').update(text.replace(/\r\n/g, '\n').trim(), 'utf8').digest('hex')
 }
 
+/** R581: extra tool definition fields covered by the definition approval gate. */
+export interface ToolDefinitionMetadata {
+  title?: string | null
+  annotations?: Record<string, unknown> | null
+  inputSchema?: unknown
+  outputSchema?: unknown
+}
+
+export function normalizeToolGateText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim() : ''
+}
+
+function canonicalToolGateValue(value: unknown): unknown {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value === 'string' || typeof value === 'boolean') return value
+  if (Array.isArray(value)) return value.map((item) => canonicalToolGateValue(item))
+  if (typeof value === 'object') {
+    const source = value as Record<string, unknown>
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(source).sort()) {
+      const entry = source[key]
+      if (entry === undefined || typeof entry === 'function' || typeof entry === 'symbol') continue
+      out[key] = canonicalToolGateValue(entry)
+    }
+    return out
+  }
+  return null
+}
+
+function hashGateValue(value: unknown): string {
+  return createHash('sha256').update(JSON.stringify(canonicalToolGateValue(value)), 'utf8').digest('hex')
+}
+
+/** Per-field hashes of the tool definition (description + title + annotations + schemas). */
+export function toolDefinitionMetadataParts(
+  input: { description: string } & ToolDefinitionMetadata,
+): Record<string, string> {
+  const annotations =
+    input.annotations && typeof input.annotations === 'object' && !Array.isArray(input.annotations)
+      ? input.annotations
+      : {}
+  return {
+    description: hashGateValue(normalizeToolGateText(input.description)),
+    title: hashGateValue(normalizeToolGateText(input.title)),
+    annotations: hashGateValue(annotations),
+    inputSchema: hashGateValue(input.inputSchema === undefined ? null : input.inputSchema),
+    outputSchema: hashGateValue(input.outputSchema === undefined ? null : input.outputSchema),
+  }
+}
+
+/** R581: stable digest over all gated tool definition fields. */
+export function toolDefinitionMetadataHash(parts: Record<string, string>): string {
+  const ordered = ['description', 'title', 'annotations', 'inputSchema', 'outputSchema']
+    .map((key) => `${key}:${parts[key] ?? ''}`)
+    .join('\n')
+  return createHash('sha256').update(`mcp-aio/tool-definition/v2\n${ordered}`, 'utf8').digest('hex')
+}
+
+export function changedToolDefinitionFields(
+  previous: Record<string, string> | null | undefined,
+  next: Record<string, string>,
+): string[] {
+  if (!previous) return []
+  return ['description', 'title', 'annotations', 'inputSchema', 'outputSchema'].filter(
+    (key) => (previous[key] ?? '') !== (next[key] ?? ''),
+  )
+}
+
 function detectHomoglyphs(text: string): ToolDescriptionFinding[] {
   const findings: ToolDescriptionFinding[] = []
   const words = text.split(/\s+/)

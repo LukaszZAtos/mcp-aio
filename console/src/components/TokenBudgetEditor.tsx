@@ -84,6 +84,9 @@ interface TokenBudgetEditorProps {
   items: TokenBudgetEditorRow[]
   defaultMode: BudgetMode | null
   defaultWarningPct: number | null
+  /** R581: default budget policy for new keys. */
+  defaultPolicy?: BudgetConfigInfo | null
+  defaultPolicySource?: string | null
   onSaved: () => void | Promise<void>
 }
 
@@ -274,6 +277,8 @@ export default function TokenBudgetEditor({
   items,
   defaultMode,
   defaultWarningPct,
+  defaultPolicy = null,
+  defaultPolicySource = null,
   onSaved,
 }: TokenBudgetEditorProps) {
   const initialBudget = items[0]?.budget ?? null
@@ -305,6 +310,16 @@ export default function TokenBudgetEditor({
   const presetImportRef = useRef<HTMLInputElement | null>(null)
   const [presetFeedback, setPresetFeedback] = useState<string | null>(null)
   const [presetError, setPresetError] = useState<string | null>(null)
+  const [defaultPolicyEnabled, setDefaultPolicyEnabled] = useState(defaultPolicy !== null)
+  const [policyPeriod, setPolicyPeriod] = useState<BudgetPeriod>(defaultPolicy?.period ?? 'day')
+  const [policyLimitCalls, setPolicyLimitCalls] = useState(inputValue(defaultPolicy?.limitCalls ?? 1000))
+  const [policyLimitTokens, setPolicyLimitTokens] = useState(inputValue(defaultPolicy?.limitTokens ?? 1_000_000))
+  const [policyLimitUsd, setPolicyLimitUsd] = useState(inputValue(defaultPolicy?.limitUsd ?? 10))
+  const [policyWarningPct, setPolicyWarningPct] = useState(inputValue(defaultPolicy?.warningPct ?? 80))
+  const [policyMode, setPolicyMode] = useState<BudgetMode>(defaultPolicy?.mode ?? 'enforce')
+  const [defaultPolicyBusy, setDefaultPolicyBusy] = useState(false)
+  const [defaultPolicyFeedback, setDefaultPolicyFeedback] = useState<string | null>(null)
+  const [defaultPolicyError, setDefaultPolicyError] = useState<string | null>(null)
 
   const selected = useMemo(
     () => items.find((item) => item.tokenId === selectedId) ?? items[0] ?? null,
@@ -320,6 +335,19 @@ export default function TokenBudgetEditor({
       ) ?? null
     )
   }
+
+  useEffect(() => {
+    setDefaultPolicyEnabled(defaultPolicy !== null)
+    if (defaultPolicy) {
+      setPolicyPeriod(defaultPolicy.period)
+      setPolicyLimitCalls(inputValue(defaultPolicy.limitCalls))
+      setPolicyLimitTokens(inputValue(defaultPolicy.limitTokens))
+      setPolicyLimitUsd(inputValue(defaultPolicy.limitUsd))
+      setPolicyWarningPct(inputValue(defaultPolicy.warningPct ?? 80))
+      setPolicyMode(defaultPolicy.mode)
+    }
+    setDefaultPolicyError(null)
+  }, [defaultPolicy, defaultPolicySource])
 
   useEffect(() => {
     if (!selected) return
@@ -861,13 +889,214 @@ export default function TokenBudgetEditor({
     }
   }
 
+  function buildDefaultPolicyPayload(): Record<string, unknown> | string {
+    const parsedCalls = parseOptionalNumber(policyLimitCalls)
+    const parsedTokens = parseOptionalNumber(policyLimitTokens)
+    const parsedUsd = parseOptionalNumber(policyLimitUsd)
+    if (Number.isNaN(parsedCalls) || Number.isNaN(parsedTokens) || Number.isNaN(parsedUsd)) {
+      return __t('r551.budget.errorNumber')
+    }
+    if (parsedCalls !== null && (!Number.isInteger(parsedCalls) || parsedCalls < 1)) return __t('r551.budget.errorCalls')
+    if (parsedTokens !== null && (!Number.isInteger(parsedTokens) || parsedTokens < 1)) return __t('r551.budget.errorTokens')
+    if (parsedUsd !== null && parsedUsd <= 0) return __t('r551.budget.errorUsd')
+    const parsedWarning = parseOptionalNumber(policyWarningPct)
+    if (parsedWarning === null || Number.isNaN(parsedWarning) || parsedWarning < 1 || parsedWarning > 100) {
+      return __t('r551.budget.errorWarning')
+    }
+    if (parsedCalls === null && parsedTokens === null && parsedUsd === null) return __t('r551.budget.errorLimit')
+    return {
+      period: policyPeriod,
+      limitCalls: parsedCalls,
+      limitTokens: parsedTokens,
+      limitUsd: parsedUsd,
+      warningPct: Math.round(parsedWarning),
+      mode: policyMode,
+    }
+  }
+
+  async function saveDefaultPolicy() {
+    setDefaultPolicyError(null)
+    setDefaultPolicyFeedback(null)
+    const payload = buildDefaultPolicyPayload()
+    if (typeof payload === 'string') {
+      setDefaultPolicyError(payload)
+      return
+    }
+    setDefaultPolicyBusy(true)
+    try {
+      await apiRequest('/api/token-budgets/defaults', {
+        method: 'PUT',
+        body: JSON.stringify({ policy: payload }),
+      })
+      setDefaultPolicyEnabled(true)
+      setDefaultPolicyFeedback(__t('r581.defaultBudget.saved'))
+      await onSaved()
+    } catch (err) {
+      setDefaultPolicyError(err instanceof Error ? err.message : __t('r581.defaultBudget.error'))
+    } finally {
+      setDefaultPolicyBusy(false)
+    }
+  }
+
+  async function disableDefaultPolicy() {
+    setDefaultPolicyError(null)
+    setDefaultPolicyFeedback(null)
+    setDefaultPolicyBusy(true)
+    try {
+      await apiRequest('/api/token-budgets/defaults', {
+        method: 'PUT',
+        body: JSON.stringify({ enabled: false }),
+      })
+      setDefaultPolicyEnabled(false)
+      setDefaultPolicyFeedback(__t('r581.defaultBudget.disabled'))
+      await onSaved()
+    } catch (err) {
+      setDefaultPolicyError(err instanceof Error ? err.message : __t('r581.defaultBudget.error'))
+    } finally {
+      setDefaultPolicyBusy(false)
+    }
+  }
+
+  const defaultPolicyPanel = (
+    <div
+      className="rounded-md border border-line bg-canvas/40 p-3 space-y-2"
+      data-default-budget-policy
+      data-default-budget-source={defaultPolicySource ?? 'builtin'}
+      data-default-budget-enabled={defaultPolicyEnabled ? 'true' : 'false'}
+    >
+      <div>
+        <h4 className="text-body font-medium text-ink">{__t('r581.defaultBudget.title')}</h4>
+        <p className="text-micro text-muted-ink">{__t('r581.defaultBudget.hint')}</p>
+      </div>
+      {!defaultPolicyEnabled && (
+        <p className="text-micro font-medium text-warn" data-default-budget-disabled>
+          {__t('r581.defaultBudget.disabled')}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.periodLabel')}</span>
+          <select
+            data-default-budget-period
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+            value={policyPeriod}
+            onChange={(event) => setPolicyPeriod(event.target.value as BudgetPeriod)}
+            disabled={defaultPolicyBusy}
+          >
+            <option value="day">{__t('r551.budget.periodDay')}</option>
+            <option value="week">{__t('r551.budget.periodWeek')}</option>
+            <option value="month">{__t('r551.budget.periodMonth')}</option>
+          </select>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.callsLabel')}</span>
+          <input
+            data-default-budget-calls
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+            inputMode="numeric"
+            value={policyLimitCalls}
+            onChange={(event) => setPolicyLimitCalls(event.target.value)}
+            placeholder={__t('r551.budget.unlimitedPlaceholder')}
+            disabled={defaultPolicyBusy}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.tokensLabel')}</span>
+          <input
+            data-default-budget-tokens
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+            inputMode="numeric"
+            value={policyLimitTokens}
+            onChange={(event) => setPolicyLimitTokens(event.target.value)}
+            placeholder={__t('r551.budget.unlimitedPlaceholder')}
+            disabled={defaultPolicyBusy}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.usdLabel')}</span>
+          <input
+            data-default-budget-usd
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+            inputMode="decimal"
+            value={policyLimitUsd}
+            onChange={(event) => setPolicyLimitUsd(event.target.value)}
+            placeholder={__t('r551.budget.unlimitedPlaceholder')}
+            disabled={defaultPolicyBusy}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.warningLabel')}</span>
+          <input
+            data-default-budget-warning
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 font-mono text-body text-ink"
+            inputMode="numeric"
+            value={policyWarningPct}
+            onChange={(event) => setPolicyWarningPct(event.target.value)}
+            disabled={defaultPolicyBusy}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-micro text-muted-ink">{__t('r551.budget.modeLabel')}</span>
+          <select
+            data-default-budget-mode
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-body text-ink"
+            value={policyMode}
+            onChange={(event) => setPolicyMode(event.target.value as BudgetMode)}
+            disabled={defaultPolicyBusy}
+          >
+            <option value="enforce">{modeLabel('enforce')}</option>
+            <option value="log-only">{modeLabel('log-only')}</option>
+            <option value="report">{modeLabel('report')}</option>
+          </select>
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-default-budget-save
+          onClick={() => void saveDefaultPolicy()}
+          disabled={defaultPolicyBusy}
+          className="rounded-md border border-accent/60 bg-accent/10 px-3 py-1.5 text-micro font-medium text-accent hover:bg-accent/20 disabled:opacity-50 cursor-pointer"
+        >
+          {defaultPolicyBusy ? __t('r551.budget.saving') : __t('r551.budget.save')}
+        </button>
+        <button
+          type="button"
+          data-default-budget-disable
+          onClick={() => void disableDefaultPolicy()}
+          disabled={defaultPolicyBusy || !defaultPolicyEnabled}
+          className="rounded-md border border-danger/60 px-3 py-1.5 text-micro text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
+        >
+          {__t('r581.defaultBudget.disable')}
+        </button>
+        {defaultPolicyFeedback && (
+          <span className="text-micro text-ok" role="status" data-default-budget-feedback>
+            {defaultPolicyFeedback}
+          </span>
+        )}
+        {defaultPolicyError && (
+          <span className="text-micro text-danger" role="alert" data-default-budget-error>
+            {defaultPolicyError}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+
   if (items.length === 0) {
-    return <p className="text-body text-muted-ink">{__t('r551.budget.noTokens')}</p>
+    return (
+      <div className="mt-4 space-y-3">
+        {defaultPolicyPanel}
+        <p className="text-body text-muted-ink">{__t('r551.budget.noTokens')}</p>
+      </div>
+    )
   }
 
   return (
-    <section className="mt-4 space-y-3 rounded-lg border border-line bg-surface p-4" aria-labelledby="token-budget-editor-title">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <>
+      {defaultPolicyPanel}
+      <section className="mt-4 space-y-3 rounded-lg border border-line bg-surface p-4" aria-labelledby="token-budget-editor-title">
+        <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 id="token-budget-editor-title" className="text-body font-medium text-ink">
             {__t('r551.budget.title')}
@@ -1505,6 +1734,7 @@ export default function TokenBudgetEditor({
           {__t('r551.budget.clear')}
         </button>
       </div>
-    </section>
+      </section>
+    </>
   )
 }

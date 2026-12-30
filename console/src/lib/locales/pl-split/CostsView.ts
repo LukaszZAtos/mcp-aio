@@ -208,4 +208,10 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r565.budget.presetExportFilters': 'Eksportuj filtry',
   'r565.budget.presetExportedFilters': 'Wyeksportowano filtry: {0}',
   'r565.budget.presetImportInvalidKind': 'Nieobslugiwany typ pliku presetow',
+  'r581.defaultBudget.disable': 'Wyłącz domyślny budżet',
+  'r581.defaultBudget.disabled': 'Domyślny budżet jest wyłączony.',
+  'r581.defaultBudget.error': 'Nie udało się zapisać domyślnej polityki budżetu.',
+  'r581.defaultBudget.hint': 'Stosowany do nowych kluczy bez własnego budżetu. Istniejące klucze nie zmieniają budżetu. Wyłącz go tutaj albo pomiń przy tworzeniu klucza.',
+  'r581.defaultBudget.saved': 'Zapisano domyślną politykę budżetu.',
+  'r581.defaultBudget.title': 'Domyślny budżet klucza',
 }

@@ -106,6 +106,7 @@ import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type 
 import { getToolCallUsage, installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { TokenBudgetStore } from './store/token-budgets.js'
 import { ToolDescriptionGateStore } from './store/tool-description-gate.js'
+import type { ToolDefinitionMetadata } from './lib/tool-description-guard.js'
 import { ConfigAuditStore } from './store/config-audit.js'
 import { RuntimeSettingsStore } from './store/runtime-settings.js'
 import { ConfigAuditKeyringStore } from './store/config-audit-keyring.js'
@@ -2247,6 +2248,7 @@ function installPolicyGuardAndFilter(
     let effectiveOutputSchema: z.ZodTypeAny | undefined
     let validationOutputSchema: z.ZodTypeAny | undefined
     let toolDescriptionForGate = ''
+    let toolGateMetadata: ToolDefinitionMetadata | undefined
     if (toolConfig && typeof toolConfig === 'object') {
       const cfg = toolConfig as {
         title?: string
@@ -2309,9 +2311,6 @@ function installPolicyGuardAndFilter(
         siblings: groupToolsByName.get(group) ?? [],
       })
       toolDescriptionForGate = effectiveDescription
-      if (!options.internalCatalog) {
-        stores.toolDescriptionGate.inspectRegistration(name, effectiveDescription, knownToolNamesForGate)
-      }
       const icons = modernFields ? groupIcons(group) : undefined
       // R116: a paid tool shows its maximum price, currency and validity period
       // in `_meta.paid` before the call. With the switch off (default) nothing
@@ -2359,6 +2358,23 @@ function installPolicyGuardAndFilter(
         },
         ...(icons ? { icons } : {}),
         group,
+      }
+      // R581: bind the approval gate to the complete registered definition,
+      // not just its description. Schemas are the same JSON schema objects the
+      // catalogue exposes; the flag decides whether the digest uses them.
+      toolGateMetadata = {
+        title,
+        annotations: cfg.annotations ?? {},
+        inputSchema: catalogEntry.inputSchema ?? null,
+        outputSchema: catalogEntry.outputSchema ?? null,
+      }
+      if (!options.internalCatalog) {
+        stores.toolDescriptionGate.inspectRegistration(
+          name,
+          effectiveDescription,
+          knownToolNamesForGate,
+          toolGateMetadata,
+        )
       }
     }
 
@@ -2419,6 +2435,7 @@ function installPolicyGuardAndFilter(
         const gate = await stores.toolDescriptionGate.inspectCall({
           tool: name,
           description: toolDescriptionForGate,
+          metadata: toolGateMetadata,
           arguments: rawArgs,
           sessionId: mcpRequestStateStorage.getStore()?.sessionId ?? options.sessionId,
           tokenId: mcpRequestStateStorage.getStore()?.tokenId ?? options.mrtr?.tokenId ?? null,

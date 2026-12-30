@@ -117,6 +117,17 @@ Every create, update and delete is written to the configuration audit trail.
   state=warning` (same fields for exceeded/preflight claim), so below-threshold
   usage and repeated charges do not flood the log.
 
+## R581 default policy for new keys (hard cutoff, owner disable/opt-out)
+
+New keys receive a default budget policy unless they opt out. The built-in policy (used when no policy file exists) is a day window with `limitCalls: 1000`, `limitTokens: 1_000_000`, `limitUsd: 10`, `warningPct: 80`, `mode: "enforce"` (hard cutoff). It protects a newly minted key from a runaway loop or leaked key until an operator sets a tighter budget.
+
+- **Operator policy:** `GET /api/token-budgets/defaults` returns `{ policy, source, enabled, builtin }` where `source` is `builtin`, `configured` or `disabled`. `PUT /api/token-budgets/defaults` accepts `{ policy: { period, limitCalls?, limitTokens?, limitUsd?, warningPct?, mode? } }` (also `defaultPolicy`, `budget` or a direct budget object); `{ enabled: false }` or `{ policy: null }` disables the policy for future keys. `DELETE /api/token-budgets/defaults` restores the built-in policy. Every change is written to the config audit trail (`limit` category, target `token-budgets.defaults`). Invalid policies (for example no limit) return HTTP 400 with the parser error.
+- **Per-key opt-out:** `POST /api/tokens` with `budget: null` or `useDefaultBudget: false` creates an unbudgeted key. An explicit budget in the same request always wins over the default policy. The token create audit row includes the applied `budget` and the create response returns it beside `record`/`token`.
+- **Existing keys unchanged:** the policy is a create-time template stored in `token-budget-policy.json` beside `tokens.json`. Changing or disabling it never rewrites existing token records; existing budgets and counters stay as they were. Existing unbudgeted keys before this feature stay unbudgeted.
+- **Metering and console:** a key created with the policy has a normal `budget` record, so the existing preflight hard cutoff (`429`, `Retry-After`, `TOKEN_BUDGET_EXCEEDED`, `_meta.tokenBudget`, logs/traces) applies unchanged. `GET /api/token-budgets` and `GET /api/observability/tools` (`keyCostLimits`) include `defaultPolicy`, `defaultPolicySource` and `defaultPolicyEnabled`. The Costs budget editor shows a `Default key budget` panel (`data-default-budget-policy`) with period, calls, tokens, USD, warning and mode fields, Save and Disable controls; it stays visible even when there are no keys yet.
+
+Tests: `tests/r581-default-budget-policy.test.ts` covers built-in/custom policy, below-limit calls, hard cutoff on the third call, per-key opt-out, global disable, existing keys unchanged, metering API/meta and the console panel. Proof: `console/docs/proof/R581-audit.md`.
+
 Tests: `tests/key-cost-limits.test.ts`, `tests/token-budget.test.ts`,
 `tests/r551-budget-editor.test.ts` (validation, log-only, group enforcement,
 model inheritance, config audit), `tests/r552-budget-preview.test.ts`

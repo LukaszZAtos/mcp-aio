@@ -533,6 +533,8 @@ export function register(app: Express, deps: R569Deps): void {
       defaultSessionId: z.string().max(64).nullable().optional(),
       expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
       budget: z.unknown().optional(),
+      // R581: false opts this new key out of the default budget policy.
+      useDefaultBudget: z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -544,6 +546,7 @@ export function register(app: Express, deps: R569Deps): void {
         ...parsed.data,
         defaultSessionId: parsed.data.defaultSessionId?.trim() || null,
         ...(parsed.data.budget !== undefined ? { budget: parsed.data.budget } : {}),
+        ...(parsed.data.useDefaultBudget !== undefined ? { useDefaultBudget: parsed.data.useDefaultBudget } : {}),
       })
       await recordConfigAudit(req, {
         category: 'key',
@@ -556,12 +559,14 @@ export function register(app: Express, deps: R569Deps): void {
           role: created.record.role,
           scopes: created.record.scopes,
           active: created.record.active,
+          budget: created.budget,
         },
       })
       // Plaintext token returned ONCE directly without redaction of the newly minted token string
       res.status(201).setHeader('Cache-Control', 'no-store').json({
         record: created.record,
         token: created.token,
+        budget: created.budget,
       })
     } catch (error: any) {
       sendRedactedJson(res, 400, { error: describeError(error) })

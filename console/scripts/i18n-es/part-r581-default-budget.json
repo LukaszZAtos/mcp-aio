@@ -1,0 +1,8 @@
+{
+  "r581.defaultBudget.title": "Presupuesto predeterminado por clave",
+  "r581.defaultBudget.hint": "Se aplica a las claves nuevas sin presupuesto propio. Las claves existentes conservan su presupuesto actual. Desactívalo aquí o exclúyelo al crear una clave.",
+  "r581.defaultBudget.disable": "Desactivar presupuesto predeterminado",
+  "r581.defaultBudget.disabled": "El presupuesto predeterminado está desactivado.",
+  "r581.defaultBudget.saved": "Política de presupuesto predeterminada guardada.",
+  "r581.defaultBudget.error": "No se pudo guardar la política de presupuesto predeterminada."
+}

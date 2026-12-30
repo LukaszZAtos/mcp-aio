@@ -1,0 +1,8 @@
+{
+  "r581.defaultBudget.title": "Standardbudget pro Schlüssel",
+  "r581.defaultBudget.hint": "Gilt für neue Schlüssel ohne eigenes Budget. Bestehende Schlüssel behalten ihr aktuelles Budget. Deaktiviere ihn hier oder wähle beim Erstellen eines Schlüssels dagegen.",
+  "r581.defaultBudget.disable": "Standardbudget deaktivieren",
+  "r581.defaultBudget.disabled": "Standardbudget ist aus.",
+  "r581.defaultBudget.saved": "Standardbudget-Richtlinie gespeichert.",
+  "r581.defaultBudget.error": "Standardbudget-Richtlinie konnte nicht gespeichert werden."
+}

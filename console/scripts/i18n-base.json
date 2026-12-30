@@ -13568,5 +13568,35 @@
     "key": "callHealth.latencyLimits.empty",
     "pl": "Brak danych o progach.",
     "en": "No limit history yet."
+  },
+  {
+    "key": "r581.defaultBudget.title",
+    "pl": "Domyślny budżet klucza",
+    "en": "Default key budget"
+  },
+  {
+    "key": "r581.defaultBudget.hint",
+    "pl": "Stosowany do nowych kluczy bez własnego budżetu. Istniejące klucze nie zmieniają budżetu. Wyłącz go tutaj albo pomiń przy tworzeniu klucza.",
+    "en": "Applied to new keys without their own budget. Existing keys keep their current budget. Disable it here or opt out when creating a key."
+  },
+  {
+    "key": "r581.defaultBudget.disable",
+    "pl": "Wyłącz domyślny budżet",
+    "en": "Disable default budget"
+  },
+  {
+    "key": "r581.defaultBudget.disabled",
+    "pl": "Domyślny budżet jest wyłączony.",
+    "en": "Default budget is off."
+  },
+  {
+    "key": "r581.defaultBudget.saved",
+    "pl": "Zapisano domyślną politykę budżetu.",
+    "en": "Default budget policy saved."
+  },
+  {
+    "key": "r581.defaultBudget.error",
+    "pl": "Nie udało się zapisać domyślnej polityki budżetu.",
+    "en": "Could not save the default budget policy."
   }
 ]

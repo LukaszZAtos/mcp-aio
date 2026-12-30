@@ -127,6 +127,24 @@ and reject buttons, alerts and the mode toggle.
   hash, description and actor and `after: { approved: false, pendingKind:
   changed }`.
 
+## R581 definition metadata digest (flag `MCP_TOOL_GATE_METADATA=on`)
+
+With `MCP_TOOL_GATE_METADATA=on` (alias `AGENT_ENV_TOOL_DESCRIPTION_METADATA`; default off) the approval hash covers the whole registered tool definition, not only the description text:
+
+- `description` (normalized line endings and trim, as before);
+- `title`;
+- `annotations` (all present fields, including `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`);
+- `inputSchema` (the JSON schema the catalogue exposes, after `toSafeJsonSchema` and strict object normalization);
+- `outputSchema` (the effective output JSON schema when present).
+
+The digest uses a canonical JSON form (sorted object keys, undefined fields omitted, arrays in order), so a harmless key reorder, whitespace in the description or empty/omitted annotations produce the same digest and do not block. A change to any of the five fields alone creates a `changed` pending record with `changedFields` naming the changed field (for example `inputSchema`) and blocks calls until an operator approves. Approving stores `metadataHash`, `metadataParts` and `descriptionHash`; unapprove, expire and restore keep those fields so the diff and restore stay accurate.
+
+Resources, prompts and skills keep the old description-only hash even when the flag is on. Without the flag the behavior is byte-identical to R550-R557 (tool metadata is ignored).
+
+**Legacy migration:** when the flag is first enabled against an existing gate file, an approved tool whose old `hash` matches the current description hash is migrated in place on its first registration to the metadata digest: `hash`/`metadataHash` are set, `descriptionHash` is kept, a `metadataMigrations` counter increments once and no pending block or alert is created. The migration is idempotent in the same process and across restarts; old approved entries therefore do not block startup. Turning the flag off again trusts entries by `descriptionHash`, so a metadata-mode approval does not start blocking old clients.
+
+Tests: `tests/r581-gate-metadata.test.ts` covers flag-off compatibility, input-schema-only block, title/annotations/output-schema blocks, canonical no-op changes, one-time migration and restart idempotence. Proof: `console/docs/proof/R581-audit.md`.
+
 Tests: `tests/tool-description-gate.test.ts` (R550),
 `tests/r551-subject-gate.test.ts` (subject kinds, pending TTL cleanup, resource,
 prompt and skill blocks and approvals), `tests/r552-gate-approve-all.test.ts`

@@ -1,0 +1,8 @@
+{
+  "r581.defaultBudget.title": "Budget par défaut par clé",
+  "r581.defaultBudget.hint": "S'applique aux nouvelles clés sans budget propre. Les clés existantes conservent leur budget actuel. Désactivez-le ici ou refusez-le lors de la création d'une clé.",
+  "r581.defaultBudget.disable": "Désactiver le budget par défaut",
+  "r581.defaultBudget.disabled": "Le budget par défaut est désactivé.",
+  "r581.defaultBudget.saved": "Politique de budget par défaut enregistrée.",
+  "r581.defaultBudget.error": "Impossible d'enregistrer la politique de budget par défaut."
+}

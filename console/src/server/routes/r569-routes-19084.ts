@@ -44,6 +44,62 @@ export function register(app: Express, deps: R569Deps): void {
     z,
   } = deps
 
+  // R581: default budget policy applied to new keys. Absence of a stored policy
+  // means the built-in hard-cutoff cap; PUT {enabled:false} disables it.
+  app.get('/api/token-budgets/defaults', requireScope('admin'), requireOperatorRole, async (_req, res) => {
+    try {
+      const info = await stores.tokens.getDefaultBudgetPolicy()
+      sendRedactedJson(res, 200, { ok: true, ...info })
+    } catch (error: any) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+  app.put('/api/token-budgets/defaults', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>
+      let raw: unknown = body
+      if (body && typeof body === 'object' && !Array.isArray(body)) {
+        if ('policy' in body) raw = body.policy
+        else if ('defaultPolicy' in body) raw = body.defaultPolicy
+        else if ('budget' in body) raw = body.budget
+        else if (body.enabled === false) raw = null
+      }
+      const before = await stores.tokens.getDefaultBudgetPolicy()
+      const result = await stores.tokens.setDefaultBudgetPolicy(raw)
+      if (!result.ok) {
+        sendRedactedJson(res, 400, { ok: false, error: result.error })
+        return
+      }
+      const after = await stores.tokens.getDefaultBudgetPolicy()
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: result.policy === null ? 'delete' : 'update',
+        target: 'token-budgets.defaults',
+        before: { policy: before.policy, source: before.source },
+        after: { policy: result.policy, source: result.source },
+      })
+      sendRedactedJson(res, 200, { ok: true, ...after })
+    } catch (error: any) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+  app.delete('/api/token-budgets/defaults', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    try {
+      const before = await stores.tokens.getDefaultBudgetPolicy()
+      const after = await stores.tokens.resetDefaultBudgetPolicy()
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'update',
+        target: 'token-budgets.defaults',
+        before: { policy: before.policy, source: before.source },
+        after: { policy: after.policy, source: after.source },
+      })
+      sendRedactedJson(res, 200, { ok: true, ...after })
+    } catch (error: any) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.put('/api/token-budgets/:tokenId', requireScope('admin'), requireOperatorRole, async (req, res) => {
     await applyTokenBudget(req, res, req.params.tokenId!)
   })

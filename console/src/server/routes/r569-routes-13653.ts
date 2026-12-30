@@ -143,10 +143,14 @@ export function register(app: Express, deps: R569Deps): void {
             hardCutoff: state === 'stop' && snapshot?.blocked === true,
           }
         })
+        const defaultPolicyInfo = await stores.tokens.getDefaultBudgetPolicy().catch(() => null)
         keyCostLimits = {
           restricted: false,
           defaultMode: TOKEN_BUDGET_DEFAULT_MODE,
           defaultWarningPct: TOKEN_BUDGET_DEFAULT_WARNING_PCT,
+          defaultPolicy: defaultPolicyInfo?.policy ?? null,
+          defaultPolicySource: defaultPolicyInfo?.source ?? 'disabled',
+          defaultPolicyEnabled: defaultPolicyInfo?.enabled === true,
           items,
           summary: {
             configured: items.length,

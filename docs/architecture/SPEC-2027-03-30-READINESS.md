@@ -56,12 +56,12 @@ Additional Final proposals shown on the 2027-03-30 page that are not among the s
 ### Before the 2027-01-08 watchlist review (no draft code)
 
 1. Refresh the watchlist with a dated read of the six SEPs, the three Final extension/process proposals and conformance/SDK releases; record merges or status changes. Flag SEP-3498 as the most likely P0 to land first.
-2. Execute the independent product-safety queue in `console/docs/research/round43-task-queue.md` (not protocol drafts):
-   - **R581** tool definition approval gate v2 (description + schema + annotations digest, flag-gated).
-   - **R582** default per-key cost policy for new keys.
-   - **R583** conformance A-F scorecard from the pinned summary (no CI job; D15 stays open).
-   - **R584** metering/export keyed by `Mcp-Method`/`Mcp-Name`.
-   - **R585** public site demo of dry-run and description approval (after R581 wording is settled).
+2. Execute the independent product-safety queue in `console/docs/research/round43-task-queue.md` (not protocol drafts). R581 delivered the tool definition approval gate v2 and the default per-key budget policy; the updated queue is **R582-R586**:
+   - **R582** conformance A-F scorecard from the pinned summary (no CI job; D15 stays open).
+   - **R583** metering/export keyed by `Mcp-Method`/`Mcp-Name`.
+   - **R584** public site demo of dry-run and description/metadata approval.
+   - **R585** metadata poisoning scan and gate diff UI.
+   - **R586** default budget policy hint/opt-out/history in the Access view.
 3. Keep SEP-2792 flag off by default; re-run its existing tests when touched.
 
 ### After 2027-01-15 soft freeze (only merged/Final changes)
@@ -75,7 +75,7 @@ Additional Final proposals shown on the 2027-03-30 page that are not among the s
 
 - Upgrade `@modelcontextprotocol/client`/`server` only when a release (for example 2.6.1 or a 2027 draft-supporting release) exists and a dedicated round runs its regression proof; keep T107/R347 blocked until then.
 - Re-pin conformance if a newer official release ships; treat new scenarios as a separate baseline decision. Do not add a CI conformance job without D15.
-- Run the pinned official audit on the final tree; update the scorecard (R583) and record results in `console/docs/mcp-conformance.md`.
+- Run the pinned official audit on the final tree; update the scorecard (R582) and record results in `console/docs/mcp-conformance.md`.
 - At hard freeze: freeze wire/schema changes, update this plan with Final status per SEP, and keep only fixes for merged requirements.
 
 ### Release and after (2027-03-30)

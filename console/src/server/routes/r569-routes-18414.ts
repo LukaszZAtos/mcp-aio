@@ -108,7 +108,7 @@ export function register(app: Express, deps: R569Deps): void {
       }
       const caller = (req as unknown as Request & { caller?: AuthenticatedCaller }).caller
       const canSeeTokenBudgets = Boolean(access.operator && caller && hasScope(caller, 'admin'))
-      const tokenBudgets = canSeeTokenBudgets ? tokenBudgetsPayload(await buildTokenBudgetRows()) : undefined
+      const tokenBudgets = canSeeTokenBudgets ? await tokenBudgetsPayload(await buildTokenBudgetRows()) : undefined
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: report.generatedAt,
@@ -144,7 +144,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: new Date().toISOString(),
-        tokenBudgets: tokenBudgetsPayload(await buildTokenBudgetRows()),
+        tokenBudgets: await tokenBudgetsPayload(await buildTokenBudgetRows()),
         alerts: page.events,
       })
     } catch (error: any) {
@@ -678,7 +678,7 @@ export function register(app: Express, deps: R569Deps): void {
           .send(csv)
         return
       }
-      sendRedactedJson(res, 200, { ok: true, ...tokenBudgetsPayload(await buildTokenBudgetRows()) })
+      sendRedactedJson(res, 200, { ok: true, ...(await tokenBudgetsPayload(await buildTokenBudgetRows())) })
     } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }

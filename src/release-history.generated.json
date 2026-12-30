@@ -6,6 +6,20 @@
       "date": "2026-12-30",
       "changes": [
         {
+          "heading": "R581 tool definition approval gate v2 and default per-key budget policy (30 December 2026)",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "**R581-001 definition metadata gate**: `MCP_TOOL_GATE_METADATA=on` (alias `AGENT_ENV_TOOL_DESCRIPTION_METADATA`, default off) extends the tool approval hash from description text to a canonical digest over description, title, annotations and input/output JSON schemas. A change to any field alone creates a pending `changed` record with `changedFields` and blocks calls until approval; harmless key reorder/whitespace/empty annotations keep the same digest. Legacy description-hash approvals migrate once and idempotently on first registration (`metadataMigrations` counter, no pending block or startup stall); turning the flag off trusts by `descriptionHash`. Resources, prompts and skills keep description-only hashing; flag off behavior is unchanged. `runtime.ts` passes the registered definition metadata on registration and every call. Tests in `console/tests/r581-gate-metadata.test.ts`; docs in `console/docs/tool-description-gate.md`.",
+                "**R581-002 default per-key budget policy**: new keys get a default budget with hard cutoff unless they opt out. Built-in policy: day, 1,000 calls, 1,000,000 tokens, USD 10, warning 80%, enforce. `GET/PUT/DELETE /api/token-budgets/defaults` (admin + operator) returns/sets/disables/restores the policy with config audit (`token-budgets.defaults`); `POST /api/tokens` accepts `budget: null` or `useDefaultBudget: false` to opt out, records the applied budget in the create audit row and returns it in the create response. Existing keys are never rewritten. `GET /api/token-budgets` and `keyCostLimits` expose the policy; `_meta.tokenBudget` metering works unchanged; Costs `TokenBudgetEditor` adds a `Default key budget` panel with Save and Disable controls. Tests in `console/tests/r581-default-budget-policy.test.ts`; `token-budget.test.ts` uses explicit opt-out for its unbudgeted fixture; docs in `console/docs/key-cost-limits.md`.",
+                "**R581-003 docs and six-language UI**: added 6 console keys in all six languages (8,949 keys, 0 gaps), updated site key-count copy and structured data, and refreshed `console/docs/research/round43-task-queue.md` to queue R582-R586 with R581 findings (metadata poisoning scan/diff UI, Access-view policy opt-out/history, conformance A-F, header-keyed metering, site demo).",
+                "**R581-004 proof**: local tsc, targeted and full console plan, Python tests, i18n/security/generated/verify-docs/facts/audit/workflow/build gates and `console/docs/proof/R581-audit.md`."
+              ]
+            }
+          ]
+        },
+        {
           "heading": "R580 fresh 2027-03-30 research, compliance readiness plan and R581-R585 queue (30 December 2026)",
           "blocks": [
             {

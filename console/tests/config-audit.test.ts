@@ -81,7 +81,9 @@ try {
   // Key create + revoke.
   const created = await api<Json>('/api/tokens', {
     method: 'POST',
-    body: JSON.stringify({ label: 'r550-audit-key', role: 'agent', scopes: ['mcp:call'] }),
+    // R581: explicit opt-out keeps this fixture unbudgeted so the first budget
+    // PUT below exercises the audit 'create' action.
+    body: JSON.stringify({ label: 'r550-audit-key', role: 'agent', scopes: ['mcp:call'], useDefaultBudget: false }),
   })
   assert.equal(created.status, 201)
   const tokenId = String(created.body.record.id)

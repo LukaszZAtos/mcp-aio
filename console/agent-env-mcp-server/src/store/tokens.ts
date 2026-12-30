@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
@@ -7,6 +8,7 @@ import { withLock } from '../lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 import { MCP_PROFILE_IDS, sanitizeSessionId, TOOL_GROUPS, type McpProfileId } from '../tools/env.js'
 import {
+  builtinDefaultTokenBudget,
   normalizeTokenBudgetConfig,
   readTokenBudgetConfig,
   type TokenBudgetConfig,
@@ -106,11 +108,73 @@ export function hasScope(caller: { role: 'admin' | 'agent'; scopes: readonly str
   return caller.scopes.includes(required)
 }
 
+export type DefaultBudgetPolicySource = 'builtin' | 'configured' | 'disabled'
+
+export interface DefaultBudgetPolicyInfo {
+  policy: TokenBudgetConfig | null
+  source: DefaultBudgetPolicySource
+  enabled: boolean
+  builtin: TokenBudgetConfig
+}
+
 export class TokenStore {
   private readonly lockDir: string
+  private readonly policyPath: string
 
   constructor(private readonly filePath: string) {
     this.lockDir = join(dirname(filePath), '.locks')
+    this.policyPath = join(dirname(filePath), 'token-budget-policy.json')
+  }
+
+  /** R581: default budget policy for new keys; absent file means the built-in policy. */
+  async getDefaultBudgetPolicy(): Promise<DefaultBudgetPolicyInfo> {
+    const raw = await readFile(this.policyPath, 'utf8').catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    })
+    if (raw === null) {
+      const policy = builtinDefaultTokenBudget()
+      return { policy, source: 'builtin', enabled: true, builtin: builtinDefaultTokenBudget() }
+    }
+    try {
+      const parsed = JSON.parse(raw) as { policy?: unknown }
+      if (parsed && typeof parsed === 'object' && parsed.policy === null) {
+        return { policy: null, source: 'disabled', enabled: false, builtin: builtinDefaultTokenBudget() }
+      }
+      const policy = parsed && typeof parsed === 'object' ? readTokenBudgetConfig(parsed.policy) : null
+      if (policy) return { policy, source: 'configured', enabled: true, builtin: builtinDefaultTokenBudget() }
+    } catch {
+      // A corrupt policy file falls back to the built-in safety cap.
+    }
+    const fallback = builtinDefaultTokenBudget()
+    return { policy: fallback, source: 'builtin', enabled: true, builtin: builtinDefaultTokenBudget() }
+  }
+
+  async setDefaultBudgetPolicy(
+    raw: unknown,
+  ): Promise<{ ok: true; policy: TokenBudgetConfig | null; source: 'configured' | 'disabled' } | { ok: false; error: string }> {
+    const parsed = normalizeTokenBudgetConfig(raw)
+    if (!parsed.ok) return { ok: false, error: parsed.error }
+    return withLock(this.lockDir, 'tokens', async () => {
+      await ensureDir(dirname(this.policyPath))
+      await writeFileAtomic(
+        this.policyPath,
+        `${JSON.stringify(
+          { version: 1, policy: parsed.value, updatedAt: new Date().toISOString() },
+          null,
+          2,
+        )}\n`,
+        { mode: 0o600 },
+      )
+      return { ok: true as const, policy: parsed.value, source: parsed.value === null ? 'disabled' as const : 'configured' as const }
+    })
+  }
+
+  async resetDefaultBudgetPolicy(): Promise<DefaultBudgetPolicyInfo> {
+    return withLock(this.lockDir, 'tokens', async () => {
+      await rm(this.policyPath, { force: true })
+      return { policy: builtinDefaultTokenBudget(), source: 'builtin' as const, enabled: true, builtin: builtinDefaultTokenBudget() }
+    })
   }
 
   async init(): Promise<void> {
@@ -196,12 +260,14 @@ export class TokenStore {
     expiresAt?: string | null
     dpopJkt?: string | null
     budget?: unknown
-  }): Promise<{ record: TokenPublicRecord; token: string }> {
-    let budget: TokenBudgetConfig | null = null
+    /** R581: false opts a new key out of the default budget policy (same as budget: null). */
+    useDefaultBudget?: boolean
+  }): Promise<{ record: TokenPublicRecord; token: string; budget: TokenBudgetConfig | null }> {
+    let explicitBudget: TokenBudgetConfig | null = null
     if (input.budget !== undefined) {
       const parsedBudget = normalizeTokenBudgetConfig(input.budget)
       if (!parsedBudget.ok) throw new Error(parsedBudget.error)
-      budget = parsedBudget.value
+      explicitBudget = parsedBudget.value
     }
     const role = input.role ?? 'agent'
     const defaultScopes: Scope[] =
@@ -241,6 +307,15 @@ export class TokenStore {
         ? new Date(now.getTime() + input.expiresInDays * 86_400_000).toISOString()
         : null
 
+    let budget: TokenBudgetConfig | null = explicitBudget
+    if (input.budget === undefined) {
+      if (input.useDefaultBudget === false) {
+        budget = null
+      } else {
+        budget = (await this.getDefaultBudgetPolicy()).policy
+      }
+    }
+
     const stored: StoredTokenRecord = {
       id: `tok_${randomBytes(5).toString('hex')}`,
       label: input.label.trim(),
@@ -267,7 +342,7 @@ export class TokenStore {
       await this.persist(tokens)
     })
 
-    return { record: this.toPublic(stored), token: rawToken }
+    return { record: this.toPublic(stored), token: rawToken, budget }
   }
 
   async list(): Promise<TokenPublicRecord[]> {

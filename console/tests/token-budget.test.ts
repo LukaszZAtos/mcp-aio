@@ -1309,7 +1309,9 @@ async function runTokenPeriodBudgetTests(): Promise<void> {
     })
     assert.equal('budget' in tokenA.record, false, 'token public record must not expose its budget')
     assert.equal(JSON.stringify(tokenA.record).includes('limitTokens'), false)
-    const tokenB = await mint({ label: 'r210-unbudgeted', role: 'agent', scopes: baseScopes })
+    // R581: new keys get the default budget policy unless they explicitly opt
+    // out; this fixture verifies the old unbudgeted behavior via opt-out.
+    const tokenB = await mint({ label: 'r210-unbudgeted', role: 'agent', scopes: baseScopes, useDefaultBudget: false })
     const tokenReport = await mint({
       label: 'r210-report',
       role: 'agent',

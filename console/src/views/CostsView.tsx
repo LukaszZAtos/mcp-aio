@@ -207,6 +207,8 @@ interface TokenBudgetRowInfo {
 interface TokenBudgetsInfo {
   defaultMode: TokenBudgetMode | null
   defaultWarningPct: number | null
+  defaultPolicy: TokenBudgetConfigInfo | null
+  defaultPolicySource: string | null
   items: TokenBudgetRowInfo[]
 }
 
@@ -566,6 +568,8 @@ function parseTokenBudgets(value: unknown): TokenBudgetsInfo | null {
   return {
     defaultMode: modeOrNull(value.defaultMode),
     defaultWarningPct: numOrNull(value.defaultWarningPct),
+    defaultPolicy: parseTokenBudgetConfig(value.defaultPolicy),
+    defaultPolicySource: strOrNull(value.defaultPolicySource),
     items,
   }
 }
@@ -1080,6 +1084,8 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
               items={data.tokenBudgets.items}
               defaultMode={data.tokenBudgets.defaultMode}
               defaultWarningPct={data.tokenBudgets.defaultWarningPct}
+              defaultPolicy={data.tokenBudgets.defaultPolicy}
+              defaultPolicySource={data.tokenBudgets.defaultPolicySource}
               onSaved={load}
             />
           </Suspense>
