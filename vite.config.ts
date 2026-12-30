@@ -23,4 +23,15 @@ function structuredDataPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), cloudflare(), structuredDataPlugin()],
   server: { port: 5364, strictPort: false },
+  // R578: keep third-party modules in one static vendor chunk so Vite emits a
+  // modulepreload link again after the Vite 8.4/Rolldown chunking change.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'vendor', test: /node_modules/ }],
+        },
+      },
+    },
+  },
 })
