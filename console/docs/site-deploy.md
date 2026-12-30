@@ -225,3 +225,7 @@ Root site `package.json` now reports `0.1.75`, matching `console/package.json`; 
 ## R576 site version and count consistency
 
 Index fallback meta copy, shell facts, MCP Apps sample status and six-language structured data now match the 399-tool site facts and 8,917 console translation keys. The generated JSON-LD snapshot was rebuilt and the build id refreshed before deploy; live checks verify the new build id, six language pages, assets and headers.
+
+## R577 root audit and absent-version surface refresh
+
+The `Root site` CI job runs `bun run security:audit` (`scripts/root-audit.mjs`, wrapping `bun audit --json`) after `bun install --frozen-lockfile`; root dependencies were updated in `bun.lock` to clear the hono/ws advisories while the product version stays 0.1.75. The new osiris brief mode adds one tool-schema parameter, so the measured prefixes are now 208,807 full / 119,453 ops tokens; README, profile cost, context-cost model, site facts and prefix hashes were refreshed together. Site language counts move to 8,927 keys in six languages and structured data was regenerated.

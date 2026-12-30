@@ -13,7 +13,7 @@ surface snapshot, prefix hash, tool count or version.
 | Metric | Value |
 | --- | --- |
 | Tools scanned | 399 |
-| Total schema bytes | 258632 bytes |
+| Total schema bytes | 258862 bytes |
 | `$schema` declared | 399 tools (draft 2020-12: 399; other: 0) |
 | `propertyNames` | 26 schemas / 27 occurrences |
 | `anyOf` | 31 schemas / 53 occurrences |
@@ -24,7 +24,7 @@ surface snapshot, prefix hash, tool count or version.
 | `additionalProperties: false` | 468 object nodes |
 | `additionalProperties: <schema>` | 27 object nodes |
 | `additionalProperties: true` or other | 0 object nodes |
-| Schema `description` keywords | 1543 |
+| Schema `description` keywords | 1544 |
 | Schemas with numeric/length/item bounds | 342 schemas |
 | Regex `pattern` | 9 schemas / 12 occurrences; max length 256; max complexity 528 |
 | Nested object properties (object inside an object property) | 14 schemas / 23 properties |
@@ -32,7 +32,7 @@ surface snapshot, prefix hash, tool count or version.
 | `anyOf` string/object | 1 schema |
 | Maximum schema depth | 9 (`goal_create`, `goal_update`) |
 | Largest schema | 4616 bytes (`continuous_improvement_experiment`) |
-| Metrics digest (SHA-256) | `f5ac4645ace19cb15af42684d01c0009af8b702aa72e3a8f42b1abe8fe864c40` |
+| Metrics digest (SHA-256) | `d6ebeec35b7d86dd602f41bd897e18ae3a1d20c589b933e09243bb0fb984b25b` |
 
 Depth is the maximum JSON nesting below the root input schema (root = 0;
 every nested object or array, including `properties` maps and `anyOf`
@@ -55,8 +55,8 @@ backreferences). It is a sort key, not a regex safety proof.
 | 6 | `goal_create` | 2646 | 9 | 0 | 2 | 0 | 0 |
 | 7 | `orchestrator_submit_task_plan` | 2584 | 7 | 0 | 1 | 0 | 0 |
 | 8 | `optimization_journal_record` | 2303 | 5 | 0 | 0 | 0 | 0 |
-| 9 | `reflection_propose` | 2165 | 6 | 0 | 0 | 0 | 0 |
-| 10 | `agent_create` | 2160 | 7 | 0 | 4 | 0 | 0 |
+| 9 | `osiris_round_results` | 2179 | 7 | 0 | 1 | 0 | 0 |
+| 10 | `reflection_propose` | 2165 | 6 | 0 | 0 | 0 | 0 |
 
 ## Top 10 by schema depth
 
@@ -70,8 +70,8 @@ backreferences). It is a sort key, not a regex safety proof.
 | 6 | `dojo_template_save` | 7 | 3365 | 0 | 0 | 0 | 0 |
 | 7 | `osiris_report` | 7 | 2799 | 0 | 3 | 0 | 0 |
 | 8 | `orchestrator_submit_task_plan` | 7 | 2584 | 0 | 1 | 0 | 0 |
-| 9 | `agent_create` | 7 | 2160 | 0 | 4 | 0 | 0 |
-| 10 | `agent_update` | 7 | 2015 | 0 | 3 | 0 | 0 |
+| 9 | `osiris_round_results` | 7 | 2179 | 0 | 1 | 0 | 0 |
+| 10 | `agent_create` | 7 | 2160 | 0 | 4 | 0 | 0 |
 
 ## Host limits and risk (read 2026-12-22)
 

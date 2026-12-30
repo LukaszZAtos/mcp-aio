@@ -1648,6 +1648,10 @@ jobs:
           bun-version: '1.4.5'
       - name: Install exactly what the lockfile records
         run: bun install --frozen-lockfile
+      # Root site installs from bun.lock, where `npm audit` does not work.
+      # This is the equivalent gate for the root lockfile and runs before build.
+      - name: Audit root dependencies (bun.lock)
+        run: bun run security:audit
       - name: Typecheck
         run: bun run typecheck
       - name: Build

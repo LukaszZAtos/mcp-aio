@@ -27491,7 +27491,7 @@
     },
     "ops": {
       "count": 231,
-      "hash": "9ac5f2dd6da89d37b5de533f938c5bea8e576febb05bb3090d8ce1d3b30f06cb",
+      "hash": "93d23e52e8919693c9f093b4c191c419ed6b839160a3402c1f47cafce7dd7309",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -39207,7 +39207,7 @@
         },
         {
           "name": "osiris_round_results",
-          "title": "Fetch osiris-lite R139 round results and save round input material",
+          "title": "Fetch osiris-lite R139 round results and build the next-round brief",
           "description": "Fetch the osiris-lite R139 export from the mcp/r139/round-results endpoint. When to use: run action; not other tasks (use tool_search). Returns: status and output. Side effects: write or external call. Retry safety: safe_idempotent (same arguments have no extra effect).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -39259,6 +39259,15 @@
                     "maximum": 5000,
                     "minimum": 1,
                     "type": "integer"
+                  },
+                  "mode": {
+                    "default": "fetch",
+                    "description": "fetch (default) downloads and saves R139 results; brief builds and saves the next-round brief from osiris-round-input.json without network access",
+                    "enum": [
+                      "fetch",
+                      "brief"
+                    ],
+                    "type": "string"
                   },
                   "next_round": {
                     "description": "When true keep only records that need attention",
@@ -44203,7 +44212,7 @@
     },
     "full": {
       "count": 399,
-      "hash": "942f2f8457754deb12ade537ac82b9671e9f0baa3e04aceaa79f12047ab57aa1",
+      "hash": "fb56614ac407e2d958e08ff11ff44f950b37f5283a29d8f8a2d0880691bbafd0",
       "tools": [
         {
           "name": "agent_activity",
@@ -64227,7 +64236,7 @@
         },
         {
           "name": "osiris_round_results",
-          "title": "Fetch osiris-lite R139 round results and save round input material",
+          "title": "Fetch osiris-lite R139 round results and build the next-round brief",
           "description": "Fetch the osiris-lite R139 export from the mcp/r139/round-results endpoint. When to use: run action; not other tasks (use tool_search). Returns: status and output. Side effects: write or external call. Retry safety: safe_idempotent (same arguments have no extra effect).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -64279,6 +64288,15 @@
                     "maximum": 5000,
                     "minimum": 1,
                     "type": "integer"
+                  },
+                  "mode": {
+                    "default": "fetch",
+                    "description": "fetch (default) downloads and saves R139 results; brief builds and saves the next-round brief from osiris-round-input.json without network access",
+                    "enum": [
+                      "fetch",
+                      "brief"
+                    ],
+                    "type": "string"
                   },
                   "next_round": {
                     "description": "When true keep only records that need attention",

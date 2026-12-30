@@ -21,6 +21,7 @@
  *   npx tsx scripts/context-cost-check.mts --live --write-hashes  # update expected hashes after a real release
  */
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -37,30 +38,60 @@ export const READ_MULT = 0.10
 export const WRITE_PER_M = INPUT_PER_M * WRITE_MULT
 export const READ_PER_M = INPUT_PER_M * READ_MULT
 
-export const T55_FULL_SCHEMA = 208_749
-export const T55_GATEWAY_SCHEMA = 2_554
-export const R14_CODING_SCHEMA = 21_713
+interface TasksReport {
+  schema?: Record<string, { tokens?: unknown }>
+  tasks?: Array<{ profiles?: Record<string, { inputTokens?: unknown; outputTokens?: unknown; modelCalls?: unknown }> }>
+}
+
+/*
+ * R577: derive the measured constants from the committed task-cost report
+ * (tasks.json, refreshed by eval:task-cost) instead of hard-coding a stale run.
+ * A schema or task-cost refresh now updates the USD model with it, and
+ * context-cost-ci still compares the schema constants with live tools/list.
+ */
+const tasksReport = JSON.parse(
+  readFileSync(new URL('../docs/proof-agent-ux/tasks.json', import.meta.url), 'utf8'),
+) as TasksReport
+
+function measuredSchemaTokens(profile: 'gateway' | 'coding' | 'full'): number {
+  const value = tasksReport.schema?.[profile]?.tokens
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new Error(`tasks.json schema.${profile}.tokens is missing or invalid; run eval:task-cost`)
+  }
+  return value
+}
+
+function measuredTasks(profile: 'gateway' | 'coding' | 'full', schema: number) {
+  const rows = tasksReport.tasks ?? []
+  if (rows.length !== 5) throw new Error(`tasks.json must carry 5 measured tasks; run eval:task-cost`)
+  const input: number[] = []
+  const output: number[] = []
+  const calls: number[] = []
+  for (const row of rows) {
+    const entry = row.profiles?.[profile]
+    if (
+      typeof entry?.inputTokens !== 'number' || !Number.isFinite(entry.inputTokens) || entry.inputTokens <= 0 ||
+      typeof entry.outputTokens !== 'number' || !Number.isFinite(entry.outputTokens) || entry.outputTokens < 0 ||
+      typeof entry.modelCalls !== 'number' || !Number.isInteger(entry.modelCalls) || entry.modelCalls <= 0
+    ) {
+      throw new Error(`tasks.json is missing measured ${profile} task tokens; run eval:task-cost`)
+    }
+    input.push(entry.inputTokens)
+    output.push(entry.outputTokens)
+    calls.push(entry.modelCalls)
+  }
+  return { input, output, calls, schema }
+}
+
+export const T55_FULL_SCHEMA = measuredSchemaTokens('full')
+export const T55_GATEWAY_SCHEMA = measuredSchemaTokens('gateway')
+export const R14_CODING_SCHEMA = measuredSchemaTokens('coding')
 
 export const R14_TASKS = {
-  gateway: {
-    input: [56_606, 56_546, 46_374, 51_538, 43_838],
-    output: [8_871, 16_995, 6_630, 7_084, 4_704],
-    calls: [22, 22, 18, 20, 17],
-    schema: T55_GATEWAY_SCHEMA,
-  },
-  coding: {
-    input: [173_889, 173_834, 173_930, 173_960, 195_671],
-    output: [2_092, 11_498, 2_944, 1_855, 1_724],
-    calls: [8, 8, 8, 8, 9],
-    schema: R14_CODING_SCHEMA,
-  },
-  full: {
-    input: [1_670_242, 1_670_191, 1_670_289, 1_670_317, 1_879_076],
-    output: [2_074, 11_527, 3_564, 1_839, 1_708],
-    calls: [8, 8, 8, 8, 9],
-    schema: T55_FULL_SCHEMA,
-  },
-} as const
+  gateway: measuredTasks('gateway', T55_GATEWAY_SCHEMA),
+  coding: measuredTasks('coding', R14_CODING_SCHEMA),
+  full: measuredTasks('full', T55_FULL_SCHEMA),
+}
 
 export interface CostFigure {
   name: string

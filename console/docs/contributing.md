@@ -398,8 +398,13 @@ daemon, and CI treats that as a failure.
 
 ### Site (`repository root`)
 
+The root site installs from `bun.lock`, so `npm audit` does not work there;
+`bun run security:audit` wraps `bun audit --json` and fails on any advisory.
+The `Root site` CI job runs it after `bun install --frozen-lockfile`.
+
 ```sh
 bun install --frozen-lockfile
+bun run security:audit
 bun run typecheck
 bun run build
 MCP_AIO_DIR=. bun run check:facts

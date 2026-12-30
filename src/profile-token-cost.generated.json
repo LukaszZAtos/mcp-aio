@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T06:29:44.827Z",
+  "generatedAt": "2026-12-30T10:07:00.089Z",
   "protocol": "2026-07-28",
   "script": "console/scripts/profile-token-cost.mts",
   "profileFlag": "--profile <gateway|minimal|coding|orchestrator|research|ops|full> (HTTP: ?profile=<id> or X-MCP-Profile: <id>)",
@@ -50,16 +50,16 @@
       "id": "ops",
       "tools": 231,
       "pages": 1,
-      "jsonChars": 424928,
-      "estimatedTokens": 106232,
+      "jsonChars": 425159,
+      "estimatedTokens": 106290,
       "descriptionChars": 68783
     },
     {
       "id": "full",
       "tools": 399,
       "pages": 1,
-      "jsonChars": 741265,
-      "estimatedTokens": 185317,
+      "jsonChars": 741496,
+      "estimatedTokens": 185374,
       "descriptionChars": 115182
     }
   ]

@@ -3180,6 +3180,56 @@
     "en": "Reason"
   },
   {
+    "key": "audit.osiris.round.action.title",
+    "pl": "Akcja następnej rundy",
+    "en": "Next-round action"
+  },
+  {
+    "key": "audit.osiris.round.action.attention",
+    "pl": "Runda {round} wymaga uwagi: {count} pozycji do zamknięcia.",
+    "en": "Round {round} needs attention: {count} item(s) to close."
+  },
+  {
+    "key": "audit.osiris.round.action.ready",
+    "pl": "Runda {round} jest gotowa: brak pozycji wymagających uwagi.",
+    "en": "Round {round} is ready: no items need attention."
+  },
+  {
+    "key": "audit.osiris.round.brief.preview",
+    "pl": "Podejrzyj brief następnej rundy",
+    "en": "Preview next-round brief"
+  },
+  {
+    "key": "audit.osiris.round.brief.hide",
+    "pl": "Ukryj brief",
+    "en": "Hide brief"
+  },
+  {
+    "key": "audit.osiris.round.brief.loading",
+    "pl": "Ładowanie briefu…",
+    "en": "Loading brief…"
+  },
+  {
+    "key": "audit.osiris.round.brief.empty",
+    "pl": "Brak wygenerowanego briefu. Uruchom narzędzie osiris_round_results w trybie brief.",
+    "en": "No generated brief. Run the osiris_round_results tool in brief mode."
+  },
+  {
+    "key": "audit.osiris.round.brief.error",
+    "pl": "Nie udało się odczytać briefu.",
+    "en": "Could not load the brief."
+  },
+  {
+    "key": "audit.osiris.round.brief.summary",
+    "pl": "Brief {round}: {items} pozycji · gotowe: {ready}",
+    "en": "Brief {round}: {items} item(s) · ready: {ready}"
+  },
+  {
+    "key": "audit.osiris.round.brief.jsonTitle",
+    "pl": "Podgląd JSON briefu",
+    "en": "Brief JSON preview"
+  },
+  {
     "key": "audit.section.calls",
     "pl": "Wywołania narzędzi",
     "en": "Tool calls"

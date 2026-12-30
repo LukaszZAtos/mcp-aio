@@ -305,9 +305,9 @@ export const fr: Copy = {
     },
     languages: {
       title: 'Le polonais par défaut, six langues dans la console',
-      subInline: `Un catalogue par langue, ${fmt(8917)} clés, changées sans rechargement.`,
+      subInline: `Un catalogue par langue, ${fmt(8927)} clés, changées sans rechargement.`,
       stats: [
-        { value: fmt(8917), label: 'clés dans chaque catalogue', note: 'pl.ts est la liste des clés\u00A0; en.ts, de.ts, es.ts, uk.ts et fr.ts portent chacun les mêmes 8\u202F917 clés.' },
+        { value: fmt(8927), label: 'clés dans chaque catalogue', note: 'pl.ts est la liste des clés\u00A0; en.ts, de.ts, es.ts, uk.ts et fr.ts portent chacun les mêmes 8\u202F927 clés.' },
         { value: '6', label: 'langues actives', note: 'pl, en, de, es, uk et fr sont câblées dans console/src/lib/i18n.ts.' },
         { value: '53', label: 'routes de la console', note: 'La console compte aujourd’hui 53 routes et 52 vues ; l’audit du 18 décembre 2026 en a couvert 50 à 375/768/1024/1440 px en six langues avec 0 débordement, 0 texte polonais en anglais et 0 constat de mise en page.' },
         { value: '14', label: 'lettres polonaises restantes dans le code', note: 'Un fichier, src/server/trace-prompt-optimizer.ts. Le carnet de retard les laisse baisser, jamais monter.' },

@@ -15,6 +15,10 @@ import { ensureDir, writeFileAtomic } from './fsx.js'
 export const OSIRIS_ROUND_RESULTS_SCHEMA = 'osiris.r139-mcp-round-results/v1' as const
 export const OSIRIS_ROUND_INPUT_SCHEMA = 'mcp.osiris-round-input/v1' as const
 export const OSIRIS_ROUND_INPUT_FILENAME = 'osiris-round-input.json'
+export const OSIRIS_ROUND_BRIEF_SCHEMA = 'mcp.osiris-round-brief/v1' as const
+export const OSIRIS_ROUND_BRIEF_FILENAME = 'osiris-round-brief.json'
+export const OSIRIS_ROUND_BRIEF_MAX_ITEMS = 50
+export const OSIRIS_ROUND_BRIEF_MAX_BYTES = 4 * 1024 * 1024
 export const OSIRIS_ROUND_RESULTS_ENDPOINT = '/api/v1/mcp/r139/round-results' as const
 export const OSIRIS_ROUND_INPUT_MAX_BYTES = 4 * 1024 * 1024
 export const OSIRIS_ROUND_RESPONSE_MAX_BYTES = 4 * 1024 * 1024
@@ -116,7 +120,41 @@ export interface OsirisRoundInputMaterial {
   secrets_included: false
 }
 
+export interface OsirisRoundBriefItem {
+  id: string
+  stable_id: string
+  source_id: string
+  round: string
+  file: string
+  status: string
+  failed_count: number | null
+  failure_detail: string[]
+  reason: string
+  action: string
+}
+
+export interface OsirisRoundBrief {
+  schema: typeof OSIRIS_ROUND_BRIEF_SCHEMA
+  source: 'osiris-lite-r139'
+  generated_at: string
+  material_fetched_at: string
+  input_file: typeof OSIRIS_ROUND_INPUT_FILENAME
+  round: string
+  after_round: string
+  ready: boolean
+  needs_attention_count: number
+  failed_ids: string[]
+  rounds_present: string[]
+  selected_rounds: string[]
+  next_round: OsirisNextRound
+  next_inputs: OsirisNextInput[]
+  items: OsirisRoundBriefItem[]
+  warnings: string[]
+  secrets_included: false
+}
+
 export interface OsirisRoundResultsArgs {
+  mode?: 'fetch' | 'brief'
   url?: string
   round?: string | string[]
   kind?: 'proof_json' | 'proof_markdown'
@@ -435,6 +473,159 @@ function errorDetail(rawText: string, status: number): string {
 
 export function osirisRoundInputPath(home: string): string {
   return join(home, OSIRIS_ROUND_INPUT_FILENAME)
+}
+
+export function osirisRoundBriefPath(home: string): string {
+  return join(home, OSIRIS_ROUND_BRIEF_FILENAME)
+}
+
+function briefActionFor(input: OsirisNextInput): string {
+  const file = input.file || input.id || input.stable_id || 'proof'
+  const details = input.failure_detail.slice(0, 3).join(', ')
+  if (input.reason === 'parse_error') return `Repair malformed proof JSON in ${file}`
+  if (input.reason === 'oversize') return `Trim proof ${file} below the configured size cap`
+  if (details) return `Re-run and fix ${file}: ${details}`
+  if (input.reason) return `Review ${file} (${input.reason})`
+  return `Review ${file} and close the finding`
+}
+
+/** Build a deterministic next-round brief from normalized R139 results without network access. */
+export function buildOsirisRoundBrief(
+  material: OsirisRoundInputMaterial,
+  options: { generatedAt?: string; maxItems?: number } = {},
+): OsirisRoundBrief {
+  const maxItems = Math.max(1, Math.min(OSIRIS_ROUND_BRIEF_MAX_ITEMS, Math.trunc(options.maxItems ?? OSIRIS_ROUND_BRIEF_MAX_ITEMS)))
+  const nextRound = normalizeNextRound(material.next_round)
+  const rawInputs = Array.isArray(material.next_round?.next_inputs)
+    ? material.next_round.next_inputs
+    : Array.isArray(material.next_inputs)
+      ? material.next_inputs
+      : []
+  const nextInputs = normalizeNextInputs(rawInputs, maxItems)
+  const round = nextRound.suggested_round || boundedString(material.round, 40) || 'R139'
+  const items: OsirisRoundBriefItem[] = nextInputs.map((input, index) => ({
+    id: `${round}-item-${String(index + 1).padStart(2, '0')}`,
+    stable_id: input.stable_id,
+    source_id: input.id,
+    round: input.round,
+    file: input.file,
+    status: input.status,
+    failed_count: input.failed_count,
+    failure_detail: input.failure_detail,
+    reason: input.reason,
+    action: briefActionFor(input),
+  }))
+  const warnings: string[] = []
+  if (rawInputs.length > maxItems) warnings.push('next_inputs_truncated')
+  if (!nextRound.ready && nextInputs.length === 0) warnings.push('attention_without_next_inputs')
+  return {
+    schema: OSIRIS_ROUND_BRIEF_SCHEMA,
+    source: 'osiris-lite-r139',
+    generated_at: boundedString(options.generatedAt, 80) || new Date().toISOString(),
+    material_fetched_at: boundedString(material.fetched_at, 80),
+    input_file: OSIRIS_ROUND_INPUT_FILENAME,
+    round,
+    after_round: nextRound.after_round,
+    ready: nextRound.ready,
+    needs_attention_count: nextRound.needs_attention_count,
+    failed_ids: nextRound.failed_ids,
+    rounds_present: nextRound.rounds_present,
+    selected_rounds: nextRound.selected_rounds,
+    next_round: nextRound,
+    next_inputs: nextInputs,
+    items,
+    warnings,
+    secrets_included: false,
+  }
+}
+
+function normalizeBriefItem(raw: unknown, index: number): OsirisRoundBriefItem {
+  const item = isPlainObject(raw) ? raw : {}
+  const stableId = boundedString(item.stable_id, 120)
+  const sourceId = boundedString(item.source_id, 240)
+  const id = boundedString(item.id, 160) || `brief-item-${String(index + 1).padStart(2, '0')}`
+  return {
+    id,
+    stable_id: stableId,
+    source_id: sourceId,
+    round: boundedString(item.round, 40),
+    file: boundedString(item.file, 240),
+    status: boundedString(item.status, 80),
+    failed_count: boundedNullableInt(item.failed_count, 100_000),
+    failure_detail: boundedStringList(item.failure_detail, 10, 240),
+    reason: boundedString(item.reason, 80),
+    action: boundedString(item.action, 500),
+  }
+}
+
+export function normalizeOsirisRoundBrief(raw: unknown): OsirisRoundBrief {
+  if (!isPlainObject(raw) || raw.schema !== OSIRIS_ROUND_BRIEF_SCHEMA) {
+    throw new Error(`OSIRIS_ROUND_BRIEF_SCHEMA_UNSUPPORTED: expected ${OSIRIS_ROUND_BRIEF_SCHEMA}`)
+  }
+  if (!isPlainObject(raw.next_round)) throw new Error('OSIRIS_ROUND_BRIEF_INVALID: next_round must be an object')
+  const nextRound = normalizeNextRound(raw.next_round)
+  const itemsRaw = Array.isArray(raw.items) ? raw.items : []
+  const items = itemsRaw.slice(0, OSIRIS_ROUND_BRIEF_MAX_ITEMS).map(normalizeBriefItem)
+  return {
+    schema: OSIRIS_ROUND_BRIEF_SCHEMA,
+    source: 'osiris-lite-r139',
+    generated_at: boundedString(raw.generated_at, 80),
+    material_fetched_at: boundedString(raw.material_fetched_at, 80),
+    input_file: OSIRIS_ROUND_INPUT_FILENAME,
+    round: boundedString(raw.round, 40) || nextRound.suggested_round,
+    after_round: boundedString(raw.after_round, 40) || nextRound.after_round,
+    ready: raw.ready === true,
+    needs_attention_count: boundedInt(raw.needs_attention_count, nextRound.needs_attention_count),
+    failed_ids: boundedStringList(raw.failed_ids, 50, 120),
+    rounds_present: boundedStringList(raw.rounds_present, 200, 40),
+    selected_rounds: boundedStringList(raw.selected_rounds, 50, 40),
+    next_round: nextRound,
+    next_inputs: normalizeNextInputs(raw.next_inputs, OSIRIS_ROUND_BRIEF_MAX_ITEMS),
+    items,
+    warnings: boundedStringList(raw.warnings, 20, 120),
+    secrets_included: false,
+  }
+}
+
+/** Build and save the next-round brief from the saved R139 input material. */
+export async function buildAndSaveOsirisRoundBrief(
+  home: string,
+  options: { generatedAt?: string; maxItems?: number } = {},
+): Promise<Record<string, unknown>> {
+  const input = await readOsirisRoundInput(home)
+  if (!input.available) {
+    throw new Error(
+      input.reason === 'missing'
+        ? 'OSIRIS_ROUND_INPUT_MISSING: run osiris_round_results mode=fetch first to save osiris-round-input.json'
+        : 'OSIRIS_ROUND_INPUT_INVALID: saved osiris-round-input.json is unreadable or has an unsupported schema',
+    )
+  }
+  const brief = buildOsirisRoundBrief(input.material, options)
+  await ensureDir(home)
+  await writeFileAtomic(osirisRoundBriefPath(home), `${JSON.stringify(brief, null, 2)}\n`, { mode: 0o600 })
+  return {
+    ok: true,
+    ...brief,
+    brief_file: OSIRIS_ROUND_BRIEF_FILENAME,
+    brief_saved: true,
+    secrets_returned: false,
+  }
+}
+
+/** Read and validate the saved next-round brief for the console preview. */
+export async function readOsirisRoundBrief(home: string): Promise<
+  { available: true; brief: OsirisRoundBrief } | { available: false; reason: 'missing' | 'invalid' }
+> {
+  const file = osirisRoundBriefPath(home)
+  try {
+    const info = await stat(file)
+    if (!info.isFile() || info.size > OSIRIS_ROUND_BRIEF_MAX_BYTES) return { available: false, reason: 'invalid' }
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as unknown
+    return { available: true, brief: normalizeOsirisRoundBrief(parsed) }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    return { available: false, reason: code === 'ENOENT' ? 'missing' : 'invalid' }
+  }
 }
 
 /** Fetch R139 results, validate, and atomically persist the round input material. */

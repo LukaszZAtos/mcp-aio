@@ -225,7 +225,7 @@
         },
         {
           "name": "osiris_round_results",
-          "summary": "Fetch osiris-lite R139 round results and save round input material"
+          "summary": "Fetch osiris-lite R139 round results and build the next-round brief"
         }
       ]
     },

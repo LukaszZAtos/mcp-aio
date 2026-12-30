@@ -8,7 +8,7 @@ import type { Config } from '../config.js'
 import { canonicalJson } from '../lib/canonical.js'
 import type { AgentContext } from '../lib/context.js'
 import { toPosix, ensureDir, resolveInsideReal, writeFileAtomic } from '../lib/fsx.js'
-import { fetchAndSaveOsirisRoundResults } from '../lib/osiris-round-results.js'
+import { buildAndSaveOsirisRoundBrief, fetchAndSaveOsirisRoundResults } from '../lib/osiris-round-results.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { SurfaceScanReport } from '../lib/surface-scan.js'
 import {
@@ -968,10 +968,11 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
   server.registerTool(
     'osiris_round_results',
     {
-      title: 'Fetch osiris-lite R139 round results and save round input material',
+      title: 'Fetch osiris-lite R139 round results and build the next-round brief',
       description:
-        'Fetch the osiris-lite R139 export from the mcp/r139/round-results endpoint, validate the response against osiris.r139-mcp-round-results/v1 and save it as round input material under the home directory. Returns the records, next_round and next_inputs. Supports bounded filters and pagination. The base URL comes from the argument or OSIRIS_LITE_URL / OSIRIS_MCP_REST_BASE_URL, loopback is the default and non-loopback hosts need an explicit opt-in; the bearer token comes from env or a token file and is never returned or saved. Secrets are not included in the saved material.',
+        'Fetch the osiris-lite R139 export from the mcp/r139/round-results endpoint, validate the response against osiris.r139-mcp-round-results/v1 and save it as round input material under the home directory; mode=brief reads the saved material and builds and saves the next-round brief (mcp.osiris-round-brief/v1) from next_round and next_inputs. Returns the records, next_round, next_inputs or the brief. Supports bounded filters and pagination. The base URL comes from the argument or OSIRIS_LITE_URL / OSIRIS_MCP_REST_BASE_URL, loopback is the default and non-loopback hosts need an explicit opt-in; the bearer token comes from env or a token file and is never returned or saved. Secrets are not included in saved files or responses.',
       inputSchema: z.object({
+        mode: z.enum(['fetch', 'brief']).optional().default('fetch').describe('fetch (default) downloads and saves R139 results; brief builds and saves the next-round brief from osiris-round-input.json without network access'),
         url: z.string().min(1).max(2000).optional().describe('osiris-lite base URL or full round-results URL; defaults to OSIRIS_LITE_URL / OSIRIS_MCP_REST_BASE_URL or the loopback osiris REST bridge port'),
         round: z.union([z.string().max(40), z.array(z.string().max(40)).max(50)]).optional().describe('Round id or label (for example R139); a list is sent as repeated round parameters'),
         kind: z.enum(['proof_json', 'proof_markdown']).optional().describe('Keep only this proof kind'),
@@ -987,7 +988,11 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
     },
     async (args) => {
       try {
-        return okJson(await fetchAndSaveOsirisRoundResults(config.home, args))
+        if (args.mode === 'brief') {
+          return okJson(await buildAndSaveOsirisRoundBrief(config.home))
+        }
+        const { mode: _mode, ...fetchArgs } = args
+        return okJson(await fetchAndSaveOsirisRoundResults(config.home, fetchArgs))
       } catch (error) {
         return fail(describeError(error))
       }

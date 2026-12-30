@@ -304,6 +304,21 @@ export function register(app: Express, deps: R569Deps): void {
     }
   })
 
+  // R577: saved next-round brief generated from osiris-lite R139 results.
+  app.get('/api/audit/osiris-round-brief', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const { readOsirisRoundBrief } = await import('../../../agent-env-mcp-server/src/lib/osiris-round-results.js')
+      const saved = await readOsirisRoundBrief(stores.config.home)
+      if (!saved.available) {
+        sendRedactedJson(res, 200, { ok: true, available: false, reason: saved.reason })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, available: true, ...saved.brief })
+    } catch (error: any) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.get('/api/traces/:id', requireScope('traces:read'), async (req, res, next) => {
     const targetId = req.params.id?.trim()
     if (targetId === 'prompt-optimizer') {

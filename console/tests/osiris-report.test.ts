@@ -8,9 +8,19 @@ import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
-import { OSIRIS_ROUND_INPUT_FILENAME, OSIRIS_ROUND_INPUT_SCHEMA, readOsirisRoundInput } from '../agent-env-mcp-server/src/lib/osiris-round-results.js'
+import {
+  OSIRIS_ROUND_BRIEF_FILENAME,
+  OSIRIS_ROUND_BRIEF_SCHEMA,
+  OSIRIS_ROUND_INPUT_FILENAME,
+  OSIRIS_ROUND_INPUT_SCHEMA,
+  buildOsirisRoundBrief,
+  normalizeOsirisRoundBrief,
+  readOsirisRoundBrief,
+  readOsirisRoundInput,
+} from '../agent-env-mcp-server/src/lib/osiris-round-results.js'
 import { registerAuditTools } from '../agent-env-mcp-server/src/tools/audit.js'
 
 const root = await mkdtemp(join(tmpdir(), 'osiris-report-test-'))
@@ -226,11 +236,53 @@ try {
     secrets_included: false,
     secret_token: 'FIXTURE_RESPONSE_SECRET_NEVER_RETURN',
   }
+  const fixtureRecordB = {
+    ...fixtureRecord,
+    id: 'R140:R140-failed.json:def67890',
+    stable_id: 'mcp-r140-fedcba9876543210',
+    round: 'R140',
+    file: 'R140-failed.json',
+    proof_id: 'R140-001',
+    failed_count: 2,
+    failure_detail: ['second_check', 'third_check'],
+    title: 'R140 failed fixture',
+    token: 'FIXTURE_RECORD_B_SECRET_NEVER_RETURN',
+  }
+  const nextInputB = {
+    stable_id: fixtureRecordB.stable_id,
+    id: fixtureRecordB.id,
+    round: 'R140',
+    file: 'R140-failed.json',
+    status: 'FAILED',
+    failed_count: 2,
+    failure_detail: ['second_check', 'third_check'],
+    reason: 'failed_result',
+  }
+  const fixtureResponseB = {
+    ...fixtureResponse,
+    id: 'R140-001',
+    filters: { round: ['R140'], kind: 'proof_json', next_round: true },
+    round_counts: { R140: { total: 1, ok: 0, failed: 1, documents: 0 } },
+    records: [fixtureRecordB],
+    next_round: {
+      after_round: 'R140',
+      suggested_round: 'R141',
+      ready: false,
+      needs_attention_count: 2,
+      failed_ids: [fixtureRecordB.stable_id],
+      next_inputs: [nextInputB],
+      rounds_present: ['R140'],
+      selected_rounds: ['R140'],
+      by_round: { R140: { needs_attention_count: 2, failed_ids: [fixtureRecordB.stable_id], next_inputs: [nextInputB], suggested_round: 'R141' } },
+    },
+    secret_token: 'FIXTURE_RESPONSE_B_SECRET_NEVER_RETURN',
+  }
   const fixtureServer = createServer((req, res) => {
     seenRequests.push({ url: req.url, authorization: typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined })
     if (req.url?.startsWith('/api/v1/mcp/r139/round-results')) {
+      const body = req.url.includes('round=R140') ? fixtureResponseB : fixtureResponse
       res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify(fixtureResponse))
+      res.end(JSON.stringify(body))
       return
     }
     res.writeHead(404, { 'content-type': 'application/json' })
@@ -240,6 +292,9 @@ try {
     await new Promise<void>((resolveListen) => fixtureServer.listen(0, '127.0.0.1', resolveListen))
     const address = fixtureServer.address()
     assert.ok(address && typeof address === 'object', 'fixture server has a port')
+    const missingBrief = await call({ mode: 'brief' }, 'osiris_round_results')
+    assert.equal(missingBrief.isError, true, 'brief mode needs saved R139 material first')
+    assert.match(missingBrief.text, /OSIRIS_ROUND_INPUT_MISSING/)
     const roundResult = await call({
       url: `http://127.0.0.1:${address.port}`,
       round: ['R139'],
@@ -285,12 +340,138 @@ try {
     const remoteRejected = await call({ url: 'http://example.com' }, 'osiris_round_results')
     assert.equal(remoteRejected.isError, true)
     assert.match(remoteRejected.text, /OSIRIS_ROUND_RESULTS_URL_NOT_ALLOWED/)
+
+    // R577: mode=brief turns the saved R139 next_round/next_inputs into a
+    // validated next-round brief, then new osiris results change that brief.
+    const briefA = await call({ mode: 'brief' }, 'osiris_round_results')
+    assert.equal(briefA.isError, false, briefA.text.slice(0, 500))
+    assert.equal(briefA.payload.ok, true)
+    assert.equal(briefA.payload.schema, OSIRIS_ROUND_BRIEF_SCHEMA)
+    assert.equal(briefA.payload.brief_saved, true)
+    assert.equal(briefA.payload.brief_file, OSIRIS_ROUND_BRIEF_FILENAME)
+    assert.equal(briefA.payload.secrets_included, false)
+    assert.equal(briefA.payload.secrets_returned, false)
+    assert.equal(briefA.payload.round, 'R140')
+    assert.equal(briefA.payload.after_round, 'R139')
+    assert.equal(briefA.payload.ready, false)
+    assert.equal(briefA.payload.items.length, 1)
+    assert.equal(briefA.payload.items[0].stable_id, fixtureRecord.stable_id)
+    assert.equal(briefA.payload.items[0].source_id, fixtureRecord.id)
+    assert.match(briefA.payload.items[0].action, /bad_check/)
+    for (const secret of ['FIXTURE_TOKEN_NEVER_RETURN', 'FIXTURE_RECORD_SECRET_NEVER_RETURN', 'FIXTURE_RESPONSE_SECRET_NEVER_RETURN']) {
+      assert.ok(!briefA.text.includes(secret), `brief response must not include ${secret}`)
+    }
+    const savedBriefTextA = await readFile(join(root, OSIRIS_ROUND_BRIEF_FILENAME), 'utf8')
+    for (const secret of ['FIXTURE_TOKEN_NEVER_RETURN', 'FIXTURE_RECORD_SECRET_NEVER_RETURN', 'FIXTURE_RESPONSE_SECRET_NEVER_RETURN']) {
+      assert.ok(!savedBriefTextA.includes(secret), `saved brief must not include ${secret}`)
+    }
+    const savedBriefA = JSON.parse(savedBriefTextA) as any
+    assert.equal(savedBriefA.schema, OSIRIS_ROUND_BRIEF_SCHEMA)
+    assert.equal(savedBriefA.round, 'R140')
+    assert.equal(savedBriefA.items[0].stable_id, fixtureRecord.stable_id)
+    const readBriefA = await readOsirisRoundBrief(root)
+    assert.equal(readBriefA.available, true)
+    if (readBriefA.available) {
+      assert.equal(readBriefA.brief.round, 'R140')
+      assert.equal(readBriefA.brief.items[0]!.action.includes('bad_check'), true)
+    }
+
+    const roundResultB = await call({
+      url: `http://127.0.0.1:${address.port}`,
+      round: ['R140'],
+      limit: 10,
+      locale: 'en',
+    }, 'osiris_round_results')
+    assert.equal(roundResultB.isError, false, roundResultB.text.slice(0, 500))
+    assert.equal(roundResultB.payload.next_round.suggested_round, 'R141')
+    assert.equal(roundResultB.payload.next_inputs[0].stable_id, fixtureRecordB.stable_id)
+    assert.equal(seenRequests.length, 2, 'second fixture request for R140')
+    assert.equal(
+      seenRequests[1]!.url,
+      '/api/v1/mcp/r139/round-results?round=R140&limit=10&locale=en',
+      'round filter changes the osiris fixture response',
+    )
+    const briefB = await call({ mode: 'brief' }, 'osiris_round_results')
+    assert.equal(briefB.isError, false, briefB.text.slice(0, 500))
+    assert.equal(briefB.payload.round, 'R141')
+    assert.equal(briefB.payload.after_round, 'R140')
+    assert.equal(briefB.payload.needs_attention_count, 2)
+    assert.equal(briefB.payload.items.length, 1)
+    assert.equal(briefB.payload.items[0].stable_id, fixtureRecordB.stable_id)
+    assert.match(briefB.payload.items[0].action, /second_check/)
+    assert.equal(briefB.payload.failed_ids[0], fixtureRecordB.stable_id)
+    const savedBriefB = JSON.parse(await readFile(join(root, OSIRIS_ROUND_BRIEF_FILENAME), 'utf8')) as any
+    assert.equal(savedBriefB.round, 'R141', 'new osiris results change the next-round brief')
+    assert.equal(savedBriefB.items[0].stable_id, fixtureRecordB.stable_id)
+    assert.equal(savedBriefB.items[0].stable_id === fixtureRecord.stable_id, false, 'brief items follow the new next_inputs')
+
+    // R577: schema validation and the 50-item cap match the R576 limits.
+    assert.throws(() => normalizeOsirisRoundBrief({ schema: 'bad/v0' }), /OSIRIS_ROUND_BRIEF_SCHEMA_UNSUPPORTED/)
+    const manyInputs = Array.from({ length: 60 }, (_, index) => ({
+      ...nextInputB,
+      stable_id: `mcp-many-${index}`,
+      id: `R140-item-${index}`,
+      file: `R140-${index}.json`,
+      failure_detail: [`check_${index}`],
+    }))
+    const capped = buildOsirisRoundBrief({
+      ...readBack.available ? readBack.material : ({} as any),
+      next_round: { ...fixtureResponseB.next_round, next_inputs: manyInputs },
+      next_inputs: manyInputs,
+    })
+    assert.equal(capped.items.length, 50, 'brief caps items at 50')
+    assert.ok(capped.warnings.includes('next_inputs_truncated'))
+    assert.equal(capped.secrets_included, false)
+
+    // R577: route and console preview are wired for the saved brief.
+    const routeSource = await readFile(fileURLToPath(new URL('../src/server/routes/r569-routes-19271.ts', import.meta.url)), 'utf8')
+    assert.match(routeSource, /app\.get\('\/api\/audit\/osiris-round-brief', requireScope\('traces:read'\)/)
+    assert.match(routeSource, /readOsirisRoundBrief\(stores\.config\.home\)/)
+    const viewSource = await readFile(fileURLToPath(new URL('../src/views/AuditView.tsx', import.meta.url)), 'utf8')
+    for (const marker of [
+      'data-osiris-next-action',
+      'data-osiris-brief-preview',
+      'data-osiris-brief-toggle',
+      'data-osiris-brief-content',
+      'data-osiris-brief-json',
+      '/api/audit/osiris-round-brief',
+      'audit.osiris.round.action.attention',
+      'audit.osiris.round.brief.preview',
+    ]) {
+      assert.ok(viewSource.includes(marker), `AuditView must include ${marker}`)
+    }
+
+    // R577: all six languages carry the action and brief keys; Polish has diacritics.
+    const briefKeys = [
+      'audit.osiris.round.action.title',
+      'audit.osiris.round.action.attention',
+      'audit.osiris.round.action.ready',
+      'audit.osiris.round.brief.preview',
+      'audit.osiris.round.brief.hide',
+      'audit.osiris.round.brief.loading',
+      'audit.osiris.round.brief.empty',
+      'audit.osiris.round.brief.error',
+      'audit.osiris.round.brief.summary',
+      'audit.osiris.round.brief.jsonTitle',
+    ]
+    const baseEntries = JSON.parse(await readFile(fileURLToPath(new URL('../scripts/i18n-base.json', import.meta.url)), 'utf8')) as Array<{ key: string; pl?: string; en?: string }>
+    const baseByKey = new Map(baseEntries.map((entry) => [entry.key, entry]))
+    for (const key of briefKeys) {
+      const entry = baseByKey.get(key)
+      assert.ok(entry && entry.pl && entry.en, `i18n base must define ${key}`)
+    }
+    assert.match(baseByKey.get('audit.osiris.round.brief.preview')!.pl!, /następnej/)
+    assert.match(baseByKey.get('audit.osiris.round.action.attention')!.pl!, /następnej|uwagi|zamknięcia/)
+    for (const lang of ['de', 'es', 'fr', 'uk']) {
+      const part = JSON.parse(await readFile(fileURLToPath(new URL(`../scripts/i18n-${lang}/part-99-audit.json`, import.meta.url)), 'utf8')) as Record<string, string>
+      for (const key of briefKeys) assert.ok(part[key], `${lang} catalog must define ${key}`)
+    }
   } finally {
     await new Promise<void>((resolveClose) => fixtureServer.close(() => resolveClose()))
     if (previousTokenFile === undefined) delete process.env.OSIRIS_MCP_REST_TOKEN_FILE
     else process.env.OSIRIS_MCP_REST_TOKEN_FILE = previousTokenFile
   }
-  console.log('PASS R567/R568/R570/R576 osiris: report filters/CSV/no network, R139 round results fetch/save fixture, next_round/next_inputs, token file auth, SSRF guard and no secret leakage verified')
+  console.log('PASS R567/R568/R570/R576/R577 osiris: report filters/CSV/no network, R139 results fetch/save fixture, next-round brief changes with new results, route/console preview, six-language keys, schema/limit validation, token auth, SSRF guard and no secret leakage verified')
 } finally {
   await client.close().catch(() => undefined)
   await server.close().catch(() => undefined)

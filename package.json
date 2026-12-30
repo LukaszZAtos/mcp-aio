@@ -15,17 +15,18 @@
     "check:screenshots": "node scripts/check-screenshots.mjs --check",
     "check:budget": "node scripts/check-budget.mjs",
     "capture:hero": "node scripts/capture-hero.mjs",
-    "seo:generate": "bun scripts/generate-structured-data.ts"
+    "seo:generate": "bun scripts/generate-structured-data.ts",
+    "security:audit": "node scripts/root-audit.mjs"
   },
   "dependencies": {
-    "hono": "^4.13.0",
+    "hono": "^4.13.28",
     "lucide-react": "^1.60.0",
     "motion": "^14.4.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.64.0",
+    "@cloudflare/vite-plugin": "^1.72.4",
     "@cloudflare/workers-types": "^5.20261019.0",
     "@tailwindcss/vite": "^4.3.0",
     "@types/react": "^19.2.0",
@@ -34,6 +35,6 @@
     "tailwindcss": "^4.3.0",
     "typescript": "^5.9.0",
     "vite": "^8.3.0",
-    "wrangler": "^4.151.0"
+    "wrangler": "^4.177.0"
   }
 }

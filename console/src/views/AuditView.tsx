@@ -95,6 +95,26 @@ interface OsirisRoundResultsView {
   }
 }
 
+interface OsirisRoundBriefItem {
+  id?: string
+  stable_id?: string
+  file?: string
+  reason?: string
+  action?: string
+}
+
+interface OsirisRoundBriefView {
+  ok?: boolean
+  available?: boolean
+  reason?: string
+  schema?: string
+  round?: string
+  ready?: boolean
+  needs_attention_count?: number
+  next_inputs?: OsirisNextInput[]
+  items?: OsirisRoundBriefItem[]
+}
+
 function validateOsirisMinZeroPct(raw: string): { ok: true; value: number | null } | { ok: false } {
   const trimmed = raw.trim()
   if (!trimmed) return { ok: true, value: null }
@@ -236,6 +256,10 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
   const [osirisRound, setOsirisRound] = useState<OsirisRoundResultsView | null>(null)
   const [osirisRoundLoading, setOsirisRoundLoading] = useState(true)
   const [osirisRoundError, setOsirisRoundError] = useState<string | null>(null)
+  const [osirisBrief, setOsirisBrief] = useState<OsirisRoundBriefView | null>(null)
+  const [osirisBriefOpen, setOsirisBriefOpen] = useState(false)
+  const [osirisBriefLoading, setOsirisBriefLoading] = useState(false)
+  const [osirisBriefError, setOsirisBriefError] = useState<string | null>(null)
   const osirisPct = useMemo(() => validateOsirisMinZeroPct(osirisMinZeroPct), [osirisMinZeroPct])
 
   const requestSeq = useRef(0)
@@ -446,12 +470,37 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
       const raw = await apiRequest<OsirisRoundResultsView>('/api/audit/osiris-round-results')
       setOsirisRound(raw && typeof raw === 'object' ? raw : null)
       setOsirisRoundError(null)
+      setOsirisBrief(null)
+      setOsirisBriefError(null)
+      setOsirisBriefOpen(false)
     } catch (err) {
       setOsirisRoundError(err instanceof Error ? err.message : '')
     } finally {
       setOsirisRoundLoading(false)
     }
   }, [])
+
+  const loadOsirisBrief = useCallback(async () => {
+    setOsirisBriefLoading(true)
+    try {
+      const raw = await apiRequest<OsirisRoundBriefView>('/api/audit/osiris-round-brief')
+      setOsirisBrief(raw && typeof raw === 'object' ? raw : null)
+      setOsirisBriefError(null)
+    } catch (err) {
+      setOsirisBriefError(err instanceof Error ? err.message : '')
+    } finally {
+      setOsirisBriefLoading(false)
+    }
+  }, [])
+
+  const toggleOsirisBrief = useCallback(() => {
+    if (osirisBriefOpen) {
+      setOsirisBriefOpen(false)
+      return
+    }
+    setOsirisBriefOpen(true)
+    if (!osirisBrief) void loadOsirisBrief()
+  }, [osirisBriefOpen, osirisBrief, loadOsirisBrief])
 
   useEffect(() => {
     void loadOsirisRound()
@@ -465,6 +514,7 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
     : Array.isArray(osirisNextRound?.next_inputs)
       ? osirisNextRound.next_inputs!
       : []
+  const osirisBriefItems = Array.isArray(osirisBrief?.items) ? osirisBrief.items! : []
 
   const hasActiveFilters = Boolean(tool || group || profile || session || result)
   const selected = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId])
@@ -642,6 +692,19 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
                 {__t('audit.osiris.round.fetched', { at: formatTimestamp(osirisMaterial.fetched_at) })}
               </p>
             )}
+            <div data-osiris-next-action role="status" className="space-y-1 rounded border border-line bg-raised/40 p-3">
+              <h4 className="text-body font-semibold text-ink">{__t('audit.osiris.round.action.title')}</h4>
+              <p className={`text-body ${osirisNextRound?.ready ? 'text-ok' : 'text-warn'}`}>
+                {osirisNextRound?.ready
+                  ? __t('audit.osiris.round.action.ready', {
+                      round: osirisNextRound?.suggested_round ?? osirisMaterial.round ?? '',
+                    })
+                  : __t('audit.osiris.round.action.attention', {
+                      round: osirisNextRound?.suggested_round ?? osirisMaterial.round ?? '',
+                      count: formatNumber(osirisNextRound?.needs_attention_count ?? 0),
+                    })}
+              </p>
+            </div>
             <div data-osiris-next-round className="space-y-1">
               <h4 className="text-body font-semibold text-ink">{__t('audit.osiris.round.nextRoundTitle')}</h4>
               <p className="font-mono text-micro text-ink">
@@ -682,6 +745,55 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+            </div>
+            <div data-osiris-brief-preview className="space-y-2 rounded border border-line bg-raised/30 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-body font-semibold text-ink">{__t('audit.osiris.round.brief.jsonTitle')}</h4>
+                <button
+                  type="button"
+                  data-osiris-brief-toggle
+                  onClick={toggleOsirisBrief}
+                  disabled={osirisBriefLoading}
+                  aria-expanded={osirisBriefOpen}
+                  className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-2 border-line px-3 py-1.5 text-body text-ink hover:bg-raised disabled:cursor-wait disabled:opacity-60"
+                >
+                  <span>{osirisBriefOpen ? __t('audit.osiris.round.brief.hide') : __t('audit.osiris.round.brief.preview')}</span>
+                </button>
+              </div>
+              {osirisBriefOpen && (
+                <div data-osiris-brief-content className="space-y-2">
+                  {osirisBriefLoading && (
+                    <p role="status" className="text-body text-muted-ink">{__t('audit.osiris.round.brief.loading')}</p>
+                  )}
+                  {osirisBriefError && (
+                    <p data-osiris-brief-error role="alert" className="text-body text-danger">
+                      {__t('audit.osiris.round.brief.error')} {osirisBriefError}
+                    </p>
+                  )}
+                  {!osirisBriefLoading && !osirisBriefError && !osirisBrief?.available && (
+                    <p data-osiris-brief-empty className="text-body text-muted-ink">
+                      {__t('audit.osiris.round.brief.empty')}
+                    </p>
+                  )}
+                  {!osirisBriefLoading && !osirisBriefError && osirisBrief?.available === true && (
+                    <div className="space-y-2">
+                      <p data-osiris-brief-summary className="font-mono text-micro text-ink">
+                        {__t('audit.osiris.round.brief.summary', {
+                          round: osirisBrief.round ?? '',
+                          items: formatNumber(osirisBriefItems.length),
+                          ready: osirisBrief.ready ? __t('audit.osiris.round.readyYes') : __t('audit.osiris.round.readyNo'),
+                        })}
+                      </p>
+                      <pre
+                        data-osiris-brief-json
+                        className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-page p-3 font-mono text-micro text-ink"
+                      >
+                        {JSON.stringify(osirisBrief, null, 2)}
+                      </pre>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
