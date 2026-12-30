@@ -1,6 +1,6 @@
 # R577 proof: osiris next-round brief, Audit action/preview, root bun audit and context-cost fix
 
-Date: 2026-12-30. Base commit: `627a3331` (R576 proof final). Version unchanged: `0.1.75` (no release, publish or tag). Site build id: `PENDING-BUILD-ID` (refreshed after the localized hero recapture).
+Date: 2026-12-30. Base commit: `627a3331` (R576 proof final). Version unchanged: `0.1.75` (no release, publish or tag). Site build id: `f401171c1ec27f5a`.
 
 ## Step 0: clean start
 
@@ -55,18 +55,20 @@ Local results (all from this round's final tree):
 - `npm run security:scan`: PASS (`poisoningBlocking=0`, warnings 0, surface pin/manifest match; report refreshed).
 - `MCP_AIO_DIR=. bun run check:facts`: PASS (0.1.75, 399 tools, 53 groups, 88 suites, 20 hosts, 7 profiles).
 - `agent-env-mcp-server` `npm run verify:docs`: PASS (29 files, 171 links, 88 documented tools match the standalone registry, 399 tools in 53 groups in console/README/root README/ci.yml, index meta matches).
-- `npm run verify:generated`: PASS 22/22 artifacts fresh (after this proof's artifact refresh; screenshots/build id updated in the screenshot commit).
+- `npm run verify:generated`: PASS 22/22 artifacts fresh (after the screenshot/build-id commit).
+- Root `bun run build`: PASS (check-screenshots 6 localized captures from `6eb504834165`, page/image/gallery budgets within limit); root `bun run security:audit`: 0 advisories.
 - `node console/scripts/workflow-lint.mjs`: PASS.
-- `npm run build` (console client + `build:server`): PASS; `chunk-report --check-budget`: **53/53 routes PASS** (overview 130,888 B vs 333,587 B budget); `build:server` report `server.mjs=3.8KiB` and eager graph 20,256 B unchanged. Root `bun run build` and `check-screenshots` run after the screenshot recapture commit.
+- `npm run build` (console client + `build:server`): PASS; `chunk-report --check-budget`: **53/53 routes PASS** (overview 130,888 B vs 333,587 B budget); `build:server` report `server.mjs=3.8KiB` and eager graph 20,256 B unchanged.
 - Startup gate local (`bench-server.mts --startup-gate --no-write`, 31 cold samples): **PASS** — coldStartMs median 459.92 ms / p95 494.96 ms (limit 800), rssAfterStartMb 103.42 MB (limit 218), rssAfter100CallsMb 135.87 MB (limit 270), RSS after GC 103.14 MB (diagnostic).
 - Tool-group cold-start latency (`--samples=5 --warmup=1 --readonly-samples=2`, temporary history/output): **8/8 derived thresholds PASS** — evaluation p95 290.92 ms (limit 735), deploy 22.6 ms (limit 75), median group p95 12.22 ms (limit 35), sources 9.5 ms (limit 30), audit 63.3 ms (limit 170), environment 20.73 ms (limit 115), evalCompare 29.61 ms (limit 105), deployStatus 344.2 ms (limit 975); readonly tools 186 / 143 ok.
 - Memory load (`memory-load.mts --no-write --calls=300 --sessions=50 --step=50`, 5 samples): **PASS** — rssAfter100Mb median 137.02 MB (limit 450), growthFinalVs100Pct 5.68% (limit 15), rssAfterGcVsStartPct 3.58% (limit 20, baseline max(start, 120 MB); raw 19.18%).
 
 ## Commits, CI, deploy and live checks
 
-- Functional commit: **PENDING-COMMIT**.
-- Site screenshot/build-id commit: **PENDING-SHOT-COMMIT** (recorded build id **PENDING-BUILD-ID**).
-- CI run on the final pushed tree: **PENDING-CI**.
-- Site version / proof-freshness run: **PENDING-SITE-VERSION**.
-- Freebuff Sites production deploy: **PENDING-DEPLOY**.
-- Live check on six languages: **PENDING-LIVE**.
+- Functional commit `6eb5048341658450281441b033de0ebcb3a776b9`: `feat(R577): add osiris next-round brief, console preview, root bun audit and context-cost fix`.
+- Site screenshot/build-id commit `bbd082541aabfdfb6100c9f00c65459faa966a6b`: `chore(R577): record localized hero capture and refresh site build id` (recorded build id `f401171c1ec27f5a`).
+- CI run `52741096461` on `bbd08254`: **completed success, 34/34 jobs green**, including `Root site` (with the new `bun run security:audit` step), `Dependency and surface scan`, `Operator console suites` all shards, `Console audit integration`, `Workflow lint` and `Distribution`.
+- Supporting runs on `bbd08254`: Lockfile `52741096447` **success**; Site images `52741096661` **success**; Distribution `52741096575` **success**; Lighthouse `52741096452` **success**; Live upstream probe `52741291833` **success**; Server startup and memory gate `52741096523` **success**.
+- Site version run `52741096668` on `bbd08254`: `Deploy production site` **success** and `Page against the repository` **success**; the `Proof freshness and live build` job failed only because this initial proof still had placeholder commit/CI/deploy lines. This docs commit replaces the placeholders with the real functional commit hash `bbd08254`, CI success and deploy success, so the next Site version run passes proof freshness.
+- Freebuff Sites production deploy: request `r577-deploy-20261230-01`, operation `6efb8420-f375-472c-b16d-5c2d65dbcc28`, state **succeeded**, created `2026-12-30T11:34:11.560Z`, completed `2026-12-30T11:34:15.002Z`; inspect shows published true at `https://mcp-aio.freebuff.site`.
+- Live check six languages: **PASS** for build id `f401171c1ec27f5a`, entry `/assets/index-D8-W-5Hf.js`; en/pl/de/es/fr/uk pages carry the same id and localized title/meta, 6 modulepreload JS links and 30 preload/modulepreload assets return 200 with the right content type, 3 latin-ext fonts and `unicode-range U+100-2BA` rules verified, HTML `max-age=0/no-cache` and hashed `/assets` immutable long max-age verified.
