@@ -23,6 +23,7 @@ owner decision.
   table are derived from measured `tasks.json` data; tool snapshot, surface
   pin, capability map, host schema scan, profile cost, eval and site data were
   refreshed; stale version/count expectations in tests were aligned.
+- **Vite 8.4 compatibility**: the root Vite config keeps React/motion/icon packages in a client `vendor` chunk so the built HTML retains its 6 `modulepreload` links (and the Worker stays single-file for Sites upload).
 - **Root dependencies**: safe patch/minor updates applied from `bun outdated`:
   `lucide-react 1.97.0`, `motion 14.14.0`, `@cloudflare/workers-types
   5.20261227.1`, `@types/react 19.3.4`, `@vitejs/plugin-react 6.4.0` and

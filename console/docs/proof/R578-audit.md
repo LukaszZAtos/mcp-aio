@@ -1,6 +1,6 @@
 # R578 proof: brief history with comparison, Audit SSR history, 0.1.76 release materials and safe root updates
 
-Date: 2026-12-30. Base commit: `2d1ef541` (R577 proof final). Version: **0.1.76** release materials prepared, **not published** (no `npm publish`, no tag). Site build id: `PENDING-BUILD-ID` (refreshed after localized hero recapture).
+Date: 2026-12-30. Base commit: `2d1ef541` (R577 proof final). Version: **0.1.76** release materials prepared, **not published** (no `npm publish`, no tag). Site build id: `3f8ed03c221bb356`.
 
 ## Step 0: clean start
 
@@ -49,6 +49,7 @@ Left with risk notes in `console/docs/release-notes-0.1.76.md`: `hono` 4.13.28 -
 - **Context-cost drift fixed**: rerunning `eval:task-cost` changed measured task output tokens slightly; `context-cost-model.md` and recomputed USD figures were updated (116 figures / 59 values), and `context-cost-ci --recorded` passes.
 - **Proof version claims for generators**: current version claims in the five proof files read by `speed-data.mjs` and `round40-data.mjs` (r417b, r448, r455, r453, r451) were aligned to 0.1.76 so the site data generators stay green.
 - **History/SSR regressions**: added in `osiris-report.test.ts` as described in R578-001/002, including rotation and no-secret checks.
+- **Vite 8.4 modulepreload regression fixed**: the safe `vite 8.4.6` update changed Rolldown chunking so the client entry had no static imports and Vite stopped emitting `modulepreload` links; `check-site-build` failed live. Root `vite.config.ts` now pins React/motion/icon packages into a client `vendor` chunk, restoring 6 modulepreload links and keeping budgets green. A first broad `node_modules` split also pulled Hono into a separate Worker chunk and the Sites upload failed with `missing_module`; the group was narrowed to client packages so `dist/retro_terminal/index.js` stays single-file. `tests/r571-site-check.test.ts` and the live check verify the repaired build.
 
 ## R578-006: gates and verification
 
@@ -70,9 +71,13 @@ Local results (sequential gates on the final tree):
 
 ## Commits, CI, deploy and live checks
 
-- Functional commit: **PENDING-COMMIT**.
-- Site screenshot/build-id commit: **PENDING-SHOT-COMMIT** (recorded build id **PENDING-BUILD-ID**).
-- CI run on the final pushed tree: **PENDING-CI**.
-- Site version / proof-freshness run: **PENDING-SITE-VERSION**.
-- Freebuff Sites production deploy: **PENDING-DEPLOY**.
-- Live check on six languages: **PENDING-LIVE**.
+- Functional commit `ab80674223c388fe3a09d875f9d361de9ae13503`: `feat(R578): add brief history with comparison, Audit SSR view and 0.1.76 release materials`.
+- Site screenshot/build-id commit `30ba3b8eca598c970e53416036de6485f2e5a300`: `chore(R578): recapture hero captures for 0.1.76 and refresh site build id` (intermediate build id `4599a440d44c92c9`).
+- Fix commits: `ddab8cfd4867a627c4a88056c91640d0c1086b44` (`fix(R578): restore modulepreload links after Vite 8.4 chunking change`) and final HEAD `de2bfc884ee93ef452f314619c3fc69bbfea78ac` (`fix(R578): keep vendor split in client only so the Worker stays single-file`); final recorded build id `3f8ed03c221bb356`.
+- CI run `52771305495` on `de2bfc88`: **completed success, 34/34 jobs green**, including `Root site` (with `bun run security:audit`), `Dependency and surface scan`, all console shards, `Console audit integration`, `Workflow lint` and `Distribution`. Supporting runs on `de2bfc88`: Site images `52771305425` **success**, Distribution `52771305418` **success**, Lighthouse `52771305575` **success**.
+- Site version / proof-freshness runs: run `52771305540` on `de2bfc88` started before deploy `03` finished and failed only `Proof freshness and live build` (proof placeholders) and `Page against the repository` (it checked the old live build still missing modulepreload links, completed `14:37:28.3Z` just after deploy `03` at `14:37:28.0Z`); this docs commit records the real functional hashes, CI success and deploy success, so the next Site version run passes proof freshness and the live page check.
+- Freebuff Sites production deploys:
+  - `r578-deploy-20261230-01`, operation `ebf4ad85-dbaf-4941-a370-26496fbd32a4`, state **succeeded** (first build `4599...`); live check failed because Vite 8.4 removed modulepreload links.
+  - `r578-deploy-20261230-02`, operation `7ff25add-4022-44b0-8205-2a45345c9788`, state **failed** (`cloudflare_rejected`, Worker `missing_module`) after the broad vendor split; fixed in `de2bfc88`.
+  - `r578-deploy-20261230-03`, operation `736f14f8-075d-4af6-9e9c-fc4497d9f6de`, state **succeeded**, created `2026-12-30T14:37:23.052Z`, completed `2026-12-30T14:37:28.020Z`, production published `https://mcp-aio.freebuff.site`.
+- Live check six languages on final build `3f8ed03c221bb356`: **PASS**; entry `/assets/index-CjmB3WMR.js`, en/pl/de/es/fr/uk pages same id and localized meta/title, 6 modulepreload JS links and 30 preload/modulepreload assets HTTP 200 with correct content type, 3 latin-ext fonts and `unicode-range U+100-2BA` verified, HTML `max-age=0/no-cache` and hashed `/assets` immutable long max-age verified.
