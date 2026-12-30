@@ -127,8 +127,66 @@ function metaDescription(html) {
   return tag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? ''
 }
 
-async function fetchModulePreload(baseUrl, href, cache) {
-  if (cache.has(href)) return cache.get(href)
+const JS_CONTENT_TYPES = ['text/javascript', 'application/javascript', 'application/ecmascript', 'text/ecmascript']
+const LONG_CACHE_MAX_AGE = 31536000
+
+function parseMaxAge(cacheControl) {
+  const match = /(?:^|,)\s*max-age=(\d+)/i.exec(cacheControl)
+  return match ? Number(match[1]) : null
+}
+
+function hashedAssetPath(pathname) {
+  return /^\/assets\/.*-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$/.test(pathname)
+}
+
+function checkAssetCacheHeader(url, cacheControl) {
+  const pathname = url.pathname
+  const value = cacheControl.toLowerCase()
+  if (hashedAssetPath(pathname)) {
+    const maxAge = parseMaxAge(value)
+    if (!value.includes('immutable') || maxAge === null || maxAge < LONG_CACHE_MAX_AGE) {
+      return `hashed asset ${url.toString()} cache-control is ${cacheControl || '(missing)'}, expected immutable with max-age >= ${LONG_CACHE_MAX_AGE}`
+    }
+    return null
+  }
+  return null
+}
+
+function checkHtmlCacheHeader(url, cacheControl) {
+  const value = cacheControl.toLowerCase()
+  if (!value) return `page ${url.toString()} has no cache-control header`
+  if (value.includes('immutable')) return `HTML page ${url.toString()} must not be immutable cached (${cacheControl})`
+  const maxAge = parseMaxAge(value)
+  if ((maxAge !== null && maxAge > 0) || (!/(?:no-cache|no-store)/.test(value) && maxAge !== 0)) {
+    return `HTML page ${url.toString()} has a long cache-control: ${cacheControl} (expected max-age=0 or no-cache/no-store)`
+  }
+  return null
+}
+
+function expectedContentType(tag, href) {
+  const asValue = (tag.match(/\bas=["']([^"']+)["']/i)?.[1] ?? '').toLowerCase()
+  const typeValue = (tag.match(/\btype=["']([^"']+)["']/i)?.[1] ?? '').split(';')[0].trim().toLowerCase()
+  const path = new URL(href, 'http://example.invalid').pathname.toLowerCase()
+  if (asValue === 'script' || /\.m?js$/.test(path)) return 'javascript'
+  if (asValue === 'style' || path.endsWith('.css')) return 'css'
+  if (asValue === 'font' || path.endsWith('.woff2')) return 'font'
+  if (asValue === 'image' || /\.(?:png|jpe?g|gif|webp|avif|svg|ico)$/.test(path)) return 'image'
+  if (typeValue) return typeValue
+  return 'any'
+}
+
+function contentTypeMatches(expected, contentType) {
+  if (expected === 'javascript') return JS_CONTENT_TYPES.includes(contentType)
+  if (expected === 'css') return contentType === 'text/css'
+  if (expected === 'font') return contentType === 'font/woff2' || (contentType.startsWith('font/') && contentType.length > 5)
+  if (expected === 'image') return contentType.startsWith('image/')
+  if (expected === 'any') return contentType.length > 0
+  return contentType === expected
+}
+
+async function fetchPreloadAsset(baseUrl, href, expected, cache) {
+  const key = `${expected}|${href}`
+  if (cache.has(key)) return cache.get(key)
   const url = new URL(href, baseUrl)
   const result = await (async () => {
     let response
@@ -139,30 +197,34 @@ async function fetchModulePreload(baseUrl, href, cache) {
         signal: AbortSignal.timeout(20000),
       })
     } catch (error) {
-      return { ok: false, error: `could not fetch modulepreload ${url.toString()}: ${error instanceof Error ? error.message : String(error)}` }
+      return { ok: false, error: `could not fetch ${expected} asset ${url.toString()}: ${error instanceof Error ? error.message : String(error)}` }
     }
     const contentType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+    const cacheControl = response.headers.get('cache-control') ?? ''
     const bytes = (await response.arrayBuffer()).byteLength
-    if (!response.ok) return { ok: false, error: `modulepreload ${url.toString()} answered HTTP ${response.status}` }
-    if (!['text/javascript', 'application/javascript', 'application/ecmascript', 'text/ecmascript'].includes(contentType)) {
-      return { ok: false, error: `modulepreload ${url.toString()} content-type is ${contentType || '(missing)'}, expected text/javascript` }
+    if (!response.ok) return { ok: false, error: `${expected} asset ${url.toString()} answered HTTP ${response.status}` }
+    if (!contentTypeMatches(expected, contentType)) {
+      const wanted = expected === 'javascript' ? 'text/javascript' : expected === 'font' ? 'font/woff2' : expected === 'css' ? 'text/css' : expected
+      return { ok: false, error: `${expected} asset ${url.toString()} content-type is ${contentType || '(missing)'}, expected ${wanted}` }
     }
-    if (bytes <= 0) return { ok: false, error: `modulepreload ${url.toString()} returned an empty body` }
-    return { ok: true, href, bytes, contentType }
+    if (bytes <= 0) return { ok: false, error: `${expected} asset ${url.toString()} returned an empty body` }
+    const cacheError = checkAssetCacheHeader(url, cacheControl)
+    if (cacheError) return { ok: false, error: cacheError }
+    return { ok: true, href, bytes, contentType, cacheControl, expected }
   })()
-  cache.set(href, result)
+  cache.set(key, result)
   return result
 }
 
 async function checkLanguagePages(baseUrl, expectedLiveBuild) {
-  // R572/R573: every localized page must answer 200 with the same build id,
-  // matching <html lang>, a font preload link and modulepreload links that
-  // answer with a JavaScript content type; title and description must be
-  // localized (no English leftovers on pl/de/es/fr/uk).
+  // R572/R573/R574: every localized page must answer 200 with the same build
+  // id, matching <html lang>, no long HTML cache, localized title/description,
+  // and every preload/modulepreload asset must answer 200 with the right
+  // content-type (hashed /assets files require immutable long caching).
   const pages = []
   const preloadFonts = new Map()
-  const modulePreloadCache = new Map()
-  const modulePreloadHrefs = new Set()
+  const assetCache = new Map()
+  const preloadAssets = new Map()
   let englishTitle = null
   let englishDescription = null
   for (const lang of SITE_LANGS) {
@@ -179,6 +241,8 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
       return { ok: false, error: `could not fetch ${pageUrl.toString()}: ${error instanceof Error ? error.message : String(error)}` }
     }
     if (!response.ok) return { ok: false, error: `${pageUrl.toString()} answered HTTP ${response.status}` }
+    const pageCacheError = checkHtmlCacheHeader(pageUrl, response.headers.get('cache-control') ?? '')
+    if (pageCacheError) return { ok: false, error: pageCacheError }
     const html = await response.text()
     const build = html.match(new RegExp(`<meta\\s+name="${META_NAME}"\\s+content="([^"]+)"`, 'i'))?.[1] ?? '(missing)'
     if (build !== expectedLiveBuild) {
@@ -206,7 +270,10 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
         return { ok: false, error: `language page ${lang} title and description look untranslated (ASCII only)` }
       }
     }
-    const preloadLinks = [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]).filter((tag) => /rel=["']preload["']/i.test(tag))
+    const allLinks = [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0])
+    const preloadLinks = allLinks.filter((tag) => /rel=["']preload["']/i.test(tag))
+    const modulepreloadTags = allLinks.filter((tag) => /rel=["']modulepreload["']/i.test(tag))
+    if (modulepreloadTags.length === 0) return { ok: false, error: `language page ${lang} is missing modulepreload links` }
     const preload = preloadLinks.find((tag) => /\.woff2/i.test(tag) || /as=["']font["']/i.test(tag)) ?? ''
     const href = preload.match(/href=["']([^"']*\/fonts\/[^"']+\.woff2[^"']*)["']/i)?.[1] ?? ''
     const asFont = /\bas=["']font["']/i.test(preload)
@@ -215,32 +282,56 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
     if (!preload || !href || !asFont || !typeOk || !crossorigin) {
       return { ok: false, error: `language page ${lang} is missing a preload font link (as="font" type="font/woff2" crossorigin)` }
     }
-    if (!preloadFonts.has(href)) {
-      const fontUrl = new URL(href, baseUrl)
-      try {
-        const fontResponse = await fetch(fontUrl, {
-          redirect: 'follow',
-          headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
-          signal: AbortSignal.timeout(20000),
-        })
-        const contentType = (fontResponse.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
-        const bytes = (await fontResponse.arrayBuffer()).byteLength
-        if (!fontResponse.ok) return { ok: false, error: `preload font ${fontUrl.toString()} answered HTTP ${fontResponse.status}` }
-        if (contentType !== 'font/woff2') return { ok: false, error: `preload font ${fontUrl.toString()} content-type is ${contentType || '(missing)'}, expected font/woff2` }
-        if (bytes <= 0) return { ok: false, error: `preload font ${fontUrl.toString()} returned an empty body` }
-        preloadFonts.set(href, { href, bytes })
-      } catch (error) {
-        return { ok: false, error: `could not fetch preload font ${fontUrl.toString()}: ${error instanceof Error ? error.message : String(error)}` }
+    for (const tag of preloadLinks) {
+      const assetHref = tag.match(/\bhref=["']([^"']+)["']/i)?.[1] ?? ''
+      if (!assetHref) {
+        const srcset = tag.match(/\bimagesrcset=["']([^"']+)["']/i)?.[1] ?? ''
+        const candidates = srcset
+          .split(',')
+          .map((part) => part.trim().split(/\s+/)[0] ?? '')
+          .filter(Boolean)
+        if (candidates.length === 0) return { ok: false, error: `language page ${lang} has a preload link without href or imagesrcset` }
+        for (const candidate of candidates) {
+          const result = await fetchPreloadAsset(baseUrl, candidate, 'image', assetCache)
+          if (!result.ok) return { ok: false, error: result.error }
+          preloadAssets.set(`image|${candidate}`, result)
+        }
+        continue
       }
+      if (tag === preload) {
+        if (!preloadFonts.has(assetHref)) {
+          const fontUrl = new URL(assetHref, baseUrl)
+          try {
+            const fontResponse = await fetch(fontUrl, {
+              redirect: 'follow',
+              headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+              signal: AbortSignal.timeout(20000),
+            })
+            const contentType = (fontResponse.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+            const bytes = (await fontResponse.arrayBuffer()).byteLength
+            if (!fontResponse.ok) return { ok: false, error: `preload font ${fontUrl.toString()} answered HTTP ${fontResponse.status}` }
+            if (contentType !== 'font/woff2') return { ok: false, error: `preload font ${fontUrl.toString()} content-type is ${contentType || '(missing)'}, expected font/woff2` }
+            if (bytes <= 0) return { ok: false, error: `preload font ${fontUrl.toString()} returned an empty body` }
+            const cacheError = checkAssetCacheHeader(fontUrl, fontResponse.headers.get('cache-control') ?? '')
+            if (cacheError) return { ok: false, error: cacheError }
+            preloadFonts.set(assetHref, { href: assetHref, bytes })
+          } catch (error) {
+            return { ok: false, error: `could not fetch preload font ${fontUrl.toString()}: ${error instanceof Error ? error.message : String(error)}` }
+          }
+        }
+        continue
+      }
+      const expected = expectedContentType(tag, assetHref)
+      const result = await fetchPreloadAsset(baseUrl, assetHref, expected, assetCache)
+      if (!result.ok) return { ok: false, error: result.error }
+      preloadAssets.set(`${expected}|${assetHref}`, result)
     }
-    const modulepreloadTags = [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]).filter((tag) => /rel=["']modulepreload["']/i.test(tag))
-    if (modulepreloadTags.length === 0) return { ok: false, error: `language page ${lang} is missing modulepreload links` }
     for (const tag of modulepreloadTags) {
       const moduleHref = tag.match(/\bhref=["']([^"']+\.js[^"']*)["']/i)?.[1] ?? ''
       if (!moduleHref) return { ok: false, error: `language page ${lang} has a modulepreload link without a .js href` }
-      const result = await fetchModulePreload(baseUrl, moduleHref, modulePreloadCache)
+      const result = await fetchPreloadAsset(baseUrl, moduleHref, 'javascript', assetCache)
       if (!result.ok) return { ok: false, error: result.error }
-      modulePreloadHrefs.add(moduleHref)
+      preloadAssets.set(`javascript|${moduleHref}`, result)
     }
     pages.push({ lang, build, href, title, description })
   }
@@ -248,7 +339,8 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
     ok: true,
     pages,
     preloadFonts: [...preloadFonts.values()],
-    modulePreloads: [...modulePreloadHrefs].map((href) => modulePreloadCache.get(href)).filter((entry) => entry && entry.ok),
+    preloadAssets: [...preloadAssets.values()],
+    modulePreloads: [...preloadAssets.values()].filter((entry) => entry.expected === 'javascript'),
   }
 }
 
@@ -269,6 +361,8 @@ async function fetchLive(url) {
     return { error: `${url.toString()} answered HTTP ${response.status}`, status: response.status }
   }
   const html = await response.text()
+  const htmlCacheError = checkHtmlCacheHeader(url, response.headers.get('cache-control') ?? '')
+  if (htmlCacheError) return { error: htmlCacheError, status: response.status }
   return {
     liveBuild: html.match(new RegExp(`<meta\\s+name="${META_NAME}"\\s+content="([^"]+)"`, 'i'))?.[1] ?? '(missing)',
     liveAsset:
@@ -344,6 +438,8 @@ for (const font of languageCheck.preloadFonts) {
 }
 console.log(`  language pages:   ${languageCheck.pages.map((page) => `${page.lang}=${page.build}`).join(' ')}`)
 console.log(`  modulepreloads:   ${languageCheck.modulePreloads.length} JavaScript link(s) HTTP 200 content-type=${languageCheck.modulePreloads[0]?.contentType ?? 'none'} verified`)
+console.log(`  preload assets:  ${languageCheck.preloadAssets.length} preload/modulepreload asset link(s) HTTP 200 content-type verified`)
+console.log(`  cache headers:   HTML max-age=0/no-cache verified; hashed /assets immutable long max-age verified`)
 console.log(`  localized meta:  ${languageCheck.pages.map((page) => `${page.lang}=${page.title.slice(0, 24)}`).join(' | ')}`)
 
 // A mismatch is the signal this check exists for. With --allow-stale it is

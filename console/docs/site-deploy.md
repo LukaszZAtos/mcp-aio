@@ -211,3 +211,8 @@ node scripts/check-site-build.mjs            # must exit 0
 ## R573 proof freshness and live build job
 
 `site-version.yml` adds job **Proof freshness and live build** after `deploy`: it fetches full history, runs `console/scripts/check-proof-freshness.mjs` (the newest `R*-` proof must be at/after the newest functional commit, match its round and mention its commit hash) and runs `check-site-build.mjs` strictly after a deploy or with `--allow-stale` when no deploy credential was present. The site check now verifies all `modulepreload` links (HTTP 200, JavaScript content type) and localized `title`/`meta description` on all six languages.
+
+
+## R574 preload/cache checks and mock-live proof coverage
+
+`scripts/check-site-build.mjs` now checks all `preload` and `modulepreload` links on the six language pages (HTTP 200, matching content type, including every `imagesrcset` candidate of the responsive hero preload), requires hashed `/assets/*` responses to carry `cache-control: immutable` with a long `max-age`, and rejects HTML with a positive `max-age` or `immutable` cache. `console/scripts/check-proof-freshness.mjs` also fails when the newest proof lacks a successful CI result line or a successful deploy result line. `console/tests/r574-site-version-mock-live.test.ts` covers the proof-and-live job against a local mock site, including mismatched build id, 404 language page and wrong `<html lang>`.

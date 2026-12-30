@@ -1,5 +1,5 @@
 /**
- * The console suites are one ordered plan of 154 commands
+ * The console suites are one ordered plan of 156 commands
  * (`scripts/test-plan.mjs`), run whole by `npm test` and in four parts by CI.
  * That split is only safe while the plan is one list: a command that is listed
  * twice runs twice, a command that falls out of every part is never run again,

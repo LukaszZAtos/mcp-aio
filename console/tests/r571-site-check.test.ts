@@ -14,7 +14,7 @@ const repoRoot = join(consoleRoot, '..')
 const script = join(repoRoot, 'scripts', 'check-site-build.mjs')
 const fonts = ['jetbrains-mono-latin-ext.woff2', 'jost-latin-ext.woff2', 'source-serif-4-latin-ext.woff2']
 
-type Mode = 'ok' | 'bad-content-type' | 'missing-css' | 'missing-preload' | 'bad-modulepreload' | 'english-leftover'
+type Mode = 'ok' | 'bad-content-type' | 'missing-css' | 'missing-preload' | 'bad-modulepreload' | 'english-leftover' | 'bad-cache-header' | 'bad-asset-cache' | 'bad-preload-content-type'
 
 const TITLES: Record<string, string> = {
   en: 'Test site: the most complete working environment for an MCP agent',
@@ -38,40 +38,59 @@ function htmlFor(mode: Mode, lang: string): string {
     return `@font-face{font-family:"Test";src:url(/fonts/${font}) format("woff2");unicode-range:U+100-2BA,U+2BD-2C5}`
   }).join('')
   const preload = mode === 'missing-preload' ? '' : '<link rel="preload" href="/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin />'
-  const modulepreload = '<link rel="modulepreload" crossorigin href="/assets/mod-a.js"><link rel="modulepreload" href="/assets/mod-b.js">'
+  const extraPreloads = '<link rel="preload" href="/assets/style-1234abcd.css" as="style"><link rel="preload" href="/assets/hero-1234abcd.png" as="image"><link rel="preload" as="image" type="image/avif" imagesrcset="/images/hero-1234abcd-640.avif 640w, /images/hero-1234abcd-960.avif 960w" imagesizes="100vw">'
+  const modulepreload = '<link rel="modulepreload" crossorigin href="/assets/mod-a-1234abcd.js"><link rel="modulepreload" href="/assets/mod-b-5678efgh.js">'
   const title = mode === 'english-leftover' && lang === 'pl' ? TITLES.en : TITLES[lang]!
-  return `<!doctype html><html lang="${lang}"><head><meta name="mcp-aio-build" content="testbuild"><title>${title}</title><meta name="description" content="${DESCRIPTIONS[lang]}">${preload}${modulepreload}<style>${rules}</style></head><body><script type="module" src="/assets/index-test.js"></script></body></html>`
+  return `<!doctype html><html lang="${lang}"><head><meta name="mcp-aio-build" content="testbuild"><title>${title}</title><meta name="description" content="${DESCRIPTIONS[lang]}">${preload}${extraPreloads}${modulepreload}<style>${rules}</style></head><body><script type="module" src="/assets/index-test.js"></script></body></html>`
 }
 
 async function withServer(mode: Mode, run: (base: string) => Promise<void>) {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     if (url.pathname === '/' || url.pathname === '/index.html') {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      const cacheControl = mode === 'bad-cache-header' ? 'public, max-age=3600' : 'public, max-age=0, s-maxage=60'
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': cacheControl })
       const lang = url.searchParams.get('lang') ?? 'en'
       res.end(htmlFor(mode, lang))
       return
     }
+    const assetCache = mode === 'bad-asset-cache' && url.pathname === '/assets/mod-a-1234abcd.js' ? 'public, max-age=600' : 'public, max-age=31536000, immutable'
     if (url.pathname === '/assets/index-test.js') {
-      res.writeHead(200, { 'content-type': 'text/javascript' })
+      res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=31536000, immutable' })
       res.end('console.log("fixture")')
       return
     }
-    if (url.pathname === '/assets/mod-a.js' || url.pathname === '/assets/mod-b.js') {
-      const contentType = mode === 'bad-modulepreload' && url.pathname === '/assets/mod-b.js' ? 'text/html' : 'text/javascript'
-      res.writeHead(200, { 'content-type': contentType })
+    if (url.pathname === '/assets/mod-a-1234abcd.js' || url.pathname === '/assets/mod-b-5678efgh.js') {
+      const contentType = mode === 'bad-modulepreload' && url.pathname === '/assets/mod-b-5678efgh.js' ? 'text/html' : 'text/javascript'
+      res.writeHead(200, { 'content-type': contentType, 'cache-control': assetCache })
       res.end('export const fixture = 1')
+      return
+    }
+    if (url.pathname === '/assets/style-1234abcd.css') {
+      const contentType = mode === 'bad-preload-content-type' ? 'text/javascript' : 'text/css'
+      res.writeHead(200, { 'content-type': contentType, 'cache-control': 'public, max-age=31536000, immutable' })
+      res.end('body{color:#111}')
+      return
+    }
+    if (url.pathname === '/assets/hero-1234abcd.png') {
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' })
+      res.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+      return
+    }
+    if (url.pathname === '/images/hero-1234abcd-640.avif' || url.pathname === '/images/hero-1234abcd-960.avif') {
+      res.writeHead(200, { 'content-type': 'image/avif', 'cache-control': 'public, max-age=31536000, immutable' })
+      res.end(Buffer.from('avif-fixture'))
       return
     }
     const fontName = url.pathname.slice('/fonts/'.length)
     if (url.pathname === '/fonts/jost-latin.woff2') {
-      res.writeHead(200, { 'content-type': 'font/woff2' })
+      res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' })
       res.end(Buffer.from('wOF2preloadfixture'))
       return
     }
     if (url.pathname.startsWith('/fonts/') && fonts.includes(fontName)) {
       const contentType = mode === 'bad-content-type' && fontName.startsWith('jost') ? 'application/octet-stream' : 'font/woff2'
-      res.writeHead(200, { 'content-type': contentType })
+      res.writeHead(200, { 'content-type': contentType, 'cache-control': 'public, max-age=31536000, immutable' })
       res.end(Buffer.from('wOF2fixture'))
       return
     }
@@ -110,6 +129,8 @@ await withServer('ok', async (base) => {
   assert.ok(result.output.includes('preload font:     /fonts/jost-latin.woff2 HTTP 200 content-type=font/woff2'), result.output)
   assert.ok(result.output.includes('language pages:   en=testbuild pl=testbuild de=testbuild es=testbuild fr=testbuild uk=testbuild'), result.output)
   assert.ok(result.output.includes('modulepreloads:   2 JavaScript link(s) HTTP 200 content-type=text/javascript verified'), result.output)
+  assert.ok(result.output.includes('preload assets:  6 preload/modulepreload asset link(s) HTTP 200 content-type verified'), result.output)
+  assert.ok(result.output.includes('cache headers:   HTML max-age=0/no-cache verified; hashed /assets immutable long max-age verified'), result.output)
   assert.ok(result.output.includes('localized meta:'), result.output)
 })
 
@@ -134,7 +155,7 @@ await withServer('missing-preload', async (base) => {
 await withServer('bad-modulepreload', async (base) => {
   const result = await check(base)
   assert.equal(result.status, 1, result.output)
-  assert.ok(result.output.includes('modulepreload') && result.output.includes('expected text/javascript'), result.output)
+  assert.ok(result.output.includes('expected text/javascript'), result.output)
 })
 
 await withServer('english-leftover', async (base) => {
@@ -143,4 +164,22 @@ await withServer('english-leftover', async (base) => {
   assert.ok(result.output.includes('title is still English'), result.output)
 })
 
-console.log('PASS R571/R572/R573 check-site-build: font content-type, latin-ext CSS, six language pages, preload font, modulepreloads and localized meta verified; wrong content-type, missing CSS/preload, bad modulepreload and English leftovers rejected')
+await withServer('bad-cache-header', async (base) => {
+  const result = await check(base)
+  assert.equal(result.status, 1, result.output)
+  assert.ok(result.output.includes('has a long cache-control'), result.output)
+})
+
+await withServer('bad-asset-cache', async (base) => {
+  const result = await check(base)
+  assert.equal(result.status, 1, result.output)
+  assert.ok(result.output.includes('hashed asset') && result.output.includes('immutable'), result.output)
+})
+
+await withServer('bad-preload-content-type', async (base) => {
+  const result = await check(base)
+  assert.equal(result.status, 1, result.output)
+  assert.ok(result.output.includes('css asset') && result.output.includes('expected text/css'), result.output)
+})
+
+console.log('PASS R571/R572/R573/R574 check-site-build: font content-type, latin-ext CSS, six language pages, preload font, all preload/modulepreload assets, cache headers and localized meta verified; wrong content-type, missing CSS/preload, bad modulepreload, bad cache headers, bad preload content-type and English leftovers rejected')

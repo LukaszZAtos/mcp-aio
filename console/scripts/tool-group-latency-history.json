@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "maxEntries": 50,
+  "runs": [
+    {
+      "run": "52617985549",
+      "generatedAt": "2026-12-29T21:34:52Z",
+      "environmentP95Ms": 61.82,
+      "verdict": "PASS",
+      "failedChecks": 0,
+      "spikes": 6,
+      "retries": 6
+    },
+    {
+      "run": "52619165892",
+      "generatedAt": "2026-12-29T21:41:45Z",
+      "environmentP95Ms": 67.17,
+      "verdict": "PASS",
+      "failedChecks": 0,
+      "spikes": 15,
+      "retries": 15
+    },
+    {
+      "run": "52620273578",
+      "generatedAt": "2026-12-29T21:47:27Z",
+      "environmentP95Ms": 52.93,
+      "verdict": "PASS",
+      "failedChecks": 0,
+      "spikes": 7,
+      "retries": 7
+    }
+  ]
+}

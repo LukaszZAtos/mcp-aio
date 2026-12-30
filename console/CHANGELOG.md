@@ -5,28 +5,35 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
-### R573 SLA/retention/osiris modules below 7k lines, deterministic latency gate, modulepreload/meta site checks and proof freshness job (29 December 2026)
+### R574 server-core below 5k lines, mock-live proof-and-live tests, preload/cache site checks and persistent latency history (30 December 2026)
+
+- **R574-001 server-core below 5,000 lines**: `src/server/task-observability-helpers.ts`, `header-compatibility-helpers.ts`, `retention-audit-helpers.ts`, `token-budget-helpers.ts` and `config-audit-helpers.ts` take typed `R569Deps`; `server-core.ts` drops from 6,864 to 4,998 lines (13 helper modules total). Import-boundary test covers all modules, typed deps, no loose any, 43 dynamic route imports and the 5,000-line limit.
+- **R574-002 proof-and-live mock-live test**: `check-proof-freshness.mjs` now also fails when the newest proof has no successful CI result line or no successful deploy result line. New `tests/r574-site-version-mock-live.test.ts` runs proof freshness plus `check-site-build.mjs` against a local HTTP mock site: PASS, mismatched build id, 404 language page and wrong `<html lang>` are covered.
+- **R574-003 preload and cache header checks**: `check-site-build.mjs` checks every `preload` and `modulepreload` link on all six language pages (HTTP 200, matching content type), requires `cache-control: immutable` with long max-age for hashed `/assets/*` files, and rejects long-cached HTML; `tests/r571-site-check.test.ts` proves bad HTML cache, bad hashed-asset cache and bad preload content type fail.
+- **R574-004 persistent latency history**: `scripts/tool-group-latency-history.json` stores trimmed run summaries (max 50, seeded with three R573 gate runs); `tool-group-latency.mts` appends each run's `environmentP95Ms`, verdict, spike count and retry count, writes the trimmed file and prints a last-10-runs report; no latency limit is raised. Test plan is 156 commands.
+
+### R573 SLA/retention/osiris modules below 7k lines, deterministic latency gate, modulepreload/meta site checks and proof freshness job (30 December 2026)
 
 - **R573-001 server-core below 7,000 lines**: `src/server/sla-metrics-helpers.ts`, `src/server/retention-helpers.ts` and `src/server/task-sla-helpers.ts` take typed `R569Deps`; `server-core.ts` drops from 9,058 to 6,864 lines (eight helper modules total). Import-boundary test covers all modules, typed deps, no loose any, 43 dynamic routes and the new line limit; eager graph stays 20,256 B (<2.2 MB).
 - **R573-002 deterministic latency gate**: `tool-group-latency.mts` adds untimed warmup calls (`--warmup`), more samples and a single-spike guard (`tool-group-latency-spike.mts`, `--spike-retry`): one sample is retried only when it is the sole spike and all other samples are within the limit; no limit was raised. Gate runs `--samples=25 --warmup=2 --spike-retry=1 --readonly-samples=5`.
 - **R573-003 site checks**: `check-site-build.mjs` verifies every `modulepreload` link returns HTTP 200 with a JavaScript content type, and checks `title` and `meta description` on six languages for missing/English-leftover localization.
 - **R573-004 proof freshness job**: new Site version job **Proof freshness and live build** runs `check-proof-freshness.mjs` (newest `R*-` proof must match newest functional commit and mention its hash) and checks live build id after deploy; `check-proof-freshness.mjs` tested with a stale-proof temp repo.
 
-### R572 observability/task helper modules, R557 event waits, six-language site check and integration CI job (29 December 2026)
+### R572 observability/task helper modules, R557 event waits, six-language site check and integration CI job (30 December 2026)
 
 - **R572-001 server-core observability/task split**: `src/server/observability-helpers.ts` (SLA digest history, effectiveness alerts, daily SLA digest) and `src/server/task-stall-helpers.ts` (osiris stall history/meta and stall alerts) take typed `R569Deps` objects; `server-core.ts` drops from 9,546 to 9,059 lines. The import-boundary test covers both modules, typed deps, no loose any and the 43 dynamic route registrations; eager graph stays 20,256 B (<2.2 MB).
 - **R572-002 R557 flake removed**: histogram range and new-client threshold checks use Playwright `waitForResponse` (and response body assertions) instead of 60 x 100 ms polling.
 - **R572-003 check-site-build pages and preload**: verifies all six language pages (`?lang=en|pl|de|es|fr|uk`) return 200 with the live build id, matching `<html lang>`, and a font preload link (`as="font" type="font/woff2" crossorigin`) whose file answers HTTP 200 with `content-type: font/woff2`; tests cover missing preload rejection.
 - **R572-004 dedicated integration job**: CI `Console audit integration` (`console-integration`) runs `tests/r571-site-check.test.ts` and `tests/r571-osiris-browser.mjs` once; the Audit browser step no longer rides on a widths shard. Workflow lint checks the new job and its timeout.
 
-### R571 server-core modules, Audit osiris regression CSV E2E, workflow lint and font/CSS live check (29 December 2026)
+### R571 server-core modules, Audit osiris regression CSV E2E, workflow lint and font/CSS live check (30 December 2026)
 
 - **R571-001 server-core split**: request middleware/body guards (`src/server/request-middleware.ts`), health/code-health helpers (`src/server/health-helpers.ts`) and HTTP lifecycle helpers (`src/server/http-lifecycle.ts`) move out of `server-core.ts` (10,307 -> 9,546 lines); the last loose `any` (retention prune callback) is typed. New `tests/r571-module-boundaries.test.ts` guards imports and exports; eager graph stays 20,256 B (<2.2 MB).
 - **R571-002 Audit osiris CSV E2E**: exported `runOsirisReport`, new `GET /api/audit/osiris-regressions.csv` with `minZeroRegressionPct` validation and home-only `osiris-lite` path, Audit view panel with validation/download, and six-language browser E2E (`tests/r571-osiris-browser.mjs`) covering download filename, CSV header and zero-base row.
 - **R571-003 workflow lint**: CI job **Workflow lint** runs `console/scripts/workflow-lint.mjs` and `console/tests/checkout-timeout-sim.mjs` to guard bounded checkout/retry/backoff and simulate checkout timeouts locally.
 - **R571-004 live font/CSS check**: `check-site-build.mjs` verifies `*-latin-ext.woff2` `content-type: font/woff2`, file bytes and `@font-face` `unicode-range` latin-ext CSS rules; covered by `tests/r571-site-check.test.ts`.
 
-### R570 typed route modules, CI checkout resilience, Call Health latency E2E, osiris regression CSV/zero-base filter and eager graph below 2.2 MB (29 December 2026)
+### R570 typed route modules, CI checkout resilience, Call Health latency E2E, osiris regression CSV/zero-base filter and eager graph below 2.2 MB (30 December 2026)
 
 - **R570-001 typed route modules**: `@ts-nocheck` removed from all 43 `src/server/routes/r569-routes-*.ts`; each has an explicit `R569Deps` interface (`stores: UnifiedStores`, `z: typeof import('zod').z`, `app?: Express`), shared types exported from `server.ts`/`server-core.ts` and imported as types, plus local typing for implicit-any parameters, request casts and catch variables. `tsc --noEmit` passes.
 - **R570-002 CI checkout resilience**: `Real Chromium` (`timeout-minutes: 20`) and `Console container image` (`timeout-minutes: 30`) get a 4-minute bounded checkout with `continue-on-error` and a fallback retry step doing up to 4 shallow `git fetch --depth=1` attempts with 120 s caps and 10/20/30/40 s backoff.
@@ -34,7 +41,7 @@ Notable changes to the operator console in `console/`. The format follows
 - **R570-004 osiris_report regression CSV and zero-base filter**: new `format=regressions-csv`, `minZeroRegressionPct`, per-regression `zeroBase`/`growthFromZeroPct` and `regressionsCsv` in JSON; tests cover 0->2 growth and both filters.
 - **R570-005 server-core split**: `server.ts` is a 151-line entry/re-export module; app factory, middleware and helpers live in `server-core.ts` with routes in route modules. Static eager graph drops to **20,256 bytes** (<2.2 MB).
 
-### R569 server.ts split into route modules, 10-run p95 window with limit trend, date-audit --fix, osiris CSV/regression filters and separate server.mjs gate limit (29 December 2026)
+### R569 server.ts split into route modules, 10-run p95 window with limit trend, date-audit --fix, osiris CSV/regression filters and separate server.mjs gate limit (30 December 2026)
 
 - **R569-001 server.ts split**: 43 route groups move to `console/src/server/routes/r569-routes-*.ts` and are registered through dynamic imports; `server.ts` drops from 31,534 to 10,422 lines, `server.mjs` from 1,045,062 to **542,195 bytes**, and the static eager graph from 2,981,693 to **2,479,936 bytes** (<2.5 MB). Tests inspect combined route source via `tests/server-source.ts`.
 - **R569-002 10-run p95 window and panel trend**: `scripts/tool-group-latency.mts` defaults to `--window-size=10`, adds `deriveLatencyLimitTrend()`, stores `limitsTrend`, logs `TOOL_GROUP_LATENCY_LIMITS_TREND`, and the gate fetches 10 artifacts; fallback window carries 10 real CI observations. New `GET /api/observability/tool-group-latency-limits` feeds the Call Health panel trend table with first/last limit, delta and direction (six languages).
@@ -42,7 +49,7 @@ Notable changes to the operator console in `console/`. The format follows
 - **R569-004 osiris_report CSV and regression filters**: `format=csv` (RFC 4180, formula protection), `minRegressionPct`, `regressionMetric`, `regressionMinDelta`, `hasRegression`, plus `regressionFilter` and `csv` in JSON; no network/secrets.
 - **R569-005 gate server.mjs limit and cold-cache cost**: separate 700,000-byte `server.mjs` limit (`STARTUP_SERVER_MJS`, `serverLimitBytes`) and `STARTUP_COLD_CACHE_COST`/`coldCacheCostMs` from raw vs cached compile medians.
 
-### R568 raw and cached compile targets, eager graph below 3 MB, automatic p95 limits, osiris_report round filters/trend and date audit (29 December 2026)
+### R568 raw and cached compile targets, eager graph below 3 MB, automatic p95 limits, osiris_report round filters/trend and date audit (30 December 2026)
 
 - **R568-001 dual compile gate**: `startup-memory-gate.yml` measures V8 compile without cache (raw target <220 ms, `STARTUP_COMPILE_RAW`) and with `--compile-cache` (target <110 ms, `STARTUP_COMPILE`), writes `coldstart-profile-compare.json` and prints `STARTUP_COMPILE_COMPARE rawMedianMs cachedMedianMs deltaMs cachedFasterPct`; both reports join the startup-profile artifact. Local final full profile: raw 194.91 ms raw, 73.17 ms cached on final local build.
 - **R568-002 eager graph below 3 MB**: more old stores and route-only services load through `createLazyServiceProxy` or dynamic imports; seed/playbook/product-language/user-language data, error sources and the manual body move to copied JSON/Markdown files; only the English zod locale table is bundled; `keepNames` is off in the production bundle. Static eager bytes fall from 4,371,261 to **2,981,693** (<3 MB); `server.mjs` 1,127,531 -> **1,045,062 bytes**.
@@ -50,7 +57,7 @@ Notable changes to the operator console in `console/`. The format follows
 - **R568-004 osiris_report filters and trend**: optional `rounds`, `fromRound`, `toRound` and `roundLimit` inputs filter rounds; output adds `selectedRounds`, `roundFilter` and `trend` (per-metric points, first/last, delta, deltaPct and consecutive steps); still no network and no secrets.
 - **R568-005 date audit**: `scripts/date-audit.mts` flags wall-clock `new Date()` / `Date.now()` feeding calendar-sensitive logic in tests, supports reviewed `date-audit: allow` markers, and passes the repository (219 files, 0 findings, 10 allowed); `tests/date-audit.test.ts` covers dirty and allowed fixtures; plan is 149 commands.
 
-### R567 server.mjs 1.13 MB and CI compile gate, data-derived p95 limits, read-only limits, eval_run timeout/slow report, osiris_report tool (29 December 2026)
+### R567 server.mjs 1.13 MB and CI compile gate, data-derived p95 limits, read-only limits, eval_run timeout/slow report, osiris_report tool (30 December 2026)
 
 - **R567-001 `server.mjs` under 1.15 MB**: OAuth service, MCP skill marketplace, event delivery helpers, skill offline bundle, host config, cost forecast, skill triggers and workspace/code audit helpers move into lazily loaded `route-helpers-r567-*.mjs`; the packed tools/list catalog ships as `dist-server/tool-catalog-pack.b64` instead of an eager JS string. `server.mjs` 1,275,524 -> **1,131,996 bytes** (-143,528, -11.25%), eager inputs 179 -> 161, local V8 compile 140.95 -> **109.17 ms** (<110 ms target). The startup gate now runs `coldstart-profile.mts --runs=3` in CI and emits `PASS|FAIL STARTUP_COMPILE ... medianMs limitMs=110 serverBytes limitBytes=1150000` with a hard exit on failure; coldstart-profile report joins the startup-profile artifact.
 - **R567-002 data-derived thresholds**: `auditP95Ms` and `environmentP95Ms` 300 ms (CI run `52427540876`: audit 85.97, environment 56.80; local R566: 149.23, 134.92), `evalCompareP95Ms` 250 ms (CI 35.93, local 92.04), `deployStatusP95Ms` 1500 ms (CI 441.70, local 765.31).

@@ -21,7 +21,7 @@
  *   npx tsx scripts/tool-group-latency.mts --github --window-size=5 --out=/tmp/tool-groups.json
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -29,6 +29,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.ts'
 import { deriveLatencyLimitTrend, deriveLatencyLimits, observationsFromLatencyHistory, type LatencyObservation } from './tool-group-latency-limits.mts'
+import { appendLatencyHistory, LATENCY_HISTORY_MAX_ENTRIES, latencyHistoryReport, parseLatencyHistory } from './tool-group-latency-history.mts'
 import { shouldRetrySingleSpike } from './tool-group-latency-spike.mts'
 
 type Json = Record<string, unknown>
@@ -51,6 +52,8 @@ const HISTORY_FILES = process.argv
   .filter((arg) => arg.startsWith('--history='))
   .map((arg) => arg.slice('--history='.length))
 const BASELINE_WINDOW = join(consoleRoot, 'scripts', 'tool-group-latency-window.json')
+// R574: persistent spike/retry history in the repository, trimmed on each write.
+const HISTORY_FILE = argValue('history-file') ?? join(consoleRoot, 'scripts', 'tool-group-latency-history.json')
 
 async function historyFromGitHub(): Promise<LatencyObservation[]> {
   const token = process.env.GITHUB_TOKEN
@@ -302,6 +305,8 @@ try {
     Object.values(PROBE_OVERRIDES).map((entry) => [entry.tool, entry.args]),
   )
   const groupReports: Array<{ group: string; tool: string; samples: number; p50Ms: number; p95Ms: number; maxMs: number; ok: boolean; probeError?: string }> = []
+  let spikeCount = 0
+  let retryCount = 0
   for (const entry of TOOL_GROUPS) {
     const override = PROBE_OVERRIDES[entry.group]
     if (override && schemaByTool.has(override.tool)) {
@@ -314,10 +319,13 @@ try {
         samples.push(res.ms)
         if (!res.ok) { ok = false; probeError = res.error }
       }
-      if (ok && SPIKE_RETRY > 0) {
+      {
         const limitName = GROUP_LIMIT_NAME[entry.group]
         const limit = limitName ? LIMITS[limitName] : null
-        if (shouldRetrySingleSpike(samples, limit)) {
+        const retryable = ok && SPIKE_RETRY > 0 && shouldRetrySingleSpike(samples, limit)
+        if ((limit !== null && Math.max(...samples) > limit) || shouldRetrySingleSpike(samples, limit)) spikeCount += 1
+        if (retryable) {
+          retryCount += 1
           const maxBefore = Math.max(...samples)
           const retry = await callTool(override.tool, override.args)
           const maxIndex = samples.indexOf(maxBefore)
@@ -378,10 +386,13 @@ try {
       if (res.ok) samples.push(res.ms)
       else okSamples = false
     }
-    if (okSamples && SPIKE_RETRY > 0 && samples.length === SAMPLES) {
+    {
       const limitName = GROUP_LIMIT_NAME[entry.group]
       const limit = limitName ? LIMITS[limitName] : null
-      if (shouldRetrySingleSpike(samples, limit)) {
+      const retryable = okSamples && SPIKE_RETRY > 0 && samples.length === SAMPLES && shouldRetrySingleSpike(samples, limit)
+      if ((limit !== null && samples.length > 0 && Math.max(...samples) > limit) || shouldRetrySingleSpike(samples, limit)) spikeCount += 1
+      if (retryable) {
+        retryCount += 1
         const maxBefore = Math.max(...samples)
         const retry = await callTool(chosen, chosenArgs)
         const maxIndex = samples.indexOf(maxBefore)
@@ -478,8 +489,29 @@ try {
   const readOnlyOk = readOnlyReports.filter((row) => row.ok).length
   console.log(`TOOL_GROUP_LATENCY_SUMMARY groups=${groupReports.length} probesOk=${groupReports.filter((row) => row.ok).length} samplesPerGroup=${SAMPLES} slowestGroup=${slowest?.group ?? 'none'} slowestTool=${slowest?.tool ?? 'none'} slowestP50Ms=${slowest?.p50Ms ?? 0} slowestP95Ms=${slowest?.p95Ms ?? 0} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk} medianGroupP95Ms=${medianGroupP95Ms}`)
   console.log(`TOOL_GROUP_LATENCY_VERDICT status=${verdict ? 'PASS' : 'FAIL'} checks=${thresholdChecks.length} failed=${thresholdChecks.filter((check) => !check.ok).length} evaluationP95Ms=${Number.isFinite(evaluationP95Ms) ? round(evaluationP95Ms) : 'Infinity'} deployP95Ms=${Number.isFinite(deployP95Ms) ? round(deployP95Ms) : 'Infinity'} sourcesP95Ms=${Number.isFinite(sourcesP95Ms) ? round(sourcesP95Ms) : 'Infinity'} medianGroupP95Ms=${medianGroupP95Ms} auditP95Ms=${Number.isFinite(auditP95Ms) ? round(auditP95Ms) : 'Infinity'} environmentP95Ms=${Number.isFinite(environmentP95Ms) ? round(environmentP95Ms) : 'Infinity'} evalCompareP95Ms=${Number.isFinite(evalCompareP95Ms) ? round(evalCompareP95Ms) : 'Infinity'} deployStatusP95Ms=${Number.isFinite(deployStatusP95Ms) ? round(deployStatusP95Ms) : 'Infinity'} readonlyTools=${readOnlyReports.length} readonlyOk=${readOnlyOk}`)
+  const generatedAt = new Date().toISOString()
+  const previousHistory = existsSync(HISTORY_FILE)
+    ? parseLatencyHistory(JSON.parse(readFileSync(HISTORY_FILE, 'utf8')))
+    : { schemaVersion: 1 as const, maxEntries: LATENCY_HISTORY_MAX_ENTRIES, runs: [] }
+  const nextHistory = appendLatencyHistory(
+    previousHistory,
+    {
+      run: process.env.GITHUB_RUN_ID ? String(process.env.GITHUB_RUN_ID) : `local-${generatedAt}`,
+      generatedAt,
+      environmentP95Ms: Number.isFinite(environmentP95Ms) ? round(environmentP95Ms) : null,
+      verdict: verdict ? 'PASS' : 'FAIL',
+      failedChecks: thresholdChecks.filter((check) => !check.ok).length,
+      spikes: spikeCount,
+      retries: retryCount,
+    },
+    LATENCY_HISTORY_MAX_ENTRIES,
+  )
+  await writeFile(HISTORY_FILE, `${JSON.stringify(nextHistory, null, 2)}\n`, 'utf8')
+  const historyReport = latencyHistoryReport(nextHistory)
+  console.log(historyReport.summaryLine)
+  for (const line of historyReport.lines) console.log(line)
   if (OUT) {
-    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt: new Date().toISOString(), samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, warmupPerGroup: WARMUP, spikeRetry: SPIKE_RETRY, limits: LIMITS, limitsSource, limitsTrend: latencyLimitTrend, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports }, null, 2)}\n`, 'utf8')
+    await writeFile(OUT, `${JSON.stringify({ schemaVersion: 2, generatedAt, samplesPerGroup: SAMPLES, readonlySamplesPerTool: READONLY_SAMPLES, warmupPerGroup: WARMUP, spikeRetry: SPIKE_RETRY, limits: LIMITS, limitsSource, limitsTrend: latencyLimitTrend, verdict, checks: thresholdChecks, groups: groupReports, readonlyTools: readOnlyReports, spikes: spikeCount, retries: retryCount, history: { file: HISTORY_FILE, maxEntries: LATENCY_HISTORY_MAX_ENTRIES, last10: historyReport.runs, totalSpikes: historyReport.totalSpikes, totalRetries: historyReport.totalRetries } }, null, 2)}\n`, 'utf8')
     console.log(`WROTE ${OUT}`)
   }
   if (!verdict) process.exitCode = 1

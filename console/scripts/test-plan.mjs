@@ -210,6 +210,8 @@ export const PLAN = [
   'tsx tests/r571-site-check.test.ts',
   'tsx tests/r573-latency-stability.test.ts',
   'tsx tests/r573-proof-freshness.test.ts',
+  'tsx tests/r574-site-version-mock-live.test.ts',
+  'tsx tests/r574-latency-history.test.ts',
   'tsx tests/test-plan.test.ts',
 ]
 
@@ -387,6 +389,8 @@ export const SHARDS = [
     'tsx tests/r571-site-check.test.ts',
     'tsx tests/r573-latency-stability.test.ts',
     'tsx tests/r573-proof-freshness.test.ts',
+    'tsx tests/r574-site-version-mock-live.test.ts',
+    'tsx tests/r574-latency-history.test.ts',
   ],
 ]
 

@@ -400,3 +400,8 @@ Route modules dropped `@ts-nocheck` and use explicit `R569Deps` interfaces. `Rea
 ## R573 SLA/retention/osiris modules, deterministic latency gate and proof freshness
 
 `server-core.ts` is 6,864 lines after extracting `sla-metrics-helpers.ts`, `retention-helpers.ts` and `task-sla-helpers.ts` with typed `R569Deps`; the eager graph stays 20,256 B. The latency gate uses warmup=2, 25 samples, readonly=5 and one spike retry only when all other samples are within the unchanged limit. `check-site-build.mjs` checks modulepreload links and six-language localized title/description. The **Proof freshness and live build** CI job fails when the newest proof is older than the newest functional commit.
+
+
+## R574 lower server-core, mock-live proof checks, preload/cache headers and latency history
+
+`server-core.ts` is 4,998 lines after extracting `task-observability-helpers.ts`, `header-compatibility-helpers.ts`, `retention-audit-helpers.ts`, `token-budget-helpers.ts` and `config-audit-helpers.ts` with typed `R569Deps` (13 helper modules total). `check-proof-freshness.mjs` now requires a successful CI result line and a successful deploy result line in the newest proof; `tests/r574-site-version-mock-live.test.ts` runs proof freshness and `check-site-build.mjs` against a mock site and rejects mismatched build id, 404 language page and wrong `<html lang>`. `check-site-build.mjs` verifies every preload/modulepreload asset on six languages and checks cache headers (hashed `/assets` immutable long cache, HTML no long cache). The latency gate appends each run's environment p95, verdict, spikes and retries to the trimmed `scripts/tool-group-latency-history.json` (max 50) and prints the last 10 runs; limits stay data-derived and unchanged.

@@ -81,6 +81,18 @@ const proofText = readFileSync(join(proofDir, newestProof.name), 'utf8').toLower
 if (proofHash !== codeHash && !proofText.includes(codeHash.slice(0, 7).toLowerCase())) {
   fail(`proof ${newestProof.name} does not mention functional commit ${codeHash.slice(0, 8)}`)
 }
+// R574: a proof must also record the CI result and the production deploy
+// result, not only the code hash. CI: a line with "ci" and a success word.
+// Deploy: a line with "deploy"/"deployment" and a success word.
+const proofLines = proofText.split('\n')
+const hasCiResult = proofLines.some(
+  (line) => /\bci\b/.test(line) && /\b(?:success|succeeded|successful|passed|passing|green)\b/.test(line),
+)
+if (!hasCiResult) fail(`proof ${newestProof.name} has no successful CI result line (CI + success)`)
+const hasDeployResult = proofLines.some(
+  (line) => /\bdeploy(?:ment)?\b/.test(line) && /\b(?:success|succeeded|successful)\b/.test(line),
+)
+if (!hasDeployResult) fail(`proof ${newestProof.name} has no successful deploy result line (deploy + success/succeeded)`)
 console.log(
   `PASS proof freshness: ${newestProof.name} (${proofHash.slice(0, 8)}) covers newest functional commit ${codeHash.slice(0, 8)} (${codeSubject.slice(0, 60)})`,
 )
