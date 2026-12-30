@@ -20,7 +20,7 @@
   ?view=deliveries route from GET /api/events/deliveries and check the summary,
   byResult, filters, table, replay badge and privacy markers. The feedbackReview
   captures open ?view=feedback with the R117 review statuses, suspicious marker,
-  status counts, review actions and quarantine dialog check. WebP quality is 28
+  status counts, review actions and quarantine dialog check. WebP quality is 26
   so the 32-shot lazy set plus the narrow pair stays under 1.8 MB per language
   after adding the health and cost pair. The
   temporary AGENT_ENV_HOME holds
@@ -75,7 +75,7 @@ const WIDTHS = [640, 1280]
 const NARROW_WIDTHS = [300, 450]
 const HEALTH_COST_NARROW_VIEWPORT = { width: 390, height: 844 }
 const HEALTH_COST_ROUTE = 'healthCost'
-const WEBP_QUALITY = 28
+const WEBP_QUALITY = 26
 
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
@@ -1578,6 +1578,29 @@ async function main() {
       await page.locator('[data-testid="changed-only-toggle"]').waitFor({ state: 'visible', timeout: 30_000 })
       await page.waitForTimeout(350)
       await page.evaluate(() => document.fonts.ready)
+      // R579: a periodic data refresh can briefly replace the table between
+      // the first wait and the capture; wait for the ready state again.
+      await page.waitForFunction(
+        ({ heading, columns, loading, unavailable }) => {
+          const main = document.querySelector('main')
+          if (!main) return false
+          const text = main.textContent || ''
+          if (!text.includes(heading)) return false
+          if (text.includes(loading) || unavailable.some((label) => text.includes(label))) return false
+          const headers = [...document.querySelectorAll('main table thead th')].map((el) => el.textContent || '')
+          if (!columns.every((column) => headers.some((header) => header.includes(column)))) return false
+          if (document.querySelectorAll('main tr[data-testid^="cost-row-"]').length !== 7) return false
+          if (!document.querySelector('[data-testid="health-cost-summary"]')) return false
+          return Boolean(document.querySelector('[data-testid="health-scope"]')?.textContent?.trim())
+        },
+        {
+          heading: expectedHeading,
+          columns: expectedColumns,
+          loading: catalog['healthCost.summary.loading'],
+          unavailable: [catalog['healthCost.summary.costUnavailable'], catalog['healthCost.summary.healthUnavailable']],
+        },
+        { timeout: 30_000 },
+      )
       const info = await page.evaluate(() => {
         const main = document.querySelector('main')
         const headers = [...document.querySelectorAll('main table thead th')].map((el) => (el.textContent || '').trim())

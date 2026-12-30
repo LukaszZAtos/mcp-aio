@@ -695,6 +695,8 @@ try {
     const markup = renderToStaticMarkup(React.createElement(OsirisBriefHistory, { history: sampleHistory }))
     assert.ok(markup.includes(expectedHistoryTitles[lang]!), `${lang}: SSR renders localized history title`)
     assert.ok(markup.includes('data-osiris-brief-history'), `${lang}: SSR renders history container`)
+    assert.ok(markup.includes('role="region"') && markup.includes('aria-labelledby="osiris-brief-history-heading"'), `${lang}: SSR history is a labelled region`)
+    assert.ok(markup.includes('id="osiris-brief-history-heading"'), `${lang}: SSR history heading has the region id`)
     assert.ok(markup.includes('data-osiris-brief-history-row="R141"'), `${lang}: SSR renders newest history row`)
     assert.ok(markup.includes('data-osiris-brief-history-row="R140"'), `${lang}: SSR renders older history row`)
     assert.ok(markup.includes('data-osiris-brief-comparison-added'), `${lang}: SSR renders added comparison`)

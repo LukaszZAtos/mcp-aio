@@ -152,6 +152,19 @@ try {
   rmSync(auditTemp, { recursive: true, force: true })
 }
 
+// R579: dependency review and TypeScript 7 config regression guards.
+const rootManifest = JSON.parse(read('package.json')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }
+const majorOf = (range: string | undefined) => Number(String(range ?? '').replace(/^[^0-9]*/, '').split('.')[0])
+assert.equal(majorOf(rootManifest.dependencies?.hono), 5, 'root hono major reviewed and enabled')
+assert.equal(majorOf(rootManifest.dependencies?.motion), 15, 'root motion major reviewed and enabled')
+assert.equal(majorOf(rootManifest.devDependencies?.typescript), 7, 'root TypeScript major reviewed and enabled')
+assert.equal(majorOf(rootManifest.devDependencies?.['@cloudflare/vite-plugin']), 1, 'Cloudflare Vite plugin stays on 1.x until cloudflare.config migration')
+const rootTsconfig = JSON.parse(read('tsconfig.json')) as { compilerOptions?: Record<string, unknown> }
+assert.equal('baseUrl' in (rootTsconfig.compilerOptions ?? {}), false, 'root tsconfig has no removed baseUrl option for TypeScript 7')
+assert.deepEqual(rootTsconfig.compilerOptions?.paths, { '@/*': ['./src/*'] }, 'root tsconfig paths are relative for TypeScript 7')
+assert.equal(existsSync(join(repoRoot, 'wrangler.jsonc')), true, 'root Worker still uses wrangler.jsonc on plugin 1.x')
+assert.equal(existsSync(join(repoRoot, 'cloudflare.config.ts')), false, 'plugin 2.x migration file is absent until the dedicated migration round')
+
 // R577: the published context-cost model derives measured constants from
 // tasks.json and its live-prefix table matches the README profile table.
 const contextCostSource = read('console/scripts/context-cost-check.mts')
@@ -183,4 +196,4 @@ for (const stale of ['| ops | 230 |', '| full | 398 |', '118554', '208,749 | 208
   assert.ok(!liveTable.includes(stale), `context-cost live table has no stale value ${stale}`)
 }
 
-console.log('PASS R575/R577 regressions: root version, scoped security job, root bun audit gate and CI step, context-cost doc/README consistency, cache bounds, cwd-independent catalog path, responsive cleanup')
+console.log('PASS R575/R577/R579 regressions: root version, scoped security job, root bun audit gate and CI step, dependency policy/TypeScript 7 config guards, context-cost doc/README consistency, cache bounds, cwd-independent catalog path, responsive cleanup')

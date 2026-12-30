@@ -7,6 +7,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.76 - 2026-12-30
 
+### R579 full gallery recapture, major dependency review and Audit history accessibility (30 December 2026)
+
+- **R579-001 gallery recapture**: full 192-shot console gallery recaptured for UI 0.1.76 in six languages (8 themes x 3 routes + 8 new views + health/cost captures), with metadata and hero synchronized to 0.1.76; WebP quality lowered from 28 to 26 so every language lazy set stays under the 1800 kB budget, and gallery tests pass.
+- **R579-002 major dependency review**: reviewed one by one with regression checks — `hono 5.0.7` (Worker health/pages/404 smoke), `motion 15.0.4` (build + site render tests) and `typescript 7.1.2` (root `tsconfig.json` migrated from removed `baseUrl` to relative `paths`; typecheck/build/smoke). `@cloudflare/vite-plugin 2.2.3` was reverted to `1.72.4`: v2 requires `cloudflare.config.ts` instead of `wrangler.jsonc` and fails the build config hook; migration plan documented in the release note.
+- **R579-003 osiris loop**: checked newest `osiris-round-brief.json` and history — no osiris brief files exist in the workspace/home, so no new round results arrived and no round tasks were selected from osiris.
+- **R579-004 bug hunt**: added a labelled-region/heading association for the Audit brief history SSR component and a six-language regression assertion; added dependency-policy/tsconfig regression checks; refreshed generated artifacts and 0.1.76 release note.
+
 ### R578 brief history with round comparison, Audit history SSR, safe root dependency updates and 0.1.76 release materials (30 December 2026)
 
 - **R578-001 brief history and comparison**: every `osiris_round_results` brief save now writes a versioned file `osiris-round-brief-R<round>.json` plus `osiris-round-brief-index.json` (`mcp.osiris-round-brief-index/v1`) and `osiris-round-brief.json`. Each brief carries `comparison` against the previous saved round: `added`, `removed`, `changed` (with `changed_fields`, `before`, `after`) and `unchanged_count`; the index keeps per-round entries newest first. Limits and validation from R576/R577 stay (50 items, 4 MiB, schema check, loopback default, no token/secrets) and history rotates to the newest 20 numbered files; old files are deleted.

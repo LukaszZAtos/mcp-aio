@@ -24,22 +24,23 @@ owner decision.
   pin, capability map, host schema scan, profile cost, eval and site data were
   refreshed; stale version/count expectations in tests were aligned.
 - **Vite 8.4 compatibility**: the root Vite config keeps React/motion/icon packages in a client `vendor` chunk so the built HTML retains its 6 `modulepreload` links (and the Worker stays single-file for Sites upload).
-- **Root dependencies**: safe patch/minor updates applied from `bun outdated`:
-  `lucide-react 1.97.0`, `motion 14.14.0`, `@cloudflare/workers-types
-  5.20261227.1`, `@types/react 19.3.4`, `@vitejs/plugin-react 6.4.0` and
-  `vite 8.4.6`. `bun run security:audit` is green (0 advisories).
+- **Root dependencies**: R578 safe patch/minor updates `lucide-react 1.97.0`,
+  `@cloudflare/workers-types 5.20261227.1`, `@types/react 19.3.4`,
+  `@vitejs/plugin-react 6.4.0` and `vite 8.4.6`; R579 major reviews landed
+  `hono 5.0.7` (Worker `/api/health`, pages and 404 smoke test pass),
+  `motion 15.0.4` (root typecheck, build and site render tests pass) and
+  `typescript 7.1.2` (root `tsconfig.json` migrated to relative `paths` without
+  `baseUrl`; typecheck, build and site smoke pass). `bun run security:audit`
+  is green (0 advisories).
 - **Root audit gate**: the root site runs `bun run security:audit`
   (`scripts/root-audit.mjs`, wrapping `bun audit --json`) in CI after
   `bun install --frozen-lockfile`.
 
-## Larger updates left with risk notes
+## Larger update left with risk note and plan
 
 | Package | Current | Available | Why not now |
 | --- | --- | --- | --- |
-| `hono` | 4.13.28 | 5.0.7 | Major breaking release; 4.13.28 has no known advisories and the Worker routes match the 4.x API. |
-| `motion` | 14.14.0 | 15.0.4 | Major animation library change; site hero/motion behaviour needs a visual regression pass. |
-| `@cloudflare/vite-plugin` | 1.72.4 | 2.2.3 | Major build plugin/Wrangler integration change; needs a separate Workers build verification. |
-| `typescript` | 5.9.3 | 7.1.2 | Major compiler jump; the codebase is pinned to TypeScript 5.x behaviour and strict settings. |
+| `@cloudflare/vite-plugin` | 1.72.4 | 2.2.3 | R579 tried it: Vite build fails in the plugin config hook because v2 no longer reads `wrangler.jsonc` and requires `cloudflare.config.ts` (`npx cf migrate --wrangler-config wrangler.jsonc`). Plan for a dedicated migration round: run the migration, verify `vite dev` (workerd), build output, Worker assets/routes and Freebuff Sites deploy manifest, then update. |
 
 ## Upgrade notes
 

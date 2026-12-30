@@ -19,9 +19,9 @@
     "security:audit": "node scripts/root-audit.mjs"
   },
   "dependencies": {
-    "hono": "^4.13.28",
+    "hono": "5.0.7",
     "lucide-react": "^1.97.0",
-    "motion": "^14.14.0",
+    "motion": "15.0.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
@@ -33,7 +33,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.4.0",
     "tailwindcss": "^4.3.0",
-    "typescript": "^5.9.0",
+    "typescript": "7.1.2",
     "vite": "^8.4.6",
     "wrangler": "^4.177.0"
   }

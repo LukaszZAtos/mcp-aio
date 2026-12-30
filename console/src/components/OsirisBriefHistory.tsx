@@ -71,8 +71,15 @@ export function OsirisBriefHistory({ history, loading = false, error = null, max
   const changed = Array.isArray(comparison?.changed) ? comparison.changed : []
   const limit = typeof history?.max_entries === 'number' ? history.max_entries : maxFiles
   return (
-    <div data-osiris-brief-history className="space-y-3 rounded border border-line bg-raised/30 p-3">
-      <h4 className="text-body font-semibold text-ink">{__t('audit.osiris.round.history.title')}</h4>
+    <div
+      data-osiris-brief-history
+      role="region"
+      aria-labelledby="osiris-brief-history-heading"
+      className="space-y-3 rounded border border-line bg-raised/30 p-3"
+    >
+      <h4 id="osiris-brief-history-heading" className="text-body font-semibold text-ink">
+        {__t('audit.osiris.round.history.title')}
+      </h4>
       {loading && (
         <p role="status" className="text-body text-muted-ink">
           {__t('audit.osiris.round.history.loading')}
