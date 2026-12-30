@@ -160,7 +160,7 @@ five causes in order. Each cause has one thing to check and one fix.
    still rejects a schema, use the `gateway` profile below so it loads the
    short list of discovery tools.
 5. **A host that truncates or hides a long list (some hosts stop around 100
-   entries).** The full profile lists 398 tools. Check how many tools the host
+   entries).** The full profile lists 399 tools. Check how many tools the host
    shows and whether it stops at a fixed limit or has a hidden-tools or
    load-more setting. Fix: connect with the `gateway` profile
    (`?profile=gateway`). It keeps `tools/list` short: the discovery path is

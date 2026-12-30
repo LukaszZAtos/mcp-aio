@@ -39,7 +39,10 @@ import {
 import { STRUCTURED_DATA } from '../../src/i18n/structured-data.generated.ts'
 import { uk } from '../../src/i18n/uk.ts'
 import { REPO } from '../../src/content.ts'
-import { FACTS } from '../../src/facts.ts'
+import { FACTS, MEASURED } from '../../src/facts.ts'
+import { FACTS as SHELL_FACTS, MEASURED as SHELL_MEASURED } from '../../src/shell-facts.ts'
+import { LANGUAGE_CATALOGS, LANGUAGE_KEYS } from '../../src/content.ts'
+import { SAMPLE_STATUS } from '../../src/mcp-apps-data.ts'
 import { PRODUCT } from '../../src/product.ts'
 import { BUILD_ID_META, injectBuildIdHtml } from '../../src/i18n/seo.ts'
 
@@ -59,6 +62,29 @@ async function main(): Promise<void> {
   assert.equal(FACTS.version, pkg.version, 'facts.ts version matches console/package.json')
   const rootPkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as { version: string }
   assert.equal(rootPkg.version, pkg.version, 'root site package.json version matches console/package.json')
+  assert.equal(SHELL_FACTS.version, FACTS.version, 'first-screen shell facts version matches full site facts')
+  assert.equal(SHELL_FACTS.tools, FACTS.tools, 'first-screen shell facts tool count matches full site facts')
+  assert.equal(SHELL_FACTS.groups, FACTS.groups, 'first-screen shell facts group count matches full site facts')
+  for (const [profileId, expected] of Object.entries({ gateway: MEASURED.manifest.gateway, coding: MEASURED.manifest.coding, full: MEASURED.manifest.full })) {
+    assert.equal(SHELL_MEASURED.manifest[profileId as 'gateway' | 'coding' | 'full'].tools, expected.tools, `first-screen shell facts ${profileId} tools match full facts`)
+    assert.equal(SHELL_MEASURED.manifest[profileId as 'gateway' | 'coding' | 'full'].tokens, expected.tokens, `first-screen shell facts ${profileId} tokens match full facts`)
+  }
+  const plLocale = await readFile(join(root, 'console', 'src', 'lib', 'locales', 'pl.ts'), 'utf8')
+  const actualLocaleKeys = plLocale.split('\n').filter((line) => /^  '[^']+':/.test(line)).length
+  assert.equal(LANGUAGE_KEYS, actualLocaleKeys, 'site language key count matches the console locale catalog')
+  assert.ok(LANGUAGE_CATALOGS.every((catalog) => catalog.keys === actualLocaleKeys && catalog.display === actualLocaleKeys.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')), 'every site language card carries the real key count')
+  for (const lang of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const shell = await readFile(join(root, 'src', 'i18n', 'shell', `${lang}.ts`), 'utf8')
+    assert.ok(!shell.includes('7 950') && !shell.includes('7.950') && !shell.includes('7\\u00A0950') && !shell.includes('7\\u202F950'), `${lang}: shell meta description carries the current language key count`)
+  }
+  assert.equal(SAMPLE_STATUS.server.version, FACTS.version, 'MCP Apps sample status carries the current product version')
+  assert.equal(SAMPLE_STATUS.tools.total, FACTS.tools, 'MCP Apps sample status carries the current tool count')
+  assert.equal(SAMPLE_STATUS.tools.groups, FACTS.groups, 'MCP Apps sample status carries the current group count')
+  for (const [profileId, expected] of Object.entries(MEASURED.manifest)) {
+    const sampleProfile = SAMPLE_STATUS.tools.profiles.find((profile) => profile.id === profileId)
+    assert.ok(sampleProfile, `MCP Apps sample status lists profile ${profileId}`)
+    assert.equal(sampleProfile!.toolCount, expected.tools, `MCP Apps sample status profile ${profileId} matches the current manifest`)
+  }
 
   const indexHtml = await readFile(join(root, 'index.html'), 'utf8')
   const { computeSiteBuildId } = (await import('../../scripts/lib/site-build-id.mjs')) as {

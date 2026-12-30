@@ -56,10 +56,10 @@ Errors fixed while testing and reviewing:
 - Console `trace-anomaly.test.ts` PASS; `console-views.test.ts` PASS;
   `route-authz-audit.test.ts` PASS (382 mutating routes: 308 gated, 74
   exemptions with 74 contracts); `mcp-surface-docs.test.ts` PASS;
-  `tool-descriptions-scan.test.ts` PASS (398 tools, 0 findings).
+  `tool-descriptions-scan.test.ts` PASS (399 tools, 0 findings).
 - Console/root `tsc --noEmit` PASS; `i18n:gate` PASS; `i18n-build.mts --check`
   PASS (8,366 keys, 0 gaps); `security:scan` PASS; `check:facts` PASS
-  (0.1.75, 398 tools, 53 groups); `verify:docs` PASS after this proof was added.
+  (0.1.75, 399 tools, 53 groups); `verify:docs` PASS after this proof was added.
 - Console `npm run build` PASS and chunk budget 53/53 PASS (call-health
   138,083 B <= 139,799 B; default overview 130,686 B <= 333,587 B).
 - Root `npm run build` PASS; `build-id --write/--check` PASS (pre-hero

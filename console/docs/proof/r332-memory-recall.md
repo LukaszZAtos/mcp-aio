@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Starting point: `main` at `4f3a3d85` after
 `git pull --rebase origin main`; other chats' changes were kept. Console
-version stays `0.1.72`; 398 tools in 53 groups, 88 suites, 7 client profiles,
+version stays `0.1.72`; 399 tools in 53 groups, 88 suites, 7 client profiles,
 20 hosts, 6 languages. Task ID `T101` is the row for `R332` in
 `console/docs/continuous-improvement-tasks.json`. No new MCP tool, no new
 dependency, no threshold change and no new workflow. No version bump.
@@ -200,7 +200,7 @@ EXIT:0
   `MCP_AIO_DIR=.` local setting passes and `verify:generated` runs it fresh).
 - `cd console && npm run verify:generated` — PASS (6/6 artifacts fresh, exit 0).
 - `cd console && npm run security:scan` — ran because source changed;
-  `high=0 medium=96 files=335 packages=394`, poisoning 398 tools / 6 skills,
+  `high=0 medium=96 files=335 packages=394`, poisoning 399 tools / 6 skills,
   0 blocking / 0 warnings, surface pin and manifest match; refreshed
   `console/docs/proof-security/dependency-scan.md`.
 

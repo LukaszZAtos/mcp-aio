@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R576 osiris-lite R139 round-results loop, surface/site fixes and obsolete workflow cleanup (30 December 2026)
+
+- **R576-001 osiris round-results ingestion**: new `osiris_round_results` tool (audit group) fetches `GET /api/v1/mcp/r139/round-results`, validates `osiris.r139-mcp-round-results/v1`, drops unknown fields, enforces loopback/remote opt-in, reads the bearer token from env or a token file without returning or saving it, and writes atomic round input material `osiris-round-input.json` under the agent home. The Audit console view reads the saved results through `GET /api/audit/osiris-round-results` and renders records, `next_round` and `next_inputs` in six languages. Fixture-server tests cover filters, token-file auth, SSRF refusal, persistence and no secret leakage.
+- **R576-002 tool surface and obsolete workflow**: `mcp_bridge_audit` now declares `openWorldHint: true` because it can fetch fresh upstream `tools/list`; `fix-r487-push.yml` (an obsolete manual compressed-patch helper, no secret) is removed. Regression tests pin both changes.
+- **R576-003 stale scripts, thresholds and docs**: `check-contributing-guide.mts` recognizes console test-plan commands; contributing guide, tool counts and generated catalog/security/site artifacts reflect the 399-tool surface; `T55_FULL_SCHEMA` and context-cost figures use the measured 208,749 full-prefix tokens. Full plan remains 157 commands.
+- **R576-004 site and i18n consistency**: `src/shell-facts.ts`, `SAMPLE_STATUS`, `src/content.ts` (8,917 console keys), six shell descriptions, lazy copy and regenerated structured data/JSON-LD now match `src/facts.ts` and the 399-tool registry; `index.html` fallback copy is aligned. Tests compare shell facts, sample status, locale key count and six shell descriptions.
 ### R575 repo-wide bug hunt: scoped security job, unified site version, strict skill-catalog inputs and bounded caches (30 December 2026)
 
 - **R575-001 deterministic `Dependency and surface scan` job**: the job now runs only the dependency/source scan, committed-report diff and optional PR upstream probe; it no longer runs `verify:generated`, whose `site-screenshots` and `site-build-id` checks turned the security job red on unrelated UI/site commits. A regression test pins the job scope.

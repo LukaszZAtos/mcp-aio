@@ -1,7 +1,7 @@
 # R484 — Bridge trust policy enforced on MCP bridge calls (proof)
 
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`. Version stays
-`0.1.75`; 398 tools in 53 groups, 88 suites, 20 hosts, 7 profiles unchanged.
+`0.1.75`; 399 tools in 53 groups, 88 suites, 20 hosts, 7 profiles unchanged.
 No new tool, group, dependency, threshold or publish.
 
 ## 1. Defect

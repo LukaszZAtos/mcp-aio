@@ -221,3 +221,7 @@ node scripts/check-site-build.mjs            # must exit 0
 ## R575 site checks and version consistency
 
 Root site `package.json` now reports `0.1.75`, matching `console/package.json`; `check:facts` reports the `site pkg` line and fails on drift. `check-site-build.mjs` also rejects HTML responses with `s-maxage > 300`, while `responsive-images.mjs` deletes stale width/language outputs before the image check runs. The `Dependency and surface scan` CI job no longer runs the full `verify:generated` site artifact check, so site screenshot or build-id updates cannot fail the security job.
+
+## R576 site version and count consistency
+
+Index fallback meta copy, shell facts, MCP Apps sample status and six-language structured data now match the 399-tool site facts and 8,917 console translation keys. The generated JSON-LD snapshot was rebuilt and the build id refreshed before deploy; live checks verify the new build id, six language pages, assets and headers.

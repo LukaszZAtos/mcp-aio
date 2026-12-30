@@ -126,3 +126,9 @@ test('CI covers stacked pull requests without building every branch push', () =>
   assert.match(pr, /^      - 'console\/\*\*'$/m)
   assert.equal(pr.trim(), push.slice(push.indexOf('paths:')).trim(), 'PR and push path filters diverged')
 })
+
+test('obsolete one-off push helper workflows stay removed', () => {
+  assert.equal(workflows.some(({ name }) => name === 'fix-r487-push.yml'), false, 'fix-r487-push.yml is obsolete and must not return')
+  const embeddedPatches = workflows.filter(({ source }) => source.includes('H4sIAAAA'))
+  assert.deepEqual(embeddedPatches.map(({ name }) => name), [], 'workflows must not embed compressed patch payloads')
+})

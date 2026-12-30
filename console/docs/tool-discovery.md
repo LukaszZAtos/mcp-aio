@@ -105,16 +105,16 @@ Query: `Check whether anyone has approved my latest changes yet.`
 
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
-| Tools in tools/list | 5 | 398 |
-| tools/list schema tokens | 1,876 | 153,035 |
+| Tools in tools/list | 5 | 399 |
+| tools/list schema tokens | 1,876 | 153,656 |
 | Average tool_search response tokens | 92 | 92 |
 | Max tool_search response tokens | 200 | 200 |
 | Average tool_describe response tokens | 283 | 283 |
 | Max tool_describe response tokens | 804 | 804 |
-| Average tokens per scenario | 2,274 | 153,047 |
-| Max tokens per scenario | 2,824 | 153,061 |
-| Total tokens for 48 scenarios | 109,140 | 7,346,257 |
-| Full / gateway cost ratio | 67.31x | 1x |
+| Average tokens per scenario | 2,274 | 153,668 |
+| Max tokens per scenario | 2,824 | 153,682 |
+| Total tokens for 48 scenarios | 109,140 | 7,376,065 |
+| Full / gateway cost ratio | 67.58x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -126,7 +126,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 67.31x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 67.58x fewer tokens per scenario.
 
 ## Formula
 
@@ -142,21 +142,21 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 | Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Znajdź plik i popraw błąd | gateway | 56,607 | 3,579 | 60,186 | 22 | 0 | 602 ms | ok |
-| Znajdź plik i popraw błąd | coding | 173,890 | 1,374 | 175,264 | 8 | 0 | 175 ms | ok |
-| Znajdź plik i popraw błąd | full | 1,664,098 | 1,365 | 1,665,463 | 8 | 0 | 171 ms | ok |
-| Sprawdź stan instalacji i napraw | gateway | 56,548 | 4,259 | 60,807 | 22 | 0 | 682 ms | ok |
-| Sprawdź stan instalacji i napraw | coding | 173,836 | 2,248 | 176,084 | 8 | 0 | 315 ms | ok |
-| Sprawdź stan instalacji i napraw | full | 1,664,047 | 2,268 | 1,666,315 | 8 | 0 | 318 ms | ok |
-| Uratuj pamięć i sprawdź jakość | gateway | 46,379 | 2,787 | 49,166 | 18 | 0 | 468 ms | ok |
-| Uratuj pamięć i sprawdź jakość | coding | 173,935 | 1,807 | 175,742 | 8 | 0 | 40 ms | ok |
-| Uratuj pamięć i sprawdź jakość | full | 1,664,145 | 2,193 | 1,666,338 | 8 | 0 | 85 ms | ok |
-| Przygotuj raport z dwóch źródeł | gateway | 51,543 | 2,964 | 54,507 | 20 | 0 | 248 ms | ok |
-| Przygotuj raport z dwóch źródeł | coding | 173,965 | 1,246 | 175,211 | 8 | 0 | 76 ms | ok |
-| Przygotuj raport z dwóch źródeł | full | 1,664,173 | 1,230 | 1,665,403 | 8 | 0 | 39 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,847 | 2,264 | 46,111 | 17 | 0 | 294 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | coding | 195,680 | 1,274 | 196,954 | 9 | 0 | 104 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | full | 1,872,164 | 1,249 | 1,873,413 | 9 | 0 | 174 ms | ok |
+| Znajdź plik i popraw błąd | gateway | 56,607 | 3,583 | 60,190 | 22 | 0 | 873 ms | ok |
+| Znajdź plik i popraw błąd | coding | 173,890 | 1,378 | 175,268 | 8 | 0 | 204 ms | ok |
+| Znajdź plik i popraw błąd | full | 1,670,242 | 1,376 | 1,671,618 | 8 | 0 | 195 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 56,548 | 4,263 | 60,811 | 22 | 0 | 921 ms | ok |
+| Sprawdź stan instalacji i napraw | coding | 173,836 | 2,248 | 176,084 | 8 | 0 | 609 ms | ok |
+| Sprawdź stan instalacji i napraw | full | 1,670,191 | 2,268 | 1,672,459 | 8 | 0 | 418 ms | ok |
+| Uratuj pamięć i sprawdź jakość | gateway | 46,379 | 2,787 | 49,166 | 18 | 0 | 408 ms | ok |
+| Uratuj pamięć i sprawdź jakość | coding | 173,935 | 1,809 | 175,744 | 8 | 0 | 44 ms | ok |
+| Uratuj pamięć i sprawdź jakość | full | 1,670,289 | 2,194 | 1,672,483 | 8 | 0 | 94 ms | ok |
+| Przygotuj raport z dwóch źródeł | gateway | 51,543 | 2,965 | 54,508 | 20 | 0 | 245 ms | ok |
+| Przygotuj raport z dwóch źródeł | coding | 173,965 | 1,242 | 175,207 | 8 | 0 | 37 ms | ok |
+| Przygotuj raport z dwóch źródeł | full | 1,670,317 | 1,227 | 1,671,544 | 8 | 0 | 45 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,847 | 2,265 | 46,112 | 17 | 0 | 219 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | coding | 195,680 | 1,262 | 196,942 | 9 | 0 | 99 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | full | 1,879,076 | 1,249 | 1,880,325 | 9 | 0 | 85 ms | ok |
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
 

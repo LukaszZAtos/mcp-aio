@@ -5,8 +5,8 @@ below are enforced by workflows, scripts and tests in this repository. They
 are listed here with the real command names and limits from those files, so
 you can check your change before CI finds it.
 
-The console version stays **0.1.72** unless a release decision says otherwise.
-Put a new entry under `## 0.1.72` in `console/CHANGELOG.md`. Do not change a
+The console version stays **0.1.75** unless a release decision says otherwise.
+Put a new entry under `## Unreleased` (or the current version heading) in `console/CHANGELOG.md`. Do not change a
 proof that records past numbers.
 
 ## 1. Add a tool
@@ -21,7 +21,7 @@ proof that records past numbers.
    `console/agent-env-mcp-server/src/tools/env.ts`. Add its group to the
    profiles that must expose it in `MCP_CLIENT_PROFILES` in the same file.
    Some tools sit in more than one group; counts use distinct names (the full
-   profile lists 398 tools in 53 groups). A new group needs a row in the catalogue
+   profile lists 399 tools in 53 groups). A new group needs a row in the catalogue
    table in `console/README.md`.
 
 ### Description template
@@ -92,7 +92,7 @@ patterns and names outside `[A-Za-z0-9_.-]{1,128}`.
    Update the catalogue row and counts in `console/README.md`, the cost tables
    in `console/docs/tool-discovery.md` and the proof for your round.
 3. Changing `tools/list` changes the prefix hashes. See section 4: the live
-   check fails while the version stays 0.1.72. Do not edit the hash file to
+   check fails while the version stays 0.1.75. Do not edit the hash file to
    hide that. Plan the release decision for that change.
 4.    Run `npm run verify:generated` first to confirm the generated files are
    fresh, then the focused checks and the full suite:
@@ -109,7 +109,7 @@ patterns and names outside `[A-Za-z0-9_.-]{1,128}`.
 
    `npm test` runs the 88 suites, including `tests/host-smoke.test.ts`.
 5. Write `console/docs/proof/r<round>-<slug>.md`, stage it with
-   `git add -f`, and add an entry under `## 0.1.72` in
+   `git add -f`, and add an entry under `## Unreleased` in
    `console/CHANGELOG.md`. Record the real commands, results and what stayed
    unchanged. Never edit a proof from an earlier round to match a new number.
 
@@ -211,7 +211,7 @@ npm run verify:docs
 ```
 
 It checks every relative link and `#anchor`, every cited repository path,
-tool count claims (398 tools, 53 groups), suite and profile counts, the console
+tool count claims (399 tools, 53 groups), suite and profile counts, the console
 README heading and catalogue rows, pending suite rows in
 `console/docs/suite-catalog.md`, the meta description in `index.html`, the
 counts in `docs/all-in-one-plan.md`, runbook SLO rows and unpublished version
@@ -284,7 +284,7 @@ first, then from `console/` run:
 npx tsx scripts/context-cost-check.mts --live --write-hashes
 ```
 
-Never run that command to get a green run while the version stays 0.1.72.
+Never run that command to get a green run while the version stays 0.1.75.
 
 ## 5. What never to change to get a green run
 

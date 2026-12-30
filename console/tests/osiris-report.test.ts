@@ -4,11 +4,13 @@
  *   npx tsx tests/osiris-report.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
+import { OSIRIS_ROUND_INPUT_FILENAME, OSIRIS_ROUND_INPUT_SCHEMA, readOsirisRoundInput } from '../agent-env-mcp-server/src/lib/osiris-round-results.js'
 import { registerAuditTools } from '../agent-env-mcp-server/src/tools/audit.js'
 
 const root = await mkdtemp(join(tmpdir(), 'osiris-report-test-'))
@@ -51,8 +53,8 @@ await server.connect(serverTransport)
 const client = new Client({ name: 'osiris-report-client', version: '0.1.75' })
 await client.connect(clientTransport)
 try {
-  const call = async (args: Record<string, unknown>): Promise<{ payload: any; text: string; isError: boolean }> => {
-    const result = (await client.callTool({ name: 'osiris_report', arguments: args })) as {
+  const call = async (args: Record<string, unknown>, toolName = 'osiris_report'): Promise<{ payload: any; text: string; isError: boolean }> => {
+    const result = (await client.callTool({ name: toolName, arguments: args })) as {
       content: Array<{ type: string; text?: string }>
       isError?: boolean
     }
@@ -146,7 +148,149 @@ try {
   const noPath = await call({})
   assert.equal(noPath.isError, true)
   assert.match(noPath.text, /OSIRIS_PATH_REQUIRED/)
-  console.log('PASS R567/R568/R570 osiris_report: read5/read50/longest loop gap, CI run states, regressions, round filters, multi-round trend, regression CSV, zero-base growth filter, directory/file input, no network and no secret leakage verified')
+
+  // R576: osiris_round_results fetches R139 results from a fixture server,
+  // validates the schema, saves round input material and never returns secrets.
+  const tokenFile = join(root, 'osiris-token.txt')
+  await writeFile(tokenFile, 'FIXTURE_TOKEN_NEVER_RETURN\n', { mode: 0o600 })
+  const previousTokenFile = process.env.OSIRIS_MCP_REST_TOKEN_FILE
+  process.env.OSIRIS_MCP_REST_TOKEN_FILE = tokenFile
+  const seenRequests: Array<{ url?: string; authorization?: string }> = []
+  const fixtureRecord = {
+    id: 'R139:R139-failed.json:abc12345',
+    stable_id: 'mcp-r139-abcdef0123456789',
+    round: 'R139',
+    file: 'R139-failed.json',
+    kind: 'proof_json',
+    size_bytes: 120,
+    content_sha256: 'a'.repeat(64),
+    content_sha256_bounded: false,
+    status: 'FAILED',
+    ok: false,
+    schema: 'fixture',
+    proof_id: 'R139-001',
+    checks_count: 2,
+    steps_count: 1,
+    failed_count: 1,
+    failure_detail: ['bad_check'],
+    title: 'R139 failed fixture',
+    oversize: false,
+    parse_error: false,
+    metrics: { checks: 2 },
+    needs_attention: true,
+    token: 'FIXTURE_RECORD_SECRET_NEVER_RETURN',
+  }
+  const nextInput = {
+    stable_id: fixtureRecord.stable_id,
+    id: fixtureRecord.id,
+    round: 'R139',
+    file: 'R139-failed.json',
+    status: 'FAILED',
+    failed_count: 1,
+    failure_detail: ['bad_check'],
+    reason: 'failed_result',
+  }
+  const fixtureResponse = {
+    schema: 'osiris.r139-mcp-round-results/v1',
+    id: 'R139-001',
+    r139: true,
+    ok: true,
+    status: 'SUCCESS',
+    locale: 'en',
+    source_dir: 'docs/proof',
+    filters: { round: ['R139'], kind: 'proof_json', next_round: true },
+    total: 1,
+    total_all: 1,
+    limit: 10,
+    offset: 0,
+    has_more: false,
+    truncated_files: false,
+    scanned_files: 1,
+    round_counts: { R139: { total: 1, ok: 0, failed: 1, documents: 0 } },
+    records: [fixtureRecord],
+    next_round: {
+      after_round: 'R139',
+      suggested_round: 'R140',
+      ready: false,
+      needs_attention_count: 1,
+      failed_ids: [fixtureRecord.stable_id],
+      next_inputs: [nextInput],
+      rounds_present: ['R139'],
+      selected_rounds: ['R139'],
+      by_round: { R139: { needs_attention_count: 1, failed_ids: [fixtureRecord.stable_id], next_inputs: [nextInput], suggested_round: 'R140' } },
+    },
+    empty: false,
+    warnings: [],
+    duration_ms: 1.5,
+    generated_at: '2026-12-30T00:00:00.000Z',
+    secrets_included: false,
+    secret_token: 'FIXTURE_RESPONSE_SECRET_NEVER_RETURN',
+  }
+  const fixtureServer = createServer((req, res) => {
+    seenRequests.push({ url: req.url, authorization: typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined })
+    if (req.url?.startsWith('/api/v1/mcp/r139/round-results')) {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(fixtureResponse))
+      return
+    }
+    res.writeHead(404, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: false, error: 'not_found' }))
+  })
+  try {
+    await new Promise<void>((resolveListen) => fixtureServer.listen(0, '127.0.0.1', resolveListen))
+    const address = fixtureServer.address()
+    assert.ok(address && typeof address === 'object', 'fixture server has a port')
+    const roundResult = await call({
+      url: `http://127.0.0.1:${address.port}`,
+      round: ['R139'],
+      kind: 'proof_json',
+      limit: 10,
+      next_round: true,
+      locale: 'en',
+    }, 'osiris_round_results')
+    assert.equal(roundResult.isError, false, roundResult.text.slice(0, 500))
+    assert.equal(roundResult.payload.ok, true)
+    assert.equal(roundResult.payload.schema, 'osiris.r139-mcp-round-results/v1')
+    assert.equal(roundResult.payload.material_saved, true)
+    assert.equal(roundResult.payload.material_file, OSIRIS_ROUND_INPUT_FILENAME)
+    assert.equal(roundResult.payload.next_round.suggested_round, 'R140')
+    assert.equal(roundResult.payload.next_inputs[0].stable_id, fixtureRecord.stable_id)
+    assert.equal(roundResult.payload.records[0].stable_id, fixtureRecord.stable_id)
+    assert.equal('token' in roundResult.payload.records[0], false, 'unknown record fields are dropped')
+    for (const secret of ['FIXTURE_TOKEN_NEVER_RETURN', 'FIXTURE_RECORD_SECRET_NEVER_RETURN', 'FIXTURE_RESPONSE_SECRET_NEVER_RETURN']) {
+      assert.ok(!roundResult.text.includes(secret), `tool response must not include ${secret}`)
+    }
+    assert.equal(seenRequests.length, 1, 'one fixture request')
+    assert.equal(
+      seenRequests[0]!.url,
+      '/api/v1/mcp/r139/round-results?round=R139&kind=proof_json&limit=10&next_round=true&locale=en',
+      'filters are forwarded to the R139 endpoint',
+    )
+    assert.equal(seenRequests[0]!.authorization, 'Bearer FIXTURE_TOKEN_NEVER_RETURN', 'bearer token is read from the token file')
+    const savedText = await readFile(join(root, OSIRIS_ROUND_INPUT_FILENAME), 'utf8')
+    for (const secret of ['FIXTURE_TOKEN_NEVER_RETURN', 'FIXTURE_RECORD_SECRET_NEVER_RETURN', 'FIXTURE_RESPONSE_SECRET_NEVER_RETURN']) {
+      assert.ok(!savedText.includes(secret), `saved material must not include ${secret}`)
+    }
+    const saved = JSON.parse(savedText) as any
+    assert.equal(saved.schema, OSIRIS_ROUND_INPUT_SCHEMA)
+    assert.equal(saved.next_round.suggested_round, 'R140')
+    assert.equal(saved.next_inputs[0].stable_id, fixtureRecord.stable_id)
+    const readBack = await readOsirisRoundInput(root)
+    assert.equal(readBack.available, true)
+    if (readBack.available) {
+      assert.equal(readBack.material.round, 'R140')
+      assert.equal(readBack.material.next_round.needs_attention_count, 1)
+      assert.equal(readBack.material.result.records[0]!.stable_id, fixtureRecord.stable_id)
+    }
+    const remoteRejected = await call({ url: 'http://example.com' }, 'osiris_round_results')
+    assert.equal(remoteRejected.isError, true)
+    assert.match(remoteRejected.text, /OSIRIS_ROUND_RESULTS_URL_NOT_ALLOWED/)
+  } finally {
+    await new Promise<void>((resolveClose) => fixtureServer.close(() => resolveClose()))
+    if (previousTokenFile === undefined) delete process.env.OSIRIS_MCP_REST_TOKEN_FILE
+    else process.env.OSIRIS_MCP_REST_TOKEN_FILE = previousTokenFile
+  }
+  console.log('PASS R567/R568/R570/R576 osiris: report filters/CSV/no network, R139 round results fetch/save fixture, next_round/next_inputs, token file auth, SSRF guard and no secret leakage verified')
 } finally {
   await client.close().catch(() => undefined)
   await server.close().catch(() => undefined)

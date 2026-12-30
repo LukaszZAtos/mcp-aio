@@ -75,7 +75,7 @@ Rozszerzono istniejące suity, bez nowej suity (88):
 | `npm run security:scan` | OK: high=0, medium=74, files=281, packages=394; świeży `console/docs/proof-security/dependency-scan.md` |
 | `npm run verify:docs` (w `agent-env-mcp-server/`) | OK, 0 problemów |
 | `npm run verify:hosting -- --docs-only` | nie uruchomiono lokalnie (`agent-env-mcp-server/node_modules` nie jest zainstalowane); uruchamia CI |
-| `node scripts/check-facts.mjs` (root) | OK: 0.1.72, 398 tools in 53 groups, 88 test suites, 7 client profiles |
+| `node scripts/check-facts.mjs` (root) | OK: 0.1.72, 399 tools in 53 groups, 88 test suites, 7 client profiles |
 
 Uwaga: po rebase na `552a5f1` pełny `npm test` zatrzymał się na
 `console/tests/self-improvement.test.ts` (strażnik 75a oczekiwał

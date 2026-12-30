@@ -48,7 +48,7 @@ explicit keys and a dry-run preview. Adds 1 MCP tool; no owner decision.
   added to `coding` `excludeTools` to keep the 40-tool Cursor cap. Profile counts:
   minimal 22, coding 40, orchestrator 62, research 181, ops 229, full 392.
 - Skills `.agents/skills/mcp-aio/SKILL.md` and `.claude/skills/mcp-aio/SKILL.md`
-  updated for 398 tools and a one-line mention of `memory_consolidate`.
+  updated for 399 tools and a one-line mention of `memory_consolidate`.
 - Regenerated snapshot, surface pin, capability map, host schema scan, profile
   token cost, context-cost model and prefix hashes, R15 task cost, security
   report and site facts; README/profile tables, host docs, CHANGELOG, round 40

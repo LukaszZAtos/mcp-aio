@@ -11,22 +11,22 @@ export const SAMPLE_STATUS = {
   "generatedAt": "2026-12-15T23:43:35.022Z",
   "server": {
     "name": "mcp-aio",
-    "version": "0.1.67"
+    "version": "0.1.75"
   },
   "tools": {
-    "total": 367,
-    "groups": 50,
+    "total": 399,
+    "groups": 53,
     "profiles": [
       {
         "id": "gateway",
         "name": "Progressive gateway + code mode",
-        "toolCount": 3,
+        "toolCount": 5,
         "access": "write"
       },
       {
         "id": "minimal",
         "name": "Minimal (ultra-light)",
-        "toolCount": 19,
+        "toolCount": 22,
         "access": "read"
       },
       {
@@ -38,25 +38,25 @@ export const SAMPLE_STATUS = {
       {
         "id": "orchestrator",
         "name": "Multi-agent orchestration",
-        "toolCount": 50,
+        "toolCount": 62,
         "access": "write"
       },
       {
         "id": "research",
         "name": "Research",
-        "toolCount": 173,
+        "toolCount": 181,
         "access": "read"
       },
       {
         "id": "ops",
         "name": "Operations",
-        "toolCount": 217,
+        "toolCount": 231,
         "access": "write"
       },
       {
         "id": "full",
         "name": "Full catalogue",
-        "toolCount": 367,
+        "toolCount": 399,
         "access": "write"
       }
     ]

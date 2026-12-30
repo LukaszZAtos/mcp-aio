@@ -118,8 +118,8 @@ async function checkProfileTokenCostArtifact(): Promise<void> {
   )
 
   for (const [profile, tools] of [
-    ['full', 398],
-    ['ops', 230],
+    ['full', 399],
+    ['ops', 231],
   ] as const) {
     const hint = profileCostRecommendation(`http://127.0.0.1:3000/mcp?profile=${profile}`, tools)
     assert.ok(hint, `doctor recommends a cheaper profile for ${profile}`)

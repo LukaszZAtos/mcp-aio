@@ -48,13 +48,13 @@ before the UI dry-run can show it.
 - Console `trace-anomaly.test.ts` PASS; `console-views.test.ts` PASS;
   `route-authz-audit.test.ts` PASS (382 mutating routes: 308 gated, 74
   exemptions with 74 contracts); `mcp-surface-docs.test.ts` PASS;
-  `tool-descriptions-scan.test.ts` PASS (398 tools, 0 findings).
+  `tool-descriptions-scan.test.ts` PASS (399 tools, 0 findings).
 - Console/root `tsc --noEmit` PASS; console `npm run build` PASS and chunk
   budget 53/53 PASS (call-health 138,044 B <= 139,799 B; default overview
   130,656 B <= 333,587 B).
 - `i18n:gate` PASS; `i18n-build.mts --check` PASS (8,362 keys, 0 gaps);
   `security:scan` PASS (high=0, surface pin/manifest match); `check:facts` PASS
-  (0.1.75, 398 tools, 53 groups); `verify:docs` PASS; root `npm run build` PASS
+  (0.1.75, 399 tools, 53 groups); `verify:docs` PASS; root `npm run build` PASS
   (including check-budget); `build-id --write/--check` PASS (pre-hero
   `32c215e3e678998f`); `check-screenshots --check` PASS before hero refresh.
 - `node --check tests/retention-prune-browser.mjs` PASS. Local Chromium was

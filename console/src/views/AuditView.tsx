@@ -51,6 +51,50 @@ interface AuditResponse {
   generatedAt: string | null
 }
 
+interface OsirisNextInput {
+  stable_id?: string
+  id?: string
+  round?: string
+  file?: string
+  status?: string
+  failed_count?: number | null
+  failure_detail?: string[]
+  reason?: string
+}
+
+interface OsirisRoundRecord {
+  stable_id?: string
+  id?: string
+  round?: string
+  file?: string
+  status?: string
+  needs_attention?: boolean
+}
+
+interface OsirisRoundResultsView {
+  ok?: boolean
+  available?: boolean
+  reason?: string
+  fetched_at?: string
+  round?: string
+  after_round?: string
+  ready?: boolean
+  next_round?: {
+    after_round?: string
+    suggested_round?: string
+    ready?: boolean
+    needs_attention_count?: number
+    failed_ids?: string[]
+    next_inputs?: OsirisNextInput[]
+  }
+  next_inputs?: OsirisNextInput[]
+  result?: {
+    total?: number
+    records?: OsirisRoundRecord[]
+    next_round?: OsirisRoundResultsView['next_round']
+  }
+}
+
 function validateOsirisMinZeroPct(raw: string): { ok: true; value: number | null } | { ok: false } {
   const trimmed = raw.trim()
   if (!trimmed) return { ok: true, value: null }
@@ -189,6 +233,9 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
   const [osirisExporting, setOsirisExporting] = useState(false)
   const [osirisError, setOsirisError] = useState<string | null>(null)
   const [osirisStatus, setOsirisStatus] = useState<string | null>(null)
+  const [osirisRound, setOsirisRound] = useState<OsirisRoundResultsView | null>(null)
+  const [osirisRoundLoading, setOsirisRoundLoading] = useState(true)
+  const [osirisRoundError, setOsirisRoundError] = useState<string | null>(null)
   const osirisPct = useMemo(() => validateOsirisMinZeroPct(osirisMinZeroPct), [osirisMinZeroPct])
 
   const requestSeq = useRef(0)
@@ -393,6 +440,32 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
     }
   }, [osirisMinZeroPct])
 
+  const loadOsirisRound = useCallback(async () => {
+    setOsirisRoundLoading(true)
+    try {
+      const raw = await apiRequest<OsirisRoundResultsView>('/api/audit/osiris-round-results')
+      setOsirisRound(raw && typeof raw === 'object' ? raw : null)
+      setOsirisRoundError(null)
+    } catch (err) {
+      setOsirisRoundError(err instanceof Error ? err.message : '')
+    } finally {
+      setOsirisRoundLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadOsirisRound()
+  }, [loadOsirisRound, refreshSignal])
+
+  const osirisMaterial = osirisRound?.available ? osirisRound : null
+  const osirisNextRound = osirisMaterial?.next_round ?? osirisMaterial?.result?.next_round ?? null
+  const osirisRecords = Array.isArray(osirisMaterial?.result?.records) ? osirisMaterial.result!.records! : []
+  const osirisNextInputs = Array.isArray(osirisMaterial?.next_inputs)
+    ? osirisMaterial.next_inputs!
+    : Array.isArray(osirisNextRound?.next_inputs)
+      ? osirisNextRound.next_inputs!
+      : []
+
   const hasActiveFilters = Boolean(tool || group || profile || session || result)
   const selected = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId])
 
@@ -519,6 +592,114 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
           <p data-osiris-regressions-error-detail role="alert" className="text-body text-danger">
             {__t('audit.osiris.exportError')} {osirisError}
           </p>
+        )}
+      </section>
+
+      <section aria-labelledby="audit-osiris-round-heading" data-osiris-round-results className="space-y-3 rounded-lg border border-line bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 id="audit-osiris-round-heading" className="text-lead uppercase tracking-wide text-ink">
+            {__t('audit.osiris.round.title')}
+          </h3>
+          <button
+            type="button"
+            data-osiris-round-refresh
+            onClick={() => void loadOsirisRound()}
+            disabled={osirisRoundLoading}
+            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-2 border-line px-3 py-1.5 text-body text-ink hover:bg-raised disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${osirisRoundLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{__t('audit.osiris.round.refresh')}</span>
+          </button>
+        </div>
+        {osirisRoundLoading && (
+          <p role="status" className="text-body text-muted-ink">
+            {__t('audit.osiris.round.loading')}
+          </p>
+        )}
+        {osirisRoundError && (
+          <p data-osiris-round-error role="alert" className="text-body text-danger">
+            {__t('audit.osiris.round.loadError')} {osirisRoundError}
+          </p>
+        )}
+        {!osirisRoundLoading && !osirisRoundError && !osirisMaterial && (
+          <p data-osiris-round-empty className="text-body text-muted-ink">
+            {__t('audit.osiris.round.empty')}
+          </p>
+        )}
+        {osirisMaterial && (
+          <div className="space-y-4">
+            <p data-osiris-round-summary className="font-mono text-micro text-ink">
+              {__t('audit.osiris.round.summary', {
+                round: osirisNextRound?.after_round ?? osirisMaterial.after_round ?? osirisMaterial.round ?? '',
+                next: osirisNextRound?.suggested_round ?? osirisMaterial.round ?? '',
+                ready: osirisNextRound?.ready ? __t('audit.osiris.round.readyYes') : __t('audit.osiris.round.readyNo'),
+                attention: formatNumber(osirisNextRound?.needs_attention_count ?? 0),
+                total: formatNumber(osirisMaterial.result?.total ?? osirisRecords.length),
+              })}
+            </p>
+            {osirisMaterial.fetched_at && (
+              <p className="font-mono text-micro text-muted-ink">
+                {__t('audit.osiris.round.fetched', { at: formatTimestamp(osirisMaterial.fetched_at) })}
+              </p>
+            )}
+            <div data-osiris-next-round className="space-y-1">
+              <h4 className="text-body font-semibold text-ink">{__t('audit.osiris.round.nextRoundTitle')}</h4>
+              <p className="font-mono text-micro text-ink">
+                {osirisNextRound?.after_round ?? ''} → {osirisNextRound?.suggested_round ?? ''}
+              </p>
+              {Array.isArray(osirisNextRound?.failed_ids) && osirisNextRound.failed_ids.length > 0 && (
+                <p className="break-words font-mono text-micro text-warn">{osirisNextRound.failed_ids.join(', ')}</p>
+              )}
+            </div>
+            <div data-osiris-next-inputs className="space-y-2">
+              <h4 className="text-body font-semibold text-ink">{__t('audit.osiris.round.nextInputsTitle')}</h4>
+              {osirisNextInputs.length === 0 ? (
+                <p className="text-body text-muted-ink">{__t('audit.osiris.round.noRecords')}</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left font-mono text-micro">
+                    <thead>
+                      <tr className="border-b border-line text-muted-ink">
+                        <th scope="col" className="py-1 pr-3">{__t('audit.osiris.round.col.id')}</th>
+                        <th scope="col" className="py-1 pr-3">{__t('audit.osiris.round.col.file')}</th>
+                        <th scope="col" className="py-1 pr-3">{__t('audit.osiris.round.col.round')}</th>
+                        <th scope="col" className="py-1 pr-3">{__t('audit.osiris.round.col.status')}</th>
+                        <th scope="col" className="py-1">{__t('audit.osiris.round.col.reason')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {osirisNextInputs.map((input, index) => (
+                        <tr key={`${input.stable_id ?? input.id ?? index}`} data-osiris-next-input className="border-b border-line/60 text-ink">
+                          <td className="py-1 pr-3 break-all">{input.stable_id ?? input.id ?? ''}</td>
+                          <td className="py-1 pr-3 break-all">{input.file ?? ''}</td>
+                          <td className="py-1 pr-3">{input.round ?? ''}</td>
+                          <td className="py-1 pr-3">{input.status ?? ''}</td>
+                          <td className="py-1 break-words">
+                            {input.reason ?? ''}
+                            {Array.isArray(input.failure_detail) && input.failure_detail.length > 0 ? ` (${input.failure_detail.join(', ')})` : ''}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+            <div data-osiris-round-records className="space-y-2">
+              <h4 className="text-body font-semibold text-ink">{__t('audit.osiris.round.recordsTitle')}</h4>
+              {osirisRecords.length === 0 ? (
+                <p className="text-body text-muted-ink">{__t('audit.osiris.round.noRecords')}</p>
+              ) : (
+                <ul className="space-y-1 font-mono text-micro text-ink">
+                  {osirisRecords.map((record, index) => (
+                    <li key={`${record.stable_id ?? record.id ?? index}`} data-osiris-round-record className="break-words">
+                      {record.stable_id ?? record.id ?? ''} · {record.round ?? ''} · {record.file ?? ''} · {record.status ?? ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         )}
       </section>
 

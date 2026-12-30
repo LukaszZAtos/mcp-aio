@@ -8,6 +8,7 @@ import type { Config } from '../config.js'
 import { canonicalJson } from '../lib/canonical.js'
 import type { AgentContext } from '../lib/context.js'
 import { toPosix, ensureDir, resolveInsideReal, writeFileAtomic } from '../lib/fsx.js'
+import { fetchAndSaveOsirisRoundResults } from '../lib/osiris-round-results.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { SurfaceScanReport } from '../lib/surface-scan.js'
 import {
@@ -962,5 +963,34 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => runOsirisReport(args),
+  )
+
+  server.registerTool(
+    'osiris_round_results',
+    {
+      title: 'Fetch osiris-lite R139 round results and save round input material',
+      description:
+        'Fetch the osiris-lite R139 export from the mcp/r139/round-results endpoint, validate the response against osiris.r139-mcp-round-results/v1 and save it as round input material under the home directory. Returns the records, next_round and next_inputs. Supports bounded filters and pagination. The base URL comes from the argument or OSIRIS_LITE_URL / OSIRIS_MCP_REST_BASE_URL, loopback is the default and non-loopback hosts need an explicit opt-in; the bearer token comes from env or a token file and is never returned or saved. Secrets are not included in the saved material.',
+      inputSchema: z.object({
+        url: z.string().min(1).max(2000).optional().describe('osiris-lite base URL or full round-results URL; defaults to OSIRIS_LITE_URL / OSIRIS_MCP_REST_BASE_URL or the loopback osiris REST bridge port'),
+        round: z.union([z.string().max(40), z.array(z.string().max(40)).max(50)]).optional().describe('Round id or label (for example R139); a list is sent as repeated round parameters'),
+        kind: z.enum(['proof_json', 'proof_markdown']).optional().describe('Keep only this proof kind'),
+        id: z.string().max(120).optional().describe('Stable id, record id or proof id to match'),
+        limit: z.number().int().min(1).max(200).optional().describe('Maximum records to return (1-200)'),
+        offset: z.number().int().min(0).max(1_000_000).optional().describe('Record offset for pagination'),
+        next_round: z.boolean().optional().describe('When true keep only records that need attention'),
+        max_files: z.number().int().min(1).max(5000).optional().describe('Maximum proof files osiris may scan (1-5000)'),
+        max_file_bytes: z.number().int().min(1).max(16 * 1024 * 1024).optional().describe('Per-file read cap in bytes'),
+        locale: z.enum(['pl', 'en', 'de', 'es', 'fr', 'uk']).optional().describe('osiris error-message locale'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(await fetchAndSaveOsirisRoundResults(config.home, args))
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
   )
 }

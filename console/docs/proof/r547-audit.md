@@ -126,7 +126,7 @@ diff only (no Docker/arm64 runner in this sandbox).
 | `npm run security:scan` | exit 0, `high=0 medium=124 files=510 sourceLines=270095 packages=391`, report refreshed |
 | `npm run verify:generated` | PASS 22/22 artifacts fresh |
 | Root `npm run typecheck` | exit 0 |
-| Root `npm run check:facts` | match: 0.1.75, 398 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Root `npm run check:facts` | match: 0.1.75, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `agent-env-mcp-server/scripts/verify-docs.mjs` | exit 0 |
 | `node scripts/build-id.mjs --write/--check` | written `f81600e43a7a9b7c` for the code commit, refreshed to `ec5efcc4769e4bea` with the hero captures, check matches |
 | `node scripts/chunk-report.mjs --check-budget` | 53/53 pass; `call-health` 138,640 B ≤ 139,799 B |

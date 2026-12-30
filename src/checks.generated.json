@@ -2,7 +2,7 @@
   "generatedBy": "scripts/checks-data.mjs",
   "version": "0.1.75",
   "claims": {
-    "tools": 398,
+    "tools": 399,
     "groups": 53,
     "suites": 88,
     "hosts": 20,
@@ -13,7 +13,7 @@
     "scannerProof": "console/docs/proof/r219-poisoning-scanner.md",
     "docs": "console/docs/poisoning-scanner.md",
     "gate": "security:scan",
-    "toolsScanned": 398,
+    "toolsScanned": 399,
     "skillsScanned": 7,
     "exemptions": 3,
     "blocking": 0,

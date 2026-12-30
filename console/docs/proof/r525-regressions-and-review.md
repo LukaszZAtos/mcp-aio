@@ -2,7 +2,7 @@
 
 Date: 2026-12-26
 Base on `main`: `703f656a286a17601c1bdce3b8b77d3b2810c198`
-Version unchanged: `0.1.75`; 398 tools in 53 groups, 88 suites, 20 hosts,
+Version unchanged: `0.1.75`; 399 tools in 53 groups, 88 suites, 20 hosts,
 7 profiles. Existing thresholds, gates, budgets and suite count were not
 changed. The P95 rule reuses the existing R519 `trace-anomaly` thresholds.
 
@@ -102,7 +102,7 @@ changed. The P95 rule reuses the existing R519 `trace-anomaly` thresholds.
 | `cd console && npx tsx scripts/i18n-build.mts --check` | PASS 8229 keys, de/es/uk/fr 8229/8229, 0 gaps |
 | `cd console && npm run i18n:gate` | PASS |
 | `cd console && npm run security:scan` | PASS high=0 (details in final report) |
-| `npm run check:facts` | PASS 0.1.75 / 398 tools / 53 groups / 20 hosts / 88 suites / 7 profiles |
+| `npm run check:facts` | PASS 0.1.75 / 399 tools / 53 groups / 20 hosts / 88 suites / 7 profiles |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS after this proof file was added |
 | `cd console && npm run build && node scripts/chunk-report.mjs --check-budget` | PASS 53/53 routes |
 | `node scripts/check-screenshots.mjs --check` | PASS — 6 localized hero captures refreshed (`e7b1bccb`), shots from `050e4f91`, last console UI change `de61a22e` (no UI change in R525) |

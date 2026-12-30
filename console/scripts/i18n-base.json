@@ -3090,6 +3090,96 @@
     "en": "Could not download the regressions CSV."
   },
   {
+    "key": "audit.osiris.round.title",
+    "pl": "Wyniki rundy osiris-lite (R139)",
+    "en": "osiris-lite round results (R139)"
+  },
+  {
+    "key": "audit.osiris.round.refresh",
+    "pl": "Odśwież zapisane wyniki",
+    "en": "Refresh saved results"
+  },
+  {
+    "key": "audit.osiris.round.loading",
+    "pl": "Ładowanie wyników rundy…",
+    "en": "Loading round results…"
+  },
+  {
+    "key": "audit.osiris.round.empty",
+    "pl": "Brak zapisanego materiału wejściowego rundy. Uruchom narzędzie osiris_round_results, aby pobrać wyniki R139.",
+    "en": "No saved round input material. Run the osiris_round_results tool to fetch R139 results."
+  },
+  {
+    "key": "audit.osiris.round.loadError",
+    "pl": "Nie udało się odczytać wyników rundy.",
+    "en": "Could not load the round results."
+  },
+  {
+    "key": "audit.osiris.round.summary",
+    "pl": "Runda {round} → następna: {next} · gotowe: {ready} · wymaga uwagi: {attention} · rekordy: {total}",
+    "en": "Round {round} → next: {next} · ready: {ready} · needs attention: {attention} · records: {total}"
+  },
+  {
+    "key": "audit.osiris.round.readyYes",
+    "pl": "tak",
+    "en": "yes"
+  },
+  {
+    "key": "audit.osiris.round.readyNo",
+    "pl": "nie",
+    "en": "no"
+  },
+  {
+    "key": "audit.osiris.round.fetched",
+    "pl": "Pobrano: {at}",
+    "en": "Fetched: {at}"
+  },
+  {
+    "key": "audit.osiris.round.recordsTitle",
+    "pl": "Rekordy",
+    "en": "Records"
+  },
+  {
+    "key": "audit.osiris.round.nextRoundTitle",
+    "pl": "Następna runda",
+    "en": "Next round"
+  },
+  {
+    "key": "audit.osiris.round.nextInputsTitle",
+    "pl": "Materiały wejściowe następnej rundy",
+    "en": "Next round inputs"
+  },
+  {
+    "key": "audit.osiris.round.noRecords",
+    "pl": "Brak rekordów.",
+    "en": "No records."
+  },
+  {
+    "key": "audit.osiris.round.col.id",
+    "pl": "Identyfikator",
+    "en": "Identifier"
+  },
+  {
+    "key": "audit.osiris.round.col.file",
+    "pl": "Plik",
+    "en": "File"
+  },
+  {
+    "key": "audit.osiris.round.col.round",
+    "pl": "Runda",
+    "en": "Round"
+  },
+  {
+    "key": "audit.osiris.round.col.status",
+    "pl": "Status",
+    "en": "State"
+  },
+  {
+    "key": "audit.osiris.round.col.reason",
+    "pl": "Powód",
+    "en": "Reason"
+  },
+  {
     "key": "audit.section.calls",
     "pl": "Wywołania narzędzi",
     "en": "Tool calls"

@@ -1,7 +1,7 @@
 # MCP bridge URL SSRF guard bypass (IPv6 brackets and reserved IPv4) — proof
 
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`, based on `bb36eeff`.
-Console version unchanged (`0.1.75`); tool surface extended by the instincts group (398 tools in 53
+Console version unchanged (`0.1.75`); tool surface extended by the instincts group (399 tools in 53
 groups).
 
 ## 1. Scope

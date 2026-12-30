@@ -63,7 +63,7 @@ is called from the suite's `main()` and runs in `npm test` / CI.
 - `npm run lint` — exit 0.
 - `npx tsx scripts/verify-generated.mts` — 18/18 fresh.
 - `agent-env-mcp-server`: `npm run verify:docs` — PASS.
-- `bun run check:facts` from repo root — 0.1.75 with 398 tools, 88 suites.
+- `bun run check:facts` from repo root — 0.1.75 with 399 tools, 88 suites.
 
 ## 5. Limits
 

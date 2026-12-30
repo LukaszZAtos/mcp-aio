@@ -65,7 +65,7 @@
 | `cd console && npx tsx scripts/i18n-build.mts --check` | PASS (8149 keys, 0 gaps) |
 | `cd console && npm run i18n:gate` | PASS (122 UI files + server files, 109 allowlisted) |
 | `cd console && npm run security:scan` | PASS high=0, medium=123, poisoningBlocking=0, surfacePin=match |
-| `npm run check:facts` (root) | PASS 0.1.75, 398 tools / 53 groups / 20 hosts / 88 suites / 7 profiles |
+| `npm run check:facts` (root) | PASS 0.1.75, 399 tools / 53 groups / 20 hosts / 88 suites / 7 profiles |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS 29 files, 171 links |
 | `node scripts/build-id.mjs --check` | PASS (`61c8a8cbf51b67fc`) |
 | `git diff --check` | PASS |

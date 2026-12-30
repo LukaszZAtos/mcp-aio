@@ -87,7 +87,7 @@ a clean result is not proof that a file has no secrets. This keeps 0 new tools
 The extended verification tools are **opt-in**: set `AGENT_ENV_EXTENDED_VERIFY=1`
 (or `AGENT_ENV_EXTENDED_WORKFLOWS=1`) in the server process to add the 11
 `verify_*` tools plus three workflow tools and `tool_recommend_plan`. The
-default surface stays 398 tools in 53 groups. See
+default surface stays 399 tools in 53 groups. See
 [../qa-mode.md](../qa-mode.md) for the host environment example, the exact tool
 list and the limits: some checks run local commands or open Chromium/HTTP, and
 `verify_accessibility` is a DOM rule check, not full axe-core.
@@ -143,7 +143,7 @@ Copilot generate remote or portal entries and have no local command in this
 matrix. The `npx` row runs `npx -y mcp-aio@0.1.73 --help`; because `mcp-aio@0.1.73`
 is not published on npm yet (E404), the script also runs the same clean npx
 flow against the packed local server tarball and records both results in the
-proof. The `Host install matrix` job builds the console image itself when Docker is available and runs the Docker rows for real: `docker run --rm mcp-aio-console:ci --help`, a real container start, and `/mcp` `tools/list` for all 7 profiles. The check compares the image with the local build: both must report **398 tools in 53 groups**, and all 7 prefix hashes (SHA-256 of the ordered `tools/list` per profile) must match. `console/scripts/docker-parity.sh` is the same check for a machine with Docker; `--dry` prints the local values and the Docker plan without calling Docker. The Docker rows skip only on a runner without a Docker daemon, and the log says so. When Docker is present, a missing image or a different result fails the job.
+proof. The `Host install matrix` job builds the console image itself when Docker is available and runs the Docker rows for real: `docker run --rm mcp-aio-console:ci --help`, a real container start, and `/mcp` `tools/list` for all 7 profiles. The check compares the image with the local build: both must report **399 tools in 53 groups**, and all 7 prefix hashes (SHA-256 of the ordered `tools/list` per profile) must match. `console/scripts/docker-parity.sh` is the same check for a machine with Docker; `--dry` prints the local values and the Docker plan without calling Docker. The Docker rows skip only on a runner without a Docker daemon, and the log says so. When Docker is present, a missing image or a different result fails the job.
 
 ## Agent setup: one command that detects the host
 

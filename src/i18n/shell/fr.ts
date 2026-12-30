@@ -17,7 +17,7 @@ const usd = (value: number) => `${fmt(value, 2)}\u00A0$US`
 export const shellFr: ShellCopy = {
   meta: {
     title: 'MCP-AIO\u00A0: l’environnement de travail le plus complet pour un agent MCP',
-    description: `Un serveur MCP avec ${FACTS.tools} outils dans ${FACTS.groups} groupes, 53 routes de la console, 52 vues et 7\u202F950 clés de traduction\u00A0: mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.`,
+    description: `Un serveur MCP avec ${FACTS.tools} outils dans ${FACTS.groups} groupes, 53 routes de la console, 52 vues et 8\u202F917 clés de traduction\u00A0: mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.`,
     locale: 'fr_FR',
     imageAlt: 'La vue d’ensemble de la console MCP-AIO\u00A0: nombres d’outils et de groupes, traces récentes sans erreur et audit d’efficacité.',
     notFoundTitle: 'Page introuvable',

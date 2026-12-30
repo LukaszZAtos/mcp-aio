@@ -301,7 +301,7 @@ baseline.
   2/2; auth dpop draft 0/0 with 3 skips. Artifacts under
   `/tmp/mcp-conformance-ext-r278/`.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (0.1.72, 398 tools in 53
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (0.1.72, 399 tools in 53
   groups, 88 test suites, 7 profiles; npm package remains 0.2.0 = 88/22).
 - `cd console && npm run lint` (`tsc --noEmit`): exit 0.
 

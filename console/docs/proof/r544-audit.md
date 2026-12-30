@@ -43,7 +43,7 @@ Base: `8d106130` (R543 on `main`, CI 25/25). Date: 27 December 2026.
 - `npm run i18n:gate` — PASS (126 UI files + server files, 109 allowlisted texts, 4 allowlisted paths).
 - `npm run security:scan` — high=0, medium=123, files=505, sourceLines=267260, packages=391, surfacePin=match.
 - `npm run verify:docs` (agent-env-mcp-server) — PASS.
-- `npm run check:facts` — PASS (0.1.75, 398 tools, 53 groups, 20 hosts, 88 suites, 7 profiles).
+- `npm run check:facts` — PASS (0.1.75, 399 tools, 53 groups, 20 hosts, 88 suites, 7 profiles).
 - Console build — PASS; chunk budget `call-health` 138099 B ≤ 139799 B.
 - `node --check tests/retention-prune-browser.mjs` — PASS (full Chromium run in CI).
 - Site build — PASS (`npm run build`, within budget). Hero captures refreshed in six languages by the R544 hero workflow (run `52114523519`, commit `89694597`); `check-screenshots --check` PASS (shots from `baa68bb8`, last console UI change `f4c2282d`); `build-id` `040e599485370b68` matches `src/build-id.ts`.

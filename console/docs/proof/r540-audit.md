@@ -30,7 +30,7 @@ Date: 27 December 2026. Branch base: `fdfe4c9bb00344b7b17756267fd4ca98cb0e0227` 
 | `npm run i18n:gate` | OK (126 UI files + server files, 109 allowlisted texts, 4 allowlisted paths) |
 | `npx tsx scripts/i18n-build.mts --check` | 8405 keys (2176 hand-written, 6229 extracted), de/es/uk/fr 8405/8405, 0 gaps |
 | `npm run security:scan` | exit 0 (no blocking/high findings; allowlisted poisoning exemptions only) |
-| `npm run check:facts` | facts match: 0.1.75 with 398 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
+| `npm run check:facts` | facts match: 0.1.75 with 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `npm run verify:docs` (root `agent-env-mcp-server`) | pass (links/anchors/numbers match registry; unpublished versions unchanged) |
 | `npm run build` (console) | pass (client + server; server.mjs 2947.8 KiB, stdio.mjs 6593.0 KiB) |
 | `node scripts/chunk-report.mjs --check-budget` | 53/53 pass; `call-health` JS gzip **138,086 B ≤ 139,799 B**; overview 130,686 B |

@@ -11,12 +11,12 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 129 |
+| Medium findings | 130 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| `server.registerTool(` source matches | 433 |
+| `server.registerTool(` source matches | 434 |
 | `fetch(` call sites | 151 |
 | `shell: false` occurrences | 37 |
 | Files importing `node:child_process` | 63 |
@@ -105,6 +105,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | plain-http-url | `agent-env-mcp-server/src/config.ts (matches: 1, ef41b68bbff3e3ea)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/container-doctor.ts (matches: 1, e94b36ba711c9235)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts (matches: 1, df9276067b4cdcf2)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/lib/osiris-round-results.ts (matches: 1, 6e671e9eab5ec19f)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts (matches: 4, df4c50b031a57d17)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts (matches: 1, 408660447cc807cb)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts (matches: 4, e9e4de13f9d0a988)` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -181,15 +182,15 @@ written reason, and any unexempted finding fails `security:scan`.
 
 | Surface | Scanned | Blocking (unexempted) | Exempted | Warnings |
 | --- | ---: | ---: | ---: | ---: |
-| Tool descriptions and schemas | 398 | 0 | 3 | 0 |
+| Tool descriptions and schemas | 399 | 0 | 3 | 0 |
 | Skill texts | 7 | 0 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `8644cecb8c459ae687c70f07ae5b90c2216fc5f87d142f99258faf03e573956a`
-- Skill texts digest: `ef696bf74656ddb6e67be8868d209636b954021722b7e0910ecd217c0f494ba5`
+- Tool descriptions digest: `3b0b154c2df893cf8773b5b4cb7122a02493c16f4c2082e6281e573da5d98c61`
+- Skill texts digest: `40413169a8a20ac922ea15760c3a5a13db2efa6060ddbb11798f9d47d89e9a7b`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface
 - Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)

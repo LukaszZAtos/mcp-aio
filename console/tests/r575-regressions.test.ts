@@ -21,6 +21,14 @@ const consolePkg = JSON.parse(read('console/package.json')) as { version: string
 assert.equal(rootPkg.version, consolePkg.version, 'root site package.json must match console/package.json version')
 assert.ok(read('scripts/check-facts.mjs').includes("site pkg"), 'check:facts reports the root site package version')
 
+// The contributor guide must stay on the current version and its npx tsx
+// commands must be picked up from the console test plan.
+const guide = read('console/docs/contributing.md')
+assert.ok(guide.includes('**0.1.75**'), 'contributing guide names the current console version')
+assert.ok(!guide.includes('0.1.72'), 'contributing guide has no stale 0.1.72 version')
+const guideCheck = spawnSync('npx', ['tsx', 'scripts/check-contributing-guide.mts'], { cwd: consoleRoot, encoding: 'utf8' })
+assert.equal(guideCheck.status, 0, guideCheck.stderr || guideCheck.stdout)
+
 // The Dependency and surface scan job must stay scoped to the scan report;
 // stale site screenshots/build id belong to the root site and dedicated jobs.
 const ci = read('.github/workflows/ci.yml')

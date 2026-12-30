@@ -173,7 +173,7 @@ audit test itself).
 ## Gates and full test
 
 - Local: console TSC, root typecheck, i18n build/gate, `security:scan` (high=0),
-  `check:facts` (398 tools in 53 groups), `verify:docs`, `verify:generated`
+  `check:facts` (399 tools in 53 groups), `verify:docs`, `verify:generated`
   (22/22 artifacts fresh), context-cost check (116 USD figures), root build,
   `build:server`, `check:screenshots` and the full `npm test` plan.
 - Full `npm test` (149 commands): all 149 commands passed locally (plan index 0-145, 147-148 in the plan runner; `self-improvement` passed standalone after the `skillGate.filePath` proxy fix, `r561-memory-floor` passed after the negative-percentage regex fix; the amended `96181d12` is the tested tree for those two fixes).

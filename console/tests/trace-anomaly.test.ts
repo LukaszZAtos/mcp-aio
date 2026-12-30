@@ -1329,7 +1329,7 @@ try {
   const r526Store = new ObservabilityTaskStore(join(r526Dir, 'observability-tasks.json'))
   const r526Accepted = await r526Store.accept({
     recommendationId: 'high_error_rate:r526_multi', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r526_multi', group: 'other', reason: 'r526', numbers: {}, action: 'Fix it',
-    surfacePin: { toolDescriptionsDigest: 'pin-a', skillsDigest: 'skills-a', toolCount: 398, skillCount: 7, capturedAt: new Date(r526Evidence).toISOString() },
+    surfacePin: { toolDescriptionsDigest: 'pin-a', skillsDigest: 'skills-a', toolCount: 399, skillCount: 7, capturedAt: new Date(r526Evidence).toISOString() },
   }, 'tok-r526', r526Evidence)
   assert.equal(r526Accepted.acceptedSurfacePin?.toolDescriptionsDigest, 'pin-a')
   const r526Queued = await r526Store.queueUpdate(r526Accepted.id, { ownerId: 'tok-r526', operator: false }, { assignee: 'alice', acknowledge: true, snoozeMinutes: 30 }, r526Evidence + 5 * effectMinute)
@@ -1360,7 +1360,7 @@ try {
   assert.ok(r526RegressionInput)
   const r526Regressed = await r526Store.reopenResolved(r526Accepted.id, {
     ...r526RegressionInput!,
-    surfacePin: { toolDescriptionsDigest: 'pin-b', skillsDigest: 'skills-a', toolCount: 398, skillCount: 7, capturedAt: new Date(r523Now).toISOString() },
+    surfacePin: { toolDescriptionsDigest: 'pin-b', skillsDigest: 'skills-a', toolCount: 399, skillCount: 7, capturedAt: new Date(r523Now).toISOString() },
     surfaceChangedSinceAccept: true,
   }, r523Now)
   assert.equal(r526Regressed.ok, true)

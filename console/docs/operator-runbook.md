@@ -4226,7 +4226,7 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
   `ui://mcp-aio/token-budget` on `mcp_apps_budget` and
   `ui://mcp-aio/oob-approvals` on `mcp_apps_status` (five `ui://` resources in
   total). The existing `_meta.ui.resourceUri` mapping of the three tools is
-  unchanged and no new MCP tool is registered (398 tools in 53 groups).
+  unchanged and no new MCP tool is registered (399 tools in 53 groups).
 - The server-status and budget views include the new sections: pending OOB
   approvals on `mcp_apps_status` and per-token budgets with `forecast` on
   `mcp_apps_budget`. Token budget data and OOB approval data are returned only
@@ -4293,7 +4293,7 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
 - R477 adds two focused read-only views attached to existing read-only tools:
   `ui://mcp-aio/code-health` on `code_health` and
   `ui://mcp-aio/security-scan` on `secret_scan`. There are ten `ui://` resources
-  in total. No new MCP tool is registered (398 tools in 53 groups, 88 suites,
+  in total. No new MCP tool is registered (399 tools in 53 groups, 88 suites,
   version 0.1.75); tool descriptions, schemas and the existing `_meta.ui`
   mapping are unchanged.
 - `secret_scan` declares the global `_meta.ui.entrypoints` because it accepts
@@ -4391,7 +4391,7 @@ delivery per threshold per period with HMAC verification, payload redaction,
 forecast in `_meta` and status/event, SLO aggregation, admin-only read,
 resource access, OTel names/attributes), plus updated Events list counts in
 `events-extension.test.ts` and `host-smoke.test.ts`. Proof:
-`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (398 tools,
+`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (399 tools,
 53 groups, 88 suites, 7 profiles).
 
 ### Prometheus `/metrics` (R230 / R31 T21)

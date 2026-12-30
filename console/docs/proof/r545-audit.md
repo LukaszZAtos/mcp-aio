@@ -37,10 +37,10 @@ Base: `fde29889` (R544 on `main`, CI 25/25). Date: 27 December 2026.
 - `npx tsx scripts/i18n-build.mts --check` — PASS (8475 keys, 0 gaps).
 - `npm run i18n:gate` — PASS (126 UI files + server files, 109 allowlisted texts, 4 allowlisted paths).
 - `npm run security:scan` — high=0, medium=123, files=505, sourceLines=267395, packages=391, poisoningTools=397, poisoningSkills=7, poisoningBridge=0, poisoningFindings=3, poisoningExempted=3, poisoningBlocking=0, poisoningWarnings=0, surfacePin=match, surfaceManifest=match.
-- `npm run check:facts` — PASS (0.1.75, 398 tools, 53 groups, 20 hosts, 88 suites, 7 profiles).
+- `npm run check:facts` — PASS (0.1.75, 399 tools, 53 groups, 20 hosts, 88 suites, 7 profiles).
 - Console build — PASS; chunk budget `call-health` 138099 B ≤ 139799 B.
 - Site build — PASS; `node scripts/build-id.mjs --write` / `--check` PASS (`2d3d527c0048a70e` matches `src/build-id.ts`); `check-screenshots --check` PASS (shots from `baa68bb88781`, last console UI change `f4c2282d`; no UI change in R545, so existing R544 hero captures remain newer than the last UI change). `src/new-features.generated.json` refreshed with the 512-file/16 MiB/16384 KiB skill limits.
 - `memory-load.mts --calls=300 --sessions=50 --step=50 --samples=5` — PASS after the built-in baseline fix: median start 117.83 MB, rssAfter100 155.14 MB, final 161.44 MB (growth 3.93%), sessions 161.63 MB, post-GC 137.98 MB, `rssAfterGcVsStartPct` 17.02% (limit 20%).
 - CI on commit `62d34d74`: 24/25; `Server memory load` failed with `rssAfterGcVsStartPct=20.53` (limit 20). Fixed in follow-up commit `8cb8c144` with the built-in baseline auto-download guard and covered by `external-catalog.test.ts`.
 - CI on commit `8cb8c144` (run `52121253750`): 25/25 jobs passed, including `Server memory load`, all Node versions, root site browser E2E, Operator console, Console widths and Console container image.
-- `npm run verify:docs` (root `agent-env-mcp-server`) — PASS (29 files, 398 tools in 53 groups).
+- `npm run verify:docs` (root `agent-env-mcp-server`) — PASS (29 files, 399 tools in 53 groups).

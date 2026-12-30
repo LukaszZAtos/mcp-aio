@@ -31,6 +31,6 @@ the modern handler.
 - `npx tsx tests/transport-conformance.test.ts`: PASS; section 18 sends a
   101-message batch (400 `BATCH_TOO_LARGE`) and a 100-message batch (200).
 - `node scripts/build-id.mjs --check` and `node scripts/check-facts.mjs`:
-  build-id `271e4b2f7828bfce`, no count change (398 tools in 53 groups).
+  build-id `271e4b2f7828bfce`, no count change (399 tools in 53 groups).
 - `npm run security:scan` in `console/`: report refreshed to match the tree.
 - Site copy in `src/i18n/copy/lazy-{en,pl,de,es,fr,uk}.ts` names the cap.

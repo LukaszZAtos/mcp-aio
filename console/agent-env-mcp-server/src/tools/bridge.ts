@@ -196,7 +196,7 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
         refresh: z.boolean().default(true).describe('Try a fresh tools/list; false reads the cached copy only'),
         timeoutMs: z.number().int().min(500).max(30_000).default(5_000).describe('Per-upstream live fetch timeout in milliseconds'),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
     async (args) => {
       try {

@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 398,
+    "tools": 399,
     "groups": 53,
-    "entries": 401
+    "entries": 402
   },
   "groups": [
     {
@@ -222,6 +222,10 @@
         {
           "name": "osiris_report",
           "summary": "Read an osiris-lite proof report without network or secrets"
+        },
+        {
+          "name": "osiris_round_results",
+          "summary": "Fetch osiris-lite R139 round results and save round input material"
         }
       ]
     },

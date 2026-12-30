@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, starting commit
 `50403529` (R464/T189 built on top of R463/T188, R461, R458, R457, R456,
 R455, R453, R452, R451, R450 and R449). Console version stays `0.1.75` (not
-bumped). No publish, tag or deploy. Final surface: **398 tools in 53 groups**
+bumped). No publish, tag or deploy. Final surface: **399 tools in 53 groups**
 (394 group entries); R464 adds one read-only tool and leaves the other six
 profile counts unchanged. 88 suites, 20 hosts and 7 profiles stay unchanged.
 
@@ -88,7 +88,7 @@ Run from the repository root unless noted.
 - `cd console && npm test` — final full run exit 0 (88 suites).
 - `cd console && npm run lint` — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0.
-- `MCP_AIO_DIR=. bun run check:facts` — exit 0: facts match 0.1.75 with 398
+- `MCP_AIO_DIR=. bun run check:facts` — exit 0: facts match 0.1.75 with 399
   tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles.
 - `cd console && npm run verify:generated` — PASS 18/18 artifacts fresh.
 - `cd console && npm run security:scan` — exit 0: high=0 medium=116
@@ -214,7 +214,7 @@ Observed limits and honest behaviour in this run:
 - Add a small **Protections** example with a fake key, a redacted finding
   shape (`rule`, `line`, `severity`, `redactedMatch`) and an explicit
   offline/local note; state that local rules do not catch every secret type.
-- Mention `secret_scan` in the **full** profile (398 tools, 53 groups); it is
+- Mention `secret_scan` in the **full** profile (399 tools, 53 groups); it is
   read-only, local, bounded and never prints the full secret.
 - Do not claim full secret coverage, entropy analysis, credential validation or
   automatic secret rotation/removal.

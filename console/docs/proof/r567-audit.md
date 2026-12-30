@@ -107,7 +107,7 @@ JSON bundle (`file`). It extracts only numeric metrics (`read5`, `read50`,
 `longestLoopGapMs`), round labels, CI run status fields and higher-is-worse
 regressions against the previous round. It never returns file bodies or secrets
 and makes no network call. Registered in `tools/env.ts` audit group as
-`['audit_bundle','audit_verify','osiris_report']`; registry is now **398 tools
+`['audit_bundle','audit_verify','osiris_report']`; registry is now **399 tools
 in 53 groups** (401 group entries: 398 distinct + 3 duplicate-group tools).
 
 Fixture response from `tests/osiris-report.test.ts` (directory input, secrets
@@ -168,7 +168,7 @@ in the response.
 - `tests/r562-lazy-modules.test.ts` checks the four new latency limits, the CI
   compile gate, `eval_run.timeoutMs`, slow-task fields and direct slow-task
   reporting.
-- Registry count updates from 397 to 398 tools across tests, scripts, site
+- Registry count updates from 397 to 399 tools across tests, scripts, site
   generators and generated artifacts (`agent-ux-snapshot`, profile token cost,
   task cost eval, `check:facts --write`, host schema scan, context cost prefix
   hashes), plus `.agents`/`.claude` skill, clean-machine, docker-parity and
@@ -202,7 +202,7 @@ in the response.
 - Gates passed on the pushed tree: console TSC, root typecheck, root build,
   `check:screenshots` (6 localized shots from `881da4d87957`), `i18n:gate`,
   i18n build check (8887 keys, 0 gaps), `security:scan` (high=0, surfacePin
-  match, surfaceManifest match), `check:facts` (398 tools / 53 groups),
+  match, surfaceManifest match), `check:facts` (399 tools / 53 groups),
   `verify:docs`, `verify:generated` (22/22 fresh), `build-id` check, budgets
   `call-health` 138,837 B and `reflections` 144,812 B.
 

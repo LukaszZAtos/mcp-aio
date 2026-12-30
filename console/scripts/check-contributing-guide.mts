@@ -51,6 +51,9 @@ async function workflowText(): Promise<string> {
 
 const workflows = await workflowText()
 const allScriptText = [...scripts.values()].flat().join('\n')
+// Commands in the console test plan run in CI through `npm test`; accept them
+// as automated even when the workflow does not repeat every test file name.
+const testPlanText = await readFile(join(consoleRoot, 'scripts', 'test-plan.mjs'), 'utf8')
 const guide = await readFile(guidePath, 'utf8')
 
 function cleanCommand(value: string): string {
@@ -99,7 +102,7 @@ for (const rel of [...tsxPaths].sort()) {
     continue
   }
   const base = rel.split('/').pop()!
-  const inAutomation = workflows.includes(rel) || allScriptText.includes(rel) || allScriptText.includes(base) || workflows.includes(base)
+  const inAutomation = workflows.includes(rel) || allScriptText.includes(rel) || allScriptText.includes(base) || workflows.includes(base) || testPlanText.includes(rel) || testPlanText.includes(base)
   let referenced = false
   if (!inAutomation) {
     // A script run by a package.json script or workflow may import a helper

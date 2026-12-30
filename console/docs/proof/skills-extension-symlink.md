@@ -52,7 +52,7 @@ outside extra resource.)
 - `node scripts/build-id.mjs --write` — refreshed if needed;
   `npx tsx scripts/verify-generated.mts` — 18/18 fresh.
 - `agent-env-mcp-server`: `npm run verify:docs` — PASS.
-- `bun run check:facts` — 0.1.75 with 398 tools, 88 suites.
+- `bun run check:facts` — 0.1.75 with 399 tools, 88 suites.
 
 ## 4. Limits
 

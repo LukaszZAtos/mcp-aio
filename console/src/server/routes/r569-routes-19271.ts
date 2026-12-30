@@ -287,6 +287,23 @@ export function register(app: Express, deps: R569Deps): void {
     }
   })
 
+  // R576: saved osiris-lite R139 round input material for the Audit view.
+  // The tool writes osiris-round-input.json under the console home; this route
+  // only reads and re-validates that file, never an arbitrary path.
+  app.get('/api/audit/osiris-round-results', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const { readOsirisRoundInput } = await import('../../../agent-env-mcp-server/src/lib/osiris-round-results.js')
+      const saved = await readOsirisRoundInput(stores.config.home)
+      if (!saved.available) {
+        sendRedactedJson(res, 200, { ok: true, available: false, reason: saved.reason })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, available: true, ...saved.material })
+    } catch (error: any) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.get('/api/traces/:id', requireScope('traces:read'), async (req, res, next) => {
     const targetId = req.params.id?.trim()
     if (targetId === 'prompt-optimizer') {

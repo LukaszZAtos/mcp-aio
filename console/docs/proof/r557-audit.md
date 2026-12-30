@@ -39,7 +39,7 @@ Measurements:
 - `npm run typecheck` (root site): pass.
 - `npm run i18n:gate`: pass (137 UI files + server files, 109 allowlisted texts, 4 allowlisted paths); `npx tsx scripts/i18n-build.mts`: 8803 keys, 0 gaps.
 - `npm run security:scan`: pass.
-- `npm run check:facts`: pass (0.1.75, 398 tools, 53 groups, 20 hosts).
+- `npm run check:facts`: pass (0.1.75, 399 tools, 53 groups, 20 hosts).
 - `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass.
 - Component budgets (`node scripts/chunk-report.mjs --check-budget`): pass; `call-health` 138 856 B (limit 139 799 B), `reflections` 144 828 B (limit 150 363 B), per-route JS gzip budgets 53/53 pass.
 - `npm run build:server`: pass. Root `npm run build`: pass (checks, asset budgets, `check-budget: within budget`). `build-id --write`: `6cfe61d34deaa34c`; `check:screenshots`: PASS (6 localized screenshots from `016a9c68f9f6`); `npm run verify:generated`: PASS 22/22 artifacts fresh.

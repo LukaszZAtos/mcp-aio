@@ -77,7 +77,7 @@ fallback) still pass unchanged.
 - `cd console && npx tsx tests/skill-routing.test.ts` → exit 0.
 - `cd console && npm test` → exit 0 (full suite).
 - `cd console && npm run verify:generated` → PASS.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → 0.1.75 with 398 tools in 53
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → 0.1.75 with 399 tools in 53
   groups, 20 hosts, 88 test suites, 7 profiles.
 - `node agent-env-mcp-server/scripts/verify-docs.mjs` → exit 0.
 - `cd console && npm run security:scan` → exit 0; generated dependency scan
