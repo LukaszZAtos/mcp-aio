@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/LukaszZAtos/mcp-aio/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ff9f2e?style=for-the-badge&labelColor=0b1416"></a>
-  <img alt="Version 0.1.75" src="https://img.shields.io/badge/version-0.1.75-ff9f2e?style=for-the-badge&labelColor=0b1416">
+  <img alt="Version 0.1.76" src="https://img.shields.io/badge/version-0.1.76-ff9f2e?style=for-the-badge&labelColor=0b1416">
   <img alt="399 tools in 53 groups" src="https://img.shields.io/badge/399%20tools%20%C2%B7%2053%20groups-ff9f2e?style=for-the-badge&labelColor=0b1416">
   <img alt="6 languages" src="https://img.shields.io/badge/6%20languages-ff9f2e?style=for-the-badge&labelColor=0b1416">
 </p>

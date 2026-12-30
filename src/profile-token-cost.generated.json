@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T10:07:00.089Z",
+  "generatedAt": "2026-12-30T12:49:09.954Z",
   "protocol": "2026-07-28",
   "script": "console/scripts/profile-token-cost.mts",
   "profileFlag": "--profile <gateway|minimal|coding|orchestrator|research|ops|full> (HTTP: ?profile=<id> or X-MCP-Profile: <id>)",

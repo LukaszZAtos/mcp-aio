@@ -1,6 +1,6 @@
 # Context cost model with prompt cache (R270 / T65)
 
-**Date:** 2026-12-30. **Version:** 0.1.75; 399 tools in 53 groups, 88 test
+**Date:** 2026-12-30. **Version:** 0.1.76; 399 tools in 53 groups, 88 test
 suites, 7 client profiles, 20 hosts. **Scope:** a dated cost addendum only. It
 does not change any measured table, threshold, frozen set, ranking, harness
 number, tool or code. The T55 table in
@@ -94,8 +94,8 @@ average total tokens per task, quoted here unchanged from
 1,353,728**. R14 did not store a per-call schema/argument/output split, so the
 priced view below uses the current measured re-run of the same five tasks with
 the same session ids (`r14-*`) and the server trace tokenizer (`r50k_base`):
-per-task average total tokens gateway 54,136.8, coding 179,827.2, full
-1,714,059.6. The USD script reads these measured task rows and schema tokens
+per-task average total tokens gateway 54,138.4, coding 179,831.2, full
+1,714,062.8. The USD script reads these measured task rows and schema tokens
 directly from `console/docs/proof-agent-ux/tasks.json`, so a task-cost refresh
 cannot leave stale hard-coded numbers behind; no table, set or harness value is
 changed, and the R14 and R15 numbers are cited as measured.
@@ -105,9 +105,9 @@ per call: gateway 2,554, coding 21,713, full 208,807):
 
 | Profile | Model calls (per task) | Avg calls | Avg input tokens | of which schema | of which arguments | Avg output tokens |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| gateway | 22, 22, 18, 20, 17 | 19.8 | 50,980.4 | 50,569.2 | 411.2 | 3,156.4 |
-| coding | 8, 8, 8, 8, 9 | 8.2 | 178,256.8 | 178,046.6 | 210.2 | 1,570.4 |
-| full | 8, 8, 8, 8, 9 | 8.2 | 1,712,420.4 | 1,712,217.4 | 203.0 | 1,639.2 |
+| gateway | 22, 22, 18, 20, 17 | 19.8 | 50,980.4 | 50,569.2 | 411.2 | 3,158.0 |
+| coding | 8, 8, 8, 8, 9 | 8.2 | 178,256.8 | 178,046.6 | 210.2 | 1,574.4 |
+| full | 8, 8, 8, 8, 9 | 8.2 | 1,712,420.4 | 1,712,217.4 | 203.0 | 1,642.4 |
 
 Per task `i` with `N_i` calls, schema `S`, arguments `A_i = input_i - N_i x S`
 and output `O_i` (USD):
@@ -121,25 +121,25 @@ Average USD per task (mean of the five tasks):
 | Profile | Linear, no cache | Cache, 100% hits | Cache, 50% hits | Cache, 0% hits (all writes) |
 | --- | ---: | ---: | ---: | ---: |
 | gateway | $0.1272 | $0.0421 | $0.0973 | $0.1525 |
-| coding | $0.3691 | $0.0985 | $0.2783 | $0.4581 |
-| full | $3.4380 | $0.8362 | $2.5651 | $4.2941 |
+| coding | $0.3691 | $0.0986 | $0.2783 | $0.4581 |
+| full | $3.4380 | $0.8362 | $2.5652 | $4.2941 |
 
 `h` is the share of calls after the first that read the cached prefix. Saving
-at 100% hits against linear, average per task: gateway 66.94%, coding 73.30%,
-full 75.68%. Per 1,000 tasks: gateway $127.21 linear vs $42.06 cached; coding
-$369.08 vs $98.53; full $3,437.95 vs $836.22.
+at 100% hits against linear, average per task: gateway 66.93%, coding 73.30%,
+full 75.68%. Per 1,000 tasks: gateway $127.22 linear vs $42.07 cached; coding
+$369.11 vs $98.56; full $3,437.98 vs $836.24.
 
 Worked example (gateway task average): schema across calls
 `2,554 x (1.25 + 0.10 x 18.8) = 2,554 x 3.13 = 7,994.02` tokens at $2.00/M =
 `$0.015988`; arguments `411.2` tokens at $2.00/M = `$0.000822`; output
-`3,156.4` tokens at $8.00/M = `$0.025251`; total `$0.042062 -> $0.0421`.
-Linear: `50,980.4 x 2.00 / 1M = $0.101961` plus `$0.025251` = `$0.127212 ->
+`3,158.0` tokens at $8.00/M = `$0.025264`; total `$0.042074 -> $0.0421`.
+Linear: `50,980.4 x 2.00 / 1M = $0.101961` plus `$0.025264` = `$0.127225 ->
 $0.1272`. Full task average, 100% hits: schema
 `208,807 x (1.25 + 0.10 x 7.2) = 208,807 x 1.97 = 411,349.79` tokens at
 $2.00/M = `$0.822700`; arguments `203.0` tokens = `$0.000406`; output
-`1,639.2` tokens at $8.00/M = `$0.013114`; total `$0.836219 -> $0.8362`.
-Linear: `1,712,420.4 x 2.00 / 1M = $3.424841` plus `$0.013114` =
-`$3.437954 -> $3.4380`.
+`1,642.4` tokens at $8.00/M = `$0.013139`; total `$0.836245 -> $0.8362`.
+Linear: `1,712,420.4 x 2.00 / 1M = $3.424841` plus `$0.013139` =
+`$3.437980 -> $3.4380`.
 
 The multi-step view is dominated by the schema: the per-call schema is
 99.2% of all gateway tokens, 99.9% of coding tokens and 100.0% of full tokens
@@ -212,7 +212,7 @@ measured prices and this section can be re-evaluated.
 
 ## 5. Live prefix check (R290 / T79)
 
-Measured 2026-12-30 on version 0.1.75 with the internal script
+Measured 2026-12-30 on version 0.1.76 with the internal script
 `console/scripts/context-cost-check.mts --live` (not an MCP tool). The script
 starts the console app in-process on a local port with a temporary home, reads
 `tools/list` twice per profile in one instance and once more after a fresh

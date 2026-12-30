@@ -20,9 +20,9 @@ export const COST_PROFILES: CostProfile[] = [
 ]
 
 export const TASK_COSTS: TaskCost[] = [
-  { id: 'gateway', tokens: 54137, max: 60789 },
-  { id: 'coding', tokens: 179827, max: 196919 },
-  { id: 'full', tokens: 1714060, max: 1880737 },
+  { id: 'gateway', tokens: 54138, max: 60789 },
+  { id: 'coding', tokens: 179831, max: 196928 },
+  { id: 'full', tokens: 1714063, max: 1880749 },
 ]
 
 export const TASK_FACTS: {
@@ -37,7 +37,7 @@ export const TASK_FACTS: {
 } = {
   queries: 5,
   ratio: 31.66,
-  measuredAt: "2026-12-30T10:16:56.411Z",
+  measuredAt: "2026-12-30T12:49:07.114Z",
   missing: [],
   tokenizer: "gpt-tokenizer",
   tokenizerEncoding: "r50k_base",

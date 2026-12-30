@@ -476,7 +476,7 @@ async function guardedFetchGet(
       {
         method: 'GET',
         headers: {
-          'user-agent': options.userAgent ?? 'mcp-aio/0.1.75 net_inspect',
+          'user-agent': options.userAgent ?? 'mcp-aio/0.1.76 net_inspect',
           accept,
         },
         timeoutMs,

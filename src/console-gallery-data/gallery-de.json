@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/capture-console-gallery.mjs",
   "capturedAt": "2026-12-23T01:56:35.407Z",
-  "version": "0.1.75",
+  "version": "0.1.76",
   "lang": "de",
   "viewport": {
     "width": 1440,
@@ -40,7 +40,7 @@
       "lang": "de",
       "theme": "phosphor",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -71,14 +71,14 @@
       "sha256": "69e55b558af523576873d3bed2f123c6f691141faed0073ff0423f996c8619eb",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "MCP-Werkzeuge nach Gruppe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-phosphor-costs",
       "lang": "de",
       "theme": "phosphor",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -109,14 +109,14 @@
       "sha256": "312fc5a1fcd50c1610b2ee76d30d48a9915bce7c14322273c76042540b7f98be",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Token-Kosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-phosphor-audit",
       "lang": "de",
       "theme": "phosphor",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -147,14 +147,14 @@
       "sha256": "971d5b62638c823c7d1926cc6b1b5ed0965fa1b4df9b864eacc83ebf7ab14063",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Audit-Protokoll",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-paper-overview",
       "lang": "de",
       "theme": "paper",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -185,14 +185,14 @@
       "sha256": "aa18526f691dacabdd8ffb05e2e4e3c0add52ce046a803e367e4bd11e0b2bc01",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "MCP-Werkzeuge nach Gruppe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Papier: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Papier: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-paper-costs",
       "lang": "de",
       "theme": "paper",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -223,14 +223,14 @@
       "sha256": "627dbb5cc94cde9c418a09540d926b47f920c0f6b060ab5cc6c1dc91f87b8ea1",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Token-Kosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Papier: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Papier: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-paper-audit",
       "lang": "de",
       "theme": "paper",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -261,14 +261,14 @@
       "sha256": "23afe4b36c89955862b3012face5f2fc924a19a69f51943b78437e5ffe27d637",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Audit-Protokoll",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Papier: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Papier: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-graphite-overview",
       "lang": "de",
       "theme": "graphite",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -299,14 +299,14 @@
       "sha256": "5fb580c8e794fa705071c25c0ec2c6776e150f0235c02089f7ee9f126d354633",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "MCP-Werkzeuge nach Gruppe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Graphit: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Graphit: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-graphite-costs",
       "lang": "de",
       "theme": "graphite",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -337,14 +337,14 @@
       "sha256": "0ea86ed129cd713c56a0a64e472e94d4716ad832b6ad9b8c513a078ab94aacd8",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Token-Kosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Graphit: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Graphit: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-graphite-audit",
       "lang": "de",
       "theme": "graphite",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -375,14 +375,14 @@
       "sha256": "5e6a79e0de7a7a3b815da3d4e4979dadfa8b2b77bb819c2df1ca6a8a4fa5876e",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Audit-Protokoll",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Graphit: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Graphit: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-sand-overview",
       "lang": "de",
       "theme": "sand",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -413,14 +413,14 @@
       "sha256": "f2512f833e5e9390e3d57463582f64facbc15870390265e5502a52837a238174",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "MCP-Werkzeuge nach Gruppe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Sand: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Sand: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-sand-costs",
       "lang": "de",
       "theme": "sand",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -451,14 +451,14 @@
       "sha256": "221b2795d0a0daffb503ba2ffc7fee533ffa1508e292bd7b293ba15c232f7fdf",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Token-Kosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Sand: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Sand: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-sand-audit",
       "lang": "de",
       "theme": "sand",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -489,14 +489,14 @@
       "sha256": "209e46aac7c7dbb6cf1aa43c860fc4a10bc9952bc9801d9d29f7437190db7a18",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Audit-Protokoll",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Sand: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Sand: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-nord-overview",
       "lang": "de",
       "theme": "nord",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -527,14 +527,14 @@
       "sha256": "fa40d96c5fc1e9b90d6fc0de75c241e8f0c009229fe7983c074394c538530bf8",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "MCP-Werkzeuge nach Gruppe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Nord: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Nord: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-nord-costs",
       "lang": "de",
       "theme": "nord",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -565,14 +565,14 @@
       "sha256": "2234bfc8d711f3ed582b6314d00b23cd34597e17b486fb58144d951071b64920",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Token-Kosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Nord: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Nord: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-nord-audit",
       "lang": "de",
       "theme": "nord",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -603,14 +603,14 @@
       "sha256": "f6b370ce5c136be44d96de308ddd2b81f5299e10d71a52c0f55be39e6595f265",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Audit-Protokoll",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Nord: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Nord: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-contrast-overview",
       "lang": "de",
       "theme": "contrast",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -641,14 +641,14 @@
       "sha256": "f8d7c4a65a5c76653730ee4ef8fb430e0e312e030e82475b704a2847f3033545",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "MCP-Werkzeuge nach Gruppe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Hoher Kontrast: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Hoher Kontrast: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-contrast-costs",
       "lang": "de",
       "theme": "contrast",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -679,14 +679,14 @@
       "sha256": "16e5a042ca39b994fdf6c765ba37e990a12c499974290cdd77a217e8ced271a0",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Token-Kosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Hoher Kontrast: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Hoher Kontrast: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-contrast-audit",
       "lang": "de",
       "theme": "contrast",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -717,14 +717,14 @@
       "sha256": "54fb0e2e7d592cffc0bf5c8981c77a06cbc38b33083fe5c2f2d88d589fff0b43",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Audit-Protokoll",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Hoher Kontrast: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Hoher Kontrast: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-solarized-overview",
       "lang": "de",
       "theme": "solarized",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -755,14 +755,14 @@
       "sha256": "80313a32c5328ce4034789538a526d586e091f602eb47134df90b38407e27b15",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "MCP-Werkzeuge nach Gruppe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Solarized: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Solarized: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-solarized-costs",
       "lang": "de",
       "theme": "solarized",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -793,14 +793,14 @@
       "sha256": "40058df2cf3d23da5cb07f6ce22f565e9ec7e526a5b1afa16c16038b079fa600",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Token-Kosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Solarized: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Solarized: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-solarized-audit",
       "lang": "de",
       "theme": "solarized",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -831,14 +831,14 @@
       "sha256": "0910a97f0300509a2e8cf03b02cb057374e0d71bf508bba523694e6d88e28c1c",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Audit-Protokoll",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Solarized: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Solarized: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-pastel-overview",
       "lang": "de",
       "theme": "pastel",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -869,14 +869,14 @@
       "sha256": "ede4b68adc4c641e4f850bce541667be0e6b26ca88bb09711a09a1a83a414a81",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "MCP-Werkzeuge nach Gruppe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Pastell: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Pastell: die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-pastel-costs",
       "lang": "de",
       "theme": "pastel",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -907,14 +907,14 @@
       "sha256": "db795a359c235bd036fdd422fd74e35bdce30d97b37e0b5349dc4cc6a379736a",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Token-Kosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Pastell: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Pastell: die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-pastel-audit",
       "lang": "de",
       "theme": "pastel",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -945,7 +945,7 @@
       "sha256": "9854645028e41d240ce88f8b6fc5f9b55a3ecbcd2329e673d5f18d4377798da8",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Audit-Protokoll",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Pastell: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Pastell: die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis. Version 0.1.76, Sprache der Aufnahme DE."
     }
   ],
   "newViews": [
@@ -954,7 +954,7 @@
       "lang": "de",
       "theme": "phosphor",
       "route": "healthCost",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2352,
       "height": 1124,
       "widths": [
@@ -985,7 +985,7 @@
       "sha256": "feb871f9076c84c83907cf0582917267fcf5accb92f198cbefd268f817f1b440",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Repository-Zustand und Werkzeugkosten",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Repository-Zustand und Werkzeugkosten mit der tools/list-Kostentabelle aller sieben MCP-Profile, vier code_health-Zählern (toter Code, Duplikation, Importzyklen, Komplexität) und dem Schalter Nur geänderte. Version 0.1.75, Sprache der Aufnahme DE.",
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Repository-Zustand und Werkzeugkosten mit der tools/list-Kostentabelle aller sieben MCP-Profile, vier code_health-Zählern (toter Code, Duplikation, Importzyklen, Komplexität) und dem Schalter Nur geänderte. Version 0.1.76, Sprache der Aufnahme DE.",
       "narrow": {
         "width": 732,
         "height": 2338,
@@ -1015,7 +1015,7 @@
           }
         },
         "sha256": "5bac0c926b9eb5d3130221ae5af89de5d0f894b55162c591fad43827990f5c2c",
-        "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Repository-Zustand und Werkzeugkosten mit der tools/list-Kostentabelle aller sieben MCP-Profile, vier code_health-Zählern (toter Code, Duplikation, Importzyklen, Komplexität) und dem Schalter Nur geänderte. Version 0.1.75, Sprache der Aufnahme DE. schmale Breite 390 px."
+        "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Repository-Zustand und Werkzeugkosten mit der tools/list-Kostentabelle aller sieben MCP-Profile, vier code_health-Zählern (toter Code, Duplikation, Importzyklen, Komplexität) und dem Schalter Nur geänderte. Version 0.1.76, Sprache der Aufnahme DE. schmale Breite 390 px."
       }
     },
     {
@@ -1023,7 +1023,7 @@
       "lang": "de",
       "theme": "phosphor",
       "route": "quality",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1054,14 +1054,14 @@
       "sha256": "b87213fba8eac69aeb7c8a2cdeca03422bbfa4ba9327ceff927246bf57f0c4c0",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Qualität der Werkzeugsuche",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe bis control12, der Ansicht Baseline vs. nach Korrekturen, der Tabelle der Messsätze, der Tuning-Gruppe und der Summenzeile. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe bis control12, der Ansicht Baseline vs. nach Korrekturen, der Tabelle der Messsätze, der Tuning-Gruppe und der Summenzeile. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-phosphor-learning",
       "lang": "de",
       "theme": "phosphor",
       "route": "learning",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1092,14 +1092,14 @@
       "sha256": "55c7baffc09882cdda3ee32e36221b01fb2f0b638d674b3c254338b7fe0ee3c4",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Nutzungslernen",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Nutzungslernen mit Live-Daten vom Server: Hinweis auf das nächste Werkzeug, fehlgeschlagene Aufrufe und meistgenutzte Werkzeuge. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Nutzungslernen mit Live-Daten vom Server: Hinweis auf das nächste Werkzeug, fehlgeschlagene Aufrufe und meistgenutzte Werkzeuge. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-phosphor-search",
       "lang": "de",
       "theme": "phosphor",
       "route": "search",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1130,14 +1130,14 @@
       "sha256": "bc83e92b9599f980d7a809e8a7438494269525e7203472d9f5adf6c83961999f",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Suchprobe",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-phosphor-feedback",
       "lang": "de",
       "theme": "phosphor",
       "route": "feedback",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1168,14 +1168,14 @@
       "sha256": "f3410b73f11e37dd37b8d1b5dee82ad70f15e63e10b3dc2c00cdc726f8f5591d",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Agenten-Rückmeldung",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Agent-Rückmeldungen mit Filtern für Typ, Werkzeug und Zeitraum, aktivem Typfilter und Zählern aus GET /api/feedback. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Agent-Rückmeldungen mit Filtern für Typ, Werkzeug und Zeitraum, aktivem Typfilter und Zählern aus GET /api/feedback. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-phosphor-feedbackReview",
       "lang": "de",
       "theme": "phosphor",
       "route": "feedbackReview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1206,14 +1206,14 @@
       "sha256": "98d6836265a118b2bacd89692d041aaf43d8e80c60e21bc49d35be64c8145ef4",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Agenten-Rückmeldung",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Agenten-Feedback aus dem echten GET /api/feedback: Prüfstatus new, reviewed und quarantined, eine suspicious-Markierung, Als geprüft markieren, In Quarantäne verschieben und Als neu wiederherstellen über POST /api/feedback/:id/review, ein Quarantäne-Bestätigungsdialog, ein Statusfilter mit Zahlen je Status aus statusCounts vor dem Statusfilter, eine aria-live-Meldung und ein lesbarer 401/403-Fehler ohne traces:write. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Agenten-Feedback aus dem echten GET /api/feedback: Prüfstatus new, reviewed und quarantined, eine suspicious-Markierung, Als geprüft markieren, In Quarantäne verschieben und Als neu wiederherstellen über POST /api/feedback/:id/review, ein Quarantäne-Bestätigungsdialog, ein Statusfilter mit Zahlen je Status aus statusCounts vor dem Statusfilter, eine aria-live-Meldung und ein lesbarer 401/403-Fehler ohne traces:write. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-phosphor-discovery",
       "lang": "de",
       "theme": "phosphor",
       "route": "discovery",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1244,14 +1244,14 @@
       "sha256": "56454b26955d66339dda2c2ede1ddc16b4acc991725bf1e5d8246d8e373ebe7b",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Serverkarte & Katalog",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion 0.1.75, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion 0.1.76, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren. Version 0.1.76, Sprache der Aufnahme DE."
     },
     {
       "id": "de-phosphor-deliveries",
       "lang": "de",
       "theme": "phosphor",
       "route": "deliveries",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1282,7 +1282,7 @@
       "sha256": "4318570589728c3f6ce1bb550594614f45d0ee99d01567cb3467d0d882c6a7a8",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Ereigniszustellungen",
-      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Ereigniszustellungen aus dem lokalen GET /api/events/deliveries: Zusammenfassung der Versuche, zugestellten und fehlgeschlagenen mit der byResult-Verteilung für die gefilterte Menge vor dem Limit, Filter für Ergebnis und Abonnement, Limit und Cursor-Paginierung, eine Liste ohne Inhalt, URLs, Header oder Geheimnisse sowie eine manuelle Wiederholungszeile mit neuer webhook-id msg_replay_… und replay: true. Version 0.1.75, Sprache der Aufnahme DE."
+      "alt": "Screenshot der MCP-AIO-Konsole im Theme Retro-Terminal: die Ansicht Ereigniszustellungen aus dem lokalen GET /api/events/deliveries: Zusammenfassung der Versuche, zugestellten und fehlgeschlagenen mit der byResult-Verteilung für die gefilterte Menge vor dem Limit, Filter für Ergebnis und Abonnement, Limit und Cursor-Paginierung, eine Liste ohne Inhalt, URLs, Header oder Geheimnisse sowie eine manuelle Wiederholungszeile mit neuer webhook-id msg_replay_… und replay: true. Version 0.1.76, Sprache der Aufnahme DE."
     }
   ]
 }

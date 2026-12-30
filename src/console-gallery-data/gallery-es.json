@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/capture-console-gallery.mjs",
   "capturedAt": "2026-12-23T01:56:35.407Z",
-  "version": "0.1.75",
+  "version": "0.1.76",
   "lang": "es",
   "viewport": {
     "width": 1440,
@@ -40,7 +40,7 @@
       "lang": "es",
       "theme": "phosphor",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -71,14 +71,14 @@
       "sha256": "97cfba4e3a896c2847b97a6cdabb22424bdbf5f9b563827123d766acfc45f36b",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Herramientas MCP por grupo",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-phosphor-costs",
       "lang": "es",
       "theme": "phosphor",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -109,14 +109,14 @@
       "sha256": "e7efabc1385e8b06f0fa0d3b7b8b8f12d8caa58b825c95a0594bb0478803f070",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Costes de tokens",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-phosphor-audit",
       "lang": "es",
       "theme": "phosphor",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -147,14 +147,14 @@
       "sha256": "fe718156548f9fa9b5f448d495d7951b894b1e26a09c6517b8c58e337fb97500",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Registro de auditoría",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-paper-overview",
       "lang": "es",
       "theme": "paper",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -185,14 +185,14 @@
       "sha256": "2db4de588ad3c3af8705161a143cafbf2609ed18f6039582c8de21458d7aef5c",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Herramientas MCP por grupo",
-      "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-paper-costs",
       "lang": "es",
       "theme": "paper",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -223,14 +223,14 @@
       "sha256": "45a79c118e6ac7f2eeacac8903b5968bda330f209729201b94f24c134a40194f",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Costes de tokens",
-      "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-paper-audit",
       "lang": "es",
       "theme": "paper",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -261,14 +261,14 @@
       "sha256": "c781241e35cd57f2ee947fb785138eaeb1469dd0fe643b11fed060c2ba7cfc06",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Registro de auditoría",
-      "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-graphite-overview",
       "lang": "es",
       "theme": "graphite",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -299,14 +299,14 @@
       "sha256": "d4ac2301ad0dbe2999aa4fda33948a222612ec76be8fca766e76fd2fe34fe895",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Herramientas MCP por grupo",
-      "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-graphite-costs",
       "lang": "es",
       "theme": "graphite",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -337,14 +337,14 @@
       "sha256": "4052629e451e017b4cd4a38cbfb7199af8c82e2bfdbd7329deb855c7c443177c",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Costes de tokens",
-      "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-graphite-audit",
       "lang": "es",
       "theme": "graphite",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -375,14 +375,14 @@
       "sha256": "82a4e34dd9a5e46807c8ceedc8caadccaadc30bb779fed550ceec573c089275f",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Registro de auditoría",
-      "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-sand-overview",
       "lang": "es",
       "theme": "sand",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -413,14 +413,14 @@
       "sha256": "a026b2b9a9054e4089ccdae1fcb14879cebb19b5950301643c7857d0a6b12a8b",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Herramientas MCP por grupo",
-      "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-sand-costs",
       "lang": "es",
       "theme": "sand",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -451,14 +451,14 @@
       "sha256": "c9f9836c8f5a560350407318a9ef81b11b84fbe3cc6a236c5bad6d94d85ac269",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Costes de tokens",
-      "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-sand-audit",
       "lang": "es",
       "theme": "sand",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -489,14 +489,14 @@
       "sha256": "6867b32a3eb2502a26238715f620a052cdb5a41ce1508182efa39ea69975a02d",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Registro de auditoría",
-      "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-nord-overview",
       "lang": "es",
       "theme": "nord",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -527,14 +527,14 @@
       "sha256": "45ec2117e7ae4256e41bd7f7a304f2dd721811c175e59b2152cbd19b392e80e1",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Herramientas MCP por grupo",
-      "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-nord-costs",
       "lang": "es",
       "theme": "nord",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -565,14 +565,14 @@
       "sha256": "341314f5276f9ca2f86e20830c9a1cc4ac402db2ee3458c21a4a7ffd945560fa",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Costes de tokens",
-      "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-nord-audit",
       "lang": "es",
       "theme": "nord",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -603,14 +603,14 @@
       "sha256": "132a772ede9caaacf34f67ac407dfa49aed0eb4f5e39d72e9a3bfd06dc3ba9f9",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Registro de auditoría",
-      "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-contrast-overview",
       "lang": "es",
       "theme": "contrast",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -641,14 +641,14 @@
       "sha256": "f514f2bccf744ac8f848906bc3e5c11b5efaf2d0c7cc4f3d43522b580a78cbdf",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Herramientas MCP por grupo",
-      "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-contrast-costs",
       "lang": "es",
       "theme": "contrast",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -679,14 +679,14 @@
       "sha256": "bdef411b89dd5bb3555eb5c3f2a8378d9a3cf1d77cd6d07bb832c90c01c88ba9",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Costes de tokens",
-      "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-contrast-audit",
       "lang": "es",
       "theme": "contrast",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -717,14 +717,14 @@
       "sha256": "66ea93956294f0e96fd0f3d4e32878b2f3191b53e2aad557f1e2c7a10dfa96be",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Registro de auditoría",
-      "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-solarized-overview",
       "lang": "es",
       "theme": "solarized",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -755,14 +755,14 @@
       "sha256": "94054b058e873b2857fdc33f1b1b3d72987ee5981de25df377b0746a0d970fda",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Herramientas MCP por grupo",
-      "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-solarized-costs",
       "lang": "es",
       "theme": "solarized",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -793,14 +793,14 @@
       "sha256": "56aad492b3e37966659141ae7be55fb5021fb0cb5583e1ee5b752f55b75aeb04",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Costes de tokens",
-      "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-solarized-audit",
       "lang": "es",
       "theme": "solarized",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -831,14 +831,14 @@
       "sha256": "05ab9e7083c1981835518fc7df1c557fd8deb03fb032fd80c398291dc8e0330a",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Registro de auditoría",
-      "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-pastel-overview",
       "lang": "es",
       "theme": "pastel",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -869,14 +869,14 @@
       "sha256": "7c3cb47575089415f0da4c90c7110fc05e09d973f574af11a4853df06ba1f80c",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Herramientas MCP por grupo",
-      "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-pastel-costs",
       "lang": "es",
       "theme": "pastel",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -907,14 +907,14 @@
       "sha256": "d3b5684458b571f10e62db872e58eb9649afee57b29bbb21841fdc4713994cd2",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Costes de tokens",
-      "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-pastel-audit",
       "lang": "es",
       "theme": "pastel",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -945,7 +945,7 @@
       "sha256": "98d8ee090dfa67752affabfda1414dc55ed3960b6a17676996c8d59c18a1b179",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Registro de auditoría",
-      "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.76, idioma de captura ES."
     }
   ],
   "newViews": [
@@ -954,7 +954,7 @@
       "lang": "es",
       "theme": "phosphor",
       "route": "healthCost",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2352,
       "height": 1124,
       "widths": [
@@ -985,7 +985,7 @@
       "sha256": "27953adfab3bb03fdd1898d7edf23aa8c70bc2f9aea213c309d4b986e40ed4e3",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Salud del repositorio y coste de herramientas",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Salud del repositorio y coste de herramientas con la tabla de coste tools/list de los siete perfiles MCP, cuatro recuentos de code_health (código muerto, duplicación, ciclos de importación, complejidad) y el interruptor Solo modificados. Versión 0.1.75, idioma de captura ES.",
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Salud del repositorio y coste de herramientas con la tabla de coste tools/list de los siete perfiles MCP, cuatro recuentos de code_health (código muerto, duplicación, ciclos de importación, complejidad) y el interruptor Solo modificados. Versión 0.1.76, idioma de captura ES.",
       "narrow": {
         "width": 732,
         "height": 2322,
@@ -1015,7 +1015,7 @@
           }
         },
         "sha256": "b644fda1a2a19e5a8e9e2e689712e520e6aa8eac0a33bebb3b7224ec37d0bcf8",
-        "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Salud del repositorio y coste de herramientas con la tabla de coste tools/list de los siete perfiles MCP, cuatro recuentos de code_health (código muerto, duplicación, ciclos de importación, complejidad) y el interruptor Solo modificados. Versión 0.1.75, idioma de captura ES. ancho estrecho 390 px."
+        "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Salud del repositorio y coste de herramientas con la tabla de coste tools/list de los siete perfiles MCP, cuatro recuentos de code_health (código muerto, duplicación, ciclos de importación, complejidad) y el interruptor Solo modificados. Versión 0.1.76, idioma de captura ES. ancho estrecho 390 px."
       }
     },
     {
@@ -1023,7 +1023,7 @@
       "lang": "es",
       "theme": "phosphor",
       "route": "quality",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1054,14 +1054,14 @@
       "sha256": "fc6858a31ade4e179e8c0d8afe10aae9aa2b5a55186b6aa4ca2651ca54b0a085",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Calidad de la búsqueda de herramientas",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones hasta control12, el panel de base ciega frente a tras corregir, la tabla de conjuntos de medición, el grupo de ajuste y la fila combinada. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones hasta control12, el panel de base ciega frente a tras corregir, la tabla de conjuntos de medición, el grupo de ajuste y la fila combinada. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-phosphor-learning",
       "lang": "es",
       "theme": "phosphor",
       "route": "learning",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1092,14 +1092,14 @@
       "sha256": "02d5def2f79437e978430fe1c4a5492a1669081d4f959f6766450f8a0fdfd075",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Aprendizaje por uso",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-phosphor-search",
       "lang": "es",
       "theme": "phosphor",
       "route": "search",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1130,14 +1130,14 @@
       "sha256": "44335fd1a6c27460f3b119c14818ef94fe50668d8a618571128af248dab6c6ad",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Sonda de búsqueda",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-phosphor-feedback",
       "lang": "es",
       "theme": "phosphor",
       "route": "feedback",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1168,14 +1168,14 @@
       "sha256": "f696a91d5d203bc65018ca4a2ab1ece08664da8b07ed9f6c4cae3743ae00e2f9",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Comentarios de agentes",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Comentarios de agentes con filtros de tipo, herramienta y rango de tiempo, un filtro de tipo activo y contadores de GET /api/feedback. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Comentarios de agentes con filtros de tipo, herramienta y rango de tiempo, un filtro de tipo activo y contadores de GET /api/feedback. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-phosphor-feedbackReview",
       "lang": "es",
       "theme": "phosphor",
       "route": "feedbackReview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1206,14 +1206,14 @@
       "sha256": "a7282e90c28fce394201d9d74f6eae561615e1a9e337650f09ecbee06107c023",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Comentarios de agentes",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Feedback de agentes del GET /api/feedback real: estados de revisión new, reviewed y quarantined, una marca suspicious, Marcar como revisado, Mover a cuarentena y Restaurar como nuevo mediante POST /api/feedback/:id/review, un diálogo de confirmación de cuarentena, un filtro de estado con recuentos por estado de statusCounts antes del filtro de estado, un aviso aria-live y un error legible 401/403 sin traces:write. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Feedback de agentes del GET /api/feedback real: estados de revisión new, reviewed y quarantined, una marca suspicious, Marcar como revisado, Mover a cuarentena y Restaurar como nuevo mediante POST /api/feedback/:id/review, un diálogo de confirmación de cuarentena, un filtro de estado con recuentos por estado de statusCounts antes del filtro de estado, un aviso aria-live y un error legible 401/403 sin traces:write. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-phosphor-discovery",
       "lang": "es",
       "theme": "phosphor",
       "route": "discovery",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1244,14 +1244,14 @@
       "sha256": "3c11e2bc92a9850a32d996b7fa26724de6b632965ed2ca7c8cdb4d8727f7e85a",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Tarjeta del servidor y catálogo",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta 0.1.75, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta 0.1.76, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia. Versión 0.1.76, idioma de captura ES."
     },
     {
       "id": "es-phosphor-deliveries",
       "lang": "es",
       "theme": "phosphor",
       "route": "deliveries",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1282,7 +1282,7 @@
       "sha256": "545a1f484cb641c27b686368ba3794b79ed59ce825b558696dd8e4ce0bba4b79",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Entregas de eventos",
-      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Entregas de eventos del GET /api/events/deliveries local: resumen de intentos, entregados y fallidos con el desglose byResult para el conjunto filtrado antes del límite, filtros de resultado y suscripción, límite y paginación por cursor, una lista sin contenido, URL, cabeceras ni secretos, y una fila de repetición manual con nuevo webhook-id msg_replay_… y replay: true. Versión 0.1.75, idioma de captura ES."
+      "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Entregas de eventos del GET /api/events/deliveries local: resumen de intentos, entregados y fallidos con el desglose byResult para el conjunto filtrado antes del límite, filtros de resultado y suscripción, límite y paginación por cursor, una lista sin contenido, URL, cabeceras ni secretos, y una fila de repetición manual con nuevo webhook-id msg_replay_… y replay: true. Versión 0.1.76, idioma de captura ES."
     }
   ]
 }

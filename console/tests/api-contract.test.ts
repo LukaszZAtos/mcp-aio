@@ -43,7 +43,7 @@ try {
   // 1. Contract structure, determinism, embedded schema option, relative-only homeAudit paths.
   const contractA = await buildApiContractDocument({
     serverName: 'agent-env-mcp-server',
-    serverVersion: '0.1.75',
+    serverVersion: '0.1.76',
     tools: sampleTools,
     home: tempDir,
     includeToolSchemas: true,
@@ -52,7 +52,7 @@ try {
       {
         tool: 'legacy_tool',
         status: 'deprecated',
-        sinceVersion: '0.1.75',
+        sinceVersion: '0.1.76',
         removeAfterVersion: '0.2.0',
         replacement: 'memory_get',
         reason: 'Replaced by memory_get.',
@@ -61,7 +61,7 @@ try {
   })
   const contractB = await buildApiContractDocument({
     serverName: 'agent-env-mcp-server',
-    serverVersion: '0.1.75',
+    serverVersion: '0.1.76',
     tools: [...sampleTools].reverse(),
     home: tempDir,
     includeToolSchemas: false,

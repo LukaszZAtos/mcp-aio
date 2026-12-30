@@ -314,7 +314,7 @@ export async function fetchPrivateRepoSkillText(input: {
   try {
     const result = await fetcher(auth.cleanUrl, {
       headers: {
-        'user-agent': input.userAgent ?? 'mcp-aio/0.1.75',
+        'user-agent': input.userAgent ?? 'mcp-aio/0.1.76',
         accept: 'text/plain, text/markdown, application/octet-stream, */*',
         ...auth.headers,
       },

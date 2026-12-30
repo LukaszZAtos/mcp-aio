@@ -1590,7 +1590,7 @@ async function runAutoUpdateTests(): Promise<void> {
       const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
       const defaultBytes = new Uint8Array([1, 2, 3])
       const defaultSha = sha256(defaultBytes)
-      const checksumFileUrl = 'https://github.com/LukaszZAtos/mcp-aio/releases/download/v0.1.75/SHA256SUMS'
+      const checksumFileUrl = 'https://github.com/LukaszZAtos/mcp-aio/releases/download/v0.1.76/SHA256SUMS'
       const releasesWithChecksumFile = (checksums: Record<string, string>) => (url: string): Response | null => {
         if (url.startsWith('https://api.github.com/repos/LukaszZAtos/mcp-aio/releases')) {
           return new Response(JSON.stringify([

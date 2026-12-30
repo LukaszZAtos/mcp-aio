@@ -9,7 +9,7 @@ import {
 
 // 1. Secret-free settings export passes self-audit and strips host paths.
 const clean = exportSanitizedSettings({
-  version: '0.1.75',
+  version: '0.1.76',
   config: baseConfig,
   projects: [{ projectId: 'proj_abc123def456', alias: 'demo', isPrimary: true, state: 'detected' }],
   sources: [
@@ -56,7 +56,7 @@ assert.equal(JSON.stringify(clean).includes(baseConfig.workspaceDir), false)
 // 2. Embedded fake secret triggers secretFreeVerified: false.
 const fakePat = 'ghp_' + 'A1b2C3d4E5f6'.repeat(3)
 const leaky = exportSanitizedSettings({
-  version: '0.1.75',
+  version: '0.1.76',
   config: baseConfig,
   projects: [],
   sources: [],
@@ -86,7 +86,7 @@ assert.ok(leaky.secretFindingsCount > 0)
 
 // 3. Post-update self-diagnostics: `not_run` MUST result in `incomplete`, never `healthy`.
 const incomplete = await runPostUpdateSelfDiagnostics({
-  version: '0.1.75',
+  version: '0.1.76',
   autoUpdate: null,
   checks: [
     { id: 'c1', label: 'Store ok', run: async () => ({ ok: true, detail: 'ok' }) },
@@ -98,7 +98,7 @@ assert.equal(incomplete.counts.not_run, 1)
 assert.equal(incomplete.overall, 'incomplete')
 
 const degraded = await runPostUpdateSelfDiagnostics({
-  version: '0.1.75',
+  version: '0.1.76',
   autoUpdate: null,
   checks: [
     { id: 'c1', label: 'Boom', run: async () => ({ ok: false, detail: 'broken' }) },
@@ -110,7 +110,7 @@ assert.equal(degraded.counts.skipped, 1)
 assert.equal(degraded.overall, 'degraded')
 
 // 4. Client compatibility report includes claude-code and codex as primary pilot clients.
-const compat = buildClientCompatibilityReport({ version: '0.1.75' })
+const compat = buildClientCompatibilityReport({ version: '0.1.76' })
 assert.ok(compat.summary.totalHosts > 0)
 assert.equal(compat.hosts[0]!.pilotPrimary, true)
 assert.ok(compat.hosts.some((h) => h.host === 'claude-code'))

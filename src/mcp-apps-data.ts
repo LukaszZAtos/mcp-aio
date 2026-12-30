@@ -11,7 +11,7 @@ export const SAMPLE_STATUS = {
   "generatedAt": "2026-12-15T23:43:35.022Z",
   "server": {
     "name": "mcp-aio",
-    "version": "0.1.75"
+    "version": "0.1.76"
   },
   "tools": {
     "total": 399,

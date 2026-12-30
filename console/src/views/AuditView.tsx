@@ -1,5 +1,6 @@
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
+import { OsirisBriefHistory, type OsirisBriefHistoryData } from '../components/OsirisBriefHistory'
 import { Download, History, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -260,6 +261,9 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
   const [osirisBriefOpen, setOsirisBriefOpen] = useState(false)
   const [osirisBriefLoading, setOsirisBriefLoading] = useState(false)
   const [osirisBriefError, setOsirisBriefError] = useState<string | null>(null)
+  const [osirisHistory, setOsirisHistory] = useState<OsirisBriefHistoryData | null>(null)
+  const [osirisHistoryLoading, setOsirisHistoryLoading] = useState(true)
+  const [osirisHistoryError, setOsirisHistoryError] = useState<string | null>(null)
   const osirisPct = useMemo(() => validateOsirisMinZeroPct(osirisMinZeroPct), [osirisMinZeroPct])
 
   const requestSeq = useRef(0)
@@ -502,9 +506,23 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
     if (!osirisBrief) void loadOsirisBrief()
   }, [osirisBriefOpen, osirisBrief, loadOsirisBrief])
 
+  const loadOsirisHistory = useCallback(async () => {
+    setOsirisHistoryLoading(true)
+    try {
+      const raw = await apiRequest<OsirisBriefHistoryData>('/api/audit/osiris-round-brief-history')
+      setOsirisHistory(raw && typeof raw === 'object' ? raw : null)
+      setOsirisHistoryError(null)
+    } catch (err) {
+      setOsirisHistoryError(err instanceof Error ? err.message : '')
+    } finally {
+      setOsirisHistoryLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     void loadOsirisRound()
-  }, [loadOsirisRound, refreshSignal])
+    void loadOsirisHistory()
+  }, [loadOsirisRound, loadOsirisHistory, refreshSignal])
 
   const osirisMaterial = osirisRound?.available ? osirisRound : null
   const osirisNextRound = osirisMaterial?.next_round ?? osirisMaterial?.result?.next_round ?? null
@@ -653,7 +671,10 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
           <button
             type="button"
             data-osiris-round-refresh
-            onClick={() => void loadOsirisRound()}
+            onClick={() => {
+              void loadOsirisRound()
+              void loadOsirisHistory()
+            }}
             disabled={osirisRoundLoading}
             className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-2 border-line px-3 py-1.5 text-body text-ink hover:bg-raised disabled:cursor-wait disabled:opacity-60"
           >
@@ -797,6 +818,11 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
                 </div>
               )}
             </div>
+            <OsirisBriefHistory
+              history={osirisHistory}
+              loading={osirisHistoryLoading}
+              error={osirisHistoryError}
+            />
             <div data-osiris-round-records className="space-y-2">
               <h4 className="text-body font-semibold text-ink">{__t('audit.osiris.round.recordsTitle')}</h4>
               {osirisRecords.length === 0 ? (

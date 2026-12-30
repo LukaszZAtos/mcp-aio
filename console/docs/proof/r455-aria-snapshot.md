@@ -1,6 +1,6 @@
 # R455 / T180 accessibility snapshot mode — proof
 
-Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, console version `0.1.75`.
+Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, console version `0.1.76`.
 Round 40 task **T180 / R455** adds `mode: "aria"` to `browser_inspect`. It adds
 no MCP tools and changes the `tools/list` bytes, snapshot and prefix hashes on
 purpose. Memory, site copy, version, thresholds, budgets, publish steps and tags
@@ -168,7 +168,7 @@ characters, so only the node cap applied. Every cap run is explicit:
 | Full tests | `cd console && npm test` | exit 0; the full npm test chain passed, including the four targeted tests above |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
 | Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 399 tools in 53 groups |
-| Facts | `cd mcp-aio && MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0; 0.1.75, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Facts | `cd mcp-aio && MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0; 0.1.76, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; `PASS verify:generated: 17/17 artifacts fresh` |
 | Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=114 files=399 packages=394 poisoningTools=384 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match` |
 | Surface pin | `cd console && npm run surface:pin` | exit 0; `tools=384 skills=7 ... blocking=0 warnings=0` |
@@ -209,7 +209,7 @@ local fixture it used 704 tokens against 1,514 for text mode."
 ## 6. Scope and owner decisions
 
 - No new MCP tool; 399 tools in 53 groups, 7 profiles, 20 hosts, 88 test suites
-  and version 0.1.75 stay unchanged. No memory, site copy, threshold, budget,
+  and version 0.1.76 stay unchanged. No memory, site copy, threshold, budget,
   publish step or tag change.
 - `tools/list` changed by the updated `browser_inspect` description and schema;
   the tools snapshot, profile token cost, prefix hashes, surface pin/manifest

@@ -1,6 +1,6 @@
 # R448 / T173 browser performance and network diagnostics — proof
 
-Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, console version `0.1.75`.
+Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, console version `0.1.76`.
 Round 40 task **T173 / R448** shipped first: two read-only tools in the existing
 `browser` group, on the local Chromium CDP session already provided by the
 server. No new dependency, no version bump, no publish, no tag, no gate or
@@ -114,7 +114,7 @@ budget change, and the site copy is left for the site chat as requested.
 | Full tests | `cd console && npm test` | exit 0; all 88 all-in-one MCP platform test suites passed, including the extended browser diagnostics test |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
 | Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 399 tools in 53 groups |
-| Facts | `cd mcp-aio && MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Facts | `cd mcp-aio && MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.76, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; 17/17 fresh after the final security scan |
 | Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=114 files=396 packages=394 poisoningTools=385 poisoningSkills=7 surfacePin=match surfaceManifest=match` |
 | Whitespace | `cd mcp-aio && git diff --check` | exit 0 (no output) |
@@ -152,7 +152,7 @@ does not edit the site copy (the site chat owns it). Suggested wording:
   `No browser session is attached.` error.
 - **Tool count and profile.** 399 tools in 53 groups (up from 382); the two
   tools are in the `browser` group and the `full` profile, while `gateway`
-  stays at its five entries and version 0.1.75 is unchanged.
+  stays at its five entries and version 0.1.76 is unchanged.
 - **Example and score rule.** Show one real trace example with LCP/INP/CLS and
   a failed request plus measured before/after timing once a real page trace
   is captured; do **not** claim a performance score from this delivery,

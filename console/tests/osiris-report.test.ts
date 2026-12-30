@@ -5,24 +5,36 @@
  */
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import {
   OSIRIS_ROUND_BRIEF_FILENAME,
+  OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES,
+  OSIRIS_ROUND_BRIEF_INDEX_FILENAME,
+  OSIRIS_ROUND_BRIEF_INDEX_SCHEMA,
   OSIRIS_ROUND_BRIEF_SCHEMA,
   OSIRIS_ROUND_INPUT_FILENAME,
   OSIRIS_ROUND_INPUT_SCHEMA,
+  buildAndSaveOsirisRoundBrief,
   buildOsirisRoundBrief,
   normalizeOsirisRoundBrief,
+  normalizeOsirisRoundBriefIndex,
+  osirisRoundBriefHistoryFilename,
   readOsirisRoundBrief,
+  readOsirisRoundBriefHistory,
   readOsirisRoundInput,
 } from '../agent-env-mcp-server/src/lib/osiris-round-results.js'
+import { OsirisBriefHistory } from '../src/components/OsirisBriefHistory'
+import { loadLang, setLang } from '../src/lib/i18n'
 import { registerAuditTools } from '../agent-env-mcp-server/src/tools/audit.js'
 
+const POLISH_ONLY_HISTORY = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/u
 const root = await mkdtemp(join(tmpdir(), 'osiris-report-test-'))
 const proof = join(root, 'docs', 'proof')
 await mkdir(proof, { recursive: true })
@@ -50,7 +62,7 @@ await writeFile(attached, JSON.stringify({
   ciRunnerHealth: { runs: [{ id: 7, name: 'CI', status: 'completed', conclusion: 'success' }] },
 }))
 
-const server = new McpServer({ name: 'osiris-report-test', version: '0.1.75' })
+const server = new McpServer({ name: 'osiris-report-test', version: '0.1.76' })
 registerAuditTools(server, {
   config: { home: root, tracesDir: root } as never,
   traces: {} as never,
@@ -60,7 +72,7 @@ registerAuditTools(server, {
 })
 const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
 await server.connect(serverTransport)
-const client = new Client({ name: 'osiris-report-client', version: '0.1.75' })
+const client = new Client({ name: 'osiris-report-client', version: '0.1.76' })
 await client.connect(clientTransport)
 try {
   const call = async (args: Record<string, unknown>, toolName = 'osiris_report'): Promise<{ payload: any; text: string; isError: boolean }> => {
@@ -374,6 +386,32 @@ try {
     if (readBriefA.available) {
       assert.equal(readBriefA.brief.round, 'R140')
       assert.equal(readBriefA.brief.items[0]!.action.includes('bad_check'), true)
+      assert.equal(readBriefA.brief.comparison?.previous_round, null)
+      assert.equal(readBriefA.brief.comparison?.added.length, 1)
+      assert.equal(readBriefA.brief.comparison?.removed.length, 0)
+    }
+    assert.equal(briefA.payload.history_file, 'osiris-round-brief-R140.json')
+    assert.equal(briefA.payload.history_index_file, OSIRIS_ROUND_BRIEF_INDEX_FILENAME)
+    assert.equal(briefA.payload.history_entry_count, 1)
+    assert.equal(briefA.payload.history_max_files, OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES)
+    assert.equal(briefA.payload.comparison.previous_round, null)
+    assert.equal(briefA.payload.comparison.added.length, 1)
+    const numberedBriefA = JSON.parse(await readFile(join(root, 'osiris-round-brief-R140.json'), 'utf8')) as any
+    assert.equal(numberedBriefA.round, 'R140')
+    assert.equal(numberedBriefA.items[0].stable_id, fixtureRecord.stable_id)
+    const indexA = JSON.parse(await readFile(join(root, OSIRIS_ROUND_BRIEF_INDEX_FILENAME), 'utf8')) as any
+    assert.equal(indexA.schema, OSIRIS_ROUND_BRIEF_INDEX_SCHEMA)
+    assert.equal(indexA.max_entries, OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES)
+    assert.equal(indexA.entries.length, 1)
+    assert.equal(indexA.entries[0].round, 'R140')
+    assert.equal(indexA.entries[0].file, 'osiris-round-brief-R140.json')
+    assert.equal(indexA.entries[0].comparison.previous_round, null)
+    assert.equal(indexA.entries[0].comparison.added.length, 1)
+    const historyA = await readOsirisRoundBriefHistory(root)
+    assert.equal(historyA.available, true)
+    if (historyA.available) {
+      assert.equal(historyA.history.entries.length, 1)
+      assert.equal(historyA.history.entries[0]!.round, 'R140')
     }
 
     const roundResultB = await call({
@@ -404,6 +442,122 @@ try {
     assert.equal(savedBriefB.round, 'R141', 'new osiris results change the next-round brief')
     assert.equal(savedBriefB.items[0].stable_id, fixtureRecordB.stable_id)
     assert.equal(savedBriefB.items[0].stable_id === fixtureRecord.stable_id, false, 'brief items follow the new next_inputs')
+    assert.equal(briefB.payload.history_file, 'osiris-round-brief-R141.json')
+    assert.equal(briefB.payload.history_entry_count, 2)
+    assert.equal(briefB.payload.comparison.previous_round, 'R140')
+    assert.equal(briefB.payload.comparison.previous_file, 'osiris-round-brief-R140.json')
+    assert.equal(briefB.payload.comparison.added.length, 1)
+    assert.equal(briefB.payload.comparison.added[0].stable_id, fixtureRecordB.stable_id)
+    assert.equal(briefB.payload.comparison.removed.length, 1)
+    assert.equal(briefB.payload.comparison.removed[0].stable_id, fixtureRecord.stable_id)
+    assert.equal(briefB.payload.comparison.changed.length, 0)
+    const indexB = JSON.parse(await readFile(join(root, OSIRIS_ROUND_BRIEF_INDEX_FILENAME), 'utf8')) as any
+    assert.equal(indexB.entries.length, 2, 'index keeps each round brief')
+    assert.equal(indexB.entries[0].round, 'R141')
+    assert.equal(indexB.entries[1].round, 'R140')
+    assert.equal(indexB.entries[0].comparison.previous_round, 'R140')
+    assert.equal(indexB.entries[0].comparison.added[0].stable_id, fixtureRecordB.stable_id)
+    assert.equal(indexB.entries[0].comparison.removed[0].stable_id, fixtureRecord.stable_id)
+    const historyB = await readOsirisRoundBriefHistory(root)
+    assert.equal(historyB.available, true)
+    if (historyB.available) {
+      assert.equal(historyB.history.entries.length, 2)
+      assert.equal(historyB.history.entries[0]!.round, 'R141')
+      assert.equal(historyB.history.entries[1]!.round, 'R140')
+      assert.equal(historyB.history.entries[0]!.comparison.previous_round, 'R140')
+    }
+    const rotatedFiles = await readdir(root)
+    assert.ok(rotatedFiles.includes('osiris-round-brief-R140.json'))
+    assert.ok(rotatedFiles.includes('osiris-round-brief-R141.json'))
+    for (const filename of ['osiris-round-brief-R140.json', 'osiris-round-brief-R141.json', OSIRIS_ROUND_BRIEF_INDEX_FILENAME]) {
+      const text = await readFile(join(root, filename), 'utf8')
+      for (const secret of ['FIXTURE_TOKEN_NEVER_RETURN', 'FIXTURE_RECORD_SECRET_NEVER_RETURN', 'FIXTURE_RESPONSE_SECRET_NEVER_RETURN', 'FIXTURE_RECORD_B_SECRET_NEVER_RETURN']) {
+        assert.ok(!text.includes(secret), `history file ${filename} must not include ${secret}`)
+      }
+    }
+    assert.throws(() => normalizeOsirisRoundBriefIndex({ schema: 'bad/index' }), /OSIRIS_ROUND_BRIEF_INDEX_SCHEMA_UNSUPPORTED/)
+
+    // R578: compare changed and unchanged items as well as added/removed.
+    const historyInput = (stableId: string, file: string, status: string, failedCount: number, detail: string[]) => ({
+      stable_id: stableId,
+      id: `src-${stableId}`,
+      round: 'R299',
+      file,
+      status,
+      failed_count: failedCount,
+      failure_detail: detail,
+      reason: 'failed_result',
+    })
+    const baseMaterial: any = readBack.available ? readBack.material : {}
+    const previousBrief = buildOsirisRoundBrief({
+      ...baseMaterial,
+      next_round: {
+        ...baseMaterial.next_round,
+        suggested_round: 'R300',
+        next_inputs: [
+          historyInput('mcp-unchanged', 'same.json', 'FAILED', 1, ['check_a']),
+          historyInput('mcp-changed', 'changed.json', 'FAILED', 1, ['check_a']),
+          historyInput('mcp-removed', 'removed.json', 'FAILED', 1, ['check_a']),
+        ],
+      },
+    })
+    const currentBrief = buildOsirisRoundBrief({
+      ...baseMaterial,
+      next_round: {
+        ...baseMaterial.next_round,
+        suggested_round: 'R301',
+        next_inputs: [
+          historyInput('mcp-unchanged', 'same.json', 'FAILED', 1, ['check_a']),
+          historyInput('mcp-changed', 'changed.json', 'ERROR', 2, ['check_b', 'check_c']),
+          historyInput('mcp-added', 'added.json', 'FAILED', 1, ['check_a']),
+        ],
+      },
+    }, { previousBrief })
+    assert.equal(currentBrief.comparison?.previous_round, 'R300')
+    assert.equal(currentBrief.comparison?.unchanged_count, 1)
+    assert.equal(currentBrief.comparison?.added.length, 1)
+    assert.equal(currentBrief.comparison?.added[0]!.stable_id, 'mcp-added')
+    assert.equal(currentBrief.comparison?.removed.length, 1)
+    assert.equal(currentBrief.comparison?.removed[0]!.stable_id, 'mcp-removed')
+    assert.equal(currentBrief.comparison?.changed.length, 1)
+    assert.equal(currentBrief.comparison?.changed[0]!.stable_id, 'mcp-changed')
+    assert.ok(currentBrief.comparison?.changed[0]!.changed_fields.includes('status'))
+    assert.ok(currentBrief.comparison?.changed[0]!.changed_fields.includes('failed_count'))
+    assert.equal(currentBrief.comparison?.changed[0]!.before.status, 'FAILED')
+    assert.equal(currentBrief.comparison?.changed[0]!.after.status, 'ERROR')
+
+    // R578: history rotation keeps the newest files and index entries only.
+    const historyHome = await mkdtemp(join(tmpdir(), 'osiris-brief-history-'))
+    try {
+      const materialRaw = JSON.parse(await readFile(join(root, OSIRIS_ROUND_INPUT_FILENAME), 'utf8')) as any
+      for (let i = 1; i <= OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES + 5; i += 1) {
+        materialRaw.round = `R${i}`
+        materialRaw.next_round.suggested_round = `R${i}`
+        materialRaw.next_round.next_inputs = [{ ...nextInputB, stable_id: `mcp-history-${i}`, id: `R${i}-item`, file: `R${i}.json` }]
+        materialRaw.next_inputs = materialRaw.next_round.next_inputs
+        materialRaw.result.next_round.suggested_round = `R${i}`
+        materialRaw.result.next_round.next_inputs = materialRaw.next_round.next_inputs
+        await writeFile(join(historyHome, OSIRIS_ROUND_INPUT_FILENAME), JSON.stringify(materialRaw))
+        await buildAndSaveOsirisRoundBrief(historyHome, { generatedAt: `2026-12-30T12:00:${String(i).padStart(2, '0')}.000Z` })
+      }
+      const files = await readdir(historyHome)
+      const numbered = files.filter((name) => /^osiris-round-brief-.+\.json$/.test(name) && name !== OSIRIS_ROUND_BRIEF_INDEX_FILENAME)
+      assert.equal(numbered.length, OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES, 'rotation caps numbered brief files')
+      assert.equal(files.includes(osirisRoundBriefHistoryFilename('R1')), false, 'oldest brief file is rotated out')
+      assert.equal(files.includes(osirisRoundBriefHistoryFilename('R6')), true, 'newest limit briefs stay')
+      assert.equal(files.includes(osirisRoundBriefHistoryFilename(`R${OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES + 5}`)), true)
+      const rotated = await readOsirisRoundBriefHistory(historyHome)
+      assert.equal(rotated.available, true)
+      if (rotated.available) {
+        assert.equal(rotated.history.entries.length, OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES)
+        assert.equal(rotated.history.entries[0]!.round, `R${OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES + 5}`)
+        assert.equal(rotated.history.entries.at(-1)!.round, 'R6')
+        assert.equal(rotated.history.entries[0]!.comparison.added.length, 1)
+        assert.equal(rotated.history.entries[0]!.comparison.removed.length, 1)
+      }
+    } finally {
+      await rm(historyHome, { recursive: true, force: true })
+    }
 
     // R577: schema validation and the 50-item cap match the R576 limits.
     assert.throws(() => normalizeOsirisRoundBrief({ schema: 'bad/v0' }), /OSIRIS_ROUND_BRIEF_SCHEMA_UNSUPPORTED/)
@@ -427,6 +581,8 @@ try {
     const routeSource = await readFile(fileURLToPath(new URL('../src/server/routes/r569-routes-19271.ts', import.meta.url)), 'utf8')
     assert.match(routeSource, /app\.get\('\/api\/audit\/osiris-round-brief', requireScope\('traces:read'\)/)
     assert.match(routeSource, /readOsirisRoundBrief\(stores\.config\.home\)/)
+    assert.match(routeSource, /app\.get\('\/api\/audit\/osiris-round-brief-history', requireScope\('traces:read'\)/)
+    assert.match(routeSource, /readOsirisRoundBriefHistory\(stores\.config\.home\)/)
     const viewSource = await readFile(fileURLToPath(new URL('../src/views/AuditView.tsx', import.meta.url)), 'utf8')
     for (const marker of [
       'data-osiris-next-action',
@@ -437,6 +593,9 @@ try {
       '/api/audit/osiris-round-brief',
       'audit.osiris.round.action.attention',
       'audit.osiris.round.brief.preview',
+      '/api/audit/osiris-round-brief-history',
+      'OsirisBriefHistory',
+      'loadOsirisHistory',
     ]) {
       assert.ok(viewSource.includes(marker), `AuditView must include ${marker}`)
     }
@@ -453,6 +612,22 @@ try {
       'audit.osiris.round.brief.error',
       'audit.osiris.round.brief.summary',
       'audit.osiris.round.brief.jsonTitle',
+      'audit.osiris.round.history.title',
+      'audit.osiris.round.history.loading',
+      'audit.osiris.round.history.error',
+      'audit.osiris.round.history.empty',
+      'audit.osiris.round.history.count',
+      'audit.osiris.round.history.summary',
+      'audit.osiris.round.history.added',
+      'audit.osiris.round.history.removed',
+      'audit.osiris.round.history.changed',
+      'audit.osiris.round.history.unchanged',
+      'audit.osiris.round.history.previous',
+      'audit.osiris.round.history.noPrevious',
+      'audit.osiris.round.history.addedTitle',
+      'audit.osiris.round.history.removedTitle',
+      'audit.osiris.round.history.changedTitle',
+      'audit.osiris.round.history.changedFields',
     ]
     const baseEntries = JSON.parse(await readFile(fileURLToPath(new URL('../scripts/i18n-base.json', import.meta.url)), 'utf8')) as Array<{ key: string; pl?: string; en?: string }>
     const baseByKey = new Map(baseEntries.map((entry) => [entry.key, entry]))
@@ -471,7 +646,81 @@ try {
     if (previousTokenFile === undefined) delete process.env.OSIRIS_MCP_REST_TOKEN_FILE
     else process.env.OSIRIS_MCP_REST_TOKEN_FILE = previousTokenFile
   }
-  console.log('PASS R567/R568/R570/R576/R577 osiris: report filters/CSV/no network, R139 results fetch/save fixture, next-round brief changes with new results, route/console preview, six-language keys, schema/limit validation, token auth, SSRF guard and no secret leakage verified')
+  // R578: SSR tests for the brief history component in all six languages.
+  const sampleHistory = {
+    available: true,
+    schema: 'mcp.osiris-round-brief-index/v1',
+    max_entries: OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES,
+    entries: [
+      {
+        round: 'R141',
+        after_round: 'R140',
+        file: 'osiris-round-brief-R141.json',
+        generated_at: '2026-12-30T12:00:00.000Z',
+        ready: false,
+        needs_attention_count: 2,
+        items_count: 2,
+        comparison: {
+          previous_round: 'R140',
+          previous_file: 'osiris-round-brief-R140.json',
+          added: [{ id: 'a', stable_id: 'mcp-new', file: 'R141-new.json', status: 'FAILED' }],
+          removed: [{ id: 'r', stable_id: 'mcp-old', file: 'R140-old.json', status: 'FAILED' }],
+          changed: [{ id: 'c', stable_id: 'mcp-change', file: 'R140-failed.json', changed_fields: ['status', 'failed_count'] }],
+          unchanged_count: 1,
+        },
+      },
+      {
+        round: 'R140',
+        after_round: 'R139',
+        file: 'osiris-round-brief-R140.json',
+        generated_at: '2026-12-30T11:59:00.000Z',
+        ready: false,
+        needs_attention_count: 1,
+        items_count: 1,
+        comparison: { previous_round: null, previous_file: null, added: [], removed: [], changed: [], unchanged_count: 0 },
+      },
+    ],
+  }
+  const expectedHistoryTitles: Record<string, string> = {
+    pl: 'Historia briefów rund',
+    en: 'Round brief history',
+    de: 'Rundenbrief-Historie',
+    es: 'Historial de briefs por ronda',
+    fr: 'Historique des briefs par manche',
+    uk: 'Історія брифів раундів',
+  }
+  for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
+    await loadLang(lang)
+    setLang(lang)
+    const markup = renderToStaticMarkup(React.createElement(OsirisBriefHistory, { history: sampleHistory }))
+    assert.ok(markup.includes(expectedHistoryTitles[lang]!), `${lang}: SSR renders localized history title`)
+    assert.ok(markup.includes('data-osiris-brief-history'), `${lang}: SSR renders history container`)
+    assert.ok(markup.includes('data-osiris-brief-history-row="R141"'), `${lang}: SSR renders newest history row`)
+    assert.ok(markup.includes('data-osiris-brief-history-row="R140"'), `${lang}: SSR renders older history row`)
+    assert.ok(markup.includes('data-osiris-brief-comparison-added'), `${lang}: SSR renders added comparison`)
+    assert.ok(markup.includes('data-osiris-brief-comparison-removed'), `${lang}: SSR renders removed comparison`)
+    assert.ok(markup.includes('data-osiris-brief-comparison-changed'), `${lang}: SSR renders changed comparison`)
+    assert.ok(markup.includes('status, failed_count'), `${lang}: SSR renders changed fields`)
+    assert.ok(!markup.includes('{count}') && !markup.includes('audit.osiris.round.history'), `${lang}: SSR leaves no raw placeholders or keys`)
+    if (lang === 'pl') {
+      assert.match(markup, /Dodane: 1/)
+      assert.match(markup, /Usunięte: 1/)
+      assert.match(markup, /Zmienione: 1/)
+      assert.match(markup, /Bez zmian: 1/)
+      assert.match(markup, /Porównanie z rundą R140/)
+      assert.match(markup, /Pola: status, failed_count/)
+    } else {
+      assert.equal(POLISH_ONLY_HISTORY.test(markup), false, `${lang}: SSR history markup has no Polish-only diacritics`)
+    }
+  }
+  await loadLang('en')
+  setLang('en')
+  const emptyHistoryMarkup = renderToStaticMarkup(React.createElement(OsirisBriefHistory, { history: { available: false, reason: 'missing' } }))
+  assert.ok(emptyHistoryMarkup.includes('data-osiris-brief-history-empty'), 'SSR renders the empty history state')
+  const errorHistoryMarkup = renderToStaticMarkup(React.createElement(OsirisBriefHistory, { history: null, error: 'load failed' }))
+  assert.ok(errorHistoryMarkup.includes('data-osiris-brief-history-error'), 'SSR renders the history error state')
+
+  console.log('PASS R567/R568/R570/R576/R577/R578 osiris: report filters/CSV/no network, R139 results fetch/save fixture, next-round brief changes with new results, route/console preview, brief history index/comparison/rotation, six-language SSR history, route wiring, six-language keys, schema/limit validation, token auth, SSRF guard and no secret leakage verified')
 } finally {
   await client.close().catch(() => undefined)
   await server.close().catch(() => undefined)

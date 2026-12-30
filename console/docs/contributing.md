@@ -5,7 +5,7 @@ below are enforced by workflows, scripts and tests in this repository. They
 are listed here with the real command names and limits from those files, so
 you can check your change before CI finds it.
 
-The console version stays **0.1.75** unless a release decision says otherwise.
+The console version stays **0.1.76** unless a release decision says otherwise.
 Put a new entry under `## Unreleased` (or the current version heading) in `console/CHANGELOG.md`. Do not change a
 proof that records past numbers.
 
@@ -92,7 +92,7 @@ patterns and names outside `[A-Za-z0-9_.-]{1,128}`.
    Update the catalogue row and counts in `console/README.md`, the cost tables
    in `console/docs/tool-discovery.md` and the proof for your round.
 3. Changing `tools/list` changes the prefix hashes. See section 4: the live
-   check fails while the version stays 0.1.75. Do not edit the hash file to
+   check fails while the version stays 0.1.76. Do not edit the hash file to
    hide that. Plan the release decision for that change.
 4.    Run `npm run verify:generated` first to confirm the generated files are
    fresh, then the focused checks and the full suite:
@@ -284,7 +284,7 @@ first, then from `console/` run:
 npx tsx scripts/context-cost-check.mts --live --write-hashes
 ```
 
-Never run that command to get a green run while the version stays 0.1.75.
+Never run that command to get a green run while the version stays 0.1.76.
 
 ## 5. What never to change to get a green run
 

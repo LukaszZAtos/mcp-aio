@@ -2573,7 +2573,7 @@ async function main(): Promise<void> {
   })
   assert.equal(speedData.proof, 'console/docs/proof/r417b-p95-steady.md')
   assert.equal(speedData.docs, 'console/docs/timing-gates.md')
-  assert.equal(speedData.version, '0.1.75')
+  assert.equal(speedData.version, '0.1.76')
   assert.deepEqual(speedData.claims, { tools: 399, groups: 53, suites: 88, hosts: 20, profiles: 7 })
   assert.equal(speedData.baselineMs, 247.21)
   assert.equal(speedData.limitPct, 5)
@@ -2623,7 +2623,7 @@ async function main(): Promise<void> {
   const speedGenerator = join(root, 'scripts', 'speed-data.mjs')
   const speedFresh = spawnSync(process.execPath, [speedGenerator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(speedFresh.status, 0, `speed-data --check passes: ${speedFresh.stderr}`)
-  assert.match(speedFresh.stdout, /speed-data: .*matches the repository \(CI p95 180\.62 ms vs baseline 247\.21 ms, cold start 362\.34 ms, RSS 104\.34\/117\.69\/140\.10 MB, 45 trials in 3 processes, slowdown 423\.77 ms, 0\.1\.75 \/ 399 tools in 53 groups\)/)
+  assert.match(speedFresh.stdout, /speed-data: .*matches the repository \(CI p95 180\.62 ms vs baseline 247\.21 ms, cold start 362\.34 ms, RSS 104\.34\/117\.69\/140\.10 MB, 45 trials in 3 processes, slowdown 423\.77 ms, 0\.1\.76 \/ 399 tools in 53 groups\)/)
   const speedDriftDir = await mkdtemp(join(tmpdir(), 'r40-speed-drift-'))
   try {
     const speedInputs = [
@@ -2661,12 +2661,12 @@ async function main(): Promise<void> {
     assert.notEqual(missingBaselineRun.status, 0, 'speed generator --check fails when the proof loses the baseline figure')
     assert.match(missingBaselineRun.stderr, /speed-data: .*baseline: expected figure is missing/, 'generator names the missing baseline figure')
 
-    const versionDrift = speedProofOriginal.replace('console version\n`0.1.75`', 'console version\n`0.1.76`')
+    const versionDrift = speedProofOriginal.replace('console version\n`0.1.76`', 'console version\n`0.1.77`')
     assert.notEqual(versionDrift, speedProofOriginal, 'the negative test changes the proof version claim')
     await writeFile(speedProofPath, versionDrift)
     const versionDriftRun = runSpeedCheck()
     assert.notEqual(versionDriftRun.status, 0, 'speed generator --check fails when the proof version claim drifts')
-    assert.match(versionDriftRun.stderr, /speed-data: .*version claim 0\.1\.76 drifted from src\/facts\.ts version 0\.1\.75/, 'generator names the version drift')
+    assert.match(versionDriftRun.stderr, /speed-data: .*version claim 0\.1\.77 drifted from src\/facts\.ts version 0\.1\.76/, 'generator names the version drift')
 
     const toolDrift = speedProofOriginal.replace('399 tools in 53 groups', '387 tools in 53 groups')
     assert.notEqual(toolDrift, speedProofOriginal, 'the negative test changes the proof tool-count claim')
@@ -2728,7 +2728,7 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, speedCopies.en.title, `${code} speed title is translated`)
     const speedText = [
       JSON.stringify(copy),
-      copy.sub('0.1.75', 399, 53),
+      copy.sub('0.1.76', 399, 53),
       copy.headlineNote(50834657827, '1873ce78', 'ubuntu-latest', 'v22.24.0'),
       copy.p95Compare('-26.94%', '247.21 ms'),
       copy.trialRange('168.82 ms', '208.20 ms'),
@@ -2742,11 +2742,11 @@ async function main(): Promise<void> {
       copy.slowdownFailed('callP95RegressionPct', 1),
       copy.slowdownBody(3, '423.77 ms', '+71.42%'),
       copy.slowdownRange('367.73 ms', '604.48 ms'),
-      copy.snapshot('0.1.75', 399, 53, 88, 20, 7),
+      copy.snapshot('0.1.76', 399, 53, 88, 20, 7),
     ].join(' ')
     for (const term of [
       '45', '600', '300', '247.21', '259.57', '423.77', '+71.42%', 'callP95RegressionPct',
-      '0.1.75', '399', '53', '88', '20', '7', '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', '226.9',
+      '0.1.76', '399', '53', '88', '20', '7', '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', '226.9',
     ]) {
       assert.ok(speedText.includes(term), `${code} speed copy keeps ${term}`)
     }
@@ -2813,7 +2813,7 @@ async function main(): Promise<void> {
       '362.34 ms', '3000 ms', '104.34 MB', '117.69 MB', '140.10 MB', '450 MB', '700 MB', '226.9 MB',
       '3 ms', '423.77 ms', '+71.42%', '367.73 ms–604.48 ms', 'callP95RegressionPct',
       '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', 'console/docs/timing-gates.md',
-      'console/docs/proof/r417b-p95-steady.md', '0.1.75', '399', '53', '88', '20', '7',
+      'console/docs/proof/r417b-p95-steady.md', '0.1.76', '399', '53', '88', '20', '7',
     ]) {
       assert.ok(speedRendered.includes(term), `${lang}: rendered speed section mentions ${term}`)
     }
@@ -2827,7 +2827,7 @@ async function main(): Promise<void> {
     assert.ok(speedRendered.includes(copy.methodLine1(45, 3, 15, 600)), `${lang}: rendered method line 1 matches copy`)
     assert.ok(speedRendered.includes(copy.methodLine2(300, '247.21 ms', 5, '259.57 ms')), `${lang}: rendered method line 2 matches copy`)
     assert.ok(speedRendered.includes(copy.slowdownBody(3, '423.77 ms', '+71.42%')), `${lang}: rendered slowdown proof matches copy`)
-    assert.ok(speedRendered.includes(copy.snapshot('0.1.75', 399, 53, 88, 20, 7)), `${lang}: rendered snapshot matches copy`)
+    assert.ok(speedRendered.includes(copy.snapshot('0.1.76', 399, 53, 88, 20, 7)), `${lang}: rendered snapshot matches copy`)
     assert.equal(container.querySelectorAll('[data-speed-bar]').length, 3, `${lang}: three bars render`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(speedRendered), false, `${lang}: rendered speed section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
@@ -2840,7 +2840,7 @@ async function main(): Promise<void> {
   const tokenCostData = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
   assert.equal(tokenCostData.script, 'console/scripts/profile-token-cost.mts')
   assert.equal(tokenCostData.tokenEstimate, 'ceil(jsonChars / 4)')
-  assert.equal(tokenCostData.generatedAt, '2026-12-30T10:07:00.089Z')
+  assert.match(tokenCostData.generatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, 'profile cost artifact carries an ISO generation timestamp')
   assert.equal(tokenCostData.profiles.length, 7)
   assert.deepEqual(
     tokenCostData.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
@@ -3038,7 +3038,7 @@ async function main(): Promise<void> {
     facts: 'src/facts.ts',
     package: 'console/package.json',
   })
-  assert.equal(round40.version, '0.1.75')
+  assert.equal(round40.version, '0.1.76')
   assert.deepEqual(round40.claims, { tools: 399, groups: 53, suites: 88, hosts: 20, profiles: 7 })
   assert.deepEqual(round40.browser.tools, ['browser_performance', 'browser_network'])
   assert.equal(round40.browser.docs, 'console/docs/browser.md')
@@ -3144,7 +3144,7 @@ async function main(): Promise<void> {
   const round40Generator = join(root, 'scripts', 'round40-data.mjs')
   const round40Fresh = spawnSync(process.execPath, [round40Generator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(round40Fresh.status, 0, `round40-data --check passes: ${round40Fresh.stderr}`)
-  assert.match(round40Fresh.stdout, /round40-data: .*matches the repository \(aria 704 vs 1514 tokens on 23 nodes, compaction 12\/12 deterministic, model not_run, grounding caps 50\/20\/240, 0\.1\.75 \/ 399 tools in 53 groups\)/)
+  assert.match(round40Fresh.stdout, /round40-data: .*matches the repository \(aria 704 vs 1514 tokens on 23 nodes, compaction 12\/12 deterministic, model not_run, grounding caps 50\/20\/240, 0\.1\.76 \/ 399 tools in 53 groups\)/)
   const round40DriftDir = await mkdtemp(join(tmpdir(), 'r40-round40-drift-'))
   try {
     const round40Inputs = [
@@ -3203,12 +3203,12 @@ async function main(): Promise<void> {
 
     const browserProofPath = join(round40DriftDir, 'console/docs/proof/r448-browser-tools.md')
     const browserProofOriginal = await readFile(browserProofPath, 'utf8')
-    const versionDrift = browserProofOriginal.replace('console version `0.1.75`', 'console version `0.1.76`')
+    const versionDrift = browserProofOriginal.replace('console version `0.1.76`', 'console version `0.1.77`')
     assert.notEqual(versionDrift, browserProofOriginal, 'the negative test changes the version claim')
     await writeFile(browserProofPath, versionDrift)
     const versionRun = runRound40Check()
     assert.notEqual(versionRun.status, 0, 'round40 generator --check fails on a version drift')
-    assert.match(versionRun.stderr, /round40-data: .*version claim 0\.1\.76 drifted from src\/facts\.ts version 0\.1\.75/, 'generator names the version drift')
+    assert.match(versionRun.stderr, /round40-data: .*version claim 0\.1\.77 drifted from src\/facts\.ts version 0\.1\.76/, 'generator names the version drift')
   } finally {
     await rm(round40DriftDir, { recursive: true, force: true })
   }
@@ -3293,7 +3293,7 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, browserCopies.en.title, `${code} browserIntelligence title is translated`)
     const browserText = [
       JSON.stringify(copy),
-      copy.sub('0.1.75', 399, 53),
+      copy.sub('0.1.76', 399, 53),
       copy.ariaChartNote('Chromium Headless Shell 141.0.7390.37', 23),
       copy.ariaSaving('53.5%', '53.1%'),
       copy.ariaCharsStat('5,042', '2,364', '2,678'),
@@ -3305,13 +3305,13 @@ async function main(): Promise<void> {
       copy.ariaCapsBody(23, 23),
       copy.ariaTruncationRow('maxNodes 6', 6, 23, '953', '299', 'node_cap'),
       copy.limitsBody('Chromium Headless Shell 141.0.7390.37'),
-      copy.snapshot('0.1.75', 399, 53, 88, 20, 7),
+      copy.snapshot('0.1.76', 399, 53, 88, 20, 7),
     ].join(' ')
     for (const term of [
       'browser_performance', 'browser_network', 'browser_inspect', '@eN', 'LCP, INP, CLS, TTFB', '@e8', '@e3',
       'buyer@example.test', 'Core Web Vitals', 'maxNodes', 'maxChars', '200', '400', '8000', '50000',
       'truncated: true', 'omittedNodes', 'nextCursor',
-      'Chromium Headless Shell 141.0.7390.37', '0.1.75', '399', '53', '88', '20', '7',
+      'Chromium Headless Shell 141.0.7390.37', '0.1.76', '399', '53', '88', '20', '7',
     ]) {
       assert.ok(browserText.includes(term), `${code} browserIntelligence copy keeps ${term}`)
     }
@@ -3420,7 +3420,7 @@ async function main(): Promise<void> {
     assert.ok(rendered.includes(copy.ariaChartTitle), `${lang}: rendered browser chart title is localized`)
     assert.ok(rendered.includes(copy.perfTitle) && rendered.includes(copy.networkTitle), `${lang}: tool headings are present`)
     assert.ok(rendered.includes(copy.limitsTitle) && rendered.includes(copy.limitsBody(round40.aria.browser)), `${lang}: limits copy matches`)
-    assert.ok(rendered.includes(copy.snapshot('0.1.75', 399, 53, 88, 20, 7)), `${lang}: snapshot copy matches`)
+    assert.ok(rendered.includes(copy.snapshot('0.1.76', 399, 53, 88, 20, 7)), `${lang}: snapshot copy matches`)
     assert.ok(rendered.includes(copy.ariaTruncationRow(copy.ariaTruncNodeLabel, 6, 23, fmt(953), fmt(299), 'node_cap')), `${lang}: node-cap truncation row matches`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(rendered), false, `${lang}: rendered browser section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
@@ -3963,7 +3963,7 @@ async function main(): Promise<void> {
   ]
   assert.equal(profileCost.profiles.length, 7, 'R465 generated profile report has seven profiles')
   assert.equal(profileCost.tokenEstimate, 'ceil(jsonChars / 4)', 'R465 generated report states the token estimate rule')
-  assert.equal(profileCost.generatedAt, '2026-12-30T10:07:00.089Z', 'R465 generated report has the recorded generation time')
+  assert.equal(profileCost.generatedAt, tokenCostData.generatedAt, 'R465 generated report has the same recorded generation time')
   assert.deepEqual(
     profileCost.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
     expectedProfileCosts,
@@ -4339,7 +4339,7 @@ async function main(): Promise<void> {
       copy.cards.searchBody('220', '40', '20', '100'),
       copy.cards.recallBody('128', '0.25', '40', '20', 'research, full', 'rag'),
       copy.isolation.gateway('tool_search, tool_describe, tool_dispatch'),
-      copy.statsNote('0.1.75', 'tool_search, tool_describe, tool_dispatch'),
+      copy.statsNote('0.1.76', 'tool_search, tool_describe, tool_dispatch'),
     ].join(' ')
     for (const term of ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'rag_search', 'r344/profile-coding/notes/runbook', 'r344/profile-gateway/notes/runbook', 'tool_search', 'tool_dispatch']) {
       assert.ok(copyText.includes(term), `${code} memorySearch copy keeps ${term}`)

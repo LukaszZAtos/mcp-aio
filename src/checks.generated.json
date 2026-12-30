@@ -1,6 +1,6 @@
 {
   "generatedBy": "scripts/checks-data.mjs",
-  "version": "0.1.75",
+  "version": "0.1.76",
   "claims": {
     "tools": 399,
     "groups": 53,

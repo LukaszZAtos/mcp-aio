@@ -5,7 +5,7 @@
   values in sync with src/facts.ts (check:facts validates that file).
 */
 export const FACTS = {
-  version: '0.1.75',
+  version: '0.1.76',
   tools: 399,
   groups: 53,
   hosts: 20,

@@ -52,7 +52,7 @@ export const lazyPl: LazyCopy = {
         { title: 'Stan pusty to nie błąd', body: 'Brak biegu testów, brak błędów, brak roszczeń: to odpowiada ok: true z pustą listą i następnym krokiem. Tylko prawdziwa awaria jest błędem.' },
         { title: 'Limity przed wywołaniem', body: 'Minimalna długość, liczba elementów i wymagane pola są w schemacie, który dostaje klient, więc złe wywołanie widać przed wysłaniem.' },
       ],
-      honest: 'Interfejs konsoli jest dostarczany po polsku (domy\u015blnie), angielsku, niemiecku, hiszpa\u0144sku, ukrai\u0144sku i francusku, z 8 927 kluczami w ka\u017cdym j\u0119zyku. Tylko tekst, kt\u00f3ry czyta agent, jest po angielsku w ka\u017cdym j\u0119zyku.',
+      honest: 'Interfejs konsoli jest dostarczany po polsku (domy\u015blnie), angielsku, niemiecku, hiszpa\u0144sku, ukrai\u0144sku i francusku, z 8 943 kluczami w ka\u017cdym j\u0119zyku. Tylko tekst, kt\u00f3ry czyta agent, jest po angielsku w ka\u017cdym j\u0119zyku.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },

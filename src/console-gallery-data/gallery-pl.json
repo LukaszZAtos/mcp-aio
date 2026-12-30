@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/capture-console-gallery.mjs",
   "capturedAt": "2026-12-23T01:56:35.407Z",
-  "version": "0.1.75",
+  "version": "0.1.76",
   "lang": "pl",
   "viewport": {
     "width": 1440,
@@ -40,7 +40,7 @@
       "lang": "pl",
       "theme": "phosphor",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -71,14 +71,14 @@
       "sha256": "d137e2fd3b69c5c897e19c4acf8f8404e934134bb340d0c6a0260b86803d6376",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Narzędzia MCP po grupach",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-phosphor-costs",
       "lang": "pl",
       "theme": "phosphor",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -109,14 +109,14 @@
       "sha256": "8dd266bbae0c883b3b1fd38ba078def1aafbe5015ae409c566355d74cb30c6cb",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Koszty tokenów",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-phosphor-audit",
       "lang": "pl",
       "theme": "phosphor",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -147,14 +147,14 @@
       "sha256": "9989c72d12a6eaea5e83345159e74a3aa1aa63201ac4349555d68ab92b2812cc",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dziennik",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-paper-overview",
       "lang": "pl",
       "theme": "paper",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -185,14 +185,14 @@
       "sha256": "d16584c567429b350a4b9f67278d333ee569b394811c6274a6a61c302984ca13",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Narzędzia MCP po grupach",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-paper-costs",
       "lang": "pl",
       "theme": "paper",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -223,14 +223,14 @@
       "sha256": "79fe539f196ba84680e4cddf06635a96a933c9769f302e0a8d1cba7efb317359",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Koszty tokenów",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-paper-audit",
       "lang": "pl",
       "theme": "paper",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -261,14 +261,14 @@
       "sha256": "e52183be57c37788e4b916d9e484a7d2c6b5c63431ae5d31986ab8e708d0e28a",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dziennik",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-graphite-overview",
       "lang": "pl",
       "theme": "graphite",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -299,14 +299,14 @@
       "sha256": "cf334f64dc09a4354e18539add854b053a7679049b45defdf7437e52dca0dd88",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Narzędzia MCP po grupach",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-graphite-costs",
       "lang": "pl",
       "theme": "graphite",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -337,14 +337,14 @@
       "sha256": "c15184051b80e8c4c9747f1b6db3088e3f1850edbdd5640dc08acd8217eb59f5",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Koszty tokenów",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-graphite-audit",
       "lang": "pl",
       "theme": "graphite",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -375,14 +375,14 @@
       "sha256": "1c33ca27d6e1012bf68ecdb57638c50f061c99701a37c380c182eac3f66a4226",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dziennik",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-sand-overview",
       "lang": "pl",
       "theme": "sand",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -413,14 +413,14 @@
       "sha256": "482c4c2e16a1aa5e3930dd45237529a47bc9ec229ed3cc2cbf9846974b7471c5",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Narzędzia MCP po grupach",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-sand-costs",
       "lang": "pl",
       "theme": "sand",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -451,14 +451,14 @@
       "sha256": "6f5bf5a6d0ad225a0991cebe7a21dd727f7418109fd90e82574aadc5e7df1a47",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Koszty tokenów",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-sand-audit",
       "lang": "pl",
       "theme": "sand",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -489,14 +489,14 @@
       "sha256": "0c536ffcc27ad0b6d692ab84a535a844ca7b8278f32b2f24f84eda48f21af6a7",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dziennik",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-nord-overview",
       "lang": "pl",
       "theme": "nord",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -527,14 +527,14 @@
       "sha256": "7ccc5f627a630f5fa423d95dc4be31180de0b76bfad3479ec3a8242bece9dc28",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Narzędzia MCP po grupach",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-nord-costs",
       "lang": "pl",
       "theme": "nord",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -565,14 +565,14 @@
       "sha256": "1578834aa7dcb3515bf3fb54983c50ef31eb3863a61432c17d662a577e803513",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Koszty tokenów",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-nord-audit",
       "lang": "pl",
       "theme": "nord",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -603,14 +603,14 @@
       "sha256": "1a97b361d3d1dc44b2c0509384bd4bc6b947aa30224b38c182bc49ccf4782756",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dziennik",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-contrast-overview",
       "lang": "pl",
       "theme": "contrast",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -641,14 +641,14 @@
       "sha256": "0dc3ecce08c52ce2fd6e0274e0f11d9185c8ff456fa825f0b3c8c928392095f9",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Narzędzia MCP po grupach",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-contrast-costs",
       "lang": "pl",
       "theme": "contrast",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -679,14 +679,14 @@
       "sha256": "2d5f876b7bbeeeb7d540766b7e3941f2788c9be565809cb8c5697214fd4b2582",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Koszty tokenów",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-contrast-audit",
       "lang": "pl",
       "theme": "contrast",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -717,14 +717,14 @@
       "sha256": "dd0895f03308e522835d39fb4a22e00454771ea40b8b90488919b07131212e2c",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dziennik",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-solarized-overview",
       "lang": "pl",
       "theme": "solarized",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -755,14 +755,14 @@
       "sha256": "8aea2a9c84d97a1f2f4efe192bbcc01f1bfdb38f1ef44fa3e08ca48a913d7e6d",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Narzędzia MCP po grupach",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-solarized-costs",
       "lang": "pl",
       "theme": "solarized",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -793,14 +793,14 @@
       "sha256": "427eb01ec3a9d6440756cb749b431eea565e929794ac95af68ac31a4db012527",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Koszty tokenów",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-solarized-audit",
       "lang": "pl",
       "theme": "solarized",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -831,14 +831,14 @@
       "sha256": "c64d852a370c59afd16d319546d91a61e6273e939619c528e8634a14b00e5cf6",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dziennik",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-pastel-overview",
       "lang": "pl",
       "theme": "pastel",
       "route": "overview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -869,14 +869,14 @@
       "sha256": "bb8ab3c944ef1446ff1343be96e6293bca429f7f3a1e25b04e7094988c1f6e80",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Narzędzia MCP po grupach",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-pastel-costs",
       "lang": "pl",
       "theme": "pastel",
       "route": "costs",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -907,14 +907,14 @@
       "sha256": "2a6de451fc6b2196e6e34d33bf847b3da8cb8dfed76cb47c128ddb195c5c91c5",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Koszty tokenów",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-pastel-audit",
       "lang": "pl",
       "theme": "pastel",
       "route": "audit",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -945,7 +945,7 @@
       "sha256": "601aee002a9392b9dae86f798eb6db4c1833e92c39cb4e16a305410db86c9b51",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dziennik",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.76, język zrzutu PL."
     }
   ],
   "newViews": [
@@ -954,7 +954,7 @@
       "lang": "pl",
       "theme": "phosphor",
       "route": "healthCost",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2352,
       "height": 1124,
       "widths": [
@@ -985,7 +985,7 @@
       "sha256": "ff8123feab0de3b28413797623c908ccef328dcd3e2eb16732289f6b845a024e",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Zdrowie repozytorium i koszt narzędzi",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Zdrowia repozytorium i kosztu narzędzi z tabelą kosztu tools/list siedmiu profili MCP, czterema licznikami code_health (martwy kod, duplikacja, cykle importu, złożoność) i przełącznikiem Tylko zmienione. Wersja 0.1.75, język zrzutu PL.",
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Zdrowia repozytorium i kosztu narzędzi z tabelą kosztu tools/list siedmiu profili MCP, czterema licznikami code_health (martwy kod, duplikacja, cykle importu, złożoność) i przełącznikiem Tylko zmienione. Wersja 0.1.76, język zrzutu PL.",
       "narrow": {
         "width": 732,
         "height": 2242,
@@ -1015,7 +1015,7 @@
           }
         },
         "sha256": "17c3fcd9dec241ef02850cee8fc28a10a6802aa3bf95b5124af8bfcfbe36b458",
-        "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Zdrowia repozytorium i kosztu narzędzi z tabelą kosztu tools/list siedmiu profili MCP, czterema licznikami code_health (martwy kod, duplikacja, cykle importu, złożoność) i przełącznikiem Tylko zmienione. Wersja 0.1.75, język zrzutu PL. szerokość wąska 390 px."
+        "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Zdrowia repozytorium i kosztu narzędzi z tabelą kosztu tools/list siedmiu profili MCP, czterema licznikami code_health (martwy kod, duplikacja, cykle importu, złożoność) i przełącznikiem Tylko zmienione. Wersja 0.1.76, język zrzutu PL. szerokość wąska 390 px."
       }
     },
     {
@@ -1023,7 +1023,7 @@
       "lang": "pl",
       "theme": "phosphor",
       "route": "quality",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1054,14 +1054,14 @@
       "sha256": "1760c3844db7a89cab9c8b75e4623f83085abfadc4a57a622ef86f3bbddedfe7",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Jakość wyszukiwania narzędzi",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów do control12, panelem ślepego pomiaru bazowego vs po poprawkach, tabelą zestawów pomiarowych, grupą tuningową i sumą zbiorczą. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów do control12, panelem ślepego pomiaru bazowego vs po poprawkach, tabelą zestawów pomiarowych, grupą tuningową i sumą zbiorczą. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-phosphor-learning",
       "lang": "pl",
       "theme": "phosphor",
       "route": "learning",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1092,14 +1092,14 @@
       "sha256": "19f463ebe02539c68c478ed8573ffcfeb77717640cc56182077534b135c06aae",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Nauka z użycia",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-phosphor-search",
       "lang": "pl",
       "theme": "phosphor",
       "route": "search",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1130,14 +1130,14 @@
       "sha256": "c0f8ba66e001477c1d078d74c65f090ca6af2c4ca138c78c24bcdd51830b494f",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Próbnik wyszukiwania",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-phosphor-feedback",
       "lang": "pl",
       "theme": "phosphor",
       "route": "feedback",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1168,14 +1168,14 @@
       "sha256": "20c950c54b66c2f56975659183a915828169be4dcfee384ddbaa07d7207d573b",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Zgłoszenia agenta",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Zgłoszeń agenta z filtrami typu, narzędzia i zakresu czasu, aktywnym filtrem typu i licznikami z GET /api/feedback. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Zgłoszeń agenta z filtrami typu, narzędzia i zakresu czasu, aktywnym filtrem typu i licznikami z GET /api/feedback. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-phosphor-feedbackReview",
       "lang": "pl",
       "theme": "phosphor",
       "route": "feedbackReview",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1206,14 +1206,14 @@
       "sha256": "fa6de71648afcf370c24678855bb88284197ea566df071e4e4eec775a598c50f",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Zgłoszenia agenta",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Feedbacku agentów z prawdziwego GET /api/feedback: statusy new, reviewed i quarantined (Nowy, Sprawdzony, W kwarantannie), znacznik suspicious, akcje Oznacz jako sprawdzony, Przenieś do kwarantanny i Przywróć jako nowy przez POST /api/feedback/:id/review, dialog potwierdzenia kwarantanny, filtr statusu z liczbą wpisów w każdym statusie z statusCounts przed filtrem statusu, jeden komunikat aria-live i czytelny błąd 401/403 bez traces:write. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Feedbacku agentów z prawdziwego GET /api/feedback: statusy new, reviewed i quarantined (Nowy, Sprawdzony, W kwarantannie), znacznik suspicious, akcje Oznacz jako sprawdzony, Przenieś do kwarantanny i Przywróć jako nowy przez POST /api/feedback/:id/review, dialog potwierdzenia kwarantanny, filtr statusu z liczbą wpisów w każdym statusie z statusCounts przed filtrem statusu, jeden komunikat aria-live i czytelny błąd 401/403 bez traces:write. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-phosphor-discovery",
       "lang": "pl",
       "theme": "phosphor",
       "route": "discovery",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1244,14 +1244,14 @@
       "sha256": "d41a4543c7987dc33fce4ed680ade498950093b5956e4139e57dfb2bb19d3d56",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Karta serwera i katalog",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Karty serwera i katalogu z lokalnego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.75, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Karty serwera i katalogu z lokalnego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.76, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem. Wersja 0.1.76, język zrzutu PL."
     },
     {
       "id": "pl-phosphor-deliveries",
       "lang": "pl",
       "theme": "phosphor",
       "route": "deliveries",
-      "version": "0.1.75",
+      "version": "0.1.76",
       "width": 2880,
       "height": 1800,
       "widths": [
@@ -1282,7 +1282,7 @@
       "sha256": "feccdba585a9161a1873b042ebc6a274e8f456f7d9240417c18f4af65943ff2a",
       "capturedAt": "2026-12-23T01:56:35.407Z",
       "heading": "Dostarczenia zdarzeń",
-      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Dostarczeń zdarzeń z lokalnego GET /api/events/deliveries: podsumowanie prób, dostarczonych i nieudanych z rozkładem byResult dla przefiltrowanego zbioru przed limitem, filtry wyniku i subskrypcji, limit i paginacja kursorami, lista bez treści, adresów URL, nagłówków i sekretów oraz wiersz ręcznego replay z nowym webhook-id msg_replay_… i replay: true. Wersja 0.1.75, język zrzutu PL."
+      "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Dostarczeń zdarzeń z lokalnego GET /api/events/deliveries: podsumowanie prób, dostarczonych i nieudanych z rozkładem byResult dla przefiltrowanego zbioru przed limitem, filtry wyniku i subskrypcji, limit i paginacja kursorami, lista bez treści, adresów URL, nagłówków i sekretów oraz wiersz ręcznego replay z nowym webhook-id msg_replay_… i replay: true. Wersja 0.1.76, język zrzutu PL."
     }
   ]
 }

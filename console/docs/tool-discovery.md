@@ -142,21 +142,21 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 | Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Znajdź plik i popraw błąd | gateway | 56,607 | 3,576 | 60,183 | 22 | 0 | 759 ms | ok |
-| Znajdź plik i popraw błąd | coding | 173,890 | 1,381 | 175,271 | 8 | 0 | 222 ms | ok |
-| Znajdź plik i popraw błąd | full | 1,670,170 | 1,366 | 1,671,536 | 8 | 0 | 152 ms | ok |
-| Sprawdź stan instalacji i napraw | gateway | 56,548 | 4,259 | 60,807 | 22 | 0 | 881 ms | ok |
-| Sprawdź stan instalacji i napraw | coding | 173,836 | 2,252 | 176,088 | 8 | 0 | 413 ms | ok |
-| Sprawdź stan instalacji i napraw | full | 1,670,119 | 2,268 | 1,672,387 | 8 | 0 | 327 ms | ok |
-| Uratuj pamięć i sprawdź jakość | gateway | 46,379 | 2,786 | 49,165 | 18 | 0 | 504 ms | ok |
-| Uratuj pamięć i sprawdź jakość | coding | 173,935 | 1,806 | 175,741 | 8 | 0 | 58 ms | ok |
-| Uratuj pamięć i sprawdź jakość | full | 1,670,217 | 2,193 | 1,672,410 | 8 | 0 | 63 ms | ok |
-| Przygotuj raport z dwóch źródeł | gateway | 51,543 | 2,967 | 54,510 | 20 | 0 | 292 ms | ok |
-| Przygotuj raport z dwóch źródeł | coding | 173,965 | 1,243 | 175,208 | 8 | 0 | 84 ms | ok |
-| Przygotuj raport z dwóch źródeł | full | 1,670,245 | 1,226 | 1,671,471 | 8 | 0 | 43 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,847 | 2,266 | 46,113 | 17 | 0 | 212 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | coding | 195,680 | 1,272 | 196,952 | 9 | 0 | 62 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | full | 1,878,995 | 1,244 | 1,880,239 | 9 | 0 | 53 ms | ok |
+| Znajdź plik i popraw błąd | gateway | 56,606 | 3,572 | 60,178 | 22 | 0 | 403 ms | ok |
+| Znajdź plik i popraw błąd | coding | 173,889 | 1,369 | 175,258 | 8 | 0 | 120 ms | ok |
+| Znajdź plik i popraw błąd | full | 1,670,633 | 1,356 | 1,671,989 | 8 | 0 | 127 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 56,546 | 4,243 | 60,789 | 22 | 0 | 383 ms | ok |
+| Sprawdź stan instalacji i napraw | coding | 173,834 | 2,231 | 176,065 | 8 | 0 | 195 ms | ok |
+| Sprawdź stan instalacji i napraw | full | 1,670,581 | 2,250 | 1,672,831 | 8 | 0 | 199 ms | ok |
+| Uratuj pamięć i sprawdź jakość | gateway | 46,374 | 2,764 | 49,138 | 18 | 0 | 225 ms | ok |
+| Uratuj pamięć i sprawdź jakość | coding | 173,930 | 1,774 | 175,704 | 8 | 0 | 23 ms | ok |
+| Uratuj pamięć i sprawdź jakość | full | 1,670,676 | 2,148 | 1,672,824 | 8 | 0 | 23 ms | ok |
+| Przygotuj raport z dwóch źródeł | gateway | 51,538 | 2,950 | 54,488 | 20 | 0 | 141 ms | ok |
+| Przygotuj raport z dwóch źródeł | coding | 173,960 | 1,230 | 175,190 | 8 | 0 | 21 ms | ok |
+| Przygotuj raport z dwóch źródeł | full | 1,670,704 | 1,213 | 1,671,917 | 8 | 0 | 23 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,838 | 2,253 | 46,091 | 17 | 0 | 111 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | coding | 195,671 | 1,248 | 196,919 | 9 | 0 | 23 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | full | 1,879,508 | 1,229 | 1,880,737 | 9 | 0 | 28 ms | ok |
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
 

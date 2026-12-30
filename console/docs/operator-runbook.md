@@ -4294,7 +4294,7 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
   `ui://mcp-aio/code-health` on `code_health` and
   `ui://mcp-aio/security-scan` on `secret_scan`. There are ten `ui://` resources
   in total. No new MCP tool is registered (399 tools in 53 groups, 88 suites,
-  version 0.1.75); tool descriptions, schemas and the existing `_meta.ui`
+  version 0.1.76); tool descriptions, schemas and the existing `_meta.ui`
   mapping are unchanged.
 - `secret_scan` declares the global `_meta.ui.entrypoints` because it accepts
   `{}`; `code_health` requires `action` and has no entrypoint. Both views render

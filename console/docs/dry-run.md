@@ -4,7 +4,7 @@ Every MCP tool whose `annotations.readOnlyHint` is not `true` has a dry-run
 path. The hard rule is enforced by `console/tests/dry-run.test.ts`: it boots the
 real server, calls `tools/list`, then calls **every** non-read-only tool with
 `{ dryRun: true }` and fails when any tool answers without a dry-run preview.
-At 0.1.75 the coverage is:
+At 0.1.76 the coverage is:
 
 - `required=212` non-read-only tools;
 - `native=3` tools that already declare `dryRun` in their input schema and keep

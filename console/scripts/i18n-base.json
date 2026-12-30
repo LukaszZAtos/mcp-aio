@@ -3230,6 +3230,86 @@
     "en": "Brief JSON preview"
   },
   {
+    "key": "audit.osiris.round.history.title",
+    "pl": "Historia briefów rund",
+    "en": "Round brief history"
+  },
+  {
+    "key": "audit.osiris.round.history.loading",
+    "pl": "Ładowanie historii briefów…",
+    "en": "Loading brief history…"
+  },
+  {
+    "key": "audit.osiris.round.history.error",
+    "pl": "Nie udało się odczytać historii briefów.",
+    "en": "Could not load the brief history."
+  },
+  {
+    "key": "audit.osiris.round.history.empty",
+    "pl": "Brak zapisanej historii briefów.",
+    "en": "No saved brief history."
+  },
+  {
+    "key": "audit.osiris.round.history.count",
+    "pl": "Zapisane briefy: {count} z limitem {max}.",
+    "en": "Saved briefs: {count} of {max} max."
+  },
+  {
+    "key": "audit.osiris.round.history.summary",
+    "pl": "Runda {round}: {items} pozycji",
+    "en": "Round {round}: {items} item(s)"
+  },
+  {
+    "key": "audit.osiris.round.history.added",
+    "pl": "Dodane: {count}",
+    "en": "Added: {count}"
+  },
+  {
+    "key": "audit.osiris.round.history.removed",
+    "pl": "Usunięte: {count}",
+    "en": "Removed: {count}"
+  },
+  {
+    "key": "audit.osiris.round.history.changed",
+    "pl": "Zmienione: {count}",
+    "en": "Changed: {count}"
+  },
+  {
+    "key": "audit.osiris.round.history.unchanged",
+    "pl": "Bez zmian: {count}",
+    "en": "Unchanged: {count}"
+  },
+  {
+    "key": "audit.osiris.round.history.previous",
+    "pl": "Porównanie z rundą {round}",
+    "en": "Compared with round {round}"
+  },
+  {
+    "key": "audit.osiris.round.history.noPrevious",
+    "pl": "Brak poprzedniego briefu",
+    "en": "No previous brief"
+  },
+  {
+    "key": "audit.osiris.round.history.addedTitle",
+    "pl": "Nowe pozycje",
+    "en": "New items"
+  },
+  {
+    "key": "audit.osiris.round.history.removedTitle",
+    "pl": "Pozycje, które zniknęły",
+    "en": "Items that disappeared"
+  },
+  {
+    "key": "audit.osiris.round.history.changedTitle",
+    "pl": "Zmienione pozycje",
+    "en": "Changed items"
+  },
+  {
+    "key": "audit.osiris.round.history.changedFields",
+    "pl": "Pola: {fields}",
+    "en": "Fields: {fields}"
+  },
+  {
     "key": "audit.section.calls",
     "pl": "Wywołania narzędzi",
     "en": "Tool calls"

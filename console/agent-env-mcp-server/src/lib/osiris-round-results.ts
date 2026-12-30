@@ -7,7 +7,7 @@
  * remote hosts need an explicit opt-in. Tokens are read only from env or a
  * token file and are never returned or persisted.
  */
-import { readFile, stat } from 'node:fs/promises'
+import { readdir, readFile, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from './fsx.js'
@@ -19,6 +19,9 @@ export const OSIRIS_ROUND_BRIEF_SCHEMA = 'mcp.osiris-round-brief/v1' as const
 export const OSIRIS_ROUND_BRIEF_FILENAME = 'osiris-round-brief.json'
 export const OSIRIS_ROUND_BRIEF_MAX_ITEMS = 50
 export const OSIRIS_ROUND_BRIEF_MAX_BYTES = 4 * 1024 * 1024
+export const OSIRIS_ROUND_BRIEF_INDEX_SCHEMA = 'mcp.osiris-round-brief-index/v1' as const
+export const OSIRIS_ROUND_BRIEF_INDEX_FILENAME = 'osiris-round-brief-index.json'
+export const OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES = 20
 export const OSIRIS_ROUND_RESULTS_ENDPOINT = '/api/v1/mcp/r139/round-results' as const
 export const OSIRIS_ROUND_INPUT_MAX_BYTES = 4 * 1024 * 1024
 export const OSIRIS_ROUND_RESPONSE_MAX_BYTES = 4 * 1024 * 1024
@@ -133,6 +136,38 @@ export interface OsirisRoundBriefItem {
   action: string
 }
 
+export interface OsirisRoundBriefComparisonItem {
+  id: string
+  stable_id: string
+  source_id: string
+  round: string
+  file: string
+  status: string
+  failed_count: number | null
+  failure_detail: string[]
+  reason: string
+  action: string
+}
+
+export interface OsirisRoundBriefChangedItem {
+  id: string
+  stable_id: string
+  source_id: string
+  file: string
+  changed_fields: string[]
+  before: Record<string, string | number | null | string[]>
+  after: Record<string, string | number | null | string[]>
+}
+
+export interface OsirisRoundBriefComparison {
+  previous_round: string | null
+  previous_file: string | null
+  added: OsirisRoundBriefComparisonItem[]
+  removed: OsirisRoundBriefComparisonItem[]
+  changed: OsirisRoundBriefChangedItem[]
+  unchanged_count: number
+}
+
 export interface OsirisRoundBrief {
   schema: typeof OSIRIS_ROUND_BRIEF_SCHEMA
   source: 'osiris-lite-r139'
@@ -149,7 +184,27 @@ export interface OsirisRoundBrief {
   next_round: OsirisNextRound
   next_inputs: OsirisNextInput[]
   items: OsirisRoundBriefItem[]
+  comparison: OsirisRoundBriefComparison | null
   warnings: string[]
+  secrets_included: false
+}
+
+export interface OsirisRoundBriefHistoryEntry {
+  round: string
+  after_round: string
+  file: string
+  generated_at: string
+  ready: boolean
+  needs_attention_count: number
+  items_count: number
+  comparison: OsirisRoundBriefComparison
+}
+
+export interface OsirisRoundBriefIndex {
+  schema: typeof OSIRIS_ROUND_BRIEF_INDEX_SCHEMA
+  updated_at: string
+  max_entries: number
+  entries: OsirisRoundBriefHistoryEntry[]
   secrets_included: false
 }
 
@@ -479,6 +534,27 @@ export function osirisRoundBriefPath(home: string): string {
   return join(home, OSIRIS_ROUND_BRIEF_FILENAME)
 }
 
+export function sanitizeOsirisRoundBriefRound(round: string): string {
+  const cleaned = round.trim().replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 60)
+  return cleaned || 'unknown'
+}
+
+/** File name for one versioned brief, for example osiris-round-brief-R141.json. */
+export function osirisRoundBriefHistoryFilename(round: string): string {
+  return `osiris-round-brief-${sanitizeOsirisRoundBriefRound(round)}.json`
+}
+
+export function osirisRoundBriefHistoryPath(home: string, roundOrFilename: string): string {
+  const filename = roundOrFilename.startsWith('osiris-round-brief-') && roundOrFilename.endsWith('.json')
+    ? osirisRoundBriefHistoryFilename(roundOrFilename.slice('osiris-round-brief-'.length, -'.json'.length))
+    : osirisRoundBriefHistoryFilename(roundOrFilename)
+  return join(home, filename)
+}
+
+export function osirisRoundBriefIndexPath(home: string): string {
+  return join(home, OSIRIS_ROUND_BRIEF_INDEX_FILENAME)
+}
+
 function briefActionFor(input: OsirisNextInput): string {
   const file = input.file || input.id || input.stable_id || 'proof'
   const details = input.failure_detail.slice(0, 3).join(', ')
@@ -489,10 +565,101 @@ function briefActionFor(input: OsirisNextInput): string {
   return `Review ${file} and close the finding`
 }
 
+function comparisonItemFor(item: OsirisRoundBriefItem): OsirisRoundBriefComparisonItem {
+  return {
+    id: item.id,
+    stable_id: item.stable_id,
+    source_id: item.source_id,
+    round: item.round,
+    file: item.file,
+    status: item.status,
+    failed_count: item.failed_count,
+    failure_detail: item.failure_detail,
+    reason: item.reason,
+    action: item.action,
+  }
+}
+
+function briefItemKey(item: OsirisRoundBriefItem): string {
+  return item.stable_id || item.source_id || item.file || item.id
+}
+
+function briefComparableFields(item: OsirisRoundBriefItem): Record<string, string | number | null | string[]> {
+  return {
+    round: item.round,
+    file: item.file,
+    status: item.status,
+    failed_count: item.failed_count,
+    failure_detail: item.failure_detail,
+    reason: item.reason,
+    action: item.action,
+  }
+}
+
+function sameComparableValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/** Compare two briefs: added, removed and changed items keyed by stable/source/file id. */
+export function compareOsirisRoundBriefs(
+  previous: OsirisRoundBrief | null,
+  current: OsirisRoundBrief,
+): OsirisRoundBriefComparison {
+  const previousItems = previous?.items ?? []
+  const currentItems = current.items
+  const previousByKey = new Map(previousItems.map((item) => [briefItemKey(item), item]))
+  const currentByKey = new Map(currentItems.map((item) => [briefItemKey(item), item]))
+  const added: OsirisRoundBriefComparisonItem[] = []
+  const removed: OsirisRoundBriefComparisonItem[] = []
+  const changed: OsirisRoundBriefChangedItem[] = []
+  let unchangedCount = 0
+  for (const item of currentItems) {
+    const key = briefItemKey(item)
+    const before = previousByKey.get(key)
+    if (!before) {
+      added.push(comparisonItemFor(item))
+      continue
+    }
+    const beforeFields = briefComparableFields(before)
+    const afterFields = briefComparableFields(item)
+    const changedFields = Object.keys(afterFields).filter((field) => !sameComparableValue(beforeFields[field], afterFields[field]))
+    if (changedFields.length === 0) {
+      unchangedCount += 1
+      continue
+    }
+    const beforeSubset: Record<string, string | number | null | string[]> = {}
+    const afterSubset: Record<string, string | number | null | string[]> = {}
+    for (const field of changedFields) {
+      beforeSubset[field] = beforeFields[field]!
+      afterSubset[field] = afterFields[field]!
+    }
+    changed.push({
+      id: item.id,
+      stable_id: item.stable_id,
+      source_id: item.source_id,
+      file: item.file,
+      changed_fields: changedFields,
+      before: beforeSubset,
+      after: afterSubset,
+    })
+  }
+  for (const item of previousItems) {
+    if (!currentByKey.has(briefItemKey(item))) removed.push(comparisonItemFor(item))
+  }
+  return {
+    previous_round: previous ? previous.round : null,
+    previous_file: previous ? osirisRoundBriefHistoryFilename(previous.round) : null,
+    added,
+    removed,
+    changed,
+    unchanged_count: unchangedCount,
+  }
+}
+
 /** Build a deterministic next-round brief from normalized R139 results without network access. */
 export function buildOsirisRoundBrief(
   material: OsirisRoundInputMaterial,
-  options: { generatedAt?: string; maxItems?: number } = {},
+  options: { generatedAt?: string; maxItems?: number; previousBrief?: OsirisRoundBrief | null } = {},
 ): OsirisRoundBrief {
   const maxItems = Math.max(1, Math.min(OSIRIS_ROUND_BRIEF_MAX_ITEMS, Math.trunc(options.maxItems ?? OSIRIS_ROUND_BRIEF_MAX_ITEMS)))
   const nextRound = normalizeNextRound(material.next_round)
@@ -518,7 +685,7 @@ export function buildOsirisRoundBrief(
   const warnings: string[] = []
   if (rawInputs.length > maxItems) warnings.push('next_inputs_truncated')
   if (!nextRound.ready && nextInputs.length === 0) warnings.push('attention_without_next_inputs')
-  return {
+  const brief: OsirisRoundBrief = {
     schema: OSIRIS_ROUND_BRIEF_SCHEMA,
     source: 'osiris-lite-r139',
     generated_at: boundedString(options.generatedAt, 80) || new Date().toISOString(),
@@ -534,9 +701,12 @@ export function buildOsirisRoundBrief(
     next_round: nextRound,
     next_inputs: nextInputs,
     items,
+    comparison: null,
     warnings,
     secrets_included: false,
   }
+  brief.comparison = compareOsirisRoundBriefs(options.previousBrief ?? null, brief)
+  return brief
 }
 
 function normalizeBriefItem(raw: unknown, index: number): OsirisRoundBriefItem {
@@ -555,6 +725,72 @@ function normalizeBriefItem(raw: unknown, index: number): OsirisRoundBriefItem {
     failure_detail: boundedStringList(item.failure_detail, 10, 240),
     reason: boundedString(item.reason, 80),
     action: boundedString(item.action, 500),
+  }
+}
+
+function normalizeComparisonItem(raw: unknown, index: number): OsirisRoundBriefComparisonItem {
+  const item = isPlainObject(raw) ? raw : {}
+  const stableId = boundedString(item.stable_id, 120)
+  const sourceId = boundedString(item.source_id, 240)
+  return {
+    id: boundedString(item.id, 160) || `brief-diff-item-${String(index + 1).padStart(2, '0')}`,
+    stable_id: stableId,
+    source_id: sourceId,
+    round: boundedString(item.round, 40),
+    file: boundedString(item.file, 240),
+    status: boundedString(item.status, 80),
+    failed_count: boundedNullableInt(item.failed_count, 100_000),
+    failure_detail: boundedStringList(item.failure_detail, 10, 240),
+    reason: boundedString(item.reason, 80),
+    action: boundedString(item.action, 500),
+  }
+}
+
+function normalizeComparableRecord(raw: unknown): Record<string, string | number | null | string[]> {
+  const input = isPlainObject(raw) ? raw : {}
+  const out: Record<string, string | number | null | string[]> = {}
+  for (const [key, value] of Object.entries(input).slice(0, 16)) {
+    const name = boundedString(key, 40)
+    if (!name) continue
+    if (typeof value === 'string') out[name] = value.slice(0, 500)
+    else if (typeof value === 'number' && Number.isFinite(value)) out[name] = Math.max(0, Math.min(100_000, Math.trunc(value)))
+    else if (value === null) out[name] = null
+    else if (Array.isArray(value)) out[name] = boundedStringList(value, 10, 240)
+  }
+  return out
+}
+
+function normalizeChangedItem(raw: unknown, index: number): OsirisRoundBriefChangedItem {
+  const item = isPlainObject(raw) ? raw : {}
+  return {
+    id: boundedString(item.id, 160) || `brief-change-${String(index + 1).padStart(2, '0')}`,
+    stable_id: boundedString(item.stable_id, 120),
+    source_id: boundedString(item.source_id, 240),
+    file: boundedString(item.file, 240),
+    changed_fields: boundedStringList(item.changed_fields, 16, 40),
+    before: normalizeComparableRecord(item.before),
+    after: normalizeComparableRecord(item.after),
+  }
+}
+
+export function normalizeOsirisRoundBriefComparison(raw: unknown): OsirisRoundBriefComparison | null {
+  if (!isPlainObject(raw)) return null
+  const added = Array.isArray(raw.added)
+    ? raw.added.slice(0, OSIRIS_ROUND_BRIEF_MAX_ITEMS).map(normalizeComparisonItem)
+    : []
+  const removed = Array.isArray(raw.removed)
+    ? raw.removed.slice(0, OSIRIS_ROUND_BRIEF_MAX_ITEMS).map(normalizeComparisonItem)
+    : []
+  const changed = Array.isArray(raw.changed)
+    ? raw.changed.slice(0, OSIRIS_ROUND_BRIEF_MAX_ITEMS).map(normalizeChangedItem)
+    : []
+  return {
+    previous_round: boundedNullableString(raw.previous_round, 40),
+    previous_file: boundedNullableString(raw.previous_file, 120),
+    added,
+    removed,
+    changed,
+    unchanged_count: boundedInt(raw.unchanged_count, 0, OSIRIS_ROUND_BRIEF_MAX_ITEMS),
   }
 }
 
@@ -582,12 +818,79 @@ export function normalizeOsirisRoundBrief(raw: unknown): OsirisRoundBrief {
     next_round: nextRound,
     next_inputs: normalizeNextInputs(raw.next_inputs, OSIRIS_ROUND_BRIEF_MAX_ITEMS),
     items,
+    comparison: normalizeOsirisRoundBriefComparison(raw.comparison),
     warnings: boundedStringList(raw.warnings, 20, 120),
     secrets_included: false,
   }
 }
 
-/** Build and save the next-round brief from the saved R139 input material. */
+function normalizeHistoryEntry(raw: unknown): OsirisRoundBriefHistoryEntry | null {
+  if (!isPlainObject(raw)) return null
+  const round = boundedString(raw.round, 40)
+  if (!round) return null
+  return {
+    round,
+    after_round: boundedString(raw.after_round, 40),
+    file: osirisRoundBriefHistoryFilename(round),
+    generated_at: boundedString(raw.generated_at, 80),
+    ready: raw.ready === true,
+    needs_attention_count: boundedInt(raw.needs_attention_count, 0, 100_000),
+    items_count: boundedInt(raw.items_count, 0, OSIRIS_ROUND_BRIEF_MAX_ITEMS),
+    comparison: normalizeOsirisRoundBriefComparison(raw.comparison) ?? {
+      previous_round: null,
+      previous_file: null,
+      added: [],
+      removed: [],
+      changed: [],
+      unchanged_count: 0,
+    },
+  }
+}
+
+export function normalizeOsirisRoundBriefIndex(raw: unknown): OsirisRoundBriefIndex {
+  if (!isPlainObject(raw) || raw.schema !== OSIRIS_ROUND_BRIEF_INDEX_SCHEMA) {
+    throw new Error(`OSIRIS_ROUND_BRIEF_INDEX_SCHEMA_UNSUPPORTED: expected ${OSIRIS_ROUND_BRIEF_INDEX_SCHEMA}`)
+  }
+  const entriesRaw = Array.isArray(raw.entries) ? raw.entries : []
+  const entries = entriesRaw
+    .slice(0, OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES)
+    .map(normalizeHistoryEntry)
+    .filter((entry): entry is OsirisRoundBriefHistoryEntry => entry !== null)
+  return {
+    schema: OSIRIS_ROUND_BRIEF_INDEX_SCHEMA,
+    updated_at: boundedString(raw.updated_at, 80),
+    max_entries: OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES,
+    entries,
+    secrets_included: false,
+  }
+}
+
+async function readHistoryBriefFile(home: string, round: string): Promise<OsirisRoundBrief | null> {
+  const file = join(home, osirisRoundBriefHistoryFilename(round))
+  try {
+    const info = await stat(file)
+    if (!info.isFile() || info.size > OSIRIS_ROUND_BRIEF_MAX_BYTES) return null
+    return normalizeOsirisRoundBrief(JSON.parse(await readFile(file, 'utf8')) as unknown)
+  } catch {
+    return null
+  }
+}
+
+async function pruneOsirisRoundBriefHistory(home: string, keepFiles: Set<string>): Promise<void> {
+  try {
+    const names = await readdir(home)
+    for (const name of names) {
+      if (name === OSIRIS_ROUND_BRIEF_FILENAME || name === OSIRIS_ROUND_BRIEF_INDEX_FILENAME) continue
+      if (!/^osiris-round-brief-.+\.json$/.test(name)) continue
+      if (keepFiles.has(name)) continue
+      await unlink(join(home, name)).catch(() => undefined)
+    }
+  } catch {
+    // Rotation is best effort when the home directory is unreadable; writes above already succeeded.
+  }
+}
+
+/** Build and save the next-round brief plus a versioned history file, index and comparison. */
 export async function buildAndSaveOsirisRoundBrief(
   home: string,
   options: { generatedAt?: string; maxItems?: number } = {},
@@ -600,15 +903,67 @@ export async function buildAndSaveOsirisRoundBrief(
         : 'OSIRIS_ROUND_INPUT_INVALID: saved osiris-round-input.json is unreadable or has an unsupported schema',
     )
   }
-  const brief = buildOsirisRoundBrief(input.material, options)
+  const draft = buildOsirisRoundBrief(input.material, options)
+  const historyFilename = osirisRoundBriefHistoryFilename(draft.round)
+  const previousHistory = await readOsirisRoundBriefHistory(home)
+  let previousBrief: OsirisRoundBrief | null = null
+  if (previousHistory.available) {
+    const previousEntry = previousHistory.history.entries.find((entry) => entry.file !== historyFilename)
+    if (previousEntry) previousBrief = await readHistoryBriefFile(home, previousEntry.round)
+  }
+  const brief = buildOsirisRoundBrief(input.material, { ...options, previousBrief })
+  const entry: OsirisRoundBriefHistoryEntry = {
+    round: brief.round,
+    after_round: brief.after_round,
+    file: historyFilename,
+    generated_at: brief.generated_at,
+    ready: brief.ready,
+    needs_attention_count: brief.needs_attention_count,
+    items_count: brief.items.length,
+    comparison: brief.comparison ?? compareOsirisRoundBriefs(null, brief),
+  }
+  const existingEntries = previousHistory.available ? previousHistory.history.entries : []
+  const entries = [entry, ...existingEntries.filter((old) => old.file !== historyFilename)]
+    .slice(0, OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES)
+  const index: OsirisRoundBriefIndex = {
+    schema: OSIRIS_ROUND_BRIEF_INDEX_SCHEMA,
+    updated_at: brief.generated_at,
+    max_entries: OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES,
+    entries,
+    secrets_included: false,
+  }
   await ensureDir(home)
-  await writeFileAtomic(osirisRoundBriefPath(home), `${JSON.stringify(brief, null, 2)}\n`, { mode: 0o600 })
+  const briefJson = `${JSON.stringify(brief, null, 2)}\n`
+  await writeFileAtomic(osirisRoundBriefPath(home), briefJson, { mode: 0o600 })
+  await writeFileAtomic(join(home, historyFilename), briefJson, { mode: 0o600 })
+  await writeFileAtomic(osirisRoundBriefIndexPath(home), `${JSON.stringify(index, null, 2)}\n`, { mode: 0o600 })
+  await pruneOsirisRoundBriefHistory(home, new Set(entries.map((item) => item.file)))
   return {
     ok: true,
     ...brief,
     brief_file: OSIRIS_ROUND_BRIEF_FILENAME,
+    history_file: historyFilename,
+    history_index_file: OSIRIS_ROUND_BRIEF_INDEX_FILENAME,
+    history_entry_count: entries.length,
+    history_max_files: OSIRIS_ROUND_BRIEF_HISTORY_MAX_FILES,
     brief_saved: true,
     secrets_returned: false,
+  }
+}
+
+/** Read and validate the saved brief history index for the console history view. */
+export async function readOsirisRoundBriefHistory(home: string): Promise<
+  { available: true; history: OsirisRoundBriefIndex } | { available: false; reason: 'missing' | 'invalid' }
+> {
+  const file = osirisRoundBriefIndexPath(home)
+  try {
+    const info = await stat(file)
+    if (!info.isFile() || info.size > OSIRIS_ROUND_BRIEF_MAX_BYTES) return { available: false, reason: 'invalid' }
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as unknown
+    return { available: true, history: normalizeOsirisRoundBriefIndex(parsed) }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    return { available: false, reason: code === 'ENOENT' ? 'missing' : 'invalid' }
   }
 }
 

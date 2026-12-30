@@ -31,7 +31,7 @@ Every description gets a SHA-256 hash and a list of findings
 `$AGENT_ENV_HOME/tool-description-gate.json`:
 
 - the first full catalogue registration seeds the approved baseline (397 clean
-  tools at 0.1.75, plus resource, prompt and skill descriptions in R551) and
+  tools at 0.1.76, plus resource, prompt and skill descriptions in R551) and
   sets `bootstrapped: true`; tool keys stay the tool name, other kinds use
   `${kind}:${subject}`;
 - a later unseen tool creates a `new` pending record and a `new_tool` alert; a clean new tool is allowed with the alert, a suspicious new tool is blocked;

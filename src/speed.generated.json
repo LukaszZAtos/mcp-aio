@@ -7,7 +7,7 @@
   },
   "proof": "console/docs/proof/r417b-p95-steady.md",
   "docs": "console/docs/timing-gates.md",
-  "version": "0.1.75",
+  "version": "0.1.76",
   "claims": {
     "tools": 399,
     "groups": 53,

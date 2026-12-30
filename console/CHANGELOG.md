@@ -5,6 +5,16 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+## 0.1.76 - 2026-12-30
+
+### R578 brief history with round comparison, Audit history SSR, safe root dependency updates and 0.1.76 release materials (30 December 2026)
+
+- **R578-001 brief history and comparison**: every `osiris_round_results` brief save now writes a versioned file `osiris-round-brief-R<round>.json` plus `osiris-round-brief-index.json` (`mcp.osiris-round-brief-index/v1`) and `osiris-round-brief.json`. Each brief carries `comparison` against the previous saved round: `added`, `removed`, `changed` (with `changed_fields`, `before`, `after`) and `unchanged_count`; the index keeps per-round entries newest first. Limits and validation from R576/R577 stay (50 items, 4 MiB, schema check, loopback default, no token/secrets) and history rotates to the newest 20 numbered files; old files are deleted.
+- **R578-002 Audit history view**: new `GET /api/audit/osiris-round-brief-history` (`traces:read`) serves the validated history index; `OsirisBriefHistory` renders history rows with added/removed/changed counts and the latest comparison details in the Audit view in six languages (16 new keys, correct Polish diacritics; catalogs 8,943 keys, 0 gaps). SSR tests render the component in pl/en/de/es/fr/uk and cover empty/error states.
+- **R578-003 root dependencies**: reviewed `bun outdated` and updated safe patch/minor versions: `lucide-react 1.97.0`, `motion 14.14.0`, `@cloudflare/workers-types 5.20261227.1`, `@types/react 19.3.4`, `@vitejs/plugin-react 6.4.0`, `vite 8.4.6`. Left majors with risk notes: `hono 5.0.7` (major rewrite; 4.13.28 has zero advisories), `motion 15.0.4` (major), `@cloudflare/vite-plugin 2.2.3` (major), `typescript 7.1.2` (major). `bun run security:audit` stays green (`{}`).
+- **R578-004 release materials 0.1.76 (not published)**: bumped root and console manifests, package lock, README badge, runtime fallback versions and site facts to `0.1.76`; moved the unreleased R575-R577 entries under the released `## 0.1.76 - 2026-12-30` heading with this R578 entry, added `console/docs/release-notes-0.1.76.md`, and refreshed generated site/release/snapshot data. No `npm publish` and no tag were made; publishing stays an owner decision.
+- **R578-005 bug hunt and regressions**: updated stale version/count expectations across tests and fixtures, refreshed generated artifacts (tool snapshot, eval, task-cost, profile cost, context hashes, host schema, site data, release history, structured data), and added regression coverage for brief history rotation, added/removed/changed comparison, route wiring, six-language SSR, safe dependency policy notes and version/facts consistency.
+
 ### R577 osiris next-round brief, console action/preview, root bun audit and context-cost fix (30 December 2026)
 
 - **R577-001 osiris next-round brief**: `osiris_round_results` gains `mode: 'brief'` (default `fetch`). It reads the saved `osiris-round-input.json`, validates the material, builds `osiris-round-brief.json` (`mcp.osiris-round-brief/v1`) from `next_round`/`next_inputs` with per-item actions, a 50-item cap, 4 MiB cap, atomic `0600` write, loopback-only default and no token or secret in responses or files. Schema validation rejects bad briefs.
