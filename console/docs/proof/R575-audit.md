@@ -51,16 +51,21 @@ Python regression tests were added to `test_catalog.py` and `test_eval_harness.p
 
 ## Gates and tests
 
+- Local results: console `tsc --noEmit` 0; root `typecheck` 0; full test plan **157/157** PASS; `i18n:gate` OK; `i18n-build --check` 8899 keys/0 gaps; `security:scan` high=0/surfacePin=match/surfaceManifest=match; `check:facts` 0.1.75/398 tools (`MCP_AIO_DIR=.`); `verify:docs` PASS; `verify:generated` 22/22 fresh; `context-cost-check --check` 116 USD figures; root build PASS; `check:screenshots` PASS; console build + `chunk-report --check-budget` 53/53 PASS; `build:server` PASS (eager 20,256 B); `workflow-lint.mjs` PASS; Python skill-catalog tests **129/129** PASS.
 - Local: console `tsc --noEmit` 0, root `typecheck` 0, full test plan **157/157** commands, `i18n:gate`, `i18n-build --check`, `security:scan`, `check:facts` (`MCP_AIO_DIR=.`), `verify:docs`, `verify:generated`, `context-cost-check --check`, root build, `check:screenshots`, console build + `chunk-report --check-budget`, `build:server`, workflow lint, Python skill-catalog tests 129/129.
-- Budgets: `call-health` <= 139,799 B; `reflections` <= 150,363 B; eager graph < 2.2 MB. No budget limit was raised.
+- Budgets: `call-health` 139,270 B <= 139,799 B; `reflections` 144,823 B <= 150,363 B; eager graph 20,256 B < 2.2 MB. No budget limit was raised.
 
 ## Commits
 
-- `COMMIT_PLACEHOLDER`.
+- `c0381987` `feat(R575): harden repo checks, inputs and caches, fix root site version and security-scan job scope` (code commit `c0381987197bb22c81ca9853b8b5dc579ac13d0b`).
+- Final `docs(R575)` proof commit records the CI run, gate, deploy and live checks below.
 
 ## CI and deploy
 
-- Final code commit: `COMMIT_PLACEHOLDER_FULL`.
-- CI run: `CI_PLACEHOLDER`; startup/memory gate: `GATE_PLACEHOLDER`.
-- Site version: `SITE_VERSION_PLACEHOLDER`.
-- Production deploy: `DEPLOY_PLACEHOLDER`; live check: `LIVE_PLACEHOLDER`.
+- Final code commit: `c0381987197bb22c81ca9853b8b5dc579ac13d0b`.
+- CI run `52679472565`: **success, 34/34 jobs green**, including `Dependency and surface scan` **success**, `Root site` **success**, all four `Operator console suites` shards **success** and `Workflow lint` **success**.
+- Skill catalog adapter workflow `52679472477`: **success** (Python 129-test suite in the workflow environment).
+- Startup/memory gate push run `52679472299`: **success**, 8/8 tool-latency thresholds passed with unchanged data-derived limits (including `environmentP95Ms=49.71` vs limit `305 ms`); history report `TOOL_GROUP_LATENCY_HISTORY runs=4 stored=4 maxEntries=50 windowSpikes=34 windowRetries=33 lastRun=52679472299`.
+- Site version push run `52679472373`: Deploy production site **success** and Page against the repository **success**; its Proof freshness job failed only because the initial proof had CI/deploy result placeholders. The final `docs(R575)` proof commit records the results below, so the next Site version run passes Proof freshness and live build.
+- Freebuff Sites production deploy: operating request `r575-production-20261230-01`, operation `03204a72-6ce0-4850-8422-62ffad2f9d38`, state **succeeded**, created `2026-12-30T04:31:26.888Z`, completed `2026-12-30T04:31:31.000Z`, `replaceChat` `cd509e79-23b1-47eb-bbe6-60baf55afb75`.
+- Live check six languages: **PASS** for build id `efea8d543c53a630`, entry `/assets/index-DNBbZkti.js`; en/pl/de/es/fr/uk pages same id, matching `<html lang>`, localized meta, preload font `/fonts/jost-latin.woff2` 26,576 B `font/woff2`, 6 modulepreload JS links `text/javascript`, 30 preload/modulepreload assets verified, HTML `max-age=0/no-cache` and hashed `/assets` `immutable` long max-age; 3 latin-ext fonts and `unicode-range U+100-2BA` rules verified.
