@@ -1860,6 +1860,7 @@ const FUZZY_DICTIONARY = [...new Set([...FORM_TO_EXPANSIONS.keys(), ...QUESTION_
 const FUZZY_SKIP = new Set('order other about after before there these those where which while would could should first great small large house water music movie caly kazdy tylko moze inne wiecej mniej one two three four five six seven eight nine ten next right now which ones mesa ktore login'.split(' '))
 // i18n-data-end
 const FUZZY_CACHE = new Map<string, string | null>()
+const FUZZY_CACHE_MAX = 4096
 
 function osaDistance(a: string, b: string, limit: number): number {
   if (a === b) return 0
@@ -1921,6 +1922,7 @@ function fuzzyDictionaryKey(raw: string): string | null {
     }
   }
   const result = bestDistance <= limit ? best : null
+  if (FUZZY_CACHE.size >= FUZZY_CACHE_MAX) FUZZY_CACHE.clear()
   FUZZY_CACHE.set(raw, result)
   return result
 }

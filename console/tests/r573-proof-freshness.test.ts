@@ -56,7 +56,15 @@ try {
   const fresh = run()
   assert.equal(fresh.status, 0, fresh.stderr || fresh.stdout)
   assert.ok(fresh.stdout.includes('PASS proof freshness: R2-audit.md'), fresh.stdout)
-  console.log(`PASS R573/R574 proof freshness: stale proof rejected; missing CI/deploy result rejected; R2 proof for ${codeHash} accepted`)
+
+  mkdirSync(join(root, 'integrations/skill-catalog'), { recursive: true })
+  writeFileSync(join(root, 'integrations/skill-catalog/tool.py'), 'value = 1\n')
+  git(['add', '.'])
+  git(['commit', '-q', '-m', 'chore: update skill catalog integration'])
+  const integrationChange = run()
+  assert.equal(integrationChange.status, 1, 'a functional change under integrations needs a fresh proof')
+  assert.ok(integrationChange.stderr.includes('is older than functional commit'), integrationChange.stderr)
+  console.log(`PASS R573/R574/R575 proof freshness: stale proof rejected; missing CI/deploy result rejected; integrations path tracked; R2 proof for ${codeHash} accepted`)
 } finally {
   rmSync(root, { recursive: true, force: true })
 }

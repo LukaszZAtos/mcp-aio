@@ -102,6 +102,14 @@ class Guidance(unittest.TestCase):
         with self.assertRaises(ValueError):
             g.read(SCOPE)
 
+    def test_missing_home_reads_empty_and_creates_on_update(self):
+        fresh = self.home / "missing-root"
+        with patch.object(g.hub, "root", fresh):
+            self.assertEqual(g.read(SCOPE).versions, [])
+            self.assertEqual(g.update(SCOPE, 0, category="regression"), 1)
+            self.assertEqual(len(g.read(SCOPE).versions), 1)
+            self.assertEqual(fresh.stat().st_mode & 0o777, 0o700)
+
 
 class AcrossProcesses(unittest.IsolatedAsyncioTestCase):
     async def test_cli_writes_and_stdio_only_reads(self):

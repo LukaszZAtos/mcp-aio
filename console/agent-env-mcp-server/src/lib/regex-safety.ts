@@ -84,14 +84,18 @@ const OVERLAP_PROBES = [
 ]
 
 const probeCache = new Map<string, boolean[] | null>()
+const PROBE_CACHE_MAX = 1024
+
+function cacheProbe(atom: string, value: boolean[] | null): boolean[] | null {
+  if (probeCache.size >= PROBE_CACHE_MAX) probeCache.clear()
+  probeCache.set(atom, value)
+  return value
+}
 
 function atomProbeMatches(atom: string): boolean[] | null {
   if (probeCache.has(atom)) return probeCache.get(atom) ?? null
   // A quantified group can match several characters; compare it conservatively.
-  if (atom.startsWith('(')) {
-    probeCache.set(atom, null)
-    return null
-  }
+  if (atom.startsWith('(')) return cacheProbe(atom, null)
   let result: boolean[] | null
   try {
     const re = new RegExp(`^(?:${atom})$`)
@@ -99,8 +103,7 @@ function atomProbeMatches(atom: string): boolean[] | null {
   } catch {
     result = null
   }
-  probeCache.set(atom, result)
-  return result
+  return cacheProbe(atom, result)
 }
 
 function regexAtomsOverlap(left: string, right: string): boolean {

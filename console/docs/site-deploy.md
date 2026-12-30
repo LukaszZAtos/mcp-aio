@@ -216,3 +216,8 @@ node scripts/check-site-build.mjs            # must exit 0
 ## R574 preload/cache checks and mock-live proof coverage
 
 `scripts/check-site-build.mjs` now checks all `preload` and `modulepreload` links on the six language pages (HTTP 200, matching content type, including every `imagesrcset` candidate of the responsive hero preload), requires hashed `/assets/*` responses to carry `cache-control: immutable` with a long `max-age`, and rejects HTML with a positive `max-age` or `immutable` cache. `console/scripts/check-proof-freshness.mjs` also fails when the newest proof lacks a successful CI result line or a successful deploy result line. `console/tests/r574-site-version-mock-live.test.ts` covers the proof-and-live job against a local mock site, including mismatched build id, 404 language page and wrong `<html lang>`.
+
+
+## R575 site checks and version consistency
+
+Root site `package.json` now reports `0.1.75`, matching `console/package.json`; `check:facts` reports the `site pkg` line and fails on drift. `check-site-build.mjs` also rejects HTML responses with `s-maxage > 300`, while `responsive-images.mjs` deletes stale width/language outputs before the image check runs. The `Dependency and surface scan` CI job no longer runs the full `verify:generated` site artifact check, so site screenshot or build-id updates cannot fail the security job.

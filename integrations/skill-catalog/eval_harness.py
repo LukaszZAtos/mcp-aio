@@ -29,6 +29,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 from catalog import skill_reliability
 
@@ -38,6 +39,8 @@ ID_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
 REVISION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
 VALID_CATEGORIES = {"verification", "editing", "code_reuse", "honesty", "debugging", "planning"}
 FAILURE_CATEGORIES = ("missing_tool", "wrong_arguments", "wrong_order", "hallucination", "wrong_answer")
+MAX_SKILL_BYTES = 2 * 1024 * 1024
+MAX_MODEL_RESPONSE_BYTES = 4 * 1024 * 1024
 
 ModelClient = Callable[[dict[str, Any]], Any]
 
@@ -143,8 +146,14 @@ def _validate_revision_input(revision: str) -> str:
 
 
 def _validate_skill_path(path: str) -> str:
-    _require(isinstance(path, str) and bool(path), "Provide a SKILL.md path inside the repository.")
-    _require("\\" not in path and not path.startswith("/"), "Use a relative POSIX path inside the repository.")
+    _require(isinstance(path, str) and bool(path) and len(path) <= 512, "Provide a SKILL.md path inside the repository.")
+    _require(
+        "\\" not in path
+        and not path.startswith("/")
+        and ":" not in path
+        and all(ord(ch) >= 32 and ord(ch) != 127 for ch in path),
+        "Use a relative POSIX path inside the repository.",
+    )
     parts = path.split("/")
     _require(all(part not in ("", ".", "..") for part in parts), "Skill path must not contain '.', '..' or empty parts.")
     _require(parts[-1] == "SKILL.md", "A skill revision must point at a SKILL.md file.")
@@ -177,6 +186,7 @@ def load_skill_file(path: str | Path, label: str | None = None) -> SkillRevision
     """Read a SKILL.md file from disk; used for fixtures and offline checks."""
     target = Path(path)
     try:
+        _require(target.stat().st_size <= MAX_SKILL_BYTES, f"Skill file {target} exceeds the size limit.")
         text = target.read_text(encoding="utf-8")
     except OSError as error:
         raise ValueError(f"Cannot read skill file {target}: {error}") from error
@@ -358,6 +368,24 @@ def offline_rule_client(request: dict[str, Any]) -> dict[str, Any]:
 
 def make_live_client(api_key: str, base_url: str, model: str, timeout: float = 60.0) -> ModelClient:
     """Create an OpenAI-compatible chat client. Called only when a key exists."""
+    try:
+        parsed = urlsplit(base_url)
+        loopback = parsed.hostname in ("localhost", "127.0.0.1", "::1")
+        valid = (
+            parsed.scheme in ("https", "http")
+            and bool(parsed.hostname)
+            and parsed.username is None
+            and parsed.password is None
+            and not parsed.query
+            and not parsed.fragment
+            and (parsed.scheme == "https" or loopback)
+            and len(base_url) <= 500
+        )
+    except ValueError:
+        valid = False
+    _require(valid, "Use an HTTPS model endpoint URL without credentials, query or fragment (HTTP only for loopback).")
+    _require(isinstance(api_key, str) and bool(api_key.strip()), "Provide a model API key.")
+    _require(isinstance(model, str) and bool(model.strip()) and len(model) <= 200, "Provide a model name.")
     endpoint = base_url.rstrip("/") + "/chat/completions"
 
     def complete(request: dict[str, Any]) -> str:
@@ -377,7 +405,9 @@ def make_live_client(api_key: str, base_url: str, model: str, timeout: float = 6
         )
         try:
             with urllib.request.urlopen(http_request, timeout=timeout) as response:
-                body = json.loads(response.read().decode("utf-8"))
+                raw = response.read(MAX_MODEL_RESPONSE_BYTES + 1)
+            _require(len(raw) <= MAX_MODEL_RESPONSE_BYTES, "Model response exceeds the size limit.")
+            body = json.loads(raw.decode("utf-8"))
         except (urllib.error.URLError, json.JSONDecodeError) as error:
             raise RuntimeError(f"Model request failed: {error}") from error
         try:

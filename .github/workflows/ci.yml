@@ -1108,7 +1108,10 @@ jobs:
     # R5 part 2: `mcp-scan` style gate. Scans package-lock.json (registry
     # sources, integrity hashes, install scripts) and the server source for
     # known risk patterns; fails on high findings and checks that the
-    # committed report matches the generated one.
+    # committed report matches the generated one. R575: this job checks only
+    # the security scan; site screenshots/build id and other generated site
+    # artifacts are checked by the Root site and dedicated workflows, so a
+    # stale screenshot cannot turn the security job red.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -1160,12 +1163,6 @@ jobs:
             exit 0
           fi
           exit "$code"
-      # R319 (T94): one local command for every committed generated artifact
-      # (scan report, capability map, facts files, tools snapshot, context-cost
-      # report, site build identity). Read-only check modes only; about 9 s.
-      - name: Check every generated artifact is fresh
-        run: npm run verify:generated
-
   console-image:
     name: Console container image
     # Builds console/Dockerfile from the repository root (R156: the console

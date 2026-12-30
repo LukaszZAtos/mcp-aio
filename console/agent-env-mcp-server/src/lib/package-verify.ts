@@ -130,6 +130,21 @@ const COMMON_LETTERS = 'etaoinshrdlucmfwypvbgkjqxz'
 const SUBSTITUTION_LETTERS = 'aeiouy'
 
 export const defaultPackageVerifyCache: PackageVerifyCache = new Map()
+const PACKAGE_VERIFY_CACHE_MAX = 1024
+
+function storePackageVerifyCache(cache: PackageVerifyCache, key: string, entry: PackageVerifyCacheEntry, nowMs: number): void {
+  if (!cache.has(key) && cache.size >= PACKAGE_VERIFY_CACHE_MAX) {
+    for (const [existingKey, existing] of cache) {
+      if (existing.expiresAt <= nowMs) cache.delete(existingKey)
+    }
+    while (cache.size >= PACKAGE_VERIFY_CACHE_MAX) {
+      const oldest = cache.keys().next().value
+      if (oldest === undefined) break
+      cache.delete(oldest)
+    }
+  }
+  cache.set(key, entry)
+}
 
 export function clearPackageVerifyCache(cache: PackageVerifyCache = defaultPackageVerifyCache): void {
   cache.clear()
@@ -821,7 +836,7 @@ export async function verifyPackages(
       if (cachedEntry) cache.delete(key)
       lookup = await lookupPackage(name, input.ecosystem, options)
       const ttl = lookup.status === 'unverified' ? errorCacheTtlMs : cacheTtlMs
-      if (ttl > 0) cache.set(key, { expiresAt: nowMs + ttl, value: lookup })
+      if (ttl > 0) storePackageVerifyCache(cache, key, { expiresAt: nowMs + ttl, value: lookup }, nowMs)
     }
     let advisoryStatus: AdvisoryStatus = options.osvEnabled ? 'checked' : 'disabled'
     let advisories: PackageAdvisorySummary[] = []
@@ -839,14 +854,14 @@ export async function verifyPackages(
         advisories = osvResult.advisories
         const osvTtl = advisoryStatus === 'unverified' ? errorCacheTtlMs : cacheTtlMs
         if (osvTtl > 0) {
-          cache.set(osvCacheKey, {
+          storePackageVerifyCache(cache, osvCacheKey, {
             expiresAt: nowMs + osvTtl,
             value: {
               ...lookup,
               advisoryStatus,
               advisories,
             },
-          })
+          }, nowMs)
         }
       }
     } else if (options.osvEnabled && lookup.exists !== true) {

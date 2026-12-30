@@ -54,6 +54,21 @@ export interface DocsLookupOptions {
 const DEFAULT_CACHE_TTL_MS = 10 * 60_000
 const MAX_DOC_BYTES = 5 * 1024 * 1024
 const defaultDocsCache = new Map<string, DocsLookupCacheEntry>()
+const DOCS_CACHE_MAX = 256
+
+function cacheDocsEntry(cache: Map<string, DocsLookupCacheEntry>, key: string, entry: DocsLookupCacheEntry, nowMs: number): void {
+  if (!cache.has(key) && cache.size >= DOCS_CACHE_MAX) {
+    for (const [existingKey, existing] of cache) {
+      if (existing.expiresAt <= nowMs) cache.delete(existingKey)
+    }
+    while (cache.size >= DOCS_CACHE_MAX) {
+      const oldest = cache.keys().next().value
+      if (oldest === undefined) break
+      cache.delete(oldest)
+    }
+  }
+  cache.set(key, entry)
+}
 
 function ssrfOpts(options: DocsLookupOptions): SsrfOptions {
   return {
@@ -229,10 +244,10 @@ export async function lookupLibraryDocs(
 
   const finish = (record: Omit<DocsLookupResult, 'cached'>): DocsLookupResult => {
     if (record.ok) {
-      cache.set(cacheKey, {
+      cacheDocsEntry(cache, cacheKey, {
         expiresAt: now + (options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS),
         value: record,
-      })
+      }, now)
     }
     const content = input.query
       ? selectRelevantMarkdownSections(record.content, input.query, maxChars)

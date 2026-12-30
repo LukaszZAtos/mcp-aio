@@ -779,12 +779,14 @@ export function lookupCapabilities(query: string, limit = 3, lang: CapabilityLan
 }
 
 const toolCategoriesCache = new Map<string, CapabilityCategory[]>()
+const TOOL_CATEGORIES_CACHE_MAX = 1024
 
 /** R13: capability categories that list a tool. Shared by tool_search ranking. */
 export function capabilityCategoriesForTool(toolName: string): CapabilityCategory[] {
   const cached = toolCategoriesCache.get(toolName)
   if (cached) return cached
   const found = CAPABILITY_CATEGORIES.filter((category) => category.tools.includes(toolName))
+  if (toolCategoriesCache.size >= TOOL_CATEGORIES_CACHE_MAX) toolCategoriesCache.clear()
   toolCategoriesCache.set(toolName, found)
   return found
 }

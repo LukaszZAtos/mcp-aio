@@ -104,9 +104,12 @@ def valid_path(path):
 
 def valid_ref(ref):
     require(
-        bool(re.fullmatch(r"[\w./-]{1,80}", ref))
+        isinstance(ref, str)
+        and bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,79}", ref))
         and ".." not in ref
-        and not ref.startswith("/"),
+        and "//" not in ref
+        and not ref.endswith(("/", ".lock"))
+        and "@{" not in ref,
         "Invalid Git ref.",
     )
 
@@ -536,6 +539,20 @@ def skill_read(name: str) -> dict:
 
 
 def download(url, limit):
+    require(type(limit) is int and 0 < limit <= 20 * 1024 * 1024, "Invalid download limit.")
+    try:
+        parsed = urlsplit(url)
+        valid = (
+            parsed.scheme == "https"
+            and parsed.hostname in ("api.github.com", "raw.githubusercontent.com")
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port is None
+            and not parsed.fragment
+        )
+    except ValueError:
+        valid = False
+    require(valid, "Expected a public HTTPS GitHub download URL.")
     req = u.Request(url, headers={"User-Agent": "mcp-aio-skill-bundle/1.0"})
     try:
         with u.build_opener(u.ProxyHandler({}), NoRedirect()).open(
@@ -877,10 +894,23 @@ def skill_from_url(url: str) -> dict:
     """Download a public github.com owner/repo/tree/ref/folder or blob/ref/folder/SKILL.md for review. For branch names containing slashes use skill_bundle instead."""
     from urllib.parse import unquote, urlsplit
 
-    src = urlsplit(url)
+    try:
+        src = urlsplit(url)
+        valid = (
+            src.scheme == "https"
+            and src.hostname == "github.com"
+            and src.netloc.lower() == "github.com"
+            and src.username is None
+            and src.password is None
+            and src.port is None
+            and not src.query
+            and not src.fragment
+        )
+    except (ValueError, TypeError):
+        valid = False
     require(
-        src.scheme == "https" and src.netloc == "github.com" and not src.query,
-        "Expected a public HTTPS GitHub link without query parameters.",
+        valid and len(url) <= 1000 and url.isprintable(),
+        "Expected a public HTTPS GitHub link without credentials, query or fragment.",
     )
     parts = unquote(src.path.strip("/")).split("/")
     require(

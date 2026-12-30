@@ -134,6 +134,7 @@ export type MrtrConfirmationResult =
 
 const keyCache = new Map<string, Uint8Array>()
 const codecCache = new Map<string, MrtrStateCodec>()
+const MRTR_CACHE_MAX = 64
 
 /**
  * The HMAC key for one home.
@@ -168,6 +169,7 @@ export function mrtrStateKey(home: string): Uint8Array {
       writeFileSync(file, `${Buffer.from(key).toString('hex')}\n`, { mode: 0o600 })
     }
   }
+  if (keyCache.size >= MRTR_CACHE_MAX) keyCache.clear()
   keyCache.set(home, key)
   return key
 }
@@ -190,6 +192,7 @@ export function mrtrCodec(home: string): MrtrStateCodec {
     // verifies against it.
     bind: (ctx) => ctx.mcpReq.method,
   })
+  if (codecCache.size >= MRTR_CACHE_MAX) codecCache.clear()
   codecCache.set(home, codec)
   return codec
 }

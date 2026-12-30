@@ -130,9 +130,13 @@ function metaDescription(html) {
 const JS_CONTENT_TYPES = ['text/javascript', 'application/javascript', 'application/ecmascript', 'text/ecmascript']
 const LONG_CACHE_MAX_AGE = 31536000
 
-function parseMaxAge(cacheControl) {
-  const match = /(?:^|,)\s*max-age=(\d+)/i.exec(cacheControl)
+function parseCacheAge(cacheControl, name) {
+  const match = new RegExp(`(?:^|,)\\s*${name}=(\\d+)`, 'i').exec(cacheControl)
   return match ? Number(match[1]) : null
+}
+
+function parseMaxAge(cacheControl) {
+  return parseCacheAge(cacheControl, 'max-age')
 }
 
 function hashedAssetPath(pathname) {
@@ -157,8 +161,13 @@ function checkHtmlCacheHeader(url, cacheControl) {
   if (!value) return `page ${url.toString()} has no cache-control header`
   if (value.includes('immutable')) return `HTML page ${url.toString()} must not be immutable cached (${cacheControl})`
   const maxAge = parseMaxAge(value)
-  if ((maxAge !== null && maxAge > 0) || (!/(?:no-cache|no-store)/.test(value) && maxAge !== 0)) {
-    return `HTML page ${url.toString()} has a long cache-control: ${cacheControl} (expected max-age=0 or no-cache/no-store)`
+  const sharedMaxAge = parseCacheAge(value, 's-maxage')
+  if (
+    (maxAge !== null && maxAge > 0) ||
+    (sharedMaxAge !== null && sharedMaxAge > 300) ||
+    (!/(?:no-cache|no-store)/.test(value) && maxAge !== 0)
+  ) {
+    return `HTML page ${url.toString()} has a long cache-control: ${cacheControl} (expected max-age=0 or no-cache/no-store, s-maxage <= 300)`
   }
   return null
 }

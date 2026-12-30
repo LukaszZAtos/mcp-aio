@@ -55,13 +55,17 @@ for (const shot of shots) {
   sources.push({ file: shot.file, input, base: shot.file.replace(/\.png$/, ''), width, mtimeMs: info.mtimeMs })
 }
 
-const expectedBases = new Set(sources.map((source) => source.base))
-
-/* A step for a capture the page dropped, or an old shared file without a
-   language, cannot stay and eat the image budget. */
+/* Keep only the exact files this build can request: a step for a dropped
+   capture, an old width, or a shared file without a language cannot stay and
+   eat the image budget (check-images rejects unexpected hero outputs). */
+const expectedFiles = new Set()
+for (const source of sources) {
+  for (const w of WIDTHS_WEBP) if (w <= (source.width ?? 0)) expectedFiles.add(`${source.base}-${w}.webp`)
+  for (const w of WIDTHS_AVIF) if (w <= (source.width ?? 0)) expectedFiles.add(`${source.base}-${w}.avif`)
+}
 for (const name of await readdir(OUT)) {
   if (!/\.(webp|avif)$/.test(name)) continue
-  if ([...expectedBases].some((base) => name.startsWith(`${base}-`))) continue
+  if (expectedFiles.has(name)) continue
   await rm(join(OUT, name))
   console.log(`responsive-images: removed stale resp/${name}`)
 }

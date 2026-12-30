@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 import catalog as c
 
+REAL_DOWNLOAD = c.download
+
 SHA = "a" * 40
 REPO = "example/demo"
 
@@ -174,6 +176,11 @@ class TestCatalog(unittest.TestCase):
             "https://other.invalid/example/demo/tree/main/demo",
             "https://github.com/example/demo/blob/main/bad",
             "http://github.com/example/demo/tree/main/demo",
+            "https://github.com/example/demo/tree/main/demo#fragment",
+            "https://github.com/example/demo/tree/main/demo?x=1",
+            "https://user:pw@github.com/example/demo/tree/main/demo",
+            "https://github.com:443/example/demo/tree/main/demo",
+            "https://[::1",
         ]:
             with self.assertRaises(ValueError):
                 c.skill_from_url(url)
@@ -183,6 +190,25 @@ class TestCatalog(unittest.TestCase):
             ],
             "demo",
         )
+
+    def test_ref_and_download_inputs(self):
+        for ref in ["", "-x", ".hidden", "a..b", "a//b", "main/", "main.lock", "a@{x"]:
+            with self.assertRaises(ValueError):
+                c.valid_ref(ref)
+        for ref in ["main", "HEAD", "feature/x", "v1.2.3"]:
+            self.assertEqual(c.valid_ref(ref), None)
+        for url in [
+            "file:///etc/passwd",
+            "http://api.github.com/repos/a/b",
+            "https://evil.invalid/a/b",
+            "https://user:pw@api.github.com/repos/a/b",
+            "https://api.github.com/repos/a/b#frag",
+        ]:
+            with self.assertRaises(ValueError):
+                REAL_DOWNLOAD(url, 100)
+        for limit in (0, -1, 21 * 1024 * 1024, "100"):
+            with self.assertRaises(ValueError):
+                REAL_DOWNLOAD("https://api.github.com/repos/a/b", limit)
 
     def test_catalogs(self):
         def browse(s, q, r):

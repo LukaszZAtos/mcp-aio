@@ -59,7 +59,13 @@ def location(scope, create=False):
     base = hub.root
     if base.resolve() != base:
         raise ValueError("Invalid guidance home.")
-    private(base, True)
+    try:
+        private(base, True)
+    except FileNotFoundError:
+        if not create:
+            return None
+        base.mkdir(parents=True, exist_ok=True, mode=0o700)
+        private(base, True)
     for part in ("guidance", scope.project, scope.skill):
         base = base / part
         if create:

@@ -57,6 +57,8 @@ async function main(): Promise<void> {
   const pkg = JSON.parse(await readFile(join(root, 'console', 'package.json'), 'utf8')) as { version: string }
   assert.equal(PRODUCT.version, pkg.version, 'product.ts version matches console/package.json')
   assert.equal(FACTS.version, pkg.version, 'facts.ts version matches console/package.json')
+  const rootPkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as { version: string }
+  assert.equal(rootPkg.version, pkg.version, 'root site package.json version matches console/package.json')
 
   const indexHtml = await readFile(join(root, 'index.html'), 'utf8')
   const { computeSiteBuildId } = (await import('../../scripts/lib/site-build-id.mjs')) as {

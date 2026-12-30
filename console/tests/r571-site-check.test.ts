@@ -14,7 +14,7 @@ const repoRoot = join(consoleRoot, '..')
 const script = join(repoRoot, 'scripts', 'check-site-build.mjs')
 const fonts = ['jetbrains-mono-latin-ext.woff2', 'jost-latin-ext.woff2', 'source-serif-4-latin-ext.woff2']
 
-type Mode = 'ok' | 'bad-content-type' | 'missing-css' | 'missing-preload' | 'bad-modulepreload' | 'english-leftover' | 'bad-cache-header' | 'bad-asset-cache' | 'bad-preload-content-type'
+type Mode = 'ok' | 'bad-content-type' | 'missing-css' | 'missing-preload' | 'bad-modulepreload' | 'english-leftover' | 'bad-cache-header' | 'bad-asset-cache' | 'bad-preload-content-type' | 'bad-shared-cache-header'
 
 const TITLES: Record<string, string> = {
   en: 'Test site: the most complete working environment for an MCP agent',
@@ -48,7 +48,7 @@ async function withServer(mode: Mode, run: (base: string) => Promise<void>) {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     if (url.pathname === '/' || url.pathname === '/index.html') {
-      const cacheControl = mode === 'bad-cache-header' ? 'public, max-age=3600' : 'public, max-age=0, s-maxage=60'
+      const cacheControl = mode === 'bad-cache-header' ? 'public, max-age=3600' : mode === 'bad-shared-cache-header' ? 'public, max-age=0, s-maxage=31536000' : 'public, max-age=0, s-maxage=60'
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': cacheControl })
       const lang = url.searchParams.get('lang') ?? 'en'
       res.end(htmlFor(mode, lang))
@@ -174,6 +174,12 @@ await withServer('bad-asset-cache', async (base) => {
   const result = await check(base)
   assert.equal(result.status, 1, result.output)
   assert.ok(result.output.includes('hashed asset') && result.output.includes('immutable'), result.output)
+})
+
+await withServer('bad-shared-cache-header', async (base) => {
+  const result = await check(base)
+  assert.equal(result.status, 1, result.output)
+  assert.ok(result.output.includes('has a long cache-control'), result.output)
 })
 
 await withServer('bad-preload-content-type', async (base) => {

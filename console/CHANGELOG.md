@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R575 repo-wide bug hunt: scoped security job, unified site version, strict skill-catalog inputs and bounded caches (30 December 2026)
+
+- **R575-001 deterministic `Dependency and surface scan` job**: the job now runs only the dependency/source scan, committed-report diff and optional PR upstream probe; it no longer runs `verify:generated`, whose `site-screenshots` and `site-build-id` checks turned the security job red on unrelated UI/site commits. A regression test pins the job scope.
+- **R575-002 root site version unified**: root `package.json` version changed from stale `0.1.0` to `0.1.75` (same as `console/package.json`; no bump); `check:facts` now reports `site pkg` and fails on a root/console version mismatch, with a structured-data regression assertion.
+- **R575-003 skill-catalog input validation**: `catalog.py` rejects malformed URL/ref values (`fragment`, credentials, ports, unsafe refs), restricts `download` to HTTPS GitHub API/raw hosts and valid limits; `eval_harness.py` validates the live model endpoint (HTTPS or loopback HTTP, no credentials/query/fragment), bounds response and skill file sizes, and rejects `:`/control characters/overlong skill paths; `guidance.py` returns an empty ledger on a fresh home and creates a private missing home on update. Python regression tests cover each case (129 tests pass).
+- **R575-004 bounded caches**: `tool-search` fuzzy cache (4096), regex probe cache (1024), docs-lookup cache (256), package-verify cache (1024), capability-category cache (1024) and MRTR key/codec caches (64) now evict/clear instead of growing without bound.
+- **R575-005 proof and site-script hardening**: `check-proof-freshness.mjs` now treats `integrations/`, `package.json` and `console/package.json` as functional paths; `responsive-images.mjs` removes every stale width/language output, not only unknown bases; `check-site-build.mjs` rejects long HTML `s-maxage`; `task-observability-helpers.ts` reads the tools snapshot relative to `consoleRoot()`, not `process.cwd()`. Regression tests cover each behavior.
+
 ### R574 server-core below 5k lines, mock-live proof-and-live tests, preload/cache site checks and persistent latency history (30 December 2026)
 
 - **R574-001 server-core below 5,000 lines**: `src/server/task-observability-helpers.ts`, `header-compatibility-helpers.ts`, `retention-audit-helpers.ts`, `token-budget-helpers.ts` and `config-audit-helpers.ts` take typed `R569Deps`; `server-core.ts` drops from 6,864 to 4,998 lines (13 helper modules total). Import-boundary test covers all modules, typed deps, no loose any, 43 dynamic route imports and the 5,000-line limit.

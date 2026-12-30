@@ -36,6 +36,7 @@ const TESTS = 'console/tests/self-improvement.test.ts'
 const PLAN = 'docs/all-in-one-plan.md'
 const CONFIG = 'console/agent-env-mcp-server/src/config.ts'
 const CONSOLE_PKG = 'console/package.json'
+const ROOT_PKG = 'package.json'
 const FACTS_FILE = 'src/facts.ts'
 const PRODUCT_FILE = 'src/product.ts'
 const CHART_DATA = 'src/chart-data.ts'
@@ -109,6 +110,7 @@ const facts = {
 
 /* The console version, so the release section cannot quote an old one. */
 const consoleVersion = JSON.parse(await read(CONSOLE_PKG)).version
+const rootVersion = JSON.parse(await read(ROOT_PKG)).version
 
 /* The version the page was last built against, shown in the footer. */
 const productSource = await readFile(PRODUCT_FILE, 'utf8').catch(() => '')
@@ -1690,6 +1692,10 @@ const versionOk = !!facts.version && facts.version === consoleVersion
 if (!versionOk) failed = true
 console.log(`${versionOk ? 'ok  ' : 'FAIL'} version    page=${facts.version} repo=${consoleVersion}`)
 
+const rootVersionOk = rootVersion === consoleVersion
+if (!rootVersionOk) failed = true
+console.log(`${rootVersionOk ? 'ok  ' : 'FAIL'} site pkg   root=${rootVersion} repo=${consoleVersion}`)
+
 const productOk = productVersion === consoleVersion
 if (!productOk) failed = true
 console.log(`${productOk ? 'ok  ' : 'FAIL'} product    footer=${productVersion} repo=${consoleVersion}`)
@@ -1778,6 +1784,7 @@ if (failed && WARN_ONLY) {
   if (facts.groups !== groups.length) console.log(`groups: page ${facts.groups} · registry ${groups.length}`)
   if (facts.hosts !== hostCount) console.log(`hosts: page ${facts.hosts} · setup installer ${hostCount}`)
   if (facts.suites !== suiteCount) console.log(`suites: page ${facts.suites} · tests ${suiteCount}`)
+  if (!rootVersionOk) console.log(`root package.json is at ${rootVersion}, repository is at ${consoleVersion}`)
   if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
   if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh || !learningFresh || !learningOk || !nextStepOk || !failureOk || !calculatorEvidenceFresh) console.log('generated data is stale: run bun run check:facts --write')
   if (!discoveryOk) console.log(`discovery doc does not match eval.json: ${discoveryProblems.join('; ')}`)

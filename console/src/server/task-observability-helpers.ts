@@ -37,7 +37,7 @@ function getToolSchemaCatalog(): ToolSchemaInfo[] {
   const byTool = new Map<string, ToolSchemaInfo>()
   try {
     const snapshot = JSON.parse(
-      readFileSync(join(process.cwd(), 'docs', 'proof-agent-ux', 'tools-snapshot.json'), 'utf8'),
+      readFileSync(join(consoleRoot(), 'docs', 'proof-agent-ux', 'tools-snapshot.json'), 'utf8'),
     ) as { profiles?: { full?: { tools?: Array<{ name?: unknown; inputSchema?: unknown }> } } }
     const tools = snapshot.profiles?.full?.tools
     if (Array.isArray(tools)) {

@@ -198,6 +198,34 @@ class EvalHarness(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     h.load_skill_from_git(repo, path, revision)
 
+    def test_invalid_endpoint_path_and_size_inputs(self):
+        for url in [
+            "file:///tmp/endpoint",
+            "http://example.com/v1",
+            "ftp://example.com/v1",
+            "https://user:pw@example.com/v1",
+            "https://example.com/v1?key=x",
+            "https://example.com/v1#frag",
+            "https://[::1",
+        ]:
+            with self.assertRaises(ValueError):
+                h.make_live_client("key", url, "model")
+        self.assertTrue(callable(h.make_live_client("key", "https://example.com/v1/", "model")))
+        self.assertTrue(callable(h.make_live_client("key", "http://127.0.0.1:1234/v1", "model")))
+        for path in [
+            "skills/a:b/SKILL.md",
+            "skills/a\n/SKILL.md",
+            "skills/a\x00b/SKILL.md",
+            "a" * 513 + "/SKILL.md",
+        ]:
+            with self.assertRaises(ValueError):
+                h._validate_skill_path(path)
+        with tempfile.TemporaryDirectory() as tmp:
+            huge = Path(tmp) / "SKILL.md"
+            huge.write_bytes(b"x" * (h.MAX_SKILL_BYTES + 1))
+            with self.assertRaises(ValueError):
+                h.load_skill_file(huge)
+
     def test_invalid_limits_and_revision_labels(self):
         good = h.load_skill_file(GOOD, label="rev:good")
         for k, trials in ((0, 1), (2, 1), (1, 101), (101, 101)):
