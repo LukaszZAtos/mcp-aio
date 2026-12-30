@@ -1,6 +1,6 @@
 # R576 proof: osiris-lite R139 round-results loop, surface/site fixes and obsolete workflow cleanup
 
-Date: 2026-12-30. Base commit: `074a08dd` (R575 proof final). Version unchanged: `0.1.75` (no release, publish or tag). Site build id: `ec971229e99691cf`.
+Date: 2026-12-30. Base commit: `074a08dd` (R575 proof final). Version unchanged: `0.1.75` (no release, publish or tag). Site build id: `a9a0c8c195be5186`.
 
 ## Step 0: CI after R575
 
@@ -24,6 +24,7 @@ Date: 2026-12-30. Base commit: `074a08dd` (R575 proof final). Version unchanged:
 - `console/scripts/check-contributing-guide.mts` failed locally (`npx tsx tests/tool-surface.test.ts` and two other test-plan paths were reported as not in a package script/workflow). It now accepts commands from `console/scripts/test-plan.mjs`, and `tests/r575-regressions.test.ts` runs it. The contributing guide version/counts were stale (`0.1.72`, count 398) and now say `0.1.75` / 399 tools.
 - Current scripts and docs updated for the 399-tool surface: `console/scripts/clean-machine.mjs`, `docker-parity.sh`, `external-agent-simulator.mts`, `host-schema-scan.md`, root data generators, `scripts/troubleshooting-data.mjs`, `scripts/checks-data.mjs`, `console/docs/self-setup.md` and historical proof tool-count claims checked by `verify:docs` / site data generators. `index.html` fallback copy now says 399 tools / 8,917 keys.
 - Generated artifacts were refreshed with the project scripts: tool snapshot, profile token cost, task-cost evaluation, agent UX evaluation, context-cost prefix hashes, catalog/hosts/features/agent-skill/troubleshooting/speed/round40/memory/new-features/checks/hero/cost/calculator evidence and build id.
+- The six localized hero screenshots were recaptured from the 399-tool console UI (`scripts/capture-hero.mjs`, commit `3073ae31`), `responsive-images.mjs` rebuilt their derived assets, and the site build id was refreshed to `a9a0c8c195be5186` in commit `4e7ee5ce`.
 
 ## R576-004: site and i18n consistency
 
@@ -51,4 +52,11 @@ Date: 2026-12-30. Base commit: `074a08dd` (R575 proof final). Version unchanged:
 
 ## Commits, CI, deploy and live checks
 
-- Functional commit: recorded after push (subject `feat(R576): ...`). Final proof update records the CI run, Freebuff Sites production deploy result and live six-language checks below.
+- Functional commit `3073ae316b66478e4338a04b9c98083c4b0d09d7`: `feat(R576): ingest osiris R139 round results, fix tool/site consistency and remove obsolete workflow`.
+- Site screenshot/build-id commit `4e7ee5cec5479a5ea9b83b76fae7f78b7f4af8d5`: `chore(R576): recapture localized hero screenshots and refresh site build id` (latest functional commit; recorded build id `a9a0c8c195be5186`).
+- CI run `52711087372` on `4e7ee5ce`: **completed success, 34/34 jobs green**, including `Dependency and surface scan`, `Root site`, `Root site browser E2E`, `Operator console suites` all shards, `Workflow lint`, `Site images` and `Distribution`.
+- Site images `52711087429`: **success**; Distribution `52711087453`: **success**; Lighthouse `52711087564`: **success**.
+- Startup/memory gate run `52706740926` on `3073ae31`: **success** (8/8 latency thresholds passed; history run appended by CI). Local gate on the same code: coldStartMs median 475.08 / p95 538.32 ms (limit 800), rssAfterStartMb 103.34, rssAfter100CallsMb 136.54.
+- Site version run `52711087477` deployed production and checked the page, then failed only the Proof freshness job because this initial proof still had placeholder CI/deploy lines; the final `docs(R576)` proof commit records the green results below so the next Site version run passes.
+- Freebuff Sites production deploy: request `r576-deploy-20261230-02`, operation `5c0aa58d-b91f-4803-9758-d307980af1c9`, state **succeeded**, created `2026-12-30T08:24:18.453Z`, completed `2026-12-30T08:24:22.034Z`; production published true at `https://mcp-aio.freebuff.site` (first deploy operation `085d5ad5-c8e5-4af8-83d7-a74f60fc5327` also succeeded).
+- Live check six languages: **PASS** for build id `a9a0c8c195be5186`, entry `/assets/index-VusYQ34r.js`; en/pl/de/es/fr/uk pages same id and localized meta/title, 6 modulepreload JS links and 30 preload/modulepreload assets verified, 3 latin-ext fonts and `unicode-range U+100-2BA` rules verified, HTML `max-age=0/no-cache` and hashed `/assets` immutable long max-age.
