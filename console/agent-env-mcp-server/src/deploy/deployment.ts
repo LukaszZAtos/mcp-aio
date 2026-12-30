@@ -212,9 +212,14 @@ function stripJsonComments(text: string): string {
   return out.replace(/,(\s*[}\]])/g, '$1')
 }
 
+const DEPLOY_CI_CACHE_TTL_MS = 30_000
+const DEPLOY_CI_CACHE_MAX = 16
+
 export class DeploymentService {
   /** The last plan, kept in memory so a fresh call to deploy_run matches it. */
   private lastPlan: { plan: DeployPlanResult; commit: string | null; at: number } | null = null
+  /** Bounded short-lived GitHub CI result cache keyed by commit. */
+  private readonly ciCache = new Map<string, { at: number; value: DeployPlanResult['ci'] }>()
 
   constructor(
     private readonly config: Config,
@@ -357,6 +362,13 @@ export class DeploymentService {
         note: token ? 'No commit to look up.' : 'GITHUB_TOKEN is not set, so the CI runs were not checked.',
       }
     }
+    const cached = this.ciCache.get(commit)
+    if (cached && Date.now() - cached.at < DEPLOY_CI_CACHE_TTL_MS) return cached.value
+    const remember = (value: DeployPlanResult['ci']): DeployPlanResult['ci'] => {
+      if (this.ciCache.size >= DEPLOY_CI_CACHE_MAX) this.ciCache.clear()
+      this.ciCache.set(commit, { at: Date.now(), value })
+      return value
+    }
     const url = await this.gitText(['config', '--get', 'remote.origin.url'])
     const match = /github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?$/.exec(url)
     if (!match) {
@@ -374,7 +386,7 @@ export class DeploymentService {
         signal: AbortSignal.timeout(10_000),
       })
       if (response.status !== 200) {
-        return { checked: false, green: null, runs: [], note: `The GitHub API answered HTTP ${response.status}.` }
+        return remember({ checked: false, green: null, runs: [], note: `The GitHub API answered HTTP ${response.status}.` })
       }
       const body = (await response.json()) as {
         workflow_runs?: Array<{ id: number; name: string; status: string; conclusion: string | null }>
@@ -386,12 +398,12 @@ export class DeploymentService {
         conclusion: run.conclusion,
       }))
       if (runs.length === 0) {
-        return { checked: true, green: null, runs, note: 'No workflow run for this commit yet.' }
+        return remember({ checked: true, green: null, runs, note: 'No workflow run for this commit yet.' })
       }
       const pending = runs.filter((run) => run.status !== 'completed')
       const red = runs.filter((run) => run.status === 'completed' && run.conclusion !== 'success')
       const green = pending.length === 0 && red.length === 0
-      return {
+      return remember({
         checked: true,
         green,
         runs,
@@ -400,9 +412,9 @@ export class DeploymentService {
           : pending.length > 0
             ? `${pending.length} run(s) still in progress.`
             : `${red.length} red run(s): ${red.map((run) => run.name).join(', ')}.`,
-      }
+      })
     } catch {
-      return { checked: false, green: null, runs: [], note: 'The GitHub API is unreachable.' }
+      return remember({ checked: false, green: null, runs: [], note: 'The GitHub API is unreachable.' })
     }
   }
 

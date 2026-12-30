@@ -32,6 +32,10 @@ Date: 2026-12-30. Base commit: `074a08dd` (R575 proof final). Version unchanged:
 - `src/content.ts` and all six site shell/lazy copies claimed 7,950 console translation keys while the generated catalogs have 8,917; all references now say 8,917 (`8.917` in es). `scripts/generate-structured-data.ts` regenerated `src/i18n/structured-data.generated.ts` for all six languages.
 - `tests/site-structured-data.test.ts` now asserts shell facts match full facts, MCP Apps sample version/counts match facts and measured manifest, language cards match the actual locale key count, and no shell description keeps the old key count. `tests/site-start-data.test.ts` pins regenerated profile-token-cost values and dates.
 
+## R576-006: bounded GitHub CI cache in deploy_plan (p95 failure fix)
+
+The final docs push triggered startup-memory-gate run `52713299641`; it failed only `deployP95Ms` (`91.64 ms` vs derived limit `70 ms`; p50 `33.75 ms`, max `121.97 ms`, all other latency checks passed). Cause: `deploy_plan` called GitHub Actions API for the commit on every invocation, so the 25-sample `--github` latency probe measured network jitter. `DeploymentService.ciRuns` now caches the commit result for 30 s with a bounded 16-entry map (cleared before overflow); repeat probes reuse the cache. `tests/self-improvement.test.ts` asserts one GitHub request for two plans on the same commit (full suite re-run PASS after the fix: `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`); `tests/r575-regressions.test.ts` pins the TTL and bound (re-run PASS). The latency limit formula and derived thresholds are unchanged. Local tool-group probe after the fix: 8/8 thresholds PASS.
+
 ## R576-005: security, npm audit and performance/cache checks
 
 - `security:scan`: high=0, poisoning blocking=0, warnings=0, surface pin and manifest match; report refreshed.

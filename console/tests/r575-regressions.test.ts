@@ -48,6 +48,7 @@ const cacheBounds: Array<[string, string[]]> = [
   ['console/agent-env-mcp-server/src/lib/package-verify.ts', ['PACKAGE_VERIFY_CACHE_MAX = 1024', 'cache.size >= PACKAGE_VERIFY_CACHE_MAX']],
   ['console/agent-env-mcp-server/src/lib/capabilities.ts', ['TOOL_CATEGORIES_CACHE_MAX = 1024', 'toolCategoriesCache.size >= TOOL_CATEGORIES_CACHE_MAX']],
   ['console/agent-env-mcp-server/src/irreversible/mrtr.ts', ['MRTR_CACHE_MAX = 64', 'keyCache.size >= MRTR_CACHE_MAX', 'codecCache.size >= MRTR_CACHE_MAX']],
+  ['console/agent-env-mcp-server/src/deploy/deployment.ts', ['DEPLOY_CI_CACHE_TTL_MS = 30_000', 'DEPLOY_CI_CACHE_MAX = 16', 'ciCache.size >= DEPLOY_CI_CACHE_MAX']],
 ]
 for (const [file, needles] of cacheBounds) {
   const source = read(file)

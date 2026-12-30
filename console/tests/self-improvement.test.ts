@@ -25849,7 +25849,9 @@ async function runDeploySuite(tempRoot: string): Promise<void> {
   const livePort = (liveApi.address() as { port: number }).port
 
   // The GitHub stand-in: one green CI run for any commit.
+  let githubRequests = 0
   const githubApi = createHttpServer((req, res) => {
+    githubRequests += 1
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(
       JSON.stringify({
@@ -25921,6 +25923,10 @@ async function runDeploySuite(tempRoot: string): Promise<void> {
     assert.equal(plan.payload.wrangler.assetsDirectory, './console/dist')
     assert.equal(plan.payload.wrangler.assetsSource, 'wrangler')
     assert.equal(plan.payload.ci.green, true, 'the stand-in CI is green')
+    assert.equal(githubRequests, 1, 'first deploy_plan asks GitHub once')
+    const repeatPlan = await call('deploy_plan', {})
+    assert.equal(repeatPlan.payload.ci.green, true, 'repeat plan reads the cached CI result')
+    assert.equal(githubRequests, 1, 'repeat deploy_plan on the same commit reuses the bounded CI cache')
     assert.deepEqual(plan.payload.secrets, {
       CLOUDFLARE_API_TOKEN: true,
       CLOUDFLARE_ACCOUNT_ID: true,
