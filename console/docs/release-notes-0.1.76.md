@@ -6,6 +6,7 @@ owner decision.
 
 ## Highlights
 
+- **2027-03-30 readiness research (R580)**: fresh 2026-12-30 sources in `console/docs/research/round43-2026-12-30.md`, the compliance plan in `docs/architecture/SPEC-2027-03-30-READINESS.md`, and the selected R581-R585 queue in `console/docs/research/round43-task-queue.md`. All six named SEPs are still open/unmerged; SEP-3498, SEP-2792 and SEP-3371 are on the 2027-03-30 targeted list (soft freeze 2027-01-15, SDK beta 2027-02-13, hard freeze 2027-02-28). SEP-2792 stays opt-in behind `MCP_USER_LANGUAGE=on`; no draft SEP is implemented and no code, version or dependency changed in R580.
 - **osiris next-round brief history**: `osiris_round_results` in `brief` mode
   now saves each round as `osiris-round-brief-R<round>.json`, updates
   `osiris-round-brief.json` and writes `osiris-round-brief-index.json`
@@ -35,6 +36,13 @@ owner decision.
 - **Root audit gate**: the root site runs `bun run security:audit`
   (`scripts/root-audit.mjs`, wrapping `bun audit --json`) in CI after
   `bun install --frozen-lockfile`.
+
+## R580 owner decisions still open
+
+- **Publish 0.1.76**: release materials are prepared, but no `npm publish`, tag or GitHub release was made. Publishing remains an owner decision.
+- **Retire D15 or add a conformance CI job**: the official audit stays a pinned/manual summary; R583 proposes an A-F scorecard without a CI job. An informational or blocking job needs an owner decision.
+- **SEP-2792 default**: keep `MCP_USER_LANGUAGE=off` until SEP-2792 is Final/merged and the owner explicitly approves enabling it by default.
+- **R581-R585 queue**: the next five rounds are selected in `console/docs/research/round43-task-queue.md`; priority is security/cost (R581, R582, R584), then evidence (R583) and the site demo (R585).
 
 ## Larger update left with risk note and plan
 

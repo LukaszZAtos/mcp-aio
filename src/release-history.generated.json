@@ -6,6 +6,21 @@
       "date": "2026-12-30",
       "changes": [
         {
+          "heading": "R580 fresh 2027-03-30 research, compliance readiness plan and R581-R585 queue (30 December 2026)",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "**R580-001 fresh source review**: read the 2026-07-28 MCP spec, the 2027-03-30 voting page (soft freeze 2027-01-15, SDK beta 2027-02-13, hard freeze 2027-02-28), all six named SEP PRs (3498, 3371, 2792, 3543, 3676, 2598; all open/unmerged, SEP-3498/2792/3371 targeted on the voting page), TypeScript SDK 2.6.0, Python SDK 2.4.1, reference servers 2.10.0, conformance 0.2.0, OWASP MCP Top 10 beta (MCP01-MCP10:2025) and gateway sources (IBM ContextForge 1.1.4, Kong MCP gateway, Cloudflare portals Skills/Events, Docker MCP Gateway); saved with links and date in `console/docs/research/round43-2026-12-30.md`.",
+                "**R580-002 readiness plan**: wrote `docs/architecture/SPEC-2027-03-30-READINESS.md` with current coverage, conditional response per SEP (no draft implementation), milestone order, definition of ready and owner decisions.",
+                "**R580-003 R581-R585 queue**: saved in `console/docs/research/round43-task-queue.md` with evidence, scope and acceptance tests: R581 metadata-bound description approval gate (schema/annotations), R582 default per-key budget policy for new keys, R583 conformance A-F scorecard from the pinned summary, R584 metering/export keyed by `Mcp-Method`/`Mcp-Name`, R585 public site dry-run/approval demo in six languages.",
+                "**R580-004 SEP-2792 check**: still Accepted (PR open, updated 2026-12-24; TS SDK reference PR #2158 open/draft); the existing R548 opt-in flag `MCP_USER_LANGUAGE=on` (default off) already implements the six-language metadata/header subset and both `tests/user-language*.test.ts` files pass on the current tree (no code change).",
+                "**R580-005 self-audit**: no open source TODO/FIXME items or new gate warnings; refreshed the 2027-03-30 watchlist dates/statuses and cross-links, user-language fresh status, docs index and root README link; R580 proof records gates, live build id and deploy."
+              ]
+            }
+          ]
+        },
+        {
           "heading": "R579 full gallery recapture, major dependency review and Audit history accessibility (30 December 2026)",
           "blocks": [
             {

@@ -188,6 +188,7 @@ Pull requests also run one bounded live upstream check against the public DeepWi
 | Document | What it covers |
 | --- | --- |
 | [90-day roadmap (Polski)](docs/roadmap-mcp-aio-pl.md) | Priorities, acceptance tests and release criteria for end-to-end workflows. |
+| [MCP 2027-03-30 readiness plan](docs/architecture/SPEC-2027-03-30-READINESS.md) | What MCP-AIO has, conditional SEP responses, order by release milestone and definition of ready. |
 | [console/README.md](console/README.md) | Console, tools, API and architecture reference. |
 | [console/docs/agent-skill.md](console/docs/agent-skill.md) | Agent skill: how agents load it on launch and how the server publishes it. |
 | [console/docs/self-setup.md](console/docs/self-setup.md) | Zero-config setup: `initialize` instructions, Server Card, `next_step` errors. |

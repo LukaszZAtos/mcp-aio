@@ -61,8 +61,15 @@ Direct in-process and stdio calls without a request context get `en`.
 ## What is intentionally not done before SEP-2792 is Final
 
 SEP-2792 is Accepted but not merged into the MCP draft (status check on
-2026-12-27, see [spec-2027-03-30.md](spec-2027-03-30.md)). The flag-gated subset
-above is ready for host demand; the rest waits for the final specification:
+2026-12-30, see [spec-2027-03-30.md](spec-2027-03-30.md) and
+[round 43 research](research/round43-2026-12-30.md)). It is on the 2027-03-30
+targeted list (Accepted, P1). The TypeScript SDK server-side reference PR
+#2158 is still open and draft, aligned to spec commit `b2813d3b`; its client
+sending PR is separate and it also does not translate content or infer
+locale/timezone. R580 re-ran `tests/user-language.test.ts` and
+`tests/user-language-http.test.ts` on the current tree: both PASS, no code
+change. The flag-gated subset above is ready for host demand; the rest waits
+for the final specification:
 
 - no `400 HeaderMismatch (-32020)` rejection when mirrored metadata and
   `Accept-Language` differ (the current code takes metadata first);
