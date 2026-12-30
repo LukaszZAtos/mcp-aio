@@ -1,6 +1,6 @@
 # R579 proof: full gallery recapture, major dependency review, osiris loop check and accessibility fixes
 
-Date: 2026-12-30. Base commit: `1f6ee2bf` (R578 proof final). Version unchanged: `0.1.76` (prepared, not published; no `npm publish`, no tag). Site build id: `PENDING-BUILD-ID`.
+Date: 2026-12-30. Base commit: `1f6ee2bf` (R578 proof final). Version unchanged: `0.1.76` (prepared, not published; no `npm publish`, no tag). Site build id: `f9154b720805e4e8`.
 
 ## Step 0: clean start
 
@@ -57,9 +57,10 @@ Local results (sequential gates on the final tree):
 
 ## Commits, CI, deploy and live checks
 
-- Functional commit: **PENDING-COMMIT**.
-- Site screenshot/build-id commit: **PENDING-SHOT-COMMIT** (recorded build id **PENDING-BUILD-ID**).
-- CI run on the final pushed tree: **PENDING-CI**.
-- Site version / proof-freshness run: **PENDING-SITE-VERSION**.
-- Freebuff Sites production deploy: **PENDING-DEPLOY**.
-- Live check on six languages: **PENDING-LIVE**.
+- Functional commit `3dbbf97accff737b1333737f97e195cae25f907d`: `feat(R579): recapture gallery, review major dependencies and fix Audit history accessibility`.
+- Site screenshot/build-id commit `d257de68396aea96a965e3f1b1c3aa980e471198`: `chore(R579): record hero capture manifest and refresh site build id` (recorded build id `f9154b720805e4e8`).
+- CI run `52798799779` on `d257de68`: **completed success, 34/34 jobs green**, including `Root site` (with `bun run security:audit`), `Dependency and surface scan`, all console shards, `Console audit integration`, `Workflow lint` and `Distribution`.
+- Supporting runs on `d257de68`: Lockfile `52798799929` **success**; Site images `52798799764` **success**; Distribution `52798799765` **success**; Server startup and memory gate `52798799750` **success**; Lighthouse `52798799810` **success**.
+- Site version run `52798799784` on `d257de68`: failed only `Proof freshness and live build` because this initial proof still had placeholder commit/CI/deploy lines; this docs commit records the real hashes, CI success and deploy success so the next Site version run passes.
+- Freebuff Sites production deploy: request `r579-deploy-20261230-01`, operation `84bf97f0-1dc2-42d3-a27d-63ff35b7c25d`, state **succeeded**, created `2026-12-30T17:11:30.761Z`, completed `2026-12-30T17:11:35.516Z`, production published `https://mcp-aio.freebuff.site`.
+- Live check six languages on final build `f9154b720805e4e8`: **PASS**; entry `/assets/index-DbMYFNnx.js`, en/pl/de/es/fr/uk pages same id and localized meta/title, 6 modulepreload JS links and 30 preload/modulepreload assets HTTP 200 with correct content type, 3 latin-ext fonts and `unicode-range U+100-2BA` verified, HTML `max-age=0/no-cache` and hashed `/assets` immutable long max-age verified.
