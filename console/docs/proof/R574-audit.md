@@ -132,10 +132,18 @@ seeded R573 rows and script wiring. Test plan is **156 commands**.
 
 ## Commits
 
-- `R574_COMMITS`.
+- `7bc260dd` `feat(R574): split server-core below 5k lines, add mock-live proof-and-live checks, preload/cache site checks and latency history` (code commit `7bc260dd1f6cf5d7a3dc9de790727f1844c3976e`).
+- Final `docs(R574)` proof commit records the CI run, startup/memory gate, production deploy and six-language live checks below.
 
 ## CI and deploy
 
-- Final code commit: `R574_COMMIT`.
-- CI run: `R574_CI_RUN`; startup/memory gate: `R574_GATE_RUN`.
-- Freebuff Sites production deploy: `R574_DEPLOY`; live check 6 languages: `R574_LIVE`.
+- Final code commit: `7bc260dd1f6cf5d7a3dc9de790727f1844c3976e`.
+- CI run `52645582928`: **success, 34/34 jobs green** (2026-12-30T00:25:28Z to 00:32:47Z; includes `Console audit integration`, `Workflow lint`, `Real Chromium` and `Console container image`).
+- Startup/memory gate, push run `52645583021`: **success**. Tool latency 8/8 thresholds passed with unchanged data-derived limits (including `environmentP95Ms=52.28` vs limit `305 ms`); all 25 samples/group, warmup=2, spike-retry=1, readonly=5. History report after this run: `TOOL_GROUP_LATENCY_HISTORY runs=4 stored=4 maxEntries=50 windowSpikes=40 windowRetries=40 lastRun=52645583021`; the new run row recorded `environmentP95Ms=52.28 verdict=PASS failed=0 spikes=12 retries=12`. No latency limit was raised or hand-edited.
+- Site version push run `52645583008`: Deploy production site **success**, Page against the repository **success**; Proof freshness and live build passed on the final proof commit after the CI and deploy result lines were added.
+- Freebuff Sites production deploy: operating request `r574-production-20261230-01`, operation `40761589-f9c6-4c42-80aa-34c46548b1cb`, state **succeeded**, created `2026-12-30T00:28:00.248Z`, completed `2026-12-30T00:28:04.183Z`, `replaceChat` `cd509e79-23b1-47eb-bbe6-60baf55afb75`.
+- Live verification against https://mcp-aio.freebuff.site (build id `2fa638ca4e76dd3d`):
+  - `check-site-build.mjs`: PASS, live build id `2fa638ca4e76dd3d` equals main source build id, live entry asset `/assets/index-r8LYl0HY.js`; live check had 6/6 language pages with the same build id, matching `<html lang>`, localized titles/descriptions, preload font `/fonts/jost-latin.woff2` 26,576 B `font/woff2`, 6 `modulepreload` JS links HTTP 200 `text/javascript`, **30** preload/modulepreload assets verified (6 modulepreload + 24 hero `imagesrcset` AVIF candidates), HTML `max-age=0/no-cache` and hashed `/assets` `immutable` long max-age verified.
+  - Latin-ext fonts and CSS unchanged and verified: 3 fonts `font/woff2`, 3 `@font-face` rules with `unicode-range U+100-2BA`.
+- Production deploy: operation `40761589-f9c6-4c42-80aa-34c46548b1cb`, state **succeeded** at `2026-12-30T00:28:04.183Z`.
+- Live check 6 languages: PASS for `2fa638ca4e76dd3d`, entry `/assets/index-r8LYl0HY.js` (same output as `/tmp/r574-live-check.log`).
