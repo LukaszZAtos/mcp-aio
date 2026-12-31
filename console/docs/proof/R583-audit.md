@@ -45,4 +45,6 @@
 
 ## Final CI and Site version record
 
-Pending final CI run after this proof commit; updated in the follow-up docs commit.
+- CI run `52897824602` on proof commit `4b7e6a1f`: **success** (34/34 jobs, completed 2026-12-31T04:07:21Z).
+- Site version run `52897824527` on proof commit `4b7e6a1f`: **success**.
+- Distribution run `52897824432` initial container-image job failed on a transient registry error (`blob unknown to registry` in "Tag and push"; npm tarball and composite action passed); failed jobs were rerun. The CI job above is the gate for push/run/tests; Distribution is checked separately.
