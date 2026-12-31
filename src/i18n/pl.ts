@@ -312,9 +312,9 @@ export const pl: Copy = {
     },
     languages: {
       title: 'Domyślnie polski, sześć języków w konsoli',
-      subInline: 'Jeden katalog na j\u0119zyk, 9 082 kluczy, prze\u0142\u0105czanie bez prze\u0142adowania.',
+      subInline: 'Jeden katalog na j\u0119zyk, 9 118 kluczy, prze\u0142\u0105czanie bez prze\u0142adowania.',
       stats: [
-        { value: '9 082', label: 'kluczy w ka\u017cdym katalogu', note: 'pl.ts jest list\u0105 kluczy; en.ts, de.ts, es.ts, uk.ts i fr.ts maj\u0105 po tyle samo, 9 082 kluczy.' },
+        { value: '9 118', label: 'kluczy w ka\u017cdym katalogu', note: 'pl.ts jest list\u0105 kluczy; en.ts, de.ts, es.ts, uk.ts i fr.ts maj\u0105 po tyle samo, 9 118 kluczy.' },
         { value: '6', label: 'aktywnych języków', note: 'pl, en, de, es, uk i fr są podłączone w console/src/lib/i18n.ts.' },
         { value: '53', label: 'tras konsoli', note: 'Konsola ma dzi\u015b 53 trasy i 52 widoki; audyt z 18 grudnia 2026 obj\u0105\u0142 50 z nich przy 375/768/1024/1440 px w sze\u015bciu j\u0119zykach: 0 przepe\u0142nie\u0144, 0 polskiego tekstu po angielsku i 0 uwag uk\u0142adu.' },
         { value: '14', label: 'polskich liter w kodzie', note: 'Jeden plik, src/server/trace-prompt-optimizer.ts. Lista zaległości pozwala im maleć, nigdy rosnąć.' },

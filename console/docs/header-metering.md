@@ -59,17 +59,36 @@ Response headers include `X-MCP-AIO-Export-Version`, `X-MCP-AIO-Row-Limit` and
 `X-MCP-AIO-Rows-Truncated`. Invalid format, time bounds or limit return HTTP
 400; CSV downloads use `mcp-metering-headers-<date>.csv`.
 
-## Console UI
+## R590 admin overview and Costs panel
 
-The Costs view (metering) renders `HeaderMeteringPanel` (`data-header-metering`):
-method and name filter inputs (`data-metering-filter-method`,
-`data-metering-filter-name`) with Filter/Clear buttons, CSV and JSON export
-buttons, a Polish pluralized summary (`r583.metering.summary.*`), a separate
-mismatch indicator (`data-header-metering-mismatches` with
-`r583.metering.mismatches.*`), the export version label, and the table columns
-Method, Tool name, Source, Calls, Errors, Tokens, Cost USD, Mismatches
-(`data-header-metering-table`). Labels are translated in all six console
-languages (8,993 keys, 0 gaps).
+R590 adds `GET /api/metering/headers/overview` with `traces:read` and admin
+scope (a non-admin token gets 403). It accepts `period=24h|7d|30d|all` or
+`from`/`to`, `method`, `name` and `limit`, and returns:
+
+- `report` fields spread at the top level (`summary`, `byMethod`, `byName`,
+  `rows`, `paging`) with `summary.missingHeaders`, `byMethod[].missingHeaders`
+  and `byName[].missingHeaders` counting `body-fallback` calls separately;
+- `methodBreakdown` buckets `tools/call`, `tools/list`, `resources/read` and
+  `other` with calls/requests, errors, tokens, cost USD, missing headers,
+  mismatches, rejected and the raw methods in `other`;
+- `topTools.byCalls` and `topTools.byCost` (top 10 tools by real trace calls and
+  cost), plus `period` with the applied key and ISO bounds;
+- `policy` with mode (`error`/`log-only`), requests, with-headers, missing
+  headers, mismatches, method/name mismatches, log-only allowed, rejected,
+  traced mismatches, rates, error count and `auditLink: /?view=audit`;
+- `auditExamples`: up to 10 recent trace events with state
+  `missing-header` or `mismatch`, method, name, tool, key id and audit link.
+
+The Costs view renders `HeaderMeteringPanel` (`data-header-metering`). It calls
+the admin overview, hides itself completely on 403, and shows a period select
+(`data-metering-period`), method/name filters, CSV/JSON export, summary and
+separate mismatch/missing-header badges, the compact method breakdown table
+(`data-metering-method-breakdown`), top tools by calls and cost
+(`data-metering-top-calls`, `data-metering-top-cost`), the policy block
+(`data-metering-policy`) with missing-header/mismatch counts, rejected count,
+audit examples link (`data-metering-audit-link`) and latest examples, plus a
+collapsible detail table. Six-language labels (`r590.metering.*`) use Polish
+plural forms; the console has 9,086 keys, 0 gaps.
 
 ## Tests and proof
 
@@ -77,4 +96,8 @@ languages (8,993 keys, 0 gaps).
 mismatch mode and covers: matching headers keyed by header; missing headers
 falling back to the body; a header/body mismatch visible in traces, the
 mismatch counter, and budget attribution; and JSON/CSV export with method/name
-filter, row limit and export version. Proof: `console/docs/proof/R583-audit.md`.
+filter, row limit and export version. `console/tests/r590-header-metering-overview.test.ts`
+covers metric growth per method and name, missing header not breaking the call,
+mismatch counted not as an error, period filter, top tools, policy counts and
+audit examples, plus 403 for a non-admin token. Proofs:
+`console/docs/proof/R583-audit.md`, `console/docs/proof/R590-header-metering-audit.md`.

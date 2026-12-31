@@ -9,6 +9,7 @@ import {
   HEADER_METERING_EXPORT_VERSION,
   HEADER_METERING_MAX_LIMIT,
   renderHeaderMeteringCsv,
+  resolveHeaderMeteringAttribution,
 } from '../../../agent-env-mcp-server/src/lib/header-metering.js'
 
 export interface R569Deps {
@@ -18,6 +19,7 @@ export interface R569Deps {
   buildUsageBudget: any
   computeBudgetHistoryForecast: any
   headerCompatibilitySnapshot: any
+  headerMethodRowsInRange: any
   describeError: any
   hasScope: any
   ownerAccessFor: any
@@ -25,6 +27,7 @@ export interface R569Deps {
   renderPrometheusMetrics: any
   requireAdminScope: any
   requireScope: any
+  resolveHeaderMismatchRuntime: any
   resolveTokenBudgetConfig: any
   sendRedactedJson: any
   shortTokenLabel: any
@@ -42,6 +45,7 @@ export function register(app: Express, deps: R569Deps): void {
     buildUsageBudget,
     computeBudgetHistoryForecast,
     headerCompatibilitySnapshot,
+    headerMethodRowsInRange,
     describeError,
     hasScope,
     ownerAccessFor,
@@ -49,6 +53,7 @@ export function register(app: Express, deps: R569Deps): void {
     renderPrometheusMetrics,
     requireAdminScope,
     requireScope,
+    resolveHeaderMismatchRuntime,
     resolveTokenBudgetConfig,
     sendRedactedJson,
     shortTokenLabel,
@@ -236,6 +241,274 @@ export function register(app: Express, deps: R569Deps): void {
   }
   app.get('/api/metering/headers', requireScope('traces:read'), headerMeteringHandler)
   app.get('/api/mcp/headers/metering', requireScope('traces:read'), headerMeteringHandler)
+
+  // R590: admin-only Costs overview of SEP-2243 header metering.
+  // Reads per-method/per-name usage plus all-method compatibility counters,
+  // returns compact period-filtered buckets, top tools by calls/cost and the
+  // mismatch/missing-header policy with audit examples. Non-admin callers get
+  // 403 from requireAdminScope, and the Costs panel hides itself on 403.
+  app.get('/api/metering/headers/overview', requireScope('traces:read'), requireAdminScope, async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parseBound = (raw: unknown): number | null | 'invalid' => {
+      if (typeof raw !== 'string' || !raw.trim()) return null
+      const trimmed = raw.trim()
+      if (/^\d+$/.test(trimmed)) return Number(trimmed)
+      const parsed = Date.parse(trimmed)
+      return Number.isFinite(parsed) ? parsed : 'invalid'
+    }
+    try {
+      const access = ownerAccessFor(req)
+      const rawPeriod = typeof req.query.period === 'string' ? req.query.period.trim().toLowerCase() : ''
+      const periodKey = rawPeriod || 'all'
+      const periodDurationsMs: Record<string, number> = {
+        '24h': 24 * 60 * 60 * 1000,
+        '7d': 7 * 24 * 60 * 60 * 1000,
+        '30d': 30 * 24 * 60 * 60 * 1000,
+        all: 0,
+      }
+      if (!(periodKey in periodDurationsMs)) {
+        sendRedactedJson(res, 400, {
+          ok: false,
+          code: 'INVALID_METERING_PERIOD',
+          error: 'period must be 24h, 7d, 30d or all.',
+        })
+        return
+      }
+      const parsedFrom = parseBound(req.query.from ?? req.query.since)
+      const parsedTo = parseBound(req.query.to ?? req.query.until)
+      if (
+        parsedFrom === 'invalid' ||
+        parsedTo === 'invalid' ||
+        (typeof parsedFrom === 'number' && typeof parsedTo === 'number' && parsedFrom > parsedTo)
+      ) {
+        sendRedactedJson(res, 400, {
+          ok: false,
+          code: 'INVALID_METERING_TIME_FILTER',
+          error: 'from and to must be valid timestamps with from not after to.',
+        })
+        return
+      }
+      const nowMs = Date.now()
+      const fromMs =
+        typeof parsedFrom === 'number'
+          ? parsedFrom
+          : periodDurationsMs[periodKey]! > 0
+            ? nowMs - periodDurationsMs[periodKey]!
+            : null
+      const toMs = typeof parsedTo === 'number' ? parsedTo : null
+      const methodFilter = typeof req.query.method === 'string' && req.query.method.trim()
+        ? req.query.method.trim().slice(0, 120)
+        : null
+      const rawName = typeof req.query.name === 'string' && req.query.name.trim()
+        ? req.query.name.trim()
+        : typeof req.query.tool === 'string' && req.query.tool.trim()
+          ? req.query.tool.trim()
+          : null
+      const nameFilter = rawName ? rawName.slice(0, 200) : null
+      const rawTokenId = typeof req.query.tokenId === 'string' && req.query.tokenId.trim()
+        ? req.query.tokenId.trim()
+        : typeof req.query.keyId === 'string' && req.query.keyId.trim()
+          ? req.query.keyId.trim()
+          : null
+      const keyFilter = access.operator && rawTokenId ? rawTokenId.slice(0, 120) : null
+      const runtime = await resolveHeaderMismatchRuntime(nowMs)
+      const state = stores.runtimeSettings.getState() as any
+      const snapshot = headerCompatibilitySnapshot(
+        state.mcpHeaderMismatchAlertThresholdPct ?? 5,
+        runtime.mode,
+        state.mcpNewClientDiscrepancyThreshold ?? 3,
+        60,
+        state.mcpHeaderMethodMismatchThresholds ?? {},
+        state.mcpHeaderMethodMaxMismatchThresholds ?? {},
+      ) as Record<string, any>
+      const hasRange = fromMs !== null || toMs !== null
+      const compatRows: Array<Record<string, any>> = hasRange
+        ? ((headerMethodRowsInRange(fromMs, toMs) as Array<Record<string, any>>) ?? [])
+        : ((snapshot.byMethod as Array<Record<string, any>>) ?? [])
+      const sumCompat = hasRange
+        ? compatRows.reduce(
+            (acc, row) => {
+              acc.requests += Math.max(0, Number(row.requests) || 0)
+              acc.withHeaders += Math.max(0, Number(row.withHeaders) || 0)
+              acc.headerless += Math.max(0, Number(row.headerless) || 0)
+              acc.mismatches += Math.max(0, Number(row.mismatches) || 0)
+              acc.methodMismatches += Math.max(0, Number(row.methodMismatches) || 0)
+              acc.nameMismatches += Math.max(0, Number(row.nameMismatches) || 0)
+              acc.logOnlyAllowed += Math.max(0, Number(row.logOnlyAllowed) || 0)
+              acc.rejected += Math.max(0, Number(row.rejected) || 0)
+              return acc
+            },
+            {
+              requests: 0,
+              withHeaders: 0,
+              headerless: 0,
+              mismatches: 0,
+              methodMismatches: 0,
+              nameMismatches: 0,
+              logOnlyAllowed: 0,
+              rejected: 0,
+            },
+          )
+        : {
+            requests: Math.max(0, Number(snapshot.requests) || 0),
+            withHeaders: Math.max(0, Number(snapshot.withHeaders) || 0),
+            headerless: Math.max(0, Number(snapshot.headerless) || 0),
+            mismatches: Math.max(0, Number(snapshot.mismatches) || 0),
+            methodMismatches: Math.max(0, Number(snapshot.methodMismatches) || 0),
+            nameMismatches: Math.max(0, Number(snapshot.nameMismatches) || 0),
+            logOnlyAllowed: Math.max(0, Number(snapshot.logOnlyAllowed) || 0),
+            rejected: Math.max(0, Number(snapshot.rejected) || 0),
+          }
+      const events = await stores.traces.read({ limit: 20000, access })
+      const report = buildHeaderMeteringReport(events as any[], {
+        method: methodFilter,
+        name: nameFilter,
+        keyId: keyFilter,
+        fromMs,
+        toMs,
+        limit: 200,
+        rejectedHeaderMismatches: sumCompat.rejected,
+        nowMs,
+      })
+      const bucketNames = ['tools/call', 'tools/list', 'resources/read', 'other'] as const
+      const bucketMap = new Map<
+        string,
+        {
+          bucket: string
+          requests: number
+          calls: number
+          errors: number
+          tokens: number
+          costUsd: number
+          missingHeaders: number
+          mismatches: number
+          rejected: number
+          methods: Array<{ method: string; requests: number; missingHeaders: number; mismatches: number; rejected: number }>
+        }
+      >()
+      for (const bucket of bucketNames) {
+        bucketMap.set(bucket, {
+          bucket,
+          requests: 0,
+          calls: 0,
+          errors: 0,
+          tokens: 0,
+          costUsd: 0,
+          missingHeaders: 0,
+          mismatches: 0,
+          rejected: 0,
+          methods: [],
+        })
+      }
+      for (const row of compatRows) {
+        const method = String(row.method || 'unknown')
+        const group = (bucketNames as readonly string[]).includes(method) ? method : 'other'
+        const bucket = bucketMap.get(group)!
+        const requests = Math.max(0, Number(row.requests) || 0)
+        const missingHeaders = Math.max(0, Number(row.headerless) || 0)
+        const mismatches = Math.max(0, Number(row.mismatches) || 0)
+        const rejected = Math.max(0, Number(row.rejected) || 0)
+        bucket.requests += requests
+        bucket.calls += requests
+        bucket.missingHeaders += missingHeaders
+        bucket.mismatches += mismatches
+        bucket.rejected += rejected
+        bucket.methods.push({ method, requests, missingHeaders, mismatches, rejected })
+      }
+      for (const row of report.byMethod) {
+        const group = (bucketNames as readonly string[]).includes(row.method) ? row.method : 'other'
+        const bucket = bucketMap.get(group)
+        if (!bucket) continue
+        bucket.errors += row.errors
+        bucket.tokens += row.tokens
+        bucket.costUsd = Number((bucket.costUsd + row.costUsd).toFixed(6))
+      }
+      const methodBreakdown = bucketNames.map((name) => {
+        const bucket = bucketMap.get(name)!
+        return { ...bucket, methods: [...bucket.methods].sort((a, b) => b.requests - a.requests || a.method.localeCompare(b.method)) }
+      })
+      const toolRows = report.byName
+        .filter((row): row is typeof row & { name: string } => typeof row.name === 'string' && row.name.length > 0)
+        .map((row) => ({
+          name: row.name,
+          calls: row.calls,
+          errors: row.errors,
+          tokens: row.tokens,
+          costUsd: row.costUsd,
+          missingHeaders: row.missingHeaders,
+          mismatches: row.mismatches,
+        }))
+      const topByCalls = [...toolRows]
+        .sort((a, b) => b.calls - a.calls || b.costUsd - a.costUsd || a.name.localeCompare(b.name))
+        .slice(0, 10)
+      const topByCost = [...toolRows]
+        .sort((a, b) => b.costUsd - a.costUsd || b.calls - a.calls || a.name.localeCompare(b.name))
+        .slice(0, 10)
+      const auditExamples: Array<Record<string, unknown>> = []
+      for (const event of events as any[]) {
+        if (event.kind !== 'tool' || event.meta?.dispatched === true) continue
+        const tsMs = Date.parse(event.ts)
+        if (fromMs !== null && (!Number.isFinite(tsMs) || tsMs < fromMs)) continue
+        if (toMs !== null && (!Number.isFinite(tsMs) || tsMs > toMs)) continue
+        const attribution = resolveHeaderMeteringAttribution(event)
+        if (methodFilter && attribution.method !== methodFilter) continue
+        if (nameFilter && (attribution.name ?? '') !== nameFilter) continue
+        if (keyFilter && attribution.keyId !== keyFilter) continue
+        if (attribution.source !== 'body-fallback' && !attribution.mismatch) continue
+        auditExamples.push({
+          eventId: event.id ?? null,
+          ts: event.ts,
+          state: attribution.mismatch ? 'mismatch' : 'missing-header',
+          method: attribution.method,
+          name: attribution.name,
+          tool: event.tool ?? null,
+          keyId: attribution.keyId,
+          auditLink: '/?view=audit',
+        })
+      }
+      auditExamples.sort((a, b) => String(b.ts ?? '').localeCompare(String(a.ts ?? '')))
+      const examples = auditExamples.slice(0, 10)
+      const policy = {
+        mode: runtime.mode,
+        baseMode: runtime.baseMode,
+        logOnlyUntil: runtime.logOnlyUntil,
+        blocking: runtime.mode !== 'log-only',
+        requests: sumCompat.requests,
+        withHeaders: sumCompat.withHeaders,
+        missingHeaders: sumCompat.headerless,
+        missingHeaderPct: sumCompat.requests > 0 ? Math.round((sumCompat.headerless / sumCompat.requests) * 10000) / 100 : 0,
+        mismatches: sumCompat.mismatches,
+        mismatchPct: sumCompat.requests > 0 ? Math.round((sumCompat.mismatches / sumCompat.requests) * 10000) / 100 : 0,
+        methodMismatches: sumCompat.methodMismatches,
+        nameMismatches: sumCompat.nameMismatches,
+        logOnlyAllowed: sumCompat.logOnlyAllowed,
+        rejected: sumCompat.rejected,
+        tracedMismatches: report.summary.mismatch.traced,
+        missingHeaderCalls: report.summary.missingHeaders,
+        auditLink: '/?view=audit',
+        errorCountUnchanged: report.summary.errors,
+      }
+      res.setHeader('X-MCP-AIO-Export-Version', String(HEADER_METERING_EXPORT_VERSION))
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...report,
+        admin: true,
+        period: {
+          key: periodKey,
+          from: fromMs === null ? null : new Date(fromMs).toISOString(),
+          to: toMs === null ? null : new Date(toMs).toISOString(),
+        },
+        policy,
+        methodBreakdown,
+        topTools: { byCalls: topByCalls, byCost: topByCost },
+        auditExamples: examples,
+        auditLink: '/?view=audit',
+        compatibilityMethods: compatRows,
+      })
+    } catch (error: any) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
 
   // R223 (G4): admin-only operator alerts read: recent budget/SLO alert events
   // plus per-token budgets with the current-rate forecast in each snapshot.

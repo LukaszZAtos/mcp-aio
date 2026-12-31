@@ -63,6 +63,7 @@ export interface HeaderMeteringReport {
     costUsd: number
     methods: number
     names: number
+    missingHeaders: number
     mismatch: {
       traced: number
       rejected: number
@@ -80,6 +81,7 @@ export interface HeaderMeteringReport {
     errors: number
     tokens: number
     costUsd: number
+    missingHeaders: number
     mismatches: number
   }>
   byName: Array<{
@@ -88,6 +90,7 @@ export interface HeaderMeteringReport {
     errors: number
     tokens: number
     costUsd: number
+    missingHeaders: number
     mismatches: number
   }>
   rows: HeaderMeteringRow[]
@@ -207,6 +210,7 @@ export function buildHeaderMeteringReport(
   let overflowDropped = 0
   let overflowHit = false
   let tracedMismatches = 0
+  let missingHeaders = 0
   let calls = 0
   let errors = 0
   let tokens = 0
@@ -236,7 +240,9 @@ export function buildHeaderMeteringReport(
     resultTokens += eventResultTokens
     costUsd = roundUsd(costUsd + eventCost)
     const eventMismatch = attribution.mismatch ? 1 : 0
+    const eventMissingHeader = attribution.source === 'body-fallback' ? 1 : 0
     if (eventMismatch) tracedMismatches += 1
+    if (eventMissingHeader) missingHeaders += 1
     const duration = Math.max(0, Number(event.durationMs) || 0)
 
     const groupKey = `${attribution.keyId}\u0000${attribution.method}\u0000${attribution.name ?? ''}\u0000${attribution.source}`
@@ -280,25 +286,27 @@ export function buildHeaderMeteringReport(
 
     let methodRow = methodMap.get(attribution.method)
     if (!methodRow) {
-      methodRow = { method: attribution.method, calls: 0, errors: 0, tokens: 0, costUsd: 0, mismatches: 0 }
+      methodRow = { method: attribution.method, calls: 0, errors: 0, tokens: 0, costUsd: 0, missingHeaders: 0, mismatches: 0 }
       methodMap.set(attribution.method, methodRow)
     }
     methodRow.calls += 1
     if (isError) methodRow.errors += 1
     methodRow.tokens += eventTokens
     methodRow.costUsd = roundUsd(methodRow.costUsd + eventCost)
+    methodRow.missingHeaders += eventMissingHeader
     methodRow.mismatches += eventMismatch
 
     const nameKey = attribution.name ?? ''
     let nameRow = nameMap.get(nameKey)
     if (!nameRow) {
-      nameRow = { name: attribution.name, calls: 0, errors: 0, tokens: 0, costUsd: 0, mismatches: 0 }
+      nameRow = { name: attribution.name, calls: 0, errors: 0, tokens: 0, costUsd: 0, missingHeaders: 0, mismatches: 0 }
       nameMap.set(nameKey, nameRow)
     }
     nameRow.calls += 1
     if (isError) nameRow.errors += 1
     nameRow.tokens += eventTokens
     nameRow.costUsd = roundUsd(nameRow.costUsd + eventCost)
+    nameRow.missingHeaders += eventMissingHeader
     nameRow.mismatches += eventMismatch
   }
 
@@ -349,6 +357,7 @@ export function buildHeaderMeteringReport(
       costUsd,
       methods: methodMap.size,
       names: nameMap.size,
+      missingHeaders,
       mismatch: {
         traced: tracedMismatches,
         rejected: rejectedHeaderMismatches,

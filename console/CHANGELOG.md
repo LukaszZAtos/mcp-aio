@@ -5,8 +5,15 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
-_R586 is the compact site header fix; R587 is the default budget policy in the Access view (renumbered from R586; commits and deploys unchanged); R589 is the tool definition hash gate (default-on for tools, approval panel hash/changed fields/scans and explicit confirmation); R591 is the per-key hard cost limit enforced on every tool call with Costs/Access usage panels and rejection audit._
+_R586 is the compact site header fix; R587 is the default budget policy in the Access view (renumbered from R586; commits and deploys unchanged); R589 is the tool definition hash gate (default-on for tools, approval panel hash/changed fields/scans and explicit confirmation); R590 is the header metering follow-up (per-method/per-name Costs breakdown, top tools by calls/cost, period filter, mismatch/missing-header policy and admin-only 403); R591 is the per-key hard cost limit enforced on every tool call with Costs/Access usage panels and rejection audit._
 
+
+### R590 Header metering follow-up: methods, top tools and mismatch policy (31 December 2026)
+
+- **R590-001 server metering states**: `Mcp-Method` and `Mcp-Name` stay the attribution source on every `/mcp` request; the trace report adds `summary.missingHeaders`, `byMethod[].missingHeaders` and `byName[].missingHeaders` (`body-fallback` calls) beside the existing `header`, `body-fallback` and `header-mismatch` states. A missing header or a mismatch is counted separately and is never a call error; limits, hard cutoffs and blocking behavior do not change.
+- **R590-002 admin Costs overview API**: new `GET /api/metering/headers/overview` (`traces:read` + admin scope, non-admin gets 403) returns period-filtered (`period=24h|7d|30d|all` or `from`/`to`) method buckets (`tools/call`, `tools/list`, `resources/read`, `other`), top tools by calls and cost from real trace metrics, the mismatch/missing-header policy summary (mode, missing headers, mismatches, method/name mismatches, log-only allowed, rejected, rates) and audit examples with `auditLink: /?view=audit`. Existing `/api/metering/headers` JSON/CSV export stays unchanged.
+- **R590-003 Costs panel**: `HeaderMeteringPanel` (`data-header-metering`) now calls the admin overview, hides itself completely when the API returns 403, adds a period select, compact retro-terminal method breakdown table, top tools by calls and by cost, a mismatch policy block with missing-header/mismatch counters and an audit examples link, Polish plural forms and six-language labels (36 new `r590.metering.*` keys; 9,118 keys total after merging R591, 0 gaps).
+- **R590-004 tests and docs**: new `console/tests/r590-header-metering-overview.test.ts` (added to the console plan/shard 4) covers metric growth per method and name, mismatch as a counter not an error, missing header not breaking the call, period filter, top tools, policy counts/audit examples and 403 for a non-admin token. Root site key-count copy and structured data refreshed to 9,118 keys; queue continues R592 context pack in the token limit (R591 delivered per-key hard cost limit in parallel). Proof `console/docs/proof/R590-header-metering-audit.md` with PL/EN/DE screenshots.
 
 ### R591 Per-key hard cost limit (31 December 2026)
 

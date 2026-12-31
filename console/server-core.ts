@@ -3761,7 +3761,7 @@ export async function createMcpAioApp(
   // R9 costs view: token budgets, current session usage, last call cost and the
   // token_savings_report payload, read from the same TraceStore methods the
   // server tools use. Nothing is added to the tool responses.
-  await (await import('./src/server/routes/r569-routes-18414.js')).register(app, { TOOL_GROUPS, app, buildTokenBudgetRows, buildUsageBudget, computeBudgetHistoryForecast, describeError, hasScope, headerCompatibilitySnapshot, ownerAccessFor, reconcileGateExpiry, renderPrometheusMetrics, requireAdminScope, requireScope, resolveTokenBudgetConfig, sendRedactedJson, shortTokenLabel, stores, summarizeBudgetRange, tokenBudgetFromConfig, tokenBudgetWindow, tokenBudgetsPayload })
+  await (await import('./src/server/routes/r569-routes-18414.js')).register(app, { TOOL_GROUPS, app, buildTokenBudgetRows, buildUsageBudget, computeBudgetHistoryForecast, describeError, hasScope, headerCompatibilitySnapshot, headerMethodRowsInRange, ownerAccessFor, reconcileGateExpiry, renderPrometheusMetrics, requireAdminScope, requireScope, resolveHeaderMismatchRuntime, resolveTokenBudgetConfig, sendRedactedJson, shortTokenLabel, stores, summarizeBudgetRange, tokenBudgetFromConfig, tokenBudgetWindow, tokenBudgetsPayload })
 
   const applyTokenBudget = async (req: Request, res: Response, tokenId: string): Promise<void> => {
     try {

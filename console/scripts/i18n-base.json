@@ -14263,5 +14263,185 @@
     "key": "r591.budget.policy.warning",
     "pl": "ostrzeżenie",
     "en": "warning"
+  },
+  {
+    "key": "r590.metering.title",
+    "pl": "Metering nagłówków: metody i narzędzia",
+    "en": "Header metering: methods and tools"
+  },
+  {
+    "key": "r590.metering.hint",
+    "pl": "Zużycie wg Mcp-Method i Mcp-Name, rozbicie metod, top narzędzi i polityka niezgodności. Limity i blokowanie bez zmian.",
+    "en": "Usage by Mcp-Method and Mcp-Name, method breakdown, top tools and mismatch policy. Limits and blocking stay unchanged."
+  },
+  {
+    "key": "r590.metering.periodLabel",
+    "pl": "Okres",
+    "en": "Period"
+  },
+  {
+    "key": "r590.metering.period.24h",
+    "pl": "24 godziny",
+    "en": "24 hours"
+  },
+  {
+    "key": "r590.metering.period.7d",
+    "pl": "7 dni",
+    "en": "7 days"
+  },
+  {
+    "key": "r590.metering.period.30d",
+    "pl": "30 dni",
+    "en": "30 days"
+  },
+  {
+    "key": "r590.metering.period.all",
+    "pl": "Cały czas",
+    "en": "All time"
+  },
+  {
+    "key": "r590.metering.methodsTitle",
+    "pl": "Rozbicie po metodzie",
+    "en": "Method breakdown"
+  },
+  {
+    "key": "r590.metering.other",
+    "pl": "Pozostałe",
+    "en": "Other"
+  },
+  {
+    "key": "r590.metering.requestsColumn",
+    "pl": "Żądania",
+    "en": "Requests"
+  },
+  {
+    "key": "r590.metering.missingShort",
+    "pl": "Bez nagłówka",
+    "en": "No header"
+  },
+  {
+    "key": "r590.metering.topToolsTitle",
+    "pl": "Top narzędzi",
+    "en": "Top tools"
+  },
+  {
+    "key": "r590.metering.topCallsTitle",
+    "pl": "Po wywołaniach",
+    "en": "By calls"
+  },
+  {
+    "key": "r590.metering.topCostTitle",
+    "pl": "Po koszcie",
+    "en": "By cost"
+  },
+  {
+    "key": "r590.metering.noTools",
+    "pl": "Brak wywołań narzędzi w tym okresie.",
+    "en": "No tool calls in this period."
+  },
+  {
+    "key": "r590.metering.policyTitle",
+    "pl": "Polityka niezgodności",
+    "en": "Mismatch policy"
+  },
+  {
+    "key": "r590.metering.policyHint",
+    "pl": "Brak nagłówka i niezgodność nagłówek/ciało to osobne stany, nie błąd wywołania. Tryb steruje tylko odrzucaniem, nie limitami.",
+    "en": "A missing header and a header/body mismatch are separate states, not call errors. The mode only controls rejection, not limits."
+  },
+  {
+    "key": "r590.metering.policyMode",
+    "pl": "Tryb",
+    "en": "Mode"
+  },
+  {
+    "key": "r590.metering.policyModeError",
+    "pl": "Odrzucaj (błąd)",
+    "en": "Reject (error)"
+  },
+  {
+    "key": "r590.metering.policyModeLogOnly",
+    "pl": "Tylko log",
+    "en": "Log only"
+  },
+  {
+    "key": "r590.metering.missing.one",
+    "pl": "{count} wywołanie bez nagłówka",
+    "en": "{count} call without header"
+  },
+  {
+    "key": "r590.metering.missing.few",
+    "pl": "{count} wywołania bez nagłówka",
+    "en": "{count} calls without header"
+  },
+  {
+    "key": "r590.metering.missing.many",
+    "pl": "{count} wywołań bez nagłówka",
+    "en": "{count} calls without header"
+  },
+  {
+    "key": "r590.metering.missing.other",
+    "pl": "{count} wywołania bez nagłówka",
+    "en": "{count} calls without header"
+  },
+  {
+    "key": "r590.metering.mismatches.one",
+    "pl": "{count} niezgodność",
+    "en": "{count} mismatch"
+  },
+  {
+    "key": "r590.metering.mismatches.few",
+    "pl": "{count} niezgodności",
+    "en": "{count} mismatches"
+  },
+  {
+    "key": "r590.metering.mismatches.many",
+    "pl": "{count} niezgodności",
+    "en": "{count} mismatches"
+  },
+  {
+    "key": "r590.metering.mismatches.other",
+    "pl": "{count} niezgodności",
+    "en": "{count} mismatches"
+  },
+  {
+    "key": "r590.metering.rejected",
+    "pl": "Odrzucone",
+    "en": "Rejected"
+  },
+  {
+    "key": "r590.metering.auditLink",
+    "pl": "Zobacz przykłady w audycie",
+    "en": "View examples in audit"
+  },
+  {
+    "key": "r590.metering.examplesTitle",
+    "pl": "Ostatnie przykłady",
+    "en": "Recent examples"
+  },
+  {
+    "key": "r590.metering.examplesEmpty",
+    "pl": "Brak przykładów w tym okresie.",
+    "en": "No examples in this period."
+  },
+  {
+    "key": "r590.metering.stateMissing",
+    "pl": "Bez nagłówka",
+    "en": "No header"
+  },
+  {
+    "key": "r590.metering.stateMismatch",
+    "pl": "Niezgodność",
+    "en": "Mismatch"
+  },
+  {
+    "key": "r590.metering.details",
+    "pl": "Szczegóły po metodzie, nazwie i źródle",
+    "en": "Details by method, name and source"
+  },
+  {
+    "key": "r590.metering.fromLabel",
+    "pl": "od",
+    "en": "from"
   }
 ]
