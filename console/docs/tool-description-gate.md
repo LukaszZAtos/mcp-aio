@@ -145,6 +145,21 @@ Resources, prompts and skills keep the old description-only hash even when the f
 
 Tests: `tests/r581-gate-metadata.test.ts` covers flag-off compatibility, input-schema-only block, title/annotations/output-schema blocks, canonical no-op changes, one-time migration and restart idempotence. Proof: `console/docs/proof/R581-audit.md`.
 
+## R582 metadata poisoning scan (second gate direction)
+
+`scanToolDefinitionMetadata` in `console/agent-env-mcp-server/src/lib/tool-description-guard.ts` scans bounded text from the tool `description`, `title`, string annotation values and `description`/`title` fields inside `inputSchema`/`outputSchema` (limits: 80 fields, 2,000 characters per field, depth 8; deduplicated findings capped at 20):
+
+- hidden characters and untrusted signals in any metadata field -> `hidden-text` / `prompt-injection` / `obfuscation` findings with severity `high` and `suspicious: true`;
+- annotation contradictions (`readOnlyHint=true` with `destructiveHint=true`, `readOnlyHint=true` with state-changing verbs, `destructiveHint=false` with destructive verbs) -> `annotation-contradiction` severity `medium`;
+- title/description cue contradictions -> `title-description-mismatch` severity `medium`.
+
+Each finding carries the `field` path (for example `title`, `inputSchema.properties.key.description`, `annotations`). The existing description scan still runs; the gate combines both finding sets, stores `metadataScan` on approved/pending records and decisions, and copies it through approve, unapprove, expire and restore. `GET /api/tool-description-gate` status adds an aggregate `metadataScan` block (`toolsScanned`, `toolsWithFindings`, `findingCount`, `classes`, up to 100 sorted `findings` with subject/field/class/severity/reason), and the ConfigAuditPanel renders it under `data-gate-metadata-scan`.
+
+**Metering (no new blocking):** the gate result is copied into per-request storage as `toolGate`; trace `meta.toolDescriptionGate.metadataScan` (compact: suspicious, fieldsScanned, classes, first 10 findings), refusal payload `metadataScan`, structured log line `toolDescriptionGate`, and `/api/observability/tools` (`toolDescriptionGate.metadataScan`) expose the scan. Metadata findings do not add a new block path outside the existing approval gate: they are advisory findings on pending/approved records, and an approved tool is allowed even when it has medium or high findings. Hashing/flag behavior from R581 is unchanged.
+
+Baseline on the 399-tool snapshot: `suspicious: 0`; 10 advisory findings (8 `annotation-contradiction`, 2 `title-description-mismatch`) on existing definitions. Tests: `console/tests/r582-metadata-scan.test.ts`; proof: `console/docs/proof/R582-audit.md`.
+
+
 Tests: `tests/tool-description-gate.test.ts` (R550),
 `tests/r551-subject-gate.test.ts` (subject kinds, pending TTL cleanup, resource,
 prompt and skill blocks and approvals), `tests/r552-gate-approve-all.test.ts`

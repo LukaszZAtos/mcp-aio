@@ -128,7 +128,7 @@ import {
 } from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
 import { currentUserLanguage, runWithRequestLang, runWithUserLanguage } from './lib/request-lang.js'
-import { currentMcpHeaderFields, runWithMcpHeaders } from './lib/request-storage.js'
+import { currentMcpHeaderFields, runWithMcpHeaders, setCurrentToolGateMetering } from './lib/request-storage.js'
 import { findUnknownArgument } from './lib/strict-arguments.js'
 import type { ProductLang } from './lib/product-i18n.js'
 import { userLanguageTraceFields, type UserLanguageContext } from './lib/user-language.js'
@@ -2441,6 +2441,30 @@ function installPolicyGuardAndFilter(
           tokenId: mcpRequestStateStorage.getStore()?.tokenId ?? options.mrtr?.tokenId ?? null,
           agent: mcpRequestStateStorage.getStore()?.agent ?? options.agent,
         })
+        const gateMetering = {
+          result: gate.action === 'block' ? 'denied' : 'allowed',
+          tool: name,
+          reason: gate.reason,
+          descriptionHash: gate.hash,
+          mode: gate.mode,
+          findings: gate.findings.map((finding) => finding.class),
+          ...(gate.metadataScan
+            ? {
+                metadataScan: {
+                  suspicious: gate.metadataScan.suspicious,
+                  fieldsScanned: gate.metadataScan.fieldsScanned,
+                  classes: gate.metadataScan.classes,
+                  findings: gate.metadataScan.findings.slice(0, 10).map((finding) => ({
+                    class: finding.class,
+                    severity: finding.severity,
+                    field: finding.field ?? null,
+                    reason: finding.reason.slice(0, 160),
+                  })),
+                },
+              }
+            : {}),
+        }
+        setCurrentToolGateMetering(gateMetering)
         if (gate.action === 'block') {
           const headerFields = currentMcpHeaderFields()
           writeLog({
@@ -2472,14 +2496,7 @@ function installPolicyGuardAndFilter(
             meta: {
               ...userLanguageTraceFields(currentUserLanguage()),
               ...headerFields,
-              toolDescriptionGate: {
-                result: 'denied',
-                tool: name,
-                reason: gate.reason,
-                descriptionHash: gate.hash,
-                mode: gate.mode,
-                findings: gate.findings.map((finding) => finding.class),
-              },
+              toolDescriptionGate: gateMetering,
             },
           })
           const subjectKind = gate.subjectKind ?? 'tool'
@@ -2496,6 +2513,7 @@ function installPolicyGuardAndFilter(
             reason: gate.reason,
             descriptionHash: gate.hash,
             findings: gate.findings,
+            ...(gate.metadataScan ? { metadataScan: gate.metadataScan } : {}),
             mode: gate.mode,
             arguments: rawArgs,
             invocation: gate.pending?.invocation ?? null,

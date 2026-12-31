@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "suiteVersion": "0.2.0",
+  "suiteGitHead": "42652fa94e5797dab97380c765564ecb2d4ccbbe",
+  "auditDate": "2026-12-19",
+  "baseCommit": "c841a1b9",
+  "source": "R291 saved audit artifacts (fixture adapter R264, baseline R274, summary format R396)",
+  "outputDir": "r291-saved-artifacts",
+  "ok": true,
+  "baseline": {
+    "path": "console/scripts/mcp-conformance-expected-failures.yaml",
+    "entries": 1,
+    "matched": 1,
+    "matchedEntries": [
+      "tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required"
+    ],
+    "unexpected": [],
+    "stale": []
+  },
+  "server": {
+    "2026-07-28": {
+      "passed": 192,
+      "failures": 1,
+      "skipped": 0,
+      "warnings": 0,
+      "info": 0,
+      "totalChecks": 193
+    },
+    "2025-11-25": {
+      "passed": 82,
+      "failures": 0,
+      "skipped": 0,
+      "warnings": 0,
+      "info": 0,
+      "totalChecks": 82
+    }
+  },
+  "authorization": {
+    "2026-07-28": {
+      "passed": 2,
+      "failed": 0,
+      "total": 2
+    },
+    "2025-11-25": {
+      "passed": 2,
+      "failed": 0,
+      "total": 2
+    }
+  }
+}

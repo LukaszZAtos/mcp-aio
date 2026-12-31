@@ -34,7 +34,7 @@ import { runWithResilienceMeta } from './resilience.js'
 import { writeLog } from './structured-log.js'
 import { currentUserLanguage } from './request-lang.js'
 import { userLanguageTraceFields, withContentLanguage } from './user-language.js'
-import { currentMcpHeaderFields } from './request-storage.js'
+import { currentMcpHeaderFields, currentToolGateMetering } from './request-storage.js'
 import {
   childTrace,
   currentTrace,
@@ -222,12 +222,16 @@ export function wrapToolHandlerWithTracing(
       // R8c: the runtime fills this holder with attempts, timeout, circuit and
       // idempotency data; it lands in the trace event `meta` below.
       const resilienceMeta: Record<string, unknown> = {}
-      const baseMeta = (): Record<string, unknown> => ({
-        ...resilienceMeta,
-        ...(nested ? { dispatched: true } : {}),
-        ...userLanguageTraceFields(currentUserLanguage()),
-        ...currentMcpHeaderFields(),
-      })
+      const baseMeta = (): Record<string, unknown> => {
+        const toolGate = currentToolGateMetering()
+        return {
+          ...resilienceMeta,
+          ...(nested ? { dispatched: true } : {}),
+          ...userLanguageTraceFields(currentUserLanguage()),
+          ...currentMcpHeaderFields(),
+          ...(toolGate ? { toolDescriptionGate: toolGate } : {}),
+        }
+      }
 
       // R9: pre-check the session budget before any work runs. A nested call
       // (dispatch inner call) is charged through its outer call instead.

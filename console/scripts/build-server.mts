@@ -318,6 +318,13 @@ if (existsSync(join(consoleRoot, '..', 'src', 'profile-token-cost.generated.json
     join(outDir, 'docs', 'profile-token-cost.generated.json'),
   )
 }
+// R582: the conformance score endpoint reads the pinned summary from docs/.
+if (existsSync(join(consoleRoot, 'docs', 'mcp-conformance-summary.json'))) {
+  await copyFile(
+    join(consoleRoot, 'docs', 'mcp-conformance-summary.json'),
+    join(outDir, 'docs', 'mcp-conformance-summary.json'),
+  )
+}
 
 await rm(join(outDir, 'skills', 'mcp-aio'), { recursive: true, force: true })
 await mkdir(join(outDir, 'skills'), { recursive: true })

@@ -203,6 +203,8 @@ export interface ConformanceSummary {
     path: string | null
     entries: number
     matched: number
+    /** R582: check IDs that matched the pinned baseline, used by the A-F gap list. */
+    matchedEntries?: string[]
     unexpected: string[]
     stale: string[]
   }
@@ -285,6 +287,7 @@ export function buildConformanceSummary(outputDir: string, baselinePath?: string
       path: baselinePath ?? null,
       entries: baselineResult.expected.length + baselineResult.stale.length,
       matched: baselineResult.expected.length,
+      matchedEntries: baselineResult.expected,
       unexpected: baselineResult.unexpected,
       stale: baselineResult.stale,
     },

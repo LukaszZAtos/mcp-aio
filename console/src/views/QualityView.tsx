@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 
 import { formatTimestamp } from '../lib/api'
+import { ConformanceScorePanel } from '../components/ConformanceScorePanel'
 import { ListState } from '../components/ListState'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
 import {
@@ -98,6 +99,8 @@ export function QualityView() {
         <div className="tube-layer tube-scanlines" aria-hidden="true" />
         <div className="tube-layer tube-vignette" aria-hidden="true" />
       </div>
+
+      <ConformanceScorePanel />
 
       <section className="border border-line bg-surface p-4" aria-labelledby="quality-chart-heading">
         <h3 id="quality-chart-heading" className="text-sm font-semibold text-ink">

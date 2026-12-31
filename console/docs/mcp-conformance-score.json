@@ -1,0 +1,169 @@
+{
+  "ok": true,
+  "schemaVersion": 1,
+  "pin": {
+    "suiteVersion": "0.2.0",
+    "expectedSuiteVersion": "0.2.0",
+    "suiteVersionMatches": true,
+    "summaryPath": "console/docs/mcp-conformance-summary.json",
+    "summarySha256": "4c126d3c362016696bd933ff32fdb40c3061c93f4576d503282cd69028d8e1b6",
+    "expectedSummarySha256": "4c126d3c362016696bd933ff32fdb40c3061c93f4576d503282cd69028d8e1b6",
+    "summarySha256Matches": true,
+    "pinned": true,
+    "auditDate": "2026-12-19",
+    "baseCommit": "c841a1b9"
+  },
+  "score": 99.7,
+  "maxScore": 100,
+  "grade": "A",
+  "weights": {
+    "server2026": 50,
+    "server2025": 25,
+    "authorization": 15,
+    "baselineIntegrity": 10
+  },
+  "thresholds": [
+    {
+      "grade": "A",
+      "minScore": 95
+    },
+    {
+      "grade": "B",
+      "minScore": 85
+    },
+    {
+      "grade": "C",
+      "minScore": 70
+    },
+    {
+      "grade": "D",
+      "minScore": 60
+    },
+    {
+      "grade": "F",
+      "minScore": 0
+    }
+  ],
+  "baselinePenalties": {
+    "unexpected": 25,
+    "stale": 15
+  },
+  "components": [
+    {
+      "id": "server2026",
+      "label": "Server conformance 2026-07-28",
+      "weight": 50,
+      "measured": true,
+      "scorePct": 99.5,
+      "points": 49.7,
+      "passed": 192,
+      "failures": 1,
+      "total": 193
+    },
+    {
+      "id": "server2025",
+      "label": "Server conformance 2025-11-25",
+      "weight": 25,
+      "measured": true,
+      "scorePct": 100,
+      "points": 25,
+      "passed": 82,
+      "failures": 0,
+      "total": 82
+    },
+    {
+      "id": "authorization",
+      "label": "Authorization metadata (both revisions)",
+      "weight": 15,
+      "measured": true,
+      "scorePct": 100,
+      "points": 15,
+      "passed": 4,
+      "failures": 0,
+      "total": 4
+    },
+    {
+      "id": "baselineIntegrity",
+      "label": "Expected-failures baseline integrity",
+      "weight": 10,
+      "measured": true,
+      "scorePct": 100,
+      "points": 10,
+      "passed": 1,
+      "failures": 0,
+      "total": 1
+    }
+  ],
+  "server": {
+    "2026-07-28": {
+      "passed": 192,
+      "failures": 1,
+      "skipped": 0,
+      "total": 193,
+      "measured": true
+    },
+    "2025-11-25": {
+      "passed": 82,
+      "failures": 0,
+      "skipped": 0,
+      "total": 82,
+      "measured": true
+    }
+  },
+  "authorization": {
+    "2026-07-28": {
+      "passed": 2,
+      "failed": 0,
+      "total": 2,
+      "measured": true
+    },
+    "2025-11-25": {
+      "passed": 2,
+      "failed": 0,
+      "total": 2,
+      "measured": true
+    }
+  },
+  "baseline": {
+    "entries": 1,
+    "matched": 1,
+    "matchedEntries": [
+      "tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required"
+    ],
+    "unexpected": [],
+    "stale": []
+  },
+  "gaps": [
+    {
+      "requirement": "SEP-2663 tasks-required-task-error (optional Tasks extension)",
+      "checkId": "tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required",
+      "revision": "2026-07-28",
+      "category": "expected-baseline",
+      "severity": "minor",
+      "affectsScore": true,
+      "pointsLost": 0.3,
+      "codeLocation": {
+        "path": "console/scripts/mcp-conformance-fixtures.mjs",
+        "note": "Official fixture adapter; tasks-required-task-error is the optional Tasks fixture semantic difference."
+      },
+      "action": "This is the pinned known semantic difference. Implement the required missing-capability behavior only if product scope and the upstream suite semantics agree; otherwise keep the baseline entry and document it."
+    },
+    {
+      "requirement": "Optional / extension / pending conformance sweep (separate from required grade)",
+      "checkId": null,
+      "revision": null,
+      "category": "not-measured",
+      "severity": "minor",
+      "affectsScore": false,
+      "pointsLost": 0,
+      "codeLocation": {
+        "path": "console/docs/mcp-conformance-extensions.md",
+        "note": "Separate extension/pending/draft sweep, not part of the required A-F score."
+      },
+      "action": "Run the extension sweep and record it separately; it does not change the required A-F grade."
+    }
+  ],
+  "notMeasured": [
+    "optional-extensions"
+  ]
+}

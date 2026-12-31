@@ -1,5 +1,7 @@
 # MCP conformance extension and draft scenario sweep (R291 baseline refresh; R278 / T71 refresh of R271 / T62)
 
+> **R582:** this extension/pending/draft sweep is recorded separately and is not part of the required A-F score. The score lists it as `notMeasured: ["optional-extensions"]` until a separate extension artifact is added; see [mcp-conformance.md](mcp-conformance.md#r582-deterministic-a-f-score-from-the-pinned-summary).
+
 **Date:** 2026-12-19 (R271 initial sweep; R278 / T71 Tasks fixture refresh; R291 baseline refresh after R285)
 **Base commit:** `ace4cd34` (`main` before R291; R291 updates only docs, baseline and proof)
 **Suite:** `@modelcontextprotocol/conformance@0.2.0` (published 2026-12-17, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`, same package as the R263 audit and R271 sweep)

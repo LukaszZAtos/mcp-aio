@@ -28,11 +28,7 @@ import type { fetchProviderModels, runInferenceChatTurn, testInferenceProvider }
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import type { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
-import {
-  EvalReceiptStore,
-  issueEvalReceipt,
-  verifyEvalReceipt,
-} from './agent-env-mcp-server/src/lib/eval-receipt.js'
+import { EvalReceiptStore, issueEvalReceipt, verifyEvalReceipt } from './agent-env-mcp-server/src/lib/eval-receipt.js'
 import type { applyRepoSkillCandidate, evaluateRepoSkillCandidates, repoSkillSlug, scanSkillInstructions } from './agent-env-mcp-server/src/lib/skill-repo-preview.js'
 import {
   SkillProvenanceStore,
@@ -3806,6 +3802,9 @@ export async function createMcpAioApp(
   }
 
   await (await import('./src/server/routes/r569-routes-19084.js')).register(app, { TOOL_GROUPS, app, applyTokenBudget, describeError, isProbeLang, localDiscoveryBaseUrl, markFeedbackEntryForRead, parseFeedbackQuery, probeDiscovery, recordConfigAudit, requireAdminScope, requireOperatorRole, requireScope, sendRedactedJson, stores, withInMemoryMcpClient, z })
+
+  // R582: deterministic A-F conformance score from the pinned saved summary.
+  await (await import('./src/server/routes/r582-routes.js')).register(app, { app, describeError, requireScope, sendRedactedJson })
 
   // R109: thin HTTP adapters over the R97/R100 events delivery log and replay.
   // The log, cursor paging, outcome/subscription filters, summary and replay

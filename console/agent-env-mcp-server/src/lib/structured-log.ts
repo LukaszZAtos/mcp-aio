@@ -9,7 +9,7 @@
  */
 import { redactText } from './redact.js'
 import { LOG_LEVELS, type RequestLogLevel } from './trace-context.js'
-import { currentMcpHeaderFields } from './request-storage.js'
+import { currentMcpHeaderFields, currentToolGateMetering } from './request-storage.js'
 
 const RANK: Record<RequestLogLevel, number> = {
   debug: 0,
@@ -53,6 +53,7 @@ export function logEnabled(level: RequestLogLevel): boolean {
 /** Write one structured line. Never throws, so logging cannot fail a request. */
 export function writeLog(line: LogLine): void {
   if (!logEnabled(line.level)) return
+  const toolGate = currentToolGateMetering()
   const record = {
     ts: new Date().toISOString(),
     level: line.level,
@@ -63,6 +64,7 @@ export function writeLog(line: LogLine): void {
     durationMs: typeof line.durationMs === 'number' ? line.durationMs : null,
     status: line.status ?? null,
     ...currentMcpHeaderFields(),
+    ...(toolGate ? { toolDescriptionGate: toolGate } : {}),
   }
   try {
     process.stderr.write(`${redactText(JSON.stringify(record))}\n`)

@@ -359,3 +359,50 @@ Proof: `console/docs/proof/r253-t52-mcp-conformance.md` (initial run),
 `console/docs/proof/r264-conformance-fixtures.md` (R264 fixture adapter). Raw
 artifacts from the R264 run were written under `/tmp/mcp-conformance-audit-r264`;
 they are temporary and not committed.
+
+## R582 deterministic A-F score from the pinned summary
+
+The grade is computed only from the committed summary `console/docs/mcp-conformance-summary.json`
+(pinned suite `0.2.0`, audit `2026-12-19`, base commit `c841a1b9`, summary SHA-256
+`4c126d3c362016696bd933ff32fdb40c3061c93f4576d503282cd69028d8e1b6`). The score
+never starts the live suite or a new CI job; D15 stays open.
+
+**Formula (named constants in `console/agent-env-mcp-server/src/lib/conformance-score.ts`):**
+
+| Component | Weight | Input |
+| --- | ---: | --- |
+| Server conformance `2026-07-28` | 50 | `passed / (passed + failures)`, skipped/warnings/info excluded |
+| Server conformance `2025-11-25` | 25 | `passed / (passed + failures)` |
+| Authorization metadata (both revisions) | 15 | auth `passed / (passed + failed)` across both revisions |
+| Expected-failures baseline integrity | 10 | `100 - unexpected * 25 - stale * 15` percentage points |
+
+Score is the sum of `weight * percentage / 100`, rounded to 1 decimal. Grade
+thresholds: **A >= 95**, **B >= 85**, **C >= 70**, **D >= 60**, **F < 60**.
+An expected baseline entry (currently the single optional
+`tasks-required-task-error:sep-2663-...` semantic difference) is not a regression:
+it stays in the gap list, lowers the server 2026 component by the same ratio as
+the raw audit, and does not get penalized again. An unexpected baseline failure
+costs 25 points inside the 10-point baseline component; a stale entry costs 15.
+A missing revision or missing auth result is marked `measured: false` and
+`notMeasured`, gives 0 component points and a "not measured" gap - never a fake A.
+Skipped checks and the separate optional/extension sweep are not scored; the
+missing extension sweep is listed as `notMeasured: ["optional-extensions"]`.
+
+**Current pinned result:** grade **A**, score **99.7 / 100** (2026-07-28
+192/193 -> 49.7; 2025-11-25 82/82 -> 25; authorization 4/4 -> 15; baseline 100% -> 10).
+Every gap names the requirement, check ID/revision, category/severity, affected
+score flag, code location (`path` + `note`) and the action that raises the grade.
+
+**Reproduce / consume:**
+
+```sh
+cd console
+npx tsx scripts/mcp-conformance-score.mts --out docs/mcp-conformance-score.json
+```
+
+- `console/scripts/mcp-conformance-score.mts` writes/prints schema-versioned `console/docs/mcp-conformance-score.json`.
+- `GET /api/conformance/score` (`traces:read`) returns the same deterministic object from the shipped summary copy.
+- Quality view shows the grade, pins, components and gap list (`data-conformance-score`).
+- Invalid schema versions, duplicate baseline entries, wrong check counts and a
+  suite/SHA-256 pin mismatch are rejected; repeated calls give identical JSON.
+- Tests: `console/tests/r582-conformance-score.test.ts`; proof: `console/docs/proof/R582-audit.md`.

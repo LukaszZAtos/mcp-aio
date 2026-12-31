@@ -9,6 +9,22 @@ interface Finding {
   class: string
   severity: string
   reason: string
+  field?: string | null
+}
+
+interface MetadataScanSummary {
+  toolsScanned: number
+  toolsWithFindings: number
+  findingCount: number
+  classes: Record<string, number>
+  findings: Array<{
+    subject: string
+    subjectKind: 'tool' | 'resource' | 'prompt' | 'skill'
+    field: string | null
+    class: string
+    severity: string
+    reason: string
+  }>
 }
 
 interface PendingDescription {
@@ -50,6 +66,7 @@ interface GateStatus {
   expiryTemplates?: number[]
   expiryNoticeLeadMs?: number
   approvedCount: number
+  metadataScan?: MetadataScanSummary
   pending: PendingDescription[]
   alerts: GateAlert[]
 }
@@ -813,7 +830,8 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                       <li key={`${finding.class}-${finding.reason}`} className="flex items-start gap-1 break-words">
                         <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
                         <span>
-                          [{finding.severity}] {finding.class}: {finding.reason}
+                          [{finding.severity}] {finding.class}
+                          {finding.field ? ` (${finding.field})` : ''}: {finding.reason}
                         </span>
                       </li>
                     ))}
@@ -840,6 +858,34 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           </div>
         )}
       </div>
+
+      {gate?.metadataScan && (
+        <div className="space-y-2 min-w-0" data-gate-metadata-scan>
+          <h3 className="text-xs font-semibold text-ink">{__t('r582.gate.metadataScanTitle')}</h3>
+          <p className="font-mono text-xs text-muted-ink">
+            {__t('r582.gate.metadataScanSummary', {
+              scanned: String(gate.metadataScan.toolsScanned),
+              withFindings: String(gate.metadataScan.toolsWithFindings),
+              findings: String(gate.metadataScan.findingCount),
+            })}
+          </p>
+          {gate.metadataScan.findings.length === 0 ? (
+            <p className="text-xs text-muted-ink">{__t('r582.gate.metadataScanClear')}</p>
+          ) : (
+            <ul className="space-y-1 text-xs max-h-48 overflow-auto divide-y divide-line border border-line rounded-md">
+              {gate.metadataScan.findings.map((finding, index) => (
+                <li key={`${finding.subject}-${finding.class}-${finding.field ?? ''}-${index}`} className="p-2 min-w-0 break-words">
+                  <p className="font-mono text-ink">
+                    {finding.subject} · {finding.subjectKind} · {finding.severity} · {finding.class}
+                    {finding.field ? ` · ${finding.field}` : ''}
+                  </p>
+                  <p className="text-muted-ink">{finding.reason}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {(gate?.alerts?.length ?? 0) > 0 && (
         <div className="space-y-2 min-w-0">

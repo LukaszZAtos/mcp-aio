@@ -1,0 +1,17 @@
+{
+  "r582.score.title": "Score de conformité MCP (A-F)",
+  "r582.score.loading": "Chargement du score de conformité épinglé…",
+  "r582.score.error": "Impossible de charger le score de conformité épinglé.",
+  "r582.score.retry": "Réessayer",
+  "r582.score.grade": "Note {grade} · {score} / {max} points",
+  "r582.score.pin": "Résumé épinglé {suite} · SHA-256 {hash}… · audit {date}",
+  "r582.score.components": "Composantes du score",
+  "r582.score.gaps": "Ce qui relève la note",
+  "r582.score.noGaps": "Aucune lacune ouverte.",
+  "r582.score.notMeasured": "Non mesuré : {items}",
+  "r582.score.location": "Code : {path}",
+  "r582.score.weight": "{points} / {weight} points · {passed}/{total}",
+  "r582.gate.metadataScanTitle": "Analyse d'empoisonnement des métadonnées d'outils",
+  "r582.gate.metadataScanSummary": "Outils analysés : {scanned} · avec constats : {withFindings} · constats : {findings}",
+  "r582.gate.metadataScanClear": "Aucun constat dans les métadonnées."
+}

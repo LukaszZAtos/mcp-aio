@@ -1,14 +1,16 @@
 # Release note — mcp-aio 0.1.76
 
-Date: 2026-12-30. Status: **release materials prepared, not published** — no
+Date: 2026-12-31. Status: **release materials prepared, not published** — no
 `npm publish`, no GitHub release and no tag were created; publishing is an
 owner decision.
 
 ## Highlights
 
+- **MCP conformance A-F score (R582)**: deterministic score from the pinned conformance summary (suite 0.2.0, SHA-256 `4c126d…e1b6`): current grade **A / 99.7**; named weights (50/25/15/10), grade thresholds (A >= 95 ... F < 60) and baseline penalties in code; every gap carries requirement, code location and action; CLI/JSON, `GET /api/conformance/score` and Quality view panel; no CI job (D15 open). Tests: `console/tests/r582-conformance-score.test.ts`.
+- **Tool metadata poisoning scan (R582)**: bounded scan of description/title/annotations/schema metadata for hidden chars, prompt injection/obfuscation and title/description/annotation contradictions, with field-level findings in the gate UI (`data-gate-metadata-scan`) and metering (trace meta, structured log, `/api/observability/tools`); advisory only, no new blocking outside the existing gate; 0 suspicious on the 399-tool baseline. Tests: `console/tests/r582-metadata-scan.test.ts`.
 - **Tool definition gate v2 (R581)**: `MCP_TOOL_GATE_METADATA=on` (default off) covers description, title, annotations and input/output schemas with a canonical digest; any field change blocks with `changedFields` until approval; legacy description hashes migrate once and idempotently without blocking startup; flag off is unchanged. Tests: `console/tests/r581-gate-metadata.test.ts`.
 - **Default per-key budget policy (R581)**: new keys receive a hard-cutoff default budget (`day`, 1,000 calls, 1,000,000 tokens, USD 10, warning 80%, enforce) unless they opt out (`budget: null` or `useDefaultBudget: false`); admins can read/change/disable/restore it via `/api/token-budgets/defaults`; existing keys are unchanged; visible in `/api/token-budgets`, `keyCostLimits`, `_meta.tokenBudget` and the Costs `Default key budget` panel. Tests: `console/tests/r581-default-budget-policy.test.ts`.
-- **Queue R582-R586**: updated with R581 findings in `console/docs/research/round43-task-queue.md` (conformance A-F scorecard, header-keyed metering, public site demo, metadata poisoning scan/diff UI, Access-view policy opt-out/history).
+- **Queue R583-R586**: updated after R582 in `console/docs/research/round43-task-queue.md` (header-keyed metering, public site demo, metadata diff UI, Access-view policy opt-out/history).
 - **2027-03-30 readiness research (R580)**: fresh 2026-12-30 sources in `console/docs/research/round43-2026-12-30.md`, the compliance plan in `docs/architecture/SPEC-2027-03-30-READINESS.md`, and the selected R581-R585 queue in `console/docs/research/round43-task-queue.md`. All six named SEPs are still open/unmerged; SEP-3498, SEP-2792 and SEP-3371 are on the 2027-03-30 targeted list (soft freeze 2027-01-15, SDK beta 2027-02-13, hard freeze 2027-02-28). SEP-2792 stays opt-in behind `MCP_USER_LANGUAGE=on`; no draft SEP is implemented and no code, version or dependency changed in R580.
 - **osiris next-round brief history**: `osiris_round_results` in `brief` mode
   now saves each round as `osiris-round-brief-R<round>.json`, updates
@@ -21,7 +23,7 @@ owner decision.
 - **Audit console history in six languages**: `GET /api/audit/osiris-round-brief-history`
   serves the validated index; the Audit view renders history rows with
   added/removed/changed counts and latest comparison details in en/pl/de/es/fr/uk
-  (8,943 console keys, 0 gaps, Polish diacritics checked). SSR tests cover the
+  (8,964 console keys, 0 gaps, Polish diacritics checked). SSR tests cover the
   history component in all six languages plus empty and error states.
 - **Bug fixes and consistency**: context-cost constants and the live-prefix
   table are derived from measured `tasks.json` data; tool snapshot, surface
@@ -43,9 +45,9 @@ owner decision.
 ## R580 owner decisions still open
 
 - **Publish 0.1.76**: release materials are prepared, but no `npm publish`, tag or GitHub release was made. Publishing remains an owner decision.
-- **Retire D15 or add a conformance CI job**: the official audit stays a pinned/manual summary; R583 proposes an A-F scorecard without a CI job. An informational or blocking job needs an owner decision.
+- **Retire D15 or add a conformance CI job**: the official audit stays a pinned/manual summary; R582 added the deterministic A-F scorecard without a CI job. An informational or blocking job needs an owner decision.
 - **SEP-2792 default**: keep `MCP_USER_LANGUAGE=off` until SEP-2792 is Final/merged and the owner explicitly approves enabling it by default.
-- **R581-R585 queue**: the next five rounds are selected in `console/docs/research/round43-task-queue.md`; priority is security/cost (R581, R582, R584), then evidence (R583) and the site demo (R585).
+- **R583-R586 queue**: the next four rounds are in `console/docs/research/round43-task-queue.md`; header-keyed metering (R583), public site demo (R584), metadata diff UI (R585) and Access-view budget policy (R586).
 
 ## Larger update left with risk note and plan
 

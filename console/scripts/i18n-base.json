@@ -13598,5 +13598,80 @@
     "key": "r581.defaultBudget.error",
     "pl": "Nie udało się zapisać domyślnej polityki budżetu.",
     "en": "Could not save the default budget policy."
+  },
+  {
+    "key": "r582.score.title",
+    "pl": "Ocena zgodności MCP (A-F)",
+    "en": "MCP conformance score (A-F)"
+  },
+  {
+    "key": "r582.score.loading",
+    "pl": "Ładowanie przypiętej oceny zgodności…",
+    "en": "Loading the pinned conformance score…"
+  },
+  {
+    "key": "r582.score.error",
+    "pl": "Nie udało się załadować przypiętej oceny zgodności.",
+    "en": "Could not load the pinned conformance score."
+  },
+  {
+    "key": "r582.score.retry",
+    "pl": "Ponów",
+    "en": "Retry"
+  },
+  {
+    "key": "r582.score.grade",
+    "pl": "Ocena {grade} · {score} / {max} pkt",
+    "en": "Grade {grade} · {score} / {max} points"
+  },
+  {
+    "key": "r582.score.pin",
+    "pl": "Przypięte podsumowanie {suite} · SHA-256 {hash}… · audyt {date}",
+    "en": "Pinned summary {suite} · SHA-256 {hash}… · audit {date}"
+  },
+  {
+    "key": "r582.score.components",
+    "pl": "Składniki oceny",
+    "en": "Score components"
+  },
+  {
+    "key": "r582.score.gaps",
+    "pl": "Co podniesie ocenę",
+    "en": "What raises the grade"
+  },
+  {
+    "key": "r582.score.noGaps",
+    "pl": "Brak otwartych braków.",
+    "en": "No open gaps."
+  },
+  {
+    "key": "r582.score.notMeasured",
+    "pl": "Nie zmierzono: {items}",
+    "en": "Not measured: {items}"
+  },
+  {
+    "key": "r582.score.location",
+    "pl": "Kod: {path}",
+    "en": "Code: {path}"
+  },
+  {
+    "key": "r582.score.weight",
+    "pl": "{points} / {weight} pkt · {passed}/{total}",
+    "en": "{points} / {weight} pts · {passed}/{total}"
+  },
+  {
+    "key": "r582.gate.metadataScanTitle",
+    "pl": "Skan metadanych narzędzi (poisoning)",
+    "en": "Tool metadata poisoning scan"
+  },
+  {
+    "key": "r582.gate.metadataScanSummary",
+    "pl": "Zeskanowano narzędzia: {scanned} · z ustaleniami: {withFindings} · ustaleń: {findings}",
+    "en": "Scanned {scanned} tools · {withFindings} with findings · {findings} findings"
+  },
+  {
+    "key": "r582.gate.metadataScanClear",
+    "pl": "Brak ustaleń w metadanych.",
+    "en": "No metadata findings."
   }
 ]

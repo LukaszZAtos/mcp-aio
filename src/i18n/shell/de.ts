@@ -13,7 +13,7 @@ const fmt = (value: number, digits = 0) =>
 export const shellDe: ShellCopy = {
   meta: {
     title: 'MCP-AIO: die vollständigste Arbeitsumgebung für einen MCP-Agenten',
-    description: `Ein MCP-Server mit ${FACTS.tools} Werkzeugen in ${FACTS.groups} Gruppen, 53 Konsolenrouten, 52 Ansichten und 8 949 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.`,
+    description: `Ein MCP-Server mit ${FACTS.tools} Werkzeugen in ${FACTS.groups} Gruppen, 53 Konsolenrouten, 52 Ansichten und 8 964 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.`,
     locale: 'de_DE',
     imageAlt: 'Die MCP-AIO-Konsolenübersicht: Werkzeug- und Gruppenzahlen, aktuelle Traces ohne Fehler und das Effizienzaudit.',
     notFoundTitle: 'Seite nicht gefunden',

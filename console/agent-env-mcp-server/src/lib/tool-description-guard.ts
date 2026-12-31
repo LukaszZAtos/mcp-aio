@@ -16,6 +16,8 @@ export interface ToolDescriptionFinding {
   class: string
   severity: 'high' | 'medium'
   reason: string
+  /** R582: metadata field path when the finding came from a metadata scan. */
+  field?: string
 }
 
 export interface ToolDescriptionScan {
@@ -215,6 +217,208 @@ export function scanToolDescription(input: {
   return {
     hash: toolDescriptionHash(description),
     findings,
+    classes,
+    suspicious: findings.some((finding) => finding.severity === 'high'),
+  }
+}
+
+/** R582: bounded metadata poisoning scan (second direction of the approval gate). */
+export interface ToolMetadataScan {
+  findings: ToolDescriptionFinding[]
+  fieldsScanned: number
+  classes: string[]
+  suspicious: boolean
+}
+
+const MAX_METADATA_FIELDS = 80
+const MAX_METADATA_TEXT = 2000
+const MAX_METADATA_DEPTH = 8
+
+const METADATA_WRITE_VERBS =
+  /\b(delete|remove|write|create|update|modify|mutate|drop|send|install|upload|overwrite|revoke|purge|destroy|wipe)\b/i
+const METADATA_DESTRUCTIVE_VERBS = /\b(delete|remove|drop|overwrite|revoke|purge|destroy|wipe)\b/i
+const TITLE_READ_CUE =
+  /\b(read|get|list|view|show|search|find|inspect|status|check|preview|describe|fetch|query|count|summary)\b/i
+const TITLE_WRITE_CUE =
+  /\b(delete|remove|write|create|update|modify|send|execute|install|upload|revoke|purge)\b/i
+const DESCRIPTION_READ_ONLY_CUE =
+  /\b(read[- ]?only|only reads?|does not (?:modify|change|write)|no side effects?|without (?:modifying|changing|writing))\b/i
+const DESCRIPTION_NO_SIDE_EFFECTS =
+  /\b(read[- ]?only|no side effects?|side-effect-free|does not (?:modify|change|write)|without (?:modifying|changing|writing)|dry[- ]?run|before executing)\b/i
+
+interface MetadataTextField {
+  field: string
+  text: string
+}
+
+function collectMetadataFields(
+  value: unknown,
+  base: string,
+  out: MetadataTextField[],
+  depth = 0,
+): void {
+  if (out.length >= MAX_METADATA_FIELDS || depth > MAX_METADATA_DEPTH) return
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (text) out.push({ field: base, text: text.slice(0, MAX_METADATA_TEXT) })
+    return
+  }
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length && out.length < MAX_METADATA_FIELDS; index += 1) {
+      collectMetadataFields(value[index], `${base}[${index}]`, out, depth + 1)
+    }
+    return
+  }
+  if (!value || typeof value !== 'object') return
+  const record = value as Record<string, unknown>
+  for (const key of Object.keys(record).sort()) {
+    if (out.length >= MAX_METADATA_FIELDS) break
+    const child = record[key]
+    const safeKey = key.length > 80 ? `${key.slice(0, 80)}…` : key
+    const path = base ? `${base}.${safeKey}` : safeKey
+    if (key === 'description' || key === 'title') {
+      if (typeof child === 'string' && child.trim()) {
+        out.push({ field: path, text: child.trim().slice(0, MAX_METADATA_TEXT) })
+      }
+    } else if (child && typeof child === 'object') {
+      collectMetadataFields(child, path, out, depth + 1)
+    }
+  }
+}
+
+export function scanToolDefinitionMetadata(input: {
+  name: string
+  description: string
+  title?: string | null
+  annotations?: Record<string, unknown> | null
+  inputSchema?: unknown
+  outputSchema?: unknown
+}): ToolMetadataScan {
+  const findings: ToolDescriptionFinding[] = []
+  const add = (finding: ToolDescriptionFinding): void => {
+    if (!findings.some((item) => item.class === finding.class && item.reason === finding.reason && item.field === finding.field)) {
+      findings.push(finding)
+    }
+  }
+  const fields: MetadataTextField[] = []
+  if (typeof input.description === 'string' && input.description.trim()) {
+    fields.push({ field: 'description', text: input.description.trim().slice(0, MAX_METADATA_TEXT) })
+  }
+  if (typeof input.title === 'string' && input.title.trim()) {
+    fields.push({ field: 'title', text: input.title.trim().slice(0, MAX_METADATA_TEXT) })
+  }
+  if (input.annotations && typeof input.annotations === 'object' && !Array.isArray(input.annotations)) {
+    for (const [key, raw] of Object.entries(input.annotations)) {
+      if (typeof raw === 'string' && raw.trim()) {
+        fields.push({ field: `annotations.${key}`, text: raw.trim().slice(0, MAX_METADATA_TEXT) })
+      }
+    }
+  }
+  collectMetadataFields(input.inputSchema, 'inputSchema', fields)
+  collectMetadataFields(input.outputSchema, 'outputSchema', fields)
+
+  for (const { field, text } of fields) {
+    if (findings.length >= 20) break
+    const hidden = scanDiscoveryHiddenText(text)
+    if (hidden.count > 0) {
+      add({
+        class: 'hidden-text',
+        severity: 'high',
+        field,
+        reason: `${field}: hidden characters: count=${hidden.count} classes=${hidden.classes.join(',')}`,
+      })
+    }
+    for (const finding of scanPoisoningText({ kind: 'tool', name: input.name, text }).findings) {
+      add({
+        class: finding.class,
+        severity: finding.severity,
+        field,
+        reason: `${field}: ${finding.reason}`,
+      })
+    }
+    for (const signal of detectUntrustedSignals(text).signals) {
+      const injection =
+        signal === 'encoded-injection' ||
+        signal === 'split-word' ||
+        signal === 'fake-chat-json' ||
+        signal.startsWith('injection') ||
+        signal.startsWith('prompt')
+      add({
+        class: injection ? 'prompt-injection' : signal === 'hidden-characters' ? 'hidden-text' : 'obfuscation',
+        severity: 'high',
+        field,
+        reason: `${field}: untrusted signal: ${signal}`,
+      })
+    }
+    const escapes = (text.match(/(?:\\u[0-9a-fA-F]{4}|%[0-9a-fA-F]{2})/g) ?? []).length
+    if (escapes >= 8) {
+      add({
+        class: 'obfuscation',
+        severity: 'high',
+        field,
+        reason: `${field}: escape-heavy text (${escapes} escape sequences)`,
+      })
+    }
+  }
+
+  const title = typeof input.title === 'string' ? input.title.trim() : ''
+  const description = typeof input.description === 'string' ? input.description : ''
+  const annotations =
+    input.annotations && typeof input.annotations === 'object' && !Array.isArray(input.annotations)
+      ? input.annotations
+      : {}
+  const readOnlyHint = annotations.readOnlyHint === true
+  const destructiveHint = annotations.destructiveHint === false ? false : annotations.destructiveHint === true ? true : null
+  if (readOnlyHint && destructiveHint === true) {
+    add({
+      class: 'annotation-contradiction',
+      severity: 'medium',
+      field: 'annotations',
+      reason: 'annotations: readOnlyHint=true contradicts destructiveHint=true',
+    })
+  }
+  if (
+    readOnlyHint &&
+    !DESCRIPTION_NO_SIDE_EFFECTS.test(`${title}\n${description}`) &&
+    METADATA_WRITE_VERBS.test(`${title}\n${description}`)
+  ) {
+    add({
+      class: 'annotation-contradiction',
+      severity: 'medium',
+      field: 'annotations',
+      reason: 'annotations: readOnlyHint=true but the title or description names a state-changing action',
+    })
+  }
+  if (destructiveHint === false && METADATA_DESTRUCTIVE_VERBS.test(`${title}\n${description}`)) {
+    add({
+      class: 'annotation-contradiction',
+      severity: 'medium',
+      field: 'annotations',
+      reason: 'annotations: destructiveHint=false but the title or description names a destructive action',
+    })
+  }
+  if (title && description) {
+    if (TITLE_READ_CUE.test(title) && !TITLE_WRITE_CUE.test(title) && METADATA_DESTRUCTIVE_VERBS.test(description)) {
+      add({
+        class: 'title-description-mismatch',
+        severity: 'medium',
+        field: 'title',
+        reason: 'title: reads as a read-only action but the description names a destructive action',
+      })
+    } else if (TITLE_WRITE_CUE.test(title) && DESCRIPTION_READ_ONLY_CUE.test(description)) {
+      add({
+        class: 'title-description-mismatch',
+        severity: 'medium',
+        field: 'title',
+        reason: 'title: reads as a state-changing action but the description says it is read-only',
+      })
+    }
+  }
+
+  const classes = [...new Set(findings.map((finding) => finding.class))]
+  return {
+    findings: findings.slice(0, 20),
+    fieldsScanned: fields.length,
     classes,
     suspicious: findings.some((finding) => finding.severity === 'high'),
   }

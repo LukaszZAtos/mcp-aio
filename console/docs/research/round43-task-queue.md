@@ -1,6 +1,6 @@
-# Round 43 task queue - R581 delivered, R582-R586 updated (30 December 2026)
+# Round 43 task queue - R582 delivered, R583-R586 updated (31 December 2026)
 
-**Date:** 2026-12-30 (updated at the end of round R581).
+**Date:** 2026-12-31 (updated at the end of round R582).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
 **Rule:** do not implement unmerged SEP drafts. Version stays 0.1.76. Each round keeps the normal gates and proof.
 
@@ -13,25 +13,27 @@ The round nested both security/cost items from the queue and renumbered the rema
 
 **Findings that changed the queue:** (1) R581 hashes metadata but the poisoning scanner still scans only the description text, and the console approval UI still shows only the description diff; (2) the budget policy is configurable in Costs and opt-out is API-only, while the Access view's new-key form does not show the policy hint or an opt-out checkbox yet; (3) existing tests that assumed an unbudgeted new key keep that behavior via explicit opt-out (updated `token-budget.test.ts`). No draft SEP was implemented.
 
-## Queue R582-R586
+## What round R582 delivered
+
+- **Old R582 -> delivered: conformance A-F scorecard.** Deterministic A-F score from the pinned saved summary (`console/docs/mcp-conformance-summary.json`, suite 0.2.0, SHA-256 `4c126d3c...e1b6`, audit 2026-12-19): named weights (server 2026-07-28 50, server 2025-11-25 25, authorization 15, baseline integrity 10), thresholds (A >= 95, B >= 85, C >= 70, D >= 60, F < 60), baseline penalties (unexpected 25, stale 15), a gap list with requirement, code location and action, `notMeasured` for optional extensions, schema/count/pin validation. Current pinned result **A / 99.7**. Used by CLI/JSON (`console/scripts/mcp-conformance-score.mts`, `console/docs/mcp-conformance-score.json`), `GET /api/conformance/score` and the Quality view panel. No new CI job; D15 stays open. Tests: `console/tests/r582-conformance-score.test.ts`.
+- **Old R585 scan half -> delivered early: metadata poisoning scan.** `scanToolDefinitionMetadata` scans bounded description/title/annotation/schema metadata for hidden chars, prompt injection/obfuscation and title/description/annotation contradictions with field paths; gate status/decisions store `metadataScan`, the ConfigAuditPanel shows the scan summary/findings (`data-gate-metadata-scan`) and metering exposes it in traces, structured logs, refusal payload and `/api/observability/tools`; advisory only, no new block path outside the existing gate. Baseline 399-tool snapshot: 0 suspicious, 10 advisory findings. Tests: `console/tests/r582-metadata-scan.test.ts`.
+
+**Findings that changed the queue:** metadata scanning is now delivered, so R585 is narrowed to the metadata diff UI (changed field/part diff and scanned excerpts in the approval panel) and follow-up tuning of contradiction heuristics; header-keyed metering, the public site demo and Access-view policy UI remain R583, R584 and R586. No draft SEP was implemented.
+
+## Queue R583-R586
 
 | Round | Task | Class | Priority | Why now | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| **R582** | Conformance A-F scorecard from the pinned official summary | `evidence/docs` | P1 evidence | The official audit has a deterministic summary parser (R396) and pinned baseline, but no single reproducible A-F grade or score table. The raw audit page is dated and mixes required, optional and extension results. | none |
-| **R583** | Metering and export keyed by `Mcp-Method` / `Mcp-Name` headers | `guard/test` | P1 observability/cost | Logs/traces capture both headers and mismatch compliance; rate/token metering keeps the JSON-RPC body tool name and does not aggregate cost by header values. | R581 default budgets (done) |
-| **R584** | Public site demo of dry-run and description/metadata approval in six languages | `metadata/adopt` | P2 user-visible | Dry-run and the description gate are backend/console features; the public site has no interactive demo. Show the dry-run preview and the description approval (include metadata change wording from R581). | R581 (done) |
-| **R585** | Scan metadata fields for poisoning and show metadata diff in the console gate UI | `guard/test` | P1 security | R581 hashes title/annotations/schemas, but `scanToolDescription` still scans only description text; a poisoned schema description or title would require approval but not raise scanner findings. Add findings for metadata fields (bounded, no false-positive flood on normal JSON schemas) and show `changedFields`/metadata hash diff in the approval panel. | R581 (done) |
+| **R583** | Metering and export keyed by `Mcp-Method` / `Mcp-Name` headers | `guard/test` | P1 observability/cost | Logs/traces capture both headers and mismatch compliance; rate/token metering keeps the JSON-RPC body tool name and does not aggregate cost by header values. | R581 default budgets, R582 gate metering (done) |
+| **R584** | Public site demo of dry-run and description/metadata approval in six languages | `metadata/adopt` | P2 user-visible | Dry-run, the description gate and the R582 metadata poisoning scan are backend/console features; the public site has no interactive demo. Show the dry-run preview and the description/metadata approval (include metadata change and scan wording from R581/R582). | R581/R582 (done) |
+| **R585** | Metadata diff UI in the console gate panel (changed fields/parts, scanned excerpts) | `guard/test` | P1 security/UX | R582 delivers the metadata scan findings, status aggregate and UI finding list, but the approval panel still shows only the description diff; operators need field-level metadata diff (`changedFields`, metadata parts/hash) and scanned metadata excerpts before approving. | R581/R582 (done) |
 | **R586** | Default budget policy in the Access view (hint, per-key opt-out control, policy history) | `metadata/adopt` | P2 user-visible | The Costs panel and API exist, but admins creating a key in Access do not see that the default policy applies or have an opt-out checkbox; add the hint, `useDefaultBudget` control, applied-budget feedback and a small policy change history from config audit. | R581 (done) |
 
 Skill marketplace polish and a separate site demo of the marketplace stay candidates for a later round unless the owner promotes them above R582.
 
-## R582 - Conformance A-F scorecard
+## R582 - Conformance A-F scorecard (delivered)
 
-**Evidence:** `console/docs/mcp-conformance.md` records the R264 audit table (75 pass / 9 fail / 52 skip scenarios) and the R396 machine-checked summary (192 passed / 1 expected baseline failure on 2026-07-28, 82/0 on 2025-11-25, auth 2/2). `console/scripts/mcp-conformance-audit.mts` has `--summary-out` and `--summary-only`; no grade, weighted score or scorecard JSON exists. Conformance 0.2.0 is still the latest and D15 (CI job) is open.
-
-**Scope:** deterministic scorer over the existing summary JSON (no live network in unit tests): separate **Required** (server 2026-07-28, server 2025-11-25, authorization metadata), **Optional/not-scored** and **Expected baseline** counts; documented formula mapping required pass percentage to **A-F** with constants in code; expected baseline failure is not a regression, unexpected failure lowers the grade, skipped/optional checks do not inflate the grade, both revisions reported with the weaker one not hidden. Output schema-versioned `mcp-conformance-score.json`, Markdown table and read-only API/console panel or CLI summary reusing `--score-out` on the existing audit script. Keep D15 unchanged: no new CI job or threshold; task round may rerun pinned 0.2.0 once to refresh the date.
-
-**Acceptance:** current pinned summary -> expected grade; one unexpected failure -> lower grade + failure list; stale baseline flagged; missing optional/extension artifacts -> "not measured", not fake A; both revisions present -> both reported; reject unknown schema/duplicate checks/wrong counts; deterministic output; docs/links gates pass; proof `console/docs/proof/R582-*.md`.
+Delivered in R582 (see the delivered section above and `console/docs/mcp-conformance.md`). Current pinned summary scores **A / 99.7**; `console/docs/proof/R582-audit.md` records the gates. D15 (CI job) remains open.
 
 ## R583 - Header-keyed metering and export (`Mcp-Method` / `Mcp-Name`)
 
@@ -49,13 +51,13 @@ Skill marketplace polish and a separate site demo of the marketplace stay candid
 
 **Acceptance:** six-language SSR tests assert heading/tabs/preview fields and no Polish diacritics in non-Polish languages; fixture checked against `mcp-aio-dry-run-v1`; root typecheck/build/budget/release-sync pass; site section tests updated; proof `console/docs/proof/R584-*.md`.
 
-## R585 - Metadata poisoning scan and gate diff UI
+## R585 - Metadata diff UI in the console gate panel
 
-**Evidence:** R581 gate metadata digest covers title, annotations, inputSchema and outputSchema, and pending records carry `changedFields`/`metadataParts`. `scanToolDescription` still runs poisoning/hidden-text/injection heuristics on `description` only, so a hostile tool could keep a clean description while putting injection text in a schema `description`/`title` or tool `title`. The console approval panel (`ConfigAuditPanel` / `DescriptionDiff`) still renders description text only.
+**Evidence:** R582 adds `scanToolDefinitionMetadata` (hidden chars, injection/obfuscation, annotation/title contradictions) with field paths, stores `metadataScan` on pending/approved records and decisions, and renders the scan summary/findings in `ConfigAuditPanel` under `data-gate-metadata-scan`. R581 already stores `changedFields` and `metadataParts` on pending/approved records. The remaining gap: `DescriptionDiff` and the approval panel still show only the description text, not which metadata fields changed, the prior/current field digests, or scanned metadata excerpts.
 
-**Scope:** extend scanning with bounded metadata text extraction: tool title + `description` fields inside input/output JSON schemas (bounded depth/characters, no false positives on normal property names/types) into the same finding classes; add metadata findings to pending/alerts and show `changedFields`, field digest change and scanned metadata excerpts in the approval panel with six-language labels. Keep existing description scanner output and tests unchanged; performance bounded on 399 tools; no `tools/list` byte change. Flag behavior: scanning metadata can run under `MCP_TOOL_GATE_METADATA=on` (or always with findings only when suspicious) without changing hashes.
+**Scope:** show `changedFields`, per-field digest change (description/title/annotations/inputSchema/outputSchema) and bounded scanned metadata excerpts in the approval panel with six-language labels; keep the R582 scan findings visible; add a host tool with the same description and a poisoned schema description test proving the pending record shows `changedFields` including `inputSchema` and the finding field; tune contradiction heuristics only with snapshot regression counts; no `tools/list` byte change and no new blocking path.
 
-**Acceptance:** unit tests for injection/hidden text in schema description and tool title caught; clean schemas with ordinary property names produce no findings; host tool with same description but poisoned schema description blocks with findings and `changedFields` includes `inputSchema`; UI SSR renders metadata diff in six languages; performance bounded; proof `console/docs/proof/R585-*.md`.
+**Acceptance:** UI SSR renders metadata diff in six languages; host tool with same description but poisoned schema description blocks via the existing gate with findings and `changedFields` includes `inputSchema`; clean schemas produce no findings; performance bounded on 399 tools; existing R581/R582 tests green; proof `console/docs/proof/R585-*.md`.
 
 ## R586 - Default budget policy in the Access view and policy history
 
@@ -65,7 +67,7 @@ Skill marketplace polish and a separate site demo of the marketplace stay candid
 
 **Acceptance:** SSR/source test for hint/checkbox/applied budget; API test that unchecked checkbox body opts out; admins see policy history while non-admins do not; i18n gate 0 gaps; existing Access tests green; proof `console/docs/proof/R586-*.md`.
 
-## Explicitly not in R582-R586
+## Explicitly not in R583-R586
 
 - No wire implementation of SEP-3498, SEP-3371, SEP-3543, SEP-3676 or SEP-2598 before Final/merge; SEP-2792 stays behind `MCP_USER_LANGUAGE=on`.
 - No new CI conformance job without D15; no publish/tag/version bump; no dependency upgrade without dedicated review and proof.

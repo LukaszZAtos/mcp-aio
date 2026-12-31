@@ -169,6 +169,16 @@ export function register(app: Express, deps: R569Deps): void {
           summary: { configured: 0, ok: 0, warning: 0, stopped: 0, hardCutoff: 0 },
         }
       }
+      const toolGateStatus = await stores.toolDescriptionGate.status().catch(() => null)
+      const toolDescriptionGate = toolGateStatus
+        ? {
+            metadataHashEnabled: toolGateStatus.metadataHashEnabled,
+            metadataMigrations: toolGateStatus.metadataMigrations,
+            approvedCount: toolGateStatus.approvedCount,
+            pendingCount: toolGateStatus.pending.length,
+            metadataScan: toolGateStatus.metadataScan,
+          }
+        : null
       sendRedactedJson(res, 200, {
         ok: true,
         ...report,
@@ -177,6 +187,7 @@ export function register(app: Express, deps: R569Deps): void {
         taskTrends: taskTrendRows(accessibleTasks, trendByTask),
         regressionSummary: taskRegressionSummary(accessibleTasks, nowMs),
         keyCostLimits,
+        toolDescriptionGate,
       })
     } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })

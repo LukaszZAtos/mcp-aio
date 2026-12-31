@@ -1,0 +1,17 @@
+{
+  "r582.score.title": "Puntuación de conformidad MCP (A-F)",
+  "r582.score.loading": "Cargando la puntuación de conformidad fijada…",
+  "r582.score.error": "No se pudo cargar la puntuación de conformidad fijada.",
+  "r582.score.retry": "Reintentar",
+  "r582.score.grade": "Nota {grade} · {score} / {max} puntos",
+  "r582.score.pin": "Resumen fijado {suite} · SHA-256 {hash}… · auditoría {date}",
+  "r582.score.components": "Componentes de la puntuación",
+  "r582.score.gaps": "Qué sube la nota",
+  "r582.score.noGaps": "No hay brechas abiertas.",
+  "r582.score.notMeasured": "No medido: {items}",
+  "r582.score.location": "Código: {path}",
+  "r582.score.weight": "{points} / {weight} puntos · {passed}/{total}",
+  "r582.gate.metadataScanTitle": "Análisis de envenenamiento de metadatos de herramientas",
+  "r582.gate.metadataScanSummary": "Herramientas analizadas: {scanned} · con hallazgos: {withFindings} · hallazgos: {findings}",
+  "r582.gate.metadataScanClear": "Sin hallazgos en los metadatos."
+}

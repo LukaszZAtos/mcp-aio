@@ -9,7 +9,7 @@ scripts and tests, with the real commands and limits.
 
 | Document | What it covers |
 | --- | --- |
-| [tool-description-gate.md](tool-description-gate.md) | R550 approval gate for new or changed tool descriptions: startup and on-the-fly scan for prompt injection, hidden zero-width/bidi/Unicode-tag characters, homoglyphs and obfuscation; full invocation parameters at consent; alerts; enforce and log-only modes |
+| [tool-description-gate.md](tool-description-gate.md) | R550 approval gate for new or changed tool descriptions: startup and on-the-fly scan for prompt injection, hidden zero-width/bidi/Unicode-tag characters, homoglyphs and obfuscation; full invocation parameters at consent; alerts; enforce and log-only modes; R582 metadata poisoning scan with field-level findings, UI summary and metering |
 | [key-cost-limits.md](key-cost-limits.md) | R550 per-key cost limits for calls, tokens and USD: 80% warning, 100% hard cutoff with clear error and structured log, state in the console and `GET /api/observability/tools` |
 | [config-audit.md](config-audit.md) | R550 configuration audit trail for keys, policies, flags, limits and trusted tool descriptions with time, actor and before/after values, and its console panel |
 | [mcp-headers.md](mcp-headers.md) | R550 SEP-2243 `Mcp-Method` and `Mcp-Name` headers in call traces, structured logs and limit metering beside the JSON-RPC body |
@@ -84,7 +84,7 @@ scripts and tests, with the real commands and limits.
 | [upstream-probes.md](upstream-probes.md) | Federation probes, failure codes, approval, live upstream checks and the read-only `mcp_bridge_audit` report |
 | [host-matrix.md](host-matrix.md) | Host versions, extension support, checked dates and refresh checklist |
 | [timing-gates.md](timing-gates.md) | Startup, memory and p95 gates, sample policy and threshold rule |
-| [mcp-conformance.md](mcp-conformance.md) | Official MCP conformance audit and expected-failure baseline |
+| [mcp-conformance.md](mcp-conformance.md) | Official MCP conformance audit, expected-failure baseline and R582 deterministic A-F score/gaps from the pinned summary |
 | [tool-search-quality.md](tool-search-quality.md) | `tool_search` quality, frozen control sets and the per-stage frozen-set rule |
 | [memory-recall.md](memory-recall.md) | Frozen 40-question memory recall measurement, fixed threshold gate and failure steps |
 | [vector-memory.md](vector-memory.md) | R408 local embedder, int8 vector storage, fusion rule, cost and the visibility command and check |

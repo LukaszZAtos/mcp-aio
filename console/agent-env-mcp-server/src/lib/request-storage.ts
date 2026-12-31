@@ -11,7 +11,11 @@ function createStorage() {
     meta: new AsyncLocalStorage<Record<string, unknown>>(),
     language: new AsyncLocalStorage<ProductLang>(),
     userLanguage: new AsyncLocalStorage<UserLanguageContext>(),
-    headers: new AsyncLocalStorage<{ mcpMethodHeader?: string | null; mcpNameHeader?: string | null }>(),
+    headers: new AsyncLocalStorage<{
+      mcpMethodHeader?: string | null
+      mcpNameHeader?: string | null
+      toolGate?: Record<string, unknown>
+    }>(),
   }
 }
 
@@ -19,10 +23,20 @@ const realm = globalThis as typeof globalThis & { [key]?: ReturnType<typeof crea
 export const requestStorage = realm[key] ??= createStorage()
 
 export function runWithMcpHeaders<T>(
-  state: { mcpMethodHeader?: string | null; mcpNameHeader?: string | null },
+  state: { mcpMethodHeader?: string | null; mcpNameHeader?: string | null; toolGate?: Record<string, unknown> },
   fn: () => T,
 ): T {
   return requestStorage.headers.run(state, fn)
+}
+
+/** R582: per-request metering for the tool description/metadata gate (advisory, no new blocking). */
+export function setCurrentToolGateMetering(value: Record<string, unknown> | null): void {
+  const state = requestStorage.headers.getStore()
+  if (state) state.toolGate = value ?? undefined
+}
+
+export function currentToolGateMetering(): Record<string, unknown> | null {
+  return requestStorage.headers.getStore()?.toolGate ?? null
 }
 
 /** SEP-2243 headers captured from the HTTP request, alongside the JSON-RPC body. */

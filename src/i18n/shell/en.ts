@@ -9,7 +9,7 @@ import { FACTS, MEASURED } from '../../shell-facts'
 export const shellEn = {
   meta: {
     title: 'MCP-AIO: the most complete working environment for an MCP agent',
-    description: `One MCP server with ${FACTS.tools} tools in ${FACTS.groups} groups, 53 console routes, 52 views and 8 949 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.`,
+    description: `One MCP server with ${FACTS.tools} tools in ${FACTS.groups} groups, 53 console routes, 52 views and 8 964 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.`,
     locale: 'en_US',
     imageAlt: 'The MCP-AIO console overview: tool and group counts, recent traces with no errors, and the efficiency audit.',
     notFoundTitle: 'Page not found',

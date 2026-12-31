@@ -1,0 +1,17 @@
+{
+  "r582.score.title": "MCP-Konformitätsbewertung (A-F)",
+  "r582.score.loading": "Gepinnte Konformitätsbewertung wird geladen…",
+  "r582.score.error": "Die gepinnte Konformitätsbewertung konnte nicht geladen werden.",
+  "r582.score.retry": "Erneut versuchen",
+  "r582.score.grade": "Note {grade} · {score} / {max} Punkte",
+  "r582.score.pin": "Gepinnte Zusammenfassung {suite} · SHA-256 {hash}… · Audit {date}",
+  "r582.score.components": "Bewertungskomponenten",
+  "r582.score.gaps": "Was die Note erhöht",
+  "r582.score.noGaps": "Keine offenen Lücken.",
+  "r582.score.notMeasured": "Nicht gemessen: {items}",
+  "r582.score.location": "Quellcode: {path}",
+  "r582.score.weight": "{points} / {weight} Pkt. · {passed}/{total}",
+  "r582.gate.metadataScanTitle": "Scan der Tool-Metadaten auf Poisoning",
+  "r582.gate.metadataScanSummary": "Gescannte Tools: {scanned} · mit Befunden: {withFindings} · Befunde: {findings}",
+  "r582.gate.metadataScanClear": "Keine Metadatenbefunde."
+}

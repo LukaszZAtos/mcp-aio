@@ -1,0 +1,17 @@
+{
+  "r582.score.title": "Оцінка відповідності MCP (A-F)",
+  "r582.score.loading": "Завантаження закріпленої оцінки відповідності…",
+  "r582.score.error": "Не вдалося завантажити закріплену оцінку відповідності.",
+  "r582.score.retry": "Повторити",
+  "r582.score.grade": "Оцінка {grade} · {score} / {max} балів",
+  "r582.score.pin": "Закріплений підсумок {suite} · SHA-256 {hash}… · аудит {date}",
+  "r582.score.components": "Складові оцінки",
+  "r582.score.gaps": "Що підвищує оцінку",
+  "r582.score.noGaps": "Немає відкритих прогалин.",
+  "r582.score.notMeasured": "Не виміряно: {items}",
+  "r582.score.location": "Код: {path}",
+  "r582.score.weight": "{points} / {weight} балів · {passed}/{total}",
+  "r582.gate.metadataScanTitle": "Сканування метаданих інструментів на отруєння",
+  "r582.gate.metadataScanSummary": "Проскановано інструментів: {scanned} · із знахідками: {withFindings} · знахідок: {findings}",
+  "r582.gate.metadataScanClear": "Немає знахідок у метаданих."
+}

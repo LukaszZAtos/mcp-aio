@@ -21,11 +21,13 @@ import { withLock } from '../lib/lock.js'
 import { writeLog } from '../lib/structured-log.js'
 import {
   changedToolDefinitionFields,
+  scanToolDefinitionMetadata,
   scanToolDescription,
   toolDefinitionMetadataHash,
   toolDefinitionMetadataParts,
   type ToolDescriptionFinding,
   type ToolDefinitionMetadata,
+  type ToolMetadataScan,
 } from '../lib/tool-description-guard.js'
 
 export type ToolDescriptionGuardMode = 'enforce' | 'log-only'
@@ -55,6 +57,8 @@ export interface ApprovedToolDescription {
   metadataHash?: string
   /** R581: per-field digests used to report which definition field changed. */
   metadataParts?: Record<string, string>
+  /** R582: result of the bounded metadata poisoning scan (advisory findings). */
+  metadataScan?: ToolMetadataScan
   description: string
   approvedAt: string
   approvedBy: string
@@ -77,6 +81,9 @@ export interface PendingToolDescription {
   metadataHash?: string
   metadataParts?: Record<string, string>
   previousMetadataParts?: Record<string, string>
+  /** R582: metadata poisoning scan result and previous scan kept for restore. */
+  metadataScan?: ToolMetadataScan
+  previousMetadataScan?: ToolMetadataScan
   changedFields?: string[]
   description: string
   previousDescription: string | null
@@ -125,6 +132,21 @@ export interface ToolDescriptionAlertRecord {
   message: string
 }
 
+export interface ToolMetadataScanSummary {
+  toolsScanned: number
+  toolsWithFindings: number
+  findingCount: number
+  classes: Record<string, number>
+  findings: Array<{
+    subject: string
+    subjectKind: ToolDescriptionSubjectKind
+    field: string | null
+    class: string
+    severity: 'high' | 'medium'
+    reason: string
+  }>
+}
+
 export interface ToolDescriptionGateState {
   schemaVersion: 1
   version: 1
@@ -158,6 +180,8 @@ export interface ToolDescriptionCallDecision {
   reason: 'trusted' | 'new' | 'changed' | 'suspicious' | 'log-only' | null
   findings: ToolDescriptionFinding[]
   pending: PendingToolDescription | null
+  /** R582: metadata poisoning scan result (advisory second gate direction). */
+  metadataScan?: ToolMetadataScan
   message: string
   hint: string
 }
@@ -174,6 +198,7 @@ export interface ToolDescriptionGateStatus {
   lastStartupPruned: number
   metadataHashEnabled: boolean
   metadataMigrations: number
+  metadataScan: ToolMetadataScanSummary
   approvedCount: number
   approvedByKind: Record<ToolDescriptionSubjectKind, number>
   pending: PendingToolDescription[]
@@ -465,6 +490,23 @@ export class ToolDescriptionGateStore {
     const subject = input.subject
     const key = subjectKey(subjectKind, subject)
     const scan = scanToolDescription({ name: subject, description: input.description, knownTools: input.knownTools })
+    const metadataScan = input.metadata
+      ? scanToolDefinitionMetadata({
+          name: subject,
+          description: input.description,
+          title: input.metadata.title ?? null,
+          annotations: input.metadata.annotations ?? null,
+          inputSchema: input.metadata.inputSchema,
+          outputSchema: input.metadata.outputSchema,
+        })
+      : undefined
+    const metadataFindings =
+      metadataScan?.findings.filter(
+        (finding) => !(finding.field === 'description' && scan.findings.some((base) => base.class === finding.class)),
+      ) ?? []
+    const findings = [...scan.findings, ...metadataFindings]
+    const suspicious = scan.suspicious || Boolean(metadataScan?.suspicious)
+    const classes = [...new Set(findings.map((finding) => finding.class))]
     const descriptionHash = scan.hash
     const metadataMode = subjectKind === 'tool' && toolGateMetadataEnabled()
     const metadataParts = metadataMode
@@ -474,7 +516,7 @@ export class ToolDescriptionGateStore {
     const now = new Date().toISOString()
     const mode = this.effectiveMode()
     if (!this.state.bootstrapped) {
-      if (scan.suspicious) {
+      if (suspicious) {
         const existing = this.state.pending[key]
         if (!existing || existing.hash !== activeHash) {
           this.state.pending[key] = {
@@ -489,9 +531,10 @@ export class ToolDescriptionGateStore {
             ...(metadataParts
               ? { metadataHash: activeHash, metadataParts, changedFields: ['description'] }
               : {}),
+            ...(metadataScan ? { metadataScan } : {}),
             description: input.description,
             previousDescription: null,
-            findings: scan.findings,
+            findings: findings,
             detectedAt: now,
             firstAttemptAt: null,
             lastAttemptAt: null,
@@ -503,12 +546,12 @@ export class ToolDescriptionGateStore {
             subjectKind,
             hash: activeHash,
             previousHash: null,
-            findings: scan.findings,
-            message: `baseline ${subjectKind} description has suspicious findings (${scan.classes.join(',')})`,
+            findings: findings,
+            message: `baseline ${subjectKind} description has suspicious findings (${classes.join(',')})`,
           })
           this.persist()
         }
-        return this.decisionFor({ subjectKind, subject, hash: activeHash, findings: scan.findings, mode, reason: 'suspicious' })
+        return this.decisionFor({ subjectKind, subject, hash: activeHash, findings: findings, metadataScan, mode, reason: 'suspicious' })
       }
       if (!this.state.approved[key] || this.state.approved[key]!.hash !== activeHash) {
         this.state.approved[key] = {
@@ -519,6 +562,7 @@ export class ToolDescriptionGateStore {
           hash: activeHash,
           descriptionHash,
           ...(metadataParts ? { metadataHash: activeHash, metadataParts } : {}),
+          ...(metadataScan ? { metadataScan } : {}),
           description: input.description,
           approvedAt: now,
           approvedBy: 'baseline',
@@ -535,7 +579,8 @@ export class ToolDescriptionGateStore {
         objectKind: subjectKind,
         hash: activeHash,
         reason: 'trusted',
-        findings: scan.findings,
+        findings: findings,
+        ...(metadataScan ? { metadataScan } : {}),
         pending: null,
         message: `${subjectKind} "${subject}" description matches the baseline.`,
         hint: '',
@@ -595,15 +640,16 @@ export class ToolDescriptionGateStore {
         objectKind: subjectKind,
         hash: activeHash,
         reason: 'trusted',
-        findings: scan.findings,
+        findings: findings,
+        ...(metadataScan ? { metadataScan } : {}),
         pending: null,
         message: `${subjectKind} "${subject}" description is approved.`,
         hint: '',
       }
     }
     const changeKind: PendingToolDescription['kind'] = !approved
-      ? scan.suspicious ? 'suspicious' : 'new'
-      : scan.suspicious ? 'suspicious' : 'changed'
+      ? suspicious ? 'suspicious' : 'new'
+      : suspicious ? 'suspicious' : 'changed'
     const existing = this.state.pending[key]
     if (!existing || existing.hash !== activeHash) {
       const changedFields = metadataParts
@@ -625,9 +671,11 @@ export class ToolDescriptionGateStore {
           ? { metadataHash: activeHash, metadataParts, ...(changedFields ? { changedFields } : {}) }
           : {}),
         ...(approved?.metadataParts ? { previousMetadataParts: approved.metadataParts } : {}),
+        ...(metadataScan ? { metadataScan } : {}),
+        ...(approved?.metadataScan ? { previousMetadataScan: approved.metadataScan } : {}),
         description: input.description,
         previousDescription: approved?.description ?? null,
-        findings: scan.findings,
+        findings: findings,
         detectedAt: now,
         firstAttemptAt: null,
         lastAttemptAt: null,
@@ -640,9 +688,9 @@ export class ToolDescriptionGateStore {
           subjectKind,
           hash: activeHash,
           previousHash: null,
-          findings: scan.findings,
-          message: scan.suspicious
-            ? `new ${subjectKind} with suspicious description (${scan.classes.join(',')})`
+          findings: findings,
+          message: suspicious
+            ? `new ${subjectKind} with suspicious description (${classes.join(',')})`
             : `new ${subjectKind} is waiting for explicit approval`,
         })
       } else {
@@ -656,9 +704,9 @@ export class ToolDescriptionGateStore {
           subjectKind,
           hash: activeHash,
           previousHash: approved.hash,
-          findings: scan.findings,
-          message: scan.suspicious
-            ? `${subjectKind} description changed with suspicious findings (${scan.classes.join(',')})`
+          findings: findings,
+          message: suspicious
+            ? `${subjectKind} description changed with suspicious findings (${classes.join(',')})`
             : `${subjectKind} description changed${fieldSuffix} and is waiting for explicit approval`,
         })
       }
@@ -670,7 +718,8 @@ export class ToolDescriptionGateStore {
       subjectKind,
       subject,
       hash: activeHash,
-      findings: scan.findings,
+      findings: findings,
+      metadataScan,
       mode,
       reason: effectiveKind === 'suspicious' ? 'suspicious' : effectiveKind === 'changed' ? 'changed' : 'new',
     })
@@ -681,10 +730,11 @@ export class ToolDescriptionGateStore {
     subject: string
     hash: string
     findings: ToolDescriptionFinding[]
+    metadataScan?: ToolMetadataScan
     mode: ToolDescriptionGuardMode
     reason: 'new' | 'changed' | 'suspicious'
   }): ToolDescriptionCallDecision {
-    const { subjectKind, subject, hash, findings, mode, reason } = input
+    const { subjectKind, subject, hash, findings, metadataScan, mode, reason } = input
     const pending = this.state.pending[subjectKey(subjectKind, subject)] ?? null
     if (mode === 'log-only') {
       return {
@@ -697,6 +747,7 @@ export class ToolDescriptionGateStore {
         hash,
         reason: 'log-only',
         findings,
+        ...(metadataScan ? { metadataScan } : {}),
         pending,
         message: `Log-only mode: ${subjectKind} "${subject}" would be blocked (${reason}) until an operator approves its description.`,
         hint: 'Review the description approval in the console; switch the guard to enforce to block changed descriptions.',
@@ -713,6 +764,7 @@ export class ToolDescriptionGateStore {
         hash,
         reason: 'new',
         findings,
+        ...(metadataScan ? { metadataScan } : {}),
         pending,
         message: `New ${subjectKind} "${subject}" is not in the trusted baseline; an alert was recorded.`,
         hint: 'Review the new description in the console and approve it to add it to the trusted baseline.',
@@ -728,6 +780,7 @@ export class ToolDescriptionGateStore {
       hash,
       reason,
       findings,
+      ...(metadataScan ? { metadataScan } : {}),
       pending,
       message: `${subjectKind} "${subject}" is blocked: its description is ${reason} and needs explicit operator approval.`,
       hint: 'Ask the operator to review the full invocation arguments and approve the description in the console, then retry.',
@@ -841,6 +894,7 @@ export class ToolDescriptionGateStore {
       ...(pending.descriptionHash ? { descriptionHash: pending.descriptionHash } : {}),
       ...(pending.metadataHash ? { metadataHash: pending.metadataHash } : {}),
       ...(pending.metadataParts ? { metadataParts: pending.metadataParts } : {}),
+      ...(pending.metadataScan ? { metadataScan: pending.metadataScan } : {}),
       approvedAt: now,
       approvedBy: actor,
       expiresAt: normalizedExpiry,
@@ -922,6 +976,7 @@ export class ToolDescriptionGateStore {
       ...(approved.descriptionHash ? { descriptionHash: approved.descriptionHash, previousDescriptionHash: approved.descriptionHash } : {}),
       ...(approved.metadataHash ? { metadataHash: approved.metadataHash } : {}),
       ...(approved.metadataParts ? { metadataParts: approved.metadataParts, previousMetadataParts: approved.metadataParts } : {}),
+      ...(approved.metadataScan ? { metadataScan: approved.metadataScan, previousMetadataScan: approved.metadataScan } : {}),
       description: approved.description,
       previousDescription: approved.description,
       findings: [],
@@ -1102,6 +1157,7 @@ export class ToolDescriptionGateStore {
       objectKind: kind,
       hash,
       ...(pending.previousMetadataParts ? { metadataHash: hash, metadataParts: pending.previousMetadataParts } : {}),
+      ...(pending.previousMetadataScan ? { metadataScan: pending.previousMetadataScan } : {}),
       ...(pending.previousDescriptionHash ? { descriptionHash: pending.previousDescriptionHash } : {}),
       description,
       approvedAt: now,
@@ -1364,6 +1420,42 @@ export class ToolDescriptionGateStore {
       const kind = approved.subjectKind ?? 'tool'
       approvedByKind[kind] += 1
     }
+    const metadataScan: ToolMetadataScanSummary = {
+      toolsScanned: 0,
+      toolsWithFindings: 0,
+      findingCount: 0,
+      classes: {},
+      findings: [],
+    }
+    const entriesByKey = new Map<string, ApprovedToolDescription | PendingToolDescription>()
+    for (const [key, entry] of Object.entries(this.state.approved)) entriesByKey.set(key, entry)
+    for (const [key, entry] of Object.entries(this.state.pending)) entriesByKey.set(key, entry)
+    for (const entry of entriesByKey.values()) {
+      const scan = entry.metadataScan
+      if (!scan) continue
+      metadataScan.toolsScanned += 1
+      if (scan.findings.length === 0) continue
+      metadataScan.toolsWithFindings += 1
+      metadataScan.findingCount += scan.findings.length
+      const kind = entry.subjectKind ?? 'tool'
+      const subject = entry.subject ?? entry.tool
+      for (const finding of scan.findings) {
+        metadataScan.classes[finding.class] = (metadataScan.classes[finding.class] ?? 0) + 1
+        if (metadataScan.findings.length < 100) {
+          metadataScan.findings.push({
+            subject,
+            subjectKind: kind,
+            field: finding.field ?? null,
+            class: finding.class,
+            severity: finding.severity,
+            reason: finding.reason,
+          })
+        }
+      }
+    }
+    metadataScan.findings.sort((a, b) =>
+      `${a.subjectKind}:${a.subject}:${a.class}:${a.field ?? ''}`.localeCompare(`${b.subjectKind}:${b.subject}:${b.class}:${b.field ?? ''}`),
+    )
     return {
       ok: true,
       bootstrapped: this.state.bootstrapped,
@@ -1376,6 +1468,7 @@ export class ToolDescriptionGateStore {
       lastStartupPruned: this.lastStartupPruned,
       metadataHashEnabled: toolGateMetadataEnabled(),
       metadataMigrations: this.state.metadataMigrations ?? 0,
+      metadataScan,
       approvedCount: Object.keys(this.state.approved).length,
       approvedByKind,
       pending: Object.values(this.state.pending)

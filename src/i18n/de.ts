@@ -302,9 +302,9 @@ export const de: Copy = {
     },
     languages: {
       title: 'Polnisch als Standard, sechs Sprachen in der Konsole',
-      subInline: 'Ein Katalog je Sprache, 8 949 Schlüssel, gewechselt ohne Neuladen.',
+      subInline: 'Ein Katalog je Sprache, 8 964 Schlüssel, gewechselt ohne Neuladen.',
       stats: [
-        { value: '8 949', label: 'Schlüssel je Katalog', note: 'pl.ts ist die Schlüsselliste; en.ts, de.ts, es.ts, uk.ts und fr.ts tragen jeweils dieselben 8 949 Schlüssel.' },
+        { value: '8 964', label: 'Schlüssel je Katalog', note: 'pl.ts ist die Schlüsselliste; en.ts, de.ts, es.ts, uk.ts und fr.ts tragen jeweils dieselben 8 964 Schlüssel.' },
         { value: '6', label: 'aktive Sprachen', note: 'pl, en, de, es, uk und fr sind in console/src/lib/i18n.ts verdrahtet.' },
         { value: '53', label: 'Konsolenrouten', note: 'Die Konsole hat heute 53 Routen und 52 Ansichten; die Prüfung am 18. Dezember 2026 deckte 50 davon bei 375/768/1024/1440 px in sechs Sprachen ab: 0 Überläufe, 0 polnischer Text auf Englisch und 0 Layout-Befunde.' },
         { value: '14', label: 'polnische Buchstaben im Code', note: 'Eine Datei, src/server/trace-prompt-optimizer.ts. Der Backlog lässt die Zahl fallen, nie steigen.' },
