@@ -13818,5 +13818,185 @@
     "key": "r583.metering.mismatches.other",
     "pl": "{count} rozjazdu",
     "en": "{count} mismatches"
+  },
+  {
+    "key": "r586.access.policyHint",
+    "pl": "Aktywna domyślna polityka budżetu: {budget}.",
+    "en": "Active default budget policy: {budget}."
+  },
+  {
+    "key": "r586.access.changePolicy",
+    "pl": "Zmień w widoku Koszty",
+    "en": "Change in Costs"
+  },
+  {
+    "key": "r586.access.policyDisabled",
+    "pl": "Domyślna polityka budżetu jest wyłączona. Nowe klucze bez własnego budżetu nie dostaną limitu.",
+    "en": "The default budget policy is off. New keys without their own budget get no limit."
+  },
+  {
+    "key": "r586.access.useDefault",
+    "pl": "Użyj domyślnego budżetu",
+    "en": "Use default budget"
+  },
+  {
+    "key": "r586.access.willGrantDefault",
+    "pl": "Klucz dostanie domyślny budżet: {budget}.",
+    "en": "The key will get the default budget: {budget}."
+  },
+  {
+    "key": "r586.access.ownBudgetHint",
+    "pl": "Puste limity oznaczają klucz bez budżetu.",
+    "en": "Empty limits mean the key gets no budget."
+  },
+  {
+    "key": "r586.access.ownBudgetTitle",
+    "pl": "Własny budżet klucza",
+    "en": "Custom key budget"
+  },
+  {
+    "key": "r586.access.periodLabel",
+    "pl": "Okres",
+    "en": "Period"
+  },
+  {
+    "key": "r586.access.period.day",
+    "pl": "dzień",
+    "en": "day"
+  },
+  {
+    "key": "r586.access.period.week",
+    "pl": "tydzień",
+    "en": "week"
+  },
+  {
+    "key": "r586.access.period.month",
+    "pl": "miesiąc",
+    "en": "month"
+  },
+  {
+    "key": "r586.access.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "r586.access.tokens",
+    "pl": "Tokeny",
+    "en": "Tokens"
+  },
+  {
+    "key": "r586.access.usd",
+    "pl": "USD",
+    "en": "USD"
+  },
+  {
+    "key": "r586.access.warningPct",
+    "pl": "Próg ostrzeżenia (%)",
+    "en": "Warning threshold (%)"
+  },
+  {
+    "key": "r586.access.mode",
+    "pl": "Tryb",
+    "en": "Mode"
+  },
+  {
+    "key": "r586.access.mode.enforce",
+    "pl": "egzekwuj",
+    "en": "enforce"
+  },
+  {
+    "key": "r586.access.mode.logOnly",
+    "pl": "tylko log",
+    "en": "log-only"
+  },
+  {
+    "key": "r586.access.mode.report",
+    "pl": "raportuj",
+    "en": "report"
+  },
+  {
+    "key": "r586.access.budgetWithPeriod",
+    "pl": "{limits} · okres: {period}",
+    "en": "{limits} · period: {period}"
+  },
+  {
+    "key": "r586.access.minted.default",
+    "pl": "Budżet klucza: domyślny · {budget}",
+    "en": "Key budget: default · {budget}"
+  },
+  {
+    "key": "r586.access.minted.own",
+    "pl": "Budżet klucza: własny · {budget}",
+    "en": "Key budget: custom · {budget}"
+  },
+  {
+    "key": "r586.access.minted.none",
+    "pl": "Budżet klucza: brak (klucz bez budżetu).",
+    "en": "Key budget: none (unbudgeted key)."
+  },
+  {
+    "key": "r586.access.history.title",
+    "pl": "Historia polityki budżetu",
+    "en": "Budget policy history"
+  },
+  {
+    "key": "r586.access.history.empty",
+    "pl": "Brak zapisanych zmian polityki.",
+    "en": "No recorded policy changes."
+  },
+  {
+    "key": "r586.access.history.update",
+    "pl": "zmiana",
+    "en": "update"
+  },
+  {
+    "key": "r586.access.history.delete",
+    "pl": "wyłączenie",
+    "en": "disable"
+  },
+  {
+    "key": "r586.access.history.disabled",
+    "pl": "polityka wyłączona",
+    "en": "policy off"
+  },
+  {
+    "key": "r586.access.history.count.one",
+    "pl": "{count}\u00a0zmiana",
+    "en": "{count} change"
+  },
+  {
+    "key": "r586.access.history.count.few",
+    "pl": "{count}\u00a0zmiany",
+    "en": "{count} changes"
+  },
+  {
+    "key": "r586.access.history.count.many",
+    "pl": "{count}\u00a0zmian",
+    "en": "{count} changes"
+  },
+  {
+    "key": "r586.access.history.count.other",
+    "pl": "{count}\u00a0zmiany",
+    "en": "{count} changes"
+  },
+  {
+    "key": "r586.access.error.calls",
+    "pl": "Limit wywołań musi być dodatnią liczbą całkowitą.",
+    "en": "Call limit must be a positive integer."
+  },
+  {
+    "key": "r586.access.error.tokens",
+    "pl": "Limit tokenów musi być dodatnią liczbą całkowitą.",
+    "en": "Token limit must be a positive integer."
+  },
+  {
+    "key": "r586.access.error.usd",
+    "pl": "Limit USD musi być liczbą większą od zera.",
+    "en": "USD limit must be greater than zero."
+  },
+  {
+    "key": "r586.access.error.warning",
+    "pl": "Próg ostrzeżenia musi być liczbą od 0 do 100.",
+    "en": "Warning threshold must be a number from 0 to 100."
   }
 ]

@@ -1,6 +1,6 @@
-# Round 43 task queue - R585 delivered, R586 updated (31 December 2026)
+# Round 43 task queue - R586 delivered, R587-R589 updated (31 December 2026)
 
-**Date:** 2026-12-31 (updated at the end of round R585).
+**Date:** 2026-12-31 (updated at the end of round R586).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
 **Rule:** do not implement unmerged SEP drafts. Version stays 0.1.76. Each round keeps the normal gates and proof.
 
@@ -38,13 +38,21 @@ The round nested both security/cost items from the queue and renumbered the rema
 
 **Findings that changed the queue:** R585 delivers the metadata diff preview in the public demo (the product-page scope requested for this round). The console approval-panel field diff and metadata scan follow-up from the original R585 wording remain a candidate improvement beyond R586. R586 keeps the Access-view budget policy. No draft SEP was implemented.
 
-## Queue R586
+## What round R586 delivered
+
+- **Delivered: default budget policy in the Access view and policy history.** `GET /api/access` now returns `defaultBudgetPolicy: { policy, source, enabled }` from `stores.tokens.getDefaultBudgetPolicy()` with no new route, store or dependency. `AccessSecretsView.tsx` shows the active policy hint (limits, period and a localized link to the Costs view; disabled-policy hint otherwise), a `Use default budget` checkbox (`data-r586-use-default`, checked by default) that previews the granted budget, and own budget fields (`data-r586-own-budget`: period, calls, tokens, USD, warning %, mode) when unchecked. Checked posts no `budget`/`useDefaultBudget` fields; unchecked posts `useDefaultBudget:false` and a `budget` object only when at least one limit is filled (empty limits mean an unbudgeted key); invalid limits show localized errors before the request. The minted-key banner reports `data-minted-budget-source` (`default`, `own` or `none`) with the applied limits and period. A compact retro-terminal policy history panel (`data-r586-policy-history`) reads `/api/config-audit?target=token-budgets.defaults&limit=20` and lists date (`<time>`), author, action and resulting policy with a Polish pluralized counter; non-admins receive 403 and see no history panel. 36 new keys in `scripts/i18n-base.json` and the four `part-r586-access-budget.json` files (9,029 keys, 0 gaps) with Polish typography/NBSP and plurals (`1 zmiana`, `2 zmiany`, `5 zmian`, `22 zmiany`). Tests: `console/tests/r586-access-default-budget.test.ts` (real-server HTTP + rendered Access view in JSDOM + six languages; plan/shard 4, 166 commands after the parallel header test). Proof: `console/docs/proof/R586-budget-audit.md`; screenshots PL/EN/DE.
+
+**Findings that changed the queue:** R586 closes the Access-view policy gap from R581; the policy summary now travels with `/api/access`, while policy history stays admin-only in config audit. The next planned rounds are protocol/readiness follow-up (R587 SEP-2792), the console tool definition hash gate (R588) and header metering follow-up (R589). No draft SEP was implemented.
+
+## Queue R587-R589
 
 | Round | Task | Class | Priority | Why now | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| **R586** | Default budget policy in the Access view (hint, per-key opt-out control, policy history) | `metadata/adopt` | P2 user-visible | The Costs panel and API exist, but admins creating a key in Access do not see that the default policy applies or have an opt-out checkbox; add the hint, `useDefaultBudget` control, applied-budget feedback and a small policy change history from config audit. | R581 (done) |
+| **R587** | SEP-2792 per-request user language follow-up behind `MCP_USER_LANGUAGE=on` | `protocol/readiness` | P1 readiness | The flag-gated subset ships and stays default off until SEP-2792 is Final/merged and the owner approves; then finish the Final-only mismatch/cache semantics and coverage behind the same flag with tests. | SEP-2792 Final/merge (owner decision) |
+| **R588** | Tool definition hash gate in the console approval panel | `metadata/adopt` | P2 user-visible | R581/R582/R585 cover canonical definition hashing, the metadata scan and the public diff preview; the console approval panel should show the canonical definition hash, changed-fields diff and scan findings for the subject being approved without weakening the existing gate. | R581, R582, R585 (done) |
+| **R589** | Header metering follow-up | `observability` | P2 | R583 meters `Mcp-Method`/`Mcp-Name` with body fallback, mismatch counter and export; the next step is clearer mismatch policy/settings (log-only vs 400) and per-method/per-name budget or alert visibility without changing existing limits or blocking. | R583 (done) |
 
-Skill marketplace polish, a separate site demo of the marketplace and the console approval-panel metadata diff remain candidates for a later round unless the owner promotes them above R586.
+Skill marketplace polish, a separate site demo of the marketplace and the console approval-panel metadata diff remain candidates for a later round unless the owner promotes them above the R587-R589 queue.
 
 ## R582 - Conformance A-F scorecard (delivered)
 
@@ -62,15 +70,11 @@ Delivered in R584 (see the delivered section above and `console/docs/public-demo
 
 Delivered in R585 (see the delivered section above and `console/docs/public-demo.md`): field-level `{ field, before, after }` diff in `#demo`, gate status computed from the diff, wrapped compact monospace diff list, Polish plural counter and four new copy keys in six languages. `console/docs/proof/R585-audit.md` records the gates, screenshots, deploy and live check. The console approval-panel field diff and metadata scan follow-up remain a candidate improvement beyond R586.
 
-## R586 - Default budget policy in the Access view and policy history
+## R586 - Default budget policy in the Access view and policy history (delivered)
 
-**Evidence:** R581 adds Costs `Default key budget` panel, `/api/token-budgets/defaults`, per-key API opt-out and config audit rows. `AccessSecretsView.tsx` still posts `{ label, role, scopes, mcpProfile, defaultSessionId }` with no policy hint, no opt-out checkbox and no applied-budget feedback; `/api/access` does not return default policy info.
+Delivered in R586 (see the delivered section above): `/api/access` policy summary, Access view hint with Costs link, `Use default budget` checkbox with own budget fields, minted-key budget source notice, admin-only config-audit policy history, 36 keys in six languages and `console/tests/r586-access-default-budget.test.ts` (plan 166 commands after the parallel header test). `console/docs/proof/R586-budget-audit.md` records the gates, screenshots, deploy and live check.
 
-**Scope:** include a compact default policy summary in `GET /api/access` (or fetch `/api/token-budgets/defaults` for admins), show a hint under the new-key form when a policy is active, add a `Use default budget` checkbox defaulting to on (unchecked sends `useDefaultBudget:false`), show applied budget in the minted-key notice, and show policy change history from config audit (`target token-budgets.defaults`). Six-language labels, no new backend store/dependency, existing token API unchanged.
-
-**Acceptance:** SSR/source test for hint/checkbox/applied budget; API test that unchecked checkbox body opts out; admins see policy history while non-admins do not; i18n gate 0 gaps; existing Access tests green; proof `console/docs/proof/R586-*.md`.
-
-## Explicitly not in R586
+## Explicitly not in R586-R589
 
 - No wire implementation of SEP-3498, SEP-3371, SEP-3543, SEP-3676 or SEP-2598 before Final/merge; SEP-2792 stays behind `MCP_USER_LANGUAGE=on`.
 - No new CI conformance job without D15; no publish/tag/version bump; no dependency upgrade without dedicated review and proof.

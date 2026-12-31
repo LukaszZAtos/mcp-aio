@@ -503,10 +503,11 @@ export function register(app: Express, deps: R569Deps): void {
 
   // --- Access Tokens & Encrypted Secrets ---
   app.get('/api/access', requireScope('memory:read'), async (req, res) => {
-    const [tokens, secrets, apps] = await Promise.all([
+    const [tokens, secrets, apps, defaultBudgetPolicy] = await Promise.all([
       stores.tokens.list(),
       stores.secrets.list(),
       stores.apps.list(),
+      stores.tokens.getDefaultBudgetPolicy(),
     ])
     const publicBaseUrl = requestBaseUrl(req)
     sendRedactedJson(res, 200, {
@@ -514,6 +515,13 @@ export function register(app: Express, deps: R569Deps): void {
       secrets,
       scopes: SCOPES,
       apps,
+      // R586: compact policy summary so the Access view can explain which
+      // budget a new key receives. Policy history stays admin-only in config-audit.
+      defaultBudgetPolicy: {
+        policy: defaultBudgetPolicy.policy,
+        source: defaultBudgetPolicy.source,
+        enabled: defaultBudgetPolicy.enabled,
+      },
       mcpProfiles: MCP_CLIENT_PROFILES.map((p: any) => ({
         id: p.id,
         name: p.name,

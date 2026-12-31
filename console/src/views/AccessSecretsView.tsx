@@ -1,4 +1,4 @@
-import { __t } from '../lib/i18n'
+import { __t, formatNumber, plural } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { Activity, ArrowRight, Check, Container, Copy, Key, Lock, Plus, RefreshCw, ShieldOff, Trash2 } from 'lucide-react'
 import { lazy, Suspense, type FormEvent, useCallback, useEffect, useState } from 'react'
@@ -19,6 +19,79 @@ interface AccessSecretsViewProps {
   onNavigate?: (section: NavSection, entityId?: string) => void
 }
 
+type BudgetPeriod = 'day' | 'week' | 'month'
+type BudgetMode = 'enforce' | 'log-only' | 'report'
+type MintedBudgetSource = 'default' | 'own' | 'none'
+
+interface BudgetConfigLike {
+  period?: string
+  limitCalls?: number | null
+  limitTokens?: number | null
+  limitUsd?: number | null
+  warningPct?: number
+  mode?: string
+}
+
+interface DefaultPolicySummary {
+  policy: BudgetConfigLike | null
+  source?: string
+  enabled?: boolean
+}
+
+interface PolicyAuditEntry {
+  id: string
+  at: string
+  actor: string
+  actorRole?: string | null
+  action: string
+  before: unknown
+  after: unknown
+}
+
+interface MintedTokenResult {
+  token: string
+  record: TokenPublicRecord
+  budget: BudgetConfigLike | null
+  budgetSource: MintedBudgetSource
+}
+
+function parseOptionalNumber(value: string): number | null {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  const parsed = Number(trimmed.replace(',', '.'))
+  return Number.isFinite(parsed) ? parsed : Number.NaN
+}
+
+function periodText(period: string | undefined): string {
+  if (period === 'week') return __t('r586.access.period.week')
+  if (period === 'month') return __t('r586.access.period.month')
+  return __t('r586.access.period.day')
+}
+
+function modeText(mode: string | undefined): string {
+  if (mode === 'log-only') return __t('r586.access.mode.logOnly')
+  if (mode === 'report') return __t('r586.access.mode.report')
+  return __t('r586.access.mode.enforce')
+}
+
+function formatBudgetSummary(policy: BudgetConfigLike | null | undefined): string {
+  if (!policy) return ''
+  const limits: string[] = []
+  if (policy.limitCalls != null) limits.push(`${__t('r586.access.calls')}: ${formatNumber(policy.limitCalls)}`)
+  if (policy.limitTokens != null) limits.push(`${__t('r586.access.tokens')}: ${formatNumber(policy.limitTokens)}`)
+  if (policy.limitUsd != null) limits.push(`${__t('r586.access.usd')}: ${formatNumber(policy.limitUsd, { maximumFractionDigits: 2 })}`)
+  return __t('r586.access.budgetWithPeriod', {
+    limits: limits.length > 0 ? limits.join(' · ') : '—',
+    period: periodText(policy.period),
+  })
+}
+
+function policyFromAudit(value: unknown): BudgetConfigLike | null {
+  if (!value || typeof value !== 'object') return null
+  const policy = (value as { policy?: unknown }).policy
+  return policy && typeof policy === 'object' ? (policy as BudgetConfigLike) : null
+}
+
 export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsViewProps) {
   const [tokens, setTokens] = useState<TokenPublicRecord[]>([])
   const [secrets, setSecrets] = useState<SecretMetaRecord[]>([])
@@ -34,7 +107,17 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
   const [selectedScopes, setSelectedScopes] = useState<string[]>(['mcp:call', 'traces:read', 'traces:write', 'memory:read'])
   const [tokenMcpProfile, setTokenMcpProfile] = useState<string>('')
   const [tokenDefaultSession, setTokenDefaultSession] = useState<string>('')
-  const [mintedResult, setMintedResult] = useState<{ token: string; record: TokenPublicRecord } | null>(null)
+  const [defaultPolicy, setDefaultPolicy] = useState<DefaultPolicySummary | null>(null)
+  const [useDefaultBudget, setUseDefaultBudget] = useState(true)
+  const [ownPeriod, setOwnPeriod] = useState<BudgetPeriod>('day')
+  const [ownLimitCalls, setOwnLimitCalls] = useState('')
+  const [ownLimitTokens, setOwnLimitTokens] = useState('')
+  const [ownLimitUsd, setOwnLimitUsd] = useState('')
+  const [ownWarningPct, setOwnWarningPct] = useState('80')
+  const [ownMode, setOwnMode] = useState<BudgetMode>('enforce')
+  const [policyHistory, setPolicyHistory] = useState<PolicyAuditEntry[]>([])
+  const [policyHistoryVisible, setPolicyHistoryVisible] = useState(false)
+  const [mintedResult, setMintedResult] = useState<MintedTokenResult | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   // New Secret form
@@ -48,7 +131,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
 
   const loadData = useCallback(async () => {
     try {
-      const [res, sessRes] = await Promise.all([
+      const [res, sessRes, auditRes] = await Promise.all([
         apiRequest<{
           tokens: TokenPublicRecord[]
           secrets: SecretMetaRecord[]
@@ -56,8 +139,10 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
           apps: HostedAppsResponse
           mcpProfiles?: Array<{ id: string; name: string; groups: string[] }>
           mcpHttpBaseUrl?: string
+          defaultBudgetPolicy?: DefaultPolicySummary | null
         }>('/api/access'),
         apiRequest<ExternalMcpSessionsResponse>('/api/mcp/sessions').catch(() => null),
+        apiRequest<{ ok?: boolean; entries?: PolicyAuditEntry[] }>('/api/config-audit?target=token-budgets.defaults&limit=20').catch(() => null),
       ])
       setTokens(res.tokens)
       setSecrets(res.secrets)
@@ -65,6 +150,14 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
       setAppsData(res.apps)
       if (Array.isArray(res.mcpProfiles)) setMcpProfiles(res.mcpProfiles)
       if (res.mcpHttpBaseUrl) setMcpHttpBaseUrl(res.mcpHttpBaseUrl)
+      setDefaultPolicy(res.defaultBudgetPolicy ?? null)
+      if (auditRes) {
+        setPolicyHistory(Array.isArray(auditRes.entries) ? auditRes.entries : [])
+        setPolicyHistoryVisible(true)
+      } else {
+        setPolicyHistory([])
+        setPolicyHistoryVisible(false)
+      }
       if (sessRes) setMcpSessions(sessRes)
       setError(null)
     } catch (err) {
@@ -82,23 +175,64 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
     setSelectedScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]))
   }
 
+  function buildOwnBudgetPayload(): { budget?: Record<string, unknown>; error?: string } {
+    const calls = parseOptionalNumber(ownLimitCalls)
+    if (calls !== null && (!Number.isInteger(calls) || calls < 1)) return { error: __t('r586.access.error.calls') }
+    const tokens = parseOptionalNumber(ownLimitTokens)
+    if (tokens !== null && (!Number.isInteger(tokens) || tokens < 1)) return { error: __t('r586.access.error.tokens') }
+    const usd = parseOptionalNumber(ownLimitUsd)
+    if (usd !== null && (!Number.isFinite(usd) || usd <= 0)) return { error: __t('r586.access.error.usd') }
+    const warning = parseOptionalNumber(ownWarningPct)
+    if (warning !== null && (!Number.isFinite(warning) || warning < 0 || warning > 100)) {
+      return { error: __t('r586.access.error.warning') }
+    }
+    if (calls === null && tokens === null && usd === null) return {}
+    return {
+      budget: {
+        period: ownPeriod,
+        limitCalls: calls,
+        limitTokens: tokens,
+        limitUsd: usd,
+        warningPct: Math.round(warning ?? 80),
+        mode: ownMode,
+      },
+    }
+  }
+
   async function handleCreateToken(e: FormEvent) {
     e.preventDefault()
     if (!tokenLabel.trim()) return
     setError(null)
     setFeedback(null)
+    const usedDefaultBudget = useDefaultBudget
+    let ownBudget: Record<string, unknown> | undefined
+    if (!usedDefaultBudget) {
+      const built = buildOwnBudgetPayload()
+      if (built.error) {
+        setError(built.error)
+        return
+      }
+      ownBudget = built.budget
+    }
     try {
-      const res = await apiRequest<{ record: TokenPublicRecord; token: string }>('/api/tokens', {
+      const body: Record<string, unknown> = {
+        label: tokenLabel.trim(),
+        role: tokenRole,
+        scopes: tokenRole === 'admin' ? ['admin'] : selectedScopes,
+        mcpProfile: tokenMcpProfile || null,
+        defaultSessionId: tokenDefaultSession.trim() || null,
+      }
+      if (!usedDefaultBudget) {
+        body.useDefaultBudget = false
+        if (ownBudget) body.budget = ownBudget
+      }
+      const res = await apiRequest<{ record: TokenPublicRecord; token: string; budget?: BudgetConfigLike | null }>('/api/tokens', {
         method: 'POST',
-        body: {
-          label: tokenLabel.trim(),
-          role: tokenRole,
-          scopes: tokenRole === 'admin' ? ['admin'] : selectedScopes,
-          mcpProfile: tokenMcpProfile || null,
-          defaultSessionId: tokenDefaultSession.trim() || null,
-        },
+        body,
       })
-      setMintedResult(res)
+      const budget = res.budget ?? null
+      const budgetSource: MintedBudgetSource = budget ? (usedDefaultBudget ? 'default' : 'own') : 'none'
+      setMintedResult({ token: res.token, record: res.record, budget, budgetSource })
       setTokenLabel('')
       setTokenDefaultSession('')
       await loadData()
@@ -239,6 +373,17 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               {copiedKey === 'mcp-json' ? __t('skopiowano-json-mhzl7b') : __t('kopiuj-gotowy-json-mcp-nun57q')}
             </button>
           </div>
+          {mintedResult.budget ? (
+            <p data-minted-budget-source={mintedResult.budgetSource} className="text-xs font-mono text-ink">
+              {mintedResult.budgetSource === 'default'
+                ? __t('r586.access.minted.default', { budget: formatBudgetSummary(mintedResult.budget) })
+                : __t('r586.access.minted.own', { budget: formatBudgetSummary(mintedResult.budget) })}
+            </p>
+          ) : (
+            <p data-minted-budget-source={mintedResult.budgetSource} className="text-xs font-mono text-muted-ink">
+              {__t('r586.access.minted.none')}
+            </p>
+          )}
         </div>
       )}
 
@@ -349,6 +494,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
           <form onSubmit={handleCreateToken} className="space-y-3 pb-4 border-b border-line">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input aria-label={__t('wydano-token-dla-0-zostanie-y26bmi')}
+                data-r586-token-label
                 type="text"
                 value={tokenLabel}
                 onChange={(e) => setTokenLabel(e.target.value)}
@@ -421,13 +567,191 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               </label>
             </div>
 
+            {defaultPolicy && (
+              <div
+                data-default-policy-hint={defaultPolicy.enabled && defaultPolicy.policy ? 'active' : 'disabled'}
+                className="rounded-md border border-line bg-raised/60 px-3 py-2 text-[11px] text-ink space-y-1"
+              >
+                <p>
+                  {defaultPolicy.enabled && defaultPolicy.policy
+                    ? __t('r586.access.policyHint', { budget: formatBudgetSummary(defaultPolicy.policy) })
+                    : __t('r586.access.policyDisabled')}
+                </p>
+                <a
+                  href="/?view=costs"
+                  data-r586-policy-link
+                  onClick={(e) => {
+                    e.preventDefault()
+                    onNavigate?.('costs')
+                  }}
+                  className="inline-flex items-center gap-0.5 text-accent hover:underline"
+                >
+                  {__t('r586.access.changePolicy')} <ArrowRight className="w-3 h-3" />
+                </a>
+              </div>
+            )}
+
+            <div className="rounded-md border border-line bg-raised/50 p-3 space-y-3">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  data-r586-use-default
+                  checked={useDefaultBudget}
+                  onChange={(e) => setUseDefaultBudget(e.target.checked)}
+                  className="mt-0.5 accent-accent"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-xs font-medium text-ink">{__t('r586.access.useDefault')}</span>
+                  {useDefaultBudget ? (
+                    <span data-r586-granted-budget className="block text-[11px] text-muted-ink">
+                      {defaultPolicy && defaultPolicy.enabled && defaultPolicy.policy
+                        ? __t('r586.access.willGrantDefault', { budget: formatBudgetSummary(defaultPolicy.policy) })
+                        : __t('r586.access.policyDisabled')}
+                    </span>
+                  ) : (
+                    <span className="block text-[11px] text-muted-ink">{__t('r586.access.ownBudgetHint')}</span>
+                  )}
+                </span>
+              </label>
+
+              {!useDefaultBudget && (
+                <div data-r586-own-budget className="space-y-2 border-t border-line pt-3">
+                  <p className="text-xs font-medium text-ink">{__t('r586.access.ownBudgetTitle')}</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-muted-ink">{__t('r586.access.periodLabel')}</span>
+                      <select
+                        data-r586-own-period
+                        aria-label={__t('r586.access.periodLabel')}
+                        value={ownPeriod}
+                        onChange={(e) => setOwnPeriod(e.target.value as BudgetPeriod)}
+                        className="w-full px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
+                      >
+                        <option value="day">{periodText('day')}</option>
+                        <option value="week">{periodText('week')}</option>
+                        <option value="month">{periodText('month')}</option>
+                      </select>
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-muted-ink">{__t('r586.access.calls')}</span>
+                      <input
+                        data-r586-own-calls
+                        aria-label={__t('r586.access.calls')}
+                        inputMode="numeric"
+                        value={ownLimitCalls}
+                        onChange={(e) => setOwnLimitCalls(e.target.value)}
+                        placeholder="—"
+                        className="w-full px-2 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-muted-ink">{__t('r586.access.tokens')}</span>
+                      <input
+                        data-r586-own-tokens
+                        aria-label={__t('r586.access.tokens')}
+                        inputMode="numeric"
+                        value={ownLimitTokens}
+                        onChange={(e) => setOwnLimitTokens(e.target.value)}
+                        placeholder="—"
+                        className="w-full px-2 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-muted-ink">{__t('r586.access.usd')}</span>
+                      <input
+                        data-r586-own-usd
+                        aria-label={__t('r586.access.usd')}
+                        inputMode="decimal"
+                        value={ownLimitUsd}
+                        onChange={(e) => setOwnLimitUsd(e.target.value)}
+                        placeholder="—"
+                        className="w-full px-2 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-muted-ink">{__t('r586.access.warningPct')}</span>
+                      <input
+                        data-r586-own-warning
+                        aria-label={__t('r586.access.warningPct')}
+                        inputMode="numeric"
+                        value={ownWarningPct}
+                        onChange={(e) => setOwnWarningPct(e.target.value)}
+                        className="w-full px-2 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-muted-ink">{__t('r586.access.mode')}</span>
+                      <select
+                        data-r586-own-mode
+                        aria-label={__t('r586.access.mode')}
+                        value={ownMode}
+                        onChange={(e) => setOwnMode(e.target.value as BudgetMode)}
+                        className="w-full px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
+                      >
+                        <option value="enforce">{modeText('enforce')}</option>
+                        <option value="log-only">{modeText('log-only')}</option>
+                        <option value="report">{modeText('report')}</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="submit"
+              data-r586-token-submit
               disabled={!tokenLabel.trim()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> {__t('wydaj-nowy-token-bearer-5leq1n')}{' '}</button>
           </form>
+
+          {policyHistoryVisible && (
+            <div data-r586-policy-history className="rounded-md border border-line bg-raised/40 p-3 font-mono text-[11px] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-ink">
+                  {__t('r586.access.history.title')}
+                </span>
+                <span data-r586-policy-history-count className="text-[10px] tabular-nums text-muted-ink">
+                  {plural('r586.access.history.count', policyHistory.length)}
+                </span>
+              </div>
+              {policyHistory.length === 0 ? (
+                <p className="text-muted-ink">{__t('r586.access.history.empty')}</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {policyHistory.map((entry) => {
+                    const afterPolicy = policyFromAudit(entry.after)
+                    const actionLabel =
+                      entry.action === 'delete'
+                        ? __t('r586.access.history.delete')
+                        : entry.action === 'update'
+                          ? __t('r586.access.history.update')
+                          : entry.action
+                    return (
+                      <li
+                        key={entry.id}
+                        data-r586-policy-history-entry
+                        className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-l-2 border-accent/50 pl-2"
+                      >
+                        <time dateTime={entry.at} className="tabular-nums text-muted-ink">
+                          {formatTimestamp(entry.at)}
+                        </time>
+                        <span className="text-ink">{entry.actor}</span>
+                        <span className="text-accent">[{actionLabel}]</span>
+                        <span className="break-words text-ink">
+                          {afterPolicy ? formatBudgetSummary(afterPolicy) : __t('r586.access.history.disabled')}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
 
           {tokens.length === 0 ? (
             <p className="text-xs text-muted-ink">
