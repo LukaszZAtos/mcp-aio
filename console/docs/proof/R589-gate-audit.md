@@ -1,6 +1,6 @@
 # R589 audit — tool definition hash gate and approval panel
 
-Date: 2026-12-31. Status: in progress (final commit/CI/deploy/live records are added after the push).
+Date: 2026-12-31. Status: delivered (functional commit f2783bc1, hero refresh bcb6d77a, deploy succeeded, live check PASS, CI run 52984258866 success 34/34).
 
 ## What changed
 
@@ -42,4 +42,4 @@ Date: 2026-12-31. Status: in progress (final commit/CI/deploy/live records are a
 - Rebased over R588 (SEP-2792 localized descriptions) before pushing; combined i18n count is 9,050 keys (R588 9,037 + R589 13), and the hero manifest references the rebased UI commit `f2783bc1`.
 - Production deploy: succeeded — operation `a2304fa0-6f61-41a4-bfca-9777c03f5b54`, request id `r589-definition-hash-deploy-20261231-01`, created 2026-12-31T14:35:05Z and completed 2026-12-31T14:35:10Z on `https://mcp-aio.freebuff.site` (replaced the previous production deploy from the parallel R588 chat at the owner's direction).
 - Live check: PASS — `SITE_LIVE_WAIT_MS=60000 SITE_LIVE_POLL_MS=2000 node scripts/check-site-build.mjs --wait-for-live` reported live build `de63b95a96df5f23` matches `main` (`7fb0fc25`, asset `/assets/index-Cc3dcATs.js`); language pages en/pl/de/es/fr/uk all serve build `de63b95a96df5f23`; HTTP 200 and localized titles verified for all six, 9,050 translation keys in the live page.
-- CI: R589 run `52982678504` on `7fb0fc25` was cancelled on `main` before jobs finished (13 success, 0 failures, 21 cancelled; a rerun is refused by the first-attempt gate); the new attempt 1 on this proof commit is pending.
+- CI: success — GitHub Actions run `52984258866` on `b06715b1` passed 34/34 jobs with 0 failures and 0 cancelled, including Operator console suites 1/4–4/4, Real Chromium, Docker, Node 20/22/24, packed tarball, root site and console container image; earlier R589 runs `52982678504` and `52983726015` were cancelled by parallel pushes on `main`.
