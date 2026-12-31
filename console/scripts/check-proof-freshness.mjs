@@ -54,14 +54,16 @@ const proofFiles = readdirSync(proofDir)
   .map((name) => ({ name, round: Number(/^R(\d+)-/i.exec(name)?.[1] ?? 0) }))
   .sort((a, b) => b.round - a.round || b.name.localeCompare(a.name))
 if (proofFiles.length === 0) fail(`no R*-proof.md file in ${PROOF_DIR}`)
-const newestProof = proofFiles[0]
+let newestProof = proofFiles[0]
 
 const roundMatch = /\(R(\d+)\)/i.exec(codeSubject)
 if (roundMatch) {
   const expectedPrefix = `R${roundMatch[1]}-`.toLowerCase()
-  if (!newestProof.name.toLowerCase().startsWith(expectedPrefix)) {
-    fail(`newest proof is ${newestProof.name}, but newest functional commit ${codeHash.slice(0, 8)} names round R${roundMatch[1]}`)
+  const matching = proofFiles.find((proof) => proof.name.toLowerCase().startsWith(expectedPrefix))
+  if (!matching) {
+    fail(`newest proof is ${proofFiles[0].name}, but newest functional commit ${codeHash.slice(0, 8)} names round R${roundMatch[1]}`)
   }
+  newestProof = matching
 }
 
 const proofLog = git(['log', '-1', '--format=%H%x09%ct', '--', `${PROOF_DIR}/${newestProof.name}`])

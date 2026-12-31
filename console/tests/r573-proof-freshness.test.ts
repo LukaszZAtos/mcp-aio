@@ -57,6 +57,22 @@ try {
   assert.equal(fresh.status, 0, fresh.stderr || fresh.stdout)
   assert.ok(fresh.stdout.includes('PASS proof freshness: R2-audit.md'), fresh.stdout)
 
+  // A parallel higher round already on main must not steal proof selection from
+  // the round named by the newest functional commit.
+  writeFileSync(join(root, 'console/docs/proof/R9-parallel.md'), '# R9\n\nCI run: success\nDeploy: succeeded\n')
+  git(['add', '.'])
+  git(['commit', '-q', '-m', 'docs(R9): parallel delivered proof'])
+  writeFileSync(join(root, 'console/src/app.ts'), 'export const a = 3\n')
+  git(['add', '.'])
+  git(['commit', '-q', '-m', 'feat(R2): parallel follow-up'])
+  const parallelCode = git(['rev-parse', 'HEAD']).slice(0, 8)
+  writeFileSync(join(root, 'console/docs/proof/R2-audit.md'), `# R2\n\nCode: ${parallelCode}\n\nCI run: success\nDeploy: succeeded\n`)
+  git(['add', '.'])
+  git(['commit', '-q', '-m', 'docs(R2): refresh proof after parallel follow-up'])
+  const parallelFresh = run()
+  assert.equal(parallelFresh.status, 0, parallelFresh.stderr || parallelFresh.stdout)
+  assert.ok(parallelFresh.stdout.includes('PASS proof freshness: R2-audit.md'), parallelFresh.stdout)
+
   mkdirSync(join(root, 'integrations/skill-catalog'), { recursive: true })
   writeFileSync(join(root, 'integrations/skill-catalog/tool.py'), 'value = 1\n')
   git(['add', '.'])
