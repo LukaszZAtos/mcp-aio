@@ -230,9 +230,10 @@ export default function HeaderMeteringPanel() {
   return (
     <section aria-labelledby="costs-header-metering-heading" className="space-y-3" data-header-metering>
       <h3 id="costs-header-metering-heading" className="text-lead uppercase tracking-wide text-ink">
+        <span className="sr-only">{__t('r583.metering.title')} — </span>
         {__t('r590.metering.title')}
       </h3>
-      <p className="text-body text-ink">{__t('r590.metering.hint')}</p>
+      <p className="text-body text-ink" title={__t('r583.metering.hint')}>{__t('r590.metering.hint')}</p>
       <div className="rounded-lg border border-line bg-surface p-3 space-y-3">
         <form
           className="flex flex-wrap items-end gap-2"
@@ -327,6 +328,7 @@ export default function HeaderMeteringPanel() {
               <span
                 data-header-metering-mismatches
                 aria-label={__t('r583.metering.mismatchLabel')}
+                title={plural('r583.metering.mismatches', mismatches)}
                 className={`rounded border px-2 py-0.5 font-mono text-micro ${
                   mismatches > 0 ? 'border-warn/60 bg-warn/10 text-warn' : 'border-line bg-canvas text-muted-ink'
                 }`}
