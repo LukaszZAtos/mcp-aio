@@ -1,6 +1,6 @@
-# Round 43 task queue - R586 delivered, R587-R589 updated (31 December 2026)
+# Round 43 task queue - R586 header fix and R587 Access budget delivered, R588-R592 queue (31 December 2026)
 
-**Date:** 2026-12-31 (updated at the end of round R586).
+**Date:** 2026-12-31 (updated at the end of round R587; R586 compact header fix and R587 Access budget renumbered).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
 **Rule:** do not implement unmerged SEP drafts. Version stays 0.1.76. Each round keeps the normal gates and proof.
 
@@ -40,19 +40,25 @@ The round nested both security/cost items from the queue and renumbered the rema
 
 ## What round R586 delivered
 
-- **Delivered: default budget policy in the Access view and policy history.** `GET /api/access` now returns `defaultBudgetPolicy: { policy, source, enabled }` from `stores.tokens.getDefaultBudgetPolicy()` with no new route, store or dependency. `AccessSecretsView.tsx` shows the active policy hint (limits, period and a localized link to the Costs view; disabled-policy hint otherwise), a `Use default budget` checkbox (`data-r586-use-default`, checked by default) that previews the granted budget, and own budget fields (`data-r586-own-budget`: period, calls, tokens, USD, warning %, mode) when unchecked. Checked posts no `budget`/`useDefaultBudget` fields; unchecked posts `useDefaultBudget:false` and a `budget` object only when at least one limit is filled (empty limits mean an unbudgeted key); invalid limits show localized errors before the request. The minted-key banner reports `data-minted-budget-source` (`default`, `own` or `none`) with the applied limits and period. A compact retro-terminal policy history panel (`data-r586-policy-history`) reads `/api/config-audit?target=token-budgets.defaults&limit=20` and lists date (`<time>`), author, action and resulting policy with a Polish pluralized counter; non-admins receive 403 and see no history panel. 36 new keys in `scripts/i18n-base.json` and the four `part-r586-access-budget.json` files (9,029 keys, 0 gaps) with Polish typography/NBSP and plurals (`1 zmiana`, `2 zmiany`, `5 zmian`, `22 zmiany`). Tests: `console/tests/r586-access-default-budget.test.ts` (real-server HTTP + rendered Access view in JSDOM + six languages; plan/shard 4, 166 commands after the parallel header test). Proof: `console/docs/proof/R586-budget-audit.md`; screenshots PL/EN/DE.
+- **Delivered: compact site header with More dropdown.** Five inline section links plus a keyboard-accessible More dropdown in six languages, no horizontal scroll at 1280-1920 px, unchanged section list and order; tests `console/tests/r586-header-nav.test.ts`; proof `console/docs/proof/R586-audit.md`.
 
-**Findings that changed the queue:** R586 closes the Access-view policy gap from R581; the policy summary now travels with `/api/access`, while policy history stays admin-only in config audit. The next planned rounds are protocol/readiness follow-up (R587 SEP-2792), the console tool definition hash gate (R588) and header metering follow-up (R589). No draft SEP was implemented.
+## What round R587 delivered (Access budget, renumbered from R586)
 
-## Queue R587-R589
+- **Delivered: default budget policy in the Access view and policy history.** `GET /api/access` now returns `defaultBudgetPolicy: { policy, source, enabled }` from `stores.tokens.getDefaultBudgetPolicy()` with no new route, store or dependency. `AccessSecretsView.tsx` shows the active policy hint (limits, period and a localized link to the Costs view; disabled-policy hint otherwise), a `Use default budget` checkbox (`data-r586-use-default`, checked by default) that previews the granted budget, and own budget fields (`data-r586-own-budget`: period, calls, tokens, USD, warning %, mode) when unchecked. Checked posts no `budget`/`useDefaultBudget` fields; unchecked posts `useDefaultBudget:false` and a `budget` object only when at least one limit is filled (empty limits mean an unbudgeted key); invalid limits show localized errors before the request. The minted-key banner reports `data-minted-budget-source` (`default`, `own` or `none`) with the applied limits and period. A compact retro-terminal policy history panel (`data-r586-policy-history`) reads `/api/config-audit?target=token-budgets.defaults&limit=20` and lists date (`<time>`), author, action and resulting policy with a Polish pluralized counter; non-admins receive 403 and see no history panel. 36 new keys in `scripts/i18n-base.json` and the four `part-r586-access-budget.json` files (9,029 keys, 0 gaps) with Polish typography/NBSP and plurals (`1 zmiana`, `2 zmiany`, `5 zmian`, `22 zmiany`). Tests: `console/tests/r586-access-default-budget.test.ts` (real-server HTTP + rendered Access view in JSDOM + six languages; plan/shard 4, 166 commands after the parallel header test). Proof: `console/docs/proof/R587-budget-audit.md`; screenshots PL/EN/DE.
+
+**Findings that changed the queue:** R587 closes the Access-view policy gap from R581; the policy summary now travels with `/api/access`, while policy history stays admin-only in config audit. R586 is the compact header fix. The next planned rounds are R588 tool description languages (parallel), R589 the console tool definition hash gate, R590 header metering follow-up, R591 per-key cost limit and R592 context pack in the token limit. No draft SEP was implemented.
+
+## Queue R588-R592
 
 | Round | Task | Class | Priority | Why now | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| **R587** | SEP-2792 per-request user language follow-up behind `MCP_USER_LANGUAGE=on` | `protocol/readiness` | P1 readiness | The flag-gated subset ships and stays default off until SEP-2792 is Final/merged and the owner approves; then finish the Final-only mismatch/cache semantics and coverage behind the same flag with tests. | SEP-2792 Final/merge (owner decision) |
-| **R588** | Tool definition hash gate in the console approval panel | `metadata/adopt` | P2 user-visible | R581/R582/R585 cover canonical definition hashing, the metadata scan and the public diff preview; the console approval panel should show the canonical definition hash, changed-fields diff and scan findings for the subject being approved without weakening the existing gate. | R581, R582, R585 (done) |
-| **R589** | Header metering follow-up | `observability` | P2 | R583 meters `Mcp-Method`/`Mcp-Name` with body fallback, mismatch counter and export; the next step is clearer mismatch policy/settings (log-only vs 400) and per-method/per-name budget or alert visibility without changing existing limits or blocking. | R583 (done) |
+| **R588** | Tool description languages follow-up (parallel round) | `metadata/i18n` | P2 | Localized tool descriptions in the parallel round; keeps metadata copy aligned across languages. | R581, R584 (done) |
+| **R589** | Tool definition hash gate in the console approval panel | `metadata/adopt` | P2 user-visible | R581/R582/R585 cover canonical definition hashing, the metadata scan and the public diff preview; the console approval panel should show the canonical definition hash, changed-fields diff and scan findings for the subject being approved without weakening the existing gate. | R581, R582, R585 (done) |
+| **R590** | Header metering follow-up | `observability` | P2 | R583 meters `Mcp-Method`/`Mcp-Name` with body fallback, mismatch counter and export; the next step is clearer mismatch policy/settings (log-only vs 400) and per-method/per-name budget or alert visibility without changing existing limits or blocking. | R583 (done) |
+| **R591** | Per-key cost limit | `costs` | P2 | Per-key budget covers calls, tokens and USD; a per-key cost ceiling makes spend visible per key without changing existing defaults or blocking unchanged keys. | R581, R583 (done) |
+| **R592** | Context pack within the token limit | `context` | P2 | Pack retrieved context under the active token budget with visible truncation and no change to existing limits. | R581 (done) |
 
-Skill marketplace polish, a separate site demo of the marketplace and the console approval-panel metadata diff remain candidates for a later round unless the owner promotes them above the R587-R589 queue.
+Skill marketplace polish, a separate site demo of the marketplace and the console approval-panel metadata diff remain candidates for a later round unless the owner promotes them above the R588-R592 queue.
 
 ## R582 - Conformance A-F scorecard (delivered)
 
@@ -70,11 +76,11 @@ Delivered in R584 (see the delivered section above and `console/docs/public-demo
 
 Delivered in R585 (see the delivered section above and `console/docs/public-demo.md`): field-level `{ field, before, after }` diff in `#demo`, gate status computed from the diff, wrapped compact monospace diff list, Polish plural counter and four new copy keys in six languages. `console/docs/proof/R585-audit.md` records the gates, screenshots, deploy and live check. The console approval-panel field diff and metadata scan follow-up remain a candidate improvement beyond R586.
 
-## R586 - Default budget policy in the Access view and policy history (delivered)
+## R587 - Default budget policy in the Access view and policy history (delivered, renumbered from R586)
 
-Delivered in R586 (see the delivered section above): `/api/access` policy summary, Access view hint with Costs link, `Use default budget` checkbox with own budget fields, minted-key budget source notice, admin-only config-audit policy history, 36 keys in six languages and `console/tests/r586-access-default-budget.test.ts` (plan 166 commands after the parallel header test). `console/docs/proof/R586-budget-audit.md` records the gates, screenshots, deploy and live check.
+Delivered in R587 (see the delivered section above): `/api/access` policy summary, Access view hint with Costs link, `Use default budget` checkbox with own budget fields, minted-key budget source notice, admin-only config-audit policy history, 36 keys in six languages and `console/tests/r586-access-default-budget.test.ts` (plan 166 commands after the parallel header test). `console/docs/proof/R587-budget-audit.md` records the gates, screenshots, deploy and live check. Commits `3d39f232`, `fa1c9666`, `2a59e7f9` and live build `d29c4f84c9d2739b` are unchanged.
 
-## Explicitly not in R586-R589
+## Explicitly not in R586-R592
 
 - No wire implementation of SEP-3498, SEP-3371, SEP-3543, SEP-3676 or SEP-2598 before Final/merge; SEP-2792 stays behind `MCP_USER_LANGUAGE=on`.
 - No new CI conformance job without D15; no publish/tag/version bump; no dependency upgrade without dedicated review and proof.
