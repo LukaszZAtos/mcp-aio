@@ -400,7 +400,8 @@ export const config: Config = {
   inferenceProvidersFile: resolve(process.env.AGENT_ENV_INFERENCE_FILE?.trim() || join(home, 'inference-providers.json')),
   inferenceTimeoutMs: intEnv('AGENT_ENV_INFERENCE_TIMEOUT_MS', 90_000),
   samplingEnabled: boolEnv('AGENT_ENV_SAMPLING_ENABLED', false),
-  mcpUserLanguage: onOffEnv('MCP_USER_LANGUAGE', false),
+  // R588: SEP-2792 language negotiation is on by default; MCP_USER_LANGUAGE=off keeps old behavior.
+  mcpUserLanguage: onOffEnv('MCP_USER_LANGUAGE', true),
   mcpHeaderMismatchMode: (() => {
     const raw = (process.env.MCP_HEADER_MISMATCH_MODE ?? process.env.AGENT_ENV_MCP_HEADER_MISMATCH_MODE ?? '').trim().toLowerCase().replace(/_/g, '-')
     return raw === 'log-only' || raw === 'log' || raw === 'observe' ? 'log-only' as const : 'error' as const

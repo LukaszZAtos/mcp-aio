@@ -266,19 +266,26 @@ try {
   assert.ok(languages.includes('uk'))
   assert.ok(languages.includes('en'))
 
-  // --- Flag on: tools/list schema text is identical to the flag-off schema text;
-  // only _meta.contentLanguage differs. ---
+  // --- Flag on: R588 localizes tools/list title/description per request language;
+  // names and input/output schemas stay identical, _meta.contentLanguage follows. ---
   const listOn = await rpc(on, modernRequest('tools/list', {}), undefined)
   const listOnPl = await rpc(on, modernRequest('tools/list', {}, 'pl'))
   assert.equal(listOnPl.status, 200)
   assert.equal(listOnPl.headers.get('content-language'), 'pl')
   const listOnPayload = listOn.payload as Json
   const listOnPlPayload = listOnPl.payload as Json
-  assert.equal(
-    JSON.stringify((listOnPlPayload.result as Json).tools),
-    JSON.stringify((listOnPayload.result as Json).tools),
-    'request language does not change the tools/list schema text',
+  const listOnTools = (listOnPayload.result as Json).tools as Array<Json>
+  const listOnPlTools = (listOnPlPayload.result as Json).tools as Array<Json>
+  assert.deepEqual(
+    listOnPlTools.map((tool) => ({ name: tool.name, inputSchema: tool.inputSchema, outputSchema: tool.outputSchema })),
+    listOnTools.map((tool) => ({ name: tool.name, inputSchema: tool.inputSchema, outputSchema: tool.outputSchema })),
+    'request language does not change tool names or schemas',
   )
+  const memoryOn = listOnTools.find((tool) => tool.name === 'memory_set')
+  const memoryOnPl = listOnPlTools.find((tool) => tool.name === 'memory_set')
+  assert.equal(memoryOn?.title, 'Save a persistent memory note')
+  assert.equal(memoryOnPl?.title, 'Zapisz notatkę w pamięci trwałej')
+  assert.ok(String(memoryOnPl?.description).startsWith('Przechowuj lub dołącz trwałą notatkę'))
   assert.equal((listOnPlPayload.result as Json)._meta && ((listOnPlPayload.result as Json)._meta as Json)['io.modelcontextprotocol/contentLanguage'], 'pl')
   assert.equal(((listOnPayload.result as Json)._meta as Json | undefined)?.['io.modelcontextprotocol/contentLanguage'], 'en')
 

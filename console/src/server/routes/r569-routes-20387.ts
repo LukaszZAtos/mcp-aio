@@ -3,6 +3,13 @@ import type { Express } from 'express'
 import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { GOAL_STATUSES as GOAL_STATUSES } from '../../../agent-env-mcp-server/src/store/goals.js'
+import {
+  localizedToolPreview,
+  toolLanguageCatalogSummary,
+  toolLanguageSamples,
+  TOOL_LANGUAGE_LANGUAGES,
+} from '../../../agent-env-mcp-server/src/lib/tool-language.js'
+import { matchAcceptLanguage } from '../../../agent-env-mcp-server/src/lib/user-language.js'
 
 export interface R569Deps {
   app?: Express
@@ -502,6 +509,24 @@ export function register(app: Express, deps: R569Deps): void {
   })
 
   // --- Access Tokens & Encrypted Secrets ---
+  // R588: SEP-2792 console preview — detected language choice and how an agent sees a tool.
+  app.get('/api/tool-language', requireScope('memory:read'), async (req, res) => {
+    const queryLang = typeof req.query.lang === 'string' ? req.query.lang.trim() : ''
+    const requested = queryLang || (req.header('accept-language') ?? 'en')
+    const lang = matchAcceptLanguage(requested).lang
+    const samples = toolLanguageSamples(lang)
+    const requestedTool = typeof req.query.tool === 'string' ? req.query.tool.trim() : ''
+    const tool = (requestedTool ? localizedToolPreview(requestedTool, lang) : null) ?? samples[0] ?? null
+    sendRedactedJson(res, 200, {
+      languages: TOOL_LANGUAGE_LANGUAGES,
+      lang,
+      requested,
+      summary: toolLanguageCatalogSummary(),
+      tools: samples,
+      tool,
+    })
+  })
+
   app.get('/api/access', requireScope('memory:read'), async (req, res) => {
     const [tokens, secrets, apps, defaultBudgetPolicy] = await Promise.all([
       stores.tokens.list(),

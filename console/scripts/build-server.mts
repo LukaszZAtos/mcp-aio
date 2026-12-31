@@ -305,6 +305,7 @@ await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'routing', 'prices.json
 await copyFile(join(consoleRoot, 'src', 'server', 'error-sources.json'), join(outDir, 'error-sources.json'))
 await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'product-i18n-data.json'), join(outDir, 'product-i18n-data.json'))
 await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'user-language-catalog-data.json'), join(outDir, 'user-language-catalog-data.json'))
+await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'tool-language-catalog.json'), join(outDir, 'tool-language-catalog.json'))
 await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'playbooks-data.json'), join(outDir, 'playbooks-data.json'))
 await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib', 'seed-lang-data.json'), join(outDir, 'seed-lang-data.json'))
 await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'src', 'manual-body.md'), join(outDir, 'manual-body.md'))

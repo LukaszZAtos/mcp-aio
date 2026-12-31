@@ -1,0 +1,10 @@
+{
+  "r588.lang.heading": "Langue de description des outils (SEP-2792)",
+  "r588.lang.browser": "Langue du navigateur détectée : {lang}",
+  "r588.lang.select": "Langue des descriptions d’outils",
+  "r588.lang.tool": "Outil en avant-première",
+  "r588.lang.preview": "Comment l'agent voit l'outil",
+  "r588.lang.loading": "Chargement de l'aperçu...",
+  "r588.lang.error": "Impossible de charger l'aperçu de la langue.",
+  "r588.lang.counts": "{tools} outils · {prompts} prompts · {resources} ressources · {templates} modèles"
+}

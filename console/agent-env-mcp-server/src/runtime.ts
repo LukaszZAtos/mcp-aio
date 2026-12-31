@@ -132,6 +132,7 @@ import { currentMcpHeaderFields, currentMeteringAttribution, runWithMcpHeaders, 
 import { findUnknownArgument } from './lib/strict-arguments.js'
 import type { ProductLang } from './lib/product-i18n.js'
 import { userLanguageTraceFields, type UserLanguageContext } from './lib/user-language.js'
+import { installLocalizedListings } from './lib/tool-language.js'
 import { tokenBudgetFromConfig, type TokenBudgetSettings } from './lib/token-budget.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import {
@@ -4766,7 +4767,9 @@ export function buildMcpServerInstance(
   installDeterministicListings(server)
   // MCP Apps: keep `_meta.ui` only for a host that declared the extension.
   installMcpAppsToolMeta(server, { mcpApps: options?.mcpApps })
-  // R15: measure the final tools/list result (after list-order and app meta).
+  // R588: localize tool, prompt and resource titles/descriptions per request language.
+  installLocalizedListings(server)
+  // R15: measure the final tools/list result (after list-order, app meta and localization).
   if (!options?.internalCatalog) installToolsListTracing(server, stores.traces, sessionId, agent, traceProfile, traceTokenId)
 
   // R5 part 2: advertise one SHA-256 digest of the whole registered tool

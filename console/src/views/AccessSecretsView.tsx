@@ -4,6 +4,7 @@ import { Activity, ArrowRight, Check, Container, Copy, Key, Lock, Plus, RefreshC
 import { lazy, Suspense, type FormEvent, useCallback, useEffect, useState } from 'react'
 
 import { apiRequest, copyTextSafe, formatRelativeSeconds, formatTimestamp } from '../lib/api'
+import { ToolLanguagePreviewPanel } from '../components/ToolLanguagePreviewPanel'
 
 const TokenLoopGuardPanel = lazy(() => import('../components/TokenLoopGuardPanel'))
 import type {
@@ -946,6 +947,8 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
           </section>
         </div>
       </div>
+
+      <ToolLanguagePreviewPanel />
 
       <Suspense fallback={null}>
         <TokenLoopGuardPanel

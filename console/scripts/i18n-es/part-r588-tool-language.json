@@ -1,0 +1,10 @@
+{
+  "r588.lang.heading": "Idioma de descripción de herramientas (SEP-2792)",
+  "r588.lang.browser": "Idioma del navegador detectado: {lang}",
+  "r588.lang.select": "Idioma de las descripciones de herramientas",
+  "r588.lang.tool": "Herramienta en vista previa",
+  "r588.lang.preview": "Cómo ve el agente la herramienta",
+  "r588.lang.loading": "Cargando vista previa...",
+  "r588.lang.error": "No se pudo cargar la vista previa del idioma.",
+  "r588.lang.counts": "{tools} herramientas · {prompts} prompts · {resources} recursos · {templates} plantillas"
+}

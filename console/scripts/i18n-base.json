@@ -13961,22 +13961,22 @@
   },
   {
     "key": "r586.access.history.count.one",
-    "pl": "{count}\u00a0zmiana",
+    "pl": "{count} zmiana",
     "en": "{count} change"
   },
   {
     "key": "r586.access.history.count.few",
-    "pl": "{count}\u00a0zmiany",
+    "pl": "{count} zmiany",
     "en": "{count} changes"
   },
   {
     "key": "r586.access.history.count.many",
-    "pl": "{count}\u00a0zmian",
+    "pl": "{count} zmian",
     "en": "{count} changes"
   },
   {
     "key": "r586.access.history.count.other",
-    "pl": "{count}\u00a0zmiany",
+    "pl": "{count} zmiany",
     "en": "{count} changes"
   },
   {
@@ -13998,5 +13998,45 @@
     "key": "r586.access.error.warning",
     "pl": "Próg ostrzeżenia musi być liczbą od 0 do 100.",
     "en": "Warning threshold must be a number from 0 to 100."
+  },
+  {
+    "key": "r588.lang.heading",
+    "pl": "Język opisów narzędzi (SEP-2792)",
+    "en": "Tool description language (SEP-2792)"
+  },
+  {
+    "key": "r588.lang.browser",
+    "pl": "Wykryty język przeglądarki: {lang}",
+    "en": "Detected browser language: {lang}"
+  },
+  {
+    "key": "r588.lang.select",
+    "pl": "Język opisów narzędzi",
+    "en": "Tool description language"
+  },
+  {
+    "key": "r588.lang.tool",
+    "pl": "Narzędzie w podglądzie",
+    "en": "Tool in preview"
+  },
+  {
+    "key": "r588.lang.preview",
+    "pl": "Widok narzędzia u agenta",
+    "en": "How the agent sees the tool"
+  },
+  {
+    "key": "r588.lang.loading",
+    "pl": "Ładowanie podglądu...",
+    "en": "Loading preview..."
+  },
+  {
+    "key": "r588.lang.error",
+    "pl": "Nie udało się pobrać podglądu języka.",
+    "en": "Could not load the language preview."
+  },
+  {
+    "key": "r588.lang.counts",
+    "pl": "{tools} narzędzi · {prompts} promptów · {resources} zasobów · {templates} szablonów",
+    "en": "{tools} tools · {prompts} prompts · {resources} resources · {templates} templates"
   }
 ]

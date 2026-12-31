@@ -301,9 +301,9 @@ export const en = {
     },
     languages: {
       title: 'Polish by default, six languages in the console',
-      subInline: 'One catalog per language, 9 029 keys, switched without a reload.',
+      subInline: 'One catalog per language, 9 037 keys, switched without a reload.',
       stats: [
-        { value: '9 029', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts, de.ts, es.ts, uk.ts and fr.ts each carry the same 9 029 keys.' },
+        { value: '9 037', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts, de.ts, es.ts, uk.ts and fr.ts each carry the same 9 037 keys.' },
         { value: '6', label: 'active languages', note: 'pl, en, de, es, uk and fr are wired in console/src/lib/i18n.ts.' },
         { value: '53', label: 'console routes', note: 'The console has 53 routes and 52 views today; the 18 December 2026 audit covered 50 of them at 375/768/1024/1440 px in six languages with 0 overflow, 0 Polish text in English and 0 layout findings.' },
         { value: '14', label: 'Polish letters left in code', note: 'One file, src/server/trace-prompt-optimizer.ts. The backlog lets it fall, never rise.' },

@@ -1,0 +1,10 @@
+{
+  "r588.lang.heading": "Werkzeugbeschreibungssprache (SEP-2792)",
+  "r588.lang.browser": "Erkannte Browsersprache: {lang}",
+  "r588.lang.select": "Sprache der Werkzeugbeschreibungen",
+  "r588.lang.tool": "Werkzeug in der Vorschau",
+  "r588.lang.preview": "Wie der Agent das Tool sieht",
+  "r588.lang.loading": "Vorschau wird geladen...",
+  "r588.lang.error": "Die Sprachvorschau konnte nicht geladen werden.",
+  "r588.lang.counts": "{tools} Tools · {prompts} Prompts · {resources} Ressourcen · {templates} Templates"
+}

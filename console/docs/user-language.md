@@ -1,16 +1,18 @@
-# Per-request user language preference (R548, SEP-2792, behind flag)
+# Per-request user language preference (R548/R588, SEP-2792)
 
-The server can honor the SEP-2792 per-request user language preference. The
-behavior is opt-in through `MCP_USER_LANGUAGE`:
+The server honors the SEP-2792 per-request user language preference for tool,
+prompt and resource titles and descriptions (R588) and for shared human-facing
+text (R548). Language negotiation is **on by default** since R588 (owner
+decision); `MCP_USER_LANGUAGE=off` restores the old behavior byte for byte.
 
 | Value | Behavior |
 | --- | --- |
-| unset, `off` | Old behavior, byte for byte: `?lang=` then `Accept-Language` for the existing console language helper, always English default, no `contentLanguage` metadata or header, no trace language, no localized tool errors. |
-| `on` (also `1`, `true`) | The per-request language below is resolved, reported and written to call logs. |
+| unset, `on`, `1`, `true` | R588/R548 negotiation: the request language is resolved, localized titles/descriptions are returned, `contentLanguage` metadata/header and trace language are written. |
+| `off` | Old behavior, byte for byte: always English, no `contentLanguage` metadata or header, no trace language, no localized errors or descriptions. |
 
 No version, tool count, schema, threshold or route changes. Tool names,
-methods, schema keys, enum values, error codes and opaque identifiers never
-change with the language.
+prompt names, resource URIs/names, methods, schema keys, enum values, error
+codes and opaque identifiers never change with the language.
 
 ## How a request language is chosen
 
@@ -36,55 +38,75 @@ Direct in-process and stdio calls without a request context get `en`.
 
 ## What the selected language affects
 
-- **Result metadata (flag on):** `tools/call` and `tools/list` results carry
-  `_meta["io.modelcontextprotocol/contentLanguage"]` with the selected language
-  (also when the default `en` is used). The HTTP `/mcp` response carries
-  `Content-Language: <lang>` and `Vary: Accept-Language`.
+- **Result metadata:** `tools/list`, `prompts/list`, `resources/list`,
+  `resources/templates/list`, `prompts/get`, `resources/read` and `tools/call`
+  results carry `_meta["io.modelcontextprotocol/contentLanguage"]` with the
+  language actually used (also when the default `en` is used). The HTTP `/mcp`
+  response carries `Content-Language: <lang>` and `Vary: Accept-Language`.
+- **Tool titles and descriptions (R588):** `tools/list` returns each tool with
+  `title` and `description` in the selected language. Names, `inputSchema`,
+  `outputSchema`, annotations, icons and enum values stay identical.
+- **Prompt titles and descriptions (R588):** `prompts/list` localizes `title`,
+  `description` and prompt argument descriptions; argument `name`/`required`
+  stay unchanged. `prompts/get` localizes the prompt `description`.
+- **Resource and template titles and descriptions (R588):** `resources/list`
+  localizes `title` and `description` by exact resource URI; dynamic
+  user-authored entries (memory notes, skills, custom prompts) keep their own
+  text. `resources/templates/list` localizes templates by URI template; names
+  and URIs stay unchanged.
+- **Catalogue:** `console/agent-env-mcp-server/src/lib/tool-language-catalog.json`
+  has 399 tools, 5 prompts (with argument descriptions), 41 resources and 8
+  resource templates, each field in all six languages (914 source strings,
+  5,484 translated values, 0 gaps). Existing shared texts from the
+  user-language and product-i18n catalogues are reused; missing
+  tool/prompt/resource texts are short translations. The test checks that no
+  key or language is missing.
 - **Human-facing short text:** shared error envelopes (`ok: false, code,
   message, hint`) localize their `message` and `hint` for the shared catalog:
   invalid arguments, file not found, Orchestrator project not found, read-only
   refusal, and the standard default hints. `capability_lookup` returns
-  localized `statusLabel` values and a localized no-match hint. These texts are
-  translated in all six languages. Tool-specific data and arbitrary
-  tool-authored text stay as the tool returns them; tool descriptions and
-  input schemas remain stable English text.
+  localized `statusLabel` values and a localized no-match hint. Tool-specific
+  data and arbitrary tool-authored text stay as the tool returns them.
 - **Call logs and console:** a tool call trace event gets `meta.language`, plus
   `meta.languageSource` (`meta`, `accept-language` or `none`) and
   `meta.languageRequested` when a preference was sent. The console traces view
-  shows the language badge next to the tool (`[data-trace-language]`) in the
-  Reflections and traces view. `tools/list` trace events record the same
-  fields.
-- **No schema change:** `tools/list` names, descriptions, input and output
-  schemas are identical with the flag on or off and in every language. A test
-  compares `tools/list` tool JSON between flag states.
+  shows the language badge next to the tool (`[data-trace-language]`).
+  `tools/list` trace events record the same fields and measure the localized
+  listing.
+- **Console preview (R588):** the Access view's `ToolLanguagePreviewPanel`
+  (`components/ToolLanguagePreviewPanel.tsx`) shows the detected browser
+  language (`navigator.language`), a six-language description selector, four
+  sample tools and the JSON an agent receives (`title`, `description`,
+  `_meta.contentLanguage`). It calls `GET /api/tool-language?lang=<lang>&tool=<name>`
+  (`memory:read`), which uses the same matcher and catalogue as the MCP server.
 
 ## What is intentionally not done before SEP-2792 is Final
 
 SEP-2792 is Accepted but not merged into the MCP draft (status check on
-2026-12-30, see [spec-2027-03-30.md](spec-2027-03-30.md) and
+2026-12-24, see [spec-2027-03-30.md](spec-2027-03-30.md) and
 [round 43 research](research/round43-2026-12-30.md)). It is on the 2027-03-30
-targeted list (Accepted, P1). The TypeScript SDK server-side reference PR
-#2158 is still open and draft, aligned to spec commit `b2813d3b`; its client
-sending PR is separate and it also does not translate content or infer
-locale/timezone. R580 re-ran `tests/user-language.test.ts` and
-`tests/user-language-http.test.ts` on the current tree: both PASS, no code
-change. The flag-gated subset above is ready for host demand; the rest waits
-for the final specification:
+targeted list (Accepted, P1). The TypeScript SDK reference PR #2158 is still
+open and draft. The R548/R588 subset follows the request/result field names and
+fallback rules of the proposal; the rest waits for the final specification:
 
 - no `400 HeaderMismatch (-32020)` rejection when mirrored metadata and
   `Accept-Language` differ (the current code takes metadata first);
 - no cache-key or shared-cache protocol change beyond the response `Vary`
   header;
-- no full translation catalogue for all tool descriptions, elicitation
-  messages or progress messages;
-- the flag stays off by default and no host/client is required to send the
-  preference.
+- no translation of elicitation messages, progress messages or notification
+  metadata beyond the listing/get metadata above;
+- `tools/call` result content is not translated wholesale; only metadata,
+  shared human-facing text and the catalogue fields listed above are.
 
 ## Code and tests
 
 - `console/agent-env-mcp-server/src/lib/user-language.ts`: flag resolution
   helpers, Accept-Language matching, metadata extraction, shared text catalog,
   `withContentLanguage`, trace fields.
+- `console/agent-env-mcp-server/src/lib/tool-language.ts`,
+  `tool-language-catalog.json`: six-language title/description catalogue,
+  localizers, `localizedToolPreview` / `toolLanguageSamples`, and
+  `installLocalizedListings(server)`.
 - `console/agent-env-mcp-server/src/lib/request-lang.ts`,
   `request-storage.ts`: request-scoped user language context and `lang`
   propagation to existing localized helpers (`capability_lookup`).
@@ -92,15 +114,23 @@ for the final specification:
   `capabilities.ts`: localized shared error/hint text and capability labels.
 - `console/agent-env-mcp-server/src/lib/tracing.ts`,
   `runtime.ts`: `contentLanguage` metadata, `meta.language` in call traces,
-  language fields on early refusal traces.
+  language fields on early refusal traces, localization wrapper ordering
+  (after deterministic listings, before `tools/list` tracing).
+- `console/agent-env-mcp-server/src/config.ts`: `MCP_USER_LANGUAGE` default on.
 - `console/server.ts`: reads metadata/header per `/mcp` request, logs unknown
   language warnings, sets `Content-Language` and `Vary`.
 - `console/src/types.ts`, `console/src/views/ReflectionsTracesView.tsx`:
   trace `meta` type and language badge with the `trace.language` key in six
   console languages.
+- `console/src/components/ToolLanguagePreviewPanel.tsx`,
+  `console/src/views/AccessSecretsView.tsx`, `console/src/server/routes/r569-routes-20387.ts`:
+  Access view preview and `GET /api/tool-language`.
 - `console/tests/user-language.test.ts` (unit: matching, metadata/header,
-  default, unknown warning, flag off, localization, trace fields) and
+  default, unknown warning, flag off, localization, trace fields),
   `console/tests/user-language-http.test.ts` (real `/mcp` server with flag on
   and off: pl/de/uk, no language, unknown language plus warning log, header
   fallback, metadata precedence, `contentLanguage`, trace `meta.language`,
-  unchanged tool schemas).
+  localized `tools/list` titles/descriptions with unchanged names/schemas) and
+  `console/tests/r588-tool-language.test.ts` (catalogue completeness, default
+  on, `acceptLanguage: pl, en;q=0.9` -> Polish + `contentLanguage: pl`,
+  unknown -> English, prompts/resources/templates, header fallback).
