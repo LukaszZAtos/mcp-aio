@@ -1,6 +1,6 @@
 # R592 audit — deterministic context pack in a hard token limit
 
-Date: 2026-12-31. Status: delivered — local gates PASS, CI success not yet recorded, production deploy success not yet recorded, live check success not yet recorded. Functional commit `e2d87277` (`feat(R592): add deterministic context pack in a hard token limit`), hero manifest `1b052fb8`, site build id `c41df5df` (`f8f23ef5f270c92f`).
+Date: 2026-12-31. Status: delivered — local gates PASS, CI success not yet recorded, production deploy success not yet recorded, live check success not yet recorded. Functional commit `c3d11fef` (`feat(R592): add deterministic context pack in a hard token limit`), hero manifest/build-id `8eee0919`, gallery manifest fix `b66f8b06`, site build id `f42697b6` (`e03196b7f1b9c7f0`), screenshots/proof commit `fbfce3df`.
 
 ## What changed
 
@@ -25,22 +25,22 @@ The screenshots were captured from the production console build in the cloud bro
 - `cd console && npx tsc --noEmit`: PASS.
 - root `npx tsc --noEmit`: PASS.
 - `cd console && npm run i18n:gate`: PASS — OK (144 UI files + server files, 110 allowlisted texts, 4 allowlisted paths).
-- `cd console && npx tsx scripts/i18n-build.mts --check`: PASS — 9,185 keys (2,956 hand-written + 6,229 extracted), de/es/uk/fr 9,185/9,185, 0 gaps; pl split core 530, 51 view chunks, rest 384.
+- `cd console && npx tsx scripts/i18n-build.mts --check`: PASS — 9,185 keys (2,956 hand-written + 6,229 extracted), de/es/uk/fr 9,185/9,185, 0 gaps; pl split core 530, 51 view chunks, rest 378.
 - `cd console && npm run verify:generated`: PASS — 22/22 artifacts fresh (including context-cost, tools-snapshot, profile-token-cost, security-scan, site-build-id).
 - `cd console && npm run security:scan`: PASS.
 - `node console/scripts/workflow-lint.mjs`: PASS.
-- `cd agent-env-mcp-server && npm run verify:docs`: R592 links/anchors pass after this proof exists; at the time of writing only the R590 proof citation (`console/docs/proof/R590-header-metering-audit.md`, owned by parallel chat R590) was missing on the pulled head. It is not touched here.
+- `cd agent-env-mcp-server && npm run verify:docs`: PASS after rebasing on R590 proof commits — every link, anchor and number matches (R590 proof owned by parallel chat R590 is present and untouched).
 - root `npm run check:facts`: PASS — 399 tools, 53 groups, 20 hosts, 88 suites, 7 profiles, 0.1.76, cost profiles and task-cost snapshot match.
 - `cd integrations/skill-catalog && .venv/bin/python -m unittest discover`: PASS — 129 tests OK.
 - Focused suites: `console/tests/r592-context-pack.test.ts` PASS (4 sections: unit, store, real server + MCP + CLI, panel + six languages); `console/tests/r591-key-cost-limit.test.ts` logic unchanged; local `self-improvement.test.ts` was started but exceeded the command time limit in this VM, so CI shard 4 covers the full unused-key and 88-suite scan.
 - Console test plan: 171 commands (shard 1: 23, shard 2: 26, shard 3: 23, shard 4: 100). Local focused suites PASS; full shards are run by CI.
-- `cd console && npm run build`: PASS; `node scripts/chunk-report.mjs --check-budget`: PASS 53/53, default overview route measured 130907 B of 333587 B budget.
+- `cd console && npm run build`: PASS; `node scripts/chunk-report.mjs --check-budget`: PASS 53/53, default overview route measured 130938 B of 333587 B budget.
 - root `bun run build`: PASS — site build, screenshots check and image budgets within limit.
-- `node scripts/check-screenshots.mjs --check`: PASS — 6 localized screenshots match languages, disk SHA-256 hashes and console UI history (shots from `e2d872776fbd`, last console UI change `e2d87277`).
+- `node scripts/check-screenshots.mjs --check`: PASS — 6 localized screenshots match languages, disk SHA-256 hashes and console UI history (shots from `c3d11fef010b`, last console UI change `c3d11fef`).
 
 ## Commits, CI, deploy and live check
 
-- Functional commits: `e2d87277` — `feat(R592): add deterministic context pack in a hard token limit`; `1b052fb8` — `fix(R592): point hero manifest at current console UI commit`; `c41df5df` — `fix(R592): refresh site build id`.
+- Functional commits: `c3d11fef` — `feat(R592): add deterministic context pack in a hard token limit`; `fbfce3df` — `docs(R592): add proof and PL/EN/DE context pack screenshots`; `8eee0919` — `fix(R592): point hero manifest at current console UI commit and refresh build id`; `b66f8b06` — `fix(R592): restore feedbackReview image byte count in gallery manifest`; `f42697b6` — `fix(R592): refresh site build id after gallery manifest fix`.
 - CI: success not yet recorded — run on HEAD pending (34/34 jobs expected).
 - Production deploy: success not yet recorded — requestId `r592-context-pack-deploy-20261231-01`, pending after CI.
 - Live check: success not yet recorded — pending after deploy; expected six language pages HTTP 200 with matching `html lang` and R588/R589/R591/R592 strings in live assets.
