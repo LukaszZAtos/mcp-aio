@@ -669,13 +669,21 @@ export function buildTokenBudgetSnapshot(input: {
     .join(', ')
   const scopeLabel = input.scope ? `${input.scope.type} "${input.scope.name}" ` : ''
   const scopeSuffix = input.scope ? ` [scope=${input.scope.type}:${input.scope.name}]` : ''
+  const limitKind = exceededBy ?? 'limit'
+  const limitDetail =
+    limitKind === 'tokens'
+      ? `${usedTokens} / ${limitTokens ?? 'unlimited'} tokens`
+      : limitKind === 'usd'
+        ? `${usedUsd} / ${limitUsd ?? 'unlimited'} USD`
+        : `${usedCalls} / ${limitCalls ?? 'unlimited'} calls`
+  const windowEndIso = new Date(windowEndMs).toISOString()
   const message = exceeded
-    ? `${input.scope ? `Token ${config.period} budget for ${input.scope.type} "${input.scope.name}"` : `Token ${config.period} budget`} exceeded (${limitText}).${forecastText}${scopeSuffix}`
+    ? `${input.scope ? `Token ${config.period} budget for ${input.scope.type} "${input.scope.name}"` : `Token ${config.period} budget`} exceeded by ${limitKind} limit (${limitDetail}); all limits: ${limitText}. Limit renews at ${windowEndIso} (${retryAfterSeconds}s).${forecastText}${scopeSuffix}`
     : state === 'warning'
       ? `${input.scope ? `Token ${config.period} budget warning for ${input.scope.type} "${input.scope.name}"` : `Token ${config.period} budget warning`}: ${maxPct}% used (${limitText}; warning at ${config.warningPct}%).${forecastText}${scopeSuffix}`
       : `${input.scope ? `Token ${config.period} budget OK for ${input.scope.type} "${input.scope.name}"` : `Token ${config.period} budget OK`} (${limitText}).${scopeLabel ? '' : ''}`
   const hint = exceeded
-    ? `Wait until ${new Date(windowEndMs).toISOString()} (Retry-After ${retryAfterSeconds} s), or ask the operator to raise the ${input.scope ? `${input.scope.type} "${input.scope.name}"` : 'token'} budget.`
+    ? `Limit ${limitKind} renews at ${windowEndIso} (Retry-After ${retryAfterSeconds} s), or ask the operator to raise the ${input.scope ? `${input.scope.type} "${input.scope.name}"` : 'token'} budget.`
     : input.scope
       ? `The ${input.scope.type} "${input.scope.name}" token budget is monitored in ${config.mode} mode.`
       : `The token budget is monitored in ${config.mode} mode.`

@@ -52,11 +52,15 @@ interface StoredCounter extends TokenBudgetCounters {
   history?: TokenBudgetHistorySample[]
   /** R555: window marker so the trend forecast alert fires once per window. */
   trendAlertedFor?: string | null
+  /** R591: bounded call ids already charged in this window (prevents double charging). */
+  chargedCallIds?: string[]
 }
 
 const MAX_BUDGET_HISTORY = 1000
 
 const MAX_BUDGET_SAMPLES = 120
+
+const MAX_CHARGED_CALL_IDS = 500
 
 function sampleIntervalMs(): number {
   const raw = process.env.AGENT_ENV_TOKEN_BUDGET_SAMPLE_INTERVAL_MS?.trim()
@@ -96,6 +100,8 @@ export interface TokenBudgetUsageCharge {
   inputTokens?: number
   outputTokens?: number
   usd?: number
+  /** R591: one call id per tools/call request; a repeated charge is ignored. */
+  callId?: string
   /** R583: SEP-2243 attribution for header-keyed breakdown (does not change limits). */
   attribution?: {
     method?: string | null
@@ -212,6 +218,9 @@ export class TokenBudgetStore {
           }
           const byMethod = parseAttributionMap(row.byMethod)
           const byName = parseAttributionMap(row.byName)
+          const chargedCallIds = Array.isArray(row.chargedCallIds)
+            ? row.chargedCallIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(-MAX_CHARGED_CALL_IDS)
+            : undefined
           counters[tokenId] = {
             tokenId,
             period,
@@ -226,6 +235,7 @@ export class TokenBudgetStore {
             trendAlertedFor: typeof row.trendAlertedFor === 'string' ? row.trendAlertedFor : null,
             samples,
             history,
+            ...(chargedCallIds && chargedCallIds.length > 0 ? { chargedCallIds } : {}),
             ...(byMethod ? { byMethod } : {}),
             ...(byName ? { byName } : {}),
           }
@@ -270,6 +280,7 @@ export class TokenBudgetStore {
       alertedExceeded: false,
       samples: [],
       history: existing?.history ? [...existing.history] : [],
+      chargedCallIds: [],
     } satisfies StoredCounter
   }
 
@@ -330,6 +341,17 @@ export class TokenBudgetStore {
       const storageKey = counterStorageKey(tokenId, scope)
       const existing = state.counters[storageKey]
       const counter = { ...this.rollCounter(tokenId, config, existing, nowMs) }
+      const callId = typeof usage.callId === 'string' ? usage.callId.trim().slice(0, 120) : ''
+      const chargedCallIds = Array.isArray(counter.chargedCallIds) ? [...counter.chargedCallIds] : []
+      if (callId && chargedCallIds.includes(callId)) {
+        const snapshot = buildTokenBudgetSnapshot({
+          config,
+          counters: counter,
+          nowMs,
+          scope: scope ? { type: scope.type, name: scope.name } : null,
+        })
+        return { snapshot, alerts: { warning: false, exceeded: false }, trendAlert: null }
+      }
       const warnedBefore = counter.alertedWarning === true
       const exceededBefore = counter.alertedExceeded === true
       const tokens = Math.max(0, Math.round(Number(usage.tokens) || 0))
@@ -345,6 +367,11 @@ export class TokenBudgetStore {
       counter.usd = roundUsd(counter.usd + usd)
       counter.calls = Math.max(0, counter.calls) + 1
       counter.updatedAt = new Date(nowMs).toISOString()
+      if (callId) {
+        chargedCallIds.push(callId)
+        if (chargedCallIds.length > MAX_CHARGED_CALL_IDS) chargedCallIds.splice(0, chargedCallIds.length - MAX_CHARGED_CALL_IDS)
+        counter.chargedCallIds = chargedCallIds
+      }
       if (usage.attribution) {
         const applyAttribution = (
           field: 'byMethod' | 'byName',

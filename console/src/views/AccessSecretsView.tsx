@@ -5,8 +5,12 @@ import { lazy, Suspense, type FormEvent, useCallback, useEffect, useState } from
 
 import { apiRequest, copyTextSafe, formatRelativeSeconds, formatTimestamp } from '../lib/api'
 import { ToolLanguagePreviewPanel } from '../components/ToolLanguagePreviewPanel'
+import type { BudgetRejectionEntry, KeyBudgetRowLike } from '../components/KeyBudgetUsagePanel'
 
 const TokenLoopGuardPanel = lazy(() => import('../components/TokenLoopGuardPanel'))
+const KeyBudgetUsagePanel = lazy(() =>
+  import('../components/KeyBudgetUsagePanel').then((m) => ({ default: m.KeyBudgetUsagePanel })),
+)
 import type {
   ExternalMcpSessionsResponse,
   HostedAppsResponse,
@@ -118,6 +122,9 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
   const [ownMode, setOwnMode] = useState<BudgetMode>('enforce')
   const [policyHistory, setPolicyHistory] = useState<PolicyAuditEntry[]>([])
   const [policyHistoryVisible, setPolicyHistoryVisible] = useState(false)
+  const [budgetRows, setBudgetRows] = useState<KeyBudgetRowLike[]>([])
+  const [budgetRejections, setBudgetRejections] = useState<BudgetRejectionEntry[]>([])
+  const [budgetPanelVisible, setBudgetPanelVisible] = useState(false)
   const [mintedResult, setMintedResult] = useState<MintedTokenResult | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
@@ -132,7 +139,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
 
   const loadData = useCallback(async () => {
     try {
-      const [res, sessRes, auditRes] = await Promise.all([
+      const [res, sessRes, auditRes, budgetRes, rejectionRes] = await Promise.all([
         apiRequest<{
           tokens: TokenPublicRecord[]
           secrets: SecretMetaRecord[]
@@ -144,6 +151,11 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
         }>('/api/access'),
         apiRequest<ExternalMcpSessionsResponse>('/api/mcp/sessions').catch(() => null),
         apiRequest<{ ok?: boolean; entries?: PolicyAuditEntry[] }>('/api/config-audit?target=token-budgets.defaults&limit=20').catch(() => null),
+        // Admin-only endpoint: a 403 (or any failure) hides the panel without an error banner.
+        apiRequest<{ items?: KeyBudgetRowLike[] }>('/api/token-budgets').catch(() => null),
+        apiRequest<{ entries?: BudgetRejectionEntry[] }>('/api/config-audit?category=limit&action=rejected&limit=10').catch(
+          () => null,
+        ),
       ])
       setTokens(res.tokens)
       setSecrets(res.secrets)
@@ -158,6 +170,15 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
       } else {
         setPolicyHistory([])
         setPolicyHistoryVisible(false)
+      }
+      if (budgetRes && Array.isArray(budgetRes.items)) {
+        setBudgetRows(budgetRes.items)
+        setBudgetRejections(rejectionRes && Array.isArray(rejectionRes.entries) ? rejectionRes.entries : [])
+        setBudgetPanelVisible(true)
+      } else {
+        setBudgetRows([])
+        setBudgetRejections([])
+        setBudgetPanelVisible(false)
       }
       if (sessRes) setMcpSessions(sessRes)
       setError(null)
@@ -804,6 +825,11 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 </div>
               ))}
             </div>
+          )}
+          {budgetPanelVisible && (
+            <Suspense fallback={null}>
+              <KeyBudgetUsagePanel rows={budgetRows} rejections={budgetRejections} />
+            </Suspense>
           )}
         </section>
 

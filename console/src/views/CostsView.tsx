@@ -5,6 +5,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type { BudgetHistoryForecast } from '../lib/budget-history'
+import { KeyBudgetUsagePanel, type BudgetRejectionEntry } from '../components/KeyBudgetUsagePanel'
 
 interface CostsViewProps {
   refreshSignal: number
@@ -642,6 +643,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastReadAt, setLastReadAt] = useState<string | null>(null)
+  const [budgetRejections, setBudgetRejections] = useState<BudgetRejectionEntry[]>([])
   const [sortKey, setSortKey] = useState<SortKey>('tokens')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const inFlightRef = useRef(false)
@@ -652,7 +654,16 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
     setLoading(true)
     try {
       const raw = await apiRequest<unknown>('/api/costs')
-      setData(parseCosts(raw))
+      const parsed = parseCosts(raw)
+      setData(parsed)
+      if (parsed.tokenBudgets) {
+        const audit = await apiRequest<{ entries?: BudgetRejectionEntry[] }>(
+          '/api/config-audit?category=limit&action=rejected&limit=10',
+        ).catch(() => null)
+        setBudgetRejections(audit && Array.isArray(audit.entries) ? audit.entries : [])
+      } else {
+        setBudgetRejections([])
+      }
       setError(null)
       setLastReadAt(new Date().toISOString())
     } catch (err) {
@@ -940,145 +951,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
               onAction={() => void load()}
             />
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {data.tokenBudgets.items.map((row) => {
-                const snapshot = row.snapshot
-                const state = snapshot?.state ?? null
-                const period = snapshot?.period ?? row.budget?.period ?? 'day'
-                const mode = snapshot?.mode ?? row.budget?.mode ?? 'report'
-                const limitTokens = snapshot?.limitTokens ?? row.budget?.limitTokens ?? null
-                const limitUsd = snapshot?.limitUsd ?? row.budget?.limitUsd ?? null
-                const limitCalls = snapshot?.limitCalls ?? row.budget?.limitCalls ?? null
-                const warningPct = snapshot?.warningPct ?? row.budget?.warningPct ?? null
-                return (
-                  <article key={row.tokenId} className="min-w-0 space-y-3 rounded-lg border border-line bg-surface p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h4 className="break-words text-body font-medium text-ink">
-                          {row.label?.trim() ? row.label : shortTokenId(row.tokenId)}
-                        </h4>
-                        <p className="break-all font-mono text-micro text-muted-ink">{row.tokenId}</p>
-                      </div>
-                      <span
-                        className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 font-mono text-micro ${
-                          row.configured && state ? STATE_META[state].box : 'border-line text-ink'
-                        }`}
-                      >
-                        {row.configured && state ? __t(STATE_META[state].labelKey) : __t('costs.tokenBudgets.noBudget')}
-                      </span>
-                    </div>
-                    {!row.configured || !snapshot ? (
-                      <p className="text-body text-ink">{__t('costs.tokenBudgets.noBudgetHint')}</p>
-                    ) : (
-                      <>
-                        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <div className="min-w-0 rounded-md border border-line p-2.5">
-                            <dt className="text-micro text-muted-ink">{__t('costs.tokenBudgets.tokensLabel')}</dt>
-                            <dd className="break-words font-mono text-micro tabular-nums text-ink">
-                              {limitTokens !== null
-                                ? __t('costs.tokenBudgets.usedTokens', {
-                                    used: formatNumber(snapshot.usedTokens ?? 0),
-                                    limit: formatNumber(limitTokens),
-                                    pct: formatNumber(snapshot.usedTokensPct ?? 0),
-                                  })
-                                : __t('costs.tokenBudgets.usedTokensNoLimit', {
-                                    used: formatNumber(snapshot.usedTokens ?? 0),
-                                  })}
-                            </dd>
-                            <dd className="break-words font-mono text-micro tabular-nums text-muted-ink">
-                              {limitTokens !== null
-                                ? __t('costs.tokenBudgets.remainingTokens', {
-                                    remaining: formatNumber(snapshot.remainingTokens ?? 0),
-                                  })
-                                : __t('costs.tokenBudgets.unlimited')}
-                            </dd>
-                          </div>
-                          <div className="min-w-0 rounded-md border border-line p-2.5">
-                            <dt className="text-micro text-muted-ink">{__t('costs.tokenBudgets.callsLabel')}</dt>
-                            <dd className="break-words font-mono text-micro tabular-nums text-ink">
-                              {limitCalls !== null
-                                ? __t('costs.tokenBudgets.usedCalls', {
-                                    used: formatNumber(snapshot.calls ?? 0),
-                                    limit: formatNumber(limitCalls),
-                                    pct: formatNumber(snapshot.usedCallsPct ?? 0),
-                                  })
-                                : __t('costs.tokenBudgets.usedCallsNoLimit', {
-                                    used: formatNumber(snapshot.calls ?? 0),
-                                  })}
-                            </dd>
-                            <dd className="break-words font-mono text-micro tabular-nums text-muted-ink">
-                              {limitCalls !== null
-                                ? __t('costs.tokenBudgets.remainingCalls', {
-                                    remaining: formatNumber(snapshot.remainingCalls ?? 0),
-                                  })
-                                : __t('costs.tokenBudgets.unlimited')}
-                            </dd>
-                          </div>
-                          <div className="min-w-0 rounded-md border border-line p-2.5">
-                            <dt className="text-micro text-muted-ink">{__t('costs.tokenBudgets.usdLabel')}</dt>
-                            <dd className="break-words font-mono text-micro tabular-nums text-ink">
-                              {limitUsd !== null
-                                ? __t('costs.tokenBudgets.usedUsd', {
-                                    used: formatUsd(snapshot.usedUsd ?? 0),
-                                    limit: formatUsd(limitUsd),
-                                    pct: formatNumber(snapshot.usedUsdPct ?? 0),
-                                  })
-                                : __t('costs.tokenBudgets.usedUsdNoLimit', {
-                                    used: formatUsd(snapshot.usedUsd ?? 0),
-                                  })}
-                            </dd>
-                            <dd className="break-words font-mono text-micro tabular-nums text-muted-ink">
-                              {limitUsd !== null
-                                ? __t('costs.tokenBudgets.remainingUsd', {
-                                    remaining: formatUsd(snapshot.remainingUsd ?? 0),
-                                  })
-                                : __t('costs.tokenBudgets.unlimited')}
-                            </dd>
-                          </div>
-                        </dl>
-                        {limitTokens !== null && (
-                          <ProgressBar
-                            pct={snapshot.usedTokensPct}
-                            warningPct={warningPct}
-                            state={state}
-                            label={`${row.label?.trim() ? row.label : row.tokenId} — ${__t('costs.tokenBudgets.tokensLabel')}`}
-                          />
-                        )}
-                        {limitUsd !== null && (
-                          <ProgressBar
-                            pct={snapshot.usedUsdPct}
-                            warningPct={warningPct}
-                            state={state}
-                            label={`${row.label?.trim() ? row.label : row.tokenId} — ${__t('costs.tokenBudgets.usdLabel')}`}
-                          />
-                        )}
-                        {limitCalls !== null && (
-                          <ProgressBar
-                            pct={snapshot.usedCallsPct}
-                            warningPct={warningPct}
-                            state={state}
-                            label={`${row.label?.trim() ? row.label : row.tokenId} — ${__t('costs.tokenBudgets.callsLabel')}`}
-                          />
-                        )}
-                        <p className="break-words font-mono text-micro text-muted-ink">
-                          {__t('costs.tokenBudgets.meta', {
-                            period: __t(`costs.tokenBudgets.period.${period}` as CatalogKey),
-                            mode: __t(`costs.tokenBudgets.mode.${mode}` as CatalogKey),
-                            warning: formatNumber(warningPct ?? 0),
-                            calls: formatNumber(snapshot.calls ?? 0),
-                          })}
-                        </p>
-                        {snapshot.windowEnd && (
-                          <p className="break-words font-mono text-micro text-muted-ink">
-                            {__t('costs.tokenBudgets.resetsAt', { when: formatTimestamp(snapshot.windowEnd) })}
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </article>
-                )
-              })}
-            </div>
+            <KeyBudgetUsagePanel rows={data.tokenBudgets.items} rejections={budgetRejections} />
           )}
           <Suspense fallback={null}>
             <TokenBudgetEditor

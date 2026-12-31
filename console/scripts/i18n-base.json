@@ -14038,8 +14038,7 @@
     "key": "r588.lang.counts",
     "pl": "{tools} narzędzi · {prompts} promptów · {resources} zasobów · {templates} szablonów",
     "en": "{tools} tools · {prompts} prompts · {resources} resources · {templates} templates"
-  }
-,
+  },
   {
     "key": "r589.gate.hashLabel",
     "pl": "Hash definicji",
@@ -14104,5 +14103,165 @@
     "key": "r589.gate.tools",
     "pl": "narzędzi",
     "en": "tools"
+  },
+  {
+    "key": "r591.budget.title",
+    "pl": "Limity kosztu kluczy",
+    "en": "Key cost limits"
+  },
+  {
+    "key": "r591.budget.subtitle",
+    "pl": "Zużycie w bieżącym okresie, pozostała kwota, odnowienie i próg ostrzeżenia.",
+    "en": "Current-period usage, remaining amount, renewal date and warning threshold."
+  },
+  {
+    "key": "r591.budget.keys.one",
+    "pl": "{count} klucz z budżetem",
+    "en": "{count} budgeted key"
+  },
+  {
+    "key": "r591.budget.keys.few",
+    "pl": "{count} klucze z budżetem",
+    "en": "{count} budgeted keys"
+  },
+  {
+    "key": "r591.budget.keys.many",
+    "pl": "{count} kluczy z budżetem",
+    "en": "{count} budgeted keys"
+  },
+  {
+    "key": "r591.budget.keys.other",
+    "pl": "{count} klucza z budżetem",
+    "en": "{count} budgeted keys"
+  },
+  {
+    "key": "r591.budget.empty",
+    "pl": "Brak kluczy do wyświetlenia.",
+    "en": "No keys to display."
+  },
+  {
+    "key": "r591.budget.noBudget",
+    "pl": "BRAK BUDŻETU",
+    "en": "NO BUDGET"
+  },
+  {
+    "key": "r591.budget.noBudgetHint",
+    "pl": "Klucz bez budżetu — wywołania przechodzą bez limitu kosztu.",
+    "en": "Key has no budget — calls pass without a cost limit."
+  },
+  {
+    "key": "r591.budget.tokens",
+    "pl": "Tokeny",
+    "en": "Tokens"
+  },
+  {
+    "key": "r591.budget.usd",
+    "pl": "Koszt USD",
+    "en": "USD cost"
+  },
+  {
+    "key": "r591.budget.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "r591.budget.remaining",
+    "pl": "pozostało: {remaining}",
+    "en": "remaining: {remaining}"
+  },
+  {
+    "key": "r591.budget.used",
+    "pl": "{used} / {limit} ({pct}%)",
+    "en": "{used} / {limit} ({pct}%)"
+  },
+  {
+    "key": "r591.budget.warningAt",
+    "pl": "próg ostrzeżenia: {pct}%",
+    "en": "warning threshold: {pct}%"
+  },
+  {
+    "key": "r591.budget.renewsAt",
+    "pl": "odnowienie: {when}",
+    "en": "renews: {when}"
+  },
+  {
+    "key": "r591.budget.noRenewal",
+    "pl": "odnowienie: brak",
+    "en": "renews: none"
+  },
+  {
+    "key": "r591.budget.periodMode",
+    "pl": "okres: {period} · tryb: {mode}",
+    "en": "period: {period} · mode: {mode}"
+  },
+  {
+    "key": "r591.budget.rejections",
+    "pl": "Odrzucenia budżetu",
+    "en": "Budget rejections"
+  },
+  {
+    "key": "r591.budget.rejections.count.one",
+    "pl": "{count} odrzucenie",
+    "en": "{count} rejection"
+  },
+  {
+    "key": "r591.budget.rejections.count.few",
+    "pl": "{count} odrzucenia",
+    "en": "{count} rejections"
+  },
+  {
+    "key": "r591.budget.rejections.count.many",
+    "pl": "{count} odrzuceń",
+    "en": "{count} rejections"
+  },
+  {
+    "key": "r591.budget.rejections.count.other",
+    "pl": "{count} odrzucenia",
+    "en": "{count} rejections"
+  },
+  {
+    "key": "r591.budget.rejections.empty",
+    "pl": "Brak odrzuceń w audycie.",
+    "en": "No rejections in the audit."
+  },
+  {
+    "key": "r591.budget.rejection.action",
+    "pl": "ODRZUCONO",
+    "en": "REJECTED"
+  },
+  {
+    "key": "r591.budget.rejection.meta",
+    "pl": "{tool} · limit: {limit} · polityka: {policy} · odnowienie: {when}",
+    "en": "{tool} · limit: {limit} · policy: {policy} · renews: {when}"
+  },
+  {
+    "key": "r591.budget.policy.calls",
+    "pl": "wywołania",
+    "en": "calls"
+  },
+  {
+    "key": "r591.budget.policy.tokens",
+    "pl": "tokeny",
+    "en": "tokens"
+  },
+  {
+    "key": "r591.budget.policy.usd",
+    "pl": "USD",
+    "en": "USD amount"
+  },
+  {
+    "key": "r591.budget.policy.period",
+    "pl": "okres",
+    "en": "period"
+  },
+  {
+    "key": "r591.budget.policy.mode",
+    "pl": "tryb",
+    "en": "mode"
+  },
+  {
+    "key": "r591.budget.policy.warning",
+    "pl": "ostrzeżenie",
+    "en": "warning"
   }
 ]

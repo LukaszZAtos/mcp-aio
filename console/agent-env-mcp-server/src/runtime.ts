@@ -4,6 +4,7 @@ import { TeamMemoryGovernanceStore, type TeamMemoryRole } from './lib/team-memor
 import { GatewayResponseCache, resolveMutationTargetTool } from './lib/gateway-cache.js'
 import { OutputGuardrailStore } from './lib/output-guardrail.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -4994,6 +4995,8 @@ export function buildMcpServerInstance(
         ? { method: 'tools/call', name, source: 'body-fallback', mismatch: false }
         : null
     let pendingTokenBudgets: PendingTokenBudgetCheck[] = []
+    // R591: one id per tools/call request, passed to both success and error charge paths.
+    const budgetCallId = randomBytes(12).toString('hex')
     // R210 (G2): optional per-token period budget. Operator sessions have no
     // token id and are always unlimited; tokens without a budget never read or
     // write counters. Report mode only attaches state and never blocks.
@@ -5063,11 +5066,19 @@ export function buildMcpServerInstance(
               const budgetLabel = snapshot.scopeType
                 ? `Token ${snapshot.period} budget for ${snapshot.scopeType} "${snapshot.scopeName}"`
                 : `Token ${snapshot.period} budget`
+              const limitKind = snapshot.exceededBy ?? 'limit'
+              const limitValue =
+                limitKind === 'tokens'
+                  ? `${snapshot.usedTokens} / ${snapshot.limitTokens ?? 'unlimited'} tokens`
+                  : limitKind === 'usd'
+                    ? `${snapshot.usedUsd} / ${snapshot.limitUsd ?? 'unlimited'} USD`
+                    : `${snapshot.calls} / ${snapshot.limitCalls ?? 'unlimited'} calls`
+              const renewsAt = snapshot.windowEnd ?? new Date(Date.now() + retryAfterMs).toISOString()
               const refusal = withTokenBudgetMeta(
                 attachAuthorizationDenial(
                   failCode(
                     'TOKEN_BUDGET_EXCEEDED',
-                    `${budgetLabel} exceeded: ${snapshot.usedTokens} / ${snapshot.limitTokens ?? 'unlimited'} tokens, ${snapshot.usedUsd} / ${snapshot.limitUsd ?? 'unlimited'} USD and ${snapshot.calls} / ${snapshot.limitCalls ?? 'unlimited'} calls used. Tool "${name}" was not run (hard cutoff at 100%). Retry after ${snapshot.retryAfterSeconds} seconds.`,
+                    `${budgetLabel} exceeded by ${limitKind} limit (${limitValue}); tokens ${snapshot.usedTokens} / ${snapshot.limitTokens ?? 'unlimited'}, USD ${snapshot.usedUsd} / ${snapshot.limitUsd ?? 'unlimited'}, calls ${snapshot.calls} / ${snapshot.limitCalls ?? 'unlimited'}. Limit renews at ${renewsAt}; retry after ${snapshot.retryAfterSeconds} seconds. Tool "${name}" was not run (hard cutoff at 100%).`,
                     hint,
                   ),
                   denial,
@@ -5113,6 +5124,49 @@ export function buildMcpServerInstance(
                 durationMs: 0,
                 status: 'error',
               })
+              // R591: every hard-limit rejection is recorded in the config audit with
+              // the author, timestamp and resulting policy that blocked the call.
+              const auditState = mcpRequestStateStorage.getStore()
+              const auditActor =
+                auditState?.callerLabel?.trim() ||
+                auditState?.callerId?.trim() ||
+                shortTokenLabel(budgetTokenId)
+              await stores.configAudit
+                .record({
+                  actor: auditActor,
+                  actorRole: auditState?.isAdmin ? 'admin' : 'token',
+                  category: 'limit',
+                  action: 'rejected',
+                  target: check.scope ? `token-budgets:${budgetTokenId}:${check.scope.key}` : `token-budgets:${budgetTokenId}`,
+                  before: { policy: budgetConfig },
+                  after: {
+                    policy: check.config,
+                    basePolicy: budgetConfig,
+                    decision: 'rejected',
+                    code: 'TOKEN_BUDGET_EXCEEDED',
+                    tool: name,
+                    tokenId: budgetTokenId,
+                    limit: limitKind,
+                    limitValue,
+                    resetsAt: renewsAt,
+                    retryAfterSeconds: snapshot.retryAfterSeconds,
+                    calls: snapshot.calls,
+                    usedTokens: snapshot.usedTokens,
+                    usedUsd: snapshot.usedUsd,
+                    limits: {
+                      tokens: snapshot.limitTokens,
+                      usd: snapshot.limitUsd,
+                      calls: snapshot.limitCalls,
+                      period: snapshot.period,
+                      warningPct: snapshot.warningPct,
+                      mode: snapshot.mode,
+                    },
+                    ...(check.scope ? { scope: check.scope } : {}),
+                    snapshot,
+                  },
+                  note: `Rejected tool "${name}" by ${limitKind} limit (${limitValue}); limit renews at ${renewsAt}.`,
+                })
+                .catch(() => undefined)
               options?.onTokenBudgetExceeded?.({
                 tool: name,
                 tokenRef: scopeRef,
@@ -5591,6 +5645,7 @@ export function buildMcpServerInstance(
                 tokens: inputTokens + outputTokens,
                 inputTokens,
                 outputTokens,
+                callId: budgetCallId,
                 ...(budgetAttribution ? { attribution: budgetAttribution } : {}),
               },
               Date.now(),
@@ -5662,6 +5717,7 @@ export function buildMcpServerInstance(
               tokens: tokens ?? 0,
               inputTokens: inputTokens ?? 0,
               outputTokens: outputTokens ?? 0,
+              callId: budgetCallId,
               ...(budgetAttribution ? { attribution: budgetAttribution } : {}),
             },
             Date.now(),
