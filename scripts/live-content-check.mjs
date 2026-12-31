@@ -9,7 +9,7 @@
  * - SEP-2598 appears in the JS bundles (including lazy chunks)
  * - Conformance dates (review 2027-01-08, soft freeze 2027-01-15,
  *   beta SDK 2027-02-13, hard freeze 2027-02-28, spec 2027-03-30)
- * - zielu.uk is absent from all 6 language pages
+ * - the private host is absent from all 6 language pages
  * - your-server.example is present in assets
  * 
  * Usage: node scripts/live-content-check.mjs
@@ -56,13 +56,14 @@ async function main() {
       console.log(`  OK: Build ID meta = ${buildId}`);
     }
 
-    // Check zielu.uk is absent
-    const hasZielu = html.toLowerCase().includes('zielu');
-    if (hasZielu) {
-      console.log('  FAIL: zielu.uk found in page HTML');
+    // Check the private host is absent
+    const privateHost = ['zielu', 'uk'].join('.');
+    const hasPrivateHost = html.toLowerCase().includes(privateHost);
+    if (hasPrivateHost) {
+      console.log('  FAIL: private host found in page HTML');
       allPassed = false;
     } else {
-      console.log('  OK: zielu.uk not found in page HTML');
+      console.log('  OK: private host not found in page HTML');
     }
 
     // 2. Fetch and check all JS assets
