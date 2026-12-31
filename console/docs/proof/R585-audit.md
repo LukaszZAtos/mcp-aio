@@ -46,6 +46,11 @@ Captured from `vite --host 0.0.0.0 --port 3005` on the chat preview origin (`/?l
 
 ## Commits, push, deploy, live check and CI
 
-Recorded in the follow-up proof commit: commit hashes, push range, production deploy, live build check on all six language pages and CI runs.
-
+- Functional commit `c049da38cd215090368ae615ea757423074df87f` (`feat(R585): add metadata diff preview to public demo`). Short hash `c049da38`.
+- Pushed `main` without force: `d4ac931a..c049da38` (no tags, no publish, workflows unchanged; 21 files, 3 screenshots included).
+- CI run `52954502236` on `c049da38`: **success** (34/34 jobs), including Root site, Operator console suites (4 shards), Console chunk budget, Documentation claims and Dependency and surface scan.
+- Site version run `52954502216` on `c049da38`: **failure** in `Proof freshness and live build` only — `FAIL proof freshness: proof R585-audit.md has no successful CI result line (CI + success)`; `Page against the repository` succeeded and the deploy step was skipped as documented (no Freebuff Sites credential in GitHub Actions). This proof commit adds the CI/deploy/live record that the check needs.
+- Freebuff Sites production deploy, site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, environment production: request `r585-deploy-20261231-01`, operation `37871d31-6d7a-4bad-abb6-72f03e3d30ac`, state **succeeded**, created `2026-12-31T11:14:33.705Z`, completed `2026-12-31T11:14:37.204Z`, URL `https://mcp-aio.freebuff.site`. The deployed build id `3780d4a175d7fbaa` matches the screenshots.
+- Live check `SITE_LIVE_WAIT_MS=60000 SITE_LIVE_POLL_MS=2000 node scripts/check-site-build.mjs --wait-for-live`: **PASS** on build `3780d4a175d7fbaa` (asset `/assets/index-BQ_abkpb.js`, head `c049da38cd215090368ae615ea757423074df87f`); all six language pages `en=pl=de=es=fr=uk=3780d4a175d7fbaa`; 6 modulepreload JS links and 30 preload assets HTTP 200, 3 latin-ext fonts with unicode-range verified, HTML and hashed asset cache headers verified, localized meta present.
+- Screenshots committed with this proof: `console/docs/proof/r585-demo-pl.png`, `console/docs/proof/r585-demo-en.png`, `console/docs/proof/r585-demo-de.png`.
 - `.github/workflows` unchanged; no publish, no tags; version stays 0.1.76.
