@@ -55,4 +55,11 @@ At 1536 px the row's last element ends at 1369 px inside a row ending at 1401 px
 
 ## Commits, push, deploy, live check and CI
 
-Recorded in the follow-up proof commit after CI, production deploy and live check.
+- Functional commit `f622908a422545922d13506fd125a300fc298209` (`feat(R586): compact site header with More dropdown`). Short hash `f622908a`.
+- Pushed `main` without force: `74fb01f1..f622908a` after `git pull --rebase` (no tags, no publish, workflows unchanged; 21 files, 4 screenshots included).
+- CI run `52960209690` on `f622908a`: **success** (34/34 jobs), including Root site, Operator console suites (4 shards, 165 commands), Console chunk budget, Documentation claims and Dependency and surface scan.
+- Site version run `52960209588` on `f622908a`: Deploy production site success (the workflow deploy step is skipped without a Freebuff Sites credential as documented), Page against the repository success; `Proof freshness and live build` failed only because this proof commit did not exist yet and the run's proof had no successful CI result line. This proof commit adds the CI, deploy and live record.
+- Freebuff Sites production deploy, site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, environment production: request `r586-deploy-20261231-01`, operation `75edc22f-2fe2-4dbe-b6f4-753d1af73c69`, state **succeeded**, created `2026-12-31T11:57:51.504Z`, completed `2026-12-31T11:57:55.112Z`, URL `https://mcp-aio.freebuff.site`. The deploy replaced the previous chat's production deployment of the same site (confirmed for this chat's version).
+- Live check `SITE_LIVE_WAIT_MS=60000 SITE_LIVE_POLL_MS=2000 node scripts/check-site-build.mjs --wait-for-live`: **PASS** on build `f118a3747f00fec9` (asset `/assets/index-CS-NapQs.js`); all six language pages `en=f118a3747f00fec9 pl=f118a3747f00fec9 de=f118a3747f00fec9 es=f118a3747f00fec9 fr=f118a3747f00fec9 uk=f118a3747f00fec9`; 6 modulepreload JS links and 30 preload assets HTTP 200, 3 latin-ext fonts with unicode-range verified, HTML and hashed asset cache headers verified, localized meta present.
+- Screenshots committed with this proof: `console/docs/proof/r586-nav-pl-1536.png`, `console/docs/proof/r586-nav-de-1536.png`, `console/docs/proof/r586-nav-pl-1536-dropdown.png`, `console/docs/proof/r586-nav-de-1536-dropdown.png`.
+- `.github/workflows` unchanged; no publish, no tags; version stays 0.1.76.
