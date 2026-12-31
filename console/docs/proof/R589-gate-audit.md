@@ -33,10 +33,11 @@ Date: 2026-12-31. Status: in progress (final commit/CI/deploy/live records are a
 - `cd console && npm run build`: PASS — wrote `dist` and `dist-server` for 0.1.76.
 - `cd console && node scripts/chunk-report.mjs --check-budget`: PASS — per-route JS gzip budgets 53/53, default overview 130877 B of 333587 B.
 - root `bun run build`: PASS — site build, screenshots check and image budgets within limit.
-- `node scripts/check-screenshots.mjs --check`: PASS — 6 localized screenshots match languages, disk SHA-256 hashes and console UI history (shots from `651236cc4c9d`, last console UI change `651236cc`).
+- `node scripts/check-screenshots.mjs --check`: PASS — 6 localized screenshots match languages, disk SHA-256 hashes and console UI history (shots from `f2783bc12a4d`, last console UI change `f2783bc1`).
 
 ## Commits, CI, deploy and live check
 
-- Functional commit: `651236cc` — `feat(R589): gate tools on canonical definition hash and show hash/scans in approval panel`.
-- Hero refresh commit: `8aac4c4c` — `fix(R589): refresh console overview hero screenshots` (six 2880x1800 PNGs, new manifest hashes/bytes, build id `719544b44015bf7a`).
+- Functional commit: `f2783bc1` — `feat(R589): gate tools on canonical definition hash and show hash/scans in approval panel`.
+- Hero refresh commit: `bcb6d77a` — `fix(R589): refresh console overview hero screenshots` (six 2880x1800 PNGs, new manifest hashes/bytes, build id `de63b95a96df5f23`).
+- Rebased over R588 (SEP-2792 localized descriptions) before pushing; combined i18n count is 9,050 keys (R588 9,037 + R589 13), and the hero manifest references the rebased UI commit `f2783bc1`.
 - Proof/docs commit and CI/deploy/live records: updated after the push.
