@@ -244,7 +244,7 @@ try {
   check(
     'setup dry-run plans the remote OAuth URL without writing',
     setupDry.status === 0 && setupPlan.mode === 'dry-run' && setupPlan.wrote === false &&
-      setupPlan.url === 'https://mcp.zielu.uk/mcp?profile=gateway' && !existsSync(join(installDir, '.cursor', 'mcp.json')),
+      setupPlan.url === 'https://your-server.example/mcp?profile=gateway' && !existsSync(join(installDir, '.cursor', 'mcp.json')),
     setupDry.out.slice(0, 200),
   )
   const setupApply = run(bin, ['setup', '--host', 'cursor', '--apply', '--json'], { cwd: installDir, env: cleanEnv() })
@@ -253,7 +253,7 @@ try {
   check(
     'setup --apply writes the OAuth URL with no token and doctor --host sees it',
     setupApply.status === 0 && setupApplied.wrote === true &&
-      cursorConfig.mcpServers['mcp-aio'].url === 'https://mcp.zielu.uk/mcp?profile=gateway' &&
+      cursorConfig.mcpServers['mcp-aio'].url === 'https://your-server.example/mcp?profile=gateway' &&
       !JSON.stringify(cursorConfig).includes('Authorization'),
     setupApply.out.slice(0, 200),
   )
@@ -315,7 +315,7 @@ try {
   check(
     'setup --host hermes plans auth: oauth YAML, keeps other servers and keys, and writes no token',
     hermesDryRun.status === 0 && hermesPlan.mode === 'dry-run' && hermesPlan.method === 'yaml' && hermesPlan.wrote === false &&
-      /^    auth: oauth$/m.test(hermesPlan.snippet || '') && /^    url: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"$/m.test(hermesPlan.snippet || '') &&
+      /^    auth: oauth$/m.test(hermesPlan.snippet || '') && /^    url: "https:\/\/your-server\.example\/mcp\?profile=gateway"$/m.test(hermesPlan.snippet || '') &&
       (hermesPlan.snippet || '').includes('  other:') && (hermesPlan.snippet || '').includes('lifecycle:') && (hermesPlan.snippet || '').includes('# other config') &&
       !/Authorization|AENV_TOKEN|aenv_[0-9a-f]{8,}/i.test(hermesPlan.snippet || '') &&
       (await readFile(hermesPath, 'utf8')) === hermesOriginal,
@@ -365,7 +365,7 @@ try {
   check(
     'setup --host kiro plans mcpServers JSON with url only, keeps other servers and writes no token',
     kiroDryRun.status === 0 && kiroPlan.mode === 'dry-run' && kiroPlan.method === 'json' && kiroPlan.wrote === false &&
-      JSON.stringify(JSON.parse(kiroPlan.snippet || '{}').mcpServers?.['mcp-aio']) === JSON.stringify({ url: 'https://mcp.zielu.uk/mcp?profile=gateway' }) &&
+      JSON.stringify(JSON.parse(kiroPlan.snippet || '{}').mcpServers?.['mcp-aio']) === JSON.stringify({ url: 'https://your-server.example/mcp?profile=gateway' }) &&
       JSON.stringify(JSON.parse(kiroPlan.snippet || '{}').mcpServers?.other) === JSON.stringify({ command: 'echo' }) &&
       !/Authorization|AENV_TOKEN|aenv_[0-9a-f]{8,}/i.test(kiroPlan.snippet || '') &&
       (await readFile(kiroPath, 'utf8')) === kiroOriginal,
@@ -394,7 +394,7 @@ try {
   const newHostConfigs = ['claude-desktop', 'zed', 'continue'].map((host) => ({ host, result: run(bin, ['config', host, '--oauth'], { cwd: installDir, env: cleanEnv() }) }))
   check(
     'config --oauth covers Claude Desktop, Zed and Continue with OAuth defaults and no token',
-    newHostConfigs.every(({ result }) => result.status === 0 && result.out.includes('https://mcp.zielu.uk/mcp?profile=gateway') && /mcp-aio|context_servers/.test(result.out) && !/Authorization|AENV_TOKEN|aenv_/.test(result.out)),
+    newHostConfigs.every(({ result }) => result.status === 0 && result.out.includes('https://your-server.example/mcp?profile=gateway') && /mcp-aio|context_servers/.test(result.out) && !/Authorization|AENV_TOKEN|aenv_/.test(result.out)),
     newHostConfigs.map(({ host, result }) => `${host}:${result.status}`).join(', '),
   )
 

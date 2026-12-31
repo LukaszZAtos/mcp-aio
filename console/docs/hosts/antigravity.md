@@ -12,7 +12,7 @@ tools as plain text.
 {
   "mcpServers": {
     "mcp-aio": {
-      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "serverUrl": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -24,7 +24,7 @@ Fallback Bearer header (only on explicit request, never a literal token):
 {
   "mcpServers": {
     "mcp-aio": {
-      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "serverUrl": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer ${AENV_TOKEN}"
       }
@@ -52,7 +52,7 @@ node agent-env-mcp-server/dist/index.js config antigravity --oauth
 node agent-env-mcp-server/dist/index.js config antigravity --oauth --token-env AENV_TOKEN
 ```
 
-The first form prints the `mcp_config.json` `mcpServers` entry with `serverUrl` set to `https://mcp.zielu.uk/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config antigravity` prints the local `node` command line and `mcpServers` snippet instead.
+The first form prints the `mcp_config.json` `mcpServers` entry with `serverUrl` set to `https://your-server.example/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config antigravity` prints the local `node` command line and `mcpServers` snippet instead.
 
 ## Host support (2026-12-21)
 

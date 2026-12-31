@@ -162,9 +162,9 @@ Skrypt `/tmp/r188-final-check.mjs` (wynik `/tmp/r188-final-check.json`) oraz
 | `npm test` (pełne, 45 plików testowych / 88 suit) | exit 0: `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`, ostatni `host-smoke` PASS, 0 błędów |
 | `npm run security:scan` | exit 0: `high=0 medium=74 files=285 packages=394` |
 
-## Czego nie sprawdzono bez logowania na `mcp.zielu.uk`
+## Czego nie sprawdzono bez logowania na `your-server.example`
 
-- Żywej konsoli produkcyjnej `mcp.zielu.uk`: prawdziwych danych (agentów,
+- Żywej konsoli produkcyjnej `your-server.example`: prawdziwych danych (agentów,
   feedbacku, trace’ów, kosztów), produkcyjnego auth/OAuth i sesji, nagłówków
   Caddy, realnych SSE/eventów i włączonych webhooków Deliveries (lokalnie
   demo ma webhooki wyłączone i pokazuje „Webhooks are disabled”).

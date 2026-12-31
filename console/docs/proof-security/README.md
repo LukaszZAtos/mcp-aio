@@ -1,7 +1,7 @@
 # Security proof — R5 parts 1 and 2 (OWASP MCP Cheat Sheet subset)
 
 Date: 2026-12-15. Scope: the console server under `console/` that serves
-`https://mcp.zielu.uk/mcp`, its gateway/minimal profiles, its tool runtime and
+`https://your-server.example/mcp`, its gateway/minimal profiles, its tool runtime and
 the CI checks. Part 1 covered host guides, the container image and the tool
 description scan; part 2 closes the execution-security gaps listed in part 1.
 

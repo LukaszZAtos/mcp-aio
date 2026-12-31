@@ -1632,7 +1632,7 @@ export const lazyEs: LazyCopy = {
     },
     stepsTitle: 'Tres pasos',
     steps: [
-      { title: 'Deja que el agente se conecte', body: 'Apunta al agente a https://mcp.zielu.uk/mcp?profile=gateway. Lee las instructions de initialize, el bloque de conexión en /server-card y la receta en /.well-known/mcp-setup.json, y después usa OAuth 2.1 con DCR/CIMD. Con un checkout, setup detecta el host y planifica la entrada.' },
+      { title: 'Deja que el agente se conecte', body: 'Apunta al agente a https://your-server.example/mcp?profile=gateway. Lee las instructions de initialize, el bloque de conexión en /server-card y la receta en /.well-known/mcp-setup.json, y después usa OAuth 2.1 con DCR/CIMD. Con un checkout, setup detecta el host y planifica la entrada.' },
       { title: 'Aprueba en el navegador', body: 'OAuth abre el inicio de sesión de la consola y la página de consentimiento; pulsa Approve. Solo como alternativa, crea un token aenv_ con el alcance mcp:call en la consola (Agentes / Tokens o POST /api/tokens), guárdalo en AENV_TOKEN (o ~/.hermes/.env para Hermes Agent) y nunca en un archivo de configuración.' },
       { title: 'Comprueba tools/list y busca', body: 'Ejecuta doctor --host <id> o llama a tools/list; una respuesta de gateway lleva X-MCP-Profile: gateway y X-MCP-Tool-Count. Llama primero a tool_search; cambia ?profile=gateway a coding (40 herramientas) o full solo cuando una tarea necesite más.' },
     ],
@@ -2107,7 +2107,7 @@ export const lazyEs: LazyCopy = {
     checkLabel: 'Revisar',
     fixLabel: 'Resolver',
     causes: [
-      { id: 'lazy-auth', title: 'El inicio de sesión nunca arranca', check: 'La primera petición a /mcp debe recibir 401 con WWW-Authenticate: Bearer apuntando a /.well-known/oauth-protected-resource.', fix: 'Vuelva a añadir el servidor con la URL OAuth https://mcp.zielu.uk/mcp?profile=gateway, o defina Authorization: Bearer <token> y reconecte.' },
+      { id: 'lazy-auth', title: 'El inicio de sesión nunca arranca', check: 'La primera petición a /mcp debe recibir 401 con WWW-Authenticate: Bearer apuntando a /.well-known/oauth-protected-resource.', fix: 'Vuelva a añadir el servidor con la URL OAuth https://your-server.example/mcp?profile=gateway, o defina Authorization: Bearer <token> y reconecte.' },
       { id: 'initialized-202', title: 'La nota initialized no recibe 202', check: 'Después de initialize, notifications/initialized debe recibir HTTP 202 con el cuerpo vacío.', fix: 'Elimine o actualice el proxy o middleware que rechaza o reescribe la notificación y reconecte.' },
       { id: 'cached-list', title: 'El cliente guarda una lista en caché', check: 'Tras notifications/tools/list_changed, compruebe si un reinicio muestra herramientas y si el registro del cliente habla de una lista en caché o de un aviso ignorado.', fix: 'Use la acción de actualizar o recargar del host, o reinicie el host y reconecte MCP.' },
       { id: 'schema', title: 'El cliente rechaza el esquema de una herramienta', check: 'Busque en el registro del cliente errores de esquema o validación que nombren una herramienta.', fix: 'Actualice el host o el cliente; si el esquema sigue sin aceptarse, cambie al perfil gateway y su lista corta.' },

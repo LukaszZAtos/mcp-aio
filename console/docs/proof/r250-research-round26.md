@@ -46,10 +46,10 @@ no tags, no product code.
   is at `481fe10c`, equal to `origin/main` before this report was written.
   R245 (`49041fb2`) and R249 (`3147bc42`) are the latest content commits on
   `origin/main`; no commit for R243, R235 or R248 was found there.
-- Live checks on 2026-12-19: `https://mcp.zielu.uk/api/health` → HTTP 200,
+- Live checks on 2026-12-19: `https://your-server.example/api/health` → HTTP 200,
   `{"ok":true,...,"version":"0.1.72"}`; `https://mcp-aio.freebuff.site/` →
-  HTTP 200; `https://mcp.zielu.uk/server-card` → HTTP 200;
-  `https://mcp.zielu.uk/.well-known/ai-catalog.json` → HTTP 200;
+  HTTP 200; `https://your-server.example/server-card` → HTTP 200;
+  `https://your-server.example/.well-known/ai-catalog.json` → HTTP 200;
   `npm view agent-env-mcp-server version` → 404.
 - GitHub check-runs on `481fe10c` (`/commits/481fe10c/check-runs`): 5 runs
   read, 4 success (`Container image`, `Composite action`, `npm tarball`,

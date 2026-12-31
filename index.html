@@ -74,7 +74,7 @@
         <p style="margin: 0 0 0.75rem">
           Pick your agent, save or run the snippet, approve OAuth in the browser on first use, and check that mcp-aio
           lists five tools. Every config uses the remote endpoint
-          <code>https://mcp.zielu.uk/mcp?profile=gateway</code>. Local stdio from a checkout is
+          <code>https://your-server.example/mcp?profile=gateway</code>. Local stdio from a checkout is
           <code>node console/dist-server/stdio.mjs --profile gateway</code>. No config stores a token value; paths and
           commands come from the host registry and console/docs/hosts.
         </p>
@@ -84,7 +84,7 @@
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -96,12 +96,12 @@
         <p style="margin: 0">When it works: <code>Claude Desktop: mcp-aio connected with five tools: tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback</code>.</p>
 
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">Claude Code</h3>
-        <p style="margin: 0 0 0.35rem">Config file: <code>.mcp.json</code> in the project root. Command: <code>claude mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway" --scope project</code>.</p>
+        <p style="margin: 0 0 0.35rem">Config file: <code>.mcp.json</code> in the project root. Command: <code>claude mcp add --transport http mcp-aio "https://your-server.example/mcp?profile=gateway" --scope project</code>.</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -117,7 +117,7 @@
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -129,12 +129,12 @@
         <p style="margin: 0">Note: Cursor uses url and headers only; there is no type field. When it works: <code>Cursor: mcp-aio connected with five tools: tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback</code>.</p>
 
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">VS Code</h3>
-        <p style="margin: 0 0 0.35rem">Config file: <code>.vscode/mcp.json</code> or workspace <code>.mcp.json</code>. Command: <code>code --add-mcp '{"name":"mcp-aio","type":"http","url":"https://mcp.zielu.uk/mcp?profile=gateway"}'</code>.</p>
+        <p style="margin: 0 0 0.35rem">Config file: <code>.vscode/mcp.json</code> or workspace <code>.mcp.json</code>. Command: <code>code --add-mcp '{"name":"mcp-aio","type":"http","url":"https://your-server.example/mcp?profile=gateway"}'</code>.</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "servers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -150,7 +150,7 @@
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "mcpServers": {
     "mcp-aio": {
-      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "serverUrl": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -162,11 +162,11 @@
         <p style="margin: 0">Note: Windsurf is now Devin Desktop. The host id windsurf is kept for existing configs; ~/.codeium/windsurf/mcp_config.json is only an import source. The tool list refreshes only with the manual refresh button. When it works: <code>Windsurf (Devin Desktop): mcp-aio connected with five tools: tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback</code>.</p>
 
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">Kiro</h3>
-        <p style="margin: 0 0 0.35rem">Config file: <code>~/.kiro/settings/mcp.json</code> (user) or <code>.kiro/settings/mcp.json</code> (workspace). Command: <code>kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --scope global</code>.</p>
+        <p style="margin: 0 0 0.35rem">Config file: <code>~/.kiro/settings/mcp.json</code> (user) or <code>.kiro/settings/mcp.json</code> (workspace). Command: <code>kiro-cli mcp add --name mcp-aio --url https://your-server.example/mcp?profile=gateway --scope global</code>.</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -178,22 +178,22 @@
         <p style="margin: 0">Note: The workspace entry wins on the same server name. Kiro CLI v3 3.10.3 ignores notifications/tools/list_changed; reconnect after a catalog change. When it works: <code>Kiro: mcp-aio connected with five tools: tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback</code>.</p>
 
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">Hermes Agent</h3>
-        <p style="margin: 0 0 0.35rem">Config file: <code>~/.hermes/config.yaml</code>. Commands: <code>hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --auth oauth</code>, then <code>hermes mcp login mcp-aio</code>, <code>hermes mcp test mcp-aio</code>, <code>hermes mcp list</code>.</p>
+        <p style="margin: 0 0 0.35rem">Config file: <code>~/.hermes/config.yaml</code>. Commands: <code>hermes mcp add mcp-aio --url https://your-server.example/mcp?profile=gateway --auth oauth</code>, then <code>hermes mcp login mcp-aio</code>, <code>hermes mcp test mcp-aio</code>, <code>hermes mcp list</code>.</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">mcp_servers:
   mcp-aio:
-    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    url: "https://your-server.example/mcp?profile=gateway"
     auth: oauth</pre>
         <ol style="margin: 0 0 0.35rem; padding-left: 1.2rem">
-          <li>Run hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --auth oauth (it asks about auth and tools), or paste the YAML into ~/.hermes/config.yaml.</li>
+          <li>Run hermes mcp add mcp-aio --url https://your-server.example/mcp?profile=gateway --auth oauth (it asks about auth and tools), or paste the YAML into ~/.hermes/config.yaml.</li>
           <li>Finish OAuth with hermes mcp login mcp-aio, or keep auth: oauth in the YAML; Hermes stores its tokens in ~/.hermes/mcp-tokens/.</li>
           <li>Run hermes mcp test mcp-aio and hermes mcp list, then start Hermes and call tool_search.</li>
         </ol>
         <p style="margin: 0">Note: For the fallback token, put AENV_TOKEN in ~/.hermes/.env; Hermes expands ${AENV_TOKEN}, so never write the token into config.yaml. Use hermes mcp configure mcp-aio or hermes mcp remove mcp-aio to manage the server. When it works: <code>Hermes Agent: mcp-aio connected with five tools: tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback</code>.</p>
 
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">Codex</h3>
-        <p style="margin: 0 0 0.35rem">Config file: <code>~/.codex/config.toml</code> or <code>.codex/config.toml</code>. Commands: <code>codex mcp add mcp-aio --url "https://mcp.zielu.uk/mcp?profile=gateway"</code>, then <code>codex mcp login mcp-aio</code>.</p>
+        <p style="margin: 0 0 0.35rem">Config file: <code>~/.codex/config.toml</code> or <code>.codex/config.toml</code>. Commands: <code>codex mcp add mcp-aio --url "https://your-server.example/mcp?profile=gateway"</code>, then <code>codex mcp login mcp-aio</code>.</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">[mcp_servers.mcp-aio]
-url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
+url = "https://your-server.example/mcp?profile=gateway"</pre>
         <ol style="margin: 0 0 0.35rem; padding-left: 1.2rem">
           <li>Run the codex mcp add and codex mcp login commands, or paste this TOML into ~/.codex/config.toml.</li>
           <li>Approve the OAuth consent screen in the browser. For the fallback token, export AENV_TOKEN and keep bearer_token_env_var = "AENV_TOKEN".</li>
@@ -202,11 +202,11 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
         <p style="margin: 0">Note: The TOML can also live at .codex/config.toml in a trusted project. The token stays out of the file. When it works: <code>Codex: mcp-aio connected with five tools: tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback</code>.</p>
 
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">Gemini CLI</h3>
-        <p style="margin: 0 0 0.35rem">Config file: <code>.gemini/settings.json</code> or <code>~/.gemini/settings.json</code>. Command: <code>gemini mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway"</code>.</p>
+        <p style="margin: 0 0 0.35rem">Config file: <code>.gemini/settings.json</code> or <code>~/.gemini/settings.json</code>. Command: <code>gemini mcp add --transport http mcp-aio "https://your-server.example/mcp?profile=gateway"</code>.</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "mcpServers": {
     "mcp-aio": {
-      "httpUrl": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "httpUrl": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -218,12 +218,12 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
         <p style="margin: 0">Note: Use the alias mcp-aio, not mcp_aio. httpUrl is Streamable HTTP; url is the older SSE transport. When it works: <code>Gemini CLI: mcp-aio connected with five tools: tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback</code>.</p>
 
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">GitHub Copilot CLI</h3>
-        <p style="margin: 0 0 0.35rem">Config file: <code>~/.copilot/mcp-config.json</code> or <code>.github/mcp.json</code>. Command: <code>copilot mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway"</code>.</p>
+        <p style="margin: 0 0 0.35rem">Config file: <code>~/.copilot/mcp-config.json</code> or <code>.github/mcp.json</code>. Command: <code>copilot mcp add --transport http mcp-aio "https://your-server.example/mcp?profile=gateway"</code>.</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "tools": [
         "*"
       ]
@@ -242,7 +242,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">extensions:
   mcp-aio:
     type: streamable_http
-    uri: "https://mcp.zielu.uk/mcp?profile=gateway"
+    uri: "https://your-server.example/mcp?profile=gateway"
     enabled: true
     timeout: 300</pre>
         <ol style="margin: 0 0 0.35rem; padding-left: 1.2rem">
@@ -257,7 +257,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "context_servers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -274,7 +274,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -286,13 +286,13 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
         <p style="margin: 0">Note: Continue 2.0.0 lists tools only on connect; reload the host after a catalog change. Its repository is read-only since 2026-12-14. When it works: <code>Continue: mcp-aio connected with five tools: tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback</code>.</p>
 
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">OpenCode</h3>
-        <p style="margin: 0 0 0.35rem">Config file: <code>opencode.jsonc</code> or <code>~/.config/opencode/opencode.jsonc</code>. Command: <code>opencode mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway</code> (add <code>--global</code> for the user file).</p>
+        <p style="margin: 0 0 0.35rem">Config file: <code>opencode.jsonc</code> or <code>~/.config/opencode/opencode.jsonc</code>. Command: <code>opencode mcp add mcp-aio --url https://your-server.example/mcp?profile=gateway</code> (add <code>--global</code> for the user file).</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "mcp": {
     "servers": {
       "mcp-aio": {
         "type": "remote",
-        "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+        "url": "https://your-server.example/mcp?profile=gateway"
       }
     }
   }
@@ -309,7 +309,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">{
   "mcpServers": {
     "mcp-aio": {
-      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "serverUrl": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }</pre>
@@ -323,7 +323,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
         <h3 style="font-size: 1.1rem; margin: 1.25rem 0 0.35rem">Grok Build</h3>
         <p style="margin: 0 0 0.35rem">Config file: <code>~/.grok/config.toml</code> or <code>.grok/config.toml</code>.</p>
         <pre style="overflow-x: auto; padding: 0.75rem; background: #0b1518; border: 1px solid #24383d">[mcp_servers.mcp-aio]
-url = "https://mcp.zielu.uk/mcp?profile=gateway"</pre>
+url = "https://your-server.example/mcp?profile=gateway"</pre>
         <ol style="margin: 0 0 0.35rem; padding-left: 1.2rem">
           <li>Merge this TOML into ~/.grok/config.toml, or .grok/config.toml in a project.</li>
           <li>Approve OAuth in the browser on first use; CIMD needs Grok Build 2.0.9 or newer.</li>

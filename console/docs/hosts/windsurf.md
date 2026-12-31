@@ -6,7 +6,7 @@
 {
   "mcpServers": {
     "mcp-aio": {
-      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "serverUrl": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -33,7 +33,7 @@ and [Devin CLI MCP configuration](https://docs.devin.ai/cli/extensibility/mcp/co
 {
   "mcpServers": {
     "mcp-aio": {
-      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "serverUrl": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer ${env:AENV_TOKEN}"
       }
@@ -65,7 +65,7 @@ node agent-env-mcp-server/dist/index.js config windsurf --oauth
 node agent-env-mcp-server/dist/index.js config windsurf --oauth --token-env AENV_TOKEN
 ```
 
-The first form prints the `mcpServers` entry with `serverUrl` set to `https://mcp.zielu.uk/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${env:AENV_TOKEN}`. Without `--oauth`, `config windsurf` prints the local `node` command line and `mcpServers` snippet instead; pass the path explicitly when it differs.
+The first form prints the `mcpServers` entry with `serverUrl` set to `https://your-server.example/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${env:AENV_TOKEN}`. Without `--oauth`, `config windsurf` prints the local `node` command line and `mcpServers` snippet instead; pass the path explicitly when it differs.
 
 ## Host support (2026-12-19)
 

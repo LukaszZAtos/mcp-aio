@@ -19,7 +19,7 @@ existing lazy `#zero-config` block inside `#start`:
   secrets, host names or admin access;
 - the first `#start` step also names the recipe next to `/server-card`;
 - a fourth copyable block `setup-json` (`.well-known/mcp-setup.json`) shows
-  `curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json`; the same line is
+  `curl -s https://your-server.example/.well-known/mcp-setup.json`; the same line is
   documented in `console/docs/self-setup.md`;
 - no new site image, no hero or gallery change, no navigation change; main JS,
   EN and PL budgets stay unchanged.
@@ -58,7 +58,7 @@ Run on 2026-12-17 against https://mcp-aio.freebuff.site with headless Chromium
 | Lighthouse run [50185066406](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50185066406) (workflow_dispatch on `1478092`, production deployed) | success, 7/7 URLs within budget (`lighthouserc.json` assertions pass) |
 | CI on the proof commit | dispatched after the proof push; result in the agent report |
 
-The sandbox could not reach `https://mcp.zielu.uk/.well-known/mcp-setup.json`
+The sandbox could not reach `https://your-server.example/.well-known/mcp-setup.json`
 directly (connect timed out at proof time); the route fields are checked in
 `setup-recipe.ts`, `console/tests/server-card.test.ts` and the R144 proof
 `console/docs/proof/r144-mcp-setup-json.md`.

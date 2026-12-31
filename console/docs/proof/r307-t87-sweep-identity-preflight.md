@@ -128,10 +128,10 @@ Bearer challenge, so no `initialize` handshake or `tools/list` completes and
 the endpoint stays unverified.
 
 **Query route reachability:** `server.json` `remotes[0].url` is
-`https://mcp.zielu.uk/mcp?profile=gateway`. The v1.8.38/v1.8.39 hosted sweep
+`https://your-server.example/mcp?profile=gateway`. The v1.8.38/v1.8.39 hosted sweep
 rule refuses any remote with a query string before DNS, so the route is
 **ineligible** and never called by a credential-less sweep. The card remote
-`https://mcp.zielu.uk/mcp` (no query) is URL-eligible, but it still returns
+`https://your-server.example/mcp` (no query) is URL-eligible, but it still returns
 401 without a token, so a credential-less sweep cannot verify either route.
 D30 keeps `/mcp` auth-protected and accepts the unverified marker while
 enforcement is disabled.

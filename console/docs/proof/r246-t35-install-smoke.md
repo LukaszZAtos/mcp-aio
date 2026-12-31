@@ -26,7 +26,7 @@ is out of scope. So the script asserts the true, documented tarball contract:
 - any mismatch exits non-zero (it tightens on regressions in the standalone
   package).
 
-The remote gateway `https://mcp.zielu.uk/mcp?profile=gateway` is checked as a
+The remote gateway `https://your-server.example/mcp?profile=gateway` is checked as a
 warning only (no secret): it currently answers HTTP 401, so the 5-entry gateway
 profile check is skipped with a warning and never fails the job. If the
 endpoint becomes public, the script compares its version and the five gateway
@@ -70,7 +70,7 @@ ok   serverInfo.version matches the tarball package.json -> 0.2.0 vs 0.2.0
 ok   tools/list returns the full installed registry -> 88 tools (expected 88)
 ok   tools/list tool names equal the installed registry names -> names match
 ok   serverInfo.name is agent-env -> agent-env
-WARN remote gateway https://mcp.zielu.uk/mcp?profile=gateway answers HTTP 401 without credentials; skipped (no secret used)
+WARN remote gateway https://your-server.example/mcp?profile=gateway answers HTTP 401 without credentials; skipped (no secret used)
 clean install smoke OK: 88 tools in 22 groups, version 0.2.0, outside the checkout
 exit 0
 ```
@@ -87,7 +87,7 @@ Additional gates on the working tree:
   `facts match: 0.1.72 with 399 tools in 53 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 - Remote gateway check: unauthenticated `POST
-  https://mcp.zielu.uk/mcp?profile=gateway` with `initialize` returns HTTP 401
+  https://your-server.example/mcp?profile=gateway` with `initialize` returns HTTP 401
   (`AUTH_TOKEN_MISSING`); the smoke script logs that as `WARN` and still exits
   0. No secret was used, so the 5-entry gateway profile was not verified.
 

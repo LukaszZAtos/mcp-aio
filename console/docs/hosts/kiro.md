@@ -24,7 +24,7 @@ browser consent page. The entry carries only the URL:
 {
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -36,7 +36,7 @@ Fallback token variant (only on explicit request):
 {
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer ${AENV_TOKEN}"
       }
@@ -87,7 +87,7 @@ issuer, then enter the client secret in `/mcp`; Kiro stores the secret itself
 and never writes it to `mcp.json`:
 
 ```sh
-kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway \
+kiro-cli mcp add --name mcp-aio --url https://your-server.example/mcp?profile=gateway \
   --oauth-mode client-credentials --oauth-client-id <id> --oauth-issuer <issuer>
 ```
 
@@ -107,7 +107,7 @@ in Kiro's credential store, never in `mcp.json`.
 ## Add from the CLI
 
 ```bash
-kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --scope global
+kiro-cli mcp add --name mcp-aio --url https://your-server.example/mcp?profile=gateway --scope global
 kiro-cli mcp list
 kiro-cli mcp remove --name mcp-aio
 ```
@@ -143,7 +143,7 @@ The server still broadcasts the notification.
 1. OAuth path (default): add the JSON entry with `url` to
    `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json`, or run
    `setup --host kiro --apply`, or run `kiro-cli mcp add --name mcp-aio --url
-   https://mcp.zielu.uk/mcp?profile=gateway --scope global`.
+   https://your-server.example/mcp?profile=gateway --scope global`.
 2. Fallback token path: create an `aenv_` token with the `mcp:call` scope in
    the console (Agents / Tokens, or `POST /api/tokens`), add the `headers`
    block above, export `AENV_TOKEN`, and approve it in Kiro's **Mcp Approved Env

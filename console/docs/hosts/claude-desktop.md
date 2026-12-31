@@ -21,7 +21,7 @@ Remote OAuth entry (default):
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -34,7 +34,7 @@ Fallback token variant (only if OAuth cannot be used):
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer ${AENV_TOKEN}"
       }

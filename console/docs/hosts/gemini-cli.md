@@ -3,7 +3,7 @@
 ## OAuth (recommended, no token)
 
 ```sh
-gemini mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway"
+gemini mcp add --transport http mcp-aio "https://your-server.example/mcp?profile=gateway"
 ```
 
 Gemini CLI detects 401, reads the protected-resource metadata and starts OAuth;
@@ -25,7 +25,7 @@ fully qualified tool names on the first underscore after `mcp_`.
 {
   "mcpServers": {
     "mcp-aio": {
-      "httpUrl": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "httpUrl": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer $AENV_TOKEN"
       }
@@ -53,7 +53,7 @@ the token out of the file.
 ```sh
 gemini mcp add --transport http \
   --header "Authorization: Bearer $AENV_TOKEN" \
-  mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway"
+  mcp-aio "https://your-server.example/mcp?profile=gateway"
 ```
 
 Source: <https://geminicli.com/docs/reference/configuration>
@@ -65,7 +65,7 @@ node agent-env-mcp-server/dist/index.js config gemini-cli --oauth
 node agent-env-mcp-server/dist/index.js config gemini-cli --oauth --token-env AENV_TOKEN
 ```
 
-The first form prints the `.gemini/settings.json` `mcpServers` entry with `httpUrl` set to `https://mcp.zielu.uk/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${env:AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config gemini-cli` prints the local `node` command line and `mcpServers` snippet instead.
+The first form prints the `.gemini/settings.json` `mcpServers` entry with `httpUrl` set to `https://your-server.example/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${env:AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config gemini-cli` prints the local `node` command line and `mcpServers` snippet instead.
 
 ## Host support (2026-12-21)
 

@@ -11,7 +11,7 @@ Checked against the OpenAI documentation on 15 December 2026:
 - ChatGPT on the **web** (the mobile app cannot add a custom server). Account
   or workspace policies must allow custom MCP servers.
 - A **public HTTPS** MCP endpoint that OpenAI's servers can reach. Our endpoint
-  is `https://mcp.zielu.uk/mcp`. Supported transports are streaming HTTP and
+  is `https://your-server.example/mcp`. Supported transports are streaming HTTP and
   SSE; `/mcp` is Streamable HTTP.
 - One of the authentication modes offered by the dialog: **OAuth**, **No
   authentication**, or **OAuth or no authentication**. For OAuth, the server
@@ -52,7 +52,7 @@ OAuth.
 2. Select the **+** button, then **Add custom MCP server**.
 3. Enter a name (for example `MCP-AIO`) and an optional description.
 4. Under **Connection**, enter the server URL including the path:
-   `https://mcp.zielu.uk/mcp`. Use **Tunnel** only if you run a Secure MCP
+   `https://your-server.example/mcp`. Use **Tunnel** only if you run a Secure MCP
    Tunnel instead of a public URL.
 5. Choose **OAuth**. The browser opens the MCP-AIO operator sign-in page; enter
    the console passcode, check the requested scopes (and tick the admin

@@ -1960,7 +1960,7 @@ Chromium w `node_modules`.
 
 Deploy jest **ręczny**. Workflow `CI` buduje i testuje, `Distribution` publikuje
 tarball, obraz i akcję, ale strony nie wdraża — `main` nie jest połączony z
-Cloudflare Workers Builds, więc nowy commit nie zmienia `https://mcp.zielu.uk/`
+Cloudflare Workers Builds, więc nowy commit nie zmienia `https://your-server.example/`
 sam z siebie.
 
 Sekrety (Settings → Project settings → Secrets, nigdy do pliku czy commita):
@@ -1986,7 +1986,7 @@ npx wrangler deploy --config ../wrangler.jsonc
 1. Odczytaj hash arkusza stylów z serwera i porównaj z lokalnym buildem:
 
    ```sh
-   curl -s https://mcp.zielu.uk/ | grep -o 'assets/index-[^"]*\.css'
+   curl -s https://your-server.example/ | grep -o 'assets/index-[^"]*\.css'
    ls console/dist/assets/index-*.css
    ```
 
@@ -1995,7 +1995,7 @@ npx wrangler deploy --config ../wrangler.jsonc
 2. Sprawdź, że w arkuszu jest nowa reguła płytki (0.1.46):
 
    ```sh
-   curl -s https://mcp.zielu.uk/assets/<hash>.css \
+   curl -s https://your-server.example/assets/<hash>.css \
      | grep -c 'color-mix(in srgb, var(--success) 10%, var(--bg-deep))'
    ```
 
@@ -3143,7 +3143,7 @@ do historii wdrożeń w `AGENT_ENV_HOME/deployments.jsonl`.
 
 `deploy_status` czyta historię (czas, commit, wersja, wynik, URL, kto
 potwierdził: `local` albo `agent`) i porównuje ją z wersją, którą teraz
-odpowiada `https://mcp.zielu.uk` (`/api/health`, dalej treść strony). Gdy w górze
+odpowiada `https://your-server.example` (`/api/health`, dalej treść strony). Gdy w górze
 jest starsza wersja niż w repo, zwraca `needsDeploy: true` i zdanie
 „needs a deploy”.
 
@@ -3157,7 +3157,7 @@ poleceń. Zmienne sterujące: `AGENT_ENV_DEPLOY_URL`,
 `AGENT_ENV_DEPLOY_PLAN_TTL_MS`, `AGENT_ENV_DEPLOY_LIVE_TIMEOUT_MS` (domyślnie
 8000 ms, zakres 50–60000 ms — czas oczekiwania `deploy_status` na
 `/api/health` i stronę). Test `console/tests/r8d-output-otel.test.ts` używa
-lokalnego serwera-stubu zamiast `https://mcp.zielu.uk`, nie ma progu
+lokalnego serwera-stubu zamiast `https://your-server.example`, nie ma progu
 czasowego opartego na sieci, a osobna sekcja z serwerem, który nigdy nie
 odpowiada, i limitem 120 ms sprawdza deterministycznie wynik
 `live.reachable: false` i `needsDeploy: true`.
@@ -3379,7 +3379,7 @@ and for an ID-JAG assertion used as a bearer token, are in
 
 **Wariant z tokenem:** utwórz token w konsoli (`POST /api/tokens`) i wyślij `Authorization: Bearer aenv_...`. Token z `mcp:call` daje dostęp do `/mcp`; na profilach `gateway`/`minimal` `mcp:call` + `mcp:write` pozwala na zapis bez podnoszenia zakresu; `admin` daje wszystkie uprawnienia. Token z tymi samymi zakresami ma ten sam dostęp niezależnie od tego, czy powstał przez OAuth, czy przez `POST /api/tokens`.
 
-**401 na `/mcp`:** odpowiedź ma nagłówek `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource", scope="mcp:call"` (ten sam nagłówek jest na `/api/mcp/elevate`), a koperta `authorizationDenial` ma `hint` o OAuth 2.1 i `remediation.url` = `<base>/.well-known/mcp-setup.json`. **403 `insufficient_scope`** na narzędziu zapisu ma `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write", resource_metadata="<base>/.well-known/oauth-protected-resource", error_description="..."`, a koperta `MCP_SCOPE_ELEVATION_REQUIRED` wskazuje `POST /api/mcp/elevate`. Bazę wyznacza `APP_URL`, a bez niego `X-Forwarded-Proto`/`X-Forwarded-Host` albo host żądania, więc klient w publicznym wdrożeniu dostaje `https://mcp.zielu.uk/...`.
+**401 na `/mcp`:** odpowiedź ma nagłówek `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource", scope="mcp:call"` (ten sam nagłówek jest na `/api/mcp/elevate`), a koperta `authorizationDenial` ma `hint` o OAuth 2.1 i `remediation.url` = `<base>/.well-known/mcp-setup.json`. **403 `insufficient_scope`** na narzędziu zapisu ma `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write", resource_metadata="<base>/.well-known/oauth-protected-resource", error_description="..."`, a koperta `MCP_SCOPE_ELEVATION_REQUIRED` wskazuje `POST /api/mcp/elevate`. Bazę wyznacza `APP_URL`, a bez niego `X-Forwarded-Proto`/`X-Forwarded-Host` albo host żądania, więc klient w publicznym wdrożeniu dostaje `https://your-server.example/...`.
 
 `wrangler.jsonc` ma teraz `"assets": { "directory": "./dist/client" }`. Build z
 pluginem Cloudflare zapisuje ten sam folder w `dist/retro_terminal/wrangler.json`
@@ -4421,7 +4421,7 @@ scrape_configs:
       type: Bearer
       credentials_file: /etc/prometheus/mcp-aio-admin-token
     static_configs:
-      - targets: ['mcp.zielu.uk']
+      - targets: ['your-server.example']
 ```
 
 For a local console use `scheme: http` and `targets: ['127.0.0.1:3000']` (port
@@ -4507,7 +4507,7 @@ scrape_configs:
       type: Bearer
       credentials_file: /etc/prometheus/mcp-aio-admin-token
     static_configs:
-      - targets: ['mcp.zielu.uk']
+      - targets: ['your-server.example']
 ```
 
 Copy `prometheus-alerts.yml` to `/etc/prometheus/mcp-aio-alerts.yml` (or

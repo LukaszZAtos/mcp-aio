@@ -43,7 +43,7 @@ const SKILL_CONTAINER_PATH = '/app/dist-server/skills/mcp-aio/SKILL.md'
 const HOSTS_DOC = join(CONSOLE_DIR, 'docs', 'hosts', 'README.md')
 const SPEC = JSON.parse(await readFile(new URL('./install-matrix-spec.json', import.meta.url), 'utf8'))
 const PUBLIC_NPX_SPEC = SPEC.publicNpxSpec
-const REMOTE_URL = 'https://mcp.zielu.uk/mcp?profile=gateway'
+const REMOTE_URL = 'https://your-server.example/mcp?profile=gateway'
 const LOCAL_ENTRY_DISPLAY = 'console/dist-server/stdio.mjs'
 const LOCAL_COMMAND_DISPLAY = 'node console/dist-server/stdio.mjs --profile gateway'
 const DEFAULT_IMAGE = SPEC.image

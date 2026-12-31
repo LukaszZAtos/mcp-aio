@@ -10,7 +10,7 @@ command below still verifies a remote endpoint without saving it:
 
 ```sh
 npx @modelcontextprotocol/inspector --cli --transport http \
-  --server-url "https://mcp.zielu.uk/mcp?profile=gateway" --method tools/list
+  --server-url "https://your-server.example/mcp?profile=gateway" --method tools/list
 ```
 
 Use `--protocol-era auto` to probe `server/discover` or `--protocol-era modern`
@@ -49,7 +49,7 @@ pass `--protocol-era`:
 ```sh
 npx @modelcontextprotocol/inspector --cli --transport http \
   --protocol-era modern \
-  --server-url "https://mcp.zielu.uk/mcp?profile=gateway" --method tools/list
+  --server-url "https://your-server.example/mcp?profile=gateway" --method tools/list
 ```
 
 Use `--protocol-era auto` to let Inspector pick the era for the target. In the
@@ -111,7 +111,7 @@ and [Inspector CLI](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspec
 node agent-env-mcp-server/dist/index.js config inspector --oauth
 ```
 
-`config inspector` prints the Inspector CLI command above for `https://mcp.zielu.uk/mcp?profile=gateway`. Setup writes the documented catalog instead: `setup --host inspector --scope user --apply` merges `~/.mcp-inspector/mcp.json` (or `MCP_CATALOG_PATH`) with a `streamable-http` entry. Pass `--profile <id>` to change the profile; listen on `--scope user`, because Inspector documents no project-level catalog path.
+`config inspector` prints the Inspector CLI command above for `https://your-server.example/mcp?profile=gateway`. Setup writes the documented catalog instead: `setup --host inspector --scope user --apply` merges `~/.mcp-inspector/mcp.json` (or `MCP_CATALOG_PATH`) with a `streamable-http` entry. Pass `--profile <id>` to change the profile; listen on `--scope user`, because Inspector documents no project-level catalog path.
 
 ## Host support (2026-12-21)
 

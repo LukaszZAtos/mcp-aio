@@ -31,9 +31,9 @@ Fix in `console/server.ts`:
   allowlist (`allowedMcpHostsFor`: loopback, `AGENT_ENV_PUBLIC_URL`, `APP_URL`,
   `deployUrl`, `AGENT_ENV_MCP_ALLOWED_ORIGINS`, `AGENT_ENV_HTTP_ALLOWED_HOSTS`).
   Any other host falls back to the configured `deployUrl`
-  (`https://mcp.zielu.uk` by default), then to the request protocol on
+  (`https://your-server.example` by default), then to the request protocol on
   localhost. An allowlisted proxy host still works as documented in R145
-  (`X-Forwarded-Host: mcp.zielu.uk` + `X-Forwarded-Proto: https`).
+  (`X-Forwarded-Host: your-server.example` + `X-Forwarded-Proto: https`).
 - The three API URL fields above now call `requestBaseUrl(req)`.
 
 Not changed: `/mcp` already validated `Host` before `Origin` and auth (R124),
@@ -52,9 +52,9 @@ positive and one negative expectation (asserted in the test):
 | Header | Positive | Negative | Surfaces covered |
 | --- | --- | --- | --- |
 | `Host` | loopback metadata/authorize, webhook with token, `/mcp` tools/list, events subscriptions admin | foreign and internal `Host` fall back to deploy URL, `/mcp` 421 `HOST_NOT_ALLOWED`, authorize 302 `invalid_target` without code, webhook 401 | OAuth protected-resource and AS metadata, `/authorize`, `/mcp`, `/api/hooks/:slug`, `/api/events/subscriptions` |
-| `X-Forwarded-Host` | allowlisted proxy `mcp.zielu.uk` keeps `https://mcp.zielu.uk`; foreign value ignored with loopback `Host`; webhook and `/mcp` still work with valid credentials | foreign/internal value with foreign `Host` falls back to deploy URL; cannot make a foreign `/mcp` Host allowed (421); cannot poison `resource_metadata`; cannot pass a webhook token check (401) | metadata, `/authorize`, `/mcp`, webhook, events subscriptions |
+| `X-Forwarded-Host` | allowlisted proxy `your-server.example` keeps `https://your-server.example`; foreign value ignored with loopback `Host`; webhook and `/mcp` still work with valid credentials | foreign/internal value with foreign `Host` falls back to deploy URL; cannot make a foreign `/mcp` Host allowed (421); cannot poison `resource_metadata`; cannot pass a webhook token check (401) | metadata, `/authorize`, `/mcp`, webhook, events subscriptions |
 | `X-Forwarded-Proto` | `https` on allowlisted host gives `https://127.0.0.1:<port>` and works for metadata, TLS authorize query, `/mcp` and webhook | `javascript` is ignored (no `javascript:` URL in metadata or authorize HTML); `https` cannot make `https://127.0.0.1:<port>` an allowed Origin (403); does not replace webhook auth (401) | metadata, `/authorize`, `/mcp`, webhook, events subscriptions |
-| `Forwarded` | RFC 7239 header with `host=mcp.zielu.uk` is ignored (loopback base, `/mcp` 200, webhook 200) | `host=127.0.0.1` with foreign `Host` does not make it allowed (421) or change metadata base; no auth bypass on webhook/subscriptions | metadata, `/authorize`, `/mcp`, webhook, events subscriptions |
+| `Forwarded` | RFC 7239 header with `host=your-server.example` is ignored (loopback base, `/mcp` 200, webhook 200) | `host=127.0.0.1` with foreign `Host` does not make it allowed (421) or change metadata base; no auth bypass on webhook/subscriptions | metadata, `/authorize`, `/mcp`, webhook, events subscriptions |
 | `X-Devin-*` | benign `X-Devin-Session-Id`, `X-Devin-Bot-Id`, `X-Devin-Automation-Id` never appear in metadata, authorize HTML, `tools/list` or webhook answers; requests still work | prompt-injection/`<script>` payload in all three headers never enters metadata, authorize HTML, modern `tools/list`, legacy `initialize` instructions, webhook responses or logs; no auth bypass | metadata, `/authorize`, `/mcp`, webhook, events subscriptions |
 | `Origin` | same-origin metadata, `/mcp` tools/list and webhook with token work; same-origin consent without session is still refused | foreign `Origin` with matching `X-Forwarded-Host`/`X-Forwarded-Proto` cannot allow `/mcp` (403) or change metadata; foreign `Origin` cannot approve consent without the operator session (401, no code, no `Location`); cannot replace webhook/subscription auth | metadata, `/authorize`, `/oauth/consent`, `/mcp`, webhook, events subscriptions |
 | `User-Agent` | normal user agent works on metadata, `/mcp` and webhook with token | injection payload never appears in metadata, authorize HTML, `tools/list` or webhook 401; a bad bearer token with injected headers returns 401 `AUTH_TOKEN_INVALID` and never reflects the token | metadata, `/authorize`, `/mcp`, webhook, events subscriptions |
@@ -107,7 +107,7 @@ From `console/`:
   header has both)`, `PASS 13. Request-header trust matrix (R269 / T64)`,
   `TRANSPORT CONFORMANCE SUITE PASSED`.
 - `npm test` → exit 0 (all console suites, including `oauth-discovery.test.ts`
-  with the existing `mcp.zielu.uk` proxy assertions; suite count stays 88).
+  with the existing `your-server.example` proxy assertions; suite count stays 88).
 - `npm run lint` (`tsc --noEmit`) → exit 0.
 - `npm run security:scan` → exit 0; before the rebase `high=0 medium=82
   files=316 packages=394` (only source lines scanned changed, 171407 → 171431,

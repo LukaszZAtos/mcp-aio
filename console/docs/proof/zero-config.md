@@ -29,7 +29,7 @@ main JS budget do not change. It contains:
     setup --print --json`, `docker run --rm -v "$PWD:/work" -w /work
     mcp-aio-console:ci setup --host cursor --apply --json`;
   - Hermes Agent: `hermes mcp add mcp-aio --url
-    https://mcp.zielu.uk/mcp?profile=gateway`, `hermes mcp test mcp-aio`.
+    https://your-server.example/mcp?profile=gateway`, `hermes mcp test mcp-aio`.
 
 The block promises no `npx` (the npm package is not published) and no
 `/.well-known/mcp-setup.json` (it exists only in the R132 research plan, not in

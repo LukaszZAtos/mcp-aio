@@ -12,7 +12,7 @@ budget change.
   the selected host.
 - The panel shows the config file path or paths, the generated config block with a copy button,
   the command block(s) where the docs have one with a copy button, the remote endpoint
-  `https://mcp.zielu.uk/mcp?profile=gateway`, the local stdio line
+  `https://your-server.example/mcp?profile=gateway`, the local stdio line
   `node console/dist-server/stdio.mjs --profile gateway`, the short steps, an optional note,
   the host doc link and the one line the user should see in the app. Copy buttons are native
   buttons that announce `Copied` / `Skopiowano` through `aria-live="polite"`; they are keyed by

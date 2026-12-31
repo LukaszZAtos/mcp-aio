@@ -1131,7 +1131,7 @@ async function main(): Promise<void> {
     assert.equal(setupResourceContents[0]?.uri, 'agentenv://setup')
     assert.equal(setupResourceContents[0]?.mimeType, 'application/json')
     const resourceRecipe = JSON.parse(String(setupResourceContents[0]?.text ?? '{}')) as Record<string, any>
-    const resourceBase = (process.env.APP_URL?.trim() || 'https://mcp.zielu.uk').replace(/\/+$/, '')
+    const resourceBase = (process.env.APP_URL?.trim() || 'https://your-server.example').replace(/\/+$/, '')
     assert.equal(resourceRecipe.version, 1)
     assert.equal(resourceRecipe.server?.endpoint, `${resourceBase}/mcp?profile=gateway`)
     assert.equal(resourceRecipe.auth?.resource_metadata, `${resourceBase}/.well-known/oauth-protected-resource`)
@@ -1819,18 +1819,18 @@ async function main(): Promise<void> {
       assert.equal(ourRemote.eligible, false, 'query-string server.json remote must stay ineligible')
       assert.ok(ourRemote.reasons.includes('query string'))
       assert.equal(sweepHostedOutcome(serverJsonRemoteUrl, 401), 'ineligible')
-      const eligibleUrl = 'https://mcp.zielu.uk/mcp'
+      const eligibleUrl = 'https://your-server.example/mcp'
       assert.equal(evaluateSweepRemoteUrl(eligibleUrl).eligible, true)
       assert.equal(sweepHostedOutcome(eligibleUrl, 200), 'verified')
       assert.equal(sweepHostedOutcome(eligibleUrl, 401), 'unverified', '401 /mcp stays unverified')
       for (const refused of [
-        'http://mcp.zielu.uk/mcp',
-        'https://mcp.zielu.uk:8443/mcp',
-        'https://mcp.zielu.uk/mcp?profile=gateway',
-        'https://mcp.zielu.uk/mcp#frag',
-        'https://user:pass@mcp.zielu.uk/mcp',
-        'https://mcp.zielu.uk/mcp/%2e%2e',
-        'https://mcp.zielu.uk/{profile}/mcp',
+        'http://your-server.example/mcp',
+        'https://your-server.example:8443/mcp',
+        'https://your-server.example/mcp?profile=gateway',
+        'https://your-server.example/mcp#frag',
+        'https://user:pass@your-server.example/mcp',
+        'https://your-server.example/mcp/%2e%2e',
+        'https://your-server.example/{profile}/mcp',
         'https://localhost/mcp',
         'https://192.168.1.10/mcp',
       ]) {

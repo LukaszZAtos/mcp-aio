@@ -17,7 +17,7 @@ export type StartHost = {
   blocks: StartBlock[]
 }
 
-export const START_ENDPOINT = 'https://mcp.zielu.uk/mcp?profile=gateway'
+export const START_ENDPOINT = 'https://your-server.example/mcp?profile=gateway'
 
 export type ZeroConfigBlock = {
   id: string
@@ -65,7 +65,7 @@ export const ZERO_CONFIG_BLOCKS: ZeroConfigBlock[] = [
     id: 'setup-json',
     file: '.well-known/mcp-setup.json',
     doc: 'console/docs/self-setup.md',
-    code: 'curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json',
+    code: 'curl -s https://your-server.example/.well-known/mcp-setup.json',
   },
 ]
 

@@ -8,7 +8,7 @@ in trusted workspaces. The user file is `~/.copilot/mcp-config.json` (or
 ## OAuth (recommended, no token)
 
 ```sh
-copilot mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway"
+copilot mcp add --transport http mcp-aio "https://your-server.example/mcp?profile=gateway"
 ```
 
 Approve the one browser consent screen on first use (client, redirect URI,
@@ -21,7 +21,7 @@ A merged file entry is:
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "tools": ["*"]
     }
   }
@@ -65,7 +65,7 @@ entry is:
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "tools": ["*"],
       "oauthGrantType": "client_credentials",
       "oauthPublicClient": false,
@@ -113,7 +113,7 @@ client-credentials` it only adds a note with the host's login step:
 - Codex: `codex mcp login --oauth-client-registration auto|cimd|dcr` (choose
   `auto`, `cimd` or `dcr`).
 - Claude Code: set `authServerMetadataUrl` to
-  `https://mcp.zielu.uk/.well-known/oauth-authorization-server`.
+  `https://your-server.example/.well-known/oauth-authorization-server`.
 - Gemini CLI: run `/mcp auth mcp-aio` inside Gemini CLI.
 
 In each case the secret stays in the host keychain or credential store, never

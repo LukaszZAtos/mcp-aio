@@ -190,8 +190,8 @@ export async function runAgentSkillTest(): Promise<void> {
   }
   const urls = new Set([...skillText.matchAll(/https:\/\/[^\s`)><]+/g)].map((match) => match[0]))
   assert.deepEqual([...urls].sort(), [
-    'https://mcp.zielu.uk/.well-known/mcp-setup.json',
-    'https://mcp.zielu.uk/mcp?profile=gateway',
+    'https://your-server.example/.well-known/mcp-setup.json',
+    'https://your-server.example/mcp?profile=gateway',
   ], 'skill must only use the verified MCP AIO URLs')
 
   // 7. Every shell command uses real directories, npm scripts, build outputs and host ids.

@@ -65,7 +65,7 @@ A wrangler file with no folder to upload gives `NO_ASSETS_DIRECTORY`.
 {
   "deployed": true,
   "deploymentId": "dep_9f3c1a7b",
-  "url": "https://mcp.zielu.uk",
+  "url": "https://your-server.example",
   "commit": "8306a127fdc9704ab34517c71f691db21177ea86",
   "branch": "main",
   "version": "0.1.59",
@@ -105,8 +105,8 @@ and never touches DNS or domains.
 ```json
 {
   "total": 3,
-  "latest": { "at": "2026-12-14T18:03:02.000Z", "commit": "8306a12", "version": "0.1.59", "ok": true, "deploymentId": "dep_9f3c1a7b", "url": "https://mcp.zielu.uk", "confirmedBy": "local" },
-  "live": { "url": "https://mcp.zielu.uk", "version": "0.1.58", "reachable": true, "note": "Version from /api/health." },
+  "latest": { "at": "2026-12-14T18:03:02.000Z", "commit": "8306a12", "version": "0.1.59", "ok": true, "deploymentId": "dep_9f3c1a7b", "url": "https://your-server.example", "confirmedBy": "local" },
+  "live": { "url": "https://your-server.example", "version": "0.1.58", "reachable": true, "note": "Version from /api/health." },
   "repoVersion": "0.1.59",
   "needsDeploy": true,
   "note": "The live site answers version 0.1.58 and the repository is at 0.1.59: it needs a deploy."
@@ -131,7 +131,7 @@ receives the values in its environment, never on a command line.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `AGENT_ENV_DEPLOY_URL` | `https://mcp.zielu.uk` | the site `deploy_status` asks for its version |
+| `AGENT_ENV_DEPLOY_URL` | `https://your-server.example` | the site `deploy_status` asks for its version |
 | `AGENT_ENV_DEPLOYMENTS_FILE` | `$AGENT_ENV_HOME/deployments.jsonl` | the deploy history |
 | `AGENT_ENV_WRANGLER_CONFIG` | `<repo>/wrangler.jsonc` | the file `wrangler deploy --config` reads |
 | `AGENT_ENV_WRANGLER_CMD` | `npx --no-install wrangler` | the wrangler command, useful on Windows and in tests |

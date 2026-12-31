@@ -3,7 +3,7 @@
 Captured on 2026-12-14 from the console server on this machine, not from the
 deployed site: `AGENT_ENV_HOME=/tmp/p9-home PORT=5399 npx tsx server.ts` in
 `console/`, version 0.1.60. There was no deploy in this stage (no Cloudflare
-secrets), so the live host `https://mcp.zielu.uk` still answers the old build.
+secrets), so the live host `https://your-server.example` still answers the old build.
 
 ## `/.well-known/oauth-protected-resource`
 

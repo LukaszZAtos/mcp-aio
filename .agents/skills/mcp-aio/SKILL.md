@@ -1,11 +1,11 @@
 ---
 name: mcp-aio
-description: "MCP AIO agent skill. Agent hosts that scan project skill folders load it at startup; hosts using Skills over MCP discover it with skills/list and load it when the model or user selects it for a task that uses MCP AIO. A matching size and sha256 digest proves a file is the one listed, not that its instructions are safe. Use MCP AIO (hosted endpoint https://mcp.zielu.uk/mcp?profile=gateway or local stdio) as an agent working environment. Connect with zero config, start on the gateway profile, find tools with tool_search instead of guessing names, call tools with tool_describe and tool_dispatch or code_mode_exec, read results and _untrustedContent safely, and persist learning across sessions with memory, skills and handovers."
+description: "Use MCP AIO (hosted endpoint https://your-server.example/mcp?profile=gateway or local stdio) as an agent working environment. Connect with zero config, start on the gateway profile, find tools with tool_search instead of guessing names, call tools with tool_describe and tool_dispatch or code_mode_exec, read results and _untrustedContent safely, and persist learning across sessions with memory, skills and handovers."
 ---
 
 # MCP AIO agent skill
 
-MCP AIO is an all-in-one Model Context Protocol (MCP) server. One endpoint gives an agent memory, skills, workspace files, git, tests, a sandbox, web access, RAG, multi-agent orchestration, Docker and Cloudflare hosting, and an audit trail. The current server has 399 tools in 53 groups and 7 profiles.
+MCP AIO is an all-in-one Model Context Protocol (MCP) server. One endpoint gives an agent memory, skills, workspace files, git, tests, a sandbox, web access, RAG, multi-agent orchestration, Docker and Cloudflare hosting, and an audit trail. The current server has 388 tools in 52 groups and 7 profiles.
 
 Use this skill at the start of every session where MCP AIO is connected.
 
@@ -13,15 +13,15 @@ Use this skill at the start of every session where MCP AIO is connected.
 
 ### Hosted endpoint (recommended)
 
-- Endpoint: `https://mcp.zielu.uk/mcp?profile=gateway`
+- Endpoint: `https://your-server.example/mcp?profile=gateway`
 - Auth: OAuth 2.1 (DCR or CIMD). Point the host at the URL and approve the one browser consent screen. The client discovers `/.well-known/oauth-protected-resource`; the 401 challenge asks only for the `mcp:call` scope. No token is pasted into a file or command.
 - Token fallback only: use the `Authorization` header with the Bearer scheme, taking the value from the environment variable `AENV_TOKEN`; never commit that value.
-- Machine-readable recipe (no token): `https://mcp.zielu.uk/.well-known/mcp-setup.json`. The same recipe is the MCP resource `agentenv://setup`. Server discovery also exposes `/server-card` and `/.well-known/ai-catalog.json`.
+- Machine-readable recipe (no token): `https://your-server.example/.well-known/mcp-setup.json`. The same recipe is the MCP resource `agentenv://setup`. Server discovery also exposes `/server-card` and `/.well-known/ai-catalog.json`.
 - Read the server `instructions` from `initialize` or `server/discover`. When a call fails with `AUTH_TOKEN_MISSING`, `AUTH_TOKEN_INVALID`, `AUTH_SCOPE_REQUIRED`, `PROFILE_UNKNOWN` or `TOOL_NOT_IN_PROFILE`, read the `next_step` hint in the error data and follow it.
 
 ### Local stdio
 
-Full MCP AIO (399 tools) from a checkout. Build once from the repository root:
+Full MCP AIO (388 tools) from a checkout. Build once from the repository root:
 
 ```sh
 cd console && npm ci && npm run build:server
@@ -63,13 +63,13 @@ Start with `gateway` and widen only when a task needs it. Select a profile with 
 
 | Profile | Tools | Best for |
 | --- | ---: | --- |
-| `gateway` | 5 | Default. `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec` and `submit_feedback` reach all 399 tools with the smallest context cost. |
-| `minimal` | 22 | Small core set: environment, capability lookup, memory, skills and sources. |
+| `gateway` | 5 | Default. `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec` and `submit_feedback` reach all 388 tools with the smallest context cost. |
+| `minimal` | 21 | Small core set: environment, capability lookup, memory, skills and sources. |
 | `coding` | 40 | Files, git, tests, sandbox, memory, skills and artifacts. |
-| `orchestrator` | 62 | Multi-agent work: tasks, goals, graph, handovers and coordination. |
+| `orchestrator` | 58 | Multi-agent work: tasks, goals, graph, handovers and coordination. |
 | `research` | 181 | RAG, web, HTTP, sources, prompts, reflections and artifacts. |
-| `ops` | 231 | Operations: traces, workflows, automations, processes, SQLite, MCP bridge and governance. |
-| `full` | 399 | Every tool directly. Use only when repeated discovery costs more than the schema. |
+| `ops` | 229 | Operations: traces, workflows, automations, processes, SQLite, MCP bridge and governance. |
+| `full` | 388 | Every tool directly. Use only when repeated discovery costs more than the schema. |
 
 A token can be locked to a profile or group list. The server then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`. An unknown profile returns HTTP 400 with `PROFILE_UNKNOWN`; it does not fall back to `full`.
 
@@ -129,7 +129,7 @@ State is shared by every agent that uses the same `AGENT_ENV_HOME`, and each wri
 
 ### Memory and secrets
 
-- Save durable facts with `memory_set({ "key": "project/stack", "value": "...", "tags": ["project"] })`. Read them with `memory_get`, `memory_search` and `memory_list`; remove them with `memory_delete`. `memory_consolidate` reports near-duplicates, contradictions, stale notes and superseded chains read-only (mode report) and consolidates explicit duplicate keys only after a dry-run preview. Search ranks an exact key above a tag and a tag above the body, and needs every query word to match.
+- Save durable facts with `memory_set({ "key": "project/stack", "value": "...", "tags": ["project"] })`. Read them with `memory_get`, `memory_search` and `memory_list`; remove them with `memory_delete`. Search ranks an exact key above a tag and a tag above the body, and needs every query word to match.
 - Keep passwords, API keys and tokens out of memory and workspace files. Use `secret_set`; `secret_list` shows names and lengths only, never values. Reference a secret in `http_request` headers or body as `{{secret:name}}`; the server resolves it in-process and redacts it from the answer.
 
 ### Skills
@@ -155,7 +155,7 @@ Six ready macro prompts cover common tasks. The start instructions carry only th
 | `triage-pr-issue` | Triage a PR, issue or red CI run | `git_status`, `git_diff`, `pr_prepare`, `pr_status`, `pr_checks`, `test_run`, `task_add` |
 | `security-owasp` | Security / OWASP audit | `policy_status`, `sandbox_policy`, `secret_list`, `fs_grep`, `mcp_booster_scan_injection`, `audit_bundle`, `audit_verify`, `memory_set` |
 
-The server also implements Skills over MCP (`io.modelcontextprotocol/skills`). `skills/list` and `skills/get` are JSON-RPC methods, not tools, and files are read with `resources/read` on `skill://mcp-aio/...` URIs. Published skills are the repository playbooks (`skill://mcp-aio/playbook-<id>/SKILL.md`), this skill (`skill://mcp-aio/mcp-aio/SKILL.md`) and local skills whose gate status is promoted. Candidates, demoted and rejected skills are never published. A matching `size` and `sha256` digest proves the file is the one listed, not that its instructions are safe. If a read answers `SKILL_DIGEST_MISMATCH`, call `skills/get` for a fresh manifest and read again. Hosts with MCP skill support load these automatically on connect; hosts that scan project skill folders load this skill from `.agents/skills/mcp-aio/SKILL.md` (Codex, Cursor, GitHub Copilot, VS Code, Gemini CLI, OpenCode) or `.claude/skills/mcp-aio/SKILL.md` (Claude Code).
+The server also implements Skills over MCP (`io.modelcontextprotocol/skills`). `skills/list` and `skills/get` are JSON-RPC methods, not tools, and files are read with `resources/read` on `skill://mcp-aio/...` URIs. Published skills are the repository playbooks (`skill://mcp-aio/playbook-<id>/SKILL.md`), this skill (`skill://mcp-aio/mcp-aio/SKILL.md`) and local skills whose gate status is promoted. Candidates, demoted and rejected skills are never published. If a read answers `SKILL_DIGEST_MISMATCH`, call `skills/get` for a fresh manifest and read again. Hosts with MCP skill support load these automatically on connect; hosts that scan project skill folders load this skill from `.agents/skills/mcp-aio/SKILL.md` (Codex, Cursor, GitHub Copilot, VS Code, Gemini CLI, OpenCode) or `.claude/skills/mcp-aio/SKILL.md` (Claude Code).
 
 ## 7. Where the docs live
 
@@ -194,7 +194,7 @@ The live manual is the resource `agentenv://manual` (also readable from the serv
 
 ## 9. Quick checklist
 
-1. Connect to `https://mcp.zielu.uk/mcp?profile=gateway` with OAuth, or run `node console/dist-server/stdio.mjs --profile gateway`.
+1. Connect to `https://your-server.example/mcp?profile=gateway` with OAuth, or run `node console/dist-server/stdio.mjs --profile gateway`.
 2. Read the server instructions; after a restart read `agentenv://resume`.
 3. Orient with `env_overview` and `knowledge_context`.
 4. Find tools with `tool_search`, read the schema with `tool_describe`, call with `tool_dispatch` or `code_mode_exec`.

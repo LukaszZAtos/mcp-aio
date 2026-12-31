@@ -1635,7 +1635,7 @@ export const lazyPl: LazyCopy = {
     },
     stepsTitle: 'Trzy kroki',
     steps: [
-      { title: 'Pozwól agentowi się podłączyć', body: 'Wskaż agentowi https://mcp.zielu.uk/mcp?profile=gateway. Czyta instructions z initialize, blok połączenia w /server-card i przepis w /.well-known/mcp-setup.json, potem korzysta z OAuth 2.1 z DCR/CIMD. W repozytorium setup wykrywa hosta i planuje wpis.' },
+      { title: 'Pozwól agentowi się podłączyć', body: 'Wskaż agentowi https://your-server.example/mcp?profile=gateway. Czyta instructions z initialize, blok połączenia w /server-card i przepis w /.well-known/mcp-setup.json, potem korzysta z OAuth 2.1 z DCR/CIMD. W repozytorium setup wykrywa hosta i planuje wpis.' },
       { title: 'Zatwierdź w przeglądarce', body: 'OAuth otwiera logowanie do konsoli i stronę zgody; naciśnij Zatwierdź. Tylko jako fallback utwórz token aenv_ z zakresem mcp:call w konsoli (Agenci / Tokeny albo POST /api/tokens), trzymaj go w AENV_TOKEN (lub ~/.hermes/.env dla Hermes Agent) i nigdy w pliku konfiguracji.' },
       { title: 'Sprawdź tools/list i szukaj', body: 'Uruchom doctor --host <id> albo wywołaj tools/list; odpowiedź gateway niesie X-MCP-Profile: gateway i X-MCP-Tool-Count. Najpierw wołaj tool_search; zmień ?profile=gateway na coding (40 narzędzi) albo full tylko wtedy, gdy zadanie potrzebuje więcej.' },
     ],
@@ -2110,7 +2110,7 @@ export const lazyPl: LazyCopy = {
     checkLabel: 'Sprawd\u017a',
     fixLabel: 'Napraw',
     causes: [
-      { id: 'lazy-auth', title: 'Logowanie w og\u00f3le nie ruszy\u0142o', check: 'Pierwsze \u017c\u0105danie do /mcp musi dosta\u0107 401 z WWW-Authenticate: Bearer wskazuj\u0105cym /.well-known/oauth-protected-resource.', fix: 'Dodaj serwer ponownie z adresem OAuth https://mcp.zielu.uk/mcp?profile=gateway albo ustaw Authorization: Bearer <token> i po\u0142\u0105cz si\u0119 ponownie.' },
+      { id: 'lazy-auth', title: 'Logowanie w og\u00f3le nie ruszy\u0142o', check: 'Pierwsze \u017c\u0105danie do /mcp musi dosta\u0107 401 z WWW-Authenticate: Bearer wskazuj\u0105cym /.well-known/oauth-protected-resource.', fix: 'Dodaj serwer ponownie z adresem OAuth https://your-server.example/mcp?profile=gateway albo ustaw Authorization: Bearer <token> i po\u0142\u0105cz si\u0119 ponownie.' },
       { id: 'initialized-202', title: 'Brak odpowiedzi 202 na initialized', check: 'Po initialize powiadomienie notifications/initialized musi dosta\u0107 HTTP 202 z pustym cia\u0142em.', fix: 'Usu\u0144 lub zaktualizuj proxy albo middleware, kt\u00f3re odrzuca lub przepisuje powiadomienie, i po\u0142\u0105cz si\u0119 ponownie.' },
       { id: 'cached-list', title: 'Klient trzyma list\u0119 z pami\u0119ci podr\u0119cznej', check: 'Po notifications/tools/list_changed sprawd\u017a, czy restart pokazuje narz\u0119dzia i czy log klienta wspomina o li\u015bcie z pami\u0119ci albo o zignorowanym powiadomieniu.', fix: 'U\u017cyj od\u015bwie\u017cenia lub ponownego wczytania listy w ho\u015bcie albo zrestartuj hosta i po\u0142\u0105cz MCP ponownie.' },
       { id: 'schema', title: 'Klient odrzuca schemat narz\u0119dzia', check: 'Poszukaj w logu klienta b\u0142\u0119d\u00f3w schematu lub walidacji z nazw\u0105 narz\u0119dzia.', fix: 'Zaktualizuj hosta lub klienta; je\u015bli schemat nadal jest odrzucany, prze\u0142\u0105cz si\u0119 na profil gateway z kr\u00f3tk\u0105 list\u0105.' },

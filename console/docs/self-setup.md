@@ -79,7 +79,7 @@ samym adresem, który koperta 401 `authorizationDenial` podaje w
 listy narzędzi, sekretów ani nazw hostów; kolejne `GET`-y są identyczne.
 Kontrakt HTTP jest ten sam co karty i katalogu: `Accept`/`406`, `ETag`/`304`,
 `Cache-Control: public, max-age=3600`, CORS i `OPTIONS 204`. Podgląd z
-terminala: `curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json`.
+terminala: `curl -s https://your-server.example/.well-known/mcp-setup.json`.
 
 Ten sam przepis (z bazą `APP_URL` albo `AGENT_ENV_DEPLOY_URL`) zwraca zasób
 `agentenv://setup` przez `resources/read` bez sieci; jest wpisany w
@@ -117,7 +117,7 @@ Nieznany profil nie spada już po cichu do `full`: `/mcp` zwraca 400 z
 ```yaml
 mcp_servers:
   agent-env:
-    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    url: "https://your-server.example/mcp?profile=gateway"
     headers:
       Authorization: "Bearer ${AENV_TOKEN}"
 ```
@@ -144,7 +144,7 @@ five causes in order. Each cause has one thing to check and one fix.
    Check the host's MCP log or debug output for the first request to `/mcp`;
    it must get HTTP `401` with a `WWW-Authenticate: Bearer` challenge pointing
    at `/.well-known/oauth-protected-resource`. Fix: re-add the server with the
-   OAuth URL `https://mcp.zielu.uk/mcp?profile=gateway` so the host starts
+   OAuth URL `https://your-server.example/mcp?profile=gateway` so the host starts
    OAuth discovery and sign-in, or set a valid `Authorization: Bearer <token>`
    and reconnect. Our resource metadata and `401` path already exist.
 2. **`notifications/initialized` is not answered with `202`.** Check the

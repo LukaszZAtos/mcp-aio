@@ -1680,7 +1680,7 @@ export const lazyEn = {
     },
     stepsTitle: 'Three steps',
     steps: [
-      { title: 'Let the agent connect', body: 'Point the agent at https://mcp.zielu.uk/mcp?profile=gateway. It reads the instructions from initialize, the connection block in /server-card and the recipe in /.well-known/mcp-setup.json, then uses OAuth 2.1 with DCR/CIMD. With a checkout, setup detects the host and plans the entry.' },
+      { title: 'Let the agent connect', body: 'Point the agent at https://your-server.example/mcp?profile=gateway. It reads the instructions from initialize, the connection block in /server-card and the recipe in /.well-known/mcp-setup.json, then uses OAuth 2.1 with DCR/CIMD. With a checkout, setup detects the host and plans the entry.' },
       { title: 'Approve in the browser', body: 'OAuth opens the console sign-in and consent page; press Approve. Only as a fallback, create an aenv_ token with the mcp:call scope in the console (Agents / Tokens, or POST /api/tokens), keep it in AENV_TOKEN (or ~/.hermes/.env for Hermes Agent), and never in a config file.' },
       { title: 'Check tools/list and search', body: 'Run doctor --host <id> or call tools/list; a gateway response carries X-MCP-Profile: gateway and X-MCP-Tool-Count. Call tool_search first; change ?profile=gateway to coding (40 tools) or full only when a task needs more.' },
     ],
@@ -2155,7 +2155,7 @@ export const lazyEn = {
     checkLabel: 'Check',
     fixLabel: 'Fix',
     causes: [
-      { id: 'lazy-auth', title: 'Sign-in never started', check: 'The first /mcp request must get 401 with WWW-Authenticate: Bearer pointing at /.well-known/oauth-protected-resource.', fix: 'Re-add the server with the OAuth URL https://mcp.zielu.uk/mcp?profile=gateway, or set Authorization: Bearer <token> and reconnect.' },
+      { id: 'lazy-auth', title: 'Sign-in never started', check: 'The first /mcp request must get 401 with WWW-Authenticate: Bearer pointing at /.well-known/oauth-protected-resource.', fix: 'Re-add the server with the OAuth URL https://your-server.example/mcp?profile=gateway, or set Authorization: Bearer <token> and reconnect.' },
       { id: 'initialized-202', title: 'Initialized note not answered with 202', check: 'After initialize, notifications/initialized must get HTTP 202 with an empty body.', fix: 'Remove or update a proxy or middleware that rejects or rewrites the notification, then reconnect.' },
       { id: 'cached-list', title: 'Client keeps a cached list', check: 'After notifications/tools/list_changed, check whether a restart shows tools and whether the client log notes a cached list or an ignored change.', fix: 'Use the host refresh or reload action, or restart the host and reconnect MCP.' },
       { id: 'schema', title: 'Client rejects a tool schema', check: 'Look in the client log for schema or validation errors that name a tool.', fix: 'Update the host or client; if the schema is still rejected, switch to the gateway profile and its short list.' },

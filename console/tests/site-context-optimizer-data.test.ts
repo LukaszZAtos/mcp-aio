@@ -627,10 +627,10 @@ async function main(): Promise<void> {
   assert.equal(hostsCatalog.hosts.length, FACTS.hosts)
   const setupHosts = [...setupInstallerSource.match(/export const SETUP_HOSTS = \[([\s\S]*?)\] as const/)![1]!.matchAll(/'([^']+)'/g)].map((match) => match[1])
   assert.deepEqual(hostsCatalog.hosts.map((host: any) => host.id), setupHosts, 'generated hosts follow SETUP_HOSTS order')
-  assert.equal(hostsCatalog.endpoint, 'https://mcp.zielu.uk/mcp?profile=gateway')
+  assert.equal(hostsCatalog.endpoint, 'https://your-server.example/mcp?profile=gateway')
   for (const host of hostsCatalog.hosts) {
     assert.ok(host.name.length > 0 && host.configPath.length > 0 && host.docPath.startsWith('console/docs/hosts/'), `${host.id} has name, config path and doc path`)
-    assert.ok(host.config.includes('https://mcp.zielu.uk/mcp?profile=gateway'), `${host.id} config targets the default OAuth endpoint`)
+    assert.ok(host.config.includes('https://your-server.example/mcp?profile=gateway'), `${host.id} config targets the default OAuth endpoint`)
     assert.equal(host.config.includes('Authorization'), false, `${host.id} config has no token header`)
   }
   assert.ok(hostsLayoutsSource.indexOf("'hosts'") > hostsLayoutsSource.indexOf("'tool-catalog'"), 'hosts section sits after tool-catalog')

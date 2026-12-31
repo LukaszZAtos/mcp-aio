@@ -69,7 +69,7 @@ export interface HostConfigValidationResult {
   findings: HostConfigFinding[]
 }
 
-const DEFAULT_BASE_URL = 'https://mcp.zielu.uk'
+const DEFAULT_BASE_URL = 'https://your-server.example'
 const HIGH_TOOL_PROFILES = new Set<string>(['orchestrator', 'research', 'ops', 'full'])
 const PROFILE_ID_SET = new Set<string>(MCP_PROFILE_IDS)
 
@@ -407,7 +407,7 @@ export function validateHostClientConfig(input: {
         severity: 'error',
         code: 'missing_mcp_path',
         message: `MCP endpoint path "${pathname}" must be exactly "/mcp".`,
-        remediation: 'Update the server URL path to /mcp (for example https://mcp.zielu.uk/mcp?profile=gateway).',
+        remediation: 'Update the server URL path to /mcp (for example https://your-server.example/mcp?profile=gateway).',
       })
     }
     const profileParam = parsed.searchParams.get('profile')

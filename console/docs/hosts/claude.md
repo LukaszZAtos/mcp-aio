@@ -11,7 +11,7 @@ platform notes added on 19 December 2026:
 
 - A **remote MCP server URL** that Claude reaches from Anthropic's
   infrastructure on the public internet, port **443**, using HTTPS. Our
-  endpoint is `https://mcp.zielu.uk/mcp`. Plain HTTP or localhost will not work
+  endpoint is `https://your-server.example/mcp`. Plain HTTP or localhost will not work
   from claude.ai or Claude Desktop connectors; use a public URL or a tunnel.
 - Transport: Streamable HTTP is the default. Do not enter a URL ending in `/sse`
   (that selects the older SSE transport).
@@ -29,7 +29,7 @@ platform notes added on 19 December 2026:
 
 Claude Enterprise MCP tunnels became generally available on 2026-12-16.
 Enterprise admins can connect Claude to MCP servers inside a private network
-without a public endpoint. Our hosted endpoint `https://mcp.zielu.uk/mcp` is
+without a public endpoint. Our hosted endpoint `https://your-server.example/mcp` is
 public, so the connector and OAuth steps on this page do not change. Use a
 tunnel only for an MCP server that is itself private; it is not a new host or
 a replacement for the remote connector.
@@ -101,7 +101,7 @@ The desktop app has the same connector menu as the web app.
    hover **Custom**, choose **Web**).
 3. Enter a name, for example `MCP-AIO`.
 4. Enter the remote MCP server URL exactly:
-   `https://mcp.zielu.uk/mcp`.
+   `https://your-server.example/mcp`.
    Append `?profile=full` (default) or another profile query such as
    `?profile=ops` if you want a narrower tool surface.
 5. Select **Continue** and check the sign-in settings.

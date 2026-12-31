@@ -30,7 +30,7 @@
   ],
   "gateway": {
     "profile": "gateway",
-    "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+    "url": "https://your-server.example/mcp?profile=gateway",
     "tools": [
       "tool_search",
       "tool_describe",

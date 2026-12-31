@@ -1651,11 +1651,11 @@ _R586 is the compact site header fix; R587 is the default budget policy in the A
 
 ### Site agent skill section
 
-- Add one short lazy-loaded `#agent-skill` section to the six-language site: a standard Agent Skill teaches an agent to connect with zero config (`https://mcp.zielu.uk/mcp?profile=gateway` over OAuth or `node console/dist-server/stdio.mjs --profile gateway`), start on the `gateway` profile (5 of 382 tools in 52 groups across 7 profiles) and find tools with `tool_search`, `tool_describe`, `tool_dispatch` and `code_mode_exec`. It shows the three real pickup paths: `.agents/skills/mcp-aio/SKILL.md` (6 hosts: Codex, Cursor, GitHub Copilot, VS Code, Gemini CLI, OpenCode), `.claude/skills/mcp-aio/SKILL.md` (Claude Code; Cursor also reads `.claude/skills` for compatibility) and `skill://mcp-aio/mcp-aio/SKILL.md` (Skills over MCP: `skills/list` plus `resources/read`, no file copy), notes the server build path `dist-server/skills/mcp-aio/SKILL.md`, states that pickup happens only in supported hosts with nothing to configure by hand, and links `console/docs/agent-skill.md`. Generate the section data from the repository with `scripts/agent-skill-data.mjs` into `src/agent-skill.generated.json`; the root build checks it before the build-id check and `verify:generated` checks the `site-agent-skill` artifact (13 artifacts). Add Round 37 checks and drift tests inside `console/tests/site-start-data.test.ts` (88 suites stay 88), refresh the six localized hero screenshots and manifest, and keep the section lazy. Initial JS closure is 285,816 B raw / 90,366 B gzip level 9 (12,034 B under the 102,400 B budget). No version bump, tool change, threshold change, publish, tag or workflow change. Proof: `console/docs/proof/site-agent-skill.md`.
+- Add one short lazy-loaded `#agent-skill` section to the six-language site: a standard Agent Skill teaches an agent to connect with zero config (`https://your-server.example/mcp?profile=gateway` over OAuth or `node console/dist-server/stdio.mjs --profile gateway`), start on the `gateway` profile (5 of 382 tools in 52 groups across 7 profiles) and find tools with `tool_search`, `tool_describe`, `tool_dispatch` and `code_mode_exec`. It shows the three real pickup paths: `.agents/skills/mcp-aio/SKILL.md` (6 hosts: Codex, Cursor, GitHub Copilot, VS Code, Gemini CLI, OpenCode), `.claude/skills/mcp-aio/SKILL.md` (Claude Code; Cursor also reads `.claude/skills` for compatibility) and `skill://mcp-aio/mcp-aio/SKILL.md` (Skills over MCP: `skills/list` plus `resources/read`, no file copy), notes the server build path `dist-server/skills/mcp-aio/SKILL.md`, states that pickup happens only in supported hosts with nothing to configure by hand, and links `console/docs/agent-skill.md`. Generate the section data from the repository with `scripts/agent-skill-data.mjs` into `src/agent-skill.generated.json`; the root build checks it before the build-id check and `verify:generated` checks the `site-agent-skill` artifact (13 artifacts). Add Round 37 checks and drift tests inside `console/tests/site-start-data.test.ts` (88 suites stay 88), refresh the six localized hero screenshots and manifest, and keep the section lazy. Initial JS closure is 285,816 B raw / 90,366 B gzip level 9 (12,034 B under the 102,400 B budget). No version bump, tool change, threshold change, publish, tag or workflow change. Proof: `console/docs/proof/site-agent-skill.md`.
 
 ### Agent skill for zero-config use
 
-- Add the repository Agent Skill at `.agents/skills/mcp-aio/SKILL.md`, with an identical `.claude/skills/mcp-aio/SKILL.md` mirror for Claude Code. It teaches an agent to connect to `https://mcp.zielu.uk/mcp?profile=gateway` over OAuth or local stdio, discover tools with `tool_search`, understand profiles and tool groups, call tools and read results with `_untrustedContent` and retry safety, and use memory, skills and handovers across sessions. Hosts that scan project skill folders load it on launch.
+- Add the repository Agent Skill at `.agents/skills/mcp-aio/SKILL.md`, with an identical `.claude/skills/mcp-aio/SKILL.md` mirror for Claude Code. It teaches an agent to connect to `https://your-server.example/mcp?profile=gateway` over OAuth or local stdio, discover tools with `tool_search`, understand profiles and tool groups, call tools and read results with `_untrustedContent` and retry safety, and use memory, skills and handovers across sessions. Hosts that scan project skill folders load it on launch.
 - Publish the same bytes from the server as `skill://mcp-aio/mcp-aio/SKILL.md` through Skills over MCP, copy the file into `dist-server/skills/mcp-aio/SKILL.md` in the server build and Docker image, and document the install path in `console/docs/agent-skill.md`. Add `console/tests/agent-skill.test.ts` (run by `console/tests/playbooks.test.ts`) checking frontmatter, real tool names, profiles, commands, paths and served bytes. Add `.agents/**` and `.claude/**` to the CI path filters so skill-only changes run the pipeline. No version change, no new tool and no locale change. Proof: `console/docs/proof/agent-skill.md`.
 
 ### Agent skill clean-install proof
@@ -5315,7 +5315,7 @@ and both `agentenv://setup` resources use one implementation. The root
 `agent-env-mcp-server` registers `agentenv://setup` in `resources/list` and
 `resources/read` with the same shape (`version: 1`, `server`, `headers`,
 `auth`, `profile`, `resources`, `next`), base URL from `APP_URL` or
-`AGENT_ENV_DEPLOY_URL` (default `https://mcp.zielu.uk`) and its own `0.2.0`
+`AGENT_ENV_DEPLOY_URL` (default `https://your-server.example`) and its own `0.2.0`
 version from config; no token, tool list or host names. README (repo root and
 package) and `docs/resources-and-prompts.md` name `GET
 /.well-known/mcp-setup.json` and `agentenv://setup`; `console/docs/self-setup.md`
@@ -5370,7 +5370,7 @@ token to learn the connection recipe (`version`, `server`, `headers`, `auth`
 with OAuth 2.1 and scope `mcp:call`, `profile`, `resources`, `next`; no tool
 list, secrets or host names). The first `#start` step also names it next to
 `/server-card`. A fourth copyable block shows
-`curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json`; the same line is in
+`curl -s https://your-server.example/.well-known/mcp-setup.json`; the same line is in
 `console/docs/self-setup.md`. No new image, no hero or gallery change, no
 budget increase. Tests extend `console/tests/site-start-data.test.ts`. Version
 stays 0.1.72, 378 tools in 52 groups; proof in
@@ -5690,12 +5690,12 @@ force push or nightly change. Browser proof is in
 ### Registry remote and AI Catalog visibility (R142, L8)
 
 Added `remotes` to `agent-env-mcp-server/server.json`: one `streamable-http`
-remote at `https://mcp.zielu.uk/mcp?profile=gateway`, the exact public gateway
+remote at `https://your-server.example/mcp?profile=gateway`, the exact public gateway
 endpoint used by the host docs. The `2025-12-11` schema allows the query string
 and has no dedicated field for a Server Card or AI Catalog URL, so the entry
 keeps that URL and documents how the registry's AI Catalog derives the card
-from `remotes`; our own card and catalog remain at `https://mcp.zielu.uk/server-card`
-and `https://mcp.zielu.uk/.well-known/ai-catalog.json`. There is no localhost,
+from `remotes`; our own card and catalog remain at `https://your-server.example/server-card`
+and `https://your-server.example/.well-known/ai-catalog.json`. There is no localhost,
 private address, credential, header token or secret query parameter. The entry
 is not published from this repository and the registry AI Catalog will show the
 card only after the registry entry is published with this `remotes` field.
@@ -5771,7 +5771,7 @@ Agent card; `src/sections/Start.tsx` lays out the four cards in a two-column
 grid from `md` so `#start` still fits 1024 px.
 
 The YAML is the exact remote HTTP example from the Hermes Agent docs:
-`mcp_servers.mcp-aio` with `url: "https://mcp.zielu.uk/mcp?profile=gateway"`
+`mcp_servers.mcp-aio` with `url: "https://your-server.example/mcp?profile=gateway"`
 and `headers.Authorization: "Bearer ${AENV_TOKEN}"`. The token itself stays in
 `~/.hermes/.env`; Hermes expands `${AENV_TOKEN}` and `${env:AENV_TOKEN}` from
 the active profile's `.env`. `console/docs/hosts/hermes.md` was rewritten with
@@ -6940,7 +6940,7 @@ to `coding` (40 tools) / `full`, and check `tools/list` with the documented
 `X-MCP-Profile` and `X-MCP-Tool-Count` headers — then three host cards with four
 copyable config blocks: Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`),
 VS Code (`.mcp.json`) and Codex (`~/.codex/config.toml`). The endpoint
-`https://mcp.zielu.uk/mcp?profile=gateway`, file paths, headers and environment
+`https://your-server.example/mcp?profile=gateway`, file paths, headers and environment
 variable names come from `console/docs/hosts/*.md`, `console/README.md` and
 `src/start-data.ts`; blocks use only `${AENV_TOKEN}` / `${env:AENV_TOKEN}` /
 `bearer_token_env_var = "AENV_TOKEN"` placeholders and contain no token or
@@ -8173,7 +8173,7 @@ clock.
 
 ### Deterministic deploy_status tests without the network
 
-The R8D outputSchema check used the default `https://mcp.zielu.uk` deploy URL and
+The R8D outputSchema check used the default `https://your-server.example` deploy URL and
 a 5 s wall-clock race around every read-only tool call, so a slow live-site
 answer made `Operator console` fail on CI while passing locally. The schema
 suite now points `deploy_url` at a local stub `/api/health` server and removed
@@ -8610,7 +8610,7 @@ directory instead of always `console/`. A repository whose assets live under
 ### `/.well-known/*` answers JSON, not the console page (P9)
 
 A client that looked for OAuth metadata at
-`https://mcp.zielu.uk/.well-known/oauth-protected-resource` got HTTP 200 and the
+`https://your-server.example/.well-known/oauth-protected-resource` got HTTP 200 and the
 console HTML, because no route matched and the static fallback served the page.
 That reads as "this server speaks OAuth" and breaks the registry entry.
 

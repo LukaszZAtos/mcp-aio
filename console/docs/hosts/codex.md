@@ -3,7 +3,7 @@
 ## OAuth (recommended, no token)
 
 ```sh
-codex mcp add mcp-aio --url "https://mcp.zielu.uk/mcp?profile=gateway"
+codex mcp add mcp-aio --url "https://your-server.example/mcp?profile=gateway"
 codex mcp login mcp-aio
 ```
 
@@ -23,7 +23,7 @@ at the project root (trusted projects only). A Streamable HTTP server uses
 
 ```toml
 [mcp_servers.mcp-aio]
-url = "https://mcp.zielu.uk/mcp?profile=gateway"
+url = "https://your-server.example/mcp?profile=gateway"
 bearer_token_env_var = "AENV_TOKEN"
 ```
 

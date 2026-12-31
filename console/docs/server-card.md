@@ -327,7 +327,7 @@ schematu v1 (`https://static.modelcontextprotocol.io/schemas/v1/server-card.sche
 AI Catalog v0.9, wpis `server.json` wg opublikowanego schematu 2025-12-11,
 metadane OAuth RFC 9728 / RFC 8414, legacy `/.well-known/mcp-server` i
 `/.well-known/mcp-registry-auth`, `/.well-known/mcp-setup.json` oraz JSON-LD
-strony dla sześciu języków. Odpowiedzi na żywo z `https://mcp.zielu.uk`:
+strony dla sześciu języków. Odpowiedzi na żywo z `https://your-server.example`:
 `/server-card` 200 `application/mcp-server-card+json; charset=utf-8`,
 `/.well-known/ai-catalog.json` 200 `application/ai-catalog+json; charset=utf-8`,
 `/.well-known/mcp-setup.json`, `/.well-known/oauth-protected-resource` i

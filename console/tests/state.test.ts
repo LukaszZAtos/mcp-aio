@@ -433,7 +433,7 @@ let sourceHome = ''
   const remote = renderConfigSnippet('cursor', entry, { oauth: true })
   assert.ok(remote, 'cursor remote snippet is rendered')
   const remoteJson = JSON.parse(remote) as { mcpServers: Record<string, { url: string; headers?: unknown }> }
-  assert.equal(remoteJson.mcpServers['mcp-aio'].url, 'https://mcp.zielu.uk/mcp?profile=gateway')
+  assert.equal(remoteJson.mcpServers['mcp-aio'].url, 'https://your-server.example/mcp?profile=gateway')
   assert.equal(remoteJson.mcpServers['mcp-aio'].headers, undefined, 'OAuth snippet has no token header')
   const tokenVariant = renderConfigSnippet('cursor', entry, { oauth: true, tokenEnv: 'AENV_TOKEN' })
   assert.ok(tokenVariant?.includes('Bearer ${env:AENV_TOKEN}'), 'token variant is only an environment reference')
@@ -474,7 +474,7 @@ let sourceHome = ''
   assert.equal(applied.plan.backup, `${setupConfig}.bak`)
   const merged = JSON.parse(await readFile(setupConfig, 'utf8')) as { mcpServers: Record<string, { command?: string; url?: string }> }
   assert.equal(merged.mcpServers.keep.command, 'echo', 'other servers stay untouched')
-  assert.equal(merged.mcpServers['mcp-aio'].url, 'https://mcp.zielu.uk/mcp?profile=gateway')
+  assert.equal(merged.mcpServers['mcp-aio'].url, 'https://your-server.example/mcp?profile=gateway')
   assert.ok(!JSON.stringify(merged).includes('Authorization'), 'no token or authorization header is written')
   assert.equal((await stat(setupConfig)).mode & 0o777, 0o600)
   assert.equal((await stat(`${setupConfig}.bak`)).mode & 0o777, 0o600)

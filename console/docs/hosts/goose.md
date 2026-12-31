@@ -10,7 +10,7 @@ There is no `goose mcp add` command.
 extensions:
   mcp-aio:
     type: streamable_http
-    uri: "https://mcp.zielu.uk/mcp?profile=gateway"
+    uri: "https://your-server.example/mcp?profile=gateway"
     enabled: true
     timeout: 300
 ```

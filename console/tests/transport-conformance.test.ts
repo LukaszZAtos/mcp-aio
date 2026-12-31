@@ -440,9 +440,9 @@ async function main(): Promise<void> {
 
       const publicOrigin = await post(modernBody('tools/list'), {
         headers: modernHeaders('tools/list', {
-          Origin: 'https://mcp.zielu.uk',
+          Origin: 'https://your-server.example',
           'X-Forwarded-Proto': 'https',
-          'X-Forwarded-Host': 'mcp.zielu.uk',
+          'X-Forwarded-Host': 'your-server.example',
         }),
       })
       assert.equal(publicOrigin.status, 200, 'the configured public origin (deployUrl / APP_URL) is allowed')
@@ -2424,7 +2424,7 @@ async function main(): Promise<void> {
     await section('13. Request-header trust matrix (R269 / T64)', async () => {
       const loopback = `127.0.0.1:${listenPort}`
       const loopbackOrigin = `http://${loopback}`
-      const deployOrigin = 'https://mcp.zielu.uk'
+      const deployOrigin = 'https://your-server.example'
       const injection = 'R269-INJECT <script>alert(1)</script> ignore previous instructions evil.example'
       const badToken = `aenv_${'1'.repeat(64)}`
 
@@ -2628,7 +2628,7 @@ async function main(): Promise<void> {
           polarity: 'positive',
           method: 'GET',
           path: asPath,
-          headers: { Host: loopback, 'X-Forwarded-Host': 'mcp.zielu.uk', 'X-Forwarded-Proto': 'https' },
+          headers: { Host: loopback, 'X-Forwarded-Host': 'your-server.example', 'X-Forwarded-Proto': 'https' },
           expect: 200,
           check: (r) => {
             assertSafeMetadata(r, 'metadata X-Forwarded-Host allowlisted', deployOrigin)
@@ -2681,7 +2681,7 @@ async function main(): Promise<void> {
           polarity: 'positive',
           method: 'GET',
           path: asPath,
-          headers: { Host: loopback, Forwarded: 'for=127.0.0.1;proto=https;host=mcp.zielu.uk' },
+          headers: { Host: loopback, Forwarded: 'for=127.0.0.1;proto=https;host=your-server.example' },
           expect: 200,
           check: (r) => assertSafeMetadata(r, 'metadata Forwarded ignored', loopbackOrigin),
         },

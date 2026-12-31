@@ -24,7 +24,7 @@ detects 401, runs discovery, PKCE and token exchange, and stores its tokens in
 ```yaml
 mcp_servers:
   mcp-aio:
-    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    url: "https://your-server.example/mcp?profile=gateway"
     auth: oauth
 ```
 
@@ -33,7 +33,7 @@ Fallback token variant (only on explicit request):
 ```yaml
 mcp_servers:
   mcp-aio:
-    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    url: "https://your-server.example/mcp?profile=gateway"
     headers:
       Authorization: "Bearer ${AENV_TOKEN}"
 ```
@@ -97,7 +97,7 @@ Recommended server keys: `enabled`, `timeout`, `connect_timeout`, and
 ## Add from the CLI
 
 ```bash
-hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway
+hermes mcp add mcp-aio --url https://your-server.example/mcp?profile=gateway
 hermes mcp test mcp-aio
 hermes mcp list
 hermes mcp configure mcp-aio

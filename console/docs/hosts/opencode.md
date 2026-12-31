@@ -18,7 +18,7 @@ files itself, so use the CLI or merge the snippet manually.
     "servers": {
       "mcp-aio": {
         "type": "remote",
-        "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+        "url": "https://your-server.example/mcp?profile=gateway"
       }
     }
   }
@@ -33,7 +33,7 @@ Fallback Bearer header (only on explicit request, never a literal token):
     "servers": {
       "mcp-aio": {
         "type": "remote",
-        "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+        "url": "https://your-server.example/mcp?profile=gateway",
         "headers": {
           "Authorization": "Bearer ${env:AENV_TOKEN}"
         }

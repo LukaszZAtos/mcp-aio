@@ -46,7 +46,7 @@ treats T32 as verify-only.
 - `git diff --stat 6b8dce59..HEAD` before the proof commit — only
   `console/docs/research/round25-2026-12.md`; the proof is added with
   `git add -f` in the proof commit.
-- Live checks on 2026-12-19: `https://mcp.zielu.uk/api/health` → 200 with
+- Live checks on 2026-12-19: `https://your-server.example/api/health` → 200 with
   `{"ok":true,...,"version":"0.1.72"}`; `https://mcp-aio.freebuff.site/` → HTTP
   200; `npm view agent-env-mcp-server version` → 404.
 - GitHub check-runs on `d7a4610c` before the fix: 23 runs, 4 failures, 1

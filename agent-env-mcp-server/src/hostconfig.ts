@@ -40,7 +40,7 @@ export interface HostConfigOptions {
   url?: string
 }
 
-const DEFAULT_REMOTE_URL = 'https://mcp.zielu.uk/mcp'
+const DEFAULT_REMOTE_URL = 'https://your-server.example/mcp'
 const NOTE =
   'Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.'
 

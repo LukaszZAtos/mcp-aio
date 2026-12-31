@@ -48,26 +48,26 @@ suite (no new suite file).
 | --- | --- | --- | --- |
 | npx | npx -y mcp-aio@0.1.73 --help | - | npm/npx |
 | docker | docker run --rm mcp-aio-console:ci --help | - | docker |
-| claude-code | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| codex | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | TOML |
-| cursor | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| vscode | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| windsurf | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| gemini-cli | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| copilot-cli | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| goose | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | YAML |
-| inspector | npx @modelcontextprotocol/inspector --cli --transport http --server-url https://mcp.zielu.uk/mcp?profile=gateway --method tools/list | https://mcp.zielu.uk/mcp?profile=gateway | CLI |
-| claude-desktop | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| zed | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| continue | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| hermes | - | https://mcp.zielu.uk/mcp?profile=gateway | YAML |
-| kiro | - | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| openclaw | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| opencode | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| antigravity | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| grok-build | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | TOML |
-| postman | - | https://mcp.zielu.uk/mcp?profile=gateway | app/portal |
-| microsoft-365-copilot | - | https://mcp.zielu.uk/mcp?profile=gateway | app/portal |
+| claude-code | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| codex | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | TOML |
+| cursor | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| vscode | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| windsurf | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| gemini-cli | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| copilot-cli | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| goose | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | YAML |
+| inspector | npx @modelcontextprotocol/inspector --cli --transport http --server-url https://your-server.example/mcp?profile=gateway --method tools/list | https://your-server.example/mcp?profile=gateway | CLI |
+| claude-desktop | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| zed | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| continue | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| hermes | - | https://your-server.example/mcp?profile=gateway | YAML |
+| kiro | - | https://your-server.example/mcp?profile=gateway | JSON |
+| openclaw | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| opencode | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| antigravity | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| grok-build | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | TOML |
+| postman | - | https://your-server.example/mcp?profile=gateway | app/portal |
+| microsoft-365-copilot | - | https://your-server.example/mcp?profile=gateway | app/portal |
 
 ### Local run results
 

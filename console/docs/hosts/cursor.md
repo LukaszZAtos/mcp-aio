@@ -6,7 +6,7 @@
 {
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -31,7 +31,7 @@ Cursor reads MCP servers from `.cursor/mcp.json` in a project or
 {
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer ${env:AENV_TOKEN}"
       }
@@ -63,7 +63,7 @@ node agent-env-mcp-server/dist/index.js config cursor --oauth
 node agent-env-mcp-server/dist/index.js config cursor --oauth --token-env AENV_TOKEN
 ```
 
-The first form prints the `.cursor/mcp.json` remote entry for `https://mcp.zielu.uk/mcp?profile=gateway` with OAuth; it has `url` and no `type` field. The second adds the header `Authorization: Bearer ${env:AENV_TOKEN}`. Without `--oauth`, `config cursor` prints the local `node` command line and `mcpServers` snippet instead.
+The first form prints the `.cursor/mcp.json` remote entry for `https://your-server.example/mcp?profile=gateway` with OAuth; it has `url` and no `type` field. The second adds the header `Authorization: Bearer ${env:AENV_TOKEN}`. Without `--oauth`, `config cursor` prints the local `node` command line and `mcpServers` snippet instead.
 
 ## Host support (2026-12-18)
 

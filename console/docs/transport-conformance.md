@@ -476,7 +476,7 @@ not a transport route.
   answers `405` to GET and DELETE, has no replay buffer and no `ping`, as that
   revision requires.
 - **Origin allowlist defaults.** The allowed browser origins are `APP_URL`, the
-  deploy URL (`https://mcp.zielu.uk` by default), `AGENT_ENV_MCP_ALLOWED_ORIGINS`
+  deploy URL (`https://your-server.example` by default), `AGENT_ENV_MCP_ALLOWED_ORIGINS`
   and a loopback Host for local development/tests. A browser MCP host on another
   origin must be added to `AGENT_ENV_MCP_ALLOWED_ORIGINS` (comma-separated
   origins). The allowlist is not built from the request `Host` or

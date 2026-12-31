@@ -32,7 +32,7 @@ answers `E404` today. Until then the same three commands work from a checkout:
 packed archive is proven in CI, and the owner's publish path is in
 [releasing](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/releasing.md).
 
-No-config setup recipe: `GET https://mcp.zielu.uk/.well-known/mcp-setup.json`
+No-config setup recipe: `GET https://your-server.example/.well-known/mcp-setup.json`
 needs no token and returns the endpoint, OAuth 2.1 metadata, default profile
 `gateway`, scope `mcp:call`, resources and next steps. The standalone server
 also serves the same JSON without network access as the MCP resource
@@ -48,7 +48,7 @@ consent page on first use):
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -282,7 +282,7 @@ node dist/index.js config cursor --oauth                # remote URL + OAuth
 Claude Code (OAuth first; run `/mcp` or `claude mcp login mcp-aio` to approve):
 
 ```sh
-claude mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway" --scope project
+claude mcp add --transport http mcp-aio "https://your-server.example/mcp?profile=gateway" --scope project
 ```
 
 Local stdio alternative:

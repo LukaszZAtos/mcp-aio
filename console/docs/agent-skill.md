@@ -14,7 +14,7 @@ product the moment it starts, with no manual configuration.
   for a task that uses MCP AIO), and the body stays under 500 lines.
 
 The skill teaches the full loop: zero-config connection (OAuth on
-`https://mcp.zielu.uk/mcp?profile=gateway`, token fallback in `AENV_TOKEN`,
+`https://your-server.example/mcp?profile=gateway`, token fallback in `AENV_TOKEN`,
 local stdio, `setup --host <id> --apply`), the 7 profiles and the 52 tool
 groups, `tool_search` -> `tool_describe` -> `tool_dispatch` (and
 `code_mode_exec`), result reading with `_untrustedContent`, retry safety and

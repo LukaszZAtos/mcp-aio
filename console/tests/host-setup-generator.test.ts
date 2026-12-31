@@ -16,7 +16,7 @@ assert.equal(hosts.length, Object.keys(HOST_MATRIX).length)
 assert.ok(hosts.length >= 14)
 
 // 2. Host-specific zero-secret snippets.
-const claude = generateHostSetupSnippet({ host: 'claude-code', baseUrl: 'https://mcp.zielu.uk/' })
+const claude = generateHostSetupSnippet({ host: 'claude-code', baseUrl: 'https://your-server.example/' })
 assert.ok(claude)
 assert.equal(claude.recommendedProfile, 'gateway')
 assert.equal(claude.format, 'cli')
@@ -53,7 +53,7 @@ const valid = validateHostClientConfig({
   rawConfig: JSON.stringify({
     mcpServers: {
       'mcp-aio': {
-        url: 'https://mcp.zielu.uk/mcp?profile=coding',
+        url: 'https://your-server.example/mcp?profile=coding',
         headers: { Authorization: 'Bearer ${MCP_AIO_TOKEN}' },
       },
     },
@@ -68,7 +68,7 @@ const bad = validateHostClientConfig({
   rawConfig: JSON.stringify({
     mcpServers: {
       'mcp-aio': {
-        url: 'http://mcp.zielu.uk/mcp/wrong?profile=full',
+        url: 'http://your-server.example/mcp/wrong?profile=full',
         headers: { Authorization: `Bearer ${fakeSecret}` },
       },
     },
@@ -91,7 +91,7 @@ assert.equal(localOk.errorCount, 0)
 const staleVscode = validateHostClientConfig({
   host: 'vscode',
   configPath: '/proj/.vscode/mcp.json',
-  rawConfig: '{"servers":{"mcp-aio":{"url":"https://mcp.zielu.uk/mcp?profile=gateway"}}}',
+  rawConfig: '{"servers":{"mcp-aio":{"url":"https://your-server.example/mcp?profile=gateway"}}}',
 })
 assert.equal(staleVscode.ok, true)
 assert.ok(staleVscode.findings.some((f) => f.code === 'stale_vscode_config_path'))
@@ -99,7 +99,7 @@ assert.ok(staleVscode.findings.some((f) => f.code === 'stale_vscode_config_path'
 // 4. All 20 host snippets never contain real-secret prefixes, and server route preserves ${MCP_AIO_TOKEN}.
 const REAL_SECRET_RE = /(?:aenv_|ghp_|github_pat_|sk-|AIza)[A-Za-z0-9_-]{8,}/
 for (const h of hosts) {
-  const snippet = generateHostSetupSnippet({ host: h.host, baseUrl: 'https://mcp.zielu.uk' })
+  const snippet = generateHostSetupSnippet({ host: h.host, baseUrl: 'https://your-server.example' })
   assert.ok(snippet, `snippet must exist for host ${h.host}`)
   assert.equal(REAL_SECRET_RE.test(JSON.stringify(snippet)), false, `host ${h.host} must never embed real secret patterns`)
 }

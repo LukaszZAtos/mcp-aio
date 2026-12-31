@@ -11,7 +11,7 @@ this manual instruction.
 
 ## Connection
 
-- URL: `https://mcp.zielu.uk/mcp?profile=gateway`
+- URL: `https://your-server.example/mcp?profile=gateway`
 - Auth: OAuth 2.1 — CIMD in the app (`https://www.postman.com/.well-known/oauth/client-metadata.json`);
   the CLI uses DCR. A Bearer header is the explicit fallback.
 - Profile: keep `gateway` (five entries).

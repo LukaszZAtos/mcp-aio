@@ -773,7 +773,7 @@ async function main(): Promise<void> {
       const remoteSnippet = renderConfigSnippet(host, entry, { oauth: true })
       assert.ok(remoteSnippet && !remoteSnippet.startsWith('Unknown'), `R313: config ${host} renders a remote snippet`)
       assert.ok(
-        remoteSnippet!.includes('https://mcp.zielu.uk/mcp?profile=gateway'),
+        remoteSnippet!.includes('https://your-server.example/mcp?profile=gateway'),
         `R313: config ${host} uses the remote URL with the gateway profile`,
       )
       const tokenSnippet = renderConfigSnippet(host, entry, { oauth: true, tokenEnv: 'AENV_TOKEN' })

@@ -76,26 +76,26 @@ conformance baseline, fixture adapter all unchanged).
   draft diff:
   <https://raw.githubusercontent.com/modelcontextprotocol/registry/main/docs/reference/server-json/draft/server.schema.json>.
 
-## Live checks (2026-12-19, `https://mcp.zielu.uk` unless noted)
+## Live checks (2026-12-19, `https://your-server.example` unless noted)
 
 | Check | Observed |
 | --- | --- |
 | `GET /api/health` | 200 `application/json; charset=utf-8`; version `0.1.72` |
 | `GET /server-card` with `Accept: application/mcp-server-card+json` | 200 `application/mcp-server-card+json; charset=utf-8`; `Cache-Control: public, max-age=3600`; CORS/Vary/ETag present; schema v1; body 2171 bytes |
 | Card digest | SHA-256 of exact `/server-card` bytes = `1fed9a38d31dd293f915186c9458fce7df13f3864f0172cfa0c50c08b229d68d` |
-| `GET /.well-known/ai-catalog.json` with `Accept: application/ai-catalog+json` | 200 `application/ai-catalog+json; charset=utf-8`; `specVersion: "0.9"`; entry `urn:air:github.com:LukaszZAtos/agent-env:mcp`, type `application/mcp-server-card+json`, url `https://mcp.zielu.uk/server-card`, digest matches card digest |
+| `GET /.well-known/ai-catalog.json` with `Accept: application/ai-catalog+json` | 200 `application/ai-catalog+json; charset=utf-8`; `specVersion: "0.9"`; entry `urn:air:github.com:LukaszZAtos/agent-env:mcp`, type `application/mcp-server-card+json`, url `https://your-server.example/server-card`, digest matches card digest |
 | `GET /.well-known/mcp-setup.json` | 200 `application/json; charset=utf-8`; v1 recipe (gateway endpoint, OAuth 2.1 links, `mcp:call`, no secrets/tools/hosts) |
-| `GET /.well-known/oauth-protected-resource` | 200 `application/json; charset=utf-8`; resource `https://mcp.zielu.uk/mcp`, authorization server `https://mcp.zielu.uk`, bearer header, scopes `mcp:call`, `mcp:write`, `admin` |
-| `GET /.well-known/oauth-authorization-server` | 200 `application/json; charset=utf-8`; issuer `https://mcp.zielu.uk`; `/authorize`, `/token`, `/oauth/revoke`, `/oauth/register`; S256; `none`; CIMD true |
+| `GET /.well-known/oauth-protected-resource` | 200 `application/json; charset=utf-8`; resource `https://your-server.example/mcp`, authorization server `https://your-server.example`, bearer header, scopes `mcp:call`, `mcp:write`, `admin` |
+| `GET /.well-known/oauth-authorization-server` | 200 `application/json; charset=utf-8`; issuer `https://your-server.example`; `/authorize`, `/token`, `/oauth/revoke`, `/oauth/register`; S256; `none`; CIMD true |
 | `GET /.well-known/mcp-server` | 200 `application/json; charset=utf-8`; legacy `{name:"agent-env", version:"0.1.72", transport:"streamable-http", endpoint:"/mcp", auth:"bearer"}` |
 | `GET /.well-known/mcp-registry-auth` | 200 `application/json; charset=utf-8`; legacy `{serverName:"io.github/LukaszZAtos/agent-env-mcp-server", version:"0.1.72"}` |
 | `GET /.well-known/mcp.json` | 404 `application/json; charset=utf-8` `{"error":"not_found"}` (not defined by current schemas) |
-| `POST /mcp?profile=gateway` `initialize` without credentials (protocol 2025-11-25, client `mcp-registry`) | 401 `application/json; charset=utf-8`; `WWW-Authenticate: Bearer resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource", scope="mcp:call"` |
+| `POST /mcp?profile=gateway` `initialize` without credentials (protocol 2025-11-25, client `mcp-registry`) | 401 `application/json; charset=utf-8`; `WWW-Authenticate: Bearer resource_metadata="https://your-server.example/.well-known/oauth-protected-resource", scope="mcp:call"` |
 | Site `https://mcp-aio.freebuff.site/` and `/en/` | 200; four JSON-LD blocks `SoftwareApplication`, `FAQPage`, `BreadcrumbList`, `WebSite`; `/pl/` 200; six-language snapshots validated offline |
 | `npm view agent-env-mcp-server version` | 404 (package not published) |
 | Registry API `https://registry.modelcontextprotocol.io/v0.1/servers?search=agent-env-mcp-server` | no server entry (`[]`) |
 
-Live card/catalog bytes matched local generation for `https://mcp.zielu.uk`;
+Live card/catalog bytes matched local generation for `https://your-server.example`;
 local generation is validated offline by the R293 block. No live response
 carried a credential or tool list.
 

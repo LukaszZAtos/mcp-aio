@@ -177,11 +177,11 @@ discovery behavior, endpoint or tool count.
 
 The official MCP Registry entry in `agent-env-mcp-server/server.json` declares
 one public remote: `streamable-http` at
-`https://mcp.zielu.uk/mcp?profile=gateway`. The registry's experimental AI
+`https://your-server.example/mcp?profile=gateway`. The registry's experimental AI
 Catalog (`https://registry.modelcontextprotocol.io/.well-known/ai-catalog.json`)
 lists Server Cards only for entries with `remotes`. This repository already
-serves its own card at `https://mcp.zielu.uk/server-card` and its own catalog at
-`https://mcp.zielu.uk/.well-known/ai-catalog.json`; the registry catalog will
+serves its own card at `https://your-server.example/server-card` and its own catalog at
+`https://your-server.example/.well-known/ai-catalog.json`; the registry catalog will
 show the same card only after the registry entry is published with this remote.
 
 The `2025-12-11` schema has no link field for a Server Card or AI Catalog URL;
@@ -201,7 +201,7 @@ current schemas (dry run only; no publish or version change). v1.8.40 adds
 explicit sweep approvals and the `websiteUrl` setup review path; the hosted
 sweep rules are checked offline in `console/tests/server-card.test.ts` and
 listed in [discovery-readiness.md](discovery-readiness.md). Live responses
-from `https://mcp.zielu.uk`: `/server-card` 200 `application/mcp-server-card+json;
+from `https://your-server.example`: `/server-card` 200 `application/mcp-server-card+json;
 charset=utf-8`, `/.well-known/ai-catalog.json` 200 `application/ai-catalog+json;
 charset=utf-8`, `/.well-known/mcp-setup.json` 200 `application/json;
 charset=utf-8`, `/.well-known/oauth-protected-resource` and

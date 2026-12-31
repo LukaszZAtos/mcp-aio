@@ -41,7 +41,7 @@ FAIL setup --print --json without a host lists candidates -> {
   "method": "print",
   "scope": "project",
   "mode": "dry-run",
-  "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+  "url": "https://your-server.example/mcp?profile=gateway",
   "profile": "gateway",
   ...
 ##[error]Process completed with exit code 1.

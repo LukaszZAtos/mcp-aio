@@ -81,7 +81,7 @@ def remediation_for(status: str, missing: list[str] | None = None) -> str | None
         "forbidden": "Request a token with sufficient scopes for catalog and workspace access.",
         "rate_limit": "Wait for the rate-limit window to reset before retrying.",
         "http_error": "Check MCP-AIO server health and logs, then retry.",
-        "unreachable": "Verify network connectivity and that https://mcp.zielu.uk is reachable.",
+        "unreachable": "Verify network connectivity and that https://your-server.example is reachable.",
         "invalid_response": "Confirm the server URL points to a compatible MCP-AIO JSON-RPC endpoint.",
     }
     return mapping.get(status, "Inspect MCP-AIO connection status and retry.")

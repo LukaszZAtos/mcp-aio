@@ -1635,7 +1635,7 @@ export const lazyUk: LazyCopy = {
     },
     stepsTitle: 'Три кроки',
     steps: [
-      { title: 'Дозвольте агенту підключитися', body: 'Вкажіть агенту https://mcp.zielu.uk/mcp?profile=gateway. Він читає instructions з initialize, блок підключення в /server-card і рецепт у /.well-known/mcp-setup.json, потім використовує OAuth 2.1 з DCR/CIMD. У репозиторії setup визначає хост і планує запис.' },
+      { title: 'Дозвольте агенту підключитися', body: 'Вкажіть агенту https://your-server.example/mcp?profile=gateway. Він читає instructions з initialize, блок підключення в /server-card і рецепт у /.well-known/mcp-setup.json, потім використовує OAuth 2.1 з DCR/CIMD. У репозиторії setup визначає хост і планує запис.' },
       { title: 'Підтвердьте в браузері', body: 'OAuth відкриває вхід у консоль і сторінку згоди; натисніть Approve. Лише як запасний варіант створіть токен aenv_ з областю mcp:call у консолі (Агенти / Токени або POST /api/tokens), тримайте його в AENV_TOKEN (або ~/.hermes/.env для Hermes Agent) і ніколи у файлі конфігурації.' },
       { title: 'Перевірте tools/list і шукайте', body: 'Запустіть doctor --host <id> або викличте tools/list; відповідь gateway містить X-MCP-Profile: gateway і X-MCP-Tool-Count. Спершу викликайте tool_search; змініть ?profile=gateway на coding (40 інструментів) або full лише тоді, коли завданню потрібно більше.' },
     ],
@@ -2110,7 +2110,7 @@ export const lazyUk: LazyCopy = {
     checkLabel: 'Перевірка',
     fixLabel: 'Виправлення',
     causes: [
-      { id: 'lazy-auth', title: 'Вхід так і не почався', check: 'Перший запит до /mcp має отримати 401 із WWW-Authenticate: Bearer на /.well-known/oauth-protected-resource.', fix: 'Додайте сервер знову з OAuth-адресою https://mcp.zielu.uk/mcp?profile=gateway або задайте Authorization: Bearer <token> і підключіться знову.' },
+      { id: 'lazy-auth', title: 'Вхід так і не почався', check: 'Перший запит до /mcp має отримати 401 із WWW-Authenticate: Bearer на /.well-known/oauth-protected-resource.', fix: 'Додайте сервер знову з OAuth-адресою https://your-server.example/mcp?profile=gateway або задайте Authorization: Bearer <token> і підключіться знову.' },
       { id: 'initialized-202', title: 'На сповіщення initialized немає 202', check: 'Після initialize сповіщення notifications/initialized має отримати HTTP 202 із порожнім тілом.', fix: 'Приберіть або оновіть проксі чи middleware, який відхиляє або переписує сповіщення, і підключіться знову.' },
       { id: 'cached-list', title: 'Клієнт тримає кешований список', check: 'Після notifications/tools/list_changed перевірте, чи показує інструменти перезапуск і чи згадує журнал клієнта кешований список або проігнороване сповіщення.', fix: 'Скористайтеся дією оновлення чи перезавантаження хоста або перезапустіть хост і підключіть MCP знову.' },
       { id: 'schema', title: 'Клієнт відхиляє схему інструмента', check: 'Пошукайте в журналі клієнта помилки схеми або валідації з назвою інструмента.', fix: 'Оновіть хост або клієнт; якщо схему досі відхилено, перейдіть на профіль gateway із коротким списком.' },

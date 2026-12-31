@@ -101,7 +101,7 @@ Uruchomione 2026-12-18 w katalogu `console/` i repo głównym:
   narzędzi, 53 grupy, 88 suit, 7 profili).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0.
 
-## Wdrożenie na `mcp.zielu.uk`
+## Wdrożenie na `your-server.example`
 
 Z tego środowiska nie ma deployu: brak `CLOUDFLARE_API_TOKEN`,
 `CLOUDFLARE_ACCOUNT_ID`, `AGENT_ENV_UI_TOKEN` i `FLY_API_TOKEN`, a żywa
@@ -113,7 +113,7 @@ Po pushu na `main` trzeba na hoście konsoli (za Caddy):
 3. Restart procesu konsoli (np. `systemctl restart mcp-aio-console` lub
    odpowiednik w `console/docker-compose.yml` / `fly deploy` z `fly.toml`,
    jeśli host to Fly).
-4. Sprawdzić po restarcie: `GET https://mcp.zielu.uk/api/health` → 200 z
+4. Sprawdzić po restarcie: `GET https://your-server.example/api/health` → 200 z
    `version 0.1.72`; po zalogowaniu `GET /api/tools/catalog` → 200 (nie 502)
    i czas poniżej 1 s; `GET /api/inference/providers` → 200; dodać dostawcę w
    widoku „Dostawcy AI” i sprawdzić, że `GET /api/health` lub

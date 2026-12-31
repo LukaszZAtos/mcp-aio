@@ -43,7 +43,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   ]
 }

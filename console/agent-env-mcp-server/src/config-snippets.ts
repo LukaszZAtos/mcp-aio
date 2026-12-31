@@ -28,7 +28,7 @@ export const CONFIG_HOSTS = [
 export type ConfigHost = (typeof CONFIG_HOSTS)[number]
 
 export const SERVER_NAME = 'mcp-aio'
-export const DEFAULT_REMOTE_URL = 'https://mcp.zielu.uk/mcp'
+export const DEFAULT_REMOTE_URL = 'https://your-server.example/mcp'
 export const CONFIG_PROFILES = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
 
 export interface ConfigSnippetOptions {

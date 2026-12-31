@@ -13,8 +13,8 @@
 
 <p align="center">
   <a href="https://mcp-aio.freebuff.site/"><b>Website</b></a> ·
-  <a href="https://mcp.zielu.uk/"><b>Console</b></a> ·
-  <a href="https://mcp.zielu.uk/mcp?profile=gateway"><b>MCP endpoint</b></a> ·
+  <a href="https://your-server.example/"><b>Console</b></a> ·
+  <a href="https://your-server.example/mcp?profile=gateway"><b>MCP endpoint</b></a> ·
   <a href="console/docs/hosts/README.md"><b>Host setup</b></a> ·
   <a href="console/README.md"><b>Documentation</b></a>
 </p>
@@ -38,7 +38,7 @@ Built for 20 agent hosts: Claude Code, Cursor, VS Code, Codex, Devin Desktop (fo
 ### 1. Connect an agent to the hosted server
 
 ```text
-Endpoint: https://mcp.zielu.uk/mcp?profile=gateway
+Endpoint: https://your-server.example/mcp?profile=gateway
 Auth:     OAuth 2.1 (DCR or CIMD) or Authorization: Bearer <token>
 ```
 
@@ -85,7 +85,7 @@ The full console image and compose file live in [console/docker-compose.yml](con
 
 The console and `/mcp` server check `main` in `LukaszZAtos/mcp-aio` every 12 hours. This is **on by default**: no variable is needed after the install command. Each check compares the GitHub commit with the running one. When a new commit exists, MCP-AIO downloads its source over HTTPS, verifies the signed release manifest when one is published, builds it in a separate version directory, starts it on a temporary port and requires `GET /api/health` to return `{"ok":true}`. Only then does it switch the `current` symlink. After the switch it watches the new build for a short window (health check plus one real `task_list` tool call). If that fails, it restores the previous build, restarts it and marks the failed commit so it is not retried in a loop. A successful watch restarts onto the new build. A failed check, a bad signature, a half-downloaded archive or a failed health check refuses the update and keeps the old build active. The reason is logged in one line and stored in `state.json`, written to a temporary file and renamed. A watchdog checks the serving build every 2 minutes with the same health and `task_list` test; it restarts the build up to 2 times with backoff, then rolls back to the previous good build and records `watchdog_restart` or `watchdog_rollback` with the reason. It uses the updater lock and skips while an update is switching builds. Set `AGENT_ENV_AUTO_UPDATE=0` to opt out. `mcp-aio update --status` prints the current version, previous version, last attempt result and why, and `--status --json` prints the same state as JSON (last watchdog event, retry counts, failed shas, next check times); `mcp-aio update --rollback` switches back to the last good build; `mcp-aio update --watch` runs the watchdog in the foreground. Status is in **Settings → Automatic updates** and at `GET /api/system/auto-update` for an admin token. Details: [console/docs/auto-update.md](console/docs/auto-update.md).
 
-Server discovery: `/server-card`, `/.well-known/ai-catalog.json`, `/.well-known/agent-feedback`, `/.well-known/oauth-protected-resource` and the token-free setup recipe `GET /.well-known/mcp-setup.json` (the same JSON is the `agentenv://setup` MCP resource in both the console and the standalone package). An optional Ed25519-signed manifest (`AGENT_ENV_SERVER_MANIFEST_SIGNING=1`, off by default) adds `toolsDigest`, `signature` and `keyId` to `/server-card` and `/.well-known/mcp-server` and documents a client-side strict mode; see [console/docs/server-card.md](console/docs/server-card.md). The MCP Registry entry in `agent-env-mcp-server/server.json` declares the public `streamable-http` remote `https://mcp.zielu.uk/mcp?profile=gateway`, so the registry's AI Catalog can show this Server Card once the entry is published; see [agent-env-mcp-server/docs/releasing.md](agent-env-mcp-server/docs/releasing.md#remote-endpoint-and-the-registry-ai-catalog-r142).
+Server discovery: `/server-card`, `/.well-known/ai-catalog.json`, `/.well-known/agent-feedback`, `/.well-known/oauth-protected-resource` and the token-free setup recipe `GET /.well-known/mcp-setup.json` (the same JSON is the `agentenv://setup` MCP resource in both the console and the standalone package). An optional Ed25519-signed manifest (`AGENT_ENV_SERVER_MANIFEST_SIGNING=1`, off by default) adds `toolsDigest`, `signature` and `keyId` to `/server-card` and `/.well-known/mcp-server` and documents a client-side strict mode; see [console/docs/server-card.md](console/docs/server-card.md). The MCP Registry entry in `agent-env-mcp-server/server.json` declares the public `streamable-http` remote `https://your-server.example/mcp?profile=gateway`, so the registry's AI Catalog can show this Server Card once the entry is published; see [agent-env-mcp-server/docs/releasing.md](agent-env-mcp-server/docs/releasing.md#remote-endpoint-and-the-registry-ai-catalog-r142).
 
 ## Tool profiles
 

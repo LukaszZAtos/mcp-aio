@@ -13,7 +13,7 @@ publish or login were run.
 "remotes": [
   {
     "type": "streamable-http",
-    "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+    "url": "https://your-server.example/mcp?profile=gateway"
   }
 ]
 ```
@@ -123,10 +123,10 @@ content as the committed report (no new high findings).
 The endpoint exists and requires its normal authentication:
 
 ```text
-POST https://mcp.zielu.uk/mcp?profile=gateway  -> HTTP 401 application/json
+POST https://your-server.example/mcp?profile=gateway  -> HTTP 401 application/json
   {"jsonrpc":"2.0","error":{"code":-32001,"message":"Unauthorized: Provide Authorization: Bearer <aenv_token>"},"id":null}
-GET  https://mcp.zielu.uk/server-card          -> HTTP 200 application/mcp-server-card+json; version 0.1.72
-GET  https://mcp.zielu.uk/.well-known/ai-catalog.json -> HTTP 200 application/ai-catalog+json; entry url https://mcp.zielu.uk/server-card
+GET  https://your-server.example/server-card          -> HTTP 200 application/mcp-server-card+json; version 0.1.72
+GET  https://your-server.example/.well-known/ai-catalog.json -> HTTP 200 application/ai-catalog+json; entry url https://your-server.example/server-card
 ```
 
 The registry's experimental AI Catalog is at

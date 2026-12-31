@@ -47,7 +47,7 @@ The section covers the R426 checklist in `console/docs/self-setup.md`:
   rejects, and a host that truncates or hides long lists (some hosts stop around
   100 entries).
 - **Lighter `gateway` profile for the last case:** `?profile=gateway`
-  (`https://mcp.zielu.uk/mcp?profile=gateway`), with the real five tools in
+  (`https://your-server.example/mcp?profile=gateway`), with the real five tools in
   order: `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`,
   `submit_feedback`; the section says **five**, never three, and notes the full
   profile has 399 tools. A source line links `console/docs/self-setup.md`.
@@ -67,7 +67,7 @@ The section covers the R426 checklist in `console/docs/self-setup.md`:
 - Causes: five numbered causes with exact bold leads and required check/fix
   markers, ids `lazy-auth`, `initialized-202`, `cached-list`, `schema`,
   `long-list`.
-- Gateway: profile `gateway`, URL `https://mcp.zielu.uk/mcp?profile=gateway`,
+- Gateway: profile `gateway`, URL `https://your-server.example/mcp?profile=gateway`,
   tools `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`,
   `submit_feedback` (5), full profile count 382.
 - Doctor: `checks` (`config`, `token`, `reachability`, `tools/list count`) and

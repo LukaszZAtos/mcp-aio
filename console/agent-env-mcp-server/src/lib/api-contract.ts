@@ -410,7 +410,7 @@ export async function buildApiContractDocument(input: {
 
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: `https://mcp.zielu.uk/schemas/api-contract/v1/${encodeURIComponent(input.serverVersion)}.json`,
+    $id: `https://your-server.example/schemas/api-contract/v1/${encodeURIComponent(input.serverVersion)}.json`,
     title: `${input.serverName} Frozen API & Store Schema Contract`,
     type: 'object',
     contractSchemaVersion: 1,

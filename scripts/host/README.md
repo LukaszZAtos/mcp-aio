@@ -71,7 +71,7 @@ startup. Running the script without arguments only counts eligible pairs.
 ## Hourly updates under systemd
 
 `updater-catalog.mjs` is the supervisor that runs the console on
-mcp.zielu.uk. It is a bundled script, kept here so the host can be rebuilt.
+your-server.example. It is a bundled script, kept here so the host can be rebuilt.
 Merging a change here does not change the host: install both files by hand.
 
 On start it boots the last confirmed release, then checks `main`. After that it

@@ -31,8 +31,8 @@ R307 identity and hosted-sweep preflight proof.
    `evaluateSweepApproval`.
 2. **Remote entry without the required setup refused** —
    `remote entry without the required setup refused`: the real
-   `server.json` remote (`https://mcp.zielu.uk/mcp?profile=gateway`) is
-   ineligible because of its query string; a clean `https://mcp.zielu.uk/mcp`
+   `server.json` remote (`https://your-server.example/mcp?profile=gateway`) is
+   ineligible because of its query string; a clean `https://your-server.example/mcp`
    URL is URL-eligible but its 401 answer stays `unverified`; other unsafe URL
    forms are refused.
 3. **`websiteUrl` setup path accepted once it is set** —

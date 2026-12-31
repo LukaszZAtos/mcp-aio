@@ -101,7 +101,7 @@ if (pkg && server) {
 
   const remotes = Array.isArray(server.remotes) ? server.remotes : []
   const remote = remotes[0] ?? {}
-  const expectedRemoteUrl = 'https://mcp.zielu.uk/mcp?profile=gateway'
+  const expectedRemoteUrl = 'https://your-server.example/mcp?profile=gateway'
   check(
     'the entry publishes a remote endpoint',
     remotes.length >= 1,

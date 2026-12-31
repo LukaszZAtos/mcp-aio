@@ -57,7 +57,7 @@ export const config = {
   /** A human label for this machine or agent, written into every trace. */
   agentLabel: defaultShellLabel,
   /** Public base URL used by the setup recipe (`APP_URL` overrides it at read time). */
-  deployUrl: (process.env.AGENT_ENV_DEPLOY_URL?.trim() || 'https://mcp.zielu.uk').replace(/\/+$/, ''),
+  deployUrl: (process.env.AGENT_ENV_DEPLOY_URL?.trim() || 'https://your-server.example').replace(/\/+$/, ''),
   /** Dashboard bind address. Loopback by default: it is a local console. */
   uiHost: process.env.AGENT_ENV_UI_HOST?.trim() || '127.0.0.1',
   uiPort: envInt('AGENT_ENV_UI_PORT', 4319, 0, 65_535),

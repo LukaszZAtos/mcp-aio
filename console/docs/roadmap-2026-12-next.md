@@ -32,10 +32,10 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 - **Events:** sześć typów zdarzeń (`feedback.created`, `task.finished`, `artifact.created`, `artifact.deleted`, `file.changed`, `skill.promoted`) w `console/docs/events.md`; brak zdarzeń zgód OOB i brak przejść statusów zadania (`working`, `input_required`, `completed`, `failed`, `cancelled`).
 - **MCP Apps:** trzy narzędzia read-only z widokiem `ui://` (`mcp_apps_status`, `mcp_apps_diff`, `mcp_apps_budget`) w `console/docs/mcp-apps.md`; rozszerzenie `io.modelcontextprotocol/ui` jest stabilne.
 - **File transfers:** brak obsługi `io.modelcontextprotocol/files`; uploady w serwerze to własne narzędzia i artefakty, nie draft MCP.
-- **Dystrybucja:** `agent-env-mcp-server/server.json` deklaruje zdalny remote `https://mcp.zielu.uk/mcp?profile=gateway`; wg `console/docs/discovery.md` katalog rejestru pokaże kartę Server Card dopiero po publikacji wpisu. Wersje pakietów: `console/package.json` 0.1.72, `agent-env-mcp-server/package.json` 0.2.0. Publikacja npm i rejestru nie jest zrobiona.
+- **Dystrybucja:** `agent-env-mcp-server/server.json` deklaruje zdalny remote `https://your-server.example/mcp?profile=gateway`; wg `console/docs/discovery.md` katalog rejestru pokaże kartę Server Card dopiero po publikacji wpisu. Wersje pakietów: `console/package.json` 0.1.72, `agent-env-mcp-server/package.json` 0.2.0. Publikacja npm i rejestru nie jest zrobiona.
 - **Auto-update:** `console/docs/auto-update.md` — pobiera tarball `main` po HTTPS, buduje, testuje zdrowie i przełącza `current`; brak podpisu i przypiętej sumy wydania, brak tagów wydań w tym procesie.
 - **Płatności:** `console/docs/paid-tools.md` — preflight cen, limity, jednorazowa zgoda i `payment_required` bez portfela i automatycznej płatności. To stan docelowy do decyzji o rozliczeniach.
-- **Na żywo:** `https://mcp.zielu.uk/api/health` → `{"ok":true,"name":"io.github.LukaszZAtos/agent-env","version":"0.1.72",...}`; strona `https://mcp-aio.freebuff.site/` odpowiada i pokazuje te same liczby (382 narzędzia, `gateway` 2 443 tokeny).
+- **Na żywo:** `https://your-server.example/api/health` → `{"ok":true,"name":"io.github.LukaszZAtos/agent-env","version":"0.1.72",...}`; strona `https://mcp-aio.freebuff.site/` odpowiada i pokazuje te same liczby (382 narzędzia, `gateway` 2 443 tokeny).
 
 ### Protokół, hosty, rynek i bezpieczeństwo (research)
 
@@ -80,7 +80,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 
 **Priorytet: P1. Koszt: S/M. Ryzyko: niskie/średnie. Decyzja: tak.**
 
-**Dowód (dostęp 2026-12-18):** `console/docs/discovery.md` — rejestr pokaże Server Card dopiero po publikacji wpisu z `agent-env-mcp-server/server.json`; `agent-env-mcp-server/docs/releasing.md`; wersje: `console/package.json` 0.1.72 i `agent-env-mcp-server/package.json` 0.2.0; rejestr MCP ma ok. 87 938 serwerów (10 grudnia 2026), więc brak wpisu oznacza brak odkrywalności. Na żywo health check działa (`https://mcp.zielu.uk/api/health`), więc produkt jest gotowy do instalacji jednym zdaniem.
+**Dowód (dostęp 2026-12-18):** `console/docs/discovery.md` — rejestr pokaże Server Card dopiero po publikacji wpisu z `agent-env-mcp-server/server.json`; `agent-env-mcp-server/docs/releasing.md`; wersje: `console/package.json` 0.1.72 i `agent-env-mcp-server/package.json` 0.2.0; rejestr MCP ma ok. 87 938 serwerów (10 grudnia 2026), więc brak wpisu oznacza brak odkrywalności. Na żywo health check działa (`https://your-server.example/api/health`), więc produkt jest gotowy do instalacji jednym zdaniem.
 
 **Wpływ:** Największa dźwignia dla „najlepszy all-in-one MCP": `npx agent-env-mcp-server` i wpis w rejestrze dają instalację bez klonowania repo i widoczność tam, gdzie szukają użytkownicy. Dziś instalacja to git clone albo Docker.
 
@@ -88,7 +88,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 
 **Ryzyko:** Niskie/średnie: publikacja jest nieodwracalna w sensie wersji (nie da się nadpisać tej samej wersji w npm), rejestr jest w preview i może resetować dane. Potrzebny klucz npm w sekretach i decyzja Lukasza.
 
-**Kryteria akceptacji:** `agent-env-mcp-server` instalowalny z npm i uruchamialny przez `npx`; wpis w rejestrze widoczny z remote `gateway`; karta w katalogu rejestru zgodna z `https://mcp.zielu.uk/server-card`; README z jedną komendą instalacji; `verify:registry` i `verify:docs` exit 0; brak tagów bez decyzji.
+**Kryteria akceptacji:** `agent-env-mcp-server` instalowalny z npm i uruchamialny przez `npx`; wpis w rejestrze widoczny z remote `gateway`; karta w katalogu rejestru zgodna z `https://your-server.example/server-card`; README z jedną komendą instalacji; `verify:registry` i `verify:docs` exit 0; brak tagów bez decyzji.
 
 ### G4 — Agent panel w konsoli (jeden widok na token/host)
 
@@ -180,7 +180,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 **Z5 (R26) — MCP Apps i strona (G6 początek).** „Dodaj widoki MCP Apps (`io.modelcontextprotocol/ui`) dla kosztu per token i oczekujących zgód, podpięte pod istniejące narzędzia read-only, z tym samym fallbackiem text + `structuredContent`, CSP bez CDN, `prefers-reduced-motion` i przełącznikiem `AGENT_ENV_MCP_APPS=off`. Zaktualizuj `console/docs/mcp-apps.md`, stronę (`src/` i `src/i18n/` w 6 językach) oraz `README.md` o nowe widoki i liczbę narzędzi (bez zmian: 382 narzędzia w 53 grupach). Testy w `console/tests/mcp-apps.test.ts`; proof i `console/CHANGELOG.md`. Bramki jak w Z1; commit i push `main`."
 
-**Z6 (R27) — Dystrybucja (G3).** „Wyrównaj wersje pakietów, przygotuj i wykonaj publikację npm (po decyzji D4), opublikuj wpis `agent-env-mcp-server/server.json` w rejestrze MCP i sprawdź kartę w AI Catalog (`https://mcp.zielu.uk/server-card`, `https://mcp.zielu.uk/.well-known/ai-catalog.json`), dodaj instalację `npx` do `README.md` i `agent-env-mcp-server/README.md`, sprawdź `verify:registry` i CI. Bez tagów i `npm publish` bez decyzji; bez `force push`. Dowód w `console/docs/proof/`, wpis w `console/CHANGELOG.md`; bramki jak w Z1; commit i push `main`."
+**Z6 (R27) — Dystrybucja (G3).** „Wyrównaj wersje pakietów, przygotuj i wykonaj publikację npm (po decyzji D4), opublikuj wpis `agent-env-mcp-server/server.json` w rejestrze MCP i sprawdź kartę w AI Catalog (`https://your-server.example/server-card`, `https://your-server.example/.well-known/ai-catalog.json`), dodaj instalację `npx` do `README.md` i `agent-env-mcp-server/README.md`, sprawdź `verify:registry` i CI. Bez tagów i `npm publish` bez decyzji; bez `force push`. Dowód w `console/docs/proof/`, wpis w `console/CHANGELOG.md`; bramki jak w Z1; commit i push `main`."
 
 **Z7 (R27) — Integralność wydań (G7).** „Po decyzji D3 dodaj podpisany manifest wydania (SHA-256 plików, wersja, data, podpis Ed25519; klucz tylko w sekretach CI) i weryfikację w auto-update (`console/docs/auto-update.md`) oraz `upgrade` (`console/docs/upgrade.md`) przed budową i przełączeniem `current`. Test na podpisanym i zmanipulowanym manifeście; wyłączenie weryfikacji tylko jawnym env w testach. Bez decyzji można przygotować sam projekt dokumentu i test na atrapie. Proof i `console/CHANGELOG.md`; bramki jak w Z1; commit i push `main`."
 
@@ -228,7 +228,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 - Hosty i macierz klientów: <https://modelcontextprotocol.io/extensions/client-matrix>, <https://mcpclients.dev/features/apps>, <https://mcpclients.dev/features/tasks/>, <https://mcpclients.dev/features/cimd/index.md>, <https://www.stackone.com/blog/best-mcp-clients-for-mcp-events/>, <https://github.com/anthropics/claude-code/releases>, <https://cursor.com/docs/mcp>, <https://agentvera.dev/en/agent-changelog/>
 - Gatewaye i rynek: <https://www.permit.io/blog/open-source-mcp-gateways-compared-2026>, <https://aiengineeringreview.com/platforms/mcp-gateways>, <https://geekflare.com/open-source/mcp-gateway>, <https://www.toolmesh.io/en/mcp-gateway-comparison/>
 - Bezpieczeństwo 2026: <https://echelon-advisory.adminace.org/blog/posts/mcp-agent-supply-chain-security-2026>, <https://host0.ai/blog/mcp-security-2026>, <https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet.html>, <https://labs.cloudsecurityalliance.org/wp-content/uploads/2026/12/CSA_research_note_aws_madpot_ai_infrastructure_attack_surge_20261206-csa-styled.pdf>
-- Podgląd na żywo: <https://mcp.zielu.uk/api/health>, <https://mcp-aio.freebuff.site/>
+- Podgląd na żywo: <https://your-server.example/api/health>, <https://mcp-aio.freebuff.site/>
 
 ### Pliki w repo
 

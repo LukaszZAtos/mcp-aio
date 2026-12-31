@@ -1629,7 +1629,7 @@ export const lazyFr: LazyCopy = {
     },
     stepsTitle: 'Trois étapes',
     steps: [
-      { title: 'Laissez l’agent se connecter', body: 'Indiquez à l’agent https://mcp.zielu.uk/mcp?profile=gateway. Il lit les instructions de initialize, le bloc de connexion dans /server-card et la recette dans /.well-known/mcp-setup.json, puis utilise OAuth 2.1 avec DCR/CIMD. Avec un checkout, setup détecte l’hôte et planifie l’entrée.' },
+      { title: 'Laissez l’agent se connecter', body: 'Indiquez à l’agent https://your-server.example/mcp?profile=gateway. Il lit les instructions de initialize, le bloc de connexion dans /server-card et la recette dans /.well-known/mcp-setup.json, puis utilise OAuth 2.1 avec DCR/CIMD. Avec un checkout, setup détecte l’hôte et planifie l’entrée.' },
       { title: 'Approuvez dans le navigateur', body: 'OAuth ouvre la connexion à la console et la page de consentement ; cliquez sur Approve. Seulement en secours, créez un jeton aenv_ avec la portée mcp:call dans la console (Agents / Tokens ou POST /api/tokens), gardez-le dans AENV_TOKEN (ou ~/.hermes/.env pour Hermes Agent) et jamais dans un fichier de configuration.' },
       { title: 'Vérifiez tools/list et cherchez', body: 'Exécutez doctor --host <id> ou appelez tools/list ; une réponse gateway porte X-MCP-Profile: gateway et X-MCP-Tool-Count. Appelez d’abord tool_search ; remplacez ?profile=gateway par coding (40 outils) ou full seulement quand une tâche demande davantage.' },
     ],
@@ -2104,7 +2104,7 @@ export const lazyFr: LazyCopy = {
     checkLabel: 'Vérifier',
     fixLabel: 'Corriger',
     causes: [
-      { id: 'lazy-auth', title: 'La connexion ne démarre jamais', check: 'La première requête vers /mcp doit recevoir 401 avec WWW-Authenticate: Bearer pointant vers /.well-known/oauth-protected-resource.', fix: 'Ajoutez de nouveau le serveur avec l’URL OAuth https://mcp.zielu.uk/mcp?profile=gateway, ou définissez Authorization: Bearer <token> puis reconnectez.' },
+      { id: 'lazy-auth', title: 'La connexion ne démarre jamais', check: 'La première requête vers /mcp doit recevoir 401 avec WWW-Authenticate: Bearer pointant vers /.well-known/oauth-protected-resource.', fix: 'Ajoutez de nouveau le serveur avec l’URL OAuth https://your-server.example/mcp?profile=gateway, ou définissez Authorization: Bearer <token> puis reconnectez.' },
       { id: 'initialized-202', title: 'La notification initialized ne reçoit pas 202', check: 'Après initialize, notifications/initialized doit recevoir HTTP 202 avec un corps vide.', fix: 'Supprimez ou mettez à jour le proxy ou le middleware qui rejette ou réécrit la notification, puis reconnectez.' },
       { id: 'cached-list', title: 'Le client garde une liste en cache', check: 'Après notifications/tools/list_changed, vérifiez si un redémarrage montre des outils et si le journal du client signale une liste en cache ou un avis ignoré.', fix: 'Utilisez l’action d’actualisation ou de rechargement de l’hôte, ou redémarrez l’hôte et reconnectez MCP.' },
       { id: 'schema', title: 'Le client refuse le schéma d’un outil', check: 'Cherchez dans le journal du client des erreurs de schéma ou de validation qui nomment un outil.', fix: 'Mettez à jour l’hôte ou le client ; si le schéma est toujours refusé, passez au profil gateway et à sa liste courte.' },

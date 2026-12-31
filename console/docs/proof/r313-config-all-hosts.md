@@ -47,7 +47,7 @@ not report coverage. This round closes those gaps.
 | microsoft-365-copilot | yes | yes | yes |
 
 "Config entry" means a non-null snippet from `renderConfigSnippet(host, entry,
-{ oauth: true })` with `https://mcp.zielu.uk/mcp?profile=gateway` and a token
+{ oauth: true })` with `https://your-server.example/mcp?profile=gateway` and a token
 variant that keeps only an environment reference, plus a non-error result from
 the legacy `renderHostConfig(host, entry, { remote: true })`; every host also
 renders a local snippet. "Test" was yes only for the matrix/doc-page checks
@@ -73,7 +73,7 @@ before R313 and is now yes for config and docs together.
 {
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -139,7 +139,7 @@ All 20 were rendered from `renderConfigSnippet` with entry path
   "_comment": "Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.",
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -150,7 +150,7 @@ All 20 were rendered from `renderConfigSnippet` with entry path
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -158,7 +158,7 @@ All 20 were rendered from `renderConfigSnippet` with entry path
 ### codex
 # Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.
 [mcp_servers.mcp-aio]
-url = "https://mcp.zielu.uk/mcp?profile=gateway"
+url = "https://your-server.example/mcp?profile=gateway"
 
 ### vscode
 {
@@ -166,7 +166,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"
   "servers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -176,7 +176,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"
   "_comment": "Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference. Devin Desktop (formerly Windsurf) config: ~/.config/devin/mcp_config.json or .devin/mcp_config.json; pass the path explicitly when it differs.",
   "mcpServers": {
     "mcp-aio": {
-      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "serverUrl": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -186,7 +186,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"
   "_comment": "Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.",
   "mcpServers": {
     "mcp-aio": {
-      "httpUrl": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "httpUrl": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -197,7 +197,7 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "tools": [
         "*"
       ]
@@ -210,13 +210,13 @@ url = "https://mcp.zielu.uk/mcp?profile=gateway"
 extensions:
   mcp-aio:
     type: streamable_http
-    uri: "https://mcp.zielu.uk/mcp?profile=gateway"
+    uri: "https://your-server.example/mcp?profile=gateway"
     enabled: true
     timeout: 300
 
 ### inspector
 # Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.
-npx @modelcontextprotocol/inspector --cli --transport http --server-url https://mcp.zielu.uk/mcp?profile=gateway --method tools/list
+npx @modelcontextprotocol/inspector --cli --transport http --server-url https://your-server.example/mcp?profile=gateway --method tools/list
 
 ### claude-desktop
 {
@@ -224,7 +224,7 @@ npx @modelcontextprotocol/inspector --cli --transport http --server-url https://
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -234,7 +234,7 @@ npx @modelcontextprotocol/inspector --cli --transport http --server-url https://
   "_comment": "Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.",
   "context_servers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -245,7 +245,7 @@ npx @modelcontextprotocol/inspector --cli --transport http --server-url https://
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -254,7 +254,7 @@ npx @modelcontextprotocol/inspector --cli --transport http --server-url https://
 # Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.
 mcp_servers:
   mcp-aio:
-    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    url: "https://your-server.example/mcp?profile=gateway"
     auth: oauth
 
 ### kiro
@@ -262,7 +262,7 @@ mcp_servers:
   "_comment": "Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.",
   "mcpServers": {
     "mcp-aio": {
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "url": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -273,7 +273,7 @@ mcp_servers:
   "mcp": {
     "servers": {
       "mcp-aio": {
-        "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+        "url": "https://your-server.example/mcp?profile=gateway"
       }
     }
   }
@@ -286,7 +286,7 @@ mcp_servers:
     "servers": {
       "mcp-aio": {
         "type": "remote",
-        "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+        "url": "https://your-server.example/mcp?profile=gateway"
       }
     }
   }
@@ -297,7 +297,7 @@ mcp_servers:
   "_comment": "Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference. Google Antigravity uses mcp_config.json shared at ~/.gemini/config/mcp_config.json.",
   "mcpServers": {
     "mcp-aio": {
-      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway"
+      "serverUrl": "https://your-server.example/mcp?profile=gateway"
     }
   }
 }
@@ -305,17 +305,17 @@ mcp_servers:
 ### grok-build
 # Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.
 [mcp_servers.mcp-aio]
-url = "https://mcp.zielu.uk/mcp?profile=gateway"
+url = "https://your-server.example/mcp?profile=gateway"
 
 ### postman
 # Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.
 Postman has no MCP config file. Add a remote MCP server in the Postman app (MCP request) or the Postman CLI.
-URL: https://mcp.zielu.uk/mcp?profile=gateway
+URL: https://your-server.example/mcp?profile=gateway
 
 ### microsoft-365-copilot
 # Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.
 Microsoft 365 Copilot has no mcpServers file. Configure the server in the Copilot Studio portal or an agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+).
-URL: https://mcp.zielu.uk/mcp?profile=gateway
+URL: https://your-server.example/mcp?profile=gateway
 
 ```
 

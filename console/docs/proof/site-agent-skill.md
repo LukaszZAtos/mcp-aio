@@ -21,7 +21,7 @@ The section says:
 
 - The skill starts the agent already knowing the loop:
   - Connect with zero config: OAuth on
-    `https://mcp.zielu.uk/mcp?profile=gateway`, the `AENV_TOKEN` fallback or
+    `https://your-server.example/mcp?profile=gateway`, the `AENV_TOKEN` fallback or
     local stdio `node console/dist-server/stdio.mjs --profile gateway`.
   - Pick the right profile: start on `gateway` (five tools of 382 in 53 groups
     across 7 profiles) and widen only when a task needs it; an unknown profile
@@ -63,7 +63,7 @@ methods, tool names and counts come from generated data.
   - Server: 399 tools, 53 groups, 7 profiles; default `gateway` has five tools;
     profile counts gateway 5, minimal 21, coding 40, orchestrator 57,
     research 180, ops 227, full 382; endpoint
-    `https://mcp.zielu.uk/mcp?profile=gateway`; stdio command
+    `https://your-server.example/mcp?profile=gateway`; stdio command
     `node console/dist-server/stdio.mjs --profile gateway`; tools `tool_search`,
     `tool_describe`, `tool_dispatch`, `code_mode_exec`.
   - Pickup rows: 3 (two folders, one server resource) with parsed host lists,

@@ -53,7 +53,7 @@ SHA-256 `28adc5b464e4436f84aa73cf77aadf6924fcd6fba8d591bf0b3acd648666a3f8`.
 - `generatedBy`: `scripts/install-chooser-data.mjs`
 - `sources`: host configs, setup hosts, config hosts, legacy hosts, host docs, host docs readme,
   install matrix
-- `endpoint`: `https://mcp.zielu.uk/mcp?profile=gateway`
+- `endpoint`: `https://your-server.example/mcp?profile=gateway`
 - `localStdio`: `node console/dist-server/stdio.mjs --profile gateway`
 - `counts`: registry 20, included 16, excluded 4
 - `hosts`: 16 hosts in the original reader order, 29 published paths, 7 command blocks (11 command
@@ -112,7 +112,7 @@ Then both passed:
 
 ```text
 $ node scripts/install-chooser-data.mjs --check
-install-chooser-data: src/install-chooser.generated.json matches the host registry and host docs (16 hosts, 4 excluded, https://mcp.zielu.uk/mcp?profile=gateway)
+install-chooser-data: src/install-chooser.generated.json matches the host registry and host docs (16 hosts, 4 excluded, https://your-server.example/mcp?profile=gateway)
 
 $ (cd console && npx tsx tests/site-start-data.test.ts)
 site start data tests passed: ... R463 install chooser for 16 hosts with docs/generated drift checks ...

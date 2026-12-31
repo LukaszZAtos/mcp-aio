@@ -9,7 +9,7 @@
     "hostDocsReadme": "console/docs/hosts/README.md",
     "installMatrix": "console/scripts/install-matrix.mjs"
   },
-  "endpoint": "https://mcp.zielu.uk/mcp?profile=gateway",
+  "endpoint": "https://your-server.example/mcp?profile=gateway",
   "localStdio": "node console/dist-server/stdio.mjs --profile gateway",
   "counts": {
     "registry": 20,
@@ -25,7 +25,7 @@
         "~/Library/Application Support/Claude/claude_desktop_config.json",
         "%APPDATA%\\Claude\\claude_desktop_config.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": []
     },
     "claude-code": {
@@ -34,12 +34,12 @@
       "paths": [
         ".mcp.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": [
         {
           "id": "cli",
           "file": "claude mcp add",
-          "code": "claude mcp add --transport http mcp-aio \"https://mcp.zielu.uk/mcp?profile=gateway\" --scope project"
+          "code": "claude mcp add --transport http mcp-aio \"https://your-server.example/mcp?profile=gateway\" --scope project"
         }
       ]
     },
@@ -50,7 +50,7 @@
         ".cursor/mcp.json",
         "~/.cursor/mcp.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": []
     },
     "vscode": {
@@ -60,12 +60,12 @@
         ".vscode/mcp.json",
         ".mcp.json"
       ],
-      "config": "{\n  \"servers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"servers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": [
         {
           "id": "cli",
           "file": "code --add-mcp",
-          "code": "code --add-mcp '{\"name\":\"mcp-aio\",\"type\":\"http\",\"url\":\"https://mcp.zielu.uk/mcp?profile=gateway\"}'"
+          "code": "code --add-mcp '{\"name\":\"mcp-aio\",\"type\":\"http\",\"url\":\"https://your-server.example/mcp?profile=gateway\"}'"
         }
       ]
     },
@@ -76,7 +76,7 @@
         "~/.config/devin/mcp_config.json",
         ".devin/mcp_config.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"serverUrl\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"serverUrl\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": []
     },
     "kiro": {
@@ -86,12 +86,12 @@
         "~/.kiro/settings/mcp.json",
         ".kiro/settings/mcp.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": [
         {
           "id": "cli",
           "file": "kiro-cli mcp add",
-          "code": "kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --scope global"
+          "code": "kiro-cli mcp add --name mcp-aio --url https://your-server.example/mcp?profile=gateway --scope global"
         }
       ]
     },
@@ -101,12 +101,12 @@
       "paths": [
         "~/.hermes/config.yaml"
       ],
-      "config": "mcp_servers:\n  mcp-aio:\n    url: \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    auth: oauth\n",
+      "config": "mcp_servers:\n  mcp-aio:\n    url: \"https://your-server.example/mcp?profile=gateway\"\n    auth: oauth\n",
       "commands": [
         {
           "id": "cli",
           "file": "hermes mcp",
-          "code": "hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --auth oauth\nhermes mcp login mcp-aio\nhermes mcp test mcp-aio\nhermes mcp list"
+          "code": "hermes mcp add mcp-aio --url https://your-server.example/mcp?profile=gateway --auth oauth\nhermes mcp login mcp-aio\nhermes mcp test mcp-aio\nhermes mcp list"
         }
       ]
     },
@@ -117,12 +117,12 @@
         "~/.codex/config.toml",
         ".codex/config.toml"
       ],
-      "config": "[mcp_servers.mcp-aio]\nurl = \"https://mcp.zielu.uk/mcp?profile=gateway\"\n",
+      "config": "[mcp_servers.mcp-aio]\nurl = \"https://your-server.example/mcp?profile=gateway\"\n",
       "commands": [
         {
           "id": "cli",
           "file": "codex mcp add",
-          "code": "codex mcp add mcp-aio --url \"https://mcp.zielu.uk/mcp?profile=gateway\"\ncodex mcp login mcp-aio"
+          "code": "codex mcp add mcp-aio --url \"https://your-server.example/mcp?profile=gateway\"\ncodex mcp login mcp-aio"
         }
       ]
     },
@@ -133,12 +133,12 @@
         ".gemini/settings.json",
         "~/.gemini/settings.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"httpUrl\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"httpUrl\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": [
         {
           "id": "cli",
           "file": "gemini mcp add",
-          "code": "gemini mcp add --transport http mcp-aio \"https://mcp.zielu.uk/mcp?profile=gateway\""
+          "code": "gemini mcp add --transport http mcp-aio \"https://your-server.example/mcp?profile=gateway\""
         }
       ]
     },
@@ -149,12 +149,12 @@
         "~/.copilot/mcp-config.json",
         ".github/mcp.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\",\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://your-server.example/mcp?profile=gateway\",\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}",
       "commands": [
         {
           "id": "cli",
           "file": "copilot mcp add",
-          "code": "copilot mcp add --transport http mcp-aio \"https://mcp.zielu.uk/mcp?profile=gateway\""
+          "code": "copilot mcp add --transport http mcp-aio \"https://your-server.example/mcp?profile=gateway\""
         }
       ]
     },
@@ -165,7 +165,7 @@
         "~/.config/goose/config.yaml",
         "%APPDATA%\\Block\\goose\\config\\config.yaml"
       ],
-      "config": "extensions:\n  mcp-aio:\n    type: streamable_http\n    uri: \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    enabled: true\n    timeout: 300\n",
+      "config": "extensions:\n  mcp-aio:\n    type: streamable_http\n    uri: \"https://your-server.example/mcp?profile=gateway\"\n    enabled: true\n    timeout: 300\n",
       "commands": []
     },
     "zed": {
@@ -175,7 +175,7 @@
         "~/.config/zed/settings.json",
         "%APPDATA%\\Zed\\settings.json"
       ],
-      "config": "{\n  \"context_servers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"context_servers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": []
     },
     "continue": {
@@ -184,7 +184,7 @@
       "paths": [
         "~/.continue/config.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": []
     },
     "opencode": {
@@ -194,7 +194,7 @@
         "opencode.jsonc",
         "~/.config/opencode/opencode.jsonc"
       ],
-      "config": "{\n  \"mcp\": {\n    \"servers\": {\n      \"mcp-aio\": {\n        \"type\": \"remote\",\n        \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n      }\n    }\n  }\n}",
+      "config": "{\n  \"mcp\": {\n    \"servers\": {\n      \"mcp-aio\": {\n        \"type\": \"remote\",\n        \"url\": \"https://your-server.example/mcp?profile=gateway\"\n      }\n    }\n  }\n}",
       "commands": []
     },
     "antigravity": {
@@ -203,7 +203,7 @@
       "paths": [
         "~/.gemini/config/mcp_config.json"
       ],
-      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"serverUrl\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"serverUrl\": \"https://your-server.example/mcp?profile=gateway\"\n    }\n  }\n}",
       "commands": []
     },
     "grok-build": {
@@ -213,7 +213,7 @@
         "~/.grok/config.toml",
         ".grok/config.toml"
       ],
-      "config": "[mcp_servers.mcp-aio]\nurl = \"https://mcp.zielu.uk/mcp?profile=gateway\"\n",
+      "config": "[mcp_servers.mcp-aio]\nurl = \"https://your-server.example/mcp?profile=gateway\"\n",
       "commands": []
     }
   },

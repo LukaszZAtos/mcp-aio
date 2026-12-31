@@ -7,7 +7,7 @@ publish, no tag).
 
 - `.agents/skills/mcp-aio/SKILL.md`: canonical Agent Skill (`name: mcp-aio`,
   single-line `description`, 204 lines, under 500). Teaches zero-config
-  connection (OAuth on `https://mcp.zielu.uk/mcp?profile=gateway`, token
+  connection (OAuth on `https://your-server.example/mcp?profile=gateway`, token
   fallback in `AENV_TOKEN`, local stdio, host setup CLI), profiles and tool
   groups, `tool_search` / `tool_describe` / `tool_dispatch` / `code_mode_exec`,
   result reading with `_untrustedContent`, retry safety and `Idempotency-Key`,

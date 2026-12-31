@@ -9,14 +9,14 @@ the minimum for metadata-document sign-in. Config is TOML in `.grok/config.toml`
 
 ```toml
 [mcp_servers.mcp-aio]
-url = "https://mcp.zielu.uk/mcp?profile=gateway"
+url = "https://your-server.example/mcp?profile=gateway"
 ```
 
 Fallback token variant (environment reference only):
 
 ```toml
 [mcp_servers.mcp-aio]
-url = "https://mcp.zielu.uk/mcp?profile=gateway"
+url = "https://your-server.example/mcp?profile=gateway"
 bearer_token_env_var = "AENV_TOKEN"
 ```
 

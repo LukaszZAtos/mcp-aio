@@ -1,7 +1,7 @@
 # Host configurations for MCP-AIO
 
 Every host connects to the same remote MCP endpoint. **OAuth is the default**:
-the host gets the `https://mcp.zielu.uk/mcp?profile=gateway` URL, opens the
+the host gets the `https://your-server.example/mcp?profile=gateway` URL, opens the
 browser consent page, and no token is pasted into a command or committed file.
 The operator Bearer token remains an explicit fallback, always referenced as an
 environment variable, never stored as a value. The recommended and generated
@@ -11,7 +11,7 @@ default is `gateway`, which exposes five tools: four meta-tools (`tool_search`,
 `code_mode_exec` are the working calls. The server selects the profile with the
 `?profile=gateway` query parameter (or the `X-MCP-Profile: gateway` header).
 
-- Endpoint: `https://mcp.zielu.uk/mcp?profile=gateway`
+- Endpoint: `https://your-server.example/mcp?profile=gateway`
 - Auth: OAuth 2.1 first (see below); fallback header `Authorization: Bearer <aenv_token>`
 - Fallback token: create it in the console (Agents / Tokens) or with
   `POST /api/tokens`, needs the `mcp:call` scope, and lives in `AENV_TOKEN`,
@@ -115,26 +115,26 @@ so this claim and the test cannot drift.
 | --- | --- | --- | --- |
 | npx | npx -y mcp-aio@0.1.73 --help | - | npm/npx |
 | docker | docker run --rm mcp-aio-console:ci --help | - | docker |
-| claude-code | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| codex | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | TOML |
-| cursor | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| vscode | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| windsurf | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| gemini-cli | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| copilot-cli | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| goose | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | YAML |
-| inspector | npx @modelcontextprotocol/inspector --cli --transport http --server-url https://mcp.zielu.uk/mcp?profile=gateway --method tools/list | https://mcp.zielu.uk/mcp?profile=gateway | CLI |
-| claude-desktop | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| zed | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| continue | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| hermes | - | https://mcp.zielu.uk/mcp?profile=gateway | YAML |
-| kiro | - | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| openclaw | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| opencode | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| antigravity | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
-| grok-build | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | TOML |
-| postman | - | https://mcp.zielu.uk/mcp?profile=gateway | app/portal |
-| microsoft-365-copilot | - | https://mcp.zielu.uk/mcp?profile=gateway | app/portal |
+| claude-code | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| codex | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | TOML |
+| cursor | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| vscode | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| windsurf | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| gemini-cli | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| copilot-cli | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| goose | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | YAML |
+| inspector | npx @modelcontextprotocol/inspector --cli --transport http --server-url https://your-server.example/mcp?profile=gateway --method tools/list | https://your-server.example/mcp?profile=gateway | CLI |
+| claude-desktop | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| zed | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| continue | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| hermes | - | https://your-server.example/mcp?profile=gateway | YAML |
+| kiro | - | https://your-server.example/mcp?profile=gateway | JSON |
+| openclaw | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| opencode | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| antigravity | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | JSON |
+| grok-build | node console/dist-server/stdio.mjs --profile gateway | https://your-server.example/mcp?profile=gateway | TOML |
+| postman | - | https://your-server.example/mcp?profile=gateway | app/portal |
+| microsoft-365-copilot | - | https://your-server.example/mcp?profile=gateway | app/portal |
 <!-- install-matrix:end -->
 
 The local command column is `node console/dist-server/stdio.mjs --profile gateway`
@@ -395,7 +395,7 @@ write tools, and `admin` grants every right.
 Clients that support OAuth discovery connect without pasting a token:
 
 1. The client reads `/.well-known/oauth-protected-resource` (`resource` =
-   `https://mcp.zielu.uk/mcp`, `authorization_servers` = the console origin) and
+   `https://your-server.example/mcp`, `authorization_servers` = the console origin) and
    `/.well-known/oauth-authorization-server` (real `authorization_endpoint`,
    `token_endpoint`, `registration_endpoint`,
    `client_id_metadata_document_supported: true`,
@@ -520,7 +520,7 @@ Clients that support OAuth discovery connect without pasting a token:
    | `AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES` | `4096` | Maximum serialized public `jwk` size in the proof header in bytes (128–65536). |
 3. The client opens `/authorize` with `response_type=code`, `client_id`, its
    registered `redirect_uri`, `scope`, `state`, `code_challenge` with
-   `code_challenge_method=S256`, and optionally `resource=https://mcp.zielu.uk/mcp`.
+   `code_challenge_method=S256`, and optionally `resource=https://your-server.example/mcp`.
 4. The browser shows one consent screen for the first connection: client name
    and `client_id`, `redirect_uri`, the requested scopes, the operator passcode
    field and **Approve** / **Deny** buttons. After a correct passcode the same
@@ -550,13 +550,13 @@ session; a code can be redeemed only once even when both replicas receive it at
 the same moment.
 
 A `401` on `/mcp` (and `/api/mcp/elevate`) returns `WWW-Authenticate: Bearer
-resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource",
+resource_metadata="https://your-server.example/.well-known/oauth-protected-resource",
 scope="mcp:call"`, so a client finds the metadata on its own and asks only for
 `mcp:call`. A `403 insufficient_scope` on a write tool adds the same
 `resource_metadata` next to `scope="mcp:write"` and points to
 `POST /api/mcp/elevate`. The `authorizationDenial` envelope on a 401 carries
 the OAuth hint and `remediation.url`
-`https://mcp.zielu.uk/.well-known/mcp-setup.json`.
+`https://your-server.example/.well-known/mcp-setup.json`.
 
 ### Token variant (fixed `Authorization` header)
 
@@ -581,7 +581,7 @@ in one command (Node, `AGENT_ENV_HOME`, state files, read-only mode, port, token
 
 ```sh
 export AENV_TOKEN='aenv_...'
-curl -sS -X POST 'https://mcp.zielu.uk/mcp?profile=gateway' \
+curl -sS -X POST 'https://your-server.example/mcp?profile=gateway' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H "Authorization: Bearer $AENV_TOKEN" \

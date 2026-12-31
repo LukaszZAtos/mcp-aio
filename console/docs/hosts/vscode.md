@@ -3,7 +3,7 @@
 ## OAuth (recommended, no token)
 
 ```sh
-code --add-mcp '{"name":"mcp-aio","type":"http","url":"https://mcp.zielu.uk/mcp?profile=gateway"}'
+code --add-mcp '{"name":"mcp-aio","type":"http","url":"https://your-server.example/mcp?profile=gateway"}'
 ```
 
 VS Code opens the one OAuth consent screen on first use (client, redirect URI,
@@ -28,7 +28,7 @@ current build.
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer ${AENV_TOKEN}"
       }
@@ -52,7 +52,7 @@ current build.
   "servers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer ${input:aenv-token}"
       }

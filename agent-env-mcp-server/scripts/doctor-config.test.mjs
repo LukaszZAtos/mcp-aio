@@ -312,7 +312,7 @@ test('config renders valid output for all twenty hosts with matching name, paths
         assert.match(result.stdout, /^# Default profile: gateway\b/m, 'hermes comment explains the default profile')
         assert.match(result.stdout, /^mcp_servers:$/m, 'Hermes uses the mcp_servers block')
         assert.match(result.stdout, /^  mcp-aio:$/m, 'Hermes uses the mcp-aio server name')
-        assert.match(result.stdout, /^    url: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"$/m, 'Hermes points at the gateway endpoint')
+        assert.match(result.stdout, /^    url: "https:\/\/your-server\.example\/mcp\?profile=gateway"$/m, 'Hermes points at the gateway endpoint')
         assert.doesNotMatch(result.stdout, /Authorization|AENV_TOKEN/, 'Hermes defaults to OAuth without a token header')
         assert.match(result.stdout, /^    auth: oauth$/m, 'Hermes default writes auth: oauth')
         assert.match(result.stdout, /--profile coding/, 'hermes comment explains how to widen to coding')
@@ -320,11 +320,11 @@ test('config renders valid output for all twenty hosts with matching name, paths
       } else if (host === 'kiro') {
         const parsedKiro = JSON.parse(result.stdout)
         assert.ok(parsedKiro.mcpServers && parsedKiro.mcpServers['mcp-aio'], 'Kiro uses mcpServers and mcp-aio')
-        assert.deepEqual(parsedKiro.mcpServers['mcp-aio'], { url: 'https://mcp.zielu.uk/mcp?profile=gateway' }, 'Kiro default OAuth entry is url only')
+        assert.deepEqual(parsedKiro.mcpServers['mcp-aio'], { url: 'https://your-server.example/mcp?profile=gateway' }, 'Kiro default OAuth entry is url only')
         assert.match(parsedKiro._comment, /--profile coding/, 'Kiro comment explains how to widen to coding')
         assert.match(parsedKiro._comment, /--profile full/, 'Kiro comment explains how to widen to full')
       } else if (host === 'inspector') {
-        assert.match(result.stdout, /@modelcontextprotocol\/inspector --cli --transport http --server-url https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --method tools\/list/)
+        assert.match(result.stdout, /@modelcontextprotocol\/inspector --cli --transport http --server-url https:\/\/your-server\.example\/mcp\?profile=gateway --method tools\/list/)
         assert.match(result.stdout, /--profile coding/)
       } else if (host === 'codex') {
         assert.match(result.stdout, /^\[mcp_servers\.mcp-aio\]$/m)
@@ -336,7 +336,7 @@ test('config renders valid output for all twenty hosts with matching name, paths
       } else if (host === 'openclaw' || host === 'opencode') {
         const parsed = JSON.parse(result.stdout)
         const entryOut = parsed.mcp.servers['mcp-aio']
-        assert.equal(entryOut.url, 'https://mcp.zielu.uk/mcp?profile=gateway')
+        assert.equal(entryOut.url, 'https://your-server.example/mcp?profile=gateway')
         if (host === 'opencode') assert.equal(entryOut.type, 'remote')
         assert.match(parsed._comment, /--profile coding/)
       } else if (host === 'grok-build') {
@@ -345,7 +345,7 @@ test('config renders valid output for all twenty hosts with matching name, paths
         assert.match(result.stdout, /--profile/, 'grok-build defaults to the gateway profile')
         assert.match(result.stdout, /AGENT_ENV_HOME/)
       } else if (host === 'postman' || host === 'microsoft-365-copilot') {
-        assert.match(result.stdout, /^URL: https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway$/m)
+        assert.match(result.stdout, /^URL: https:\/\/your-server\.example\/mcp\?profile=gateway$/m)
         assert.match(result.stdout, /--profile coding/)
         assert.match(result.stdout, /--profile full/)
       } else if (host === 'goose') {
@@ -407,7 +407,7 @@ test('config --oauth prints remote URL + OAuth for all nine setup hosts and toke
     for (const host of setupHosts) {
       const result = run(['config', host, '--oauth'], cleanEnv(home))
       assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
-      assert.ok(result.stdout.includes('https://mcp.zielu.uk/mcp?profile=gateway'), `${host} has the OAuth URL`)
+      assert.ok(result.stdout.includes('https://your-server.example/mcp?profile=gateway'), `${host} has the OAuth URL`)
       assert.ok(!/Authorization|AENV_TOKEN|aenv_/.test(result.stdout), `${host} OAuth snippet has no token header or secret`)
       assert.ok(!/agent-env"/.test(result.stdout), `${host} remote snippet uses mcp-aio`)
     }
@@ -420,7 +420,7 @@ test('config --oauth prints remote URL + OAuth for all nine setup hosts and toke
     assert.equal(JSON.parse(vscodeToken.stdout).servers['mcp-aio'].headers.Authorization, 'Bearer ${input:aenv-token}')
     const codexToken = run(['config', 'codex', '--oauth', '--token-env', 'AENV_TOKEN'], cleanEnv(home))
     assert.match(codexToken.stdout, /bearer_token_env_var = "AENV_TOKEN"/)
-    assert.match(codexToken.stdout, /url = "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"/)
+    assert.match(codexToken.stdout, /url = "https:\/\/your-server\.example\/mcp\?profile=gateway"/)
     const hermesToken = run(['config', 'hermes', '--token-env', 'AENV_TOKEN'], cleanEnv(home))
     assert.match(hermesToken.stdout, /Authorization: "Bearer \$\{AENV_TOKEN\}"/)
     const hermesOauth = run(['config', 'hermes', '--oauth'], cleanEnv(home))
@@ -441,7 +441,7 @@ test('config --oauth prints remote URL + OAuth for all nine setup hosts and toke
     const copilotDefault = run(['config', 'copilot-cli', '--oauth'], cleanEnv(home))
     assert.equal(copilotDefault.status, 0, copilotDefault.stdout + copilotDefault.stderr)
     const copilotDefaultEntry = JSON.parse(copilotDefault.stdout).mcpServers['mcp-aio']
-    assert.deepEqual(copilotDefaultEntry, { type: 'http', url: 'https://mcp.zielu.uk/mcp?profile=gateway', tools: ['*'] }, 'default Copilot OAuth keeps the old entry without grant fields')
+    assert.deepEqual(copilotDefaultEntry, { type: 'http', url: 'https://your-server.example/mcp?profile=gateway', tools: ['*'] }, 'default Copilot OAuth keeps the old entry without grant fields')
     const copilotClientCredentials = run(['config', 'copilot-cli', '--oauth', '--auth', 'client-credentials', '--oauth-client-id', 'ci-copilot', '--oauth-scopes', 'mcp:call'], cleanEnv(home))
     assert.equal(copilotClientCredentials.status, 0, copilotClientCredentials.stdout + copilotClientCredentials.stderr)
     const copilotCredentialEntry = JSON.parse(copilotClientCredentials.stdout).mcpServers['mcp-aio']
@@ -509,7 +509,7 @@ test('setup --auth client-credentials for Copilot writes the grant entry without
     assert.deepEqual(merged.mcpServers.other, other.mcpServers.other, 'other servers are untouched')
     assert.deepEqual(merged.mcpServers['mcp-aio'], {
       type: 'http',
-      url: 'https://mcp.zielu.uk/mcp?profile=gateway',
+      url: 'https://your-server.example/mcp?profile=gateway',
       tools: ['*'],
       oauthGrantType: 'client_credentials',
       oauthPublicClient: false,
@@ -531,7 +531,7 @@ test('setup --auth client-credentials for Copilot writes the grant entry without
     const freshDefault = run(['setup', '--host', 'copilot-cli', '--json'], env, fresh)
     assert.equal(freshDefault.status, 0, freshDefault.stdout + freshDefault.stderr)
     const freshEntry = JSON.parse(JSON.parse(freshDefault.stdout).snippet).mcpServers['mcp-aio']
-    assert.deepEqual(freshEntry, { type: 'http', url: 'https://mcp.zielu.uk/mcp?profile=gateway', tools: ['*'] }, 'setup without --auth keeps the default OAuth entry')
+    assert.deepEqual(freshEntry, { type: 'http', url: 'https://your-server.example/mcp?profile=gateway', tools: ['*'] }, 'setup without --auth keeps the default OAuth entry')
     assert.ok(!/oauthGrantType|oauthPublicClient|oauthScopes|oauthClientId/.test(freshDefault.stdout))
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -581,7 +581,7 @@ test('setup dry-run changes nothing, apply merges without duplicates and keeps o
     const dryPlan = JSON.parse(dry.stdout)
     assert.equal(dryPlan.mode, 'dry-run')
     assert.equal(dryPlan.wrote, false)
-    assert.equal(dryPlan.url, 'https://mcp.zielu.uk/mcp?profile=gateway')
+    assert.equal(dryPlan.url, 'https://your-server.example/mcp?profile=gateway')
     assert.equal(await readFile(configPath, 'utf8'), before, 'dry-run left the config byte-for-byte unchanged')
     assert.ok(!existsSync(`${configPath}.bak`), 'dry-run created no backup')
 
@@ -592,7 +592,7 @@ test('setup dry-run changes nothing, apply merges without duplicates and keeps o
     assert.equal(appliedPlan.backup, `${configPath}.bak`)
     const merged = JSON.parse(await readFile(configPath, 'utf8'))
     assert.deepEqual(merged.mcpServers.other, other.mcpServers.other, 'other servers are untouched')
-    assert.deepEqual(merged.mcpServers['mcp-aio'], { type: 'http', url: 'https://mcp.zielu.uk/mcp?profile=gateway' })
+    assert.deepEqual(merged.mcpServers['mcp-aio'], { type: 'http', url: 'https://your-server.example/mcp?profile=gateway' })
     assert.ok(!('agent-env' in merged.mcpServers), 'no legacy alias is added')
     assert.ok(!/aenv_[0-9a-f]|Authorization/.test(await readFile(configPath, 'utf8')), 'generated file has no token or header')
     assert.equal((await stat(configPath)).mode & 0o777, 0o600, 'config mode is 0600')
@@ -629,7 +629,7 @@ test('setup dry-run changes nothing, apply merges without duplicates and keeps o
       assert.ok(noHostPlan.candidates.some((item) => item.host === host), `candidate list includes ${host}`)
     }
     assert.ok(noHostPlan.candidates.some((item) => item.host === 'claude-code' && item.command.includes('claude mcp add --transport http')))
-    assert.ok(noHostPlan.candidates.some((item) => item.host === 'cursor' && item.snippet.includes('https://mcp.zielu.uk/mcp?profile=gateway')))
+    assert.ok(noHostPlan.candidates.some((item) => item.host === 'cursor' && item.snippet.includes('https://your-server.example/mcp?profile=gateway')))
     assert.equal(existsSync(join(emptyProject, '.cursor')), false)
 
     const noHostApply = run(['setup', '--apply', '--json'], cleanEnv(emptyHome, { HOME: emptyHome, PATH: '/usr/bin:/bin' }), emptyProject)
@@ -684,7 +684,7 @@ test('setup validates URL and token use, detects hosts, uses CLI commands, and i
     const cliApply = run(['setup', '--host', 'claude-code', '--apply', '--json'], env, project)
     assert.equal(cliApply.status, 0, cliApply.stdout + cliApply.stderr)
     const called = await readFile(join(home, 'claude-called.txt'), 'utf8')
-    assert.match(called, /mcp add --transport http mcp-aio https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --scope project/)
+    assert.match(called, /mcp add --transport http mcp-aio https:\/\/your-server\.example\/mcp\?profile=gateway --scope project/)
     assert.ok(!/aenv_[0-9a-f]|Authorization/.test(called), 'CLI command carries no token')
 
     const windsurfEnv = cleanEnv(home, { HOME: home, APPDATA: join(home, 'AppData') })
@@ -696,7 +696,7 @@ test('setup validates URL and token use, detects hosts, uses CLI commands, and i
     const windsurfApply = run(['setup', '--host', 'windsurf', '--apply', '--json'], windsurfEnv, project)
     assert.equal(windsurfApply.status, 0, windsurfApply.stdout + windsurfApply.stderr)
     const projectDoc = JSON.parse(await readFile(config, 'utf8'))
-    assert.equal(projectDoc.mcpServers['mcp-aio'].serverUrl, 'https://mcp.zielu.uk/mcp?profile=gateway')
+    assert.equal(projectDoc.mcpServers['mcp-aio'].serverUrl, 'https://your-server.example/mcp?profile=gateway')
     for (const dir of ['.codeium', '.config/devin', 'AppData/devin']) {
       assert.ok(!existsSync(join(home, dir)), 'project setup left user settings untouched')
     }
@@ -704,7 +704,7 @@ test('setup validates URL and token use, detects hosts, uses CLI commands, and i
     const windsurfExplicit = run(['setup', '--host', 'windsurf', '--apply', '--config', windsurfPath, '--json'], cleanEnv(home, { HOME: home }), project)
     assert.equal(windsurfExplicit.status, 0, windsurfExplicit.stdout + windsurfExplicit.stderr)
     const windsurfDoc = JSON.parse(await readFile(windsurfPath, 'utf8'))
-    assert.equal(windsurfDoc.mcpServers['mcp-aio'].serverUrl, 'https://mcp.zielu.uk/mcp?profile=gateway')
+    assert.equal(windsurfDoc.mcpServers['mcp-aio'].serverUrl, 'https://your-server.example/mcp?profile=gateway')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -724,7 +724,7 @@ test('setup merges TOML and Goose YAML while keeping comments and other entries'
     const codexText = await readFile(codexPath, 'utf8')
     assert.match(codexText, /# keep this comment/)
     assert.match(codexText, /\[mcp_servers\.other\]/)
-    assert.match(codexText, /\[mcp_servers\.mcp-aio\]\nurl = "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"/)
+    assert.match(codexText, /\[mcp_servers\.mcp-aio\]\nurl = "https:\/\/your-server\.example\/mcp\?profile=gateway"/)
     assert.match(codexText, /name = "work"/)
     assert.ok(!/bearer_token_env_var|aenv_[0-9a-f]/.test(codexText))
     const codexAgain = run(['setup', '--host', 'codex', '--apply', '--scope', 'user', '--json'], env, project)
@@ -738,7 +738,7 @@ test('setup merges TOML and Goose YAML while keeping comments and other entries'
     const gooseText = await readFile(goosePath, 'utf8')
     assert.match(gooseText, /# goose comment/)
     assert.match(gooseText, /  other:\n    type: stdio/)
-    assert.match(gooseText, /  mcp-aio:\n    type: streamable_http\n    uri: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"/)
+    assert.match(gooseText, /  mcp-aio:\n    type: streamable_http\n    uri: "https:\/\/your-server\.example\/mcp\?profile=gateway"/)
     assert.match(gooseText, /GOOSE_PROVIDER: openai/)
     const gooseAgain = run(['setup', '--host', 'goose', '--apply', '--scope', 'user', '--json'], env, project)
     assert.equal(JSON.parse(gooseAgain.stdout).action, 'unchanged')
@@ -770,13 +770,13 @@ test('setup --host kiro plans JSON without writes, merges mcpServers, keeps othe
     assert.equal(dryPlan.wrote, false)
     assert.equal(dryPlan.path, userPath, 'user scope targets ~/.kiro/settings/mcp.json')
     const drySnippet = JSON.parse(dryPlan.snippet)
-    assert.deepEqual(drySnippet.mcpServers['mcp-aio'], { url: 'https://mcp.zielu.uk/mcp?profile=gateway' }, 'OAuth entry has url only, no type or header')
+    assert.deepEqual(drySnippet.mcpServers['mcp-aio'], { url: 'https://your-server.example/mcp?profile=gateway' }, 'OAuth entry has url only, no type or header')
     assert.deepEqual(drySnippet.mcpServers.other, { command: 'echo', args: ['keep-me'] }, 'other servers are kept in the plan')
     assert.equal(drySnippet.keepKey, true, 'other top-level keys are kept')
     assert.ok(!/\$\{AENV_TOKEN\}|Authorization|aenv_[0-9a-f]{8}/i.test(dryPlan.snippet), 'OAuth plan writes no token reference or secret')
     assert.equal(await readFile(userPath, 'utf8'), original, 'dry-run left the user config unchanged')
     assert.ok(!existsSync(`${userPath}.bak`), 'dry-run created no backup')
-    assert.match(dryPlan.notes.join('\n'), /kiro-cli mcp add --name mcp-aio --url https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --scope global/, 'notes print the CLI alternative')
+    assert.match(dryPlan.notes.join('\n'), /kiro-cli mcp add --name mcp-aio --url https:\/\/your-server\.example\/mcp\?profile=gateway --scope global/, 'notes print the CLI alternative')
 
     // Token variant writes only the ${AENV_TOKEN} reference.
     const tokenPlan = run(['setup', '--host', 'kiro', '--scope', 'project', '--token-env', 'AENV_TOKEN', '--json'], env, project)
@@ -784,7 +784,7 @@ test('setup --host kiro plans JSON without writes, merges mcpServers, keeps othe
     const tokenParsed = JSON.parse(tokenPlan.stdout)
     assert.equal(tokenParsed.path, projectPath, 'project scope targets .kiro/settings/mcp.json')
     const tokenEntry = JSON.parse(tokenParsed.snippet).mcpServers['mcp-aio']
-    assert.deepEqual(tokenEntry, { url: 'https://mcp.zielu.uk/mcp?profile=gateway', headers: { Authorization: 'Bearer ${AENV_TOKEN}' } })
+    assert.deepEqual(tokenEntry, { url: 'https://your-server.example/mcp?profile=gateway', headers: { Authorization: 'Bearer ${AENV_TOKEN}' } })
     assert.ok(!/aenv_[0-9a-f]{8}/i.test(tokenParsed.snippet), 'token variant has no literal token')
     assert.ok(!existsSync(projectPath), 'dry-run did not create the project config')
     assert.match(tokenParsed.notes.join('\n'), /Mcp Approved Env Vars/, 'notes explain Kiro env var approval')
@@ -799,7 +799,7 @@ test('setup --host kiro plans JSON without writes, merges mcpServers, keeps othe
     assert.equal(appliedPlan.wrote, true)
     assert.equal(appliedPlan.backup, `${userPath}.bak`)
     const merged = JSON.parse(await readFile(userPath, 'utf8'))
-    assert.deepEqual(merged.mcpServers['mcp-aio'], { url: 'https://mcp.zielu.uk/mcp?profile=gateway' })
+    assert.deepEqual(merged.mcpServers['mcp-aio'], { url: 'https://your-server.example/mcp?profile=gateway' })
     assert.deepEqual(merged.mcpServers.other, { command: 'echo', args: ['keep-me'] }, 'other servers are untouched')
     assert.equal(merged.keepKey, true)
     assert.ok(!/aenv_[0-9a-f]{8}_[0-9a-f]{32}/i.test(await readFile(userPath, 'utf8')), 'Kiro config has no token value')
@@ -814,7 +814,7 @@ test('setup --host kiro plans JSON without writes, merges mcpServers, keeps othe
     assert.equal(cc.status, 0, cc.stdout + cc.stderr)
     const ccPlan = JSON.parse(cc.stdout)
     assert.deepEqual(JSON.parse(ccPlan.snippet).mcpServers['mcp-aio'], {
-      url: 'https://mcp.zielu.uk/mcp?profile=gateway',
+      url: 'https://your-server.example/mcp?profile=gateway',
       oauth: { clientId: 'kiro-client' },
     }, 'client-credentials writes only the public client id, never a secret')
     assert.match(ccPlan.notes.join('\n'), /Kiro CLI 3\.10\.1/, 'notes name the Kiro CLI version for client credentials')
@@ -850,11 +850,11 @@ test('setup --host kiro plans JSON without writes, merges mcpServers, keeps othe
     assert.ok(detectPlan.notes.some((note) => note.includes('kiro: command "kiro-cli" found in PATH')), 'detection names kiro-cli in PATH')
     const kiroConfig = run(['config', 'kiro', '--oauth'], env, project)
     assert.equal(kiroConfig.status, 0, kiroConfig.stdout + kiroConfig.stderr)
-    assert.deepEqual(JSON.parse(kiroConfig.stdout).mcpServers['mcp-aio'], { url: 'https://mcp.zielu.uk/mcp?profile=gateway' })
+    assert.deepEqual(JSON.parse(kiroConfig.stdout).mcpServers['mcp-aio'], { url: 'https://your-server.example/mcp?profile=gateway' })
     const kiroConfigToken = run(['config', 'kiro', '--oauth', '--token-env', 'AENV_TOKEN'], env, project)
     assert.equal(kiroConfigToken.status, 0, kiroConfigToken.stdout + kiroConfigToken.stderr)
     assert.deepEqual(JSON.parse(kiroConfigToken.stdout).mcpServers['mcp-aio'], {
-      url: 'https://mcp.zielu.uk/mcp?profile=gateway',
+      url: 'https://your-server.example/mcp?profile=gateway',
       headers: { Authorization: 'Bearer ${AENV_TOKEN}' },
     }, 'config kiro token variant uses ${AENV_TOKEN} only')
     assert.ok(!/aenv_[0-9a-f]{8}/.test(kiroConfigToken.stdout), 'config kiro has no literal token')
@@ -899,7 +899,7 @@ test('setup --host hermes merges YAML with auth oauth, keeps other servers and k
     assert.equal(dryPlan.wrote, false)
     assert.match(dryPlan.snippet, /^mcp_servers:$/m)
     assert.match(dryPlan.snippet, /^  mcp-aio:$/m)
-    assert.match(dryPlan.snippet, /^    url: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"$/m)
+    assert.match(dryPlan.snippet, /^    url: "https:\/\/your-server\.example\/mcp\?profile=gateway"$/m)
     assert.match(dryPlan.snippet, /^    auth: oauth$/m, 'Hermes defaults to auth: oauth')
     assert.ok(dryPlan.snippet.includes('other:') && dryPlan.snippet.includes('include: [tool_search]'), 'other Hermes servers and nested keys are kept')
     assert.ok(dryPlan.snippet.includes('lifecycle:') && dryPlan.snippet.includes('# keep this comment') && dryPlan.snippet.includes('model: custom'), 'top-level keys and comments are kept')
@@ -908,7 +908,7 @@ test('setup --host hermes merges YAML with auth oauth, keeps other servers and k
     const hermesEntrySnippet = dryPlan.snippet.slice(dryPlan.snippet.indexOf('  mcp-aio:'))
     assert.ok(!/Authorization|AENV_TOKEN/i.test(hermesEntrySnippet), 'Hermes mcp-aio OAuth entry has no token header')
     const notes = dryPlan.notes.join('\n')
-    assert.match(notes, /hermes mcp add mcp-aio --url https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --auth oauth/)
+    assert.match(notes, /hermes mcp add mcp-aio --url https:\/\/your-server\.example\/mcp\?profile=gateway --auth oauth/)
     assert.match(notes, /hermes mcp login mcp-aio/)
     assert.match(notes, /OAuth over SSH/)
     assert.match(notes, /URL-mode elicitation/)
@@ -951,7 +951,7 @@ test('setup --host hermes merges YAML with auth oauth, keeps other servers and k
     assert.equal(hostLine?.status, 'ok')
     assert.match(hostLine.detail, /hermes: entry "mcp-aio" found in /)
     assert.ok(hostLine.detail.includes(hermesPath))
-    assert.match(hostLine.detail, /url: https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway/)
+    assert.match(hostLine.detail, /url: https:\/\/your-server\.example\/mcp\?profile=gateway/)
     assert.match(hostLine.detail, /auth: OAuth \(auth: oauth\)/)
 
     const tokenDry = run(['setup', '--host', 'hermes', '--auth', 'token', '--json'], env, project)
@@ -981,7 +981,7 @@ test('setup merges remote OAuth JSON entries for Claude Desktop, Zed and Continu
   const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-json-hosts-'))
   const home = join(root, 'home')
   const project = join(root, 'project')
-  const url = 'https://mcp.zielu.uk/mcp?profile=gateway'
+  const url = 'https://your-server.example/mcp?profile=gateway'
   try {
     await mkdir(project, { recursive: true })
     const cases = [

@@ -11,7 +11,7 @@ instruction.
 
 ## Connection
 
-- URL: `https://mcp.zielu.uk/mcp?profile=gateway`
+- URL: `https://your-server.example/mcp?profile=gateway`
 - Auth: OAuth 2.1 or Microsoft Entra ID SSO. This is not the MCP
   Enterprise-Managed Authorization extension (EMA), and Client Credentials has
   no source.

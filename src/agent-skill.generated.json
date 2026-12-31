@@ -14,29 +14,29 @@
     "identical": true,
     "lineCount": 203,
     "maxLines": 500,
-    "sha256": "d0b2c624456e8ad3e9e28c0a812041d5cb6ad5d0315ca6b65ca56617144ffed0",
+    "sha256": "642bc3613c9f67f7fe3b6e415be9382f9ce8940ec43560239514d9d07f068398",
     "packagePath": "dist-server/skills/mcp-aio/SKILL.md"
   },
   "server": {
-    "tools": 399,
-    "groups": 53,
+    "tools": 388,
+    "groups": 52,
     "profiles": 7,
     "defaultProfile": "gateway",
     "gatewayTools": 5,
     "profileCounts": {
       "gateway": 5,
-      "minimal": 22,
+      "minimal": 21,
       "coding": 40,
-      "orchestrator": 62,
+      "orchestrator": 58,
       "research": 181,
-      "ops": 231,
-      "full": 399
+      "ops": 229,
+      "full": 388
     },
     "searchTool": "tool_search",
     "describeTool": "tool_describe",
     "dispatchTool": "tool_dispatch",
     "codeModeTool": "code_mode_exec",
-    "endpoint": "https://mcp.zielu.uk/mcp?profile=gateway",
+    "endpoint": "https://your-server.example/mcp?profile=gateway",
     "stdioCommand": "node console/dist-server/stdio.mjs --profile gateway"
   },
   "pickup": [

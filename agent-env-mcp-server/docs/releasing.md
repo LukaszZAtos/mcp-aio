@@ -203,7 +203,7 @@ contract: **88 tools in 22 groups** (see `docs/tools.md` and the root README).
 The full console server in `console/` exposes 382 entries in 53 groups; it is not
 this tarball;
 4. tries the public remote gateway
-`https://mcp.zielu.uk/mcp?profile=gateway` without any secret. That check is
+`https://your-server.example/mcp?profile=gateway` without any secret. That check is
 **warning-only** and never fails the job: the endpoint currently answers HTTP
 401 without credentials, and a deployed version may be older than the tarball.
 When it answers, the script compares the version and the five gateway profile
@@ -298,7 +298,7 @@ not in the tarball.
 "remotes": [
   {
     "type": "streamable-http",
-    "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+    "url": "https://your-server.example/mcp?profile=gateway"
   }
 ]
 ```
@@ -314,8 +314,8 @@ rules offline on every `npm test`, and CI runs `mcp-publisher validate`.
 The MCP Registry's experimental AI Catalog
 (`https://registry.modelcontextprotocol.io/.well-known/ai-catalog.json`) lists
 Server Card entries only for registry entries that have `remotes`. Our own
-remote already serves its Server Card at `https://mcp.zielu.uk/server-card` and
-its AI Catalog at `https://mcp.zielu.uk/.well-known/ai-catalog.json`. The
+remote already serves its Server Card at `https://your-server.example/server-card` and
+its AI Catalog at `https://your-server.example/.well-known/ai-catalog.json`. The
 registry AI Catalog will include this Server Card only after the registry entry
 itself is published with this `server.json`; the repository does not publish it
 and no login is needed for this change.
@@ -331,7 +331,7 @@ that reads its own copy of `server.json`), copy `server.json` to your local
 registry and set `remotes[0].url` to your own public HTTPS `/mcp` endpoint.
 Never commit `localhost`, a private address or a token; `verify:registry`
 rejects those. For a host without a registry, add the remote URL directly to
-the host configuration, for example `https://mcp.zielu.uk/mcp?profile=gateway`.
+the host configuration, for example `https://your-server.example/mcp?profile=gateway`.
 
 ### Why the name has this exact casing
 

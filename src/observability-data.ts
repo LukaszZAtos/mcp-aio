@@ -114,7 +114,7 @@ export const PROMETHEUS_FACTS = {
       type: Bearer
       credentials_file: /etc/prometheus/mcp-aio-admin-token
     static_configs:
-      - targets: ['mcp.zielu.uk']`,
+      - targets: ['your-server.example']`,
   localExample: {
     scheme: 'http',
     target: '127.0.0.1:3000',

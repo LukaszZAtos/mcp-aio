@@ -14,7 +14,7 @@ import { hostMatrixSetupNotes } from './lib/host-matrix.js'
 
 export const ENTRY_NAME = 'mcp-aio'
 export const LEGACY_ENTRY_NAME = 'agent-env'
-export const DEFAULT_SETUP_URL = 'https://mcp.zielu.uk/mcp'
+export const DEFAULT_SETUP_URL = 'https://your-server.example/mcp'
 export const DEFAULT_SETUP_PROFILE = 'gateway'
 export const SETUP_PROFILES = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
 
@@ -393,7 +393,7 @@ export function buildSetupUrl(rawUrl: string, profile: string): string {
     throw new SetupError('INVALID_URL', 'URL host must be a public hostname, not an IP address.')
   }
   if (!host.includes('.')) {
-    throw new SetupError('INVALID_URL', 'URL host must contain a dot (for example mcp.zielu.uk).')
+    throw new SetupError('INVALID_URL', 'URL host must contain a dot (for example your-server.example).')
   }
   parsed.searchParams.set('profile', profile)
   return parsed.toString()
@@ -927,7 +927,7 @@ function authNotesForHost(host: SetupHost, options: SetupOptions): string[] {
   if (host === 'codex') {
     notes.push(`Headless OAuth: run \`codex mcp login --oauth-client-registration auto|cimd|dcr\` (choose auto, cimd or dcr). ${secretNote}`)
   } else if (host === 'claude-code') {
-    notes.push(`Headless OAuth: set authServerMetadataUrl = "https://mcp.zielu.uk/.well-known/oauth-authorization-server" in the Claude Code MCP entry. ${secretNote}`)
+    notes.push(`Headless OAuth: set authServerMetadataUrl = "https://your-server.example/.well-known/oauth-authorization-server" in the Claude Code MCP entry. ${secretNote}`)
   } else if (host === 'gemini-cli') {
     notes.push(`Headless OAuth: run /mcp auth mcp-aio inside Gemini CLI. ${secretNote}`)
   } else if (host === 'copilot-cli') {

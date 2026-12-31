@@ -25,7 +25,7 @@ publish. No tokens appear below.
   `agentenv://manual`; listed in `resources/list`, readable through
   `resources/read` with `application/json`. The base URL comes from `APP_URL`
   or `AGENT_ENV_DEPLOY_URL` (new `config.deployUrl`, default
-  `https://mcp.zielu.uk`), the version from `config.version` (`0.2.0`), and the
+  `https://your-server.example`), the version from `config.version` (`0.2.0`), and the
   recipe is `JSON.stringify(..., null, 2)` of the shared function.
 - Server Card (`console/src/server/server-card.ts`): still carries
   `_meta["io.github.LukaszZAtos/setup"] = { url: "<base>/.well-known/mcp-setup.json", version: 1 }`

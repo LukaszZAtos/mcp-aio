@@ -499,7 +499,7 @@ export const config: Config = {
   // where the deploy history lives. Every value is a path or a name; no secret.
   deployRepoRoot: process.env.AGENT_ENV_DEPLOY_REPO_ROOT?.trim() || undefined,
   deployHistoryFile: resolve(process.env.AGENT_ENV_DEPLOYMENTS_FILE?.trim() || join(home, 'deployments.jsonl')),
-  deployUrl: (process.env.AGENT_ENV_DEPLOY_URL?.trim() || 'https://mcp.zielu.uk').replace(/\/+$/, ''),
+  deployUrl: (process.env.AGENT_ENV_DEPLOY_URL?.trim() || 'https://your-server.example').replace(/\/+$/, ''),
   deployWranglerConfig: process.env.AGENT_ENV_WRANGLER_CONFIG?.trim() || undefined,
   deployWranglerCommand: process.env.AGENT_ENV_WRANGLER_CMD?.trim() || 'npx --no-install wrangler',
   deployPlanTtlMs: intEnv('AGENT_ENV_DEPLOY_PLAN_TTL_MS', 10 * 60_000),

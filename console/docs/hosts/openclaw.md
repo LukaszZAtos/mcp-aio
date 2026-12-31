@@ -18,7 +18,7 @@ trailing commas itself.
   "mcp": {
     "servers": {
       "mcp-aio": {
-        "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+        "url": "https://your-server.example/mcp?profile=gateway"
       }
     }
   }
@@ -32,7 +32,7 @@ Fallback Bearer header (only on explicit request, never a literal token):
   "mcp": {
     "servers": {
       "mcp-aio": {
-        "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+        "url": "https://your-server.example/mcp?profile=gateway",
         "headers": {
           "Authorization": "Bearer ${AENV_TOKEN}"
         }

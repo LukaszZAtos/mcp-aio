@@ -10,9 +10,9 @@
 | --- | --- |
 | `git fetch origin --prune && git pull --rebase origin main` | Fast-forward to `c841a1b9`; working tree clean except untracked `console/p3/` |
 | `git log --oneline -5` | `c841a1b9` R272/T67, `9be823f9` R275, `dd22ba4a` R271/T62, `fd39b14c` R264, `aaec374f` R269/T64 |
-| `curl -sS https://mcp.zielu.uk/api/health` | HTTP 200, `{"ok":true,"name":"io.github.LukaszZAtos/agent-env","version":"0.1.72",...}` |
-| `curl -sS -o /dev/null -w '%{http_code}' https://mcp.zielu.uk/server-card` | 200 |
-| `curl -sS -o /dev/null -w '%{http_code}' https://mcp.zielu.uk/.well-known/ai-catalog.json` | 200 |
+| `curl -sS https://your-server.example/api/health` | HTTP 200, `{"ok":true,"name":"io.github.LukaszZAtos/agent-env","version":"0.1.72",...}` |
+| `curl -sS -o /dev/null -w '%{http_code}' https://your-server.example/server-card` | 200 |
+| `curl -sS -o /dev/null -w '%{http_code}' https://your-server.example/.well-known/ai-catalog.json` | 200 |
 | `npm view agent-env-mcp-server version` | 404 Not Found |
 
 ## Evidence behind each gap

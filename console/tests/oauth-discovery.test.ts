@@ -284,12 +284,12 @@ async function main(): Promise<void> {
     assert.deepEqual(as.token_endpoint_auth_methods_supported, ['none'])
     assert.equal(as.oauth_supported, true)
     const proxiedAs = await fetch(`${base}/.well-known/oauth-authorization-server`, {
-      headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'mcp.zielu.uk' },
+      headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'your-server.example' },
     })
     const proxied = (await proxiedAs.json()) as Record<string, any>
-    assert.equal(proxied.authorization_endpoint, 'https://mcp.zielu.uk/authorize')
-    assert.equal(proxied.token_endpoint, 'https://mcp.zielu.uk/token')
-    assert.equal(proxied.issuer, 'https://mcp.zielu.uk')
+    assert.equal(proxied.authorization_endpoint, 'https://your-server.example/authorize')
+    assert.equal(proxied.token_endpoint, 'https://your-server.example/token')
+    assert.equal(proxied.issuer, 'https://your-server.example')
 
     // (2) 401 without a token carries resource_metadata and the narrow mcp:call scope.
     const denied = await fetch(`${base}/mcp`, {
@@ -2773,14 +2773,14 @@ async function runDpopSuite(): Promise<void> {
     assert.equal(badRedirectRes.headers.get('location'), null, 'unverified redirect_uri must not redirect')
     assert.ok(!(await badRedirectRes.text()).includes(`iss=${base}`), 'error page must not contain iss')
     const proxiedIssMetaRes = await fetch(`${base}/.well-known/oauth-authorization-server`, {
-      headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'mcp.zielu.uk' },
+      headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'your-server.example' },
     })
     const proxiedIssMeta = (await proxiedIssMetaRes.json()) as Record<string, any>
-    assert.equal(proxiedIssMeta.issuer, 'https://mcp.zielu.uk')
+    assert.equal(proxiedIssMeta.issuer, 'https://your-server.example')
     assert.equal(proxiedIssMeta.authorization_response_iss_parameter_supported, true)
     const proxiedErrorRes = await fetch(
       `${base}/authorize?${new URLSearchParams(authParams(makePkce(), { scope: 'mcp:call nope' })).toString()}`,
-      { redirect: 'manual', headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'mcp.zielu.uk' } },
+      { redirect: 'manual', headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'your-server.example' } },
     )
     const proxiedErrorUrl = oauthRedirectUrl(proxiedErrorRes)
     assert.equal(proxiedErrorUrl.searchParams.get('iss'), proxiedIssMeta.issuer, 'iss behind a proxy must match the proxied issuer')

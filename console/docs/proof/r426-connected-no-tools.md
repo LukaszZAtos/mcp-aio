@@ -26,7 +26,7 @@ with one thing to check and one fix:
    never started sign-in. Check the first `/mcp` request in the host log for
    `401` with a `WWW-Authenticate: Bearer` challenge pointing at
    `/.well-known/oauth-protected-resource`. Fix: re-add the server with the
-   OAuth URL `https://mcp.zielu.uk/mcp?profile=gateway`, or set a valid
+   OAuth URL `https://your-server.example/mcp?profile=gateway`, or set a valid
    `Authorization: Bearer <token>` and reconnect. Our resource metadata and
    `401` path already exist.
 2. **`notifications/initialized` not answered with `202`:** the client stops

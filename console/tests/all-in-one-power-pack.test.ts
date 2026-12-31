@@ -50,7 +50,7 @@ async function main() {
               headers: {},
               body: Buffer.from(
                 JSON.stringify({
-                  results: [{ title: 'MCP-AIO', url: 'https://mcp.zielu.uk', content: 'All-in-one MCP hub' }],
+                  results: [{ title: 'MCP-AIO', url: 'https://your-server.example', content: 'All-in-one MCP hub' }],
                 }),
               ),
             }

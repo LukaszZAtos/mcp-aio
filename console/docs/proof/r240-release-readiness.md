@@ -35,7 +35,7 @@ AI Catalog, one 0.2.0 line) remain with Lukasz.
 - `npm run verify:registry` (offline): exit 0; 11 checks agree that
   `package.json` and `server.json` describe
   `io.github.LukaszZAtos/agent-env-mcp-server` = `agent-env-mcp-server@0.2.0`
-  on npm, with public remote `https://mcp.zielu.uk/mcp?profile=gateway`
+  on npm, with public remote `https://your-server.example/mcp?profile=gateway`
   (streamable-http, no localhost, credentials or secret parameters).
 
 ### Registry, SBOM and manifest
@@ -244,8 +244,8 @@ Do not run the tag step until D3/D4/D10 are answered.
       `curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.LukaszZAtos/agent-env-mcp-server"`.
 - [ ] Check the registry AI Catalog lists the Server Card for the entry after
       publication; the repository does not publish the catalog. Confirm the
-      remote gateway `https://mcp.zielu.uk/mcp?profile=gateway` and
-      `https://mcp.zielu.uk/server-card` answer.
+      remote gateway `https://your-server.example/mcp?profile=gateway` and
+      `https://your-server.example/server-card` answer.
 - [ ] After the first npm release, register the npm trusted publisher, delete
       `NPM_TOKEN`, revoke the token, and consider disallowing tokens on the
       package.

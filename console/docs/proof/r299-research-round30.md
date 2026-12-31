@@ -24,7 +24,7 @@ Base commit: `62373b89` on `main` (after `git pull --rebase origin main`; includ
 - Conformance: extension sweep 15 pass / 1 fail / 3 skip on 19 scenarios (115 passed / 1 failed / 10 skipped checks); Tasks 8/1/1; baseline 1 entry (`tasks-required-task-error`); required 2026-07-28 192 passed / 1 failed checks, 2025-11-25 82 passed / 0 failed; transport 14 requirements pass; R251 119 rows; R269/R280 81 rows; R288 11,206 route requests pass.
 - Security: `console/docs/proof-security/dependency-scan.md` high 0, medium 85 (was 84 in R289), lockfile packages 394, files 320, source lines 174,698, poisoning 399 tools / 6 skills / 0 blocking, surface pin matches.
 - Checks on `main` (`62373b89`, 12:38 UTC): 23 check-runs, **23 success**, 0 failed, 0 in progress (12:25 UTC read: 22 success + `Console widths` in progress). The list is in the report section 1.
-- Live: `https://mcp.zielu.uk/api/health` 200; `/server-card` 200; `/.well-known/ai-catalog.json` 200; `npm view agent-env-mcp-server version` 404.
+- Live: `https://your-server.example/api/health` 200; `/server-card` 200; `/.well-known/ai-catalog.json` 200; `npm view agent-env-mcp-server version` 404.
 
 ## Web state checked on 2026-12-19
 

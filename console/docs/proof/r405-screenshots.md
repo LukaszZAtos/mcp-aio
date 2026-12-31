@@ -150,7 +150,7 @@ The command text is shared, not translated, and is byte-identical in all six
 languages:
 
 ```sh
-hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway
+hermes mcp add mcp-aio --url https://your-server.example/mcp?profile=gateway
 hermes mcp test mcp-aio
 hermes mcp list
 hermes mcp configure mcp-aio
@@ -161,7 +161,7 @@ The YAML block is also identical in all six languages:
 ```yaml
 mcp_servers:
   mcp-aio:
-    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    url: "https://your-server.example/mcp?profile=gateway"
     headers:
       Authorization: "Bearer ${AENV_TOKEN}"
 ```
@@ -186,7 +186,7 @@ $ npx --yes "file:/tmp/r405-hermes-tarball-cVO0rA/agent-env-mcp-server-0.2.0.tgz
 # Default profile: gateway. To widen explicitly: change --profile gateway to --profile coding (40-tool coding profile) or --profile full (all tools). OAuth is the default; a token is only needed as an environment reference.
 mcp_servers:
   mcp-aio:
-    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    url: "https://your-server.example/mcp?profile=gateway"
     headers:
       Authorization: "Bearer ${AENV_TOKEN}"
 exit 0

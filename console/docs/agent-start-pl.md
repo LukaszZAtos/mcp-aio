@@ -3,7 +3,7 @@
 ## Konfiguracja klienta
 
 Wybierz adres serwera zatwierdzony dla projektu. Poniższy przykład dla Codex
-korzysta z instalacji na mcp.zielu.uk. Jeśli używasz własnego serwera, zmień
+korzysta z instalacji na your-server.example. Jeśli używasz własnego serwera, zmień
 adres **przed** podłączeniem tokenu. Dla innych klientów zobacz
 [instrukcje konfiguracji](hosts/README.md).
 
@@ -14,7 +14,7 @@ adres **przed** podłączeniem tokenu. Dla innych klientów zobacz
 
    ```toml
    [mcp_servers.mcp-aio]
-   url = "https://mcp.zielu.uk/mcp?profile=gateway"
+   url = "https://your-server.example/mcp?profile=gateway"
    bearer_token_env_var = "AENV_TOKEN"
    ```
 

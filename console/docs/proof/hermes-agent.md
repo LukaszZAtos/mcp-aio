@@ -18,7 +18,7 @@ The YAML is exactly:
 ```yaml
 mcp_servers:
   mcp-aio:
-    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    url: "https://your-server.example/mcp?profile=gateway"
     headers:
       Authorization: "Bearer ${AENV_TOKEN}"
 ```

@@ -32,7 +32,7 @@ const EXPECTED = {
   tools: 88,
   groups: 22,
   gatewayTools: ['code_mode_exec', 'submit_feedback', 'tool_describe', 'tool_dispatch', 'tool_search'],
-  remoteUrl: 'https://mcp.zielu.uk/mcp?profile=gateway',
+  remoteUrl: 'https://your-server.example/mcp?profile=gateway',
 }
 
 const args = process.argv.slice(2)

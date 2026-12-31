@@ -3,7 +3,7 @@
 ## OAuth (recommended, no token)
 
 ```sh
-claude mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway" --scope project
+claude mcp add --transport http mcp-aio "https://your-server.example/mcp?profile=gateway" --scope project
 ```
 
 Then run `/mcp` (or `claude mcp login mcp-aio`) and approve the one consent
@@ -46,7 +46,7 @@ read as a stdio server and skipped.
   "mcpServers": {
     "mcp-aio": {
       "type": "http",
-      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "url": "https://your-server.example/mcp?profile=gateway",
       "headers": {
         "Authorization": "Bearer ${AENV_TOKEN}"
       }
@@ -75,7 +75,7 @@ empty toward a remote server.
 
 ```sh
 claude mcp add --scope project --transport http mcp-aio \
-  'https://mcp.zielu.uk/mcp?profile=gateway' \
+  'https://your-server.example/mcp?profile=gateway' \
   --header "Authorization: Bearer $AENV_TOKEN"
 ```
 
@@ -91,7 +91,7 @@ node agent-env-mcp-server/dist/index.js config claude-code --oauth
 node agent-env-mcp-server/dist/index.js config claude-code --oauth --token-env AENV_TOKEN
 ```
 
-The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gateway` with OAuth. The second adds the Bearer header as an `AENV_TOKEN` environment reference, never a token value. Without `--oauth`, `config claude-code` prints the local `node` command line and `.mcp.json` snippet instead.
+The first form prints the remote entry for `https://your-server.example/mcp?profile=gateway` with OAuth. The second adds the Bearer header as an `AENV_TOKEN` environment reference, never a token value. Without `--oauth`, `config claude-code` prints the local `node` command line and `.mcp.json` snippet instead.
 
 ## Claude Code MCP limits and permission caveats (read 2026-12-22)
 
