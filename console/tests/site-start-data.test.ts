@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { access, copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
@@ -22,8 +22,20 @@ import { CONTEXT_COST } from '../../src/context-cost-data.ts'
 import { formatNumber } from '../../src/i18n/index.tsx'
 import { HOSTS } from '../../src/connect-content.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
+import { INSTALL_ENDPOINT, INSTALL_GATEWAY_TOOL_COUNT, INSTALL_GATEWAY_TOOLS, INSTALL_HOSTS, INSTALL_LOCAL_STDIO } from '../../src/install-chooser-data.ts'
+import {
+  CODE_INTELLIGENCE_COMMANDS,
+  CODE_INTELLIGENCE_DOC,
+  CODE_INTELLIGENCE_GROUP,
+  CODE_INTELLIGENCE_IMPACT_OUTPUT,
+  CODE_INTELLIGENCE_PROFILES,
+  CODE_INTELLIGENCE_PROOF,
+  CODE_INTELLIGENCE_SYMBOL_OUTPUT,
+  CODE_INTELLIGENCE_TOOLS,
+} from '../../src/code-intelligence-data.ts'
 import { START_ENDPOINT, START_HOSTS, ZERO_CONFIG_BLOCKS } from '../../src/start-data.ts'
 import { DPOP_ENV, TRANSPORT_ERRORS, TRANSPORT_FACTS } from '../../src/transport-data.ts'
+import { readServerSource } from './server-source.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -565,7 +577,7 @@ async function main(): Promise<void> {
     denial: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'lib', 'authorization-denial.ts'), 'utf8'),
     oob: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'irreversible', 'oob-approvals.ts'), 'utf8'),
     config: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'config.ts'), 'utf8'),
-    server: await readFile(join(root, 'console', 'server.ts'), 'utf8'),
+    server: readServerSource(join(root, 'console', 'server.ts')),
   }
   const expectedDenials: Array<[string, string, boolean, boolean, boolean]> = [
     ['AUTH_TOKEN_MISSING', 'missing_token', false, false, true],
@@ -739,7 +751,7 @@ async function main(): Promise<void> {
     changelog: await readFile(join(root, 'console', 'CHANGELOG.md'), 'utf8'),
     dpopSource: await readFile(join(root, 'console', 'src', 'server', 'oauth-dpop.ts'), 'utf8'),
     oauth: await readFile(join(root, 'console', 'src', 'server', 'oauth.ts'), 'utf8'),
-    server: await readFile(join(root, 'console', 'server.ts'), 'utf8'),
+    server: readServerSource(join(root, 'console', 'server.ts')),
     data: await readFile(join(root, 'src', 'transport-data.ts'), 'utf8'),
   }
   assert.equal(TRANSPORT_FACTS.allowedHostsEnv, 'AGENT_ENV_HTTP_ALLOWED_HOSTS')
@@ -1523,7 +1535,7 @@ async function main(): Promise<void> {
   assert.deepEqual(featureData.appOnly.defaultVisibility, ['model', 'app'])
   assert.equal(featureData.appOnly.optIn, true)
   assert.equal(featureData.appOnly.productionToolsOptIn, 0)
-  assert.equal(featureData.appOnly.existingTools, 388)
+  assert.equal(featureData.appOnly.existingTools, 399)
   assert.equal(featureData.appOnly.existingMcpAppsTools, 11)
   assert.equal(featureData.appOnly.refusal.code, 'APP_ONLY_TOOL')
   assert.ok(featureData.appOnly.refusal.message.length > 0 && featureData.appOnly.refusal.hint.length > 0)
@@ -1607,7 +1619,7 @@ async function main(): Promise<void> {
   const generator = join(root, 'scripts', 'features-data.mjs')
   const fresh = spawnSync(process.execPath, [generator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(fresh.status, 0, `features-data --check passes: ${fresh.stderr}`)
-  assert.match(fresh.stdout, /features-data: .*matches the repository \(388 tools, 20 hosts, 2 approval events of 12, 36 watchlist requirements\)/)
+  assert.match(fresh.stdout, /features-data: .*matches the repository \(399 tools, 20 hosts, 2 approval events of 12, 36 watchlist requirements\)/)
   const driftDir = await mkdtemp(join(tmpdir(), 'r36-features-drift-'))
   try {
     const inputs = [
@@ -1732,15 +1744,15 @@ async function main(): Promise<void> {
     const a = featureCopies[code].appOnly
     const appText = [
       JSON.stringify(a),
-      a.sub(388, 11),
-      a.optInBody(388),
+      a.sub(399, 11),
+      a.optInBody(399),
       a.refusalBody('APP_ONLY_TOOL'),
       a.stats.matrixNote(20, 1, 2),
       a.hostsIntro(2, 20),
       a.detailsTitle(20),
       a.markerBody(featureData.appOnly.originMarker),
     ].join(' ')
-    for (const term of ['_meta.ui.visibility', 'APP_ONLY_TOOL', 'UI_HOST_READ_ONLY', 'Claude Code', 'MCP Inspector', '$.mcp.call', 'asApp', '#738', '388', '11', '20']) {
+    for (const term of ['_meta.ui.visibility', 'APP_ONLY_TOOL', 'UI_HOST_READ_ONLY', 'Claude Code', 'MCP Inspector', '$.mcp.call', 'asApp', '#738', '399', '11', '20']) {
       assert.ok(appText.includes(term), `${code} app-only copy keeps ${term}`)
     }
     const e = featureCopies[code].approvalEvents
@@ -1880,12 +1892,12 @@ async function main(): Promise<void> {
   assert.equal(skillData.skill.maxLines, 500)
   assert.match(skillData.skill.sha256, /^[0-9a-f]{64}$/)
   assert.equal(skillData.skill.packagePath, 'dist-server/skills/mcp-aio/SKILL.md')
-  assert.equal(skillData.server.tools, 388)
-  assert.equal(skillData.server.groups, 52)
+  assert.equal(skillData.server.tools, 399)
+  assert.equal(skillData.server.groups, 53)
   assert.equal(skillData.server.profiles, 7)
   assert.equal(skillData.server.defaultProfile, 'gateway')
   assert.equal(skillData.server.gatewayTools, 5)
-  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 21, coding: 40, orchestrator: 58, research: 181, ops: 229, full: 388 })
+  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 22, coding: 40, orchestrator: 62, research: 181, ops: 231, full: 399 })
   assert.equal(skillData.server.searchTool, 'tool_search')
   assert.equal(skillData.server.describeTool, 'tool_describe')
   assert.equal(skillData.server.dispatchTool, 'tool_dispatch')
@@ -1918,7 +1930,7 @@ async function main(): Promise<void> {
   const skillGenerator = join(root, 'scripts', 'agent-skill-data.mjs')
   const skillFresh = spawnSync(process.execPath, [skillGenerator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(skillFresh.status, 0, `agent-skill-data --check passes: ${skillFresh.stderr}`)
-  assert.match(skillFresh.stdout, /agent-skill-data: .*matches the repository \(mcp-aio skill \d+ lines, 388 tools in 52 groups across 7 profiles, 3 pickup paths\)/)
+  assert.match(skillFresh.stdout, /agent-skill-data: .*matches the repository \(mcp-aio skill \d+ lines, 399 tools in 53 groups across 7 profiles, 3 pickup paths\)/)
   const skillDriftDir = await mkdtemp(join(tmpdir(), 'r37-agent-skill-drift-'))
   try {
     const skillInputs = [
@@ -2007,7 +2019,7 @@ async function main(): Promise<void> {
     ].join(' ')
     for (const term of [
       'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'gateway', 'AENV_TOKEN',
-      'skills/list', 'resources/read', 'Skills over MCP', '388', '52', '7', '5',
+      'skills/list', 'resources/read', 'Skills over MCP', '399', '53', '7', '5',
       'dist-server/skills/mcp-aio/SKILL.md',
     ]) {
       assert.ok(skillText.includes(term), `${code} agent skill copy keeps ${term}`)
@@ -2065,7 +2077,7 @@ async function main(): Promise<void> {
       'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'gateway', 'AENV_TOKEN',
       'skills/list', 'resources/read', '.agents/skills/mcp-aio/SKILL.md', '.claude/skills/mcp-aio/SKILL.md',
       'skill://mcp-aio/mcp-aio/SKILL.md', 'Codex', 'Claude Code', 'Cursor', 'dist-server/skills/mcp-aio/SKILL.md',
-      'console/docs/agent-skill.md', '388', '52', '7',
+      'console/docs/agent-skill.md', '399', '53', '7',
     ]) {
       assert.ok(skillRendered.includes(term), `${lang}: rendered agent skill section mentions ${term}`)
     }
@@ -2156,6 +2168,7 @@ async function main(): Promise<void> {
     const updateInputs = [
       'console/docs/auto-update.md',
       'console/src/server/auto-update.ts',
+      'console/src/server/auto-update-config.ts',
       'release-public-keys.json',
       'docs/distribution.md',
       'console/src/lib/locales/en.ts',
@@ -2367,7 +2380,7 @@ async function main(): Promise<void> {
     url: 'https://your-server.example/mcp?profile=gateway',
     tools: ['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'],
     toolCount: 5,
-    fullProfileTools: 388,
+    fullProfileTools: 399,
   })
   assert.deepEqual(troubleshootingData.doctor, {
     checks: ['config', 'token', 'reachability', 'tools/list count'],
@@ -2378,7 +2391,7 @@ async function main(): Promise<void> {
   const troubleshootingGenerator = join(root, 'scripts', 'troubleshooting-data.mjs')
   const troubleshootingFresh = spawnSync(process.execPath, [troubleshootingGenerator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(troubleshootingFresh.status, 0, `troubleshooting-data --check passes: ${troubleshootingFresh.stderr}`)
-  assert.match(troubleshootingFresh.stdout, /troubleshooting-data: .*matches the repository \(5 causes, 5 gateway tools \(tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback\), 388 full-profile tools\)/)
+  assert.match(troubleshootingFresh.stdout, /troubleshooting-data: .*matches the repository \(5 causes, 5 gateway tools \(tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback\), 399 full-profile tools\)/)
   const troubleshootingDriftDir = await mkdtemp(join(tmpdir(), 'r39-troubleshooting-drift-'))
   try {
     const troubleshootingInputs = [
@@ -2470,7 +2483,7 @@ async function main(): Promise<void> {
     for (const term of [
       '401', '202', 'WWW-Authenticate', '/.well-known/oauth-protected-resource', 'Authorization: Bearer <token>',
       'initialize', 'notifications/initialized', 'notifications/tools/list_changed', 'gateway', '?profile=gateway',
-      'tools/list', '388', '5', 'doctor',
+      'tools/list', '399', '5', 'doctor',
     ]) {
       assert.ok(troubleshootingText.includes(term), `${code} troubleshooting copy keeps ${term}`)
     }
@@ -2531,7 +2544,7 @@ async function main(): Promise<void> {
       '401', '202', 'WWW-Authenticate', '/.well-known/oauth-protected-resource', 'Authorization: Bearer <token>',
       'initialize', 'notifications/initialized', 'notifications/tools/list_changed', 'gateway', '?profile=gateway',
       'tools/list', 'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback',
-      'https://your-server.example/mcp?profile=gateway', '388', '5', 'doctor', 'console/docs/self-setup.md',
+      'https://your-server.example/mcp?profile=gateway', '399', '5', 'doctor', 'console/docs/self-setup.md',
     ]) {
       assert.ok(troubleshootingRendered.includes(term), `${lang}: rendered troubleshooting section mentions ${term}`)
     }
@@ -2560,8 +2573,8 @@ async function main(): Promise<void> {
   })
   assert.equal(speedData.proof, 'console/docs/proof/r417b-p95-steady.md')
   assert.equal(speedData.docs, 'console/docs/timing-gates.md')
-  assert.equal(speedData.version, '0.1.75')
-  assert.deepEqual(speedData.claims, { tools: 388, groups: 52, suites: 88, hosts: 20, profiles: 7 })
+  assert.equal(speedData.version, '0.1.76')
+  assert.deepEqual(speedData.claims, { tools: 399, groups: 53, suites: 88, hosts: 20, profiles: 7 })
   assert.equal(speedData.baselineMs, 247.21)
   assert.equal(speedData.limitPct, 5)
   assert.equal(speedData.allowedMs, 259.57)
@@ -2610,7 +2623,7 @@ async function main(): Promise<void> {
   const speedGenerator = join(root, 'scripts', 'speed-data.mjs')
   const speedFresh = spawnSync(process.execPath, [speedGenerator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(speedFresh.status, 0, `speed-data --check passes: ${speedFresh.stderr}`)
-  assert.match(speedFresh.stdout, /speed-data: .*matches the repository \(CI p95 180\.62 ms vs baseline 247\.21 ms, cold start 362\.34 ms, RSS 104\.34\/117\.69\/140\.10 MB, 45 trials in 3 processes, slowdown 423\.77 ms, 0\.1\.75 \/ 388 tools in 52 groups\)/)
+  assert.match(speedFresh.stdout, /speed-data: .*matches the repository \(CI p95 180\.62 ms vs baseline 247\.21 ms, cold start 362\.34 ms, RSS 104\.34\/117\.69\/140\.10 MB, 45 trials in 3 processes, slowdown 423\.77 ms, 0\.1\.76 \/ 399 tools in 53 groups\)/)
   const speedDriftDir = await mkdtemp(join(tmpdir(), 'r40-speed-drift-'))
   try {
     const speedInputs = [
@@ -2648,19 +2661,19 @@ async function main(): Promise<void> {
     assert.notEqual(missingBaselineRun.status, 0, 'speed generator --check fails when the proof loses the baseline figure')
     assert.match(missingBaselineRun.stderr, /speed-data: .*baseline: expected figure is missing/, 'generator names the missing baseline figure')
 
-    const versionDrift = speedProofOriginal.replace('console version\n`0.1.75`', 'console version\n`0.1.76`')
+    const versionDrift = speedProofOriginal.replace('console version\n`0.1.76`', 'console version\n`0.1.77`')
     assert.notEqual(versionDrift, speedProofOriginal, 'the negative test changes the proof version claim')
     await writeFile(speedProofPath, versionDrift)
     const versionDriftRun = runSpeedCheck()
     assert.notEqual(versionDriftRun.status, 0, 'speed generator --check fails when the proof version claim drifts')
-    assert.match(versionDriftRun.stderr, /speed-data: .*version claim 0\.1\.76 drifted from src\/facts\.ts version 0\.1\.75/, 'generator names the version drift')
+    assert.match(versionDriftRun.stderr, /speed-data: .*version claim 0\.1\.77 drifted from src\/facts\.ts version 0\.1\.76/, 'generator names the version drift')
 
-    const toolDrift = speedProofOriginal.replace('388 tools in 52 groups', '387 tools in 52 groups')
+    const toolDrift = speedProofOriginal.replace('399 tools in 53 groups', '387 tools in 53 groups')
     assert.notEqual(toolDrift, speedProofOriginal, 'the negative test changes the proof tool-count claim')
     await writeFile(speedProofPath, toolDrift)
     const toolDriftRun = runSpeedCheck()
     assert.notEqual(toolDriftRun.status, 0, 'speed generator --check fails when the proof tool-count claim drifts')
-    assert.match(toolDriftRun.stderr, /speed-data: .*tools claim 387 drifted from src\/facts\.ts tools 388/, 'generator names the tool-count drift')
+    assert.match(toolDriftRun.stderr, /speed-data: .*tools claim 387 drifted from src\/facts\.ts tools 399/, 'generator names the tool-count drift')
   } finally {
     await rm(speedDriftDir, { recursive: true, force: true })
   }
@@ -2715,7 +2728,7 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, speedCopies.en.title, `${code} speed title is translated`)
     const speedText = [
       JSON.stringify(copy),
-      copy.sub('0.1.75', 388, 52),
+      copy.sub('0.1.76', 399, 53),
       copy.headlineNote(50834657827, '1873ce78', 'ubuntu-latest', 'v22.24.0'),
       copy.p95Compare('-26.94%', '247.21 ms'),
       copy.trialRange('168.82 ms', '208.20 ms'),
@@ -2729,11 +2742,11 @@ async function main(): Promise<void> {
       copy.slowdownFailed('callP95RegressionPct', 1),
       copy.slowdownBody(3, '423.77 ms', '+71.42%'),
       copy.slowdownRange('367.73 ms', '604.48 ms'),
-      copy.snapshot('0.1.75', 388, 52, 88, 20, 7),
+      copy.snapshot('0.1.76', 399, 53, 88, 20, 7),
     ].join(' ')
     for (const term of [
       '45', '600', '300', '247.21', '259.57', '423.77', '+71.42%', 'callP95RegressionPct',
-      '0.1.75', '388', '52', '88', '20', '7', '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', '226.9',
+      '0.1.76', '399', '53', '88', '20', '7', '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', '226.9',
     ]) {
       assert.ok(speedText.includes(term), `${code} speed copy keeps ${term}`)
     }
@@ -2800,7 +2813,7 @@ async function main(): Promise<void> {
       '362.34 ms', '3000 ms', '104.34 MB', '117.69 MB', '140.10 MB', '450 MB', '700 MB', '226.9 MB',
       '3 ms', '423.77 ms', '+71.42%', '367.73 ms–604.48 ms', 'callP95RegressionPct',
       '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', 'console/docs/timing-gates.md',
-      'console/docs/proof/r417b-p95-steady.md', '0.1.75', '388', '52', '88', '20', '7',
+      'console/docs/proof/r417b-p95-steady.md', '0.1.76', '399', '53', '88', '20', '7',
     ]) {
       assert.ok(speedRendered.includes(term), `${lang}: rendered speed section mentions ${term}`)
     }
@@ -2814,7 +2827,7 @@ async function main(): Promise<void> {
     assert.ok(speedRendered.includes(copy.methodLine1(45, 3, 15, 600)), `${lang}: rendered method line 1 matches copy`)
     assert.ok(speedRendered.includes(copy.methodLine2(300, '247.21 ms', 5, '259.57 ms')), `${lang}: rendered method line 2 matches copy`)
     assert.ok(speedRendered.includes(copy.slowdownBody(3, '423.77 ms', '+71.42%')), `${lang}: rendered slowdown proof matches copy`)
-    assert.ok(speedRendered.includes(copy.snapshot('0.1.75', 388, 52, 88, 20, 7)), `${lang}: rendered snapshot matches copy`)
+    assert.ok(speedRendered.includes(copy.snapshot('0.1.76', 399, 53, 88, 20, 7)), `${lang}: rendered snapshot matches copy`)
     assert.equal(container.querySelectorAll('[data-speed-bar]').length, 3, `${lang}: three bars render`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(speedRendered), false, `${lang}: rendered speed section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
@@ -2827,18 +2840,18 @@ async function main(): Promise<void> {
   const tokenCostData = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
   assert.equal(tokenCostData.script, 'console/scripts/profile-token-cost.mts')
   assert.equal(tokenCostData.tokenEstimate, 'ceil(jsonChars / 4)')
-  assert.equal(tokenCostData.generatedAt, '2026-12-22T06:06:46.764Z')
+  assert.match(tokenCostData.generatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, 'profile cost artifact carries an ISO generation timestamp')
   assert.equal(tokenCostData.profiles.length, 7)
   assert.deepEqual(
     tokenCostData.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
     [
       ['gateway', 5, 2270],
-      ['minimal', 21, 10289],
-      ['coding', 40, 18212],
-      ['orchestrator', 58, 29823],
-      ['research', 181, 77581],
-      ['ops', 229, 98535],
-      ['full', 388, 167300],
+      ['minimal', 22, 11459],
+      ['coding', 40, 19420],
+      ['orchestrator', 62, 35187],
+      ['research', 181, 82669],
+      ['ops', 231, 106411],
+      ['full', 399, 185495],
     ],
     'profile token cost artifact has all seven profiles in order',
   )
@@ -2902,19 +2915,19 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, contextCopies.en.title, `${code} contextCost title is translated`)
     const contextText = [
       JSON.stringify(copy),
-      copy.sub('5 tools', '2,270', '388 tools', '167,300'),
+      copy.sub('5 tools', '2,270', '399 tools', '185,495'),
       copy.chartNote('ceil(jsonChars / 4)'),
       copy.rowTools('5'),
       copy.compareNote('Corsair · 2026-12-18'),
-      copy.gatewayBody('98.6%', '166,202'),
+      copy.gatewayBody('98.8%', '185,495'),
       copy.githubBody('8.6'),
       copy.methodLine1(7),
       copy.methodLine2('ceil(jsonChars / 4)'),
-      copy.generated('2026-12-22'),
+      copy.generated(tokenCostData.generatedAt.slice(0, 10)),
     ].join(' ')
     for (const term of [
-      '2,270', '166,202', 'ceil(jsonChars / 4)', 'GitHub MCP', '46', 'tool_search', 'Corsair',
-      '2026-12-18', '2026-12-22', '98.6%', '8.6',
+      '2,270', '185,495', 'ceil(jsonChars / 4)', 'GitHub MCP', '46', 'tool_search', 'Corsair',
+      '2026-12-18', tokenCostData.generatedAt.slice(0, 10), '98.8%', '8.6',
     ]) {
       assert.ok(contextText.includes(term), `${code} contextCost copy keeps ${term}`)
     }
@@ -2977,17 +2990,17 @@ async function main(): Promise<void> {
     assert.ok(chart, `${lang}: context-cost chart has an accessible label`)
     const chartLabel = chart?.getAttribute('aria-label') ?? ''
     const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
-    const savingPct = `${fmt((1 - 2270 / 167300) * 100, 1)}%`
+    const savingPct = `${fmt((1 - 2270 / 185495) * 100, 1)}%`
     const timesSmaller = fmt(19426 / 2270, 1)
-    for (const term of [fmt(2270), fmt(167300), fmt(19426), fmt(388), fmt(46)]) {
+    for (const term of [fmt(2270), fmt(185495), fmt(19426), fmt(399), fmt(46)]) {
       assert.ok(chartLabel.includes(term), `${lang}: context-cost chart label includes ${term}`)
     }
     const contextRendered = container.textContent ?? ''
     for (const term of [
-      fmt(5), fmt(2270), fmt(388), fmt(167300), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
+      fmt(5), fmt(2270), fmt(399), fmt(185495), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
       'console/docs/profile-token-cost.md', 'console/docs/proof/r447-profile-token-cost.md',
       'console/scripts/profile-token-cost.mts', 'console/docs/research/round20-2026-12.md',
-      'Corsair · 2026-12-18', '2026-12-22',
+      'Corsair · 2026-12-18', tokenCostData.generatedAt.slice(0, 10),
     ]) {
       assert.ok(contextRendered.includes(term), `${lang}: rendered context-cost section mentions ${term}`)
     }
@@ -3000,11 +3013,11 @@ async function main(): Promise<void> {
     assert.ok(contextRendered.includes(copy.docsLink), `${lang}: rendered context-cost docs link is localized`)
     assert.ok(contextRendered.includes(copy.compareNote('Corsair · 2026-12-18')), `${lang}: rendered GitHub MCP note matches copy`)
     assert.ok(contextRendered.includes(copy.compareCaveat), `${lang}: rendered comparison caveat matches copy`)
-    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(167300))), `${lang}: rendered gateway body matches copy`)
+    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(185495))), `${lang}: rendered gateway body matches copy`)
     assert.ok(contextRendered.includes(copy.githubBody(timesSmaller)), `${lang}: rendered GitHub MCP body matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine1(7)), `${lang}: rendered context-cost method line 1 matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine2('ceil(jsonChars / 4)')), `${lang}: rendered context-cost method line 2 matches copy`)
-    assert.ok(contextRendered.includes(copy.generated('2026-12-22')), `${lang}: rendered measurement date matches copy`)
+    assert.ok(contextRendered.includes(copy.generated(tokenCostData.generatedAt.slice(0, 10))), `${lang}: rendered measurement date matches copy`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(contextRendered), false, `${lang}: rendered context-cost section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
     container.remove()
@@ -3025,8 +3038,8 @@ async function main(): Promise<void> {
     facts: 'src/facts.ts',
     package: 'console/package.json',
   })
-  assert.equal(round40.version, '0.1.75')
-  assert.deepEqual(round40.claims, { tools: 388, groups: 52, suites: 88, hosts: 20, profiles: 7 })
+  assert.equal(round40.version, '0.1.76')
+  assert.deepEqual(round40.claims, { tools: 399, groups: 53, suites: 88, hosts: 20, profiles: 7 })
   assert.deepEqual(round40.browser.tools, ['browser_performance', 'browser_network'])
   assert.equal(round40.browser.docs, 'console/docs/browser.md')
   assert.deepEqual(round40.browser.performance, {
@@ -3131,7 +3144,7 @@ async function main(): Promise<void> {
   const round40Generator = join(root, 'scripts', 'round40-data.mjs')
   const round40Fresh = spawnSync(process.execPath, [round40Generator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(round40Fresh.status, 0, `round40-data --check passes: ${round40Fresh.stderr}`)
-  assert.match(round40Fresh.stdout, /round40-data: .*matches the repository \(aria 704 vs 1514 tokens on 23 nodes, compaction 12\/12 deterministic, model not_run, grounding caps 50\/20\/240, 0\.1\.75 \/ 388 tools in 52 groups\)/)
+  assert.match(round40Fresh.stdout, /round40-data: .*matches the repository \(aria 704 vs 1514 tokens on 23 nodes, compaction 12\/12 deterministic, model not_run, grounding caps 50\/20\/240, 0\.1\.76 \/ 399 tools in 53 groups\)/)
   const round40DriftDir = await mkdtemp(join(tmpdir(), 'r40-round40-drift-'))
   try {
     const round40Inputs = [
@@ -3190,12 +3203,12 @@ async function main(): Promise<void> {
 
     const browserProofPath = join(round40DriftDir, 'console/docs/proof/r448-browser-tools.md')
     const browserProofOriginal = await readFile(browserProofPath, 'utf8')
-    const versionDrift = browserProofOriginal.replace('console version `0.1.75`', 'console version `0.1.76`')
+    const versionDrift = browserProofOriginal.replace('console version `0.1.76`', 'console version `0.1.77`')
     assert.notEqual(versionDrift, browserProofOriginal, 'the negative test changes the version claim')
     await writeFile(browserProofPath, versionDrift)
     const versionRun = runRound40Check()
     assert.notEqual(versionRun.status, 0, 'round40 generator --check fails on a version drift')
-    assert.match(versionRun.stderr, /round40-data: .*version claim 0\.1\.76 drifted from src\/facts\.ts version 0\.1\.75/, 'generator names the version drift')
+    assert.match(versionRun.stderr, /round40-data: .*version claim 0\.1\.77 drifted from src\/facts\.ts version 0\.1\.76/, 'generator names the version drift')
   } finally {
     await rm(round40DriftDir, { recursive: true, force: true })
   }
@@ -3280,7 +3293,7 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, browserCopies.en.title, `${code} browserIntelligence title is translated`)
     const browserText = [
       JSON.stringify(copy),
-      copy.sub('0.1.75', 388, 52),
+      copy.sub('0.1.76', 399, 53),
       copy.ariaChartNote('Chromium Headless Shell 141.0.7390.37', 23),
       copy.ariaSaving('53.5%', '53.1%'),
       copy.ariaCharsStat('5,042', '2,364', '2,678'),
@@ -3292,13 +3305,13 @@ async function main(): Promise<void> {
       copy.ariaCapsBody(23, 23),
       copy.ariaTruncationRow('maxNodes 6', 6, 23, '953', '299', 'node_cap'),
       copy.limitsBody('Chromium Headless Shell 141.0.7390.37'),
-      copy.snapshot('0.1.75', 388, 52, 88, 20, 7),
+      copy.snapshot('0.1.76', 399, 53, 88, 20, 7),
     ].join(' ')
     for (const term of [
       'browser_performance', 'browser_network', 'browser_inspect', '@eN', 'LCP, INP, CLS, TTFB', '@e8', '@e3',
       'buyer@example.test', 'Core Web Vitals', 'maxNodes', 'maxChars', '200', '400', '8000', '50000',
       'truncated: true', 'omittedNodes', 'nextCursor',
-      'Chromium Headless Shell 141.0.7390.37', '0.1.75', '388', '52', '88', '20', '7',
+      'Chromium Headless Shell 141.0.7390.37', '0.1.76', '399', '53', '88', '20', '7',
     ]) {
       assert.ok(browserText.includes(term), `${code} browserIntelligence copy keeps ${term}`)
     }
@@ -3407,7 +3420,7 @@ async function main(): Promise<void> {
     assert.ok(rendered.includes(copy.ariaChartTitle), `${lang}: rendered browser chart title is localized`)
     assert.ok(rendered.includes(copy.perfTitle) && rendered.includes(copy.networkTitle), `${lang}: tool headings are present`)
     assert.ok(rendered.includes(copy.limitsTitle) && rendered.includes(copy.limitsBody(round40.aria.browser)), `${lang}: limits copy matches`)
-    assert.ok(rendered.includes(copy.snapshot('0.1.75', 388, 52, 88, 20, 7)), `${lang}: snapshot copy matches`)
+    assert.ok(rendered.includes(copy.snapshot('0.1.76', 399, 53, 88, 20, 7)), `${lang}: snapshot copy matches`)
     assert.ok(rendered.includes(copy.ariaTruncationRow(copy.ariaTruncNodeLabel, 6, 23, fmt(953), fmt(299), 'node_cap')), `${lang}: node-cap truncation row matches`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(rendered), false, `${lang}: rendered browser section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
@@ -3477,8 +3490,9 @@ async function main(): Promise<void> {
   }
   const taskPlan = JSON.parse(await readFile(join(root, 'console', 'docs', 'continuous-improvement-tasks.json'), 'utf8'))
   const planRound40 = taskPlan.rounds.find((entry: any) => entry.round === 40)
-  assert.equal(planRound40.landed, 9, 'Round 40 plan landed count includes T183 and T184')
+  assert.equal(planRound40.landed, 10, 'Round 40 plan landed count includes T174, T183 and T184')
   assert.equal(planRound40.tasks.find((task: any) => task.taskIds.includes('T184')).status, 'landed', 'T184 is marked landed in the plan')
+  assert.equal(planRound40.tasks.find((task: any) => task.taskIds.includes('T174')).status, 'landed', 'T174 is marked landed in the plan')
 
   const { Accuracy } = await import('../../src/sections/Accuracy.tsx')
   for (const lang of LANGS) {
@@ -3561,7 +3575,970 @@ async function main(): Promise<void> {
     container.remove()
   }
 
-  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, copy and keyboard checks')
+  // R463: install chooser for the agent the reader already uses.
+  assert.equal(INSTALL_ENDPOINT, START_ENDPOINT, 'R463 chooser uses the documented remote endpoint')
+  assert.equal(INSTALL_GATEWAY_TOOL_COUNT, 5, 'R463 gateway profile exposes five tools')
+  assert.deepEqual(INSTALL_GATEWAY_TOOLS, ['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'], 'R463 gateway tool names come from generated troubleshooting data')
+  const installIds = [
+    'claude-desktop', 'claude-code', 'cursor', 'vscode', 'windsurf', 'kiro', 'hermes', 'codex',
+    'gemini-cli', 'copilot-cli', 'goose', 'zed', 'continue', 'opencode', 'antigravity', 'grok-build',
+  ]
+  assert.deepEqual(INSTALL_HOSTS.map((host) => host.id), installIds, 'R463 chooser covers the documented hosts in order')
+  const catalog = JSON.parse(await readFile(join(root, 'src', 'hosts.generated.json'), 'utf8')) as {
+    endpoint: string
+    hosts: Array<{ id: string; configPath: string; docPath: string; config: string }>
+  }
+  assert.equal(catalog.endpoint, INSTALL_ENDPOINT, 'R463 generated catalog endpoint matches')
+  const generatedById = new Map(catalog.hosts.map((host) => [host.id, host]))
+  const realConfigPath = /(^|[\s(])(~\/|\.\/|\.(cursor|vscode|gemini|mcp|codex|devin|kiro|grok|github)|~[A-Za-z0-9_./-]*|[A-Za-z0-9_./-]+\.(json|jsonc|toml|yaml|yml))/;
+  const hostReadme = await readFile(join(root, 'console', 'docs', 'hosts', 'README.md'), 'utf8')
+  for (const host of INSTALL_HOSTS) {
+    const generated = generatedById.get(host.id)
+    assert.ok(generated, `R463 ${host.id} exists in src/hosts.generated.json`)
+    assert.ok(realConfigPath.test(generated!.configPath), `R463 ${host.id} has a real checked config path in the host registry`)
+    assert.equal(host.config, generated!.config, `R463 ${host.id} config equals the generated host registry config`)
+    assert.equal(host.docPath, generated!.docPath, `R463 ${host.id} doc path equals the generated host registry doc path`)
+    assert.ok(host.config.includes(INSTALL_ENDPOINT), `R463 ${host.id} config uses the documented remote endpoint`)
+    const doc = await readFile(join(root, host.docPath), 'utf8')
+    for (const path of host.paths) {
+      const jsonc = path.replace(/\.jsonc$/, '.json(c)')
+      assert.ok(doc.includes(path) || hostReadme.includes(path) || doc.includes(jsonc) || hostReadme.includes(jsonc), `R463 ${host.id} path comes from the host docs: ${path}`)
+    }
+    for (const command of host.commands) {
+      assert.ok(command.code.includes(INSTALL_ENDPOINT), `R463 ${host.id} command uses the documented endpoint`)
+      for (const line of command.code.split('\n')) {
+        const hermesAdd = host.id === 'hermes' && line === `hermes mcp add mcp-aio --url ${INSTALL_ENDPOINT} --auth oauth`
+        if (hermesAdd) {
+          assert.ok(doc.includes(`hermes mcp add mcp-aio --url ${INSTALL_ENDPOINT}`), 'R463 Hermes add command comes from hermes.md')
+          assert.ok(doc.includes('--auth oauth') && hostReadme.includes('--auth oauth'), 'R463 Hermes add --auth oauth comes from the docs')
+        } else {
+          assert.ok(doc.includes(line) || hostReadme.includes(line), `R463 ${host.id} command comes from the host docs: ${line}`)
+        }
+        assert.ok(!/aenv_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(line), `R463 ${host.id} command has no secret value`)
+      }
+    }
+  }
+  for (const excluded of ['inspector', 'openclaw', 'postman', 'microsoft-365-copilot']) {
+    assert.ok(!INSTALL_HOSTS.some((host) => host.id === excluded), `R463 ${excluded} is left out for lack of a verified config path`)
+    const generated = generatedById.get(excluded)
+    assert.ok(generated, `R463 ${excluded} is still in the generated host catalog`)
+    assert.equal(realConfigPath.test(generated!.configPath), false, `R463 ${excluded} registry configPath is not a real file path`)
+  }
+  assert.ok(!INSTALL_HOSTS.some((host) => /openclaw|postman|microsoft-365|inspector/i.test(`${host.id} ${host.label}`)), 'R463 excluded hosts are not listed in the chooser')
+  const hermes = INSTALL_HOSTS.find((host) => host.id === 'hermes')!
+  assert.equal(hermes.label, 'Hermes Agent', 'R463 Hermes Agent is labelled as its users expect')
+  assert.ok(hermes.config.includes('mcp_servers:') && hermes.config.includes('auth: oauth'), 'R463 Hermes config uses mcp_servers and auth: oauth')
+  assert.ok(hermes.commands.some((command) => command.code.includes('hermes mcp add') && command.code.includes('hermes mcp login') && command.code.includes('hermes mcp test') && command.code.includes('hermes mcp list')), 'R463 Hermes commands cover add, login, test and list')
+
+  const chooserEn = await readFile(join(root, 'src', 'i18n', 'copy', 'install-chooser-en.ts'), 'utf8')
+  const chooserPl = await readFile(join(root, 'src', 'i18n', 'copy', 'install-chooser-pl.ts'), 'utf8')
+  assert.equal(POLISH_RAW.test(chooserPl), false, 'R463 Polish chooser copy source uses only \\uXXXX escapes')
+  assert.ok(chooserPl.includes('\\u') && chooserPl.includes('u0142'), 'R463 Polish chooser copy is escaped')
+  for (const lang of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const source = await readFile(join(root, 'src', 'i18n', 'copy', `install-chooser-${lang}.ts`), 'utf8')
+    for (const id of installIds) {
+      assert.ok(
+        source.includes(`'${id}': {`) || source.includes(`\n    ${id}: {`),
+        `R463 ${lang} chooser has a copy block for ${id}`,
+      )
+    }
+    assert.ok(source.includes('panelAria:') && source.includes('copyAria:') && source.includes('success:'), `R463 ${lang} chooser has localized labels and success line`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(source), false, `R463 ${lang} chooser has no Polish-only diacritics`)
+    const lazySource = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
+    const cap = { en: 'En', pl: 'Pl', de: 'De', es: 'Es', fr: 'Fr', uk: 'Uk' }[lang]
+    assert.ok(lazySource.includes(`import { installChooser${cap} } from './install-chooser-${lang}'`), `R463 ${lang} lazy copy imports its chooser copy`)
+    assert.ok(lazySource.includes(`chooser: installChooser${cap},`), `R463 ${lang} lazy install copy exposes the chooser`)
+  }
+  assert.ok(chooserEn.includes('five tools'), 'R463 EN chooser success copy names the five tools in words')
+  const chooserComponent = await readFile(join(root, 'src', 'components', 'InstallChooser.tsx'), 'utf8')
+  for (const marker of [
+    'data-install-chooser', 'type="radio"', 'name="install-host"', 'grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-4',
+    'data-install-host-list', 'data-install-panel', 'overflow-x-auto', 'whitespace-pre', 'CopyButton',
+    'role="region"', 'aria-label={c.panelAria', 'ariaLabel={c.copyAria', 'c.success(active.label, tools)',
+    'INSTALL_ENDPOINT', 'INSTALL_LOCAL_STDIO', 'INSTALL_GATEWAY_TOOLS', 'INSTALL_HOSTS.map',
+  ]) {
+    assert.ok(chooserComponent.includes(marker), `R463 InstallChooser.tsx has ${marker}`)
+  }
+  assert.ok(!/https:\/\/mcp\.zielu\.uk/.test(chooserComponent), 'R463 chooser takes the endpoint from generated data, not a literal')
+  const installSection = await readFile(join(root, 'src', 'sections', 'Install.tsx'), 'utf8')
+  assert.ok(installSection.includes('<InstallChooser />'), 'R463 Install section renders the chooser')
+  const installData = await readFile(join(root, 'src', 'install-chooser-data.ts'), 'utf8')
+  for (const marker of ['install-chooser.generated.json', 'INSTALL_LOCAL_STDIO', 'INSTALL_GATEWAY_TOOLS', 'GENERATED_HOSTS', 'HOST_LABEL_OVERRIDES', 'console/docs/hosts']) {
+    assert.ok(installData.includes(marker), `R463 install-chooser-data.ts has ${marker}`)
+  }
+  const html = await readFile(join(root, 'index.html'), 'utf8')
+  const noscript = html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>'))
+  assert.ok(noscript.includes('Install for the agent you already use'), 'R463 noscript has the install chooser heading')
+  assert.ok(noscript.includes(INSTALL_ENDPOINT), 'R463 noscript names the remote endpoint')
+  assert.ok(noscript.includes('node console/dist-server/stdio.mjs --profile gateway'), 'R463 noscript names the local stdio command')
+  for (const host of INSTALL_HOSTS) {
+    assert.ok(noscript.includes(host.label), `R463 noscript lists ${host.label}`)
+    assert.ok(noscript.includes(host.paths[0]!), `R463 noscript gives ${host.id} config path`)
+    const configLines = host.config.split('\n').filter((line) => line.trim().length > 0)
+    for (const line of configLines) {
+      assert.ok(noscript.includes(line.replaceAll('&', '&amp;').replaceAll('<', '&lt;')), `R463 noscript shows ${host.id} config line: ${line}`)
+    }
+    assert.ok(noscript.includes(`${host.label}: mcp-aio connected with five tools:`), `R463 noscript gives ${host.id} success line`)
+  }
+  assert.ok(!/aenv_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(html), 'R463 index.html noscript has no secret value')
+
+  // R468: generated install chooser data from the host registry, installer paths and docs.
+  const chooserGeneratedPath = join(root, 'src', 'install-chooser.generated.json')
+  const chooserGeneratedText = await readFile(chooserGeneratedPath, 'utf8')
+  const chooserGenerated = JSON.parse(chooserGeneratedText) as {
+    generatedBy: string
+    sources: Record<string, string>
+    endpoint: string
+    localStdio: string
+    counts: { registry: number; included: number; excluded: number }
+    hosts: Record<string, { name: string; docPath: string; paths: string[]; config: string; commands: Array<{ id: string; file: string; code: string }> }>
+    excluded: Array<{ id: string; reason: string; registryConfigPath: string }>
+  }
+  assert.equal(chooserGenerated.generatedBy, 'scripts/install-chooser-data.mjs', 'R468 chooser data names its generator')
+  assert.equal(chooserGenerated.sources.hostConfigs, 'console/src/lib/agent-panel.ts', 'R468 chooser data records the host registry source')
+  assert.equal(chooserGenerated.sources.setupHosts, 'console/agent-env-mcp-server/src/setup-installer.ts', 'R468 chooser data records the installer host and path source')
+  assert.equal(chooserGenerated.sources.hostDocs, 'console/docs/hosts', 'R468 chooser data records the host docs source')
+  assert.equal(chooserGenerated.sources.installMatrix, 'console/scripts/install-matrix.mjs', 'R468 chooser data records the install matrix source')
+  assert.deepEqual(chooserGenerated.counts, { registry: 20, included: 16, excluded: 4 }, 'R468 chooser counts cover the full host registry')
+  assert.equal(chooserGenerated.endpoint, INSTALL_ENDPOINT, 'R468 chooser endpoint matches the generated registry endpoint')
+  assert.equal(chooserGenerated.endpoint, catalog.endpoint, 'R468 chooser endpoint matches src/hosts.generated.json')
+  assert.equal(chooserGenerated.localStdio, INSTALL_LOCAL_STDIO, 'R468 local stdio line comes from generated data')
+  assert.equal(POLISH_RAW.test(chooserGeneratedText), false, 'R468 generated chooser data contains no Polish diacritics')
+  assert.deepEqual(Object.keys(chooserGenerated.hosts), installIds, 'R468 generated chooser has the sixteen hosts in order')
+  for (const host of INSTALL_HOSTS) {
+    const generatedHost = chooserGenerated.hosts[host.id]
+    assert.ok(generatedHost, `R468 ${host.id} exists in the generated chooser data`)
+    assert.equal(host.docPath, generatedHost!.docPath, `R468 ${host.id} doc path comes from generated data`)
+    assert.deepEqual(host.paths, generatedHost!.paths, `R468 ${host.id} paths come from generated data`)
+    assert.equal(host.config, generatedHost!.config, `R468 ${host.id} config comes from generated data`)
+    assert.deepEqual(host.commands, generatedHost!.commands, `R468 ${host.id} commands come from generated data`)
+    assert.equal(host.label, host.id === 'windsurf' ? 'Windsurf (Devin Desktop)' : generatedHost!.name, `R468 ${host.id} label stays reader-facing prose`)
+    for (const command of host.commands) {
+      for (const line of command.code.split('\n')) {
+        const urls = [...line.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0])
+        for (const url of urls) {
+          assert.equal(url, chooserGenerated.endpoint, `R468 ${host.id} remote command URL matches the registry endpoint`)
+        }
+        const flags = [...line.matchAll(/(?:^|\s)(--[A-Za-z0-9-]+)/g)].map((match) => match[1]!)
+        for (const flag of flags) {
+          const hostDoc = await readFile(join(root, host.docPath), 'utf8')
+          assert.ok(hostDoc.includes(flag) || hostReadme.includes(flag), `R468 ${host.id} command flag ${flag} is documented in repository docs`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(
+    chooserGenerated.excluded.map((entry) => entry.id),
+    ['inspector', 'openclaw', 'postman', 'microsoft-365-copilot'],
+    'R468 four registry hosts without a verified config path are recorded as excluded',
+  )
+  for (const excluded of chooserGenerated.excluded) {
+    assert.ok(excluded.reason.includes(excluded.registryConfigPath), `R468 excluded ${excluded.id} records the registry reason`)
+    assert.ok(excluded.reason.includes('no verified config file path'), `R468 excluded ${excluded.id} reason explains the exclusion`)
+    assert.ok(!chooserGenerated.hosts[excluded.id], `R468 excluded ${excluded.id} is absent from generated hosts`)
+    assert.ok(!INSTALL_HOSTS.some((host) => host.id === excluded.id), `R468 excluded ${excluded.id} is absent from the chooser`)
+  }
+  assert.equal(INSTALL_LOCAL_STDIO, 'node console/dist-server/stdio.mjs --profile gateway', 'R468 local stdio line stays unchanged')
+  const localStdioTokens = INSTALL_LOCAL_STDIO.split(/\s+/)
+  assert.equal(localStdioTokens[0], 'node', 'R468 local stdio names the node runtime')
+  await access(join(root, localStdioTokens[1]!))
+  assert.ok(hostReadme.includes(localStdioTokens[1]!), 'R468 local stdio entry is named in console/docs/hosts/README.md')
+  assert.ok(hostReadme.includes(localStdioTokens[2]!) && hostReadme.includes(localStdioTokens[3]!), 'R468 local stdio flags exist in repository docs')
+  const setupInstallerSource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'setup-installer.ts'), 'utf8')
+  assert.ok(setupInstallerSource.includes(localStdioTokens[2]!) && setupInstallerSource.includes(`'${localStdioTokens[3]}'`), 'R468 local stdio flags exist in the installer')
+  assert.equal(new URL(INSTALL_ENDPOINT).searchParams.get('profile'), localStdioTokens[3], 'R468 local stdio profile matches the registry endpoint profile')
+
+  const {
+    buildInstallChooserData,
+    installChooserDataSource,
+  } = await import('../../scripts/lib/install-chooser-data.mjs')
+  const chooserDocs: Record<string, string> = {}
+  for (const name of (await readdir(join(root, 'console', 'docs', 'hosts'))).filter((item) => item.endsWith('.md'))) {
+    chooserDocs[`console/docs/hosts/${name}`] = await readFile(join(root, 'console', 'docs', 'hosts', name), 'utf8')
+  }
+  const rebuiltChooser = await buildInstallChooserData({
+    hostConfigsSource: await readFile(join(root, 'console', 'src', 'lib', 'agent-panel.ts'), 'utf8'),
+    setupInstallerSource,
+    configSnippetsSource: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'config-snippets.ts'), 'utf8'),
+    legacyHostsSource: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'hostconfig.ts'), 'utf8'),
+    installMatrixSource: await readFile(join(root, 'console', 'scripts', 'install-matrix.mjs'), 'utf8'),
+    docs: chooserDocs,
+    localStdioEntryExists: true,
+  })
+  assert.equal(
+    installChooserDataSource(rebuiltChooser),
+    chooserGeneratedText,
+    'R468 src/install-chooser.generated.json is fresh from the host registry, installer paths and host docs',
+  )
+  const chooserCheck = spawnSync(process.execPath, [join(root, 'scripts', 'install-chooser-data.mjs'), '--check'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  assert.equal(chooserCheck.status, 0, `R468 generator --check passes: ${chooserCheck.stderr}`)
+  assert.match(chooserCheck.stdout, /install-chooser-data: src\/install-chooser\.generated\.json matches the host registry/, 'R468 generator --check reports freshness')
+
+  const chooserDriftDir = await mkdtemp(join(tmpdir(), 'r468-chooser-drift-'))
+  try {
+    const driftInputs = [
+      'console/src/lib/agent-panel.ts',
+      'console/agent-env-mcp-server/src/setup-installer.ts',
+      'console/agent-env-mcp-server/src/config-snippets.ts',
+      'console/agent-env-mcp-server/src/hostconfig.ts',
+      'console/scripts/install-matrix.mjs',
+      'src/install-chooser.generated.json',
+      ...Object.keys(chooserDocs),
+    ]
+    for (const relative of driftInputs) {
+      await mkdir(dirname(join(chooserDriftDir, relative)), { recursive: true })
+      await copyFile(join(root, relative), join(chooserDriftDir, relative))
+    }
+    await mkdir(join(chooserDriftDir, 'console', 'dist-server'), { recursive: true })
+    await writeFile(join(chooserDriftDir, 'console', 'dist-server', 'stdio.mjs'), '// local stdio entry placeholder for the drift check\n')
+    const runChooserCheck = () => spawnSync(process.execPath, [join(root, 'scripts', 'install-chooser-data.mjs'), '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: chooserDriftDir },
+    })
+    const driftFresh = runChooserCheck()
+    assert.equal(driftFresh.status, 0, `R468 generator --check passes in the temporary tree: ${driftFresh.stderr}`)
+    const panelDriftPath = join(chooserDriftDir, 'console', 'src', 'lib', 'agent-panel.ts')
+    const panelDriftSource = await readFile(panelDriftPath, 'utf8')
+    assert.ok(panelDriftSource.includes("configPath: '.cursor/mcp.json'"), 'R468 drift test finds the cursor registry path')
+    await writeFile(panelDriftPath, panelDriftSource.replace("configPath: '.cursor/mcp.json'", "configPath: '.cursor/mcp.drift.json'"))
+    const driftRun = runChooserCheck()
+    assert.notEqual(driftRun.status, 0, 'R468 generator --check fails when a registry path drifts')
+    assert.match(driftRun.stderr, /install-chooser-data: .*stale/, 'R468 generator names the stale chooser data')
+  } finally {
+    await rm(chooserDriftDir, { recursive: true, force: true })
+  }
+
+  const chooserPackage = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as { scripts: { build: string } }
+  const buildScript = chooserPackage.scripts.build
+  assert.ok(buildScript.includes('node scripts/install-chooser-data.mjs'), 'R468 site build regenerates install chooser data')
+  assert.ok(buildScript.indexOf('install-chooser-data.mjs') > buildScript.indexOf('hosts-catalog.mjs'), 'R468 chooser data runs after the host catalogue')
+  assert.ok(buildScript.indexOf('install-chooser-data.mjs') < buildScript.indexOf('build-id.mjs'), 'R468 chooser data runs before the build-id check')
+  const chooserVerifyGenerated = await readFile(join(root, 'console', 'scripts', 'verify-generated.mts'), 'utf8')
+  assert.ok(chooserVerifyGenerated.includes("id: 'site-install-chooser'"), 'R468 verify:generated includes the install chooser gate')
+  assert.ok(chooserVerifyGenerated.includes("artifact: 'src/install-chooser.generated.json'"), 'R468 verify:generated names install-chooser.generated.json')
+  assert.ok(chooserVerifyGenerated.includes("command: 'node scripts/install-chooser-data.mjs --check'"), 'R468 verify:generated runs the chooser generator check')
+
+  // R464: code-intelligence section with real symbol_trace and code_impact examples.
+  assert.deepEqual([...CODE_INTELLIGENCE_TOOLS], ['symbol_trace', 'code_impact'], 'R464 names both code-intelligence tools')
+  assert.equal(CODE_INTELLIGENCE_GROUP, 'files', 'R464 group matches the tool registry')
+  assert.deepEqual([...CODE_INTELLIGENCE_PROFILES], ['orchestrator', 'full'], 'R464 standard profiles match the registry')
+  const catalogData = await readFile(join(root, 'src', 'catalog-data.ts'), 'utf8')
+  for (const tool of CODE_INTELLIGENCE_TOOLS) {
+    const toolLine = catalogData.split('\n').find((line) => line.includes(`name: "${tool}"`))
+    assert.ok(toolLine, `R464 ${tool} exists in src/catalog-data.ts`)
+    assert.ok(toolLine.includes('groups: ["files"]'), `R464 ${tool} is in the files group`)
+    assert.ok(toolLine.includes('profiles: ["orchestrator","full"]'), `R464 ${tool} is in the standard orchestrator and full profiles`)
+    assert.ok(toolLine.includes('Side effects: read-only.'), `R464 ${tool} is read-only`)
+  }
+  for (const path of [CODE_INTELLIGENCE_DOC, CODE_INTELLIGENCE_PROOF]) {
+    await access(join(root, path))
+  }
+  const r472Proof = await readFile(join(root, CODE_INTELLIGENCE_PROOF), 'utf8')
+  for (const term of [
+    'console/agent-env-mcp-server/src/lib/code-health.ts:417',
+    'console/agent-env-mcp-server/src/tools/symbols.ts:10',
+    'symbols.ts:643',
+    '298 files scanned',
+    'direct_import',
+    'score 50',
+  ]) {
+    assert.ok(r472Proof.includes(term), `R464 r472 proof backs ${term}`)
+  }
+  const codeHealthLines = (await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'lib', 'code-health.ts'), 'utf8')).split('\n')
+  assert.ok(codeHealthLines[416]?.includes('export async function analyzeCodeHealth('), 'R464 analyzeCodeHealth is defined at code-health.ts:417')
+  const symbolsLines = (await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'symbols.ts'), 'utf8')).split('\n')
+  assert.ok(symbolsLines[9]?.includes('analyzeCodeHealth,'), 'R464 analyzeCodeHealth is imported at symbols.ts:10')
+  const registerSymbolLine = symbolsLines.findIndex((line) => line.includes('export function registerSymbolTools(')) + 1
+  const analyzeCodeHealthCallLine = symbolsLines.findIndex((line) => line.includes('const data = await analyzeCodeHealth(')) + 1
+  assert.ok(registerSymbolLine > 0 && symbolsLines[registerSymbolLine - 1]?.includes('export function registerSymbolTools('), 'R464 registerSymbolTools declaration line is discoverable in symbols.ts')
+  assert.ok(analyzeCodeHealthCallLine > 0 && symbolsLines[analyzeCodeHealthCallLine - 1]?.includes('const data = await analyzeCodeHealth('), 'R464 analyzeCodeHealth call line is discoverable in symbols.ts')
+  assert.ok(CODE_INTELLIGENCE_IMPACT_OUTPUT.includes(`"line": ${registerSymbolLine}`), `R464 code_impact example points at the real registerSymbolTools declaration line (${registerSymbolLine})`)
+  assert.ok(CODE_INTELLIGENCE_SYMBOL_OUTPUT.includes(`"line": ${analyzeCodeHealthCallLine}`), `R464 symbol_trace example points at the real analyzeCodeHealth call line (${analyzeCodeHealthCallLine})`)
+  assert.equal(CODE_INTELLIGENCE_COMMANDS.symbol_trace, 'symbol_trace {"symbol":"analyzeCodeHealth","path":"console/agent-env-mcp-server/src","maxResults":5}', 'R464 trace command matches the real run input')
+  assert.equal(CODE_INTELLIGENCE_COMMANDS.code_impact, 'code_impact {"symbol":"analyzeCodeHealth","maxResults":5}', 'R464 impact command matches the real run input')
+  for (const term of [
+    '"file": "console/agent-env-mcp-server/src/lib/code-health.ts"',
+    '"line": 417',
+    '"kind": "definition"',
+    '"file": "console/agent-env-mcp-server/src/tools/symbols.ts"',
+    '"line": 10',
+    '"kind": "import"',
+    `"line": ${analyzeCodeHealthCallLine}`,
+    '"kind": "reference"',
+    '"filesScanned": 298',
+    '"partial": true',
+    'result is partial.',
+  ]) {
+    assert.ok(CODE_INTELLIGENCE_SYMBOL_OUTPUT.includes(term), `R464 symbol_trace example shows ${term}`)
+  }
+  assert.ok(CODE_INTELLIGENCE_SYMBOL_OUTPUT.includes('\n  ...\n'), 'R464 symbol_trace example is marked shortened')
+  for (const term of [
+    '"file": "console/agent-env-mcp-server/src/tools/symbols.ts"',
+    '"reason": "direct_import"',
+    '"name": "registerSymbolTools"',
+    `"line": ${registerSymbolLine}`,
+    '"score": 50',
+    '"rank": 1',
+    '"filesScanned": 417',
+    '"partial": true',
+    '"truncated": true',
+    'result is partial.',
+  ]) {
+    assert.ok(CODE_INTELLIGENCE_IMPACT_OUTPUT.includes(term), `R464 code_impact example shows ${term}`)
+  }
+  assert.ok(CODE_INTELLIGENCE_IMPACT_OUTPUT.includes('\n  ...\n'), 'R464 code_impact example is marked shortened')
+  const ciCopies: Record<string, string> = {}
+  for (const lang of LANGS) {
+    const copy = await readFile(join(root, 'src', 'i18n', 'copy', `code-intelligence-${lang}.ts`), 'utf8')
+    ciCopies[lang] = copy
+    assert.ok(copy.includes('symbols.ts:643'), lang + ' summary points to the current analyzeCodeHealth call')
+    if (lang === 'en') {
+      assert.ok(copy.includes('export type CodeIntelligenceCopy = {'), 'en code-intelligence copy exports the shared type')
+    } else {
+      assert.ok(copy.includes("import type { CodeIntelligenceCopy } from './code-intelligence-en'"), `${lang} code-intelligence copy uses the shared type`)
+    }
+    for (const marker of [
+      'eyebrow:', 'title:', 'sub:', 'realBadge:', 'realNote:', 'excerptLabel:', 'inputLabel:',
+      'symbolAsk:', 'impactAsk:', 'symbolSummary:', 'impactSummary:', 'copyAria:', 'outputAria:',
+      'readOnlyTitle:', 'readOnlyBody:', 'groupLabel:', 'profilesLabel:', 'limitsTitle:', 'limits: [', 'sourceLabel:',
+    ]) {
+      assert.ok(copy.includes(marker), `${lang} code-intelligence copy has ${marker}`)
+    }
+    if (lang === 'pl') {
+      assert.equal(POLISH_RAW.test(copy), false, 'pl code-intelligence copy has no raw Polish diacritics')
+      assert.ok(copy.includes('\\u017c'), 'pl code-intelligence copy uses \\uXXXX escapes')
+    } else {
+      assert.equal(POLISH_ONLY.test(copy), false, `${lang} code-intelligence copy has no Polish-only diacritics`)
+    }
+    const lazy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
+    const cap = `${lang[0]!.toUpperCase()}${lang.slice(1)}`
+    assert.ok(lazy.includes(`import { codeIntelligence${cap} } from './code-intelligence-${lang}'`), `${lang} lazy copy imports code intelligence`)
+    assert.ok(lazy.includes(`codeIntelligence: codeIntelligence${cap},`), `${lang} lazy copy exposes code intelligence`)
+  }
+  assert.ok(ciCopies.pl.includes('\\u00b7'), 'pl code-intelligence copy escapes the middle dot')
+  assert.ok(ciCopies.en.includes('orchestrator and full'), 'en copy names the standard profiles')
+  assert.ok(ciCopies.en.includes('read-only'), 'en copy states read-only')
+  assert.ok(ciCopies.en.includes('need no setup'), 'en copy states no setup')
+  assert.ok(ciCopies.en.includes('A hit is a hint, not proof'), 'en copy states the hint limit')
+  assert.ok(ciCopies.en.includes('Dynamic imports and string-built paths are not seen'), 'en copy states the dynamic limit')
+  assert.ok(ciCopies.en.includes('partial: true'), 'en copy states the partial limit')
+  const ciSection = await readFile(join(root, 'src', 'sections', 'CodeIntelligence.tsx'), 'utf8')
+  for (const marker of [
+    'data-code-intelligence', 'SectionHeading', 'CopyButton', 'data-code-intelligence-output={example.tool}',
+    'ariaLabel={c.copyAria(example.tool)}', 'role="region"', 'tabIndex={0}', 'whitespace-pre-wrap', 'break-words',
+    'CODE_INTELLIGENCE_SYMBOL_OUTPUT', 'CODE_INTELLIGENCE_IMPACT_OUTPUT', 'CODE_INTELLIGENCE_PROFILES.map',
+    'CODE_INTELLIGENCE_DOC', 'CODE_INTELLIGENCE_PROOF', 'data-code-intelligence-note', 'data-code-intelligence-limits',
+  ]) {
+    assert.ok(ciSection.includes(marker), `R464 CodeIntelligence.tsx has ${marker}`)
+  }
+  const ciLayouts = await readFile(join(root, 'src', 'sections', 'layouts.ts'), 'utf8')
+  assert.ok(ciLayouts.includes("'code-intelligence'"), 'R464 section order includes code-intelligence')
+  assert.ok(ciLayouts.includes("s('code-intelligence', 'CodeIntelligence', 'duo', 'tall'"), 'R464 layout spec matches the section rhythm')
+  const ciHome = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
+  for (const marker of ["deferred('code-intelligence'", "import('../sections/CodeIntelligence')", "'code-intelligence': LazyCodeIntelligence"]) {
+    assert.ok(ciHome.includes(marker), `R464 Home.tsx has ${marker}`)
+  }
+  const ciData = await readFile(join(root, 'src', 'code-intelligence-data.ts'), 'utf8')
+  for (const marker of [
+    'String.raw', 'r472-symbol-trace-code-impact.md', 'console/docs/code-intelligence.md',
+    'CODE_INTELLIGENCE_GROUP', 'CODE_INTELLIGENCE_PROFILES', 'CODE_INTELLIGENCE_COMMANDS',
+  ]) {
+    assert.ok(ciData.includes(marker), `R464 code-intelligence-data.ts has ${marker}`)
+  }
+
+  // R465: profile picker with real tools/list cost numbers from the generated report.
+  const profileCost = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
+  const expectedProfileCosts = [
+    ['gateway', 5, 2270],
+    ['minimal', 22, 11459],
+    ['coding', 40, 19420],
+    ['orchestrator', 62, 35187],
+    ['research', 181, 82669],
+    ['ops', 231, 106411],
+    ['full', 399, 185495],
+  ]
+  assert.equal(profileCost.profiles.length, 7, 'R465 generated profile report has seven profiles')
+  assert.equal(profileCost.tokenEstimate, 'ceil(jsonChars / 4)', 'R465 generated report states the token estimate rule')
+  assert.equal(profileCost.generatedAt, tokenCostData.generatedAt, 'R465 generated report has the same recorded generation time')
+  assert.deepEqual(
+    profileCost.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
+    expectedProfileCosts,
+    'R465 profile cost rows match the generated report',
+  )
+  const r465ProofPath = join(root, 'console', 'docs', 'proof', 'r465-site-profile-costs.md')
+  await access(r465ProofPath)
+  const r465Proof = await readFile(r465ProofPath, 'utf8')
+  for (const term of [
+    'src/profile-token-cost.generated.json',
+    '5c065853d4a74115a94b30bec8fe89ca4ab3bb5a',
+    '2026-12-23T00:52:52.339Z',
+    '170,186',
+    '2,270',
+    '172,456',
+    'gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full',
+  ]) {
+    assert.ok(r465Proof.includes(term), `R465 proof records ${term}`)
+  }
+  const gatewayGatewaySource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'env.ts'), 'utf8')
+  const gatewayProfileBlock = gatewayGatewaySource.slice(gatewayGatewaySource.indexOf("id: 'gateway'"), gatewayGatewaySource.indexOf("id: 'minimal'"))
+  assert.ok(gatewayProfileBlock.includes("extraTools: ['tool_search', 'submit_feedback']"), 'R465 gateway profile carries tool_search')
+  assert.ok(gatewayGatewaySource.includes("tools: ['tool_dispatch', 'code_mode_exec', 'tool_describe']"), 'R465 gateway group carries tool_dispatch and tool_describe')
+  const runtimeSource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'runtime.ts'), 'utf8')
+  assert.ok(runtimeSource.includes('getToolCatalog: () => dispatchCatalogRegistry'), 'R465 tool_search reads the dispatchable catalogue')
+  assert.ok(runtimeSource.includes('listDispatchableCatalog: () => dispatchCatalogRegistry'), 'R465 gateway dispatch reads the dispatchable catalogue')
+  assert.ok(runtimeSource.includes('isToolDispatchable: (tool) => handlerRegistry.has(tool)'), 'R465 gateway dispatch checks the handler registry')
+  assert.ok(runtimeSource.includes('enableHiddenDispatch = !options?.allowedGroups || options.allowedGroups.includes(\'gateway\')'), 'R465 gateway enables hidden dispatch for the whole catalogue')
+  const gatewayToolsSource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'gateway.ts'), 'utf8')
+  assert.ok(gatewayToolsSource.includes("'tool_search'") || gatewayToolsSource.includes('tool_dispatch'), 'R465 gateway implementation exists')
+  const sourcesToolsSource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'sources.ts'), 'utf8')
+  assert.ok(sourcesToolsSource.includes("extra?.getToolCatalog") && sourcesToolsSource.includes("const liveCatalog = extra?.getToolCatalog"), 'R465 tool_search searches the live dispatchable catalogue')
+  const profileGuideSource = await readFile(join(root, 'src', 'sections', 'ProfileGuide.tsx'), 'utf8')
+  for (const marker of [
+    'from \'../profile-token-cost.generated.json\'',
+    'import { Bars }',
+    'data-profile-guide',
+    'data-profile-guide-start="gateway"',
+    'data-profile-guide-start="code"',
+    'g.codeOr',
+    'data-profile-guide-worth',
+    'data-profile-guide-chart',
+    'data-profile-guide-saving',
+    'data-profile-guide-tradeoff',
+    'data-profile-guide-source',
+    'data-profile-guide-row={row.id}',
+    'data-profile-guide-card={row.id}',
+    'data-profile-guide-badge={row.id}',
+    'data-profile-guide-tools={row.id}',
+    'data-profile-guide-tokens={row.id}',
+    'sm:hidden',
+    'hidden max-w-full sm:block',
+    'whitespace-nowrap',
+    'tone: \'proof\'',
+    'tone: \'amber\'',
+    'max={full.estimatedTokens}',
+  ]) {
+    assert.ok(profileGuideSource.includes(marker), `R465 ProfileGuide.tsx has ${marker}`)
+  }
+  assert.equal(profileGuideSource.includes('MEASURED'), false, 'R465 profile section does not use the old hand-measured manifest')
+  assert.equal(POLISH_RAW.test(profileGuideSource), false, 'R465 profile section source has no Polish diacritics')
+  const homeSource465 = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
+  assert.ok(homeSource465.includes("deferred('profiles'") && homeSource465.includes("import('../sections/ProfileGuide')"), 'R465 profile section stays lazy-loaded')
+  const layoutsSource465 = await readFile(join(root, 'src', 'sections', 'layouts.ts'), 'utf8')
+  assert.ok(layoutsSource465.includes("s('profiles', 'ProfileGuide', 'table', 'mid'"), 'R465 profile section keeps its layout and rhythm')
+  assert.ok(layoutsSource465.includes('real tools/list token costs'), 'R465 layout metadata names the real cost source')
+  const profileGuideCopies: Record<string, any> = {}
+  for (const code of LANGS) profileGuideCopies[code] = (await lazyFor(code)).profileGuide
+  const profileGuideShape = featureShape(profileGuideCopies.en)
+  for (const code of LANGS) {
+    const copy = profileGuideCopies[code]
+    assert.ok(copy, `${code} lazy copy has profileGuide`)
+    assert.deepEqual(featureShape(copy), profileGuideShape, `${code} profileGuide copy has the same shape as EN`)
+    assert.ok(copy.head.sub('2026-12-23', '2,270', '185,495').includes('2,270'), `${code} profileGuide sub includes gateway cost`)
+    assert.ok(copy.head.sub('2026-12-23', '2,270', '185,495').includes('185,495'), `${code} profileGuide sub includes full cost`)
+    assert.ok(copy.worthLine.includes('research') && copy.worthLine.includes('ops') && copy.worthLine.includes('full'), `${code} profileGuide worth line names research, ops and full`)
+    assert.ok(copy.tradeoffLine.includes('tool_search') && copy.tradeoffLine.includes('tool_describe') && copy.tradeoffLine.includes('tool_dispatch'), `${code} profileGuide trade-off names the gateway tools`)
+    assert.ok(copy.tradeoffLine.includes('gateway'), `${code} profileGuide trade-off names gateway`)
+    assert.ok(typeof copy.codeOr === 'string' && copy.codeOr.trim().length > 0, `${code} profileGuide separates coding and orchestrator with a word`)
+    assert.equal(copy.source.links.length, 2, `${code} profileGuide source lists the generated report and report doc`)
+    assert.ok(copy.source.links.some((link: any) => link.label === 'profile-token-cost.generated.json'), `${code} profileGuide links the generated report`)
+    assert.ok(copy.source.links.some((link: any) => link.label === 'profile-token-cost.md'), `${code} profileGuide links the report doc`)
+    assert.equal(copy.use.gateway.length > 0 && copy.use.minimal.length > 0 && copy.use.coding.length > 0 && copy.use.orchestrator.length > 0 && copy.use.research.length > 0 && copy.use.ops.length > 0 && copy.use.full.length > 0, true, `${code} profileGuide describes all seven profiles`)
+    if (code !== 'en') assert.notEqual(copy.head.title, profileGuideCopies.en.head.title, `${code} profileGuide title is translated`)
+    if (code !== 'pl') assert.equal(POLISH_ONLY.test(JSON.stringify(copy)), false, `${code} profileGuide copy has no Polish-only diacritics`)
+  }
+  const pgEn = profileGuideCopies.en
+  assert.ok(pgEn.head.title.includes('Which profile should I use'), 'R465 EN title answers which profile to use')
+  assert.ok(pgEn.head.sub('2026-12-23', '2,270', '185,495').includes('gateway') && pgEn.head.sub('2026-12-23', '2,270', '185,495').includes('coding or orchestrator'), 'R465 EN sub names gateway and coding/orchestrator starting points')
+  assert.ok(pgEn.startGateway.includes('always-on') && pgEn.startCode.includes('Code work'), 'R465 EN start badges name always-on and code work')
+  assert.ok(pgEn.worthLine.includes('worth the cost'), 'R465 EN worth line states when to go bigger')
+  assert.ok(pgEn.tradeoffLine.includes('every turn'), 'R465 EN trade-off states the per-turn context cost')
+  assert.ok(pgEn.tradeoffLine.includes('same permitted tools'), 'R465 EN trade-off states the same permitted tools remain reachable')
+  assert.ok(pgEn.tradeoffLine.includes('extra round trips'), 'R465 EN trade-off states the extra round-trip cost')
+  assert.ok(pgEn.savingLine('183,225', '82', '2,270', '185,495').includes('183,225'), 'R465 EN saving line includes the real token difference')
+  assert.ok(pgEn.chartNote('ceil(jsonChars / 4)').includes('ceil(jsonChars / 4)'), 'R465 EN chart note states the token rule')
+  const lazyPlSource465 = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
+  const plProfileGuideBlock = lazyPlSource465.slice(lazyPlSource465.indexOf('  profileGuide: {'), lazyPlSource465.indexOf('  pricing: {', lazyPlSource465.indexOf('  profileGuide: {')))
+  assert.ok(plProfileGuideBlock.length > 0, 'R465 polish lazy copy has the profileGuide block')
+  assert.equal(POLISH_RAW.test(plProfileGuideBlock), false, 'R465 polish profileGuide copy has no raw Polish diacritics')
+  assert.equal(/[^\x00-\x7F]/.test(plProfileGuideBlock), false, 'R465 polish profileGuide copy is escape-only')
+  assert.ok(/\\u[0-9a-f]{4}/.test(plProfileGuideBlock), 'R465 polish profileGuide copy carries unicode escapes')
+
+  const { ProfileGuide } = await import('../../src/sections/ProfileGuide.tsx')
+  const expectedIds = expectedProfileCosts.map(([id]) => String(id))
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(ProfileGuide),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 40 && container.querySelectorAll('[data-profile-guide-row]').length !== 7; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#profiles[data-profile-guide]'), `${lang}: profile picker renders`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-profile-guide-row]')).map((el) => el.getAttribute('data-profile-guide-row')),
+      expectedIds,
+      `${lang}: seven desktop profile rows render cheapest first`,
+    )
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-profile-guide-card]')).map((el) => el.getAttribute('data-profile-guide-card')),
+      expectedIds,
+      `${lang}: seven phone profile cards render cheapest first`,
+    )
+    const digits = (value: string | null | undefined) => (value ?? '').replace(/[^0-9]/g, '')
+    for (const [id, tools, tokens] of expectedProfileCosts) {
+      assert.equal(digits(container.querySelector(`[data-profile-guide-tools="${id}"]`)?.textContent), String(tools), `${lang}: ${id} tools match the generated report`)
+      assert.equal(digits(container.querySelector(`[data-profile-guide-tokens="${id}"]`)?.textContent), String(tokens), `${lang}: ${id} tokens match the generated report`)
+    }
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-profile-guide-badge]')).map((el) => el.getAttribute('data-profile-guide-badge')),
+      ['gateway', 'coding', 'orchestrator'],
+      `${lang}: start badges mark gateway, coding and orchestrator`,
+    )
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-profile-guide-card-badge]')).map((el) => el.getAttribute('data-profile-guide-card-badge')),
+      ['gateway', 'coding', 'orchestrator'],
+      `${lang}: phone start badges mark gateway, coding and orchestrator`,
+    )
+    assert.ok(container.querySelector('[data-profile-guide-start="gateway"]')?.textContent?.includes('tool_search'), `${lang}: gateway start card names tool_search`)
+    assert.ok(container.querySelector('[data-profile-guide-start="code"]')?.textContent?.includes('orchestrator'), `${lang}: code start card names orchestrator`)
+    const worth = container.querySelector('[data-profile-guide-worth]')?.textContent ?? ''
+    assert.ok(worth.includes('research') && worth.includes('ops') && worth.includes('full'), `${lang}: worth line names research, ops and full`)
+    const savingText = digits(container.querySelector('[data-profile-guide-saving]')?.textContent)
+    assert.ok(savingText.includes('183225') && savingText.includes('82'), `${lang}: saving line shows the real difference and ratio`)
+    const chartSvg = container.querySelector('[data-profile-guide-chart] svg')
+    assert.ok(chartSvg, `${lang}: saving chart uses the shared Bars SVG`)
+    const chartDesc = digits(chartSvg?.querySelector('desc')?.textContent)
+    assert.ok(chartDesc.includes('2270') && chartDesc.includes('185495'), `${lang}: chart desc carries gateway and full token values`)
+    const tradeoff = container.querySelector('[data-profile-guide-tradeoff]')?.textContent ?? ''
+    assert.ok(tradeoff.includes('tool_search') && tradeoff.includes('tool_describe') && tradeoff.includes('tool_dispatch'), `${lang}: trade-off names the gateway reach tools`)
+    const sourceLinks = Array.from(container.querySelectorAll('[data-profile-guide-source] a')).map((el) => el.getAttribute('href') ?? '')
+    assert.ok(sourceLinks.some((href) => href.endsWith('/src/profile-token-cost.generated.json')), `${lang}: source links the generated report`)
+    assert.ok(sourceLinks.some((href) => href.endsWith('/console/docs/profile-token-cost.md')), `${lang}: source links the report doc`)
+    await act(async () => {
+      rootEl.unmount()
+    })
+    container.remove()
+  }
+
+  /* R477: memory and search section, data drift, six-language copy and render. */
+  const memorySectionSource = await readFile(join(root, 'src', 'sections', 'MemorySearch.tsx'), 'utf8')
+  const memoryGenSource = await readFile(join(root, 'scripts', 'memory-data.mjs'), 'utf8')
+  const memoryData = JSON.parse(await readFile(join(root, 'src', 'memory.generated.json'), 'utf8'))
+  assert.equal(POLISH_RAW.test(memorySectionSource), false, 'R477 memory section source has no Polish diacritics')
+  assert.equal(POLISH_RAW.test(memoryGenSource), false, 'R477 memory generator source has no Polish diacritics')
+  assert.equal(POLISH_RAW.test(JSON.stringify(memoryData)), false, 'R477 generated memory data has no Polish diacritics')
+  assert.ok(memorySectionSource.includes("from '../memory.generated.json'"), 'R477 memory section reads the generated memory data')
+  assert.ok(memorySectionSource.includes('useLazyCopy'), 'R477 memory section uses six-language lazy copy')
+  assert.ok(memorySectionSource.includes('aria-labelledby='), 'R477 memory section has an accessible heading')
+  for (const marker of [
+    'data-memory-search',
+    'data-memory-demo',
+    'data-memory-demo-question',
+    'data-memory-demo-answer',
+    'data-memory-card',
+    'data-memory-isolation',
+    'data-memory-profiles',
+    'data-memory-stats',
+    'data-memory-stat=',
+    'data-memory-source',
+    'memory-demo-q',
+    'memory-demo-a',
+    'memory-demo-arrow-line',
+  ]) {
+    assert.ok(memorySectionSource.includes(marker), `R477 MemorySearch.tsx has ${marker}`)
+  }
+  const memoryCss = await readFile(join(root, 'src', 'styles.css'), 'utf8')
+  assert.ok(memoryCss.includes('@keyframes memory-demo-q') && memoryCss.includes('@keyframes memory-demo-a'), 'R477 memory demo uses CSS keyframes')
+  assert.ok(memoryCss.includes('@keyframes memory-demo-line'), 'R477 memory arrow draws with CSS')
+  const memoryMotion = memoryCss.slice(memoryCss.indexOf('.memory-demo-q {'))
+  assert.ok(memoryMotion.includes('@media (prefers-reduced-motion: reduce)'), 'R477 memory demo has a reduced-motion rule')
+  assert.ok(memoryMotion.includes('animation: none !important') && memoryMotion.includes('opacity: 1 !important'), 'R477 reduced motion leaves both cards visible')
+  assert.ok(!memoryCss.includes('motion/react'), 'R477 memory demo adds no animation library')
+
+  const memoryPkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  assert.ok(String(memoryPkg.scripts?.build ?? '').includes('node scripts/memory-data.mjs'), 'R477 root build runs the memory generator')
+  const memoryVerify = await readFile(join(root, 'console', 'scripts', 'verify-generated.mts'), 'utf8')
+  assert.ok(memoryVerify.includes("id: 'site-memory'"), 'R477 verify:generated includes the memory gate')
+  assert.ok(memoryVerify.includes("artifact: 'src/memory.generated.json'"), 'R477 verify:generated names memory.generated.json')
+  assert.ok(memoryVerify.includes("command: 'node scripts/memory-data.mjs --check'"), 'R477 verify:generated runs the memory generator check')
+  const memoryCheck = spawnSync(process.execPath, [join(root, 'scripts', 'memory-data.mjs'), '--check'], { cwd: root, encoding: 'utf8' })
+  assert.equal(memoryCheck.status, 0, `R477 memory-data --check passes: ${memoryCheck.stderr || memoryCheck.stdout}`)
+
+  assert.equal(memoryData.group, 'memory', 'R477 memory group is memory')
+  assert.equal(memoryData.toolCount, 6, 'R477 memory group has 6 tools')
+  assert.deepEqual(memoryData.tools, ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete', 'memory_consolidate'], 'R477 memory tool names match the registry')
+  assert.equal(memoryData.profileCount, 6, 'R477 six profiles list memory tools directly')
+  assert.deepEqual(memoryData.profiles.map((p: any) => `${p.id}:${p.count}`), ['minimal:6', 'coding:5', 'orchestrator:6', 'research:6', 'ops:6', 'full:6'], 'R477 per-profile memory tool counts')
+  assert.deepEqual(memoryData.profiles.find((p: any) => p.id === 'coding').tools, ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'], 'R477 coding profile leaves out memory_consolidate')
+  assert.equal(memoryData.gateway.directTools, 0, 'R477 gateway lists no direct memory tool')
+  assert.deepEqual(memoryData.gateway.reachTools, ['tool_search', 'tool_describe', 'tool_dispatch'], 'R477 gateway reach tools')
+  const memorySource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'memory.ts'), 'utf8')
+  for (const tool of memoryData.tools) assert.ok(memorySource.includes(`'${tool}',`), `R477 source registers ${tool}`)
+  assert.equal(memoryData.limits.keyMax, 200, 'R477 key max')
+  assert.equal(memoryData.limits.valueMax, 100000, 'R477 value max')
+  assert.equal(memoryData.limits.tagMax, 40, 'R477 tag chars max')
+  assert.equal(memoryData.limits.tagsMax, 20, 'R477 tags max')
+  assert.equal(memoryData.limits.search.queryMax, 400, 'R477 search query max')
+  assert.equal(memoryData.limits.search.tagMax, 60, 'R477 search tag max')
+  assert.equal(memoryData.limits.search.excerptChars, 220, 'R477 search excerpt chars')
+  assert.equal(memoryData.limits.search.excerptBefore, 40, 'R477 search excerpt context')
+  assert.equal(memoryData.limits.search.defaultLimit, 20, 'R477 search default limit')
+  assert.equal(memoryData.limits.search.maxLimit, 100, 'R477 search max limit')
+  assert.equal(memoryData.limits.search.includeSupersededDefault, false, 'R477 superseded notes hidden by default')
+  assert.deepEqual(memoryData.limits.search.scoring, { fullQueryKey: 10, fullQueryTags: 6, fullQueryValue: 5, termKey: 4, termTags: 3, termValue: 2 }, 'R477 search scoring matches the store')
+  assert.equal(memoryData.limits.list.prefixMax, 200, 'R477 list prefix max')
+  assert.equal(memoryData.limits.list.defaultLimit, 50, 'R477 list default limit')
+  assert.equal(memoryData.limits.list.maxLimit, 500, 'R477 list max limit')
+  assert.equal(memoryData.limits.list.prefixFilter, true, 'R477 list has a prefix filter')
+  assert.equal(memoryData.limits.duplicateThreshold, 0.85, 'R477 near-duplicate Jaccard threshold')
+  assert.equal(memoryData.limits.consolidate.keysMin, 2, 'R477 consolidate keys min')
+  assert.equal(memoryData.limits.consolidate.keysMax, 50, 'R477 consolidate keys max')
+  assert.equal(memoryData.limits.consolidate.limitDefault, 20, 'R477 consolidate limit default')
+  assert.equal(memoryData.limits.consolidate.limitMax, 50, 'R477 consolidate limit max')
+  assert.equal(memoryData.limits.consolidate.staleDaysDefault, 90, 'R477 consolidate stale default')
+  assert.equal(memoryData.limits.consolidate.staleDaysMax, 3650, 'R477 consolidate stale max')
+  assert.equal(memoryData.limits.consolidate.compareNotesMax, 500, 'R477 consolidate compare cap')
+  assert.equal(memoryData.isolation.namespace, 'parent path before the last slash', 'R477 namespace is the parent path')
+  assert.equal(memoryData.isolation.dedupeScoped, true, 'R477 dedupe is scoped to a namespace')
+  assert.equal(memoryData.isolation.supersedeScoped, true, 'R477 supersession is scoped to a namespace')
+  assert.equal(memoryData.rag.tool, 'rag_search', 'R477 recall tool is rag_search')
+  assert.equal(memoryData.rag.group, 'rag', 'R477 rag_search lives in group rag')
+  assert.deepEqual(memoryData.rag.profiles, ['research', 'full'], 'R477 rag_search profiles are research and full')
+  assert.equal(memoryData.rag.queryMax, 1000, 'R477 rag_search query max')
+  assert.equal(memoryData.rag.limitDefault, 8, 'R477 rag_search default limit')
+  assert.equal(memoryData.rag.limitMax, 25, 'R477 rag_search max limit')
+  assert.equal(memoryData.rag.constants.indexMaxChunks, 8192, 'R477 RAG chunk cap')
+  assert.equal(memoryData.rag.constants.vectorMaxEntries, 8192, 'R477 RAG vector entry cap')
+  assert.equal(memoryData.rag.constants.indexMaxBytes, 16 * 1024 * 1024, 'R477 RAG text byte cap')
+  assert.equal(memoryData.rag.constants.vectorMaxBytes, 12 * 1024 * 1024, 'R477 RAG vector byte cap')
+  assert.equal(memoryData.rag.constants.vectorMinCosine, 0.25, 'R477 vector-only minimum cosine')
+  assert.equal(memoryData.rag.constants.vectorCandidateLimit, 60, 'R477 vector candidate limit')
+  assert.equal(memoryData.rag.constants.fusionLexicalScale, 5, 'R477 fusion lexical scale')
+  assert.equal(memoryData.rag.constants.fusionLexicalCosineWeight, 0.2, 'R477 ASCII cosine weight')
+  assert.equal(memoryData.rag.constants.fusionBilingualCosineWeight, 1, 'R477 bilingual cosine weight')
+  assert.equal(memoryData.rag.embed.dim, 128, 'R477 embedder dimension')
+  assert.equal(memoryData.rag.embed.model, 'mcp-aio/local-hash-v2-d128', 'R477 embedder model')
+  assert.equal(memoryData.rag.embed.algorithm, 'hashed-char3-word-bigram-glossary-v2', 'R477 embedder algorithm')
+  assert.equal(memoryData.rag.embed.quantization, 'int8', 'R477 embedder stores int8')
+  assert.equal(memoryData.recall.questions, 40, 'R477 frozen recall set has 40 questions')
+  assert.equal(memoryData.recall.paraphraseQuestions, 20, 'R477 paraphrase set has 20 questions')
+  assert.equal(memoryData.recall.categories.memory, 6, 'R477 frozen set has 6 memory questions')
+  assert.deepEqual(memoryData.recall.categories, { tool: 10, doc: 10, constant: 8, proof: 6, memory: 6 }, 'R477 frozen categories')
+  assert.deepEqual(memoryData.recall.paraphraseCategories, { tool: 4, doc: 4, constant: 4, proof: 4, memory: 4 }, 'R477 paraphrase categories')
+  assert.deepEqual(memoryData.recall.thresholds, { ragRecallAt1Min: 0.65, ragRecallAt5Min: 0.85, ragMedianMsMax: 250, ragP95MsMax: 400 }, 'R477 recall gate thresholds')
+  assert.ok(memoryData.sources.docs.includes('console/docs/memory-recall.md') && memoryData.sources.docs.includes('console/docs/vector-memory.md'), 'R477 data records both memory docs')
+
+  // The generator catches drift in the real source files used by the temp tree.
+  const memoryTemp = await mkdtemp(join(tmpdir(), 'r477-memory-'))
+  try {
+    const memoryFiles = [
+      memoryData.sources.registry,
+      memoryData.sources.memoryTools,
+      memoryData.sources.memoryStore,
+      memoryData.sources.memoryFacts,
+      memoryData.sources.memoryConsolidate,
+      memoryData.sources.ragTools,
+      memoryData.sources.ragStore,
+      memoryData.sources.ragEmbed,
+      memoryData.sources.toolsSnapshot,
+      memoryData.sources.recallGate,
+      memoryData.sources.frozenQuestions,
+      `${memoryData.sources.frozenQuestions}.sha256`,
+      memoryData.sources.paraphraseQuestions,
+      `${memoryData.sources.paraphraseQuestions}.sha256`,
+      ...memoryData.sources.docs,
+      'src/facts.ts',
+      'console/package.json',
+    ]
+    for (const file of memoryFiles) {
+      await mkdir(dirname(join(memoryTemp, file)), { recursive: true })
+      await copyFile(join(root, file), join(memoryTemp, file))
+    }
+    await mkdir(join(memoryTemp, 'src'), { recursive: true })
+    await copyFile(join(root, 'src', 'memory.generated.json'), join(memoryTemp, 'src', 'memory.generated.json'))
+    const freshTemp = spawnSync(process.execPath, [join(root, 'scripts', 'memory-data.mjs'), '--check'], { cwd: root, encoding: 'utf8', env: { ...process.env, MCP_AIO_DIR: memoryTemp } })
+    assert.equal(freshTemp.status, 0, `R477 generator passes on a copied tree: ${freshTemp.stderr || freshTemp.stdout}`)
+    const memoryToolsTemp = join(memoryTemp, memoryData.sources.memoryTools)
+    const memoryToolsText = await readFile(memoryToolsTemp, 'utf8')
+    assert.ok(memoryToolsText.includes(".max(100_000)"), 'R477 temp memory schema has the real value cap')
+    await writeFile(memoryToolsTemp, memoryToolsText.replace('.max(100_000)', '.max(99_999)'))
+    const driftTemp = spawnSync(process.execPath, [join(root, 'scripts', 'memory-data.mjs'), '--check'], { cwd: root, encoding: 'utf8', env: { ...process.env, MCP_AIO_DIR: memoryTemp } })
+    assert.notEqual(driftTemp.status, 0, 'R477 generator fails when a memory schema cap drifts')
+    assert.ok(String(driftTemp.stderr).includes('stale'), 'R477 drift failure says the artifact is stale')
+  } finally {
+    await rm(memoryTemp, { recursive: true, force: true })
+  }
+
+  const memoryLayouts = await readFile(join(root, 'src', 'sections', 'layouts.ts'), 'utf8')
+  const memoryHome = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
+  const memoryNav = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
+  const memoryOrder = memoryLayouts.slice(memoryLayouts.indexOf('export const SECTION_ORDER'), memoryLayouts.indexOf('] as const'))
+  const memoryPos = (id: string) => memoryOrder.indexOf(`'${id}'`)
+  assert.ok(memoryPos('memory-search') > memoryPos('knowledge') && memoryPos('memory-search') < memoryPos('ai'), 'R477 memory-search sits after knowledge before ai')
+  assert.ok(memoryLayouts.includes("s('memory-search', 'MemorySearch', 'duo', 'tall'"), 'R477 layouts metadata includes memory-search')
+  assert.ok(memoryHome.includes("deferred('memory-search'"), 'R477 Home lazy-loads memory-search')
+  assert.ok(memoryHome.includes("import('../sections/MemorySearch')"), 'R477 Home imports MemorySearch on demand')
+  assert.ok(memoryHome.includes("'memory-search': LazyMemorySearch"), 'R477 Home renders memory-search')
+  assert.ok(!memoryHome.includes('import { MemorySearch }'), 'R477 MemorySearch is not a static import')
+  assert.ok(memoryNav.includes("'memory-search'"), 'R477 Nav tracks the memory-search section')
+
+  const memoryNavLabels: Record<string, string> = {}
+  for (const code of LANGS) {
+    const shellSource = await readFile(join(root, 'src', 'i18n', 'shell', `${code}.ts`), 'utf8')
+    const line = shellSource.split('\n').find((entry) => entry.includes("{ id: 'memory-search'")) ?? ''
+    assert.ok(line.length > 0, `${code} shell nav has a memory-search item`)
+    const label = (line.match(/label: '([^']+)'/) ?? [])[1] ?? ''
+    assert.ok(label.length > 0, `${code} shell nav memory-search has a label`)
+    memoryNavLabels[code] = label
+    const lazySource = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${code}.ts`), 'utf8')
+    assert.ok(lazySource.includes(`import { memorySearch${code[0]!.toUpperCase()}${code.slice(1)} } from './memory-search-${code}'`), `${code} lazy copy imports memory search copy`)
+    assert.ok(lazySource.includes(`memorySearch: memorySearch${code[0]!.toUpperCase()}${code.slice(1)},`), `${code} lazy copy exposes memory search copy`)
+  }
+  assert.equal(memoryNavLabels.en, 'Memory', 'R477 EN nav label')
+  const bs = String.fromCharCode(92)
+  const plNavLine = (await readFile(join(root, 'src', 'i18n', 'shell', 'pl.ts'), 'utf8')).split('\n').find((entry) => entry.includes("{ id: 'memory-search'")) ?? ''
+  assert.equal(/[^\x00-\x7f]/.test(plNavLine), false, 'R477 PL nav label source has no raw non-ASCII')
+  assert.ok(plNavLine.includes(`${bs}u0119`) && plNavLine.includes(`${bs}u0107`), 'R477 PL nav label uses unicode escapes')
+  assert.ok(!plNavLine.includes('wyszukiwanie'), 'R477 PL nav label stays short')
+  const lazyEnMemory = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-en.ts'), 'utf8')
+  assert.ok(lazyEnMemory.includes("memorySearch: (typeof lazyEn)['memorySearch']"), 'R477 LazyCopy type includes memorySearch')
+
+  const memoryCopyEnSource = await readFile(join(root, 'src', 'i18n', 'copy', 'memory-search-en.ts'), 'utf8')
+  const memoryCopyPlSource = await readFile(join(root, 'src', 'i18n', 'copy', 'memory-search-pl.ts'), 'utf8')
+  assert.equal(POLISH_RAW.test(memoryCopyEnSource), false, 'R477 EN memory copy source has no Polish diacritics')
+  assert.equal(/[^\x00-\x7f]/.test(memoryCopyPlSource), false, 'R477 PL memory copy source is escape-only')
+  assert.ok(/\\u[0-9a-f]{4}/.test(memoryCopyPlSource), 'R477 PL memory copy source carries unicode escapes')
+  assert.ok(memoryCopyPlSource.includes(`${bs}u0119`), 'R477 PL memory copy uses escaped Polish letters')
+  const memoryCopies: Record<string, any> = {}
+  for (const code of LANGS) memoryCopies[code] = (await lazyFor(code)).memorySearch
+  const memoryShape = featureShape(memoryCopies.en)
+  for (const code of LANGS) {
+    const copy = memoryCopies[code]
+    assert.ok(copy, `${code} lazy copy has memorySearch`)
+    assert.deepEqual(featureShape(copy), memoryShape, `${code} memorySearch copy has the same shape as EN`)
+    if (code !== 'en') assert.notEqual(copy.title, memoryCopies.en.title, `${code} memorySearch title is translated`)
+    if (code !== 'pl') assert.equal(POLISH_ONLY.test(JSON.stringify(copy)), false, `${code} memorySearch copy has no Polish-only diacritics`)
+    const copyText = [
+      JSON.stringify(copy),
+      copy.sub(6, 6, 7, 'memory'),
+      copy.cards.saveBody('200', '100,000', '20', '40'),
+      copy.cards.searchBody('220', '40', '20', '100'),
+      copy.cards.recallBody('128', '0.25', '40', '20', 'research, full', 'rag'),
+      copy.isolation.gateway('tool_search, tool_describe, tool_dispatch'),
+      copy.statsNote('0.1.76', 'tool_search, tool_describe, tool_dispatch'),
+    ].join(' ')
+    for (const term of ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'rag_search', 'r344/profile-coding/notes/runbook', 'r344/profile-gateway/notes/runbook', 'tool_search', 'tool_dispatch']) {
+      assert.ok(copyText.includes(term), `${code} memorySearch copy keeps ${term}`)
+    }
+    assert.ok(copyText.includes('100,000'), `${code} memorySearch copy keeps the real value cap`)
+    assert.ok(copyText.includes('0.25') || copyText.includes('0,25'), `${code} memorySearch copy keeps the vector cosine threshold`)
+  }
+  assert.ok(memoryCopies.pl.eyebrow.includes('Pami') && memoryCopies.pl.eyebrow.includes(String.fromCharCode(0x119)), 'R477 PL memory eyebrow decodes the escaped Polish text')
+  const plShell = (await import('../../src/i18n/shell/pl.ts')).shellPl
+  const plNavItem = plShell.nav.items.find((item) => item.id === 'memory-search')
+  assert.equal(plNavItem?.label, `Pami${String.fromCharCode(0x119)}${String.fromCharCode(0x107)}`, 'R477 PL nav label decodes to the short Memory label')
+  assert.equal(memoryCopies.en.demo.noteValue, 'The backup runbook lives in docs/runbook.md and restores from the nightly archive.', 'R477 demo uses the real R461 fixture note')
+  assert.equal(memoryCopies.en.demo.noteKey, 'r344/profile-coding/notes/runbook', 'R477 demo uses a real R461 fixture key')
+
+  const { MemorySearch } = await import('../../src/sections/MemorySearch.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(MemorySearch),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 60 && container.querySelectorAll('[data-memory-stat]').length !== 15; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const section = container.querySelector('#memory-search[data-memory-search]')
+    assert.ok(section, `${lang}: memory-search section renders`)
+    assert.equal(section!.getAttribute('aria-labelledby'), 'memory-search-title', `${lang}: memory section is labelled by its heading`)
+    assert.ok(container.querySelector('#memory-search-title')?.textContent?.trim(), `${lang}: memory section heading renders`)
+    assert.equal(container.querySelectorAll('[data-memory-tool]').length, 6, `${lang}: six memory tool chips`)
+    assert.deepEqual(Array.from(container.querySelectorAll('[data-memory-tool]')).map((el) => el.getAttribute('data-memory-tool')), memoryData.tools, `${lang}: memory tool chips match the registry`)
+    assert.equal(container.querySelectorAll('[data-memory-profile]').length, 6, `${lang}: six profile chips`)
+    const codingProfile = container.querySelector('[data-memory-profile="coding"]')
+    assert.equal(codingProfile?.getAttribute('data-memory-profile-count'), '5', `${lang}: coding profile shows five memory tools`)
+    assert.ok(codingProfile?.textContent?.includes('memory') === false && codingProfile?.textContent?.includes('coding'), `${lang}: coding profile chip names the profile`)
+    const demo = container.querySelector('[data-memory-demo]')
+    assert.ok(demo, `${lang}: animated demo renders`)
+    assert.ok(demo?.querySelector('[data-memory-demo-question]')?.className?.includes('memory-demo-q'), `${lang}: question uses the CSS enter animation`)
+    assert.ok(demo?.querySelector('[data-memory-demo-answer]')?.className?.includes('memory-demo-a'), `${lang}: answer uses the CSS return animation`)
+    assert.ok(demo?.querySelector('.memory-demo-arrow-line'), `${lang}: arrow uses the CSS draw animation`)
+    assert.ok(demo?.querySelector('[data-memory-demo-question]')?.textContent?.includes(memoryCopies[lang].demo.question), `${lang}: demo shows the localized question`)
+    const answerText = demo?.querySelector('[data-memory-demo-answer]')?.textContent ?? ''
+    assert.ok(answerText.includes('r344/profile-coding/notes/runbook'), `${lang}: demo answer shows the note key`)
+    assert.ok(answerText.includes('The backup runbook lives in docs/runbook.md and restores from the nightly archive.'), `${lang}: demo answer shows the remembered fact`)
+    assert.ok(container.querySelectorAll('[data-memory-card]').length === 3, `${lang}: save, search and recall cards render`)
+    const isolation = container.querySelector('[data-memory-isolation]')?.textContent ?? ''
+    assert.ok(isolation.includes('r344/profile-gateway/notes/runbook') && isolation.includes('r344/profile-coding/notes/runbook'), `${lang}: isolation card shows both profile keys`)
+    assert.ok(isolation.includes('tool_search') && isolation.includes('tool_describe') && isolation.includes('tool_dispatch'), `${lang}: isolation card names the gateway reach tools`)
+    assert.equal(container.querySelectorAll('[data-memory-stat]').length, 15, `${lang}: fifteen generated stat tiles render`)
+    const statValues = Object.fromEntries(Array.from(container.querySelectorAll('[data-memory-stat]')).map((el) => [el.getAttribute('data-memory-stat'), el.getAttribute('data-memory-value')]))
+    assert.equal(statValues.tools, '6/memory', `${lang}: generated tool stat`)
+    assert.equal(statValues.profiles, '6/7', `${lang}: generated profile stat`)
+    assert.equal(statValues.keyMax, '200', `${lang}: generated key stat`)
+    assert.equal(statValues.valueMax, '100000', `${lang}: generated value stat`)
+    assert.equal(statValues.tags, '20/40', `${lang}: generated tag stat`)
+    assert.equal(statValues.duplicate, '0.85', `${lang}: generated duplicate stat`)
+    assert.equal(statValues.searchLimit, '20/100', `${lang}: generated search limit stat`)
+    assert.equal(statValues.listLimit, '50/500', `${lang}: generated list limit stat`)
+    assert.equal(statValues.ragChunks, '8192', `${lang}: generated RAG chunks stat`)
+    assert.equal(statValues.ragBytes, '16/12', `${lang}: generated RAG bytes stat`)
+    assert.equal(statValues.vectorDim, '128', `${lang}: generated vector dimension stat`)
+    assert.equal(statValues.vectorCosine, '0.25', `${lang}: generated vector cosine stat`)
+    assert.equal(statValues.frozenSet, '40+20', `${lang}: generated frozen set stat`)
+    assert.equal(statValues.gate, '0.65/0.85', `${lang}: generated recall gate stat`)
+    assert.equal(statValues.latency, '250/400', `${lang}: generated recall latency stat`)
+    const sourceLinks = Array.from(container.querySelectorAll('[data-memory-source]')).map((el) => el.getAttribute('href') ?? '')
+    assert.equal(sourceLinks.length, 6, `${lang}: six source links render`)
+    for (const suffix of ['/src/memory.generated.json', '/scripts/memory-data.mjs', '/console/agent-env-mcp-server/src/tools/memory.ts', '/console/docs/memory-recall.md', '/console/docs/vector-memory.md']) {
+      assert.ok(sourceLinks.some((href) => href.endsWith(suffix)), `${lang}: source links ${suffix}`)
+    }
+    if (lang === 'pl') assert.ok((section?.textContent ?? '').includes('Pami' + String.fromCharCode(0x119) + String.fromCharCode(0x107)), 'pl: rendered memory text uses decoded Polish letters')
+    await act(async () => {
+      rootEl.unmount()
+    })
+    container.remove()
+  }
+
+
+  // R526: Hermes install guide in six languages with own text and own screenshot,
+  // three real-data charts and the R526 feature point in every locale.
+  const r526Data = await readFile(join(root, 'src', 'round526-data.ts'), 'utf8')
+  assert.ok(r526Data.includes('166.1') && r526Data.includes('200.5') && r526Data.includes('66.7'), 'R526 charts read the real latency and recommendation effect numbers')
+  const r364 = await readFile(join(root, 'console', 'docs', 'proof', 'r364-round34-kpi.md'), 'utf8')
+  assert.ok(r364.includes('166.1') && r364.includes('200.5'), 'R526 latency rows match the R364 proof')
+  const r526ChartSource = await readFile(join(root, 'src', 'components', 'charts', 'Round526Charts.tsx'), 'utf8')
+  for (const token of ['GROUP_COUNTS', 'ROUND526_LATENCY', 'ROUND526_EFFECT', 'useDraw', '--color-brand', '--color-amber', '--color-proof', '--color-warn', 'data-r526-chart="groups"', 'data-r526-chart="latency"', 'data-r526-chart="effect"']) {
+    assert.ok(r526ChartSource.includes(token), `R526 chart source includes ${token}`)
+  }
+  assert.ok(r526ChartSource.includes("transform: drawn ? 'scaleX(1)' : 'scaleX(0)'"), 'R526 chart animation uses the draw gate (reduced motion stays still)')
+  const r526SpeedSource = await readFile(join(root, 'src', 'sections', 'Speed.tsx'), 'utf8')
+  assert.ok(r526SpeedSource.includes('Round526Charts'), 'Speed section renders the R526 charts in its lazy chunk')
+  const r526InstallSource = await readFile(join(root, 'src', 'sections', 'Install.tsx'), 'utf8')
+  for (const token of ['hermes', 'data-hermes-install', 'data-hermes-lang={lang}', 'data-hermes-shot={overview?.file}', 'data-hermes-step', 'key={`hermes-${lang}`}', 'CONSOLE_SHOTS', 'SHOT_LANGS.indexOf(lang)']) {
+    assert.ok(r526InstallSource.includes(token), `Hermes install section includes ${token}`)
+  }
+  const seenSteps = new Set<string>()
+  const seenShots = new Set<string>()
+  for (const code of LANGS) {
+    const copy = featureCopies[code] as Record<string, any>
+    const point = (copy.security.hardening as string[]).find((item) => item.startsWith('R526 '))
+    assert.ok(point, `${code}: R526 point exists in the hardening list`)
+    assert.equal((copy.security.hardening as string[]).filter((item) => item.startsWith('R526 ')).length, 1, `${code}: one R526 point`)
+    const hermes = copy.install.chooser.hosts.hermes
+    assert.ok(hermes.steps.length === 3 && hermes.steps.every((step: string) => step.length > 20), `${code}: Hermes has three localized steps`)
+    seenSteps.add(hermes.steps.join('|'))
+    const speedCopy = copy.speed
+    for (const key of ['round526Title', 'round526Groups', 'round526Latency', 'round526Effect', 'round526Note']) {
+      assert.ok(typeof speedCopy[key] === 'string' && speedCopy[key].length > 5, `${code}: speed copy has ${key}`)
+    }
+    const langIndex = ['en', 'pl', 'de', 'es', 'fr', 'uk'].indexOf(code)
+    const shot = `console-overview-${code}.png`
+    assert.ok(shot.endsWith(`-${['en', 'pl', 'de', 'es', 'fr', 'uk'][langIndex]}.png`), `${code}: Hermes screenshot is language specific`)
+    seenShots.add(shot)
+    await access(join(root, 'public', 'images', 'hero', shot))
+  }
+  assert.equal(seenSteps.size, 6, 'each language has its own Hermes step text')
+  assert.equal(seenShots.size, 6, 'each language has its own Hermes screenshot')
+  assert.ok((await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')).includes('R526 domyka'), 'Polish R526 text is present')
+
+  const { Install: Round526Install } = await import('../../src/sections/Install.tsx')
+  const { Speed: Round526Speed } = await import('../../src/sections/Speed.tsx')
+  for (const lang of LANGS) {
+    const installContainer = win.document.createElement('div')
+    win.document.body.appendChild(installContainer)
+    const installRoot = createRoot(installContainer)
+    await act(async () => {
+      installRoot.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Round526Install),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 60 && installContainer.querySelectorAll('[data-hermes-step]').length !== 3; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const hermesBox = installContainer.querySelector('[data-hermes-install]')
+    assert.ok(hermesBox, `${lang}: Hermes install block renders`)
+    assert.equal(hermesBox!.getAttribute('data-hermes-lang'), lang, `${lang}: Hermes block is marked with the active language`)
+    assert.equal(hermesBox!.getAttribute('data-hermes-shot'), `console-overview-${lang}.png`, `${lang}: Hermes block uses its own language screenshot`)
+    const hermesSteps = Array.from(hermesBox!.querySelectorAll('[data-hermes-step]')).map((el) => el.textContent ?? '')
+    assert.equal(hermesSteps.length, 3, `${lang}: Hermes block renders three steps`)
+    assert.ok(hermesSteps[0]!.includes((featureCopies[lang] as any).install.chooser.hosts.hermes.steps[0]), `${lang}: Hermes step text is localized`)
+    assert.ok(hermesSteps[0]!.includes('hermes mcp add') || hermesSteps[0]!.toLowerCase().includes('hermes mcp add'), `${lang}: Hermes step names the command`)
+    const hermesImages = Array.from(hermesBox!.querySelectorAll('[data-hermes-screenshot] img'))
+    assert.equal(hermesImages.length, 1, `${lang}: Hermes block renders one screenshot`)
+    const img = hermesImages[0]!
+    assert.ok((img.getAttribute('src') ?? '').includes(`console-overview-${lang}-`), `${lang}: Hermes image file belongs to the active language`)
+    assert.ok((img.getAttribute('srcset') ?? '').split(',').every((part) => part.includes(`console-overview-${lang}-`)), `${lang}: every Hermes image srcset entry belongs to the active language`)
+    for (const other of LANGS) {
+      if (other !== lang) assert.equal((img.getAttribute('src') ?? '').includes(`console-overview-${other}-`), false, `${lang}: Hermes image does not use ${other}`)
+    }
+    await act(async () => {
+      installRoot.unmount()
+    })
+    installContainer.remove()
+
+    const speedContainer = win.document.createElement('div')
+    win.document.body.appendChild(speedContainer)
+    const speedRoot = createRoot(speedContainer)
+    await act(async () => {
+      speedRoot.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Round526Speed),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 60 && speedContainer.querySelectorAll('[data-r526-chart]').length !== 3; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const charts = speedContainer.querySelectorAll('[data-r526-chart]')
+    assert.equal(charts.length, 3, `${lang}: three R526 charts render`)
+    assert.ok(speedContainer.querySelector('[data-r526-chart="groups"]')?.querySelectorAll('[data-r526-group]').length === 10, `${lang}: tool group chart has ten groups`)
+    assert.equal(speedContainer.querySelector('[data-r526-chart="latency"]')?.querySelectorAll('[data-r526-latency]').length, 3, `${lang}: latency chart has three concurrency rows`)
+    assert.equal(speedContainer.querySelector('[data-r526-chart="effect"]')?.querySelectorAll('[data-r526-effect]').length, 2, `${lang}: effect chart has baseline and 4x bars`)
+    const sourceNote = speedContainer.querySelector('[data-r526-source]')?.textContent ?? ''
+    assert.ok(sourceNote.includes((featureCopies[lang] as any).speed.round526Note), `${lang}: chart source note is localized`)
+    await act(async () => {
+      speedRoot.unmount()
+    })
+    speedContainer.remove()
+  }
+
+  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks, R464 code-intelligence examples from the real symbol_trace and code_impact run with six-language copy, limits, read-only profiles and shortened output checks, R465 profile picker from the generated profile-token-cost report with seven rows, start badges, trade-off, gateway vs full chart and six-language copy checks, R477 memory and search section from generated memory/RAG data with six memory tools, profile isolation, CSS demo, reduced motion, drift and six-language render checks')
 }
 
 main().catch((error) => {
