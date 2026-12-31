@@ -17,7 +17,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 let output = ''
 try {
   output = execSync(
-    `git -C "${root}" grep -Il "zielu\\.uk" -- . ':!node_modules' ':!.git' 2>/dev/null`,
+    `git -C "${root}" grep -Il "zielu\\.uk" -- . ':!node_modules' ':!.git' ':!console/tests/no-private-address.test.ts' 2>/dev/null`,
     { encoding: 'utf8' },
   )
 } catch (error: any) {
