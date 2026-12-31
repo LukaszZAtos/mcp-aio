@@ -140,7 +140,7 @@ export const DEMO_TOOLS: readonly DemoTool[] = [
     readOnly: false,
     baseline: HTTP_REQUEST_DEFINITION,
     candidate: HTTP_REQUEST_DEFINITION,
-    sample: { url: 'https://example.com/docs', method: 'GET' },
+    sample: { url: 'https://docs.mcp-aio.test/guide', method: 'GET' },
   },
 ]
 
