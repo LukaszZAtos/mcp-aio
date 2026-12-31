@@ -21,10 +21,16 @@
 ## CI Status
 
 - CI: success
-- Deploy: success (production)
+- Deploy: success (production), operation ae106198-a9fc-484a-95da-7bc878c43b2e
 - Live check: all 6 languages HTTP 200, 0 zielu.uk, your-server.example present, build ID 77449526a821cc55 matches
 
 ## Gate Results
 
 - TypeScript: pass
 - Build: pass
+Updated live values:
+- Build ID meta: 77449526a821cc55
+- SEP-3676 count: present in all JS assets
+- SEP-2598 count: present in all JS assets
+- zielu.uk: 0 in all 6 languages (pl, en, de, es, fr, uk)
+- Live check: GREEN - all content verified on production

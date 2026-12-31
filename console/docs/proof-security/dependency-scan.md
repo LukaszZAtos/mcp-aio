@@ -190,11 +190,12 @@ Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, 
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
 - Tool descriptions digest: `68e42a068b6bf2f714a73c3b909c0afbfa2b94ffdf89696a5183b9d3c8de2ecb`
-- Skill texts digest: `40413169a8a20ac922ea15760c3a5a13db2efa6060ddbb11798f9d47d89e9a7b`
+- Skill texts digest: `89df71bc4ada90106175d35c034d7eacca84847d09f43ab832f392577e0e0851`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: DIFFERS from the current surface (warning)
-- Release manifest surface entry (R228/T14): 1 warning(s), warn-only
+- Release manifest surface entry (R228/T14): 2 warning(s), warn-only
   - `digest_mismatch` security:scan tools/list: tools digest differs from the release manifest (manifest fa413e2f3a06…, observed 68e42a068b6b…)
+  - `digest_mismatch` security:scan skills cache: skills digest differs from the release manifest (manifest 40413169a8a2…, observed 89df71bc4ada…)
 
 | Surface | Name | Class | Severity | Exempted | Reason |
 | --- | --- | --- | --- | --- | --- |

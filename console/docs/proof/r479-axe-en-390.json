@@ -376,7 +376,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"486\" y=\"301\" fill=\"var(--color-muted)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"30\">52 groups</text>",
+          "html": "<text x=\"486\" y=\"301\" fill=\"var(--color-muted)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"30\">53 groups</text>",
           "target": [
             "text[y=\"301\"]"
           ],
@@ -1319,7 +1319,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"100\" y=\"250\" fill=\"var(--color-muted)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"30\">392 tools in 52 groups</text>",
+          "html": "<text x=\"100\" y=\"250\" fill=\"var(--color-muted)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"30\">392 tools in 53 groups</text>",
           "target": [
             "text[y=\"250\"]"
           ],
