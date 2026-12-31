@@ -31,7 +31,7 @@
 
 ## Commits, push, deploy, live check and CI
 
-- Functional commit `dcd9ede6f6dbfc29f4e50e6d68e6e9a6f0f3a0f6` (`feat(R582): add conformance A-F score and metadata poisoning scan`). Short hash `dcd9ede6f6db`.
+- Functional commit `dcd9ede6f6db0e5b847ddd4317ff464f99ee0be1` (`feat(R582): add conformance A-F score and metadata poisoning scan`). Short hash `dcd9ede6f6db`.
 - Hero manifest and build-id commit `e05bbca7796f444e8ab51d17d6e7dc01d1ecbae3` (`chore(R582): record hero capture manifest and refresh site build id`). Six localized hero captures recaptured from the R582 console (overview screen pixel-identical); hero manifest points at `dcd9ede6f6db`; site build id refreshed from `acc213c442077b58` to `06d76bd87c92869b`.
 - Pushed `main` without force: `d9e24936..e05bbca7` (normal push; no tags, no publish, workflows unchanged).
 - CI runs the full console plan in shards; local full console plan passed (161 commands, exit 0). Initial push CI run `52879268871` on `e05bbca7`: Documentation claims and Node 20/22/24 failed only because this R582 proof file was not committed yet; no code/test failure observed in the changed suites (the other 26 completed jobs passed and 4 were still running when inspected). The final proof commit adds this file; the final CI run result is recorded in the follow-up docs commit.
@@ -42,4 +42,6 @@
 
 ## Final CI and Site version record
 
-Pending final CI run after this proof commit; updated in the follow-up docs commit.
+- CI run `52880191386` on proof commit `73aabfb4`: **success** (34/34 jobs, completed 2026-12-31T01:45:52Z).
+- Site version run `52880191441` on proof commit `73aabfb4`: **success**.
+- Final proof commit adds this record; CI and Site version on the final proof commit are checked and reported in the final round answer.
