@@ -14039,4 +14039,70 @@
     "pl": "{tools} narzędzi · {prompts} promptów · {resources} zasobów · {templates} szablonów",
     "en": "{tools} tools · {prompts} prompts · {resources} resources · {templates} templates"
   }
+,
+  {
+    "key": "r589.gate.hashLabel",
+    "pl": "Hash definicji",
+    "en": "Definition hash"
+  },
+  {
+    "key": "r589.gate.changedFields",
+    "pl": "Zmienione pola",
+    "en": "Changed fields"
+  },
+  {
+    "key": "r589.gate.noChangedFields",
+    "pl": "brak zmian",
+    "en": "no changes"
+  },
+  {
+    "key": "r589.gate.poisoningScan",
+    "pl": "Skan poisoning",
+    "en": "Poisoning scan"
+  },
+  {
+    "key": "r589.gate.scanClean",
+    "pl": "czysty",
+    "en": "clean"
+  },
+  {
+    "key": "r589.gate.scanSuspicious",
+    "pl": "podejrzany",
+    "en": "suspicious"
+  },
+  {
+    "key": "r589.gate.surfacePinScan",
+    "pl": "Surface pin",
+    "en": "Surface pin"
+  },
+  {
+    "key": "r589.gate.surfacePinOk",
+    "pl": "zgodny",
+    "en": "ok"
+  },
+  {
+    "key": "r589.gate.surfacePinMissing",
+    "pl": "brak pinu",
+    "en": "pin missing"
+  },
+  {
+    "key": "r589.gate.surfacePinMismatch",
+    "pl": "niezgodny",
+    "en": "mismatch"
+  },
+  {
+    "key": "r589.gate.confirmDiff",
+    "pl": "Zobaczyłem różnicę i świadomie potwierdzam zmianę opisu.",
+    "en": "I reviewed the diff and explicitly confirm the changed description."
+  },
+  {
+    "key": "r589.gate.confirmRequired",
+    "pl": "Zaznacz jawne potwierdzenie po przejrzeniu różnicy.",
+    "en": "Tick the explicit confirmation after reviewing the diff."
+  },
+  {
+    "key": "r589.gate.tools",
+    "pl": "narzędzi",
+    "en": "tools"
+  }
 ]

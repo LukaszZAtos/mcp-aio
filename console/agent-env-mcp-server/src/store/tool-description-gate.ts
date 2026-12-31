@@ -20,7 +20,6 @@ import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import { writeLog } from '../lib/structured-log.js'
 import {
-  changedToolDefinitionFields,
   scanToolDefinitionMetadata,
   scanToolDescription,
   toolDefinitionMetadataHash,
@@ -29,6 +28,11 @@ import {
   type ToolDefinitionMetadata,
   type ToolMetadataScan,
 } from '../lib/tool-description-guard.js'
+import {
+  changedToolDefinitionFields,
+  toolDefinitionHash,
+  toolDefinitionHashParts,
+} from '../lib/tool-definition-hash.js'
 
 export type ToolDescriptionGuardMode = 'enforce' | 'log-only'
 export type ToolDescriptionSubjectKind = 'tool' | 'resource' | 'prompt' | 'skill'
@@ -182,6 +186,9 @@ export interface ToolDescriptionCallDecision {
   pending: PendingToolDescription | null
   /** R582: metadata poisoning scan result (advisory second gate direction). */
   metadataScan?: ToolMetadataScan
+  /** R589: fields that differ from the last approved definition. */
+  changedFields?: string[]
+  approvedHash?: string | null
   message: string
   hint: string
 }
@@ -508,11 +515,13 @@ export class ToolDescriptionGateStore {
     const suspicious = scan.suspicious || Boolean(metadataScan?.suspicious)
     const classes = [...new Set(findings.map((finding) => finding.class))]
     const descriptionHash = scan.hash
-    const metadataMode = subjectKind === 'tool' && toolGateMetadataEnabled()
-    const metadataParts = metadataMode
-      ? toolDefinitionMetadataParts({ description: input.description, ...(input.metadata ?? {}) })
-      : undefined
-    const activeHash = metadataParts ? toolDefinitionMetadataHash(metadataParts) : descriptionHash
+    // R589: the definition hash gate is always on for tools. It covers name,
+    // description, title, input and output schemas and annotations; key order
+    // and whitespace are canonicalized away.
+    const metadataMode = subjectKind === 'tool'
+    const definitionInput = { name: subject, description: input.description, ...(input.metadata ?? {}) }
+    const metadataParts = metadataMode ? toolDefinitionHashParts(definitionInput) : undefined
+    const activeHash = metadataMode ? toolDefinitionHash(definitionInput) : descriptionHash
     const now = new Date().toISOString()
     const mode = this.effectiveMode()
     if (!this.state.bootstrapped) {
@@ -589,43 +598,47 @@ export class ToolDescriptionGateStore {
     this.prunePending(Date.now())
     this.expireDueApprovals(Date.now())
     let approved = this.state.approved[key]
-    // R581: when metadata mode is enabled, migrate a legacy description-only
-    // approval once, without creating a pending block or an alert. The migration
-    // is idempotent: after the first write metadataHash matches on every later
-    // registration and on restart.
-    if (
-      metadataMode &&
-      approved &&
-      !approved.metadataHash &&
-      (approved.hash === descriptionHash || approved.descriptionHash === descriptionHash)
-    ) {
-      const migrated: ApprovedToolDescription = {
-        ...approved,
-        hash: activeHash,
-        descriptionHash,
-        metadataHash: activeHash,
-        metadataParts,
+    // R581/R589: migrate a legacy approval to the new definition hash once,
+    // without a pending block, when the stored definition fields still match.
+    // Description-only legacy entries migrate when the description matches.
+    if (metadataMode && approved && approved.hash !== activeHash && approved.metadataHash !== activeHash) {
+      const legacyDescriptionOnly =
+        !approved.metadataParts && !approved.metadataHash && (approved.hash === descriptionHash || approved.descriptionHash === descriptionHash)
+      let legacyPartsMatch = false
+      if (approved.metadataParts) {
+        const recomputedLegacy = toolDefinitionMetadataParts({ description: input.description, ...(input.metadata ?? {}) })
+        const previousParts = approved.metadataParts
+        // Only a genuine R581 digest (hash of the stored legacy parts) migrates;
+        // any other mismatching digest is treated as changed and blocks.
+        legacyPartsMatch =
+          approved.metadataHash === toolDefinitionMetadataHash(previousParts) &&
+          ['description', 'title', 'annotations', 'inputSchema', 'outputSchema'].every(
+            (field) => (recomputedLegacy[field] ?? '') === (previousParts[field] ?? ''),
+          )
       }
-      this.state.approved[key] = migrated
-      this.state.metadataMigrations = (this.state.metadataMigrations ?? 0) + 1
-      this.state.updatedAt = now
-      this.persist()
-      approved = migrated
-      writeLog({
-        level: 'info',
-        msg: `tool description gate: migrated legacy hash for ${subjectKind} ${subject} to metadata digest`,
-        tool: subject,
-      })
+      if (legacyDescriptionOnly || legacyPartsMatch) {
+        const migrated: ApprovedToolDescription = {
+          ...approved,
+          hash: activeHash,
+          descriptionHash,
+          metadataHash: activeHash,
+          metadataParts,
+        }
+        this.state.approved[key] = migrated
+        this.state.metadataMigrations = (this.state.metadataMigrations ?? 0) + 1
+        this.state.updatedAt = now
+        this.persist()
+        approved = migrated
+        writeLog({
+          level: 'info',
+          msg: `tool description gate: migrated legacy hash for ${subjectKind} ${subject} to definition hash`,
+          tool: subject,
+        })
+      }
     }
     const approvedMatches = metadataMode
-      ? Boolean(approved && (approved.metadataHash === activeHash || approved.hash === activeHash))
-      : Boolean(
-          approved &&
-            (approved.hash === descriptionHash ||
-              // A metadata-mode approval carries a metadata hash; its stored
-              // descriptionHash keeps it trusted when the flag is turned off.
-              (Boolean(approved.metadataHash) && approved.descriptionHash === descriptionHash)),
-        )
+      ? Boolean(approved && approved.hash === activeHash)
+      : Boolean(approved && approved.hash === descriptionHash)
     if (approvedMatches) {
       if (this.state.pending[key]) {
         delete this.state.pending[key]
@@ -770,6 +783,11 @@ export class ToolDescriptionGateStore {
         hint: 'Review the new description in the console and approve it to add it to the trusted baseline.',
       }
     }
+    const changed = pending?.changedFields?.length ? ` (${pending.changedFields.join(', ')})` : ''
+    const mismatch =
+      pending?.previousHash && pending.previousHash !== hash
+        ? `definition hash ${hash.slice(0, 12)} does not match approved ${pending.previousHash.slice(0, 12)}${changed}`
+        : 'its description is changed'
     return {
       action: 'block',
       mode,
@@ -782,8 +800,10 @@ export class ToolDescriptionGateStore {
       findings,
       ...(metadataScan ? { metadataScan } : {}),
       pending,
-      message: `${subjectKind} "${subject}" is blocked: its description is ${reason} and needs explicit operator approval.`,
-      hint: 'Ask the operator to review the full invocation arguments and approve the description in the console, then retry.',
+      changedFields: pending?.changedFields ?? [],
+      approvedHash: pending?.previousHash ?? null,
+      message: `${subjectKind} "${subject}" is blocked: ${mismatch} and needs explicit operator approval.`,
+      hint: 'Ask the operator to review the full invocation arguments and the definition diff in the console, then retry.',
     }
   }
 
@@ -867,6 +887,7 @@ export class ToolDescriptionGateStore {
     note?: string | null,
     subjectKind?: ToolDescriptionSubjectKind,
     expiresAt?: string | null,
+    confirmed?: boolean,
   ): Promise<{ ok: boolean; approved?: ApprovedToolDescription; error?: string }> {
     await this.flush()
     const key = this.findPendingKey(tool, subjectKind)
@@ -875,6 +896,14 @@ export class ToolDescriptionGateStore {
     const now = new Date().toISOString()
     const kind = pending.subjectKind ?? subjectKind ?? 'tool'
     const subject = pending.subject ?? pending.tool
+    const descriptionChanged =
+      pending.previousDescription !== null &&
+      pending.description !== pending.previousDescription
+    const changedToolDescription =
+      kind === 'tool' &&
+      (pending.kind === 'changed' || Boolean(pending.previousHash)) &&
+      (descriptionChanged || Boolean(pending.changedFields?.includes('description')))
+    if (changedToolDescription && confirmed !== true) return { ok: false, error: 'confirmation-required' }
     let normalizedExpiry: string | null = null
     if (expiresAt === undefined) {
       const defaultDays = this.effectiveDefaultExpiryDays()
@@ -923,6 +952,7 @@ export class ToolDescriptionGateStore {
     actor: string,
     subjectKind?: ToolDescriptionSubjectKind,
     note?: string | null,
+    confirmed?: boolean,
   ): Promise<{ ok: true; approvedCount: number; approved: ApprovedToolDescription[]; pendingBefore: number }> {
     await this.flush()
     const targets = Object.values(this.state.pending)
@@ -930,7 +960,7 @@ export class ToolDescriptionGateStore {
       .map((pending) => ({ subject: pending.subject ?? pending.tool, kind: pending.subjectKind ?? 'tool' }))
     const approved: ApprovedToolDescription[] = []
     for (const target of targets) {
-      const result = await this.approve(target.subject, actor, note ?? null, target.kind)
+      const result = await this.approve(target.subject, actor, note ?? null, target.kind, undefined, confirmed)
       if (result.ok && result.approved) approved.push(result.approved)
     }
     return { ok: true, approvedCount: approved.length, approved, pendingBefore: targets.length }
@@ -1466,7 +1496,7 @@ export class ToolDescriptionGateStore {
       expiryTemplates: this.effectiveExpiryTemplates(),
       expiryNoticeLeadMs: this.effectiveExpiryNoticeLeadMs(),
       lastStartupPruned: this.lastStartupPruned,
-      metadataHashEnabled: toolGateMetadataEnabled(),
+      metadataHashEnabled: true,
       metadataMigrations: this.state.metadataMigrations ?? 0,
       metadataScan,
       approvedCount: Object.keys(this.state.approved).length,

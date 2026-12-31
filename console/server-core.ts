@@ -2543,16 +2543,6 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/tool-description-gate', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store')
-    try {
-      await reconcileGateExpiry().catch(() => undefined)
-      sendRedactedJson(res, 200, await stores.toolDescriptionGate.status())
-    } catch (error) {
-      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
-    }
-  })
-
   app.post('/api/tool-description-gate/approve', requireScope('admin'), requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
@@ -2560,6 +2550,8 @@ export async function createMcpAioApp(
       kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
       note: z.string().max(500).nullable().optional(),
       expiresAt: z.string().max(64).nullable().optional(),
+      confirm: z.boolean().optional(),
+      confirmHash: z.string().max(128).optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -2589,23 +2581,29 @@ export async function createMcpAioApp(
     const before = statusBefore.pending.find((item) =>
       (item.subject ?? item.tool) === parsed.data.tool && (!parsed.data.kind || (item.subjectKind ?? 'tool') === parsed.data.kind),
     ) ?? null
+    const confirmed = parsed.data.confirm === true || (Boolean(before?.hash) && parsed.data.confirmHash === before?.hash)
+    if ((before?.subjectKind ?? 'tool') === 'tool' && before?.previousDescription && before.previousDescription !== before.description && !confirmed) {
+      sendRedactedJson(res, 400, { ok: false, error: 'confirmation-required', message: 'Approving a changed tool description requires explicit confirmation after reviewing the diff (confirm: true or confirmHash).', hash: before?.hash ?? null, changedFields: before?.changedFields ?? [] })
+      return
+    }
     const result = await stores.toolDescriptionGate.approve(
       parsed.data.tool,
       caller?.label ?? 'operator',
       parsed.data.note ?? null,
       parsed.data.kind,
       expiresAt,
+      confirmed,
     )
     if (!result.ok) {
-      sendRedactedJson(res, result.error === 'invalid-expires-at' ? 400 : 404, { ok: false, error: result.error })
+      sendRedactedJson(res, result.error === 'invalid-expires-at' || result.error === 'confirmation-required' ? 400 : 404, { ok: false, error: result.error })
       return
     }
     await recordConfigAudit(req, {
       category: 'trusted_description',
       action: 'approve',
       target: parsed.data.kind && parsed.data.kind !== 'tool' ? `${parsed.data.kind}:${parsed.data.tool}` : parsed.data.tool,
-      before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind, subjectKind: before.subjectKind ?? 'tool', findings: before.findings } : null,
-      after: { hash: result.approved?.hash, description: result.approved?.description, source: result.approved?.source, subjectKind: result.approved?.subjectKind ?? parsed.data.kind ?? 'tool', expiresAt: result.approved?.expiresAt ?? null },
+      before: before ? { hash: before.hash, previousHash: before.previousHash, description: before.description, kind: before.kind, subjectKind: before.subjectKind ?? 'tool', findings: before.findings, changedFields: before.changedFields ?? [], metadataScan: before.metadataScan ?? null } : null,
+      after: { hash: result.approved?.hash, definitionHash: result.approved?.hash, description: result.approved?.description, source: result.approved?.source, subjectKind: result.approved?.subjectKind ?? parsed.data.kind ?? 'tool', expiresAt: result.approved?.expiresAt ?? null, confirmed },
       note: parsed.data.note ?? null,
     })
     sendRedactedJson(res, 200, { ok: true, tool: parsed.data.tool, kind: parsed.data.kind ?? result.approved?.subjectKind ?? 'tool', approved: result.approved, status: await stores.toolDescriptionGate.status() })

@@ -102,7 +102,7 @@ try {
   assert.equal(status.effectiveMode, 'log-only')
 
   await store.setMode('enforce', 'tester')
-  const approved = await store.approve('memory_get', 'tester', 'reviewed parameters')
+  const approved = await store.approve('memory_get', 'tester', 'reviewed parameters', 'tool', undefined, true)
   assert.equal(approved.ok, true)
   const allowed = await store.inspectCall({
     tool: 'memory_get',
@@ -325,7 +325,7 @@ try {
 
   const approve = await api<Json>(base2, '/api/tool-description-gate/approve', {
     method: 'POST',
-    body: JSON.stringify({ tool: 'memory_get', note: 'reviewed the full parameters' }),
+    body: JSON.stringify({ tool: 'memory_get', note: 'reviewed the full parameters', confirm: true }),
   })
   assert.equal(approve.status, 200)
   assert.equal(approve.body.ok, true)

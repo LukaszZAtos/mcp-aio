@@ -1,0 +1,15 @@
+{
+  "r589.gate.hashLabel": "Definition-Hash",
+  "r589.gate.changedFields": "Geänderte Felder",
+  "r589.gate.noChangedFields": "keine Änderungen",
+  "r589.gate.poisoningScan": "Poisoning-Scan",
+  "r589.gate.scanClean": "sauber",
+  "r589.gate.scanSuspicious": "verdächtig",
+  "r589.gate.surfacePinScan": "Oberflächen-Pin",
+  "r589.gate.surfacePinOk": "konform",
+  "r589.gate.surfacePinMissing": "Pin fehlt",
+  "r589.gate.surfacePinMismatch": "nicht konform",
+  "r589.gate.confirmDiff": "Ich habe den Unterschied gesehen und bestätige die geänderte Beschreibung ausdrücklich.",
+  "r589.gate.confirmRequired": "Bestätige die Änderung nach Prüfung des Unterschieds ausdrücklich.",
+  "r589.gate.tools": "Tools"
+}

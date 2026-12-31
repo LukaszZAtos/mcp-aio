@@ -104,16 +104,6 @@ export function toolDefinitionMetadataHash(parts: Record<string, string>): strin
   return createHash('sha256').update(`mcp-aio/tool-definition/v2\n${ordered}`, 'utf8').digest('hex')
 }
 
-export function changedToolDefinitionFields(
-  previous: Record<string, string> | null | undefined,
-  next: Record<string, string>,
-): string[] {
-  if (!previous) return []
-  return ['description', 'title', 'annotations', 'inputSchema', 'outputSchema'].filter(
-    (key) => (previous[key] ?? '') !== (next[key] ?? ''),
-  )
-}
-
 function detectHomoglyphs(text: string): ToolDescriptionFinding[] {
   const findings: ToolDescriptionFinding[] = []
   const words = text.split(/\s+/)
@@ -423,3 +413,6 @@ export function scanToolDefinitionMetadata(input: {
     suspicious: findings.some((finding) => finding.severity === 'high'),
   }
 }
+
+// R589: definition hash shared with the console (same algorithm).
+export { changedToolDefinitionFields, toolDefinitionHash, toolDefinitionHashParts } from './tool-definition-hash.js'

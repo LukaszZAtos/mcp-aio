@@ -11,9 +11,9 @@ import { join } from 'node:path'
 
 import {
   toolDescriptionHash,
-  toolDefinitionMetadataHash,
   toolDefinitionMetadataParts,
 } from '../agent-env-mcp-server/src/lib/tool-description-guard.js'
+import { toolDefinitionHash } from '../agent-env-mcp-server/src/lib/tool-definition-hash.js'
 import {
   ToolDescriptionGateStore,
   TOOL_GATE_METADATA_ENV,
@@ -52,7 +52,7 @@ async function makeStore(): Promise<{ dir: string; path: string; store: ToolDesc
 }
 
 try {
-  // ---- 1. Without the flag behavior stays description-only ----
+  // ---- 1. R589: definition hash gate is always on for tools ----
   {
     const { store } = await makeStore()
     const baseline = store.inspectRegistration('memory_get', desc, ['memory_get'], metadataA)
@@ -64,10 +64,10 @@ try {
       ['memory_get'],
       { ...metadataA, inputSchema: { ...metadataA.inputSchema, required: ['key', 'limit'] } },
     )
-    assert.equal(sameDescriptionChangedSchema.action, 'allow', 'flag off ignores schema changes')
-    assert.equal(sameDescriptionChangedSchema.reason, 'trusted', 'flag off preserves the old trusted result')
+    assert.equal(sameDescriptionChangedSchema.action, 'block', 'schema changes invalidate trust by default')
+    assert.equal(sameDescriptionChangedSchema.reason, 'changed')
     const status = await store.status()
-    assert.equal(status.metadataHashEnabled, false)
+    assert.equal(status.metadataHashEnabled, true)
     assert.equal(status.metadataMigrations, 0)
   }
 
@@ -194,8 +194,7 @@ try {
     await reopened.flush()
     let status = await reopened.status()
     assert.equal(status.metadataMigrations, 1, 'first registration performs one migration')
-    const parts = toolDefinitionMetadataParts({ description: desc, ...metadataA })
-    const expectedHash = toolDefinitionMetadataHash(parts)
+    const expectedHash = toolDefinitionHash({ name: 'memory_get', description: desc, ...metadataA })
     assert.equal(status.pending.length, 0)
     const saved = JSON.parse(await readFile(path, 'utf8'))!
     assert.equal(saved.approved.memory_get.hash, expectedHash)
@@ -221,7 +220,7 @@ try {
     assert.equal(restartedStatus.pending.length, 0)
   }
 
-  // ---- 6. Metadata-mode approval stays trusted when the flag is turned off ----
+  // ---- 6. R589: env flag no longer disables the definition hash gate ----
   process.env[TOOL_GATE_METADATA_ENV] = 'on'
   {
     const { path, store } = await makeStore()
@@ -231,15 +230,15 @@ try {
     delete process.env[TOOL_GATE_METADATA_ENV]
     const flagOff = new ToolDescriptionGateStore(path)
     await flagOff.init()
-    const trusted = flagOff.inspectRegistration('memory_get', desc, ['memory_get'], {
+    const changed = flagOff.inspectRegistration('memory_get', desc, ['memory_get'], {
       ...metadataA,
       inputSchema: { type: 'object', properties: { changed: { type: 'string' } } },
     })
-    assert.equal(trusted.action, 'allow', 'turning the flag off restores description-only trust')
-    assert.equal(trusted.reason, 'trusted')
+    assert.equal(changed.action, 'block', 'definition hash gate stays on without the env flag')
+    assert.equal(changed.reason, 'changed')
   }
 
-  console.log('PASS R581 gate metadata: schema/title/annotations/output block, canonical no-op passes, migration idempotent, flag-off unchanged')
+  console.log('PASS R581 gate metadata: schema/title/annotations/output block, canonical no-op passes, migration idempotent, definition gate default-on')
 } finally {
   if (oldEnv === undefined) delete process.env[TOOL_GATE_METADATA_ENV]
   else process.env[TOOL_GATE_METADATA_ENV] = oldEnv

@@ -1,0 +1,15 @@
+{
+  "r589.gate.hashLabel": "Hash de définition",
+  "r589.gate.changedFields": "Champs modifiés",
+  "r589.gate.noChangedFields": "aucun changement",
+  "r589.gate.poisoningScan": "Analyse d’empoisonnement",
+  "r589.gate.scanClean": "propre",
+  "r589.gate.scanSuspicious": "suspect",
+  "r589.gate.surfacePinScan": "Épingle de surface",
+  "r589.gate.surfacePinOk": "conforme",
+  "r589.gate.surfacePinMissing": "pin absent",
+  "r589.gate.surfacePinMismatch": "non conforme",
+  "r589.gate.confirmDiff": "J’ai examiné la différence et je confirme explicitement la description modifiée.",
+  "r589.gate.confirmRequired": "Cochez la confirmation explicite après avoir examiné la différence.",
+  "r589.gate.tools": "outils"
+}

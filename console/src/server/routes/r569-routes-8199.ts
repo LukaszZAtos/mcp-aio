@@ -1,5 +1,7 @@
 /* R569: route group moved out of server.ts; registered during app creation. */
+import { join } from 'node:path'
 import type { Express } from 'express'
+import { readSurfacePin } from '../../../agent-env-mcp-server/src/lib/surface-pin.js'
 import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 
@@ -58,6 +60,27 @@ export function register(app: Express, deps: R569Deps): void {
     stores,
     z,
   } = deps
+
+  app.get('/api/tool-description-gate', requireScope('traces:read'), requireAdminScope, async (_req: any, res: any) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      await reconcileGateExpiry().catch(() => undefined)
+      const status = await stores.toolDescriptionGate.status()
+      const pin = await readSurfacePin(join(process.cwd(), 'surface-pin.json')).catch(() => null)
+      sendRedactedJson(res, 200, {
+        ...status,
+        surfacePin: {
+          configured: Boolean(pin),
+          ok: Boolean(pin && /^[0-9a-f]{64}$/i.test(pin.toolDescriptionsDigest)),
+          digest: pin?.toolDescriptionsDigest ?? null,
+          toolCount: pin?.toolCount ?? null,
+          checkedAt: new Date().toISOString(),
+        },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
 
   app.patch('/api/tool-description-gate/approved/expiry', requireScope('admin'), requireOperatorRole, patchApprovalExpiryHandler)
   app.patch('/api/tool-description-gate/expiry', requireScope('admin'), requireOperatorRole, patchApprovalExpiryHandler)
@@ -228,6 +251,7 @@ export function register(app: Express, deps: R569Deps): void {
     const schema = z.object({
       kind: z.enum(['tool', 'resource', 'prompt', 'skill']).optional(),
       note: z.string().max(500).nullable().optional(),
+      confirm: z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -243,6 +267,7 @@ export function register(app: Express, deps: R569Deps): void {
       caller?.label ?? 'operator',
       parsed.data.kind,
       parsed.data.note ?? null,
+      parsed.data.confirm === true,
     )
     const afterStatus = await stores.toolDescriptionGate.status()
     await recordConfigAudit(req, {

@@ -34,6 +34,16 @@ interface PendingDescription {
   kind: 'new' | 'changed' | 'suspicious'
   hash: string
   previousHash: string | null
+  descriptionHash?: string
+  metadataHash?: string
+  definitionHash?: string
+  changedFields?: string[]
+  metadataScan?: {
+    findings: Finding[]
+    fieldsScanned: number
+    classes: string[]
+    suspicious: boolean
+  }
   description: string
   previousDescription: string | null
   findings: Finding[]
@@ -66,7 +76,15 @@ interface GateStatus {
   expiryTemplates?: number[]
   expiryNoticeLeadMs?: number
   approvedCount: number
+  metadataHashEnabled?: boolean
   metadataScan?: MetadataScanSummary
+  surfacePin?: {
+    configured: boolean
+    ok: boolean
+    digest: string | null
+    toolCount: number | null
+    checkedAt: string
+  }
   pending: PendingDescription[]
   alerts: GateAlert[]
 }
@@ -84,6 +102,15 @@ interface ApprovedDescription {
   subject?: string
   subjectKind?: 'tool' | 'resource' | 'prompt' | 'skill'
   hash: string
+  metadataHash?: string
+  descriptionHash?: string
+  changedFields?: string[]
+  metadataScan?: {
+    findings: Finding[]
+    fieldsScanned: number
+    classes: string[]
+    suspicious: boolean
+  }
   description: string
   approvedAt: string
   approvedBy: string
@@ -163,6 +190,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
   const [expiryDays, setExpiryDays] = useState('7')
   const [expiryTemplate, setExpiryTemplate] = useState('default')
   const [busyTool, setBusyTool] = useState<string | null>(null)
+  const [confirmedDiffs, setConfirmedDiffs] = useState<Record<string, boolean>>({})
   const [changingMode, setChangingMode] = useState(false)
   const [kindFilter, setKindFilter] = useState<'all' | 'tool' | 'resource' | 'prompt' | 'skill'>('all')
   const [approvingAll, setApprovingAll] = useState(false)
@@ -312,6 +340,19 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
     setError(null)
     setFeedback(null)
     try {
+      const pendingItem = (gate?.pending ?? []).find(
+        (entry) => entry.tool === tool && (entry.subjectKind ?? 'tool') === (kind ?? 'tool'),
+      )
+      const confirmKey = `${kind ?? 'tool'}:${tool}`
+      const needsConfirmation =
+        Boolean(pendingItem) &&
+        pendingItem!.previousDescription !== null &&
+        (pendingItem!.description !== pendingItem!.previousDescription ||
+          Boolean(pendingItem!.changedFields?.includes('description')))
+      if (decision === 'approve' && needsConfirmation && !confirmedDiffs[confirmKey]) {
+        setError(__t('r589.gate.confirmRequired'))
+        return
+      }
       let expiresField: { expiresAt?: string | null } = {}
       if (decision === 'approve') {
         if (expiryTemplate === 'none') {
@@ -332,10 +373,21 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           }
         }
       }
+      const confirmationField =
+        decision === 'approve' && needsConfirmation
+          ? { confirm: true, confirmHash: pendingItem?.hash }
+          : {}
       await apiRequest(`/api/tool-description-gate/${decision}`, {
         method: 'POST',
-        body: JSON.stringify({ tool, kind, note: note.trim() || null, ...expiresField }),
+        body: JSON.stringify({ tool, kind, note: note.trim() || null, ...expiresField, ...confirmationField }),
       })
+      if (decision === 'approve') {
+        setConfirmedDiffs((current) => {
+          const next = { ...current }
+          delete next[confirmKey]
+          return next
+        })
+      }
       setFeedback(
         decision === 'approve'
           ? __t('r550.guard.approved', { 0: tool })
@@ -603,6 +655,7 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
         : anchorVerifyResult?.status === 'mismatch'
           ? anchorVerifyResult.reason
           : null
+  const gateSurfacePin = gate?.surfacePin ?? null
   const pending = gate?.pending ?? []
   const filteredPending = kindFilter === 'all'
     ? pending
@@ -778,9 +831,9 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     <p className="font-mono font-semibold text-ink break-words">
                       {item.tool} <span className="font-normal text-warn">({item.subjectKind ?? 'tool'} / {item.kind})</span>
                     </p>
-                    <p className="font-mono text-muted-ink break-all">
-                      {item.hash.slice(0, 16)}
-                      {item.previousHash ? ` <- ${item.previousHash.slice(0, 16)}` : ''} · {formatTimestamp(item.detectedAt)}
+                    <p className="font-mono text-muted-ink break-all" data-pending-hash={item.hash} title={item.hash}>
+                      <span className="text-ink">{__t('r589.gate.hashLabel')}: {item.hash.slice(0, 12)}…</span>
+                      {item.previousHash ? ` <- ${item.previousHash.slice(0, 12)}…` : ''} · {formatTimestamp(item.detectedAt)}
                       {item.expiresAt ? ` · ${__t('r557.gate.previousExpiry')}: ${formatTimestamp(item.expiresAt)}` : ''}
                     </p>
                   </div>
@@ -806,7 +859,13 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     )}
                     <button
                       type="button"
-                      disabled={busyTool === item.tool}
+                      data-gate-approve={item.tool}
+                      disabled={
+                        busyTool === item.tool ||
+                        (item.previousDescription !== null &&
+                          (item.description !== item.previousDescription || Boolean(item.changedFields?.includes('description'))) &&
+                          !confirmedDiffs[`${item.subjectKind ?? 'tool'}:${item.tool}`])
+                      }
                       onClick={() => void decide(item.tool, 'approve', item.subjectKind)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                     >
@@ -837,7 +896,68 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     ))}
                   </ul>
                 )}
+                <div className="grid grid-cols-1 gap-1 rounded border border-line bg-canvas/70 p-2 font-mono text-micro sm:grid-cols-2" data-definition-scan={item.tool}>
+                  <div>
+                    <span className="text-muted-ink">{__t('r589.gate.changedFields')}: </span>
+                    {item.changedFields && item.changedFields.length > 0 ? (
+                      <span className="flex flex-wrap gap-1" data-changed-fields={item.changedFields.join(',')}>
+                        {item.changedFields.map((field) => (
+                          <span key={field} className="rounded border border-warn/60 bg-warn/10 px-1 text-ink">
+                            {field}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="text-muted-ink">{__t('r589.gate.noChangedFields')}</span>
+                    )}
+                  </div>
+                  <div className="space-y-0.5 break-words">
+                    <p>
+                      <span className="text-muted-ink">{__t('r589.gate.poisoningScan')}: </span>
+                      {item.metadataScan?.suspicious || item.findings.some((finding) => finding.severity === 'high') ? (
+                        <span className="text-danger" data-poisoning-result="suspicious">
+                          {__t('r589.gate.scanSuspicious')}
+                          {item.metadataScan?.classes?.length ? ` (${item.metadataScan.classes.join(', ')})` : ''}
+                        </span>
+                      ) : (
+                        <span className="text-ok" data-poisoning-result="clean">
+                          {__t('r589.gate.scanClean')}
+                        </span>
+                      )}
+                    </p>
+                    <p title={gateSurfacePin?.digest ?? ''}>
+                      <span className="text-muted-ink">{__t('r589.gate.surfacePinScan')}: </span>
+                      {gateSurfacePin?.configured && gateSurfacePin.ok ? (
+                        <span className="text-ok" data-surface-pin-result="ok">
+                          {__t('r589.gate.surfacePinOk')}
+                          {gateSurfacePin.digest ? ` ${gateSurfacePin.digest.slice(0, 10)}…` : ''}
+                        </span>
+                      ) : (
+                        <span className="text-danger" data-surface-pin-result="missing">
+                          {gateSurfacePin?.configured ? __t('r589.gate.surfacePinMismatch') : __t('r589.gate.surfacePinMissing')}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </div>
                 <DescriptionDiff previous={item.previousDescription} current={item.description} />
+                {item.previousDescription !== null &&
+                  (item.description !== item.previousDescription || Boolean(item.changedFields?.includes('description'))) && (
+                    <label className="flex items-start gap-2 rounded border border-warn/50 bg-warn/5 p-2 font-mono text-micro text-ink">
+                      <input
+                        type="checkbox"
+                        data-gate-confirm-diff={`${item.subjectKind ?? 'tool'}:${item.tool}`}
+                        checked={Boolean(confirmedDiffs[`${item.subjectKind ?? 'tool'}:${item.tool}`])}
+                        onChange={(event) =>
+                          setConfirmedDiffs((current) => ({
+                            ...current,
+                            [`${item.subjectKind ?? 'tool'}:${item.tool}`]: event.target.checked,
+                          }))
+                        }
+                      />
+                      <span>{__t('r589.gate.confirmDiff')}</span>
+                    </label>
+                  )}
                 <div>
                   <p className="font-semibold text-ink">{__t('r550.guard.invocationTitle')}</p>
                   {item.invocation ? (
@@ -886,6 +1006,19 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
           )}
         </div>
       )}
+
+      <div className="rounded border border-line bg-canvas/60 p-2 font-mono text-micro" data-gate-surface-pin>
+        <span className="text-muted-ink">{__t('r589.gate.surfacePinScan')}: </span>
+        {gateSurfacePin?.configured && gateSurfacePin.ok ? (
+          <span className="text-ok" title={gateSurfacePin.digest ?? ''}>
+            {__t('r589.gate.surfacePinOk')} · {gateSurfacePin.digest?.slice(0, 16) ?? '-'}… · {gateSurfacePin.toolCount ?? '-'} {__t('r589.gate.tools')}
+          </span>
+        ) : (
+          <span className="text-danger">
+            {gateSurfacePin?.configured ? __t('r589.gate.surfacePinMismatch') : __t('r589.gate.surfacePinMissing')}
+          </span>
+        )}
+      </div>
 
       {(gate?.alerts?.length ?? 0) > 0 && (
         <div className="space-y-2 min-w-0">
@@ -968,7 +1101,12 @@ export default function ConfigAuditPanel({ refreshSignal }: { refreshSignal?: nu
                     checked={Boolean(selectedApproved[key])}
                     onChange={() => toggleApproved(item)}
                   />
-                  <span className="min-w-0 flex-1 break-words font-mono text-ink">{item.subject ?? item.tool}</span>
+                  <span className="min-w-0 flex-1 break-words font-mono text-ink">
+                    {item.subject ?? item.tool}
+                    <span className="ml-2 text-micro text-muted-ink" data-approved-hash={item.hash} title={item.hash}>
+                      {item.hash.slice(0, 12)}…
+                    </span>
+                  </span>
                   <span className="shrink-0 font-mono text-muted-ink">
                     {item.subjectKind ?? 'tool'} · {item.source}
                     {item.expiresAt ? ` · ${formatTimestamp(item.expiresAt)}` : ''}

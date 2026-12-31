@@ -2474,6 +2474,32 @@ function installPolicyGuardAndFilter(
         setCurrentToolGateMetering(gateMetering)
         if (gate.action === 'block') {
           const headerFields = currentMcpHeaderFields()
+          // R589: every blocked call with a mismatching definition hash lands
+          // in the configuration audit trail (fail closed, no silent refusal).
+          await stores.configAudit
+            .record({
+              actor: mcpRequestStateStorage.getStore()?.tokenId ?? 'mcp-client',
+              actorRole: 'client',
+              category: 'trusted_description',
+              action: 'call_blocked',
+              target: name,
+              before: {
+                approvedHash: gate.pending?.previousHash ?? null,
+                description: gate.pending?.previousDescription ?? null,
+                subjectKind: gate.subjectKind ?? 'tool',
+              },
+              after: {
+                blocked: true,
+                hash: gate.hash,
+                definitionHash: gate.hash,
+                reason: gate.reason,
+                mode: gate.mode,
+                changedFields: gate.pending?.changedFields ?? [],
+                findings: gate.findings.map((finding) => ({ class: finding.class, severity: finding.severity, field: finding.field ?? null })),
+              },
+              note: gate.message.slice(0, 500),
+            })
+            .catch(() => undefined)
           writeLog({
             level: 'warning',
             msg: `tools/call tool description gate: tool=${name} result=TOOL_DESCRIPTION_APPROVAL_REQUIRED reason=${gate.reason} mode=${gate.mode}`,
@@ -2519,6 +2545,9 @@ function installPolicyGuardAndFilter(
             objectKind: subjectKind,
             reason: gate.reason,
             descriptionHash: gate.hash,
+            definitionHash: gate.hash,
+            approvedHash: gate.pending?.previousHash ?? null,
+            changedFields: gate.pending?.changedFields ?? [],
             findings: gate.findings,
             ...(gate.metadataScan ? { metadataScan: gate.metadataScan } : {}),
             mode: gate.mode,

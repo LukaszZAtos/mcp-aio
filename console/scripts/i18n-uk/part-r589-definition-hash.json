@@ -1,0 +1,15 @@
+{
+  "r589.gate.hashLabel": "Хеш визначення",
+  "r589.gate.changedFields": "Змінені поля",
+  "r589.gate.noChangedFields": "без змін",
+  "r589.gate.poisoningScan": "Сканування отруєння",
+  "r589.gate.scanClean": "чисто",
+  "r589.gate.scanSuspicious": "підозріло",
+  "r589.gate.surfacePinScan": "Пін поверхні",
+  "r589.gate.surfacePinOk": "збігається",
+  "r589.gate.surfacePinMissing": "pin відсутній",
+  "r589.gate.surfacePinMismatch": "не збігається",
+  "r589.gate.confirmDiff": "Я переглянув різницю та явно підтверджую змінений опис.",
+  "r589.gate.confirmRequired": "Позначте явне підтвердження після перегляду різниці.",
+  "r589.gate.tools": "інструментів"
+}
