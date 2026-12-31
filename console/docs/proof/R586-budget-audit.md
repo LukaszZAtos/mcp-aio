@@ -18,7 +18,7 @@
    - Polish uses proper diacritics, NBSP grouping from `formatNumber` (`1 000 000`, `2 000 000`) and NBSP plural forms (`1 zmiana`, `2 zmiany`, `5 zmian`, `12 zmian`, `22 zmiany`).
 4. **Tests and docs**:
    - New `console/tests/r586-access-default-budget.test.ts` (added to `console/scripts/test-plan.mjs` in plan/shard 4; 165 commands) covers: `/api/access` summary; real-server configured policy, default key, `useDefaultBudget:false` opt-out, custom own budget, config-audit policy history with date/author and agent-token 403; rendered Access view with checked payload (no own budget), unchecked payload (`useDefaultBudget:false` + custom fields), empty-limit opt-out, minted source `default`/`own`/`none`, policy history rows with date/author and non-admin hiding; Polish typography/plurals; six-language key completeness.
-   - Docs refreshed: README index, `console/CHANGELOG.md` (own R586 section), `console/docs/release-notes-0.1.76.md`, `console/docs/research/round43-task-queue.md` (R586 delivered, queue R587-R589: SEP-2792, tool definition hash gate, header metering follow-up), `docs/architecture/SPEC-2027-03-30-READINESS.md`. The root site key-count copy and structured data were refreshed to 9,029 keys (`src/content.ts`, six catalogues, shell/lazy copy, `src/i18n/structured-data.generated.ts`) and the site build id is `760f7ba32633cdd6` (after rebasing on the parallel R586 header change).
+   - Docs refreshed: README index, `console/CHANGELOG.md` (own R586 section), `console/docs/release-notes-0.1.76.md`, `console/docs/research/round43-task-queue.md` (R586 delivered, queue R587-R589: SEP-2792, tool definition hash gate, header metering follow-up), `docs/architecture/SPEC-2027-03-30-READINESS.md`. The root site key-count copy and structured data were refreshed to 9,029 keys (`src/content.ts`, six catalogues, shell/lazy copy, `src/i18n/structured-data.generated.ts`) and the site build id is `d29c4f84c9d2739b` (after rebasing on the parallel R586 header change).
 
 ## Screenshots (real local production console server on the reserved preview port in Chromium)
 
@@ -36,7 +36,7 @@ Captured from the built console (`NODE_ENV=production PORT=3005`, temporary `AGE
 - `i18n:gate`: PASS (140 UI files + server files, 110 allowlisted texts, 4 allowlisted paths).
 - `i18n-build --check`: PASS (9,029 keys: 2,800 hand-written, 6,229 extracted; de/es/uk/fr 9,029/9,029; 0 gaps).
 - `security:scan`: PASS (high=0, medium=130, files=545, sourceLines=253,499, packages=391, poisoningTools=399, poisoningSkills=7, poisoningBridge=0, poisoningFindings=3, poisoningExempted=3, poisoningBlocking=0, poisoningWarnings=0, surfacePin=match, surfaceManifest=match).
-- `verify:generated`: PASS (22/22 artifacts fresh, 8.4s before the site key-count fix; rerun after refreshing copy/structured data and rebasing on the parallel header change: build id `760f7ba32633cdd6`).
+- `verify:generated`: PASS (22/22 artifacts fresh, 8.4s before the site key-count fix; rerun after refreshing copy/structured data and rebasing on the parallel header change: build id `d29c4f84c9d2739b`).
 - `verify:docs` (from `agent-env-mcp-server`): PASS (links, anchors and counts; unpublished versions still unpublished). The first run failed on a relative proof citation of the split Polish chunk; the proof now cites the full repository path, and the final rerun passed after the proof text was cleaned of the old relative path.
 - `check:facts`: PASS (0.1.76, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles, github main).
 - `security:audit`: PASS (0 advisories, `bun audit --json`).
@@ -52,8 +52,15 @@ Captured from the built console (`NODE_ENV=production PORT=3005`, temporary `AGE
 - Python tests: PASS (129 tests).
 - `i18n:gate`: PASS (140 UI files + server files, 110 allowlisted texts, 4 allowlisted paths). `i18n-build --check`: PASS (9,029 keys: 2,800 hand-written, 6,229 extracted; de/es/uk/fr 9,029/9,029; 0 gaps; PL split core 530, 51 view chunks, rest 378).
 - `security:scan`: PASS (high=0, medium=130, files=545, sourceLines=253,501, packages=391, poisoningTools=399, poisoningSkills=7, poisoningBridge=0, poisoningFindings=3, poisoningExempted=3, poisoningBlocking=0, poisoningWarnings=0, surfacePin=match, surfaceManifest=match).
-- `verify:generated`: PASS (22/22 artifacts fresh, 11.6s; site build id `760f7ba32633cdd6`). `verify:docs`: PASS. `check:facts`: PASS (0.1.76, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles). `security:audit`: PASS (0 advisories). Workflow lint: PASS.
-- Console build + `chunk-report --check-budget`: PASS (53/53 routes; default overview 130,911 B of 333,587 B budget, baseline 317,702 B + 5%). Root `bun run build`: PASS; gallery/theme/lazy budgets within budget (PL gallery start 79.2 kB of 150 kB, theme switch max 76.2 kB of 250 kB, lazy set 66 files 1,699.6 kB of 1,800 kB).
+- `verify:generated`: PASS (22/22 artifacts fresh, 11.6s; site build id `d29c4f84c9d2739b`). `verify:docs`: PASS. `check:facts`: PASS (0.1.76, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles). `security:audit`: PASS (0 advisories). Workflow lint: PASS.
+- Console build + `chunk-report --check-budget`: PASS (53/53 routes; default overview 130,911 B of 333,587 B budget, baseline 317,702 B + 5%). Root `bun run build`: PASS; gallery/theme/lazy budgets within budget (FR gallery start 80.4 kB of 150 kB, theme switch max 78.5 kB of 250 kB, lazy set 66 files 1,722.4 kB of 1,800 kB).
+
+## Post-push CI fix: refreshed console-overview hero screenshots
+
+- The first CI run on functional commit `3d39f232` failed at `check-screenshots`: the six committed `public/images/hero/console-overview-*.png` shots (from commit `040d43c96700`) were older than the last console UI change `3d39f232`; `Root site`, `Root site browser E2E` and `Operator console suites (2/4)` stopped there. `Site version` failed on proof freshness (functional proof still said Pending) and `Site images` failed on the same screenshot check.
+- Recaptured the six localized hero shots from the real merged console production server (0.1.76, 399 distinct tools in 53 groups, phosphor theme, 1440x900 at deviceScaleFactor 2 = 2880x1800, logged in with the one-time env token): `public/images/hero/console-overview-{en,pl,de,es,fr,uk}.png` and `src/hero.generated.json` now record shot commit `3d39f232b46f3ebec274fe4b36e975b48d17e72f` with fresh SHA-256 hashes and byte sizes.
+- `node scripts/check-screenshots.mjs --check`: PASS (6 localized screenshots match page languages, disk hashes and console UI history). `node scripts/build-id.mjs --write`: new site build id `d29c4f84c9d2739b`. Root `bun run build`: PASS (FR gallery start 80.4 kB of 150 kB, theme switch max 78.5 kB of 250 kB, lazy set 66 files 1,722.4 kB of 1,800 kB, within budget). `verify:generated`: PASS 22/22 (5.9s); `verify:docs`: PASS.
+- Follow-up commit on `main`: `3d39f232` was already pushed; the screenshot refresh is a new commit after it. Final commit hash, CI result, deploy and live check are recorded below.
 
 ## Commits, push, deploy, live check and CI
 

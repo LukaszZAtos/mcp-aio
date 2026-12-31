@@ -1,8 +1,8 @@
 {
   "generatedBy": "scripts/capture-hero.mjs",
-  "capturedAt": "2026-12-31T03:52:34.993Z",
-  "commit": "040d43c96700eb0ca4a490f8a506bbc432ac4607",
-  "consoleUiCommit": "040d43c96700eb0ca4a490f8a506bbc432ac4607",
+  "capturedAt": "2026-12-31T12:54:45.552Z",
+  "commit": "3d39f232b46f3ebec274fe4b36e975b48d17e72f",
+  "consoleUiCommit": "3d39f232b46f3ebec274fe4b36e975b48d17e72f",
   "version": "0.1.76",
   "toolCount": 399,
   "groupCount": 53,
@@ -34,9 +34,9 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "040d43c96700eb0ca4a490f8a506bbc432ac4607",
-      "bytes": 830021,
-      "sha256": "c640927002bde2b95aa99d9aa4fa1ab97852677e92e5f7e949ab00b68b199f7f",
+      "commit": "3d39f232b46f3ebec274fe4b36e975b48d17e72f",
+      "bytes": 828874,
+      "sha256": "441b7759added39edb742143870ecb9ac62e92422fac906c8b2a5dbff8dd3a4e",
       "width": 2880,
       "height": 1800
     },
@@ -51,9 +51,9 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "040d43c96700eb0ca4a490f8a506bbc432ac4607",
-      "bytes": 848070,
-      "sha256": "31627864574683b6b68768b4498b2fe55c97d1237ebe46f55b7a613672a62938",
+      "commit": "3d39f232b46f3ebec274fe4b36e975b48d17e72f",
+      "bytes": 876818,
+      "sha256": "210aba4249e8d00aa2a2e20095ceef9413a78c52e29ed640e61b7589a9145266",
       "width": 2880,
       "height": 1800
     },
@@ -68,9 +68,9 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "040d43c96700eb0ca4a490f8a506bbc432ac4607",
-      "bytes": 860149,
-      "sha256": "4b64f2603a1fe0659a1883170ace2f7b2f6192b9f212ceb8bdb49db2cbd50131",
+      "commit": "3d39f232b46f3ebec274fe4b36e975b48d17e72f",
+      "bytes": 874414,
+      "sha256": "6af0b66e7a7d717f9af1e99f94aae0521a58da1de9c8c360810b9ed6bf7bd5e9",
       "width": 2880,
       "height": 1800
     },
@@ -85,9 +85,9 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "040d43c96700eb0ca4a490f8a506bbc432ac4607",
-      "bytes": 855335,
-      "sha256": "123d348e2a117f764250b38b0e800f5f6dc2aaa52afbb7d83855126b8b70a98c",
+      "commit": "3d39f232b46f3ebec274fe4b36e975b48d17e72f",
+      "bytes": 885757,
+      "sha256": "10a4ac4c39fb280ebe323295dd53370bff35b57c91471bef61468a6ee479d310",
       "width": 2880,
       "height": 1800
     },
@@ -102,9 +102,9 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "040d43c96700eb0ca4a490f8a506bbc432ac4607",
-      "bytes": 858955,
-      "sha256": "8d9a9053fbabf6261338d178ac3720869616beeb472237ef2fb1598709c6f809",
+      "commit": "3d39f232b46f3ebec274fe4b36e975b48d17e72f",
+      "bytes": 882775,
+      "sha256": "519e771b7e1f1d149769c76c8227fa31cead264fd9c5305a199d08baff1194dd",
       "width": 2880,
       "height": 1800
     },
@@ -119,9 +119,9 @@
         "deviceScaleFactor": 2
       },
       "theme": "phosphor",
-      "commit": "040d43c96700eb0ca4a490f8a506bbc432ac4607",
-      "bytes": 809464,
-      "sha256": "3ad5b87573af74b392db07ee19f2a86cf6ee567a4adc8d570d7d7e48bcf397f0",
+      "commit": "3d39f232b46f3ebec274fe4b36e975b48d17e72f",
+      "bytes": 820510,
+      "sha256": "ef4598dabcb2676356b283793007970c53f21fa3810ed1602a3ee790e36cee8a",
       "width": 2880,
       "height": 1800
     }
