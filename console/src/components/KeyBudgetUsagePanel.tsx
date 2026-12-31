@@ -209,6 +209,11 @@ export function KeyBudgetUsagePanel({ rows, rejections, heading }: Props) {
               <article
                 key={row.tokenId}
                 data-key-budget-row={row.tokenId}
+                title={
+                  !row.configured && !snapshot
+                    ? `${__t('costs.tokenBudgets.noBudget')}: ${__t('costs.tokenBudgets.noBudgetHint')} (${__t('costs.tokenBudgets.unlimited')})`
+                    : undefined
+                }
                 className="rounded-md border border-line bg-surface p-3 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -227,13 +232,25 @@ export function KeyBudgetUsagePanel({ rows, rejections, heading }: Props) {
                 {!snapshot || dims.length === 0 ? (
                   <p data-key-budget-unlimited className="text-[11px] text-muted-ink">
                     {__t('r591.budget.noBudgetHint')}
+                    {snapshot && snapshot.limitCalls === null && typeof snapshot.calls === 'number' && (
+                      <span> · {__t('costs.tokenBudgets.usedCallsNoLimit', { used: formatNumber(snapshot.calls) })}</span>
+                    )}
                   </p>
                 ) : (
                   <div className="space-y-2.5">
                     {dims.map((dim) => {
                       const pct = clampPct(dim.pct)
                       return (
-                        <div key={dim.key} data-key-budget-bar={dim.key} className="space-y-1">
+                        <div
+                          key={dim.key}
+                          data-key-budget-bar={dim.key}
+                          title={
+                            dim.key === 'calls'
+                              ? `${__t('costs.tokenBudgets.callsLabel')}: ${__t('costs.tokenBudgets.usedCalls', { used: dim.format(dim.used), limit: dim.format(dim.limit), pct: Math.round(pct) })} · ${__t('costs.tokenBudgets.remainingCalls', { remaining: dim.format(dim.remaining) })}`
+                              : undefined
+                          }
+                          className="space-y-1"
+                        >
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <span className="text-[11px] uppercase tracking-wide text-muted-ink">
                               {__t(dim.labelKey)}
