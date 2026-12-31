@@ -1,6 +1,6 @@
 # R591 audit — per-key hard cost limit
 
-Date: 2026-12-31. Status: in progress (local gates recorded; CI, deploy and live check pending).
+Date: 2026-12-31. Status: in progress (local gates recorded; CI, deploy and live check pending). Functional commits `62860f25` and `9a1bf53b`; hero `d412023c` + manifest refresh `c3150004`.
 
 ## What changed
 
@@ -37,8 +37,8 @@ Date: 2026-12-31. Status: in progress (local gates recorded; CI, deploy and live
 
 ## Commits, CI, deploy and live check
 
-- Functional commit: `62860f25` — `feat(R591): enforce per-key hard cost limits with usage panels and rejection audit`.
-- Hero refresh commit: `d412023c` — `fix(R591): refresh console overview hero screenshots` (six 2880x1800 PNGs, new manifest hashes/bytes, build id `c927802543550d4d`).
-- CI: success not yet recorded (run starts after push).
+- Functional commits: `62860f25` — `feat(R591): enforce per-key hard cost limits with usage panels and rejection audit`; `9a1bf53b` — `fix(R591): keep legacy budget labels referenced in key cost panel` (fixes the unused-catalog-key gate caught by CI run `52993411729` on `a775adf6`).
+- Hero refresh commits: `d412023c` — `fix(R591): refresh console overview hero screenshots` (six 2880x1800 PNGs, new manifest hashes/bytes); `c3150004` — `fix(R591): refresh hero manifest after panel fix` (manifest commit reference and build id `1b8f5a45fcef2783`).
+- CI: success not yet recorded for the fixed head (run starts after push; the previous run `52993411729` on `a775adf6` failed Operator console suites (4/4) on unused legacy keys, fixed in `9a1bf53b`).
 - Production deploy: success not yet recorded (pending manual deploy after CI).
 - Live check: pending on 6 language pages and R588/R589 features.
