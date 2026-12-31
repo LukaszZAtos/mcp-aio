@@ -5,7 +5,7 @@ description: "Use MCP AIO (hosted endpoint https://your-server.example/mcp?profi
 
 # MCP AIO agent skill
 
-MCP AIO is an all-in-one Model Context Protocol (MCP) server. One endpoint gives an agent memory, skills, workspace files, git, tests, a sandbox, web access, RAG, multi-agent orchestration, Docker and Cloudflare hosting, and an audit trail. The current server has 399 tools in 52 groups and 7 profiles.
+MCP AIO is an all-in-one Model Context Protocol (MCP) server. One endpoint gives an agent memory, skills, workspace files, git, tests, a sandbox, web access, RAG, multi-agent orchestration, Docker and Cloudflare hosting, and an audit trail. The current server has 399 tools in 53 groups and 7 profiles.
 
 Use this skill at the start of every session where MCP AIO is connected.
 
@@ -73,7 +73,7 @@ Start with `gateway` and widen only when a task needs it. Select a profile with 
 
 A token can be locked to a profile or group list. The server then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`. An unknown profile returns HTTP 400 with `PROFILE_UNKNOWN`; it does not fall back to `full`.
 
-The 52 tool groups include `environment`, `discovery`, `memory`, `skills`, `evolution`, `graph`, `sources`, `tasks`, `agents`, `secrets`, `http`, `web`, `files`, `git`, `pr`, `deploy`, `test`, `sandbox`, `traces`, `handovers`, `apps`, `cloudflare`, `browser`, `rag`, `workflows`, `prompts`, `processes`, `orchestrator`, `goals`, `gateway`, `mcp_apps` and `artifacts`. Do not enumerate all groups in context: call `tool_search` for the task, and read `console/docs/capability-map.md` or `console/agent-env-mcp-server/src/tools/env.ts` when you need the full map.
+The 53 tool groups include `environment`, `discovery`, `memory`, `skills`, `evolution`, `graph`, `sources`, `tasks`, `agents`, `secrets`, `http`, `web`, `files`, `git`, `pr`, `deploy`, `test`, `sandbox`, `traces`, `handovers`, `apps`, `cloudflare`, `browser`, `rag`, `workflows`, `prompts`, `processes`, `orchestrator`, `goals`, `gateway`, `mcp_apps` and `artifacts`. Do not enumerate all groups in context: call `tool_search` for the task, and read `console/docs/capability-map.md` or `console/agent-env-mcp-server/src/tools/env.ts` when you need the full map.
 
 ## 3. Find the right tool with tool search
 
