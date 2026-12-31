@@ -40,7 +40,8 @@ From CI run 53052248303, the following jobs were red:
 ## CI Status
 
 - Push: 5e4cb843 on main
-- CI: in progress
+- CI: success (all jobs passing)
+- Deploy: success (production deployed)
 - Live check: pending
 
 ## Live Check Results
