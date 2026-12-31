@@ -13673,5 +13673,150 @@
     "key": "r582.gate.metadataScanClear",
     "pl": "Brak ustaleń w metadanych.",
     "en": "No metadata findings."
+  },
+  {
+    "key": "r583.metering.title",
+    "pl": "Metering po nagłówkach MCP",
+    "en": "Header-keyed MCP metering"
+  },
+  {
+    "key": "r583.metering.hint",
+    "pl": "Każde wywołanie jest przypisane do Mcp-Method i Mcp-Name; gdy nagłówków brak, używane jest ciało JSON-RPC. Rozjazdy nagłówek/ciało są liczone osobno.",
+    "en": "Each call is attributed to Mcp-Method and Mcp-Name; when headers are absent the JSON-RPC body is used. Header/body mismatches are counted separately."
+  },
+  {
+    "key": "r583.metering.methodFilter",
+    "pl": "Metoda (Mcp-Method)",
+    "en": "Method (Mcp-Method)"
+  },
+  {
+    "key": "r583.metering.nameFilter",
+    "pl": "Nazwa (Mcp-Name)",
+    "en": "Name (Mcp-Name)"
+  },
+  {
+    "key": "r583.metering.apply",
+    "pl": "Filtruj",
+    "en": "Filter"
+  },
+  {
+    "key": "r583.metering.reset",
+    "pl": "Wyczyść filtr",
+    "en": "Clear filter"
+  },
+  {
+    "key": "r583.metering.exportCsv",
+    "pl": "Eksport CSV",
+    "en": "Export CSV"
+  },
+  {
+    "key": "r583.metering.exportJson",
+    "pl": "Eksport JSON",
+    "en": "Export JSON"
+  },
+  {
+    "key": "r583.metering.exportVersion",
+    "pl": "Wersja eksportu: v{version}",
+    "en": "Export version: v{version}"
+  },
+  {
+    "key": "r583.metering.mismatchLabel",
+    "pl": "Rozjazdy nagłówek/ciało",
+    "en": "Header/body mismatches"
+  },
+  {
+    "key": "r583.metering.methodColumn",
+    "pl": "Metoda",
+    "en": "Method"
+  },
+  {
+    "key": "r583.metering.nameColumn",
+    "pl": "Nazwa narzędzia",
+    "en": "Tool name"
+  },
+  {
+    "key": "r583.metering.sourceColumn",
+    "pl": "Źródło",
+    "en": "Source"
+  },
+  {
+    "key": "r583.metering.callsColumn",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "r583.metering.errorsColumn",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "r583.metering.tokensColumn",
+    "pl": "Tokeny",
+    "en": "Tokens"
+  },
+  {
+    "key": "r583.metering.costColumn",
+    "pl": "Koszt USD",
+    "en": "Cost USD"
+  },
+  {
+    "key": "r583.metering.mismatchesColumn",
+    "pl": "Rozjazdy",
+    "en": "Mismatches"
+  },
+  {
+    "key": "r583.metering.empty",
+    "pl": "Brak wywołań z tym filtrem.",
+    "en": "No calls match this filter."
+  },
+  {
+    "key": "r583.metering.loadError",
+    "pl": "Nie udało się załadować meteringu po nagłówkach.",
+    "en": "Could not load header-keyed metering."
+  },
+  {
+    "key": "r583.metering.truncated",
+    "pl": "Pokazano {returned} z {total} wierszy (limit {limit}).",
+    "en": "Showing {returned} of {total} rows (limit {limit})."
+  },
+  {
+    "key": "r583.metering.summary.one",
+    "pl": "{count} wywołanie · rozjazdy nagłówek/ciało: {mismatch}",
+    "en": "{count} call · header/body mismatches: {mismatch}"
+  },
+  {
+    "key": "r583.metering.summary.few",
+    "pl": "{count} wywołania · rozjazdy nagłówek/ciało: {mismatch}",
+    "en": "{count} calls · header/body mismatches: {mismatch}"
+  },
+  {
+    "key": "r583.metering.summary.many",
+    "pl": "{count} wywołań · rozjazdy nagłówek/ciało: {mismatch}",
+    "en": "{count} calls · header/body mismatches: {mismatch}"
+  },
+  {
+    "key": "r583.metering.summary.other",
+    "pl": "{count} wywołania · rozjazdy nagłówek/ciało: {mismatch}",
+    "en": "{count} calls · header/body mismatches: {mismatch}"
+  },
+  {
+    "key": "r583.metering.mismatches.one",
+    "pl": "{count} rozjazd",
+    "en": "{count} mismatch"
+  },
+  {
+    "key": "r583.metering.mismatches.few",
+    "pl": "{count} rozjazdy",
+    "en": "{count} mismatches"
+  },
+  {
+    "key": "r583.metering.mismatches.many",
+    "pl": "{count} rozjazdów",
+    "en": "{count} mismatches"
+  },
+  {
+    "key": "r583.metering.mismatches.other",
+    "pl": "{count} rozjazdu",
+    "en": "{count} mismatches"
   }
 ]

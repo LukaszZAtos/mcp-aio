@@ -9,7 +9,7 @@
  */
 import { redactText } from './redact.js'
 import { LOG_LEVELS, type RequestLogLevel } from './trace-context.js'
-import { currentMcpHeaderFields, currentToolGateMetering } from './request-storage.js'
+import { currentMcpHeaderFields, currentMeteringAttribution, currentToolGateMetering } from './request-storage.js'
 
 const RANK: Record<RequestLogLevel, number> = {
   debug: 0,
@@ -54,6 +54,7 @@ export function logEnabled(level: RequestLogLevel): boolean {
 export function writeLog(line: LogLine): void {
   if (!logEnabled(line.level)) return
   const toolGate = currentToolGateMetering()
+  const metering = currentMeteringAttribution()
   const record = {
     ts: new Date().toISOString(),
     level: line.level,
@@ -65,6 +66,14 @@ export function writeLog(line: LogLine): void {
     status: line.status ?? null,
     ...currentMcpHeaderFields(),
     ...(toolGate ? { toolDescriptionGate: toolGate } : {}),
+    ...(metering
+      ? {
+          mcpMeteringMethod: metering.method,
+          mcpMeteringName: metering.name,
+          mcpMeteringSource: metering.source,
+          mcpHeaderMismatch: metering.mismatch,
+        }
+      : {}),
   }
   try {
     process.stderr.write(`${redactText(JSON.stringify(record))}\n`)

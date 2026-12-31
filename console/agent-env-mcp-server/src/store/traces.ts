@@ -10,6 +10,7 @@ import { withLock } from '../lib/lock.js'
 import { SESSION_BUDGET_IDLE_MS, tokenBudgetSnapshot, type TokenBudgetSettings, type TokenBudgetSnapshot } from '../lib/token-budget.js'
 import { resolveMcpProfileSelection } from '../tools/env.js'
 import { canAccessOwner, type OwnerAccess } from './access.js'
+import { currentMeteringAttribution } from '../lib/request-storage.js'
 
 export interface TraceEvent {
   id: string
@@ -41,6 +42,17 @@ export interface TraceEvent {
   traceId?: string
   /** R194: token that caused this event; null/missing means operator-only legacy data. */
   tokenId?: string | null
+  /** R583: header-keyed metering attribution (Mcp-Method / Mcp-Name with body fallback). */
+  mcpMethod?: string
+  mcpName?: string | null
+  mcpAttribution?: 'header' | 'body-fallback' | 'header-mismatch'
+  mcpHeaderMismatch?: boolean
+  mcpHeaderMethod?: string | null
+  mcpHeaderName?: string | null
+  mcpBodyMethod?: string | null
+  mcpBodyName?: string | null
+  /** R583: estimated call cost in USD from the tokenizer measurement. */
+  costUsd?: number
   meta?: Record<string, unknown>
 }
 
@@ -300,6 +312,23 @@ export class TraceStore {
   }
 
   record(input: Omit<TraceEvent, 'id' | 'ts'> & { id?: string; ts?: string }): TraceEvent {
+    const attribution = currentMeteringAttribution()
+    const attributionMeta = attribution
+      ? {
+          mcpMeteringMethod: attribution.method,
+          mcpMeteringName: attribution.name,
+          mcpMeteringSource: attribution.source,
+          mcpHeaderMismatch: attribution.mismatch,
+          mcpHeaderMethod: attribution.headerMethod,
+          mcpHeaderName: attribution.headerName,
+          mcpBodyMethod: attribution.bodyMethod,
+          mcpBodyName: attribution.bodyName,
+        }
+      : null
+    const mergedMeta =
+      attributionMeta || input.meta !== undefined
+        ? { ...(attributionMeta ?? {}), ...(input.meta ?? {}) }
+        : undefined
     const event: TraceEvent = {
       id: input.id ?? `trc_${randomBytes(5).toString('hex')}`,
       ts: input.ts ?? new Date().toISOString(),
@@ -323,7 +352,20 @@ export class TraceStore {
       ...(input.profile !== undefined ? { profile: input.profile } : {}),
       ...(input.traceId !== undefined ? { traceId: input.traceId } : {}),
       ...(input.tokenId !== undefined ? { tokenId: input.tokenId } : {}),
-      ...(input.meta !== undefined ? { meta: redactMessage(input.meta) } : {}),
+      ...(attribution
+        ? {
+            mcpMethod: input.mcpMethod ?? attribution.method,
+            mcpName: input.mcpName !== undefined ? input.mcpName : attribution.name,
+            mcpAttribution: input.mcpAttribution ?? attribution.source,
+            mcpHeaderMismatch: input.mcpHeaderMismatch ?? attribution.mismatch,
+            mcpHeaderMethod: input.mcpHeaderMethod !== undefined ? input.mcpHeaderMethod : attribution.headerMethod,
+            mcpHeaderName: input.mcpHeaderName !== undefined ? input.mcpHeaderName : attribution.headerName,
+            mcpBodyMethod: input.mcpBodyMethod !== undefined ? input.mcpBodyMethod : attribution.bodyMethod,
+            mcpBodyName: input.mcpBodyName !== undefined ? input.mcpBodyName : attribution.bodyName,
+          }
+        : {}),
+      ...(input.costUsd !== undefined ? { costUsd: input.costUsd } : {}),
+      ...(mergedMeta !== undefined ? { meta: redactMessage(mergedMeta) } : {}),
     }
 
     // A read started before this append cannot satisfy a later request.

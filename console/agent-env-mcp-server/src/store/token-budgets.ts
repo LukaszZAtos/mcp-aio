@@ -20,6 +20,7 @@ import {
   roundUsd,
   tokenBudgetCallCostUsd,
   tokenBudgetWindow,
+  type TokenBudgetAttributionBucket,
   type TokenBudgetConfig,
   type TokenBudgetCounters,
   type TokenBudgetSnapshot,
@@ -95,7 +96,16 @@ export interface TokenBudgetUsageCharge {
   inputTokens?: number
   outputTokens?: number
   usd?: number
+  /** R583: SEP-2243 attribution for header-keyed breakdown (does not change limits). */
+  attribution?: {
+    method?: string | null
+    name?: string | null
+    source?: string | null
+    mismatch?: boolean
+  }
 }
+
+const MAX_BUDGET_ATTRIBUTION_KEYS = 100
 
 export interface TokenBudgetInspectResult {
   allowed: boolean
@@ -185,6 +195,23 @@ export class TokenBudgetStore {
               })
             }
           }
+          const parseAttributionMap = (rawMap: unknown): Record<string, TokenBudgetAttributionBucket> | undefined => {
+            if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return undefined
+            const output: Record<string, TokenBudgetAttributionBucket> = {}
+            for (const [key, rawBucket] of Object.entries(rawMap as Record<string, unknown>).slice(0, MAX_BUDGET_ATTRIBUTION_KEYS)) {
+              if (!key || !rawBucket || typeof rawBucket !== 'object' || Array.isArray(rawBucket)) continue
+              const bucket = rawBucket as Record<string, unknown>
+              output[key.slice(0, 120)] = {
+                calls: Math.max(0, Math.round(Number(bucket.calls) || 0)),
+                tokens: Math.max(0, Math.round(Number(bucket.tokens) || 0)),
+                usd: roundUsd(Number(bucket.usd) || 0),
+                mismatches: Math.max(0, Math.round(Number(bucket.mismatches) || 0)),
+              }
+            }
+            return Object.keys(output).length > 0 ? output : undefined
+          }
+          const byMethod = parseAttributionMap(row.byMethod)
+          const byName = parseAttributionMap(row.byName)
           counters[tokenId] = {
             tokenId,
             period,
@@ -199,6 +226,8 @@ export class TokenBudgetStore {
             trendAlertedFor: typeof row.trendAlertedFor === 'string' ? row.trendAlertedFor : null,
             samples,
             history,
+            ...(byMethod ? { byMethod } : {}),
+            ...(byName ? { byName } : {}),
           }
         }
       }
@@ -316,6 +345,29 @@ export class TokenBudgetStore {
       counter.usd = roundUsd(counter.usd + usd)
       counter.calls = Math.max(0, counter.calls) + 1
       counter.updatedAt = new Date(nowMs).toISOString()
+      if (usage.attribution) {
+        const applyAttribution = (
+          field: 'byMethod' | 'byName',
+          rawKey: string | null | undefined,
+        ): void => {
+          const key = typeof rawKey === 'string' ? rawKey.trim().slice(0, 120) : ''
+          if (!key) return
+          const map = counter[field] ?? {}
+          let bucket = map[key]
+          if (!bucket) {
+            if (Object.keys(map).length >= MAX_BUDGET_ATTRIBUTION_KEYS) return
+            bucket = { calls: 0, tokens: 0, usd: 0, mismatches: 0 }
+            map[key] = bucket
+          }
+          bucket.calls += 1
+          bucket.tokens += tokens
+          bucket.usd = roundUsd(bucket.usd + usd)
+          if (usage.attribution?.mismatch) bucket.mismatches += 1
+          counter[field] = map
+        }
+        applyAttribution('byMethod', usage.attribution.method)
+        applyAttribution('byName', usage.attribution.name)
+      }
       const snapshot = buildTokenBudgetSnapshot({
         config,
         counters: counter,

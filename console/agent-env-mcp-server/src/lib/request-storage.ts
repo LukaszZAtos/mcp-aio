@@ -4,6 +4,17 @@ import type { UserLanguageContext } from './user-language.js'
 
 // Keep context intact even when a host bundles the tool handlers separately.
 // Share the storage handles in this JS realm, never the active request values.
+export interface McpMeteringAttribution {
+  method: string
+  name: string | null
+  source: 'header' | 'body-fallback' | 'header-mismatch'
+  mismatch: boolean
+  headerMethod: string | null
+  headerName: string | null
+  bodyMethod: string | null
+  bodyName: string | null
+}
+
 const key = Symbol.for('mcp-aio.request-storage.v1')
 function createStorage() {
   return {
@@ -15,6 +26,7 @@ function createStorage() {
       mcpMethodHeader?: string | null
       mcpNameHeader?: string | null
       toolGate?: Record<string, unknown>
+      metering?: McpMeteringAttribution
     }>(),
   }
 }
@@ -23,7 +35,12 @@ const realm = globalThis as typeof globalThis & { [key]?: ReturnType<typeof crea
 export const requestStorage = realm[key] ??= createStorage()
 
 export function runWithMcpHeaders<T>(
-  state: { mcpMethodHeader?: string | null; mcpNameHeader?: string | null; toolGate?: Record<string, unknown> },
+  state: {
+    mcpMethodHeader?: string | null
+    mcpNameHeader?: string | null
+    toolGate?: Record<string, unknown>
+    metering?: McpMeteringAttribution
+  },
   fn: () => T,
 ): T {
   return requestStorage.headers.run(state, fn)
@@ -37,6 +54,11 @@ export function setCurrentToolGateMetering(value: Record<string, unknown> | null
 
 export function currentToolGateMetering(): Record<string, unknown> | null {
   return requestStorage.headers.getStore()?.toolGate ?? null
+}
+
+/** R583: SEP-2243 header-keyed metering attribution for the current request. */
+export function currentMeteringAttribution(): McpMeteringAttribution | null {
+  return requestStorage.headers.getStore()?.metering ?? null
 }
 
 /** SEP-2243 headers captured from the HTTP request, alongside the JSON-RPC body. */

@@ -80,6 +80,13 @@ export interface TokenBudgetWindow {
   windowEndMs: number
 }
 
+export interface TokenBudgetAttributionBucket {
+  calls: number
+  tokens: number
+  usd: number
+  mismatches: number
+}
+
 export interface TokenBudgetCounters {
   windowStart: string
   windowEnd: string
@@ -87,6 +94,9 @@ export interface TokenBudgetCounters {
   usd: number
   calls: number
   updatedAt: string
+  /** R583: SEP-2243 header-keyed breakdown (bounded), never used for blocking. */
+  byMethod?: Record<string, TokenBudgetAttributionBucket>
+  byName?: Record<string, TokenBudgetAttributionBucket>
 }
 
 export interface TokenBudgetRateForecast {
@@ -140,6 +150,9 @@ export interface TokenBudgetSnapshot {
   forecast: TokenBudgetRateForecast
   message: string
   hint: string
+  /** R583: optional header-keyed attribution breakdown for this counter window. */
+  byMethod?: Record<string, TokenBudgetAttributionBucket>
+  byName?: Record<string, TokenBudgetAttributionBucket>
 }
 
 /** R220: linear projection of the current period budget to the end of its window. */
@@ -596,7 +609,7 @@ export function buildTokenBudgetForecast(input: {
 
 export function buildTokenBudgetSnapshot(input: {
   config: TokenBudgetConfig
-  counters: Pick<TokenBudgetCounters, 'windowStart' | 'windowEnd' | 'tokens' | 'usd' | 'calls'>
+  counters: Pick<TokenBudgetCounters, 'windowStart' | 'windowEnd' | 'tokens' | 'usd' | 'calls' | 'byMethod' | 'byName'>
   nowMs?: number
   scope?: { type: 'group' | 'model' | 'tool'; name: string } | null
 }): TokenBudgetSnapshot {
@@ -697,6 +710,8 @@ export function buildTokenBudgetSnapshot(input: {
     forecast,
     message,
     hint,
+    ...(input.counters.byMethod ? { byMethod: input.counters.byMethod } : {}),
+    ...(input.counters.byName ? { byName: input.counters.byName } : {}),
   }
 }
 

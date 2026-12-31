@@ -128,7 +128,7 @@ import {
 } from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
 import { currentUserLanguage, runWithRequestLang, runWithUserLanguage } from './lib/request-lang.js'
-import { currentMcpHeaderFields, runWithMcpHeaders, setCurrentToolGateMetering } from './lib/request-storage.js'
+import { currentMcpHeaderFields, currentMeteringAttribution, runWithMcpHeaders, setCurrentToolGateMetering, type McpMeteringAttribution } from './lib/request-storage.js'
 import { findUnknownArgument } from './lib/strict-arguments.js'
 import type { ProductLang } from './lib/product-i18n.js'
 import { userLanguageTraceFields, type UserLanguageContext } from './lib/user-language.js'
@@ -476,6 +476,8 @@ export interface McpRequestState {
   /** R550: SEP-2243 request headers captured beside the JSON-RPC body. */
   mcpMethodHeader?: string | null
   mcpNameHeader?: string | null
+  /** R583: header-keyed metering attribution (header value or body fallback + mismatch flag). */
+  mcpMeteringAttribution?: McpMeteringAttribution
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
   /** R159: modern publishes to the shared bus; legacy notifies subscribed URIs per session. */
   resourceSubscriptionMode?: 'legacy' | 'modern'
@@ -519,7 +521,11 @@ export function runWithMcpRequestState<T>(state: McpRequestState, fn: () => T): 
     runWithRequestLang(state.lang, () =>
       runWithUserLanguage(state.userLanguage, () =>
         runWithMcpHeaders(
-          { mcpMethodHeader: state.mcpMethodHeader ?? null, mcpNameHeader: state.mcpNameHeader ?? null },
+          {
+            mcpMethodHeader: state.mcpMethodHeader ?? null,
+            mcpNameHeader: state.mcpNameHeader ?? null,
+            ...(state.mcpMeteringAttribution ? { metering: state.mcpMeteringAttribution } : {}),
+          },
           fn,
         ),
       ),
@@ -4944,6 +4950,17 @@ export function buildMcpServerInstance(
   server.server.use('tools/call', async (request, ctx, next) => {
     const params = (request.params ?? {}) as { name?: unknown; arguments?: unknown }
     const name = typeof params.name === 'string' ? params.name : null
+    const currentAttribution = currentMeteringAttribution()
+    const budgetAttribution = currentAttribution
+      ? {
+          method: currentAttribution.method,
+          name: currentAttribution.name ?? name,
+          source: currentAttribution.source,
+          mismatch: currentAttribution.mismatch,
+        }
+      : name
+        ? { method: 'tools/call', name, source: 'body-fallback', mismatch: false }
+        : null
     let pendingTokenBudgets: PendingTokenBudgetCheck[] = []
     // R210 (G2): optional per-token period budget. Operator sessions have no
     // token id and are always unlimited; tokens without a budget never read or
@@ -5542,6 +5559,7 @@ export function buildMcpServerInstance(
                 tokens: inputTokens + outputTokens,
                 inputTokens,
                 outputTokens,
+                ...(budgetAttribution ? { attribution: budgetAttribution } : {}),
               },
               Date.now(),
               pending.scope,
@@ -5612,6 +5630,7 @@ export function buildMcpServerInstance(
               tokens: tokens ?? 0,
               inputTokens: inputTokens ?? 0,
               outputTokens: outputTokens ?? 0,
+              ...(budgetAttribution ? { attribution: budgetAttribution } : {}),
             },
             Date.now(),
             pending.scope,

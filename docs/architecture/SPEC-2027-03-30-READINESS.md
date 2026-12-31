@@ -56,8 +56,7 @@ Additional Final proposals shown on the 2027-03-30 page that are not among the s
 ### Before the 2027-01-08 watchlist review (no draft code)
 
 1. Refresh the watchlist with a dated read of the six SEPs, the three Final extension/process proposals and conformance/SDK releases; record merges or status changes. Flag SEP-3498 as the most likely P0 to land first.
-2. Execute the independent product-safety queue in `console/docs/research/round43-task-queue.md` (not protocol drafts). R581 delivered the tool definition approval gate v2 and the default per-key budget policy; R582 delivered the deterministic conformance A-F score and the tool metadata poisoning scan (advisory, UI + metering); the updated queue is **R583-R586**:
-   - **R583** metering/export keyed by `Mcp-Method`/`Mcp-Name`.
+2. Execute the independent product-safety queue in `console/docs/research/round43-task-queue.md` (not protocol drafts). R581 delivered the tool definition approval gate v2 and the default per-key budget policy; R582 delivered the deterministic conformance A-F score and the tool metadata poisoning scan; R583 delivered header-keyed metering/export and the Costs UI; the updated queue is **R584-R586**:
    - **R584** public site demo of dry-run and description/metadata approval.
    - **R585** metadata diff UI in the approval panel and metadata scan follow-up.
    - **R586** default budget policy hint/opt-out/history in the Access view.

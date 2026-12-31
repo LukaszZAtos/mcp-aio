@@ -779,10 +779,24 @@ export function register(app: Express, deps: R569Deps): void {
         req.body && typeof req.body === 'object'
           ? (req.body as { params?: { name?: unknown } }).params?.name
           : undefined
-      // R551: cross-check SEP-2243 Mcp-Method / Mcp-Name headers against the
-      // JSON-RPC body before metering or dispatch. Missing headers stay valid
-      // for older clients; a present-header mismatch is a clear -32020 error
-      // plus a warning log with both values. Matching headers agree with body.
+      // R551/R583: cross-check SEP-2243 Mcp-Method / Mcp-Name headers against
+      // the JSON-RPC body before metering or dispatch. Missing headers stay
+      // valid for older clients; a present-header mismatch is a clear -32020
+      // error plus a warning log with both values. Matching headers agree with
+      // body. R583 keeps the original header/body attribution even when
+      // log-only mode rewrites the request headers for downstream validation.
+      let meteringAttribution:
+        | {
+            method: string
+            name: string | null
+            source: 'header' | 'body-fallback' | 'header-mismatch'
+            mismatch: boolean
+            headerMethod: string | null
+            headerName: string | null
+            bodyMethod: string | null
+            bodyName: string | null
+          }
+        | undefined
       {
         const rawHeaderMethod = firstHeaderValue(req.headers['mcp-method'])?.trim() || null
         const rawHeaderName = firstHeaderValue(req.headers['mcp-name'])?.trim() || null
@@ -813,7 +827,18 @@ export function register(app: Express, deps: R569Deps): void {
           'unknown'
         ).slice(0, 120)
         const hasHeaders = rawHeaderMethod !== null || rawHeaderName !== null
-        if (methodMismatch || nameMismatch) {
+        const mismatch = methodMismatch || nameMismatch
+        meteringAttribution = {
+          method: rawHeaderMethod ?? bodyMethod ?? 'unknown',
+          name: rawHeaderName ?? bodyName ?? null,
+          source: mismatch ? 'header-mismatch' : hasHeaders ? 'header' : 'body-fallback',
+          mismatch,
+          headerMethod: rawHeaderMethod,
+          headerName: rawHeaderName,
+          bodyMethod,
+          bodyName,
+        }
+        if (mismatch) {
           const safeHeaderMethod = rawHeaderMethod ? rawHeaderMethod.slice(0, 200) : null
           const safeBodyMethod = bodyMethod ? bodyMethod.slice(0, 200) : null
           const safeHeaderName = rawHeaderName ? rawHeaderName.slice(0, 200) : null
@@ -930,6 +955,7 @@ export function register(app: Express, deps: R569Deps): void {
         agentId: caller.agentId ?? null,
         mcpMethodHeader: firstHeaderValue(req.headers['mcp-method'])?.trim() || null,
         mcpNameHeader: firstHeaderValue(req.headers['mcp-name'])?.trim() || null,
+        ...(meteringAttribution ? { mcpMeteringAttribution: meteringAttribution } : {}),
         resourceSubscriptionMode: (requestIsModern ? 'modern' : 'legacy') as 'legacy' | 'modern',
         onResourceUpdated: (uri: string) => {
           if (requestIsModern) {

@@ -1,6 +1,6 @@
-# Round 43 task queue - R582 delivered, R583-R586 updated (31 December 2026)
+# Round 43 task queue - R583 delivered, R584-R586 updated (31 December 2026)
 
-**Date:** 2026-12-31 (updated at the end of round R582).
+**Date:** 2026-12-31 (updated at the end of round R583).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
 **Rule:** do not implement unmerged SEP drafts. Version stays 0.1.76. Each round keeps the normal gates and proof.
 
@@ -18,15 +18,20 @@ The round nested both security/cost items from the queue and renumbered the rema
 - **Old R582 -> delivered: conformance A-F scorecard.** Deterministic A-F score from the pinned saved summary (`console/docs/mcp-conformance-summary.json`, suite 0.2.0, SHA-256 `4c126d3c...e1b6`, audit 2026-12-19): named weights (server 2026-07-28 50, server 2025-11-25 25, authorization 15, baseline integrity 10), thresholds (A >= 95, B >= 85, C >= 70, D >= 60, F < 60), baseline penalties (unexpected 25, stale 15), a gap list with requirement, code location and action, `notMeasured` for optional extensions, schema/count/pin validation. Current pinned result **A / 99.7**. Used by CLI/JSON (`console/scripts/mcp-conformance-score.mts`, `console/docs/mcp-conformance-score.json`), `GET /api/conformance/score` and the Quality view panel. No new CI job; D15 stays open. Tests: `console/tests/r582-conformance-score.test.ts`.
 - **Old R585 scan half -> delivered early: metadata poisoning scan.** `scanToolDefinitionMetadata` scans bounded description/title/annotation/schema metadata for hidden chars, prompt injection/obfuscation and title/description/annotation contradictions with field paths; gate status/decisions store `metadataScan`, the ConfigAuditPanel shows the scan summary/findings (`data-gate-metadata-scan`) and metering exposes it in traces, structured logs, refusal payload and `/api/observability/tools`; advisory only, no new block path outside the existing gate. Baseline 399-tool snapshot: 0 suspicious, 10 advisory findings. Tests: `console/tests/r582-metadata-scan.test.ts`.
 
-**Findings that changed the queue:** metadata scanning is now delivered, so R585 is narrowed to the metadata diff UI (changed field/part diff and scanned excerpts in the approval panel) and follow-up tuning of contradiction heuristics; header-keyed metering, the public site demo and Access-view policy UI remain R583, R584 and R586. No draft SEP was implemented.
+**Findings that changed the queue:** metadata scanning is now delivered, so R585 is narrowed to the metadata diff UI (changed field/part diff and scanned excerpts in the approval panel) and follow-up tuning of contradiction heuristics; the public site demo, metadata diff UI and Access-view policy UI remain R584, R585 and R586. No draft SEP was implemented.
 
-## Queue R583-R586
+## What round R583 delivered
+
+- **Old R583 -> delivered: header-keyed metering and export.** Every tool trace records `mcpMethod`/`mcpName` from `Mcp-Method`/`Mcp-Name` with `body-fallback` for legacy headerless clients and `header-mismatch` keeping original header values while log-only requests still execute. Existing token-budget charges add bounded `byMethod`/`byName` buckets without changing limits or blocking. `GET /api/metering/headers` (alias `/api/mcp/headers/metering`) returns rows, per-method/per-name aggregates, separate mismatch count (`traced` + `rejected` without double counting log-only mismatches), bound of 500 groups and JSON/CSV export with method/name filters, row limit 1,000/max 5,000 and export version `1` (`X-MCP-AIO-Export-Version`, JSON `exportVersion`, CSV `export_version`). Costs view adds a `HeaderMeteringPanel` with Method and Tool name columns, filters, CSV/JSON export, mismatch badge and Polish plural forms. Tests: `console/tests/r583-header-metering.test.ts` (4 scenarios); docs: `console/docs/header-metering.md`.
+
+**Findings that changed the queue:** mismatch mode remains log-only/existing 400 behavior; no new blocking path was added. R584-R586 keep the public site demo, metadata diff UI/metadata scan follow-up, and Access-view budget policy. No draft SEP was implemented.
+
+## Queue R584-R586
 
 | Round | Task | Class | Priority | Why now | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| **R583** | Metering and export keyed by `Mcp-Method` / `Mcp-Name` headers | `guard/test` | P1 observability/cost | Logs/traces capture both headers and mismatch compliance; rate/token metering keeps the JSON-RPC body tool name and does not aggregate cost by header values. | R581 default budgets, R582 gate metering (done) |
-| **R584** | Public site demo of dry-run and description/metadata approval in six languages | `metadata/adopt` | P2 user-visible | Dry-run, the description gate and the R582 metadata poisoning scan are backend/console features; the public site has no interactive demo. Show the dry-run preview and the description/metadata approval (include metadata change and scan wording from R581/R582). | R581/R582 (done) |
-| **R585** | Metadata diff UI in the console gate panel (changed fields/parts, scanned excerpts) | `guard/test` | P1 security/UX | R582 delivers the metadata scan findings, status aggregate and UI finding list, but the approval panel still shows only the description diff; operators need field-level metadata diff (`changedFields`, metadata parts/hash) and scanned metadata excerpts before approving. | R581/R582 (done) |
+| **R584** | Public site demo of dry-run and description/metadata approval in six languages | `metadata/adopt` | P2 user-visible | Dry-run, the description gate and the R582 metadata poisoning scan are backend/console features; the public site has no interactive demo. Show the dry-run preview and the description/metadata approval (include metadata change and scan wording from R581/R582). | R581/R582/R583 (done) |
+| **R585** | Metadata diff UI in the console gate panel (changed fields/parts, scanned excerpts) | `guard/test` | P1 security/UX | R582 delivers the metadata scan findings, status aggregate and UI finding list, but the approval panel still shows only the description diff; operators need field-level metadata diff (`changedFields`, metadata parts/hash) and scanned metadata excerpts before approving. | R581/R582/R583 (done) |
 | **R586** | Default budget policy in the Access view (hint, per-key opt-out control, policy history) | `metadata/adopt` | P2 user-visible | The Costs panel and API exist, but admins creating a key in Access do not see that the default policy applies or have an opt-out checkbox; add the hint, `useDefaultBudget` control, applied-budget feedback and a small policy change history from config audit. | R581 (done) |
 
 Skill marketplace polish and a separate site demo of the marketplace stay candidates for a later round unless the owner promotes them above R582.
@@ -35,13 +40,9 @@ Skill marketplace polish and a separate site demo of the marketplace stay candid
 
 Delivered in R582 (see the delivered section above and `console/docs/mcp-conformance.md`). Current pinned summary scores **A / 99.7**; `console/docs/proof/R582-audit.md` records the gates. D15 (CI job) remains open.
 
-## R583 - Header-keyed metering and export (`Mcp-Method` / `Mcp-Name`)
+## R583 - Header-keyed metering and export (delivered)
 
-**Evidence:** R550-R565 store `mcpMethodHeader`/`mcpNameHeader` on `McpRequestState`, traces and structured logs, cross-check them against the body (default HTTP 400 `-32020`, log-only allowed), and export mismatch/compliance metrics. Metering limits and budget charges use the body tool name, so there is no cost/token usage aggregate keyed by SEP-2243 headers and no reconciliation of header-keyed cost versus body-keyed cost.
-
-**Scope:** read-only admin metering endpoint + CSV over existing traces/logs (or bounded durable rollup): group by key id, `Mcp-Method`, `Mcp-Name`; metrics calls, errors, duration sum/p50/p95 if bounded, tokens, USD, header/body mismatch count; fallback to body method/name for legacy clients with `source: header | body-fallback | header-mismatch`; do not double count log-only mismatch requests; respect time filters/token scoping/admin permissions; redact secrets/prompt content; cap header-key cardinality with explicit overflow; compact table in existing MCP headers panel; per-key cost cross-check header total vs body total; no new MCP tool or enforcement change. Reuse existing trace data, no new telemetry backend/dependency.
-
-**Acceptance:** matching headers keyed by header; legacy no headers body fallback; log-only mismatch no double count and mismatch delta visible; token scoping hides other keys; CSV escaping/formula protection; overflow explicit; real `/mcp` HTTP test with header calls + budget charge -> export attribution; existing header tests green; i18n six languages if labels added; proof `console/docs/proof/R583-*.md`.
+Delivered in R583 (see the delivered section above and `console/docs/header-metering.md`). `console/docs/proof/R583-audit.md` records the gates.
 
 ## R584 - Public site demo: dry-run and description/metadata approval
 
@@ -67,7 +68,7 @@ Delivered in R582 (see the delivered section above and `console/docs/mcp-conform
 
 **Acceptance:** SSR/source test for hint/checkbox/applied budget; API test that unchecked checkbox body opts out; admins see policy history while non-admins do not; i18n gate 0 gaps; existing Access tests green; proof `console/docs/proof/R586-*.md`.
 
-## Explicitly not in R583-R586
+## Explicitly not in R584-R586
 
 - No wire implementation of SEP-3498, SEP-3371, SEP-3543, SEP-3676 or SEP-2598 before Final/merge; SEP-2792 stays behind `MCP_USER_LANGUAGE=on`.
 - No new CI conformance job without D15; no publish/tag/version bump; no dependency upgrade without dedicated review and proof.

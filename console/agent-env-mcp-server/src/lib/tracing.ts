@@ -411,6 +411,9 @@ export function wrapToolHandlerWithTracing(
         const inputRequired = finalResult?.resultType === 'input_required'
         usage?.recordToolCall({ tool: name, isError, inputRequired, resultTokens, sessionId: currentSessionId })
 
+        const estimatedCostUsd = roundUsd(
+          tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens }),
+        )
         const event = traces.record({
           sessionId: currentSessionId,
           agent: currentAgent,
@@ -432,12 +435,10 @@ export function wrapToolHandlerWithTracing(
           profile,
           traceId: trace.traceId,
           tokenId: currentTokenId,
+          costUsd: estimatedCostUsd,
           ...(Object.keys(meta).length > 0 ? { meta } : {}),
         })
         // R230 (R31 T21): record the same names/numbers for Prometheus /metrics.
-        const estimatedCostUsd = roundUsd(
-          tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens }),
-        )
         recordPrometheusToolCall({ tool: name, profile, status: event.status, durationMs, tokens, costUsd: estimatedCostUsd })
         if (promptHistory?.enabled) {
           await promptHistory
@@ -584,6 +585,7 @@ export function wrapToolHandlerWithTracing(
           profile,
           traceId: trace.traceId,
           tokenId: currentTokenId,
+          costUsd: roundUsd(tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens })),
           ...(Object.keys(meta).length > 0 ? { meta } : {}),
         })
         recordPrometheusToolCall({

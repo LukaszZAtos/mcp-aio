@@ -3,6 +3,13 @@ import type { Express } from 'express'
 import type { AuthenticatedCaller } from '../../../server.js'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import type { PrometheusBudgetSample as PrometheusBudgetSample } from '../../../agent-env-mcp-server/src/lib/prometheus-metrics.js'
+import {
+  buildHeaderMeteringReport,
+  HEADER_METERING_DEFAULT_LIMIT,
+  HEADER_METERING_EXPORT_VERSION,
+  HEADER_METERING_MAX_LIMIT,
+  renderHeaderMeteringCsv,
+} from '../../../agent-env-mcp-server/src/lib/header-metering.js'
 
 export interface R569Deps {
   app?: Express
@@ -10,6 +17,7 @@ export interface R569Deps {
   buildTokenBudgetRows: any
   buildUsageBudget: any
   computeBudgetHistoryForecast: any
+  headerCompatibilitySnapshot: any
   describeError: any
   hasScope: any
   ownerAccessFor: any
@@ -33,6 +41,7 @@ export function register(app: Express, deps: R569Deps): void {
     buildTokenBudgetRows,
     buildUsageBudget,
     computeBudgetHistoryForecast,
+    headerCompatibilitySnapshot,
     describeError,
     hasScope,
     ownerAccessFor,
@@ -122,6 +131,111 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
+
+  // R583: SEP-2243 header-keyed metering and bounded export (CSV/JSON).
+  // Attribution comes from Mcp-Method/Mcp-Name, with the JSON-RPC body as the
+  // fallback for legacy clients; header/body mismatches stay a separate count.
+  const headerMeteringHandler = async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const access = ownerAccessFor(req)
+      const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (rawFormat !== 'json' && rawFormat !== 'csv') {
+        sendRedactedJson(res, 400, {
+          ok: false,
+          code: 'INVALID_METERING_FORMAT',
+          error: 'format must be json or csv.',
+        })
+        return
+      }
+      const methodFilter = typeof req.query.method === 'string' && req.query.method.trim()
+        ? req.query.method.trim().slice(0, 120)
+        : null
+      const rawName = typeof req.query.name === 'string' && req.query.name.trim()
+        ? req.query.name.trim()
+        : typeof req.query.tool === 'string' && req.query.tool.trim()
+          ? req.query.tool.trim()
+          : null
+      const nameFilter = rawName ? rawName.slice(0, 200) : null
+      const rawTokenId = typeof req.query.tokenId === 'string' && req.query.tokenId.trim()
+        ? req.query.tokenId.trim()
+        : typeof req.query.keyId === 'string' && req.query.keyId.trim()
+          ? req.query.keyId.trim()
+          : null
+      const keyFilter = access.operator && rawTokenId ? rawTokenId.slice(0, 120) : null
+      const parseTimeBound = (raw: unknown): number | null | 'invalid' => {
+        if (typeof raw !== 'string' || !raw.trim()) return null
+        const trimmed = raw.trim()
+        const numeric = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+        if (Number.isFinite(numeric)) return numeric
+        const parsed = Date.parse(trimmed)
+        return Number.isFinite(parsed) ? parsed : 'invalid'
+      }
+      const fromMs = parseTimeBound(req.query.from ?? req.query.since)
+      const toMs = parseTimeBound(req.query.to ?? req.query.until)
+      if (
+        fromMs === 'invalid' ||
+        toMs === 'invalid' ||
+        (typeof fromMs === 'number' && typeof toMs === 'number' && fromMs > toMs)
+      ) {
+        sendRedactedJson(res, 400, {
+          ok: false,
+          code: 'INVALID_METERING_TIME_FILTER',
+          error: 'from and to must be valid timestamps with from not after to.',
+        })
+        return
+      }
+      let limit = HEADER_METERING_DEFAULT_LIMIT
+      if (typeof req.query.limit === 'string' && req.query.limit.trim()) {
+        const parsed = /^\d+$/.test(req.query.limit.trim()) ? Number(req.query.limit.trim()) : Number.NaN
+        if (!Number.isFinite(parsed) || parsed < 1) {
+          sendRedactedJson(res, 400, {
+            ok: false,
+            code: 'INVALID_METERING_LIMIT',
+            error: `limit must be an integer between 1 and ${HEADER_METERING_MAX_LIMIT}.`,
+          })
+          return
+        }
+        limit = Math.min(HEADER_METERING_MAX_LIMIT, parsed)
+      }
+      const events = await stores.traces.read({ limit: 20000, access })
+      let rejectedHeaderMismatches = 0
+      try {
+        const snapshot = headerCompatibilitySnapshot(5, 'error', 3, 60, {}, {}) as Record<string, unknown>
+        rejectedHeaderMismatches = Math.max(0, Number(snapshot?.rejected) || 0)
+      } catch {
+        rejectedHeaderMismatches = 0
+      }
+      const report = buildHeaderMeteringReport(events as any[], {
+        method: methodFilter,
+        name: nameFilter,
+        keyId: keyFilter,
+        fromMs: typeof fromMs === 'number' ? fromMs : null,
+        toMs: typeof toMs === 'number' ? toMs : null,
+        limit,
+        rejectedHeaderMismatches,
+      })
+      res.setHeader('X-MCP-AIO-Export-Version', String(HEADER_METERING_EXPORT_VERSION))
+      res.setHeader('X-MCP-AIO-Row-Limit', String(report.paging.limit))
+      res.setHeader('X-MCP-AIO-Rows-Truncated', report.paging.truncated ? 'true' : 'false')
+      if (rawFormat === 'csv') {
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/csv; charset=utf-8')
+          .setHeader(
+            'Content-Disposition',
+            `attachment; filename="mcp-metering-headers-${new Date().toISOString().slice(0, 10)}.csv"`,
+          )
+          .send(renderHeaderMeteringCsv(report))
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, ...report })
+    } catch (error: any) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  }
+  app.get('/api/metering/headers', requireScope('traces:read'), headerMeteringHandler)
+  app.get('/api/mcp/headers/metering', requireScope('traces:read'), headerMeteringHandler)
 
   // R223 (G4): admin-only operator alerts read: recent budget/SLO alert events
   // plus per-token budgets with the current-rate forecast in each snapshot.
