@@ -49,6 +49,10 @@ export const lazyFr: LazyCopy = {
     gateApprovedNote: 'Modification approuvée dans cette simulation (cet onglet seulement, rien n’est enregistré).',
     gateNoChange: 'La définition correspond à la base approuvée : aucun champ modifié.',
     changedFields: (count: number) => `${fmt(count)}\u00A0${plural(count, { one: 'champ modifié', other: 'champs modifiés' })}`,
+    diffTitle: 'Aperçu du diff des métadonnées',
+    diffBefore: 'Avant',
+    diffAfter: 'Après',
+    diffNoChange: 'Aucune modification de champ à afficher.',
     scanLabel: 'Scan des métadonnées (R582)',
     scanClean: 'Le scan n’a trouvé aucun caractère caché ni motif d’injection.',
     scanSummary: (suspicious: number, advisory: number) =>

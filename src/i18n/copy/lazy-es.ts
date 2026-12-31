@@ -52,6 +52,10 @@ export const lazyEs: LazyCopy = {
     gateApprovedNote: 'Cambio aprobado en esta simulación (solo esta pestaña, no se guarda nada).',
     gateNoChange: 'La definición coincide con la base aprobada: no hay campos cambiados.',
     changedFields: (count: number) => `${fmt(count)}\u00A0${count === 1 ? 'campo cambiado' : 'campos cambiados'}`,
+    diffTitle: 'Vista previa del diff de metadatos',
+    diffBefore: 'Antes',
+    diffAfter: 'Después',
+    diffNoChange: 'No hay cambios de campos para mostrar.',
     scanLabel: 'Análisis de metadatos (R582)',
     scanClean: 'El análisis no encontró caracteres ocultos ni patrones de inyección.',
     scanSummary: (suspicious: number, advisory: number) =>

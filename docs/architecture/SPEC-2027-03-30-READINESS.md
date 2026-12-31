@@ -3,7 +3,7 @@
 **Date:** 2026-12-30 (R580)
 **Baseline:** MCP-AIO `main` at `e4df51fa`, version **0.1.76** (prepared, not published), 399 tools in 53 groups, 88 suites, 20 hosts, 7 profiles, 6 languages, 7 context prefix hashes.
 **Current released specification:** MCP **2026-07-28**.
-**Target next release:** **2027-03-30**. Sources and status details: [Round 43 research](../../console/docs/research/round43-2026-12-30.md), [watchlist](../../console/docs/spec-2027-03-30.md), [selected R581-R585 queue](../../console/docs/research/round43-task-queue.md).
+**Target next release:** **2027-03-30**. Sources and status details: [Round 43 research](../../console/docs/research/round43-2026-12-30.md), [watchlist](../../console/docs/spec-2027-03-30.md), [selected R581-R586 queue](../../console/docs/research/round43-task-queue.md).
 
 This is a plan, not an implementation. **No draft SEP is implemented here.** The only SEP-2792 code is the flag-gated subset already shipped in R548 (`MCP_USER_LANGUAGE=on`, default off); it stays flag-gated until Final/merge.
 
@@ -56,8 +56,7 @@ Additional Final proposals shown on the 2027-03-30 page that are not among the s
 ### Before the 2027-01-08 watchlist review (no draft code)
 
 1. Refresh the watchlist with a dated read of the six SEPs, the three Final extension/process proposals and conformance/SDK releases; record merges or status changes. Flag SEP-3498 as the most likely P0 to land first.
-2. Execute the independent product-safety queue in `console/docs/research/round43-task-queue.md` (not protocol drafts). R581 delivered the tool definition approval gate v2 and the default per-key budget policy; R582 delivered the deterministic conformance A-F score and the tool metadata poisoning scan; R583 delivered header-keyed metering/export and the Costs UI; R584 delivered the public site demo of dry-run and the description/metadata gate in six languages; the updated queue is **R585-R586**:
-   - **R585** metadata diff UI in the approval panel and metadata scan follow-up.
+2. Execute the independent product-safety queue in `console/docs/research/round43-task-queue.md` (not protocol drafts). R581 delivered the tool definition approval gate v2 and the default per-key budget policy; R582 delivered the deterministic conformance A-F score and the tool metadata poisoning scan; R583 delivered header-keyed metering/export and the Costs UI; R584 delivered the public site demo of dry-run and the description/metadata gate in six languages; R585 delivered the public demo metadata diff preview (field-level before/after diff and gate status computed from the diff) in six languages; the updated queue is **R586**:
    - **R586** default budget policy hint/opt-out/history in the Access view.
 3. Keep SEP-2792 flag off by default; re-run its existing tests when touched.
 
@@ -95,4 +94,4 @@ A SEP implementation starts only when all are true:
 - **Publish 0.1.76** (no `npm publish`, no tag until the owner decides) and **`@cloudflare/vite-plugin` 1.72.4 -> 2.2.3** migration (requires `cloudflare.config.ts`; dedicated round with build/workerd/deploy verification).
 - **D15**: whether to add an informational or blocking official conformance CI job. Until decided, the audit stays a dated/manual summary with the A-F scorecard.
 - **SEP-2792 default**: keep `MCP_USER_LANGUAGE=off` until Final/merge and an explicit owner decision to enable by default.
-- Related files: [R580 research](../../console/docs/research/round43-2026-12-30.md), [R581-R585 queue](../../console/docs/research/round43-task-queue.md), [watchlist](../../console/docs/spec-2027-03-30.md), [user language](../../console/docs/user-language.md), [conformance audit](../../console/docs/mcp-conformance.md), [release note 0.1.76](../../console/docs/release-notes-0.1.76.md).
+- Related files: [R580 research](../../console/docs/research/round43-2026-12-30.md), [R581-R586 queue](../../console/docs/research/round43-task-queue.md), [watchlist](../../console/docs/spec-2027-03-30.md), [user language](../../console/docs/user-language.md), [conformance audit](../../console/docs/mcp-conformance.md), [release note 0.1.76](../../console/docs/release-notes-0.1.76.md).

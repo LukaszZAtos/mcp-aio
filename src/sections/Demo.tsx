@@ -51,11 +51,12 @@ function argumentError(error: ValidationError, copy: LazyCopy['demo']): string {
 }
 
 /*
-  Layout: split. Public dry-run and description-gate demo (R584). Everything is
-  computed in the browser from src/demo-data.ts: no network request, no account,
-  no cost and no side effects. The gate blocks a changed definition hash until
-  the visitor simulates an operator approval, and the metadata scan is advisory
-  like on the server (R581/R582).
+  Layout: split. Public dry-run and description-gate demo (R584), extended in
+  R585 with a field-level metadata diff preview (field name, before, after).
+  Everything is computed in the browser from src/demo-data.ts: no network
+  request, no account, no cost and no side effects. The gate blocks a changed
+  definition diff until the visitor simulates an operator approval, and the
+  metadata scan is advisory like on the server (R581/R582).
 */
 export function Demo() {
   const { t } = useI18n()
@@ -213,24 +214,68 @@ export function Demo() {
               </div>
               <p className="mt-1.5 max-w-[78ch] break-words t-body-sm leading-[1.45] text-muted">{c.gateIntro}</p>
 
-              {gate && gate.changedFields.length > 0 ? (
-                <div className="mt-4 border-t border-line pt-3" data-demo-changed-fields>
-                  <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{c.changedFields(gate.changedFields.length)}</p>
-                  <ul className="mt-2 flex min-w-0 flex-wrap gap-1.5">
-                    {gate.changedFields.map((field) => (
-                      <li
-                        key={field}
-                        data-demo-changed-field={field}
-                        className="rounded-[6px] border border-line bg-panel px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] text-soft"
-                      >
-                        {field}
-                      </li>
-                    ))}
-                  </ul>
+              {gate ? (
+                <div className="mt-4 border-t border-line pt-3" data-demo-diff>
+                  <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{c.diffTitle}</p>
+                    {gate.diff.length > 0 ? (
+                      <p className="t-mono text-[11px] text-soft" data-demo-diff-count>
+                        {c.changedFields(gate.diff.length)}
+                      </p>
+                    ) : null}
+                  </div>
+                  {gate.diff.length === 0 ? (
+                    <p className="mt-2 break-words t-body-sm leading-[1.45] text-soft" data-demo-diff-empty>
+                      {c.diffNoChange}
+                    </p>
+                  ) : (
+                    <ul className="mt-2 grid min-w-0 gap-2" data-demo-changed-fields>
+                      {gate.diff.map((entry) => (
+                        <li
+                          key={entry.field}
+                          data-demo-changed-field={entry.field}
+                          data-demo-diff-field={entry.field}
+                          className="min-w-0 rounded-[7px] bg-panel p-2.5 ring-1 ring-inset ring-line"
+                        >
+                          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                            <code className="break-all font-mono text-[12px] text-fg">{entry.field}</code>
+                            <span aria-hidden className="font-mono text-[10px] text-faint">
+                              - / +
+                            </span>
+                          </div>
+                          <dl className="mt-2 grid min-w-0 grid-cols-1 gap-2 min-[520px]:grid-cols-2">
+                            <div className="min-w-0">
+                              <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-warn">{c.diffBefore}</dt>
+                              <dd className="mt-1 min-w-0">
+                                <pre
+                                  data-demo-diff-before
+                                  className="max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-[5px] bg-page px-2 py-1.5 font-mono text-[11px] leading-[1.45] text-soft ring-1 ring-inset ring-line"
+                                >
+                                  {entry.before}
+                                </pre>
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-brand-text">{c.diffAfter}</dt>
+                              <dd className="mt-1 min-w-0">
+                                <pre
+                                  data-demo-diff-after
+                                  className="max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-[5px] bg-page px-2 py-1.5 font-mono text-[11px] leading-[1.45] text-soft ring-1 ring-inset ring-line"
+                                >
+                                  {entry.after}
+                                </pre>
+                              </dd>
+                            </div>
+                          </dl>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-              ) : (
-                <p className="mt-4 break-words border-t border-line pt-3 t-body-sm leading-[1.45] text-soft">{c.gateNoChange}</p>
-              )}
+              ) : null}
+              {gate && gate.diff.length === 0 ? (
+                <p className="mt-3 break-words t-body-sm leading-[1.45] text-soft">{c.gateNoChange}</p>
+              ) : null}
 
               {gate ? (
                 <div className="mt-4 border-t border-line pt-3" data-demo-scan>

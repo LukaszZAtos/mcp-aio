@@ -55,6 +55,10 @@ export const lazyUk: LazyCopy = {
     gateApprovedNote: 'Зміну схвалено в цій симуляції (лише ця вкладка, нічого не зберігається).',
     gateNoChange: 'Визначення збігається зі схваленою базою: змінених полів немає.',
     changedFields: (count: number) => `${fmt(count)}\u00A0${plural(count, { one: 'змінене поле', few: 'змінені поля', many: 'змінених полів' })}`,
+    diffTitle: 'Попередній перегляд diff метаданих',
+    diffBefore: 'До',
+    diffAfter: 'Після',
+    diffNoChange: 'Немає змін полів для перегляду.',
     scanLabel: 'Скан метаданих (R582)',
     scanClean: 'Скан не знайшов прихованих символів чи шаблонів ін’єкції.',
     scanSummary: (suspicious: number, advisory: number) =>

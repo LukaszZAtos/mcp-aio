@@ -182,8 +182,29 @@ export type GateChangedField = 'title' | 'description' | 'annotations' | 'inputS
 
 const DEFINITION_FIELDS: readonly GateChangedField[] = ['title', 'description', 'annotations', 'inputSchema', 'outputSchema']
 
+export type DemoFieldDiff = {
+  field: GateChangedField
+  before: string
+  after: string
+}
+
+function formatDiffValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  return JSON.stringify(value)
+}
+
+/* Field-level diff of the definition metadata: only fields whose canonical
+   value differs are returned, with the before and after values as text. */
+export function diffDefinitionFields(baseline: DemoDefinition, candidate: DemoDefinition): DemoFieldDiff[] {
+  return DEFINITION_FIELDS.filter((field) => canonicalValue(baseline[field]) !== canonicalValue(candidate[field])).map((field) => ({
+    field,
+    before: formatDiffValue(baseline[field]),
+    after: formatDiffValue(candidate[field]),
+  }))
+}
+
 export function diffDefinition(baseline: DemoDefinition, candidate: DemoDefinition): GateChangedField[] {
-  return DEFINITION_FIELDS.filter((field) => canonicalValue(baseline[field]) !== canonicalValue(candidate[field]))
+  return diffDefinitionFields(baseline, candidate).map((entry) => entry.field)
 }
 
 export type ScanFindingKind = 'hidden' | 'injection' | 'contradiction'
@@ -264,25 +285,39 @@ export type GateResult = {
   tool: string
   status: GateStatus
   approved: boolean
+  diff: DemoFieldDiff[]
   changedFields: GateChangedField[]
   baselineHash: string
   candidateHash: string
   metadataScan: MetadataScanResult
 }
 
+/* The gate status comes from the field diff: no changed fields allow the tool,
+   any diff entry blocks it until the candidate hash is approved. */
+export function gateFromDiff(
+  diff: readonly DemoFieldDiff[],
+  baselineHash: string,
+  candidateHash: string,
+  approvedHashes: Iterable<string> = [],
+): { status: GateStatus; approved: boolean } {
+  const approvedSet = new Set(approvedHashes)
+  const approved = diff.length > 0 && candidateHash !== baselineHash && approvedSet.has(candidateHash)
+  return { status: diff.length === 0 || approved ? 'allowed' : 'blocked', approved }
+}
+
 export function evaluateDescriptionGate(toolName: string, approvedHashes: Iterable<string> = []): GateResult | null {
   const tool = findDemoTool(toolName)
   if (!tool) return null
-  const approvedSet = new Set(approvedHashes)
-  const changedFields = diffDefinition(tool.baseline, tool.candidate)
+  const diff = diffDefinitionFields(tool.baseline, tool.candidate)
+  const changedFields = diff.map((entry) => entry.field)
   const baselineHash = definitionHash(tool.baseline)
   const candidateHash = definitionHash(tool.candidate)
-  const approved = candidateHash !== baselineHash && approvedSet.has(candidateHash)
-  const allowed = changedFields.length === 0 || approved
+  const { status, approved } = gateFromDiff(diff, baselineHash, candidateHash, approvedHashes)
   return {
     tool: tool.name,
-    status: allowed ? 'allowed' : 'blocked',
+    status,
     approved,
+    diff,
     changedFields,
     baselineHash,
     candidateHash,
@@ -422,6 +457,7 @@ export type DryRunEnvelope = {
   sideEffects: false
   tool: string
   arguments: Record<string, DemoJsonValue> | null
+  diff: DemoFieldDiff[]
   validation: ValidationResult
   gate: GateResult | null
   response: DryRunResponse
@@ -436,6 +472,7 @@ export function runDemoDryRun(
   if (!tool) return null
   const validation = validateDemoArguments(tool, rawArguments)
   const gate = evaluateDescriptionGate(toolName, approvedHashes)
+  const diff = gate?.diff ?? diffDefinitionFields(tool.baseline, tool.candidate)
   const text = validation.ok && validation.value
     ? previewDryRun(tool, validation.value)
     : `Dry-run refused: arguments are invalid (${validation.errors.map((error) => error.code).join(', ')}). No call was sent.`
@@ -447,6 +484,7 @@ export function runDemoDryRun(
     sideEffects: false,
     tool: tool.name,
     arguments: validation.value,
+    diff,
     validation,
     gate,
     response: {

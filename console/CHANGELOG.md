@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R585 Public demo metadata diff preview (31 December 2026)
+
+- **R585-001 diff fields**: `src/demo-data.ts` adds `DemoFieldDiff` and `diffDefinitionFields(baseline, candidate)` returning only changed definition fields (`title`, `description`, `annotations`, `inputSchema`, `outputSchema`) as `{ field, before, after }` text; unchanged tool definitions return an empty list. `diffDefinition` now derives from the same entries.
+- **R585-002 gate from diff**: `gateFromDiff` computes the gate status from the field diff (empty diff allows; any diff entry blocks until the candidate hash is approved); `evaluateDescriptionGate` exposes `diff` and derives `changedFields` and `status` from it. `runDemoDryRun` carries the same `diff` in its envelope.
+- **R585-003 UI**: the `#demo` gate panel renders a compact retro-terminal metadata diff list (`data-demo-diff`, `data-demo-diff-field`, `data-demo-diff-before`, `data-demo-diff-after`) with field name, before/after values wrapped with `[overflow-wrap:anywhere]`, a localized counter (`changedFields`) and the empty-diff state for clean tools. No new dependency; all computation stays local with no network or storage.
+- **R585-004 six languages and tests**: `diffTitle`, `diffBefore`, `diffAfter`, `diffNoChange` added under `demo` in all six lazy copy files with Polish typography and plural forms; new `console/tests/r585-demo-metadata-diff.test.ts` (in the console plan, 164 commands) covers diff fields, gate from diff, Polish counters (`3 zmienione pola`) and no-account render. Docs: [public-demo.md](docs/public-demo.md); proof `console/docs/proof/R585-audit.md`.
+
 ### R584 Public site demo of dry-run and description/metadata gate (31 December 2026)
 
 - **R584-001 public demo**: lazy `#demo` section on the product page (`src/sections/Demo.tsx`, `src/demo-data.ts`) with tool selection (`memory_list`, `file_write`, `http_request`), editable JSON arguments, schema validation, dry-run response preview (`dryRun: true`, `executed: false`, `network: false`, `sideEffects: false`) and the R581/R582 description/metadata gate.

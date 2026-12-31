@@ -9,7 +9,7 @@ scripts and tests, with the real commands and limits.
 
 | Document | What it covers |
 | --- | --- |
-| [public-demo.md](public-demo.md) | R584 public product-page demo: dry-run preview, argument validation, description/metadata gate with changed fields and scan findings, simulated approval, six languages, no network, no account and no side effects |
+| [public-demo.md](public-demo.md) | R584/R585 public product-page demo: dry-run preview, argument validation, field-level metadata diff preview (before/after), description/metadata gate with changed fields and scan findings, simulated approval, six languages, no network, no account and no side effects |
 | [header-metering.md](header-metering.md) | R583 SEP-2243 header-keyed metering (`Mcp-Method`/`Mcp-Name` with body fallback), mismatch counter, filtered CSV/JSON export and Costs UI |
 | [tool-description-gate.md](tool-description-gate.md) | R550 approval gate for new or changed tool descriptions: startup and on-the-fly scan for prompt injection, hidden zero-width/bidi/Unicode-tag characters, homoglyphs and obfuscation; full invocation parameters at consent; alerts; enforce and log-only modes; R582 metadata poisoning scan with field-level findings, UI summary and metering |
 | [key-cost-limits.md](key-cost-limits.md) | R550 per-key cost limits for calls, tokens and USD: 80% warning, 100% hard cutoff with clear error and structured log, state in the console and `GET /api/observability/tools` |
@@ -27,8 +27,9 @@ scripts and tests, with the real commands and limits.
 | [proof/r567-audit.md](proof/r567-audit.md) | R567 proof: server.mjs 1.13 MB / compile <110 ms, CI compile gate, data-derived audit/environment and read-only thresholds, eval_run timeout/slow report, dated-fixture audit, osiris_report tool |
 | [release-notes-0.1.76.md](release-notes-0.1.76.md) | Release note 0.1.76 (prepared, not published): brief history and comparison, Audit SSR view, safe root updates, risk notes and R580 readiness summary |
 | [research/round43-2026-12-30.md](research/round43-2026-12-30.md) | R580 fresh source review (2026-12-30): MCP spec, six named 2027-03-30 SEPs with status/impact/decision, SDK and conformance releases, OWASP MCP Top 10, gateways |
-| [research/round43-task-queue.md](research/round43-task-queue.md) | R581 delivered items (metadata-bound approval gate, default per-key budget policy) and updated queue R582-R586: conformance A-F scorecard, header-keyed metering, site demo, metadata poisoning scan/diff UI, Access-view policy opt-out/history |
+| [research/round43-task-queue.md](research/round43-task-queue.md) | R581-R585 delivered items (metadata-bound approval gate, default per-key budget policy, conformance A-F scorecard, metadata poisoning scan, header-keyed metering, site demo, metadata diff preview) and updated queue R586: Access-view policy opt-out/history |
 | `docs/architecture/SPEC-2027-03-30-READINESS.md` (repository root) | 2027-03-30 compliance plan: what we have, conditional responses per SEP, order by milestone and definition of ready |
+| [proof/R585-audit.md](proof/R585-audit.md) | R585 proof: public demo metadata diff preview (field name, before/after), gate computed from the diff, Polish plural counter, six languages, screenshots, gates, CI and live check |
 | [proof/R581-audit.md](proof/R581-audit.md) | R581 proof: metadata definition approval gate, default per-key budget policy, queue R582-R586, gates, CI and deploy |
 | [proof/R579-audit.md](proof/R579-audit.md) | R579 proof: full 192-shot gallery recapture (WebP quality 26, capture race fix), Hono 5 / Motion 15 / TypeScript 7 review with plugin 2 migration plan, osiris loop check and accessibility regressions |
 | [proof/R578-audit.md](proof/R578-audit.md) | R578 proof: brief history rotation/index/comparison, six-language Audit SSR history, 0.1.76 release materials, root dependency updates and gates |

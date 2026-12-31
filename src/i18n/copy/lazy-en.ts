@@ -100,6 +100,10 @@ export const lazyEn = {
     gateApprovedNote: 'Change approved in this simulation (this tab only, nothing is saved).',
     gateNoChange: 'Definition matches the approved baseline: no changed fields.',
     changedFields: (count: number) => `${count} changed ${count === 1 ? 'field' : 'fields'}`,
+    diffTitle: 'Metadata diff preview',
+    diffBefore: 'Before',
+    diffAfter: 'After',
+    diffNoChange: 'No field changes to preview.',
     scanLabel: 'Metadata scan (R582)',
     scanClean: 'The scan found no hidden characters or injection patterns.',
     scanSummary: (suspicious: number, advisory: number) =>

@@ -1,8 +1,9 @@
-# Public site demo: dry-run and description/metadata gate (R584)
+# Public site demo: dry-run, metadata diff and description/metadata gate (R584, R585)
 
 The product page has a lazy `#demo` section (`src/sections/Demo.tsx` backed by
-`src/demo-data.ts`) that shows the dry-run preview and the description/metadata
-gate without a backend, account, network call, cost or side effect.
+`src/demo-data.ts`) that shows the dry-run preview, a field-level metadata
+diff and the description/metadata gate without a backend, account, network
+call, cost or side effect.
 
 ## What the demo does
 
@@ -19,13 +20,24 @@ gate without a backend, account, network call, cost or side effect.
   `executed: false`, `network: false`, `sideEffects: false`, parsed arguments
   and an MCP-shaped `content` response. Invalid arguments return an error
   response and still execute nothing.
+- **Metadata diff preview (R585)**: `diffDefinitionFields` compares the
+  baseline and candidate definitions over title, description, annotations and
+  input/output schemas and returns only changed fields as `{ field, before,
+  after }`. The gate result (`gateFromDiff`) is computed from this diff: an
+  empty diff allows the tool, a non-empty diff blocks it until the candidate
+  hash is approved. The `#demo` gate panel renders the diff in a compact
+  monospace list with the field name, before and after values, wrapped long
+  values and a localized counter using Polish plural forms (`1 zmienione pole`,
+  `2 zmienione pola`, `5 zmienionych pól`). The dry-run envelope also carries
+  the same `diff` array. For `memory_list` the list shows `description`,
+  `annotations` and `inputSchema`; `file_write` and `http_request` show the
+  empty-diff state.
 - **Description/metadata gate (R581/R582)**: compares the baseline definition
   with a candidate definition over title, description, annotations and
-  input/output schemas. A changed definition hash blocks until the visitor
-  clicks the simulated approval button; changed fields (`description`,
-  `annotations`, `inputSchema` for `memory_list`) and the metadata scan findings
-  (hidden character, injection pattern, annotation/description contradiction)
-  are shown. The scan stays advisory, like on the server.
+  input/output schemas. A changed definition diff blocks until the visitor
+  clicks the simulated approval button; the metadata scan findings (hidden
+  character, injection pattern, annotation/description contradiction) are
+  shown. The scan stays advisory, like on the server.
 - **Simulated approval**: stores the candidate hash in component state only
   (this tab, nothing saved). It does not call any endpoint and does not approve
   anything on a real server.
@@ -58,3 +70,20 @@ gate without a backend, account, network call, cost or side effect.
    invalid-JSON, blocked, approve and allowed states;
 4. all six languages have the same complete copy shape, translated titles,
    Polish typography and plural forms.
+
+`console/tests/r585-demo-metadata-diff.test.ts` (in the console test plan)
+checks:
+
+1. the diff lists only changed fields with field name, before and after values;
+2. the gate status is computed from the diff (empty diff allows, unapproved
+   diff blocks, approved candidate allows) and the dry-run carries the diff;
+3. the rendered diff panel shows the localized counter and values in PL/EN/DE,
+   with Polish plural forms (`3 zmienione pola`), and works without account,
+   network or storage;
+4. all six languages carry the complete diff copy with no gaps.
+
+## Demo copy keys (R585)
+
+Added under `demo` in all six lazy copy files: `diffTitle`, `diffBefore`,
+`diffAfter` and `diffNoChange`. The existing `changedFields(count)` helper is
+used for the diff counter.

@@ -55,6 +55,10 @@ export const lazyPl: LazyCopy = {
     gateApprovedNote: 'Zmiana zatwierdzona w tej symulacji (tylko w tej karcie, nic nie jest zapisywane).',
     gateNoChange: 'Definicja jest zgodna z zatwierdzoną wersją: brak zmienionych pól.',
     changedFields: (count: number) => `${fmt(count)}\u00A0${plural(count, { one: 'zmienione pole', few: 'zmienione pola', many: 'zmienionych pól' })}`,
+    diffTitle: 'Podgląd diffa metadanych',
+    diffBefore: 'Przed',
+    diffAfter: 'Po',
+    diffNoChange: 'Brak zmian pól do podglądu.',
     scanLabel: 'Skan metadanych (R582)',
     scanClean: 'Skan nie znalazł ukrytych znaków ani wzorców wstrzyknięcia.',
     scanSummary: (suspicious: number, advisory: number) =>

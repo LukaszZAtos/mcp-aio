@@ -47,6 +47,10 @@ export const lazyDe: LazyCopy = {
     gateApprovedNote: 'Änderung in dieser Simulation freigegeben (nur dieser Tab, nichts wird gespeichert).',
     gateNoChange: 'Die Definition entspricht der freigegebenen Basis: keine geänderten Felder.',
     changedFields: (count: number) => `${fmt(count)}\u00A0${count === 1 ? 'geändertes Feld' : 'geänderte Felder'}`,
+    diffTitle: 'Vorschau des Metadaten-Diffs',
+    diffBefore: 'Vorher',
+    diffAfter: 'Nachher',
+    diffNoChange: 'Keine Feldänderungen zur Vorschau.',
     scanLabel: 'Metadaten-Scan (R582)',
     scanClean: 'Der Scan fand keine versteckten Zeichen oder Injektionsmuster.',
     scanSummary: (suspicious: number, advisory: number) =>

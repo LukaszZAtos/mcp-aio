@@ -1,6 +1,6 @@
-# Round 43 task queue - R584 delivered, R585-R586 updated (31 December 2026)
+# Round 43 task queue - R585 delivered, R586 updated (31 December 2026)
 
-**Date:** 2026-12-31 (updated at the end of round R584).
+**Date:** 2026-12-31 (updated at the end of round R585).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
 **Rule:** do not implement unmerged SEP drafts. Version stays 0.1.76. Each round keeps the normal gates and proof.
 
@@ -30,16 +30,21 @@ The round nested both security/cost items from the queue and renumbered the rema
 
 - **Delivered: public site demo of dry-run and description/metadata approval.** Lazy product-page section `#demo` (`src/sections/Demo.tsx`) with pure browser logic in `src/demo-data.ts`: tool selection (`memory_list`, `file_write`, `http_request`), editable JSON arguments, schema validation (JSON, required, type, length, bounds, pattern, enum, undeclared fields), dry-run response preview (`dryRun: true`, `executed: false`, `network: false`, `sideEffects: false`), and the R581/R582 description/metadata gate. A changed definition hash blocks with `changedFields` (`description`, `annotations`, `inputSchema` for `memory_list`) until the simulated approval button stores the candidate hash in component state (this tab only, nothing saved); the metadata scan shows suspicious hidden-character/injection findings and advisory contradictions, staying advisory as on the server. No network, no account, no cost and no side effects; deterministic local FNV-1a demo digest (not a production security hash). Six-language copy under `demo` in `src/i18n/copy/lazy-en.ts`, `lazy-pl.ts`, `lazy-de.ts`, `lazy-es.ts`, `lazy-fr.ts` and `lazy-uk.ts`; Polish uses non-breaking spaces, Polish quotes and plural forms for changed fields, scan findings and character counts. Tests: `console/tests/r584-public-demo.test.ts` (4 checks, in the console plan). Docs: [public-demo.md](../public-demo.md); proof `console/docs/proof/R584-audit.md`.
 
-**Findings that changed the queue:** R584 adds no new route, backend, dependency or console key; the fixture is deterministic client-side demo data derived from the R581/R582 gate semantics (canonical definition hash, changed fields, advisory metadata scan), so the queue stays at R585-R586. No draft SEP was implemented.
+**Findings that changed the queue:** R584 adds no new route, backend, dependency or console key; the fixture is deterministic client-side demo data derived from the R581/R582 gate semantics (canonical definition hash, changed fields, advisory metadata scan), so the queue moved to R585-R586. No draft SEP was implemented.
 
-## Queue R585-R586
+## What round R585 delivered
+
+- **Delivered: public demo metadata diff preview.** The product-page `#demo` demo now shows a field-level definition metadata diff before approval. `diffDefinitionFields` in `src/demo-data.ts` returns only changed fields (`title`, `description`, `annotations`, `inputSchema`, `outputSchema`) as `{ field, before, after }`; the gate status is computed from this diff via `gateFromDiff` (empty diff allows, a non-empty diff blocks until the candidate hash is approved), and `runDemoDryRun` carries the same `diff`. `#demo` (`src/sections/Demo.tsx`) renders a compact monospace diff list with the field name, before/after values, wrapped long values, a localized counter with Polish plural forms (`1 zmienione pole`, `2 zmienione pola`, `5 zmienionych pól`), and an empty-diff state for clean tools. No network, account, storage, dependency, route or console key. Four diff copy keys (`diffTitle`, `diffBefore`, `diffAfter`, `diffNoChange`) in all six languages. Tests: `console/tests/r585-demo-metadata-diff.test.ts` (4 checks, console plan 164 commands); docs [public-demo.md](../public-demo.md); proof `console/docs/proof/R585-audit.md`; screenshots PL/EN/DE.
+
+**Findings that changed the queue:** R585 delivers the metadata diff preview in the public demo (the product-page scope requested for this round). The console approval-panel field diff and metadata scan follow-up from the original R585 wording remain a candidate improvement beyond R586. R586 keeps the Access-view budget policy. No draft SEP was implemented.
+
+## Queue R586
 
 | Round | Task | Class | Priority | Why now | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| **R585** | Metadata diff UI in the console gate panel (changed fields/parts, scanned excerpts) | `guard/test` | P1 security/UX | R582 delivers the metadata scan findings, status aggregate and UI finding list, but the approval panel still shows only the description diff; operators need field-level metadata diff (`changedFields`, metadata parts/hash) and scanned metadata excerpts before approving. | R581/R582/R583 (done) |
 | **R586** | Default budget policy in the Access view (hint, per-key opt-out control, policy history) | `metadata/adopt` | P2 user-visible | The Costs panel and API exist, but admins creating a key in Access do not see that the default policy applies or have an opt-out checkbox; add the hint, `useDefaultBudget` control, applied-budget feedback and a small policy change history from config audit. | R581 (done) |
 
-Skill marketplace polish and a separate site demo of the marketplace stay candidates for a later round unless the owner promotes them above R586.
+Skill marketplace polish, a separate site demo of the marketplace and the console approval-panel metadata diff remain candidates for a later round unless the owner promotes them above R586.
 
 ## R582 - Conformance A-F scorecard (delivered)
 
@@ -53,13 +58,9 @@ Delivered in R583 (see the delivered section above and `console/docs/header-mete
 
 Delivered in R584 (see the delivered section above and `console/docs/public-demo.md`). `console/docs/proof/R584-audit.md` records the gates, screenshots, deploy and live check.
 
-## R585 - Metadata diff UI in the console gate panel
+## R585 - Public demo metadata diff preview (delivered)
 
-**Evidence:** R582 adds `scanToolDefinitionMetadata` (hidden chars, injection/obfuscation, annotation/title contradictions) with field paths, stores `metadataScan` on pending/approved records and decisions, and renders the scan summary/findings in `ConfigAuditPanel` under `data-gate-metadata-scan`. R581 already stores `changedFields` and `metadataParts` on pending/approved records. The remaining gap: `DescriptionDiff` and the approval panel still show only the description text, not which metadata fields changed, the prior/current field digests, or scanned metadata excerpts.
-
-**Scope:** show `changedFields`, per-field digest change (description/title/annotations/inputSchema/outputSchema) and bounded scanned metadata excerpts in the approval panel with six-language labels; keep the R582 scan findings visible; add a host tool with the same description and a poisoned schema description test proving the pending record shows `changedFields` including `inputSchema` and the finding field; tune contradiction heuristics only with snapshot regression counts; no `tools/list` byte change and no new blocking path.
-
-**Acceptance:** UI SSR renders metadata diff in six languages; host tool with same description but poisoned schema description blocks via the existing gate with findings and `changedFields` includes `inputSchema`; clean schemas produce no findings; performance bounded on 399 tools; existing R581/R582 tests green; proof `console/docs/proof/R585-*.md`.
+Delivered in R585 (see the delivered section above and `console/docs/public-demo.md`): field-level `{ field, before, after }` diff in `#demo`, gate status computed from the diff, wrapped compact monospace diff list, Polish plural counter and four new copy keys in six languages. `console/docs/proof/R585-audit.md` records the gates, screenshots, deploy and live check. The console approval-panel field diff and metadata scan follow-up remain a candidate improvement beyond R586.
 
 ## R586 - Default budget policy in the Access view and policy history
 
@@ -69,7 +70,7 @@ Delivered in R584 (see the delivered section above and `console/docs/public-demo
 
 **Acceptance:** SSR/source test for hint/checkbox/applied budget; API test that unchecked checkbox body opts out; admins see policy history while non-admins do not; i18n gate 0 gaps; existing Access tests green; proof `console/docs/proof/R586-*.md`.
 
-## Explicitly not in R585-R586
+## Explicitly not in R586
 
 - No wire implementation of SEP-3498, SEP-3371, SEP-3543, SEP-3676 or SEP-2598 before Final/merge; SEP-2792 stays behind `MCP_USER_LANGUAGE=on`.
 - No new CI conformance job without D15; no publish/tag/version bump; no dependency upgrade without dedicated review and proof.
