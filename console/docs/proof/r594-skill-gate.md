@@ -25,5 +25,6 @@
 
 ## CI Status
 
-- Site version: running
-- Deploy: pending
+- CI: success (34/34 green)
+- Deploy: success (production)
+- Live check: all 6 languages HTTP 200, 0 zielu.uk, build ID matches
