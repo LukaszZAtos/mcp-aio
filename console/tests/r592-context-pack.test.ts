@@ -139,7 +139,58 @@ try {
   assert.equal(normalized.limitTokens, CONTEXT_PACK_DEFAULT_LIMIT, 'below-minimum limit falls back to the default hard limit')
   assert.equal(normalizeContextPackLimit(4000), 4000)
   assert.equal(normalizeContextPackLimit(4001), null, 'over-maximum limit is rejected')
-  console.log('PASS R592 unit: deterministic package/hash, hard limit, priority, clipped reasons, redaction')
+
+  // Empty input: a valid header only, no items, no clipping, same hash each time.
+  const empty = buildContextPack({ limitTokens: 200, sources: [] })
+  const emptyAgain = buildContextPack({ limitTokens: 200, sources: [] })
+  assert.equal(empty.usedTokens <= 200, true, 'empty input stays inside the hard limit')
+  assert.equal(empty.includedItems, 0)
+  assert.equal(empty.clippedItems, 0)
+  assert.equal(empty.clippedSections, 0)
+  assert.equal(empty.hash, emptyAgain.hash, 'empty input is deterministic')
+  assert.ok(empty.package.includes('# Context pack v1 (hard limit 200 tokens)'))
+  assert.equal(empty.sections.every((section) => section.candidates === 0 && section.included === 0), true)
+
+  // Very large input: the hard limit holds, the critical handover section is never dropped,
+  // lower-priority sections are clipped first, and the hash stays deterministic.
+  const bigSources: ContextPackSourceItem[] = [
+    {
+      id: 'h-critical',
+      section: 'handovers',
+      timestamp: '2026-12-31T12:00:00.000Z',
+      title: 'Handover: blocker',
+      body: 'critical handover summary '.repeat(30),
+      importance: 2,
+    },
+    ...Array.from({ length: 300 }, (_, index) => ({
+      id: `p-${index}`,
+      section: 'prompts' as const,
+      timestamp: new Date(Date.UTC(2026, 11, 31, 11, 0, index)).toISOString(),
+      title: `Prompt ${index}`,
+      body: 'prompt body '.repeat(80),
+      importance: 0.5,
+    })),
+    ...Array.from({ length: 600 }, (_, index) => ({
+      id: `t-${index}`,
+      section: 'traces' as const,
+      timestamp: new Date(Date.UTC(2026, 11, 31, 10, 0, index)).toISOString(),
+      title: `Trace ${index}`,
+      body: 'trace detail '.repeat(80),
+      importance: 0.4,
+    })),
+  ]
+  const big = buildContextPack({ query: 'handover blocker', limitTokens: 200, sources: bigSources })
+  const bigAgain = buildContextPack({ query: 'handover blocker', limitTokens: 200, sources: bigSources })
+  assert.equal(big.usedTokens <= 200, true, 'very large input never exceeds the hard limit')
+  assert.equal(big.candidateItems, 901)
+  assert.equal(big.hash, bigAgain.hash, 'very large input gives the same hash each time')
+  const bigHandover = big.sections.find((section) => section.id === 'handovers')!
+  const bigPrompts = big.sections.find((section) => section.id === 'prompts')!
+  assert.equal(bigHandover.included, 1, 'critical handover is included on very large input')
+  assert.ok(big.package.includes('[handovers:h-critical]'), 'critical handover text is present')
+  assert.equal(bigPrompts.included, 0, 'lower-priority prompts are clipped before the critical handover')
+  assert.ok(big.clippedItems > 0)
+  console.log('PASS R592 unit: deterministic package/hash, hard limit, priority, clipped reasons, redaction, empty and very large input')
 } finally {
   await rm(unitDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 }

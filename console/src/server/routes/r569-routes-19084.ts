@@ -353,7 +353,7 @@ export function register(app: Express, deps: R569Deps): void {
     }
   })
 
-  app.post('/api/context-packs/build', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+  app.post('/api/context-packs/build', requireScope('traces:read'), requireAdminScope, requireOperatorRole, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     try {
       const body = (req.body ?? {}) as Record<string, unknown>

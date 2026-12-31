@@ -13,7 +13,7 @@ surface snapshot, prefix hash, tool count or version.
 | Metric | Value |
 | --- | --- |
 | Tools scanned | 399 |
-| Total schema bytes | 258862 bytes |
+| Total schema bytes | 259345 bytes |
 | `$schema` declared | 399 tools (draft 2020-12: 399; other: 0) |
 | `propertyNames` | 26 schemas / 27 occurrences |
 | `anyOf` | 31 schemas / 53 occurrences |
@@ -21,10 +21,10 @@ surface snapshot, prefix hash, tool count or version.
 | `allOf` | 0 schemas / 0 occurrences |
 | `$ref` | 0 schemas / 0 occurrences |
 | Open-ended objects (`additionalProperties` not false) | 26 schemas / 27 object nodes |
-| `additionalProperties: false` | 468 object nodes |
+| `additionalProperties: false` | 469 object nodes |
 | `additionalProperties: <schema>` | 27 object nodes |
 | `additionalProperties: true` or other | 0 object nodes |
-| Schema `description` keywords | 1544 |
+| Schema `description` keywords | 1546 |
 | Schemas with numeric/length/item bounds | 342 schemas |
 | Regex `pattern` | 9 schemas / 12 occurrences; max length 256; max complexity 528 |
 | Nested object properties (object inside an object property) | 14 schemas / 23 properties |
@@ -32,7 +32,7 @@ surface snapshot, prefix hash, tool count or version.
 | `anyOf` string/object | 1 schema |
 | Maximum schema depth | 9 (`goal_create`, `goal_update`) |
 | Largest schema | 4616 bytes (`continuous_improvement_experiment`) |
-| Metrics digest (SHA-256) | `d6ebeec35b7d86dd602f41bd897e18ae3a1d20c589b933e09243bb0fb984b25b` |
+| Metrics digest (SHA-256) | `6f1bc573d355e0c2610a8f467dad228f626b892b3bbff0fb03a756d12a68496c` |
 
 Depth is the maximum JSON nesting below the root input schema (root = 0;
 every nested object or array, including `properties` maps and `anyOf`
@@ -56,7 +56,7 @@ backreferences). It is a sort key, not a regex safety proof.
 | 7 | `orchestrator_submit_task_plan` | 2584 | 7 | 0 | 1 | 0 | 0 |
 | 8 | `optimization_journal_record` | 2303 | 5 | 0 | 0 | 0 | 0 |
 | 9 | `osiris_round_results` | 2179 | 7 | 0 | 1 | 0 | 0 |
-| 10 | `reflection_propose` | 2165 | 6 | 0 | 0 | 0 | 0 |
+| 10 | `context_optimizer` | 2174 | 5 | 0 | 0 | 0 | 33 |
 
 ## Top 10 by schema depth
 
