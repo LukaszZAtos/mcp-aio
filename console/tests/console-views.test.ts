@@ -2274,9 +2274,11 @@ async function main(): Promise<void> {
     assert.equal(skillsSource.includes("method: 'POST'"), false, 'the view sends no write request')
 
 // --- R594: 403 without traces:read scope ---
-const skillsGateRes = await fetch(`${base}/api/skills/gate`)
+const skillsGateRes = await fetch(`${base}/api/skills/gate`, { headers: { Authorization: `Bearer ${obsNoScopeToken.token}` } })
 assert.equal(skillsGateRes.status, 403, "GET /api/skills/gate requires traces:read scope")
 assert.equal((await skillsGateRes.json()).ok === undefined, true)
+const skillsGateAnon = await fetch(`${base}/api/skills/gate`)
+assert.equal(skillsGateAnon.status, 401, "GET /api/skills/gate requires authentication")
 
     // --- R192: flowchart contrast tokens and provider-driven model lists ---
     const flowchartSource = await readFile(join(process.cwd(), 'src', 'components', 'WorkflowRoutingFlowchartPanel.tsx'), 'utf8')
