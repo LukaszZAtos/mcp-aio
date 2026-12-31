@@ -39,13 +39,17 @@ export function ToolLanguagePreviewPanel() {
   const load = useCallback(async (lang: string, tool: string) => {
     setLoading(true)
     try {
-      const res = await apiRequest<ToolLanguageResponse>(
+      const res = await apiRequest<Partial<ToolLanguageResponse> | null>(
         `/api/tool-language?lang=${encodeURIComponent(lang)}&tool=${encodeURIComponent(tool)}`,
       )
-      setData(res)
-      if (Array.isArray(res.languages) && res.languages.length > 0) setLanguages(res.languages)
-      setSelectedLang(res.lang)
-      if (res.tool?.name) setSelectedTool(res.tool.name)
+      if (!res || typeof res !== 'object' || !res.summary || !Array.isArray(res.tools) || typeof res.lang !== 'string') {
+        throw new Error(__t('r588.lang.error'))
+      }
+      const valid = res as ToolLanguageResponse
+      setData(valid)
+      if (Array.isArray(valid.languages) && valid.languages.length > 0) setLanguages(valid.languages)
+      setSelectedLang(valid.lang)
+      if (valid.tool?.name) setSelectedTool(valid.tool.name)
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('r588.lang.error'))
@@ -126,7 +130,7 @@ export function ToolLanguagePreviewPanel() {
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
           {__t('r588.lang.preview')}
         </button>
-        {data && (
+        {data && data.summary && (
           <span className="text-[11px] text-muted-ink" data-testid="r588-catalog-counts">
             {__t('r588.lang.counts', {
               tools: data.summary.tools,
