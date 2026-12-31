@@ -1,6 +1,6 @@
 # R591 audit — per-key hard cost limit
 
-Date: 2026-12-31. Status: in progress (local gates recorded; CI, deploy and live check pending). Functional commits `62860f25` and `9a1bf53b`; hero `d412023c` + manifest refresh `c3150004`.
+Date: 2026-12-31. Status: in progress (local gates recorded; CI, deploy and live check pending). Functional commits `62860f25`, `9a1bf53b` and `79153eef`; hero `d412023c` + manifest refresh `c3150004` and `8774e8f7`.
 
 ## What changed
 
@@ -37,8 +37,8 @@ Date: 2026-12-31. Status: in progress (local gates recorded; CI, deploy and live
 
 ## Commits, CI, deploy and live check
 
-- Functional commits: `62860f25` — `feat(R591): enforce per-key hard cost limits with usage panels and rejection audit`; `9a1bf53b` — `fix(R591): keep legacy budget labels referenced in key cost panel` (fixes the unused-catalog-key gate caught by CI run `52993411729` on `a775adf6`).
-- Hero refresh commits: `d412023c` — `fix(R591): refresh console overview hero screenshots` (six 2880x1800 PNGs, new manifest hashes/bytes); `c3150004` — `fix(R591): refresh hero manifest after panel fix` (manifest commit reference and build id `1b8f5a45fcef2783`).
-- CI: success not yet recorded for the fixed head (run starts after push; the previous run `52993411729` on `a775adf6` failed Operator console suites (4/4) on unused legacy keys, fixed in `9a1bf53b`).
+- Functional commits: `62860f25` — `feat(R591): enforce per-key hard cost limits with usage panels and rejection audit`; `9a1bf53b` — `fix(R591): keep legacy budget labels referenced in key cost panel` (fixes the unused-catalog-key gate caught by CI run `52993411729` on `a775adf6`); `79153eef` — `fix(R591): regenerate Polish locale split after budget tooltips` (fixes the stale-catalog gate caught by CI run `52995210259` on `e7dbf130`).
+- Hero refresh commits: `d412023c` — `fix(R591): refresh console overview hero screenshots` (six 2880x1800 PNGs, new manifest hashes/bytes); `c3150004` — `fix(R591): refresh hero manifest after panel fix`; `8774e8f7` — `fix(R591): refresh hero manifest after locale split` (manifest commit reference and build id `7079b2398ef8538d`).
+- CI: success not yet recorded for the fixed head (run starts after push; previous run `52993411729` on `a775adf6` failed Operator console suites (4/4) on unused legacy keys, fixed in `9a1bf53b`; run `52995210259` on `e7dbf130` failed Operator console suites (1/4) on stale Polish translation split, fixed in `79153eef`).
 - Production deploy: success not yet recorded (pending manual deploy after CI).
 - Live check: pending on 6 language pages and R588/R589 features.
