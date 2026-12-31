@@ -60,11 +60,11 @@ export const MEASURED = {
   manifest: {
     gateway: { tools: 5, tokens: 2554 },
     minimal: { tools: 22, tokens: 12802 },
-    coding: { tools: 40, groups: 8, tokens: 21713 },
+    coding: { tools: 40, groups: 8, tokens: 21820 },
     orchestrator: { tools: 62, tokens: 39226 },
-    research: { tools: 181, tokens: 92456 },
-    ops: { tools: 231, tokens: 119453 },
-    full: { tools: 399, tokens: 208807 },
+    research: { tools: 181, tokens: 92563 },
+    ops: { tools: 231, tokens: 119560 },
+    full: { tools: 399, tokens: 208914 },
   },
   selection: {
     ref: 'a051114',

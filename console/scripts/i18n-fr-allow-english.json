@@ -148,5 +148,7 @@
   "r130.compliancePrefix",
   "r130.roiMultiple",
   "r130.expertThreshold",
-  "r130.missions"
+  "r130.missions",
+  "r592.pack.section.prompts",
+  "r592.pack.section.traces"
 ]

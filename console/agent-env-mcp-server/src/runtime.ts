@@ -257,6 +257,7 @@ import { PlanningNotebookStore } from './store/planning-notebook.js'
 import { FeedbackStore } from './store/feedback.js'
 import { PromptHistoryStore } from './store/prompt-history.js'
 import { ContextOptimizerStore } from './store/context-optimizer.js'
+import { ContextPackStore } from './store/context-pack.js'
 import { InstinctStore } from './store/instincts.js'
 import { registerInstinctTools } from './tools/instincts.js'
 
@@ -344,6 +345,8 @@ export interface UnifiedStores {
   /** R225: short redacted prompt history and learned context relevance weights. */
   promptHistory: PromptHistoryStore
   contextOptimizer: ContextOptimizerStore
+  /** R592: deterministic context packs and per-key/per-project limits. */
+  contextPack: ContextPackStore
   /** ECC point 4: opt-in project instincts, bounded and owner-scoped. */
   instincts: InstinctStore
   /** R89: durable lightweight event log for the Events extension. */
@@ -1150,6 +1153,7 @@ export async function createUnifiedStores(
     maxBytes: cfg.promptHistoryMaxBytes,
   })
   const contextOptimizer = new ContextOptimizerStore(cfg.contextOptimizerFile)
+  const contextPack = new ContextPackStore(cfg.contextPackStateFile)
   const instincts = new InstinctStore(cfg.instinctsFile, {
     enabled: cfg.instinctsEnabled === true,
     sharedAcrossAgents: cfg.instinctsShared === true,
@@ -1477,6 +1481,7 @@ export async function createUnifiedStores(
     feedback.init(),
     promptHistory.init(),
     contextOptimizer.init(),
+    contextPack.init(),
     instincts.init(),
     tokens.init(),
     toolDescriptionGate.init(),
@@ -1555,6 +1560,7 @@ export async function createUnifiedStores(
     feedback,
     promptHistory,
     contextOptimizer,
+    contextPack,
     instincts,
     events,
     webhooks,
@@ -3950,6 +3956,9 @@ export function buildMcpServerInstance(
     get artifactOperator() {
       return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
     },
+    get tokenId() {
+      return mcpRequestStateStorage.getStore()?.tokenId ?? options?.mrtr?.tokenId ?? null
+    },
   }
   registerMemoryTools(server, stores.memory, stores.config, context, {
     governance: stores.teamMemoryGovernanceStore,
@@ -4228,6 +4237,8 @@ export function buildMcpServerInstance(
     {
       config: stores.config,
       optimizer: stores.contextOptimizer,
+      contextPack: stores.contextPack,
+      configAudit: stores.configAudit,
       promptHistory: stores.promptHistory,
       handovers: stores.handovers,
       traces: stores.traces,

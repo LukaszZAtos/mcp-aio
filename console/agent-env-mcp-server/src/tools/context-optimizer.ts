@@ -12,6 +12,10 @@ import {
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { AgentCoordinationAndEnvHubStore } from '../store/agent-coordination-hub.js'
 import type { ContextOptimizerStore } from '../store/context-optimizer.js'
+import type { ContextPackStore } from '../store/context-pack.js'
+import type { ConfigAuditStore } from '../store/config-audit.js'
+import { buildContextPackFromStores } from '../lib/context-pack-run.js'
+import { normalizeContextPackPeriod } from '../lib/context-pack.js'
 import { INSTINCT_PROJECT_PATTERN, type InstinctStore } from '../store/instincts.js'
 import type { KnowledgeVaultStore } from '../store/cost-attribution-vault.js'
 import type { GroundedReflectionStore } from '../store/grounded-reflections.js'
@@ -43,6 +47,9 @@ export interface ContextOptimizerDeps {
   outcomes: OutcomeStore
   /** ECC point 4: active instincts are injected only when enabled and opted in. */
   instincts?: InstinctStore
+  /** R592: deterministic context pack store and audit trail. */
+  contextPack?: ContextPackStore
+  configAudit?: ConfigAuditStore
   ownerId?: () => string | null
 }
 
@@ -64,9 +71,9 @@ export function registerContextOptimizerTool(
     {
       title: 'Build a cited, budgeted context pack from prompt history, handovers, traces and workspace knowledge',
       description:
-        'One orchestrator for task-start context. Use it at the start of a complex task, after a handover, or after a long pause. It collects similar prompt history entries, handovers, handoff capsules, repeated successful trace patterns, memory, verified facts, reflections, skills, knowledge vault entries and RAG hits; ranks them; removes duplicates; redacts secrets; and compresses them into one package strictly within a token budget (default about 900, configurable 200-4000). Every item carries its source citation. Returns the ready-to-inject package plus package vs source token counts and rejected item counts. Action "feedback" records which pack items were used and the task outcome, then changes source-type and term relevance weights (never rules by tool id or name) and appends an outcome ledger entry. Action "history" lists the short redacted prompt history entries; full prompt text is never stored. Reads only local workspace stores and never makes a network call.',
+        'One orchestrator for task-start context. Use it at the start of a complex task, after a handover, or after a long pause. Action "pack" collects similar prompt history entries, handovers, handoff capsules, repeated successful trace patterns, memory, verified facts, reflections, skills, knowledge vault entries and RAG hits; ranks them; removes duplicates; redacts secrets; and compresses them into one package strictly within a token budget (default about 900, configurable 200-4000). Every item carries its source citation. Returns the ready-to-inject package plus package vs source token counts and rejected item counts. Action "build" (R592) builds the deterministic context pack from prompt history, handovers and traces in one hard token limit (resolved per key and project), returns the package hash, byte size, token counter and clipped sections with reasons. Action "feedback" records which pack items were used and the task outcome, then changes source-type and term relevance weights (never rules by tool id or name) and appends an outcome ledger entry. Action "history" lists the short redacted prompt history entries; full prompt text is never stored. Reads only local workspace stores and never makes a network call.',
       inputSchema: z.object({
-        action: z.enum(['pack', 'feedback', 'history']).default('pack'),
+        action: z.enum(['pack', 'feedback', 'history', 'build']).default('pack'),
         query: z.string().trim().min(2).max(500).optional().describe('Task query used to rank and compress context for action "pack".'),
         tokenBudget: z
           .number()
@@ -83,7 +90,8 @@ export function registerContextOptimizerTool(
           .optional()
           .describe('Item ids from the pack that were actually used (for example ["item-1", "item-2"]).'),
         outcome: z.enum(['success', 'partial', 'failed', 'unknown']).optional().describe('Task outcome for action "feedback".'),
-        projectId: z.string().trim().min(1).max(64).regex(INSTINCT_PROJECT_PATTERN).optional().describe('Project id for action "pack". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing.'),
+        projectId: z.string().trim().min(1).max(64).regex(INSTINCT_PROJECT_PATTERN).optional().describe('Project id for action "pack" or "build". For "pack", when instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. For "build", filters prompt history, handovers and traces to this project and applies its limit.'),
+        period: z.enum(['24h', '7d', '30d', 'all']).optional().describe('R592 source period for action "build" (default all).'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -114,6 +122,85 @@ export function registerContextOptimizerTool(
             entries,
             skippedLines: listed.skippedLines,
             fullContentStored: false,
+          })
+        }
+
+        if (args.action === 'build') {
+          if (!deps.contextPack) {
+            return fail('Context pack store is not configured on this server.')
+          }
+          const projectId = args.projectId ?? null
+          const period = normalizeContextPackPeriod(args.period)
+          const actor = context.tokenId ?? context.agent ?? 'agent'
+          const result = await buildContextPackFromStores({
+            store: deps.contextPack,
+            promptHistory: deps.promptHistory,
+            handovers: deps.handovers,
+            traces: deps.traces,
+            secrets: deps.secrets,
+            defaultLimit: deps.config.contextOptimizerBudget ?? 900,
+            query: (args.query ?? '').trim(),
+            projectId,
+            period,
+            keyId: context.tokenId ?? null,
+            requestedLimit: args.tokenBudget ?? null,
+            save: true,
+            actor,
+            source: 'agent',
+          })
+          const { built, pack, limit, counts } = result
+          if (deps.configAudit) {
+            await deps.configAudit
+              .record({
+                actor,
+                actorRole: 'agent',
+                category: 'other',
+                action: 'context_pack_build',
+                target: `context-pack:${built.hash}`,
+                before: null,
+                after: {
+                  packId: pack?.id ?? null,
+                  hash: built.hash,
+                  bytes: built.bytes,
+                  usedTokens: built.usedTokens,
+                  limitTokens: built.limitTokens,
+                  limitSource: limit.source,
+                  clippedSections: built.clippedSections,
+                  clippedItems: built.clippedItems,
+                  projectId: built.projectId,
+                  period: built.period,
+                  keyId: context.tokenId ?? null,
+                  source: 'agent',
+                },
+              })
+              .catch(() => undefined)
+          }
+          return okJson({
+            ok: true,
+            action: 'build',
+            packId: pack?.id ?? null,
+            package: built.package,
+            hash: built.hash,
+            bytes: built.bytes,
+            chars: built.chars,
+            metrics: {
+              usedTokens: built.usedTokens,
+              limitTokens: built.limitTokens,
+              remainingTokens: built.remainingTokens,
+              utilizationPct: built.utilizationPct,
+              sourceTokens: built.sourceTokens,
+              includedItems: built.includedItems,
+              candidateItems: built.candidateItems,
+              clippedSections: built.clippedSections,
+              clippedItems: built.clippedItems,
+            },
+            limit,
+            sections: built.sections,
+            clipped: built.clipped,
+            sourceCounts: counts,
+            projectId: built.projectId,
+            period: built.period,
+            howToUse: 'Inject the package text at the start of the task. The package never exceeds the hard token limit; items listed in clipped were left out or shortened.',
           })
         }
 

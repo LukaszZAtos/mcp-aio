@@ -14443,5 +14443,340 @@
     "key": "r590.metering.fromLabel",
     "pl": "od",
     "en": "from"
+  },
+  {
+    "key": "r592.pack.title",
+    "pl": "Pakiet kontekstu",
+    "en": "Context pack"
+  },
+  {
+    "key": "r592.pack.subtitle",
+    "pl": "Deterministyczny pakiet z historii promptów, przekazów i śladów w jednym twardym limicie tokenów.",
+    "en": "Deterministic pack from prompt history, handovers and traces within one hard token limit."
+  },
+  {
+    "key": "r592.pack.count.one",
+    "pl": "{count} pakiet",
+    "en": "{count} pack"
+  },
+  {
+    "key": "r592.pack.count.few",
+    "pl": "{count} pakiety",
+    "en": "{count} packs"
+  },
+  {
+    "key": "r592.pack.count.many",
+    "pl": "{count} pakietów",
+    "en": "{count} packs"
+  },
+  {
+    "key": "r592.pack.count.other",
+    "pl": "{count} pakiety",
+    "en": "{count} packs"
+  },
+  {
+    "key": "r592.pack.refresh",
+    "pl": "Odśwież pakiet",
+    "en": "Refresh pack"
+  },
+  {
+    "key": "r592.pack.build",
+    "pl": "Zbuduj i zapisz",
+    "en": "Build and save"
+  },
+  {
+    "key": "r592.pack.building",
+    "pl": "Budowanie...",
+    "en": "Building..."
+  },
+  {
+    "key": "r592.pack.buildDone",
+    "pl": "Pakiet zapisany.",
+    "en": "Pack saved."
+  },
+  {
+    "key": "r592.pack.buildError",
+    "pl": "Nie udało się zbudować pakietu",
+    "en": "Could not build the pack"
+  },
+  {
+    "key": "r592.pack.loading",
+    "pl": "Wczytywanie...",
+    "en": "Loading..."
+  },
+  {
+    "key": "r592.pack.periodLabel",
+    "pl": "Okres",
+    "en": "Period"
+  },
+  {
+    "key": "r592.pack.period.24h",
+    "pl": "24 godziny",
+    "en": "24 hours"
+  },
+  {
+    "key": "r592.pack.period.7d",
+    "pl": "7 dni",
+    "en": "7 days"
+  },
+  {
+    "key": "r592.pack.period.30d",
+    "pl": "30 dni",
+    "en": "30 days"
+  },
+  {
+    "key": "r592.pack.period.all",
+    "pl": "Cały czas",
+    "en": "All time"
+  },
+  {
+    "key": "r592.pack.projectLabel",
+    "pl": "Projekt",
+    "en": "Project"
+  },
+  {
+    "key": "r592.pack.projectAll",
+    "pl": "Wszystkie projekty",
+    "en": "All projects"
+  },
+  {
+    "key": "r592.pack.queryLabel",
+    "pl": "Zapytanie",
+    "en": "Query"
+  },
+  {
+    "key": "r592.pack.queryPlaceholder",
+    "pl": "np. wdrożenie, testy, koszty",
+    "en": "e.g. release, tests, costs"
+  },
+  {
+    "key": "r592.pack.apply",
+    "pl": "Filtruj",
+    "en": "Filter"
+  },
+  {
+    "key": "r592.pack.tokenMeter",
+    "pl": "Tokeny pakietu",
+    "en": "Pack tokens"
+  },
+  {
+    "key": "r592.pack.tokensUsed",
+    "pl": "{used} / {limit} tokenów",
+    "en": "{used} / {limit} tokens"
+  },
+  {
+    "key": "r592.pack.remaining",
+    "pl": "pozostało: {remaining}",
+    "en": "remaining: {remaining}"
+  },
+  {
+    "key": "r592.pack.hash",
+    "pl": "Hash",
+    "en": "Hash"
+  },
+  {
+    "key": "r592.pack.size",
+    "pl": "Rozmiar",
+    "en": "Size"
+  },
+  {
+    "key": "r592.pack.sizeValue",
+    "pl": "{bytes} B · {chars} znaków",
+    "en": "{bytes} B · {chars} chars"
+  },
+  {
+    "key": "r592.pack.sectionsTitle",
+    "pl": "Sekcje i obcięcia",
+    "en": "Sections and clipping"
+  },
+  {
+    "key": "r592.pack.section.handovers",
+    "pl": "Przekazy",
+    "en": "Handovers"
+  },
+  {
+    "key": "r592.pack.section.prompts",
+    "pl": "Prompty",
+    "en": "Prompts"
+  },
+  {
+    "key": "r592.pack.section.traces",
+    "pl": "Ślady",
+    "en": "Traces"
+  },
+  {
+    "key": "r592.pack.sectionLine",
+    "pl": "{included}/{candidates} uwzględnione · {clipped} obcięte",
+    "en": "{included}/{candidates} included · {clipped} clipped"
+  },
+  {
+    "key": "r592.pack.tokensSuffix",
+    "pl": "tokenów",
+    "en": "tokens"
+  },
+  {
+    "key": "r592.pack.clippedTitle",
+    "pl": "Co zostało obcięte i dlaczego",
+    "en": "What was clipped and why"
+  },
+  {
+    "key": "r592.pack.clippedEmpty",
+    "pl": "Nic nie zostało obcięte.",
+    "en": "Nothing was clipped."
+  },
+  {
+    "key": "r592.pack.clipped.one",
+    "pl": "{count} fragment obcięty",
+    "en": "{count} clipped item"
+  },
+  {
+    "key": "r592.pack.clipped.few",
+    "pl": "{count} fragmenty obcięte",
+    "en": "{count} clipped items"
+  },
+  {
+    "key": "r592.pack.clipped.many",
+    "pl": "{count} fragmentów obciętych",
+    "en": "{count} clipped items"
+  },
+  {
+    "key": "r592.pack.clipped.other",
+    "pl": "{count} fragmentu obciętego",
+    "en": "{count} clipped items"
+  },
+  {
+    "key": "r592.pack.sectionsClipped.one",
+    "pl": "{count} sekcja z obcięciem",
+    "en": "{count} section with clipping"
+  },
+  {
+    "key": "r592.pack.sectionsClipped.few",
+    "pl": "{count} sekcje z obcięciem",
+    "en": "{count} sections with clipping"
+  },
+  {
+    "key": "r592.pack.sectionsClipped.many",
+    "pl": "{count} sekcji z obcięciem",
+    "en": "{count} sections with clipping"
+  },
+  {
+    "key": "r592.pack.sectionsClipped.other",
+    "pl": "{count} sekcji z obcięciem",
+    "en": "{count} sections with clipping"
+  },
+  {
+    "key": "r592.pack.reason.budget",
+    "pl": "brak miejsca w limicie",
+    "en": "no room in limit"
+  },
+  {
+    "key": "r592.pack.reason.trimmed-to-fit",
+    "pl": "skrócono do limitu",
+    "en": "shortened to fit"
+  },
+  {
+    "key": "r592.pack.clippedLine",
+    "pl": "{section}:{id} · {reason} · -{dropped} tokenów",
+    "en": "{section}:{id} · {reason} · -{dropped} tokens"
+  },
+  {
+    "key": "r592.pack.packageTitle",
+    "pl": "Podgląd pakietu",
+    "en": "Package preview"
+  },
+  {
+    "key": "r592.pack.packageEmpty",
+    "pl": "Brak treści pakietu.",
+    "en": "No package text."
+  },
+  {
+    "key": "r592.pack.limitsTitle",
+    "pl": "Limity per klucz i projekt",
+    "en": "Limits per key and project"
+  },
+  {
+    "key": "r592.pack.limitsDefault",
+    "pl": "domyślny: {limit}",
+    "en": "default: {limit}"
+  },
+  {
+    "key": "r592.pack.limitsKeys.one",
+    "pl": "{count} klucz z własnym limitem",
+    "en": "{count} key with its own limit"
+  },
+  {
+    "key": "r592.pack.limitsKeys.few",
+    "pl": "{count} klucze z własnym limitem",
+    "en": "{count} keys with their own limit"
+  },
+  {
+    "key": "r592.pack.limitsKeys.many",
+    "pl": "{count} kluczy z własnym limitem",
+    "en": "{count} keys with their own limit"
+  },
+  {
+    "key": "r592.pack.limitsKeys.other",
+    "pl": "{count} klucza z własnym limitem",
+    "en": "{count} keys with their own limit"
+  },
+  {
+    "key": "r592.pack.limitsProjects.one",
+    "pl": "{count} projekt z własnym limitem",
+    "en": "{count} project with its own limit"
+  },
+  {
+    "key": "r592.pack.limitsProjects.few",
+    "pl": "{count} projekty z własnym limitem",
+    "en": "{count} projects with their own limit"
+  },
+  {
+    "key": "r592.pack.limitsProjects.many",
+    "pl": "{count} projektów z własnym limitem",
+    "en": "{count} projects with their own limit"
+  },
+  {
+    "key": "r592.pack.limitsProjects.other",
+    "pl": "{count} projektu z własnym limitem",
+    "en": "{count} projects with their own limit"
+  },
+  {
+    "key": "r592.pack.auditTitle",
+    "pl": "Ostatnie budowy w audycie",
+    "en": "Recent builds in audit"
+  },
+  {
+    "key": "r592.pack.auditEmpty",
+    "pl": "Brak budów w audycie.",
+    "en": "No builds in audit."
+  },
+  {
+    "key": "r592.pack.auditLine",
+    "pl": "{actor} · {at} · {hash} · {used}/{limit} tokenów · obcięte: {clipped}",
+    "en": "{actor} · {at} · {hash} · {used}/{limit} tokens · clipped: {clipped}"
+  },
+  {
+    "key": "r592.pack.limitSummary",
+    "pl": "Aktywny limit: {limit} tokenów ({source})",
+    "en": "Active limit: {limit} tokens ({source})"
+  },
+  {
+    "key": "r592.pack.limitSource.default",
+    "pl": "domyślny",
+    "en": "default"
+  },
+  {
+    "key": "r592.pack.limitSource.project",
+    "pl": "projekt",
+    "en": "project"
+  },
+  {
+    "key": "r592.pack.limitSource.key",
+    "pl": "klucz",
+    "en": "key"
+  },
+  {
+    "key": "r592.pack.limitSource.request",
+    "pl": "zapytanie",
+    "en": "request"
   }
 ]

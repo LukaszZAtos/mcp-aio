@@ -223,6 +223,7 @@ interface CostsData {
 
 const TokenBudgetEditor = lazy(() => import('../components/TokenBudgetEditor'))
 const HeaderMeteringPanel = lazy(() => import('../components/HeaderMeteringPanel'))
+const ContextPackPanel = lazy(() => import('../components/ContextPackPanel'))
 
 const STATE_META: Record<BudgetState, { labelKey: CatalogKey; box: string; fill: string }> = {
   ok: {
@@ -1022,6 +1023,10 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
 
       <Suspense fallback={null}>
         <HeaderMeteringPanel />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <ContextPackPanel />
       </Suspense>
 
       <section aria-labelledby="costs-profiles-heading" className="space-y-3">

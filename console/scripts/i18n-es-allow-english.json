@@ -60,5 +60,10 @@
   "r130.priority.normal",
   "r130.healthGuardianPrefix",
   "r130.compliancePrefix",
-  "r130.roiMultiple"
+  "r130.roiMultiple",
+  "r592.pack.tokensUsed",
+  "r592.pack.hash",
+  "r592.pack.section.prompts",
+  "r592.pack.tokensSuffix",
+  "r592.pack.clippedLine"
 ]

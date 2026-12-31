@@ -2910,7 +2910,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "d311c68b086876a1883b14a31c60a435748c8d0571077d4cd61fb3d482d4e07c",
+      "hash": "e9b148930da2f18e516f9599ffd5cb14866e133d6938e5b47b8c40a40210f1bc",
       "tools": [
         {
           "name": "artifact_delete",
@@ -3194,66 +3194,84 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "action": {
-                "default": "pack",
-                "enum": [
-                  "pack",
-                  "feedback",
-                  "history"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
-                "maximum": 50,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "outcome": {
-                "description": "Task outcome for action \"feedback\".",
-                "enum": [
-                  "success",
-                  "partial",
-                  "failed",
-                  "unknown"
-                ],
-                "type": "string"
-              },
-              "packId": {
-                "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
-                "maxLength": 80,
-                "minLength": 3,
-                "type": "string"
-              },
-              "projectId": {
-                "description": "Project id for action \"pack\". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. Minimum length: 1. Maximum length: 64.",
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
-                "type": "string"
-              },
-              "query": {
-                "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
-                "maxLength": 500,
-                "minLength": 2,
-                "type": "string"
-              },
-              "tokenBudget": {
-                "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
-                "maximum": 4000,
-                "minimum": 200,
-                "type": "integer"
-              },
-              "usedItemIds": {
-                "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
-                "items": {
-                  "description": "Minimum length: 1. Maximum length: 80.",
-                  "maxLength": 80,
-                  "minLength": 1,
-                  "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "action": {
+                    "default": "pack",
+                    "enum": [
+                      "pack",
+                      "feedback",
+                      "history",
+                      "build"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
+                    "maximum": 50,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "outcome": {
+                    "description": "Task outcome for action \"feedback\".",
+                    "enum": [
+                      "success",
+                      "partial",
+                      "failed",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "packId": {
+                    "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
+                    "maxLength": 80,
+                    "minLength": 3,
+                    "type": "string"
+                  },
+                  "period": {
+                    "description": "R592 source period for action \"build\" (default all).",
+                    "enum": [
+                      "24h",
+                      "7d",
+                      "30d",
+                      "all"
+                    ],
+                    "type": "string"
+                  },
+                  "projectId": {
+                    "description": "Project id for action \"pack\" or \"build\". For \"pack\", when instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. For \"build\", filters prompt history, handovers and traces to this project and applies its limit. Minimum length: 1. Maximum length: 64.",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                    "type": "string"
+                  },
+                  "query": {
+                    "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
+                    "maxLength": 500,
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "tokenBudget": {
+                    "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
+                    "maximum": 4000,
+                    "minimum": 200,
+                    "type": "integer"
+                  },
+                  "usedItemIds": {
+                    "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
+                    "items": {
+                      "description": "Minimum length: 1. Maximum length: 80.",
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
                 },
-                "maxItems": 100,
-                "type": "array"
+                "type": "object"
               }
             },
             "type": "object"
@@ -14369,7 +14387,7 @@
     },
     "research": {
       "count": 181,
-      "hash": "f8b1e7392639317a801e001e49781abe8f27c6fc2aab05b7980bd7ed745d4c44",
+      "hash": "e12145e73d87021675de13a76e23b06f7c5f929bf66a25222b8dda6fcbbdf3a1",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -18326,66 +18344,84 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "action": {
-                "default": "pack",
-                "enum": [
-                  "pack",
-                  "feedback",
-                  "history"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
-                "maximum": 50,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "outcome": {
-                "description": "Task outcome for action \"feedback\".",
-                "enum": [
-                  "success",
-                  "partial",
-                  "failed",
-                  "unknown"
-                ],
-                "type": "string"
-              },
-              "packId": {
-                "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
-                "maxLength": 80,
-                "minLength": 3,
-                "type": "string"
-              },
-              "projectId": {
-                "description": "Project id for action \"pack\". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. Minimum length: 1. Maximum length: 64.",
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
-                "type": "string"
-              },
-              "query": {
-                "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
-                "maxLength": 500,
-                "minLength": 2,
-                "type": "string"
-              },
-              "tokenBudget": {
-                "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
-                "maximum": 4000,
-                "minimum": 200,
-                "type": "integer"
-              },
-              "usedItemIds": {
-                "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
-                "items": {
-                  "description": "Minimum length: 1. Maximum length: 80.",
-                  "maxLength": 80,
-                  "minLength": 1,
-                  "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "action": {
+                    "default": "pack",
+                    "enum": [
+                      "pack",
+                      "feedback",
+                      "history",
+                      "build"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
+                    "maximum": 50,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "outcome": {
+                    "description": "Task outcome for action \"feedback\".",
+                    "enum": [
+                      "success",
+                      "partial",
+                      "failed",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "packId": {
+                    "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
+                    "maxLength": 80,
+                    "minLength": 3,
+                    "type": "string"
+                  },
+                  "period": {
+                    "description": "R592 source period for action \"build\" (default all).",
+                    "enum": [
+                      "24h",
+                      "7d",
+                      "30d",
+                      "all"
+                    ],
+                    "type": "string"
+                  },
+                  "projectId": {
+                    "description": "Project id for action \"pack\" or \"build\". For \"pack\", when instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. For \"build\", filters prompt history, handovers and traces to this project and applies its limit. Minimum length: 1. Maximum length: 64.",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                    "type": "string"
+                  },
+                  "query": {
+                    "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
+                    "maxLength": 500,
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "tokenBudget": {
+                    "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
+                    "maximum": 4000,
+                    "minimum": 200,
+                    "type": "integer"
+                  },
+                  "usedItemIds": {
+                    "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
+                    "items": {
+                      "description": "Minimum length: 1. Maximum length: 80.",
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
                 },
-                "maxItems": 100,
-                "type": "array"
+                "type": "object"
               }
             },
             "type": "object"
@@ -27491,7 +27527,7 @@
     },
     "ops": {
       "count": 231,
-      "hash": "93d23e52e8919693c9f093b4c191c419ed6b839160a3402c1f47cafce7dd7309",
+      "hash": "b37874997ff1ebdfd807ffae66fdb0a019bf523000a69271fc3082844c8d7e3b",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -32206,66 +32242,84 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "action": {
-                "default": "pack",
-                "enum": [
-                  "pack",
-                  "feedback",
-                  "history"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
-                "maximum": 50,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "outcome": {
-                "description": "Task outcome for action \"feedback\".",
-                "enum": [
-                  "success",
-                  "partial",
-                  "failed",
-                  "unknown"
-                ],
-                "type": "string"
-              },
-              "packId": {
-                "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
-                "maxLength": 80,
-                "minLength": 3,
-                "type": "string"
-              },
-              "projectId": {
-                "description": "Project id for action \"pack\". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. Minimum length: 1. Maximum length: 64.",
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
-                "type": "string"
-              },
-              "query": {
-                "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
-                "maxLength": 500,
-                "minLength": 2,
-                "type": "string"
-              },
-              "tokenBudget": {
-                "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
-                "maximum": 4000,
-                "minimum": 200,
-                "type": "integer"
-              },
-              "usedItemIds": {
-                "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
-                "items": {
-                  "description": "Minimum length: 1. Maximum length: 80.",
-                  "maxLength": 80,
-                  "minLength": 1,
-                  "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "action": {
+                    "default": "pack",
+                    "enum": [
+                      "pack",
+                      "feedback",
+                      "history",
+                      "build"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
+                    "maximum": 50,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "outcome": {
+                    "description": "Task outcome for action \"feedback\".",
+                    "enum": [
+                      "success",
+                      "partial",
+                      "failed",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "packId": {
+                    "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
+                    "maxLength": 80,
+                    "minLength": 3,
+                    "type": "string"
+                  },
+                  "period": {
+                    "description": "R592 source period for action \"build\" (default all).",
+                    "enum": [
+                      "24h",
+                      "7d",
+                      "30d",
+                      "all"
+                    ],
+                    "type": "string"
+                  },
+                  "projectId": {
+                    "description": "Project id for action \"pack\" or \"build\". For \"pack\", when instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. For \"build\", filters prompt history, handovers and traces to this project and applies its limit. Minimum length: 1. Maximum length: 64.",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                    "type": "string"
+                  },
+                  "query": {
+                    "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
+                    "maxLength": 500,
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "tokenBudget": {
+                    "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
+                    "maximum": 4000,
+                    "minimum": 200,
+                    "type": "integer"
+                  },
+                  "usedItemIds": {
+                    "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
+                    "items": {
+                      "description": "Minimum length: 1. Maximum length: 80.",
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
                 },
-                "maxItems": 100,
-                "type": "array"
+                "type": "object"
               }
             },
             "type": "object"
@@ -44212,7 +44266,7 @@
     },
     "full": {
       "count": 399,
-      "hash": "fb56614ac407e2d958e08ff11ff44f950b37f5283a29d8f8a2d0880691bbafd0",
+      "hash": "35d8c071ce428d4f14d6f4a13f1b92e99afae67578087236b7cae28fd2e31420",
       "tools": [
         {
           "name": "agent_activity",
@@ -51926,66 +51980,84 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "action": {
-                "default": "pack",
-                "enum": [
-                  "pack",
-                  "feedback",
-                  "history"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
-                "maximum": 50,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "outcome": {
-                "description": "Task outcome for action \"feedback\".",
-                "enum": [
-                  "success",
-                  "partial",
-                  "failed",
-                  "unknown"
-                ],
-                "type": "string"
-              },
-              "packId": {
-                "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
-                "maxLength": 80,
-                "minLength": 3,
-                "type": "string"
-              },
-              "projectId": {
-                "description": "Project id for action \"pack\". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. Minimum length: 1. Maximum length: 64.",
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
-                "type": "string"
-              },
-              "query": {
-                "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
-                "maxLength": 500,
-                "minLength": 2,
-                "type": "string"
-              },
-              "tokenBudget": {
-                "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
-                "maximum": 4000,
-                "minimum": 200,
-                "type": "integer"
-              },
-              "usedItemIds": {
-                "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
-                "items": {
-                  "description": "Minimum length: 1. Maximum length: 80.",
-                  "maxLength": 80,
-                  "minLength": 1,
-                  "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "action": {
+                    "default": "pack",
+                    "enum": [
+                      "pack",
+                      "feedback",
+                      "history",
+                      "build"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
+                    "maximum": 50,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "outcome": {
+                    "description": "Task outcome for action \"feedback\".",
+                    "enum": [
+                      "success",
+                      "partial",
+                      "failed",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "packId": {
+                    "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
+                    "maxLength": 80,
+                    "minLength": 3,
+                    "type": "string"
+                  },
+                  "period": {
+                    "description": "R592 source period for action \"build\" (default all).",
+                    "enum": [
+                      "24h",
+                      "7d",
+                      "30d",
+                      "all"
+                    ],
+                    "type": "string"
+                  },
+                  "projectId": {
+                    "description": "Project id for action \"pack\" or \"build\". For \"pack\", when instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. For \"build\", filters prompt history, handovers and traces to this project and applies its limit. Minimum length: 1. Maximum length: 64.",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                    "type": "string"
+                  },
+                  "query": {
+                    "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
+                    "maxLength": 500,
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "tokenBudget": {
+                    "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
+                    "maximum": 4000,
+                    "minimum": 200,
+                    "type": "integer"
+                  },
+                  "usedItemIds": {
+                    "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
+                    "items": {
+                      "description": "Minimum length: 1. Maximum length: 80.",
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
                 },
-                "maxItems": 100,
-                "type": "array"
+                "type": "object"
               }
             },
             "type": "object"

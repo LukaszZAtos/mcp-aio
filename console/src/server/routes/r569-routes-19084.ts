@@ -3,6 +3,14 @@ import type { Express } from 'express'
 import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import { FEEDBACK_REVIEW_STATUSES as FEEDBACK_REVIEW_STATUSES } from '../../../agent-env-mcp-server/src/store/feedback.js'
 import type { FeedbackReviewStatus as FeedbackReviewStatus } from '../../../agent-env-mcp-server/src/store/feedback.js'
+import { buildContextPackFromStores } from '../../../agent-env-mcp-server/src/lib/context-pack-run.js'
+import {
+  CONTEXT_PACK_MAX_LIMIT,
+  CONTEXT_PACK_MIN_LIMIT,
+  contextPackPeriodStartMs,
+  normalizeContextPackLimit,
+  normalizeContextPackPeriod,
+} from '../../../agent-env-mcp-server/src/lib/context-pack.js'
 
 export interface R569Deps {
   app?: Express
@@ -240,6 +248,252 @@ export function register(app: Express, deps: R569Deps): void {
       })
     } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // ==========================================================================
+  // R592: deterministic context pack within a hard token limit.
+  // ==========================================================================
+  const R592_PROJECT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+  const r592Project = (raw: unknown): string | null | 'invalid' => {
+    if (raw === undefined || raw === null) return null
+    if (typeof raw !== 'string') return 'invalid'
+    const trimmed = raw.trim()
+    if (!trimmed || trimmed === 'all') return null
+    return R592_PROJECT_PATTERN.test(trimmed) ? trimmed : 'invalid'
+  }
+  const r592DefaultLimit = (): number => stores.config.contextOptimizerBudget ?? 900
+  const r592Projects = async (extra: string[] = []): Promise<string[]> => {
+    const limits = await stores.contextPack.limits(r592DefaultLimit())
+    const packs = await stores.contextPack.listPacks({ limit: 50 })
+    return [
+      ...new Set([
+        ...extra,
+        ...packs.map((pack: any) => pack.projectId).filter((id: unknown): id is string => typeof id === 'string' && id.length > 0),
+        ...Object.keys(limits.projects),
+      ]),
+    ].sort((a, b) => a.localeCompare(b))
+  }
+
+  app.get('/api/context-packs', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const projectId = r592Project(req.query.project)
+      if (projectId === 'invalid') {
+        sendRedactedJson(res, 400, { ok: false, error: 'invalid-project' })
+        return
+      }
+      const period = normalizeContextPackPeriod(typeof req.query.period === 'string' ? req.query.period : undefined)
+      const query = typeof req.query.query === 'string' ? req.query.query.trim().slice(0, 300) : ''
+      const keyId = typeof req.query.key === 'string' && req.query.key.trim() ? req.query.key.trim().slice(0, 120) : null
+      const nowMs = Date.now()
+      const fromMs = contextPackPeriodStartMs(period, nowMs)
+      const built = await buildContextPackFromStores({
+        store: stores.contextPack,
+        promptHistory: stores.promptHistory,
+        handovers: stores.handovers,
+        traces: stores.traces,
+        secrets: stores.secrets,
+        defaultLimit: r592DefaultLimit(),
+        query,
+        projectId,
+        period,
+        nowMs,
+        keyId,
+        requestedLimit: null,
+        save: false,
+        actor: 'operator',
+        source: 'console',
+      })
+      const { built: preview, limit } = built
+      const packs = await stores.contextPack.listPacks({
+        projectId,
+        fromMs,
+        toMs: period === 'all' ? null : nowMs,
+        limit: 20,
+      })
+      const limits = await stores.contextPack.limits(r592DefaultLimit())
+      const audit = await stores.configAudit.list({ action: 'context_pack_build', limit: 8 }).catch(() => [])
+      await recordConfigAudit(req, {
+        category: 'other',
+        action: 'context_pack_preview',
+        target: projectId ? `context-pack:project:${projectId}` : 'context-pack',
+        before: null,
+        after: {
+          hash: preview.hash,
+          bytes: preview.bytes,
+          usedTokens: preview.usedTokens,
+          limitTokens: preview.limitTokens,
+          limitSource: limit.source,
+          clippedSections: preview.clippedSections,
+          clippedItems: preview.clippedItems,
+          projectId: preview.projectId,
+          period: preview.period,
+          query: preview.query,
+          keyId,
+        },
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        preview,
+        packs,
+        limits: {
+          ...limits,
+          activeLimit: limit.limitTokens,
+          activeLimitSource: limit.source,
+        },
+        projects: await r592Projects(built.projects),
+        periods: ['24h', '7d', '30d', 'all'],
+        filter: { projectId, period, query, keyId },
+        audit,
+        generatedAt: new Date(nowMs).toISOString(),
+      })
+    } catch (error: any) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/context-packs/build', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>
+      const projectRaw = body.projectId ?? body.project
+      const projectId = r592Project(projectRaw)
+      if (projectId === 'invalid') {
+        sendRedactedJson(res, 400, { ok: false, error: 'invalid-project' })
+        return
+      }
+      const period = normalizeContextPackPeriod(body.period)
+      const query = typeof body.query === 'string' ? body.query.trim().slice(0, 300) : ''
+      const keyRaw = body.keyId ?? body.key
+      const keyId = typeof keyRaw === 'string' && keyRaw.trim() ? keyRaw.trim().slice(0, 120) : null
+      let requestedLimit: number | null = null
+      if (body.tokenBudget !== undefined && body.tokenBudget !== null && body.tokenBudget !== '') {
+        requestedLimit = normalizeContextPackLimit(Number(body.tokenBudget))
+        if (requestedLimit === null) {
+          sendRedactedJson(res, 400, {
+            ok: false,
+            error: `tokenBudget must be an integer between ${CONTEXT_PACK_MIN_LIMIT} and ${CONTEXT_PACK_MAX_LIMIT}`,
+          })
+          return
+        }
+      }
+      const caller = (req as Request & { caller?: { label?: string | null } }).caller
+      const actor = caller?.label ?? 'operator'
+      const result = await buildContextPackFromStores({
+        store: stores.contextPack,
+        promptHistory: stores.promptHistory,
+        handovers: stores.handovers,
+        traces: stores.traces,
+        secrets: stores.secrets,
+        defaultLimit: r592DefaultLimit(),
+        query,
+        projectId,
+        period,
+        keyId,
+        requestedLimit,
+        save: true,
+        actor,
+        source: 'console',
+      })
+      const { built, pack, limit } = result
+      await recordConfigAudit(req, {
+        category: 'other',
+        action: 'context_pack_build',
+        target: `context-pack:${built.hash}`,
+        before: null,
+        after: {
+          packId: pack?.id ?? null,
+          hash: built.hash,
+          bytes: built.bytes,
+          usedTokens: built.usedTokens,
+          limitTokens: built.limitTokens,
+          limitSource: limit.source,
+          clippedSections: built.clippedSections,
+          clippedItems: built.clippedItems,
+          projectId: built.projectId,
+          period: built.period,
+          query: built.query,
+          keyId,
+          source: 'console',
+        },
+      })
+      const limits = await stores.contextPack.limits(r592DefaultLimit())
+      sendRedactedJson(res, 201, {
+        ok: true,
+        pack,
+        preview: built,
+        limit,
+        limits: { ...limits, activeLimit: limit.limitTokens, activeLimitSource: limit.source },
+        projects: await r592Projects(result.projects),
+      })
+    } catch (error: any) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  const r592LimitInput = (body: Record<string, unknown>): { scope: 'default' | 'key' | 'project'; id: string | null; limit: number } | { error: string } => {
+    const scope = body.scope
+    if (scope !== 'default' && scope !== 'key' && scope !== 'project') return { error: 'scope must be default, key or project' }
+    let id: string | null = null
+    if (scope !== 'default') {
+      if (typeof body.id !== 'string' || !body.id.trim()) return { error: 'id is required for key and project limits' }
+      id = body.id.trim().slice(0, 120)
+    }
+    const limit = normalizeContextPackLimit(Number(body.limit))
+    if (limit === null) return { error: `limit must be an integer between ${CONTEXT_PACK_MIN_LIMIT} and ${CONTEXT_PACK_MAX_LIMIT}` }
+    return { scope, id, limit }
+  }
+
+  app.put('/api/context-packs/limits', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const parsed = r592LimitInput((req.body ?? {}) as Record<string, unknown>)
+      if ('error' in parsed) {
+        sendRedactedJson(res, 400, { ok: false, error: parsed.error })
+        return
+      }
+      const result = await stores.contextPack.setLimit(parsed)
+      const limits = await stores.contextPack.limits(r592DefaultLimit())
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'update',
+        target: `context-pack-limits:${parsed.scope}${parsed.id ? `:${parsed.id}` : ''}`,
+        before: result.before,
+        after: result.after,
+      })
+      sendRedactedJson(res, 200, { ok: true, before: result.before, after: result.after, limits })
+    } catch (error: any) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/context-packs/limits', requireScope('admin'), requireOperatorRole, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>
+      const scope = body.scope
+      if (scope !== 'default' && scope !== 'key' && scope !== 'project') {
+        sendRedactedJson(res, 400, { ok: false, error: 'scope must be default, key or project' })
+        return
+      }
+      const rawId = typeof body.id === 'string' && body.id.trim() ? body.id.trim().slice(0, 120) : null
+      if (scope !== 'default' && !rawId) {
+        sendRedactedJson(res, 400, { ok: false, error: 'id is required for key and project limits' })
+        return
+      }
+      const result = await stores.contextPack.deleteLimit({ scope, id: rawId })
+      const limits = await stores.contextPack.limits(r592DefaultLimit())
+      await recordConfigAudit(req, {
+        category: 'limit',
+        action: 'delete',
+        target: `context-pack-limits:${scope}${rawId ? `:${rawId}` : ''}`,
+        before: result.before,
+        after: null,
+      })
+      sendRedactedJson(res, 200, { ok: true, before: result.before, after: null, limits })
+    } catch (error: any) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
     }
   })
 }

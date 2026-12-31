@@ -14,7 +14,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "One MCP server with 399 tools in 53 groups, 53 console routes, 52 views and 9 118 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
+        "description": "One MCP server with 399 tools in 53 groups, 53 console routes, 52 views and 9 185 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.76",
@@ -145,7 +145,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "One MCP server with 399 tools in 53 groups, 53 console routes, 52 views and 9 118 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
+        "description": "One MCP server with 399 tools in 53 groups, 53 console routes, 52 views and 9 185 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
         "url": "https://mcp-aio.freebuff.site/",
         "inLanguage": "en"
       }
@@ -158,7 +158,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "Ein MCP-Server mit 399 Werkzeugen in 53 Gruppen, 53 Konsolenrouten, 52 Ansichten und 9 118 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
+        "description": "Ein MCP-Server mit 399 Werkzeugen in 53 Gruppen, 53 Konsolenrouten, 52 Ansichten und 9 185 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.76",
@@ -289,7 +289,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "Ein MCP-Server mit 399 Werkzeugen in 53 Gruppen, 53 Konsolenrouten, 52 Ansichten und 9 118 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
+        "description": "Ein MCP-Server mit 399 Werkzeugen in 53 Gruppen, 53 Konsolenrouten, 52 Ansichten und 9 185 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
         "url": "https://mcp-aio.freebuff.site/?lang=de",
         "inLanguage": "de"
       }
@@ -734,7 +734,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "Jeden serwer MCP z 399 narzędziami w 53 grupach, 53 tras konsoli, 52 widoków i 9 118 kluczy tłumaczeń: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
+        "description": "Jeden serwer MCP z 399 narzędziami w 53 grupach, 53 tras konsoli, 52 widoków i 9 185 kluczy tłumaczeń: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.76",
@@ -865,7 +865,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "Jeden serwer MCP z 399 narzędziami w 53 grupach, 53 tras konsoli, 52 widoków i 9 118 kluczy tłumaczeń: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
+        "description": "Jeden serwer MCP z 399 narzędziami w 53 grupach, 53 tras konsoli, 52 widoków i 9 185 kluczy tłumaczeń: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
         "url": "https://mcp-aio.freebuff.site/?lang=pl",
         "inLanguage": "pl"
       }

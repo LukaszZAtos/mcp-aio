@@ -189,11 +189,12 @@ written reason, and any unexempted finding fails `security:scan`.
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `fa413e2f3a06517a49093bf852c37742f79f44ac363f904e354ada82856d7b6a`
+- Tool descriptions digest: `68e42a068b6bf2f714a73c3b909c0afbfa2b94ffdf89696a5183b9d3c8de2ecb`
 - Skill texts digest: `40413169a8a20ac922ea15760c3a5a13db2efa6060ddbb11798f9d47d89e9a7b`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
-- Surface pin `console/surface-pin.json`: matches the current surface
-- Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)
+- Surface pin `console/surface-pin.json`: DIFFERS from the current surface (warning)
+- Release manifest surface entry (R228/T14): 1 warning(s), warn-only
+  - `digest_mismatch` security:scan tools/list: tools digest differs from the release manifest (manifest fa413e2f3a06…, observed 68e42a068b6b…)
 
 | Surface | Name | Class | Severity | Exempted | Reason |
 | --- | --- | --- | --- | --- | --- |

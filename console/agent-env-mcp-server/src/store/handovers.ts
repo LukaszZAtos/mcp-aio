@@ -16,6 +16,8 @@ export interface HandoverRecord {
   next: string[]
   blockers: string[]
   artifacts: string[]
+  /** R592: optional project scope used by context pack filters. */
+  projectId?: string
   createdAt: string
   updatedAt: string
 }
@@ -46,6 +48,7 @@ function normalizeHandoverRecord(parsed: unknown): HandoverRecord | null {
     next: stringList(obj.next),
     blockers: stringList(obj.blockers),
     artifacts: stringList(obj.artifacts),
+    ...(typeof obj.projectId === 'string' && obj.projectId.trim() ? { projectId: obj.projectId.trim().slice(0, 64) } : {}),
     createdAt: typeof obj.createdAt === 'string' && obj.createdAt ? obj.createdAt : updatedAt,
     updatedAt,
   }
@@ -110,6 +113,7 @@ export class HandoverStore {
     next?: string[]
     blockers?: string[]
     artifacts?: string[]
+    projectId?: string | null
   }): Promise<HandoverRecord> {
     const safeSession = slugify(input.sessionId, 'session')
     return withLock(this.lockDir, `handover-${safeSession}`, async () => {
@@ -119,6 +123,7 @@ export class HandoverStore {
       const next = (input.next ?? []).filter(Boolean)
       const blockers = (input.blockers ?? []).filter(Boolean)
       const artifacts = (input.artifacts ?? []).filter(Boolean)
+      const projectId = input.projectId?.trim().slice(0, 64) || ''
       const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((value, index) => value === b[index])
       if (
         existing &&
@@ -129,7 +134,8 @@ export class HandoverStore {
         sameList(existing.done, done) &&
         sameList(existing.next, next) &&
         sameList(existing.blockers, blockers) &&
-        sameList(existing.artifacts, artifacts)
+        sameList(existing.artifacts, artifacts) &&
+        (existing.projectId ?? '') === projectId
       ) {
         // Repeated identical save: keep the record, ID, createdAt and updatedAt.
         return existing
@@ -145,6 +151,7 @@ export class HandoverStore {
         next,
         blockers,
         artifacts,
+        ...(projectId ? { projectId } : {}),
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       }

@@ -1,6 +1,6 @@
-# Round 43 task queue - R581-R591 delivered, queue R592-R593 (31 December 2026)
+# Round 43 task queue - R581-R592 delivered, queue R593 (31 December 2026)
 
-**Date:** 2026-12-31 (updated at the end of round R590; R586 compact header fix, R587 Access budget, R588 SEP-2792 descriptions, R589 tool definition hash gate, R590 header metering follow-up and R591 per-key hard cost limit delivered).
+**Date:** 2026-12-31 (updated at the end of round R590; R586 compact header fix, R587 Access budget, R588 SEP-2792 descriptions, R589 tool definition hash gate, R590 header metering follow-up, R591 per-key hard cost limit and R592 deterministic context pack in a hard token limit delivered).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
 **Rule:** do not implement unmerged SEP drafts. Version stays 0.1.76. Each round keeps the normal gates and proof.
 
@@ -69,6 +69,10 @@ The round nested both security/cost items from the queue and renumbered the rema
 | **R593** | Token savings and quality measurement | `costs` | P2 | Measure token savings and answer quality after R592 so context-pack reductions do not hide quality regressions. | R592 |
 
 Skill marketplace polish and a separate site demo of the marketplace remain candidates for a later round unless the owner promotes them above the R592-R593 queue.
+
+## R592 - Deterministic context pack in a hard token limit (delivered)
+
+Delivered in R592 (see the delivered section above and `console/docs/context-pack.md`): one deterministic package from local prompt history, handovers and traces with fixed section priority (`handovers > prompts > traces`), newest and most important items first inside each section, local `ceil(chars/4)` token counter, hard clipping with `budget`/`trimmed-to-fit` reasons and a final guard that never exceeds the limit; same history/traces/query/limit give the same package and SHA-256 hash, and stored packs keep hash, bytes, token counter and clipped sections/items with `createdAt` stored separately. Limits are configurable per key and per project (key only tightens project; requested `tokenBudget` only lowers), default 900 (200–4000), stored in `context-packs.json` with mode 0600 (max 50 packs). Admin-only routes `GET /api/context-packs` (preview, filters, limits, projects, audit), `POST /api/context-packs/build` (stored pack + `context_pack_build` audit), `PUT`/`DELETE /api/context-packs/limits` (`category: limit` audit); non-admin gets 403 and bad project/limit gets 400. Costs `ContextPackPanel` shows package preview, used tokens vs limit with bar and remaining, sections, clipped list with reasons, period/project filters, limits summary, build/refresh and recent audit; 403 hides it. `context_optimizer` adds `action: "build"` with key limit and audit; `scripts/context-pack-cli.mts`/`npm run context:pack` counts the pack without a model call. 67 keys in six languages (9,185 keys, 0 gaps) with Polish plurals/NBSP; `console/tests/r592-context-pack.test.ts` (plan/shard 4, 171 commands, 100 in shard 4); proof `console/docs/proof/R592-context-pack.md` with PL/EN/DE screenshots. Queue continues R593 token savings and quality measurement.
 
 ## R591 - Per-key hard cost limit (delivered)
 

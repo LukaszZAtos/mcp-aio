@@ -135,6 +135,8 @@ export interface Config {
   /** R225: context optimizer packs and learned relevance weights. */
   contextOptimizerFile: string
   contextOptimizerBudget: number
+  /** R592: deterministic context packs and per-key/per-project limits. */
+  contextPackStateFile: string
   groundedReflectionsFile: string
   promotionsFile: string
   candidatesFile: string
@@ -422,6 +424,7 @@ export const config: Config = {
     process.env.AGENT_ENV_CONTEXT_OPTIMIZER_FILE?.trim() || join(home, 'context-optimizer.json'),
   ),
   contextOptimizerBudget: Math.min(4000, Math.max(200, intEnv('AGENT_ENV_CONTEXT_PACK_BUDGET', 900))),
+  contextPackStateFile: resolve(process.env.AGENT_ENV_CONTEXT_PACK_STATE_FILE?.trim() || join(home, 'context-packs.json')),
   groundedReflectionsFile: resolve(
     process.env.AGENT_ENV_GROUNDED_REFLECTIONS_FILE?.trim() || join(home, 'reflections', 'grounded.jsonl'),
   ),

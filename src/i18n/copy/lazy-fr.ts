@@ -112,7 +112,7 @@ export const lazyFr: LazyCopy = {
         { title: 'Un état vide n’est pas une erreur', body: 'Pas d’exécution de test, pas d’échec, pas de demande\u00A0: ceux-là répondent ok: true avec une liste vide et l’étape à faire ensuite. Seul un vrai échec est une erreur.' },
         { title: 'Les limites avant l’appel', body: 'Longueur minimale, nombre d’éléments et champs requis figurent dans le schéma que reçoit le client, pour qu’un mauvais appel soit visible avant d’être envoyé.' },
       ],
-      honest: 'L’interface de la console est livrée en polonais (défaut), anglais, allemand, espagnol, ukrainien et français avec 9\u202F118 clés chacun. Seul le texte qu’un agent lit est en anglais dans toutes les langues.',
+      honest: 'L’interface de la console est livrée en polonais (défaut), anglais, allemand, espagnol, ukrainien et français avec 9\u202F185 clés chacun. Seul le texte qu’un agent lit est en anglais dans toutes les langues.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },

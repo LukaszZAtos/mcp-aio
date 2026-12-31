@@ -33,6 +33,8 @@ export interface PromptHistoryEntry {
   source: 'tool_call' | 'context_optimizer'
   sessionId?: string
   agent?: string
+  /** R592: optional project scope used by context pack filters. */
+  projectId?: string
 }
 
 export interface PromptHistoryInput {
@@ -47,6 +49,7 @@ export interface PromptHistoryInput {
   source?: 'tool_call' | 'context_optimizer'
   sessionId?: string | null
   agent?: string | null
+  projectId?: string | null
   extraSecrets?: string[]
 }
 
@@ -128,6 +131,7 @@ function normalizeEntry(parsed: unknown): PromptHistoryEntry | null {
   }
   if (typeof obj.sessionId === 'string' && obj.sessionId) entry.sessionId = obj.sessionId.slice(0, 120)
   if (typeof obj.agent === 'string' && obj.agent) entry.agent = obj.agent.slice(0, 120)
+  if (typeof obj.projectId === 'string' && obj.projectId) entry.projectId = obj.projectId.slice(0, 64)
   return entry
 }
 
@@ -174,8 +178,10 @@ export class PromptHistoryStore {
     }
     const sessionId = input.sessionId ? cleanText(input.sessionId, extraSecrets, 120) : ''
     const agent = input.agent ? cleanText(input.agent, extraSecrets, 120) : ''
+    const projectId = input.projectId ? cleanText(input.projectId, extraSecrets, 64) : ''
     if (sessionId) entry.sessionId = sessionId
     if (agent) entry.agent = agent
+    if (projectId) entry.projectId = projectId
     await appendJsonlLine(this.filePath, JSON.stringify(entry), {
       lockName: 'prompt-history',
       envName: PROMPT_HISTORY_LIMIT.envName,
@@ -234,11 +240,17 @@ export class PromptHistoryStore {
     outcome: PromptHistoryOutcome
     sessionId?: string | null
     agent?: string | null
+    projectId?: string | null
     extraSecrets?: string[]
   }): Promise<PromptHistoryEntry | null> {
     if (!this.enabled) return null
     const prompt = extractPromptFromArgs(input.rawArgs)
     if (!prompt) return null
+    const rawArgsObj = input.rawArgs && typeof input.rawArgs === 'object' && !Array.isArray(input.rawArgs)
+      ? (input.rawArgs as Record<string, unknown>)
+      : null
+    const rawProject = rawArgsObj?.projectId ?? rawArgsObj?.project
+    const projectId = typeof rawProject === 'string' && rawProject.trim() ? rawProject.trim().slice(0, 64) : input.projectId
     return this.record({
       prompt,
       profile: input.profile,
@@ -251,6 +263,7 @@ export class PromptHistoryStore {
       source: 'tool_call',
       sessionId: input.sessionId,
       agent: input.agent,
+      projectId,
       extraSecrets: input.extraSecrets,
     }).catch(() => null)
   }
