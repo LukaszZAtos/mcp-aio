@@ -17,10 +17,26 @@ Date: 2026-12-31. Status: in progress (final commit/CI/deploy/live records are a
 - `console/docs/proof/r589-gate-en.png`: English panel with `Definition hash: e028bd2ee67d…`, `Changed fields: description inputSchema`, `Poisoning scan: clean`, `Surface pin: ok`, unchecked confirmation checkbox and disabled Approve.
 - `console/docs/proof/r589-gate-de.png`: German panel with `Definition-Hash: e028bd2ee67d…`, `Geänderte Felder: description inputSchema`, `Poisoning-Scan: sauber`, `Oberflächen-Pin: konform` and the German confirmation checkbox.
 
-## Gates
+## Gates (run one at a time)
 
-- Pending final gate record.
+- `cd console && npx tsc --noEmit`: PASS.
+- root `npx tsc --noEmit`: PASS.
+- `cd console && npm run i18n:gate`: PASS — OK, 141 UI files + server files, 110 allowlisted texts, 4 allowlisted paths.
+- `cd console && npm run verify:generated`: PASS — 22/22 artifacts fresh (including `site-screenshots` and `site-build-id` after hero refresh).
+- `cd console && npm run security:scan`: PASS — dependency scan written, surface manifest match.
+- `node console/scripts/workflow-lint.mjs`: PASS — 2 bounded checkout jobs, retry/backoff contract, workflow-lint job, console-integration job, actions/checkout@v7.
+- `cd agent-env-mcp-server && npm run verify:docs`: PASS — every link/anchor/number matches, 399 tools in 53 groups, no unpublished version claimed.
+- root `npm run check:facts`: PASS — 399 tools, 53 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.76, all generated facts fresh.
+- root `npm run security:audit`: PASS — 0 advisories.
+- `cd integrations/skill-catalog && .venv/bin/python -m unittest discover`: PASS — 129 tests OK in 12.3s.
+- Console test plan: 167 commands, shards 1–4 PASS (23 + 26 + 23 + 95 commands; 181s, 127s, 126s, 546s). The first shard 4 run caught `server-core.ts` at 5029 lines in `r571-module-boundaries.test.ts`; moved the gate GET route to `console/src/server/routes/r569-routes-8199.ts` and compacted the approve confirmation to 4995 lines, then reran shard 4: 95/95 PASS. Browser-only sections of R553–R557 skipped locally because `console/dist` was temporarily moved aside (no libglib in this VM); their API sections passed and CI runs them with the browser libs.
+- `cd console && npm run build`: PASS — wrote `dist` and `dist-server` for 0.1.76.
+- `cd console && node scripts/chunk-report.mjs --check-budget`: PASS — per-route JS gzip budgets 53/53, default overview 130877 B of 333587 B.
+- root `bun run build`: PASS — site build, screenshots check and image budgets within limit.
+- `node scripts/check-screenshots.mjs --check`: PASS — 6 localized screenshots match languages, disk SHA-256 hashes and console UI history (shots from `651236cc4c9d`, last console UI change `651236cc`).
 
 ## Commits, CI, deploy and live check
 
-- Pending.
+- Functional commit: `651236cc` — `feat(R589): gate tools on canonical definition hash and show hash/scans in approval panel`.
+- Hero refresh commit: `8aac4c4c` — `fix(R589): refresh console overview hero screenshots` (six 2880x1800 PNGs, new manifest hashes/bytes, build id `719544b44015bf7a`).
+- Proof/docs commit and CI/deploy/live records: updated after the push.
