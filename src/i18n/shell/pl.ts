@@ -66,6 +66,7 @@ export const shellPl: ShellCopy = {
     ],
     docs: 'Dokumentacja',
     github: 'GitHub',
+    more: 'Wi\u0119cej',
   },
   shots: {
     overview: {

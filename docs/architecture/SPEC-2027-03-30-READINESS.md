@@ -57,7 +57,7 @@ Additional Final proposals shown on the 2027-03-30 page that are not among the s
 
 1. Refresh the watchlist with a dated read of the six SEPs, the three Final extension/process proposals and conformance/SDK releases; record merges or status changes. Flag SEP-3498 as the most likely P0 to land first.
 2. Execute the independent product-safety queue in `console/docs/research/round43-task-queue.md` (not protocol drafts). R581 delivered the tool definition approval gate v2 and the default per-key budget policy; R582 delivered the deterministic conformance A-F score and the tool metadata poisoning scan; R583 delivered header-keyed metering/export and the Costs UI; R584 delivered the public site demo of dry-run and the description/metadata gate in six languages; R585 delivered the public demo metadata diff preview (field-level before/after diff and gate status computed from the diff) in six languages; the updated queue is **R586**:
-   - **R586** default budget policy hint/opt-out/history in the Access view.
+   - **R586** delivered as the compact site header fix: five inline section links plus a keyboard-accessible More dropdown in six languages, no horizontal scroll at 1280-1920 px, section list and order unchanged (`console/docs/proof/R586-audit.md`); the queued default budget policy hint/opt-out/history in the Access view stays next.
 3. Keep SEP-2792 flag off by default; re-run its existing tests when touched.
 
 ### After 2027-01-15 soft freeze (only merged/Final changes)

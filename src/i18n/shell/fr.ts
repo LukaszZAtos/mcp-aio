@@ -70,6 +70,7 @@ export const shellFr: ShellCopy = {
     ],
     docs: 'Docs',
     github: 'GitHub',
+    more: 'Plus',
   },
   shots: {
     overview: {

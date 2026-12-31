@@ -45,6 +45,14 @@ export function ArrowUpRight(props: IconProps) {
   )
 }
 
+export function ChevronDown(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </Icon>
+  )
+}
+
 export function Menu(props: IconProps) {
   return (
     <Icon {...props}>

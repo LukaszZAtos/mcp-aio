@@ -66,6 +66,7 @@ export const shellDe: ShellCopy = {
     ],
     docs: 'Doku',
     github: 'GitHub',
+    more: 'Mehr',
   },
   shots: {
     overview: {

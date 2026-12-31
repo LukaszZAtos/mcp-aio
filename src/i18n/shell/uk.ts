@@ -70,6 +70,7 @@ export const shellUk: ShellCopy = {
     ],
     docs: 'Документація',
     github: 'GitHub',
+    more: 'Ще',
   },
   shots: {
     overview: {

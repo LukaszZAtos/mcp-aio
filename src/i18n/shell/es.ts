@@ -75,6 +75,7 @@ export const shellEs: ShellCopy = {
     ],
     docs: 'Documentación',
     github: 'GitHub',
+    more: 'Más',
   },
   shots: {
     overview: {

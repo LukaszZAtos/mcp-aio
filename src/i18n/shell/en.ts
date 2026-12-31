@@ -62,6 +62,7 @@ export const shellEn = {
     ],
     docs: 'Docs',
     github: 'GitHub',
+    more: 'More',
   },
   shots: {
     overview: {

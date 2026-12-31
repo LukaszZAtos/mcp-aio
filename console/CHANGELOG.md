@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R586 Compact site header with More dropdown (31 December 2026)
+
+- **R586-001 narrower header**: the product-page header row is capped at 1280 px with tighter side padding and 13 px monospace links; at most five section links sit beside the logo (`INLINE_NAV_COUNT`), all links use `whitespace-nowrap`, the 1700 px expansion is gone and the logo, language switch, Docs link and GitHub button form one 1-row group without horizontal scrolling at 1280, 1366, 1440, 1536 and 1920 px in all six languages.
+- **R586-002 More dropdown**: the remaining nine section links move into a `Więcej`/`More`/`Mehr`/`Más`/`Plus`/`Ще` dropdown (localized `nav.more` in six shell files). The button exposes `aria-expanded`/`aria-controls="more-nav"`/`aria-haspopup`, ArrowDown opens and focuses the first link, Escape closes and returns focus to the button, a click outside closes it, the active section is highlighted in the list and on the button, and the narrow-screen hamburger menu still lists every section.
+- **R586-003 unchanged section list**: `SECTION_IDS`, `t.nav.items` and their order are unchanged in all six `src/i18n/shell/*` files; only the display grouping (5 inline + 9 dropdown) and the new `nav.more` label were added.
+- **R586-004 test, screenshots and docs**: new `console/tests/r586-header-nav.test.ts` (added to the console plan) renders the real `Nav` in all six languages in jsdom, checks five inline links plus nine dropdown links, keyboard opening/Escape/outside click, active highlighting, the mobile menu and the width budget at 1280/1366/1440/1536/1920 px for PL and DE; PL and DE screenshots at 1536 px from the real dev server are in [R586-audit.md](docs/proof/R586-audit.md), with refreshed release notes, docs index and readiness plan.
+
 ### R585 Public demo metadata diff preview (31 December 2026)
 
 - **R585-001 diff fields**: `src/demo-data.ts` adds `DemoFieldDiff` and `diffDefinitionFields(baseline, candidate)` returning only changed definition fields (`title`, `description`, `annotations`, `inputSchema`, `outputSchema`) as `{ field, before, after }` text; unchanged tool definitions return an empty list. `diffDefinition` now derives from the same entries.
