@@ -71,8 +71,8 @@ scope (a non-admin token gets 403). It accepts `period=24h|7d|30d|all` or
 - `methodBreakdown` buckets `tools/call`, `tools/list`, `resources/read` and
   `other` with calls/requests, errors, tokens, cost USD, missing headers,
   mismatches, rejected and the raw methods in `other`;
-- `topTools.byCalls` and `topTools.byCost` (top 10 tools by real trace calls and
-  cost), plus `period` with the applied key and ISO bounds;
+- `topTools.byCalls` and `topTools.byCost` (up to ten tools by real trace calls
+  and cost), plus `period` with the applied key and ISO bounds;
 - `policy` with mode (`error`/`log-only`), requests, with-headers, missing
   headers, mismatches, method/name mismatches, log-only allowed, rejected,
   traced mismatches, rates, error count and `auditLink: /?view=audit`;
