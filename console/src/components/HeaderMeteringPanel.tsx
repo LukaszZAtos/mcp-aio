@@ -351,8 +351,8 @@ export default function HeaderMeteringPanel() {
               </span>
             </div>
 
-            <div className="grid gap-3 lg:grid-cols-2">
-              <section aria-labelledby="costs-metering-methods-heading" className="space-y-1.5">
+            <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+              <section aria-labelledby="costs-metering-methods-heading" className="min-w-0 space-y-1.5">
                 <h4 id="costs-metering-methods-heading" className="font-mono text-xs uppercase text-muted-ink">
                   {__t('r590.metering.methodsTitle')}
                 </h4>
@@ -388,7 +388,7 @@ export default function HeaderMeteringPanel() {
                 </div>
               </section>
 
-              <section aria-labelledby="costs-metering-tools-heading" className="space-y-1.5">
+              <section aria-labelledby="costs-metering-tools-heading" className="min-w-0 space-y-1.5">
                 <h4 id="costs-metering-tools-heading" className="font-mono text-xs uppercase text-muted-ink">
                   {__t('r590.metering.topToolsTitle')}
                 </h4>
@@ -401,7 +401,7 @@ export default function HeaderMeteringPanel() {
                       <ul className="space-y-0.5 font-mono text-micro">
                         {data.topTools.byCalls.slice(0, 5).map((tool) => (
                           <li key={tool.name} className="flex items-baseline justify-between gap-2 border-b border-line py-0.5">
-                            <span className="truncate text-ink" title={tool.name}>{tool.name}</span>
+                            <span className="min-w-0 truncate text-ink" title={tool.name}>{tool.name}</span>
                             <span className="tabular-nums text-ink">{formatNumber(tool.calls)}</span>
                           </li>
                         ))}
@@ -416,7 +416,7 @@ export default function HeaderMeteringPanel() {
                       <ul className="space-y-0.5 font-mono text-micro">
                         {data.topTools.byCost.slice(0, 5).map((tool) => (
                           <li key={tool.name} className="flex items-baseline justify-between gap-2 border-b border-line py-0.5">
-                            <span className="truncate text-ink" title={tool.name}>{tool.name}</span>
+                            <span className="min-w-0 truncate text-ink" title={tool.name}>{tool.name}</span>
                             <span className="tabular-nums text-ink">{usd(tool.costUsd)}</span>
                           </li>
                         ))}
