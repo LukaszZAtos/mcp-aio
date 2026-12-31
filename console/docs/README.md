@@ -9,6 +9,7 @@ scripts and tests, with the real commands and limits.
 
 | Document | What it covers |
 | --- | --- |
+| [public-demo.md](public-demo.md) | R584 public product-page demo: dry-run preview, argument validation, description/metadata gate with changed fields and scan findings, simulated approval, six languages, no network, no account and no side effects |
 | [header-metering.md](header-metering.md) | R583 SEP-2243 header-keyed metering (`Mcp-Method`/`Mcp-Name` with body fallback), mismatch counter, filtered CSV/JSON export and Costs UI |
 | [tool-description-gate.md](tool-description-gate.md) | R550 approval gate for new or changed tool descriptions: startup and on-the-fly scan for prompt injection, hidden zero-width/bidi/Unicode-tag characters, homoglyphs and obfuscation; full invocation parameters at consent; alerts; enforce and log-only modes; R582 metadata poisoning scan with field-level findings, UI summary and metering |
 | [key-cost-limits.md](key-cost-limits.md) | R550 per-key cost limits for calls, tokens and USD: 80% warning, 100% hard cutoff with clear error and structured log, state in the console and `GET /api/observability/tools` |

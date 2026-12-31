@@ -1,6 +1,6 @@
-# Round 43 task queue - R583 delivered, R584-R586 updated (31 December 2026)
+# Round 43 task queue - R584 delivered, R585-R586 updated (31 December 2026)
 
-**Date:** 2026-12-31 (updated at the end of round R583).
+**Date:** 2026-12-31 (updated at the end of round R584).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
 **Rule:** do not implement unmerged SEP drafts. Version stays 0.1.76. Each round keeps the normal gates and proof.
 
@@ -24,17 +24,22 @@ The round nested both security/cost items from the queue and renumbered the rema
 
 - **Old R583 -> delivered: header-keyed metering and export.** Every tool trace records `mcpMethod`/`mcpName` from `Mcp-Method`/`Mcp-Name` with `body-fallback` for legacy headerless clients and `header-mismatch` keeping original header values while log-only requests still execute. Existing token-budget charges add bounded `byMethod`/`byName` buckets without changing limits or blocking. `GET /api/metering/headers` (alias `/api/mcp/headers/metering`) returns rows, per-method/per-name aggregates, separate mismatch count (`traced` + `rejected` without double counting log-only mismatches), bound of 500 groups and JSON/CSV export with method/name filters, row limit 1,000/max 5,000 and export version `1` (`X-MCP-AIO-Export-Version`, JSON `exportVersion`, CSV `export_version`). Costs view adds a `HeaderMeteringPanel` with Method and Tool name columns, filters, CSV/JSON export, mismatch badge and Polish plural forms. Tests: `console/tests/r583-header-metering.test.ts` (4 scenarios); docs: `console/docs/header-metering.md`.
 
-**Findings that changed the queue:** mismatch mode remains log-only/existing 400 behavior; no new blocking path was added. R584-R586 keep the public site demo, metadata diff UI/metadata scan follow-up, and Access-view budget policy. No draft SEP was implemented.
+**Findings that changed the queue:** mismatch mode remains log-only/existing 400 behavior; no new blocking path was added. R584 delivered the public site demo; R585-R586 keep the metadata diff UI/metadata scan follow-up and the Access-view budget policy. No draft SEP was implemented.
 
-## Queue R584-R586
+## What round R584 delivered
+
+- **Delivered: public site demo of dry-run and description/metadata approval.** Lazy product-page section `#demo` (`src/sections/Demo.tsx`) with pure browser logic in `src/demo-data.ts`: tool selection (`memory_list`, `file_write`, `http_request`), editable JSON arguments, schema validation (JSON, required, type, length, bounds, pattern, enum, undeclared fields), dry-run response preview (`dryRun: true`, `executed: false`, `network: false`, `sideEffects: false`), and the R581/R582 description/metadata gate. A changed definition hash blocks with `changedFields` (`description`, `annotations`, `inputSchema` for `memory_list`) until the simulated approval button stores the candidate hash in component state (this tab only, nothing saved); the metadata scan shows suspicious hidden-character/injection findings and advisory contradictions, staying advisory as on the server. No network, no account, no cost and no side effects; deterministic local FNV-1a demo digest (not a production security hash). Six-language copy under `demo` in `src/i18n/copy/lazy-en.ts`, `lazy-pl.ts`, `lazy-de.ts`, `lazy-es.ts`, `lazy-fr.ts` and `lazy-uk.ts`; Polish uses non-breaking spaces, Polish quotes and plural forms for changed fields, scan findings and character counts. Tests: `console/tests/r584-public-demo.test.ts` (4 checks, in the console plan). Docs: [public-demo.md](../public-demo.md); proof `console/docs/proof/R584-audit.md`.
+
+**Findings that changed the queue:** R584 adds no new route, backend, dependency or console key; the fixture is deterministic client-side demo data derived from the R581/R582 gate semantics (canonical definition hash, changed fields, advisory metadata scan), so the queue stays at R585-R586. No draft SEP was implemented.
+
+## Queue R585-R586
 
 | Round | Task | Class | Priority | Why now | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| **R584** | Public site demo of dry-run and description/metadata approval in six languages | `metadata/adopt` | P2 user-visible | Dry-run, the description gate and the R582 metadata poisoning scan are backend/console features; the public site has no interactive demo. Show the dry-run preview and the description/metadata approval (include metadata change and scan wording from R581/R582). | R581/R582/R583 (done) |
 | **R585** | Metadata diff UI in the console gate panel (changed fields/parts, scanned excerpts) | `guard/test` | P1 security/UX | R582 delivers the metadata scan findings, status aggregate and UI finding list, but the approval panel still shows only the description diff; operators need field-level metadata diff (`changedFields`, metadata parts/hash) and scanned metadata excerpts before approving. | R581/R582/R583 (done) |
 | **R586** | Default budget policy in the Access view (hint, per-key opt-out control, policy history) | `metadata/adopt` | P2 user-visible | The Costs panel and API exist, but admins creating a key in Access do not see that the default policy applies or have an opt-out checkbox; add the hint, `useDefaultBudget` control, applied-budget feedback and a small policy change history from config audit. | R581 (done) |
 
-Skill marketplace polish and a separate site demo of the marketplace stay candidates for a later round unless the owner promotes them above R582.
+Skill marketplace polish and a separate site demo of the marketplace stay candidates for a later round unless the owner promotes them above R586.
 
 ## R582 - Conformance A-F scorecard (delivered)
 
@@ -44,13 +49,9 @@ Delivered in R582 (see the delivered section above and `console/docs/mcp-conform
 
 Delivered in R583 (see the delivered section above and `console/docs/header-metering.md`). `console/docs/proof/R583-audit.md` records the gates.
 
-## R584 - Public site demo: dry-run and description/metadata approval
+## R584 - Public site demo: dry-run and description/metadata gate (delivered)
 
-**Evidence:** `console/docs/dry-run.md` covers all 212 non-read-only tools (3 native + 209 generic, 0 uncovered); `tool-description-gate.md` covers approval, diff and expiry; R581 adds metadata-change approval. The root site has no demo of dry-run or the gate and has one page with hash sections and no backend.
-
-**Scope:** one lazy section with two accessible panels fed by committed deterministic fixtures from real server output (no network): dry-run preview (`ok`, `dryRun`, `executed:false`, `wouldExecute`, `argumentKeys`, `argumentsDigest`) and a pending description/metadata change with old/new snippet, changed field (`inputSchema` when R581 flag on), hash change, approval actions and `TOOL_DESCRIPTION_APPROVAL_REQUIRED` refusal. Static, keyboard-operable tabs, `aria-live` result, reduced-motion safe, no secrets, six languages with Polish diacritics, build-time fixture check, root budgets and screenshot checks; no new route/dependency/backend; follow build-id/deploy/live-check procedure when `src` changes.
-
-**Acceptance:** six-language SSR tests assert heading/tabs/preview fields and no Polish diacritics in non-Polish languages; fixture checked against `mcp-aio-dry-run-v1`; root typecheck/build/budget/release-sync pass; site section tests updated; proof `console/docs/proof/R584-*.md`.
+Delivered in R584 (see the delivered section above and `console/docs/public-demo.md`). `console/docs/proof/R584-audit.md` records the gates, screenshots, deploy and live check.
 
 ## R585 - Metadata diff UI in the console gate panel
 
@@ -68,7 +69,7 @@ Delivered in R583 (see the delivered section above and `console/docs/header-mete
 
 **Acceptance:** SSR/source test for hint/checkbox/applied budget; API test that unchecked checkbox body opts out; admins see policy history while non-admins do not; i18n gate 0 gaps; existing Access tests green; proof `console/docs/proof/R586-*.md`.
 
-## Explicitly not in R584-R586
+## Explicitly not in R585-R586
 
 - No wire implementation of SEP-3498, SEP-3371, SEP-3543, SEP-3676 or SEP-2598 before Final/merge; SEP-2792 stays behind `MCP_USER_LANGUAGE=on`.
 - No new CI conformance job without D15; no publish/tag/version bump; no dependency upgrade without dedicated review and proof.

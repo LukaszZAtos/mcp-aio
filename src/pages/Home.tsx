@@ -110,6 +110,11 @@ const LazyProtections = deferred('protections', 'scroll-mt-24 band-panel rhythm-
 const LazyApprovalEvents = deferred('approval-events', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/ApprovalEvents').then((m) => ({ default: m.ApprovalEvents })),
 )
+/* Public dry-run and description-gate demo: pure browser logic from
+   src/demo-data.ts, no network, no account and no side effects. */
+const LazyDemo = deferred('demo', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/Demo').then((m) => ({ default: m.Demo })),
+)
 const LazyProof = deferred('proof', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Proof').then((m) => ({ default: m.Proof })),
 )
@@ -196,6 +201,7 @@ const RENDER: Record<string, () => ReactElement> = {
   security: LazyControl,
   protections: LazyProtections,
   'approval-events': LazyApprovalEvents,
+  demo: LazyDemo,
   console: LazyConsole,
   federation: LazyFederation,
   quality: LazyAccuracy,

@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R584 Public site demo of dry-run and description/metadata gate (31 December 2026)
+
+- **R584-001 public demo**: lazy `#demo` section on the product page (`src/sections/Demo.tsx`, `src/demo-data.ts`) with tool selection (`memory_list`, `file_write`, `http_request`), editable JSON arguments, schema validation, dry-run response preview (`dryRun: true`, `executed: false`, `network: false`, `sideEffects: false`) and the R581/R582 description/metadata gate.
+- **R584-002 gate and simulated approval**: canonical definition digest over title, description, annotations and input/output schemas; a changed definition blocks with changed fields until the simulated approval button stores the candidate hash in component state (this tab only, nothing saved); the metadata scan shows suspicious hidden-character/injection findings and advisory annotation contradictions, staying advisory as on the server.
+- **R584-003 no network, account, cost or side effects**: no fetch/XHR/WebSocket, no storage writes, no login; the demo renders with the page language provider alone. Deterministic browser FNV-1a demo digest, not a production security hash.
+- **R584-004 six languages**: `demo` copy in `src/i18n/copy/lazy-en.ts`, `lazy-pl.ts`, `lazy-de.ts`, `lazy-es.ts`, `lazy-fr.ts` and `lazy-uk.ts`; Polish uses non-breaking spaces, Polish quotes and plural forms for changed fields, scan findings and character counts. Tests: `console/tests/r584-public-demo.test.ts` in the console plan. Docs: [public-demo.md](docs/public-demo.md).
+
 ## 0.1.76 - 2026-12-30
 
 ### R583 Header-keyed metering, mismatch indicator and export (31 December 2026)

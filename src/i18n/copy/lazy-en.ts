@@ -50,6 +50,7 @@ export type LazyCopy = {
   diagrams: (typeof lazyEn)['diagrams']
   appOnly: (typeof lazyEn)['appOnly']
   approvalEvents: (typeof lazyEn)['approvalEvents']
+  demo: (typeof lazyEn)['demo']
   watchlist: (typeof lazyEn)['watchlist']
   agentSkill: (typeof lazyEn)['agentSkill']
   autoUpdate: (typeof lazyEn)['autoUpdate']
@@ -73,6 +74,68 @@ export type LazyCopy = {
 }
 
 export const lazyEn = {
+  demo: {
+    eyebrow: 'Public demo · dry-run and description gate',
+    title: 'Try a dry-run and see what the gate allows',
+    sub: 'Pick a tool, edit its arguments and run a dry-run. Everything is computed in this browser: no network request, no account and no change to any data.',
+    toolLabel: 'Tool',
+    argsLabel: 'Arguments (JSON)',
+    argsHint: 'Edit the JSON object. Validation follows the tool schema before any call would run.',
+    run: 'Run dry-run',
+    reset: 'Restore sample',
+    fieldsLabel: 'Schema fields',
+    descriptionLabel: 'Agent-facing description',
+    readOnly: 'Read-only',
+    writes: 'Changes data',
+    requiredLabel: 'required',
+    validationTitle: 'Arguments validation',
+    validationOk: 'Arguments match the tool schema.',
+    resultTitle: 'Dry-run response',
+    resultNote: 'A dry-run shows what a real tools/call would do. It sends no call and writes no data.',
+    resultEmpty: 'Run the dry-run to see the response. The description gate is already evaluated above.',
+    gateTitle: 'Description and metadata gate (R581/R582)',
+    gateIntro: 'Any change to the description, title, annotations or schemas changes the definition hash. Without an approval the gate blocks the call; the metadata scan is advisory.',
+    gateAllowed: 'Allowed',
+    gateBlocked: 'Blocked',
+    gateApprovedNote: 'Change approved in this simulation (this tab only, nothing is saved).',
+    gateNoChange: 'Definition matches the approved baseline: no changed fields.',
+    changedFields: (count: number) => `${count} changed ${count === 1 ? 'field' : 'fields'}`,
+    scanLabel: 'Metadata scan (R582)',
+    scanClean: 'The scan found no hidden characters or injection patterns.',
+    scanSummary: (suspicious: number, advisory: number) =>
+      `Scan result: ${suspicious} suspicious ${suspicious === 1 ? 'finding' : 'findings'} · ${advisory} advisory ${advisory === 1 ? 'finding' : 'findings'}`,
+    approve: 'Approve change (simulated)',
+    approveNote: 'Approval applies only to this tab and does not change the server.',
+    hashLabel: 'Definition hash',
+    responseLabel: 'Response',
+    executedLabel: 'Executed',
+    executedValue: 'No',
+    networkLabel: 'Network',
+    networkValue: 'No',
+    sideEffectsLabel: 'Side effects',
+    sideEffectsValue: 'None',
+    noNetwork: 'No request leaves this browser.',
+    noAccount: 'Works without an account or sign-in.',
+    noCost: 'Zero cost and zero side effects.',
+    findings: {
+      hidden: 'Hidden character in metadata.',
+      injection: 'Injection pattern in the description or title.',
+      contradiction: 'Annotation contradicts the description.',
+    },
+    errors: {
+      json: 'The arguments are not valid JSON.',
+      object: 'The arguments must be a JSON object.',
+      required: (field: string) => `Field "${field}" is required.`,
+      type: (field: string, expected: string) => `Field "${field}" must be of type ${expected}.`,
+      minLength: (field: string, minimum: number) => `Field "${field}" must have at least ${minimum} ${minimum === 1 ? 'character' : 'characters'}.`,
+      maxLength: (field: string, maximum: number) => `Field "${field}" must have at most ${maximum} ${maximum === 1 ? 'character' : 'characters'}.`,
+      minimum: (field: string, minimum: number) => `Field "${field}" must be at least ${minimum}.`,
+      maximum: (field: string, maximum: number) => `Field "${field}" must be at most ${maximum}.`,
+      pattern: (field: string) => `Field "${field}" does not match the required pattern.`,
+      enum: (field: string, values: string) => `Field "${field}" must be one of: ${values}.`,
+      unknown: (field: string) => `Field "${field}" is not declared in the schema.`,
+    },
+  },
   cost: baseCopy.cost,
   profiles: baseCopy.profiles,
   catalogue: baseCopy.catalogue,
