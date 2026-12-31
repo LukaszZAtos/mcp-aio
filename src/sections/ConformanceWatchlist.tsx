@@ -118,6 +118,18 @@ export function ConformanceWatchlist() {
               <p className="mt-2 break-words t-mono text-[11px] leading-[1.5] text-faint">{c.reviewBody(DATA.nextReview)}</p>
             </div>
 
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2" data-watchlist-sep-votes>
+              {DATA.sepVotes?.map((vote) => (
+                <div key={vote.number} className="flex items-center gap-2 t-body-sm text-muted" style={{ flexWrap: "wrap" }}>
+                  <a href={vote.url} target="_blank" rel="noreferrer" className="font-medium text-brand-text hover:underline">
+                    SEP-{vote.sep}: {vote.title}
+                  </a>
+                  <span className="text-[10px] text-faint">{vote.state}</span>
+                  <span className="text-[10px] text-faint ml-2">{vote.updatedAt}</span>
+                </div>
+              ))}
+            </div>
             <p className="mt-4 max-w-[86ch] break-words t-body-sm leading-[1.5] text-muted" data-watchlist-not-implementation>
               {c.notImpl}
             </p>

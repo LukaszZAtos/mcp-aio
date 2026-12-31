@@ -118,6 +118,50 @@
         "https://github.com/modelcontextprotocol/conformance/pull/521",
         "https://github.com/modelcontextprotocol/conformance/releases/tag/v0.2.0"
       ]
+    },
+    {
+      "number": 3676,
+      "repository": "modelcontextprotocol/modelcontextprotocol",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3676",
+      "title": "feat(SEP-3676): Add conformance date watchlist entries",
+      "sep": 3676,
+      "state": "open",
+      "merged": false,
+      "updatedAt": "2027-01-06",
+      "requirement": "SEP-3676 adds conformance date tracking to the watchlist with proper multilingual formatting",
+      "inPinnedBaseline": false,
+      "liveSuiteManual": true,
+      "workflowJobAdded": false,
+      "areas": [
+        "tools",
+        "events",
+        "discovery"
+      ],
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3676"
+      ]
+    },
+    {
+      "number": 2598,
+      "repository": "modelcontextprotocol/modelcontextprotocol",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2598",
+      "title": "feat(SEP-2598): SEP voting events watchlist",
+      "sep": 2598,
+      "state": "open",
+      "merged": false,
+      "updatedAt": "2027-01-06",
+      "requirement": "SEP-2598 adds SEP voting events to the watchlist with status and reminders",
+      "inPinnedBaseline": false,
+      "liveSuiteManual": true,
+      "workflowJobAdded": false,
+      "areas": [
+        "events",
+        "auth",
+        "discovery"
+      ],
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2598"
+      ]
     }
   ],
   "counts": {
