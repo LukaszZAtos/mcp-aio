@@ -14,6 +14,7 @@ import {
 } from '../store/promotions.js'
 import { REGRESSION_LIMIT, type GoldenRunStore } from '../store/golden.js'
 import type { SkillStore } from '../store/skills.js'
+import type { ConfigAuditStore } from '../store/config-audit.js'
 
 export interface PromotionDeps {
   skills: SkillStore
@@ -22,6 +23,8 @@ export interface PromotionDeps {
   promotions: PromotionStore
   /** Golden runs, when the instance has them; without them the check is skipped. */
   goldenRuns?: GoldenRunStore
+  /** Config audit store, when available. */
+  configAudit?: ConfigAuditStore
 }
 
 export interface PromotionGateInput {
@@ -168,7 +171,7 @@ export async function promotionGate(
   deps: PromotionDeps,
   input: PromotionGateInput,
 ): Promise<{ accepted: boolean; payload: Record<string, unknown> }> {
-  const { skills, evals, outcomes, promotions } = deps
+  const { skills, evals, outcomes, promotions, configAudit } = deps
   const minRuns = Math.max(MIN_RUNS, input.minRuns ?? MIN_RUNS)
   const author = input.author ?? 'skill_promote'
 
@@ -406,6 +409,24 @@ export async function promotionGate(
     ...(input.author ? { author: input.author } : {}),
   })
 
+  // R594: record config audit entry for skill promotion/demotion
+  if (configAudit) {
+    try {
+      await configAudit.record({
+        actor: input.author ?? 'skill_promote',
+        actorRole: 'system',
+        category: 'other',
+        action: accepted ? 'promoted' : 'rejected',
+        target: input.versionId ?? 'candidate',
+        before: { status: previousVersionId ? 'promoted' : 'candidate' },
+        after: { status: accepted ? 'promoted' : 'rejected', skill: skill.name, version: candidate.versionId },
+        note: accepted ? `promoted ${skill.name} ${candidate.versionId}` : `rejected ${skill.name} ${candidate.versionId}`,
+      })
+    } catch {
+      // config-audit failure is non-blocking
+    }
+  }
+
   return {
     accepted,
     payload: {
@@ -449,7 +470,7 @@ export async function promotionGate(
 }
 
 export function registerPromotionTools(server: McpServer, deps: PromotionDeps): void {
-  const { skills, evals, outcomes, promotions } = deps
+  const { skills, evals, outcomes, promotions, configAudit } = deps
 
   server.registerTool(
     'skill_promote',

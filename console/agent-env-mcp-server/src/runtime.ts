@@ -4185,6 +4185,7 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
     promotions: promotionStore,
     goldenRuns,
+    configAudit: stores.configAudit,
   })
   // D6: the five product metrics read the stores above; nothing counts them twice.
   registerProductTools(server, {
