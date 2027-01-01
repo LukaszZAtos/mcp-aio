@@ -2022,7 +2022,7 @@ export const lazyPl: LazyCopy = {
       `Najwcze\u015bniejsza mo\u017cliwa data obowi\u0105zywania to ${binding}, tylko je\u015bli SEP-3371 b\u0119dzie Final i zostanie w\u0142\u0105czony przed zamro\u017ceniem mi\u0119kkim ${soft}. O\u015b czasu: mi\u0119kkie zamro\u017cenie ${soft}, beta SDK ${sdk}, twarde zamro\u017cenie ${hard}, docelowe wydanie ${binding}. Nie jest wymagane dla przypi\u0119tej specyfikacji z 2026-07-28.`,
     reviewBody: (date: string) => `Nast\u0119pny przegl\u0105d: ${date}.`,
     notImpl:
-      'To lista obserwacyjna, nie implementacja. D15 pozostaje otwarte, zestaw live pozostaje r\u0119czny i nie dodajemy zadania workflow.',
+      'To lista obserwacyjna, nie implementacja. D15 pozostaje otwarte; od R611 przypi\u0119ty audyt conformance dzia\u0142a w informacyjnym zadaniu CI przez tydzie\u0144 (do 2027-01-08), a nie jako blokuj\u0105ca bramka.',
     areasTitle: 'Gdzie 36 wymaga\u0144 dotkn\u0119\u0142oby tego serwera',
     areasNote: 'Wymaganie mo\u017ce dotyka\u0107 kilku obszar\u00f3w. Cztery wymagania nie maj\u0105 obszaru transmisji serwera (tylko API SDK lub dokumentacja).',
     areaChartTitle: (total: number) => `Obszary serwera dotkni\u0119te przez ${total} wymaga\u0144 SEP-3371`,

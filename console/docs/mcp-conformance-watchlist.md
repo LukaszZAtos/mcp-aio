@@ -4,7 +4,7 @@ Review date: **2026-12-20**. Pinned conformance baseline: **@modelcontextprotoco
 
 Machine-readable data: [`mcp-conformance-watchlist.json`](mcp-conformance-watchlist.json). The checker is `console/scripts/mcp-conformance-watchlist.mts`; the existing suite test is section 12c in `console/tests/transport-conformance.test.ts`.
 
-This watchlist tracks the 36 SEP-3371 requirements in conformance PR #632. It also records one related watched pull request, conformance PR #521 (Events conformance suite for SEP-3415), kept outside the 36 requirement counts. It is a watchlist, not an implementation: no product tool, group, workflow job, threshold or version changed. D15 (whether a conformance job runs in CI) stays open, so the live suite stays manual.
+This watchlist tracks the 36 SEP-3371 requirements in conformance PR #632. It also records one related watched pull request, conformance PR #521 (Events conformance suite for SEP-3415), kept outside the 36 requirement counts. It is a watchlist, not an implementation: no product tool, group, threshold or version changed. D15 (whether the conformance CI job is informational or blocking) stays open; since R611 the pinned suite runs in the informational `conformance` CI job (continue-on-error) for one week, until 2027-01-08.
 
 ## State and dates (accessed 2026-12-20)
 
@@ -85,4 +85,4 @@ npx tsx scripts/mcp-conformance-watchlist.mts --check
 npx tsx tests/transport-conformance.test.ts
 ```
 
-The check exits 1 when a watched item is marked `resolved` without implementation evidence and test evidence, when counts or IDs do not match the 36 PR #632 requirements, when the pinned 0.2.0 baseline is not one entry, or when a conformance workflow job appears while D15 is open. Proof: [`proof/t136-conformance-watchlist.md`](proof/t136-conformance-watchlist.md).
+The check exits 1 when a watched item is marked `resolved` without implementation evidence and test evidence, when counts or IDs do not match the 36 PR #632 requirements, when the pinned 0.2.0 baseline is not one entry, or when a blocking conformance workflow job appears while D15 is open (the R611 informational `conformance` job with `continue-on-error: true` is allowed; the watchlist metadata records `workflowJobAdded: true`, `informationalJob: true`, `blockingJob: false`, `informationalUntil: 2027-01-08`). Proof: [`proof/t136-conformance-watchlist.md`](proof/t136-conformance-watchlist.md).

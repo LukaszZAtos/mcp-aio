@@ -25,12 +25,63 @@ interface Entry {
   en: string
 }
 
+/**
+ * R611: JSON.parse keeps only the last of two identical object keys, so a
+ * duplicate key in a flat translation or English file would vanish silently.
+ * These files are flat objects, one `"key": "value"` per line; count the raw
+ * keys before parsing and fail on a duplicate. Also checks that the base and
+ * extracted arrays carry no repeated `key` field and no missing key.
+ */
+function failDuplicateKeys(label: string, text: string): void {
+  const counts = new Map<string, number>()
+  for (const match of text.matchAll(/^\s*"((?:[^"\\]|\\.)*)"\s*:/gm)) {
+    const key = match[1]!
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const duplicate = [...counts.entries()].find(([, count]) => count > 1)
+  if (duplicate) {
+    process.stdout.write(`${label} has a duplicate key ${duplicate[0]} (${duplicate[1]} times)\n`)
+    process.exit(1)
+  }
+}
+
+function failArrayDuplicateKeys(label: string, entries: Array<{ key?: unknown }>): void {
+  const seen = new Set<string>()
+  for (const entry of entries) {
+    if (typeof entry.key !== 'string' || entry.key.trim() === '') {
+      process.stdout.write(`${label} has an entry without a key\n`)
+      process.exit(1)
+    }
+    if (seen.has(entry.key)) {
+      process.stdout.write(`${label} has a duplicate key ${entry.key}\n`)
+      process.exit(1)
+    }
+    seen.add(entry.key)
+  }
+}
+
 const root = process.cwd()
-const base: Entry[] = JSON.parse(await readFile(join(root, 'scripts', 'i18n-base.json'), 'utf8'))
-const extracted: Array<{ key: string; pl: string }> = JSON.parse(
-  await readFile(join(root, 'scripts', 'i18n-catalog.json'), 'utf8'),
-)
-const english: Record<string, string> = JSON.parse(await readFile(join(root, 'scripts', 'i18n-en.json'), 'utf8'))
+const baseText = await readFile(join(root, 'scripts', 'i18n-base.json'), 'utf8')
+const catalogText = await readFile(join(root, 'scripts', 'i18n-catalog.json'), 'utf8')
+const englishText = await readFile(join(root, 'scripts', 'i18n-en.json'), 'utf8')
+const base: Entry[] = JSON.parse(baseText)
+const extracted: Array<{ key: string; pl: string }> = JSON.parse(catalogText)
+const english: Record<string, string> = JSON.parse(englishText)
+failArrayDuplicateKeys('i18n-base.json', base)
+failArrayDuplicateKeys('i18n-catalog.json', extracted)
+for (const [index, entry] of base.entries()) {
+  if (typeof entry.pl !== 'string' || !entry.pl.trim() || typeof entry.en !== 'string' || !entry.en.trim()) {
+    process.stdout.write(`i18n-base.json entry ${index + 1} (${entry.key}) is missing its pl or en text\n`)
+    process.exit(1)
+  }
+}
+for (const [index, entry] of extracted.entries()) {
+  if (typeof entry.pl !== 'string' || !entry.pl.trim()) {
+    process.stdout.write(`i18n-catalog.json entry ${index + 1} (${entry.key}) is missing its pl text\n`)
+    process.exit(1)
+  }
+}
+failDuplicateKeys('i18n-en.json', englishText)
 
 // Keyed, not positional: a re-sorted extraction can never shift a translation
 // onto the wrong Polish string.
@@ -43,7 +94,10 @@ if (missing.length > 0) {
 const entries: Entry[] = [...base, ...extracted.map((entry) => ({ key: entry.key, pl: entry.pl, en: english[entry.key]! }))]
 const seen = new Set<string>()
 for (const entry of entries) {
-  if (seen.has(entry.key)) throw new Error(`duplicate key ${entry.key}`)
+  if (seen.has(entry.key)) {
+    process.stdout.write(`duplicate key ${entry.key} between i18n-base.json and i18n-catalog.json\n`)
+    process.exit(1)
+  }
   seen.add(entry.key)
 }
 
@@ -60,7 +114,9 @@ async function loadCatalog(lang: string, label: string): Promise<Record<string, 
   const catalog: Record<string, string> = {}
   const files = (await readdir(join(root, 'scripts', `i18n-${lang}`))).filter((name) => name.endsWith('.json')).sort()
   for (const name of files) {
-    const part: Record<string, string> = JSON.parse(await readFile(join(root, 'scripts', `i18n-${lang}`, name), 'utf8'))
+    const partText = await readFile(join(root, 'scripts', `i18n-${lang}`, name), 'utf8')
+    failDuplicateKeys(`i18n-${lang}/${name}`, partText)
+    const part: Record<string, string> = JSON.parse(partText)
     for (const [key, text] of Object.entries(part)) {
       if (key in catalog) throw new Error(`duplicate ${label} key ${key} in ${name}`)
       catalog[key] = text

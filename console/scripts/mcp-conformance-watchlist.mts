@@ -12,7 +12,9 @@
  * The check fails when a requirement is marked resolved without both
  * implementation and test evidence, when counts/IDs drift from the 36 PR #632
  * requirements, when the pinned 0.2.0 baseline is no longer one entry, or when
- * a conformance workflow job appears while D15 is open.
+ * a blocking conformance workflow job appears while D15 is open. R611 adds the
+ * informational conformance job (continue-on-error) for one week; the checker
+ * accepts that job and rejects a blocking one while D15 is open.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, normalize, resolve } from 'node:path'
@@ -103,6 +105,10 @@ export interface ConformanceWatchlist {
     d15Open: boolean
     liveSuiteManual: boolean
     workflowJobAdded: boolean
+    workflowJob?: string
+    informationalJob?: boolean
+    informationalUntil?: string
+    blockingJob?: boolean
     sources: Array<{ label: string; url: string; accessedAt: string }>
   }
   counts: {
@@ -152,6 +158,40 @@ function conformanceWorkflowMatches(repoRoot: string): string[] {
     }
   }
   return matches
+}
+
+interface ConformanceWorkflowJob {
+  file: string
+  key: string
+  informational: boolean
+  text: string
+}
+
+/** R611: find conformance jobs and whether each one is informational. */
+export function conformanceWorkflowJobs(repoRoot: string): ConformanceWorkflowJob[] {
+  const workflowsDir = join(repoRoot, '.github', 'workflows')
+  if (!existsSync(workflowsDir)) return []
+  const jobs: ConformanceWorkflowJob[] = []
+  for (const name of readdirSync(workflowsDir).sort()) {
+    if (!name.endsWith('.yml') && !name.endsWith('.yaml')) continue
+    const lines = readFileSync(join(workflowsDir, name), 'utf8').split(/\r?\n/)
+    for (let i = 0; i < lines.length; i += 1) {
+      const start = /^  ([a-z0-9_-]+):\s*$/.exec(lines[i]!)
+      if (!start) continue
+      let end = i + 1
+      while (end < lines.length && !/^  [a-z0-9_-]+:\s*$/.test(lines[end]!) && !/^\S/.test(lines[end]!)) end += 1
+      const block = lines.slice(i, end).join('\n')
+      if (/mcp-conformance-audit|mcp-conformance-watchlist|@modelcontextprotocol\/conformance|conformance-audit/i.test(block)) {
+        jobs.push({
+          file: `.github/workflows/${name}`,
+          key: start[1]!,
+          informational: /^    continue-on-error:\s*true\s*$/m.test(block),
+          text: block,
+        })
+      }
+    }
+  }
+  return jobs
 }
 
 function countBaselineEntries(text: string): number {
@@ -264,8 +304,20 @@ export function checkConformanceWatchlist(
     if (watch.earliestBinding !== '2027-03-30') errors.push(`earliestBinding must be 2027-03-30, found ${String(watch.earliestBinding)}`)
     if (watch.nextReview !== '2027-01-08') errors.push(`nextReview must be 2027-01-08, found ${String(watch.nextReview)}`)
     if (watch.d15Open !== true) errors.push('D15 must be recorded as open')
-    if (watch.liveSuiteManual !== true) errors.push('live conformance suite must stay manual while D15 is open')
-    if (watch.workflowJobAdded !== false) errors.push('no conformance workflow job may be added while D15 is open')
+    if (watch.workflowJobAdded === true) {
+      if (watch.liveSuiteManual !== false) errors.push('liveSuiteManual must be false when the informational conformance job exists')
+      if (watch.informationalJob !== true) errors.push('informationalJob must be true for the R611 informational conformance job')
+      if (watch.blockingJob !== false) errors.push('blockingJob must be false while D15 is open')
+      if (typeof watch.informationalUntil !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(watch.informationalUntil)) {
+        errors.push('informationalUntil must be a YYYY-MM-DD date for the one-week informational window')
+      }
+      if (typeof watch.workflowJob !== 'string' || watch.workflowJob.trim() === '') {
+        errors.push('workflowJob must name the informational conformance job')
+      }
+    } else {
+      if (watch.liveSuiteManual !== true) errors.push('live conformance suite must stay manual while D15 is open')
+      if (watch.workflowJobAdded !== false) errors.push('no conformance workflow job may be added while D15 is open')
+    }
     if (!Array.isArray(watch.sources) || watch.sources.length === 0) {
       errors.push('watchlist needs dated, linked sources')
     } else {
@@ -386,7 +438,17 @@ export function checkConformanceWatchlist(
   }
 
   const workflowMatches = conformanceWorkflowMatches(repoRoot)
-  if (workflowMatches.length > 0 && data.watch?.d15Open) {
+  const workflowJobs = conformanceWorkflowJobs(repoRoot)
+  if (data.watch?.workflowJobAdded === true) {
+    if (workflowMatches.length === 0 || workflowJobs.length === 0) {
+      errors.push('workflowJobAdded is true but no conformance workflow job was found')
+    }
+    for (const job of workflowJobs) {
+      if (data.watch?.d15Open && !job.informational) {
+        errors.push(`blocking conformance workflow job present while D15 is open: ${job.file}:${job.key}`)
+      }
+    }
+  } else if (workflowMatches.length > 0 && data.watch?.d15Open) {
     errors.push(`conformance workflow job present while D15 is open: ${workflowMatches[0]}`)
   }
   assertSafeJson(data, errors)

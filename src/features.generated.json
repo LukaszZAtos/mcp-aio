@@ -392,8 +392,12 @@
       }
     ],
     "d15Open": true,
-    "liveSuiteManual": true,
-    "workflowJobAdded": false,
+    "liveSuiteManual": false,
+    "workflowJobAdded": true,
+    "workflowJob": "conformance",
+    "informationalJob": true,
+    "informationalUntil": "2027-01-08",
+    "blockingJob": false,
     "counts": {
       "total": 36,
       "tested": 19,

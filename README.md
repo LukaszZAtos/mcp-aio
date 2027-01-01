@@ -179,7 +179,7 @@ npm run build
 npm start
 ```
 
-The console also has specialist checks such as `npm run verify:docs`, `npm run verify:sandbox-container` and `npm run bench:server`. Every push to `main` runs the CI workflows in [.github/workflows](.github/workflows), including transport conformance, host smoke tests, site budgets and Lighthouse.
+The console also has specialist checks such as `npm run verify:docs`, `npm run verify:sandbox-container` and `npm run bench:server`. Every push to `main` runs the CI workflows in [.github/workflows](.github/workflows), including transport conformance, the informational official MCP conformance audit (pinned `@modelcontextprotocol/conformance@0.2.0` against the local fixture adapter, R611), host smoke tests, site budgets and Lighthouse.
 
 Pull requests also run one bounded live upstream check against the public DeepWiki MCP server. It tries once with a 5 s probe timeout, a hard 20 s step timeout and a cached successful probe, skips with a clear reason on a network miss or timeout, and fails only on a contract break (wrong tool shape or wrong error shape). A manual `ci.yml` dispatch can force the same step with `force_live_upstream=true` and optionally set `live_upstream_url` for a network-miss check. The nightly `live-upstream.yml` job keeps its full DeepWiki probe.
 

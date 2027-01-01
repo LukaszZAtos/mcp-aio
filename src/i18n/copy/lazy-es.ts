@@ -2019,7 +2019,7 @@ export const lazyEs: LazyCopy = {
       `La primera fecha posible de obligatoriedad es ${binding}, solo si SEP-3371 es Final y se incluye antes del congelamiento suave del ${soft}. La línea de tiempo es congelamiento suave ${soft}, beta del SDK ${sdk}, congelamiento duro ${hard}, lanzamiento objetivo ${binding}. No es obligatorio para la especificación fijada del 2026-07-28.`,
     reviewBody: (date: string) => `Próxima revisión: ${date}.`,
     notImpl:
-      'Esto es una lista de seguimiento, no una implementación. D15 sigue abierto, la suite en vivo sigue siendo manual y no se añade ningún trabajo de flujo de trabajo.',
+      'Esto es una lista de seguimiento, no una implementación. D15 sigue abierto; desde R611 la auditoría de conformidad fijada se ejecuta en un trabajo de CI informativo durante una semana (hasta 2027-01-08), no como una puerta bloqueante.',
     areasTitle: 'Dónde tocarían estos 36 requisitos a este servidor',
     areasNote: 'Un requisito puede tocar varias áreas. Cuatro requisitos no tienen área de cable del servidor (solo API del SDK o documentación).',
     areaChartTitle: (total: number) => `Áreas del servidor tocadas por los ${total} requisitos SEP-3371`,

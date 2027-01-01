@@ -47,8 +47,8 @@
     },
     "nextReview": "2027-01-08",
     "d15Open": true,
-    "liveSuiteManual": true,
-    "workflowJobAdded": false,
+    "liveSuiteManual": false,
+    "workflowJobAdded": true,
     "sources": [
       {
         "label": "SEP-3371 pull request",
@@ -93,7 +93,11 @@
         "url": "https://blog.modelcontextprotocol.io/posts/mcp-release-cycle",
         "accessedAt": "2026-12-20"
       }
-    ]
+    ],
+    "workflowJob": "conformance",
+    "informationalJob": true,
+    "informationalUntil": "2027-01-08",
+    "blockingJob": false
   },
   "relatedPullRequests": [
     {

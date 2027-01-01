@@ -2014,7 +2014,7 @@ export const lazyDe: LazyCopy = {
       `Das früheste mögliche Bindungsdatum ist ${binding}, nur wenn SEP-3371 Final ist und vor dem Soft Freeze am ${soft} aufgenommen wird. Die Zeitachse: Soft Freeze ${soft}, SDK-Beta ${sdk}, Hard Freeze ${hard}, Zielrelease ${binding}. Für die festgelegte Spezifikation vom 2026-07-28 ist es nicht erforderlich.`,
     reviewBody: (date: string) => `Nächste Prüfung: ${date}.`,
     notImpl:
-      'Das ist eine Beobachtungsliste, keine Implementierung. D15 bleibt offen, die Live-Suite bleibt manuell und es kommt kein Workflow-Job hinzu.',
+      'Das ist eine Beobachtungsliste, keine Implementierung. D15 bleibt offen; seit R611 läuft der gepinnte Konformitäts-Audit eine Woche lang (bis 2027-01-08) in einem informativen CI-Job, nicht als blockierendes Gate.',
     areasTitle: 'Wo die 36 Anforderungen diesen Server berühren würden',
     areasNote: 'Eine Anforderung kann mehrere Bereiche berühren. Vier Anforderungen haben keinen Server-Wire-Bereich (nur SDK-API oder Dokumentation).',
     areaChartTitle: (total: number) => `Serverbereiche der ${total} SEP-3371-Anforderungen`,

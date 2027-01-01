@@ -2067,7 +2067,7 @@ export const lazyEn = {
       `The earliest possible binding date is ${binding}, only if SEP-3371 is Final and included before the ${soft} soft freeze. The timeline is soft freeze ${soft}, SDK beta ${sdk}, hard freeze ${hard}, target release ${binding}. It is not required for the pinned 2026-07-28 specification.`,
     reviewBody: (date: string) => `Next review: ${date}.`,
     notImpl:
-      'This is a watchlist, not an implementation. D15 stays open, the live suite stays manual and no workflow job is added.',
+      'This is a watchlist, not an implementation. D15 stays open; since R611 the pinned conformance audit runs in an informational CI job for one week (until 2027-01-08), not as a blocking gate.',
     areasTitle: 'Where the 36 requirements would touch this server',
     areasNote: 'A requirement can touch several areas. Four requirements have no server wire area (SDK API or docs only).',
     areaChartTitle: (total: number) => `Server areas touched by the ${total} SEP-3371 requirements`,

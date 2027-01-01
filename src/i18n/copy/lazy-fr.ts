@@ -2016,7 +2016,7 @@ export const lazyFr: LazyCopy = {
       `La première date de liaison possible est ${binding}, seulement si SEP-3371 devient Final et est inclus avant le gel souple du ${soft}. La chronologie est gel souple ${soft}, bêta SDK ${sdk}, gel dur ${hard}, version cible ${binding}. Ce n’est pas requis pour la spécification épinglée du 2026-07-28.`,
     reviewBody: (date: string) => `Prochaine revue : ${date}.`,
     notImpl:
-      'Ceci est une liste de veille, pas une implémentation. D15 reste ouvert, la suite en direct reste manuelle et aucune tâche de workflow n’est ajoutée.',
+      'Ceci est une liste de veille, pas une implémentation. D15 reste ouvert ; depuis R611, l’audit de conformité épinglé s’exécute dans une tâche CI informative pendant une semaine (jusqu’au 2027-01-08), pas comme une barrière bloquante.',
     areasTitle: 'Où ces 36 exigences toucheraient ce serveur',
     areasNote: 'Une exigence peut toucher plusieurs domaines. Quatre exigences n’ont aucun domaine fil du serveur (API SDK ou documentation seulement).',
     areaChartTitle: (total: number) => `Domaines du serveur touchés par les ${total} exigences SEP-3371`,

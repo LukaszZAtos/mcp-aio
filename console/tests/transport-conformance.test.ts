@@ -2305,10 +2305,13 @@ async function main(): Promise<void> {
       assert.equal(result.baselineEntries, 1, 'pinned 0.2.0 baseline stays one entry')
       assert.equal(watchlist.watch.pinnedBaseline.version, '0.2.0')
       assert.equal(watchlist.watch.pinnedBaseline.unchanged, true)
-      assert.equal(result.conformanceWorkflowMatches.length, 0, 'no conformance workflow job added while D15 is open')
-      assert.equal(watchlist.watch.d15Open, true)
-      assert.equal(watchlist.watch.liveSuiteManual, true)
-      assert.equal(watchlist.watch.workflowJobAdded, false)
+      assert.ok(result.conformanceWorkflowMatches.length > 0, 'R611 informational conformance workflow job is present')
+      assert.equal(watchlist.watch.d15Open, true, 'D15 owner decision stays open')
+      assert.equal(watchlist.watch.liveSuiteManual, false, 'the live suite now runs in the informational job')
+      assert.equal(watchlist.watch.workflowJobAdded, true, 'the informational conformance job is recorded')
+      assert.equal(watchlist.watch.informationalJob, true)
+      assert.equal(watchlist.watch.blockingJob, false)
+      assert.equal(watchlist.watch.informationalUntil, '2027-01-08')
       assert.equal(watchlist.requirements.length, 36)
       assert.equal(watchlist.requirements.filter((r) => r.status === 'watched').length, 36)
       assert.equal(new Set(watchlist.requirements.map((r) => r.id)).size, 36)
@@ -2360,7 +2363,7 @@ async function main(): Promise<void> {
         encoding: 'utf8',
       })
       assert.equal(cli.status, 0, `watchlist CLI passes: ${cli.stderr}`)
-      assert.match(cli.stdout, /requirements=36 tested=19 notTestable=11 excludedByChoice=6 watched=36 resolved=0 baselineEntries=1 workflowJobs=0 ok=true/)
+      assert.match(cli.stdout, /requirements=36 tested=19 notTestable=11 excludedByChoice=6 watched=36 resolved=0 baselineEntries=1 workflowJobs=\d+ ok=true/)
 
       // A row marked resolved with no implementation or test behavior is rejected.
       const falselyResolved = structuredClone(watchlist)

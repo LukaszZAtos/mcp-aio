@@ -369,12 +369,23 @@ function stopChild(child: ChildProcess): Promise<void> {
 }
 
 async function runConformance(label: string, args: string[]): Promise<number> {
-  console.log(`\n[audit] ${label}: npx --yes @modelcontextprotocol/conformance@${CONFORMANCE_VERSION} ${args.join(' ')}`)
-  const child = spawn(
-    'npx',
-    ['--yes', `@modelcontextprotocol/conformance@${CONFORMANCE_VERSION}`, ...args],
-    { cwd: consoleRoot, stdio: 'inherit' },
+  // R611: CI caches the pinned CLI and passes its binary path in
+  // MCP_CONFORMANCE_BIN, so a cache hit needs no npx download. Local runs keep
+  // the pinned npx fallback.
+  const cachedBin = process.env.MCP_CONFORMANCE_BIN?.trim()
+  const useCached = Boolean(cachedBin && existsSync(cachedBin))
+  console.log(
+    useCached
+      ? `\n[audit] ${label}: ${cachedBin} ${args.join(' ')} (@modelcontextprotocol/conformance@${CONFORMANCE_VERSION})`
+      : `\n[audit] ${label}: npx --yes @modelcontextprotocol/conformance@${CONFORMANCE_VERSION} ${args.join(' ')}`,
   )
+  const child = useCached
+    ? spawn(cachedBin!, args, { cwd: consoleRoot, stdio: 'inherit' })
+    : spawn(
+        'npx',
+        ['--yes', `@modelcontextprotocol/conformance@${CONFORMANCE_VERSION}`, ...args],
+        { cwd: consoleRoot, stdio: 'inherit' },
+      )
   return await new Promise((resolvePromise) => {
     child.once('error', (error) => {
       console.error(`[audit] failed to start conformance: ${String(error)}`)

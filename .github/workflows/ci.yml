@@ -1927,3 +1927,81 @@ jobs:
           export NGINX_BIN="$(command -v nginx || echo /usr/sbin/nginx)"
           export CADDY_BIN="$(command -v caddy || echo /tmp/caddy)"
           npm run test:interop
+
+  conformance:
+    name: Official conformance audit (informational)
+    # R611 / D15: the pinned official audit now runs on every push, against the
+    # local fixture adapter and the one-entry expected-failures baseline. It is
+    # informational for one week (until 2027-01-08): continue-on-error keeps a
+    # red audit or a network flake from blocking merges while the owner decides
+    # D15. The CLI version is pinned and its install is cached; a cache hit
+    # runs the cached binary through MCP_CONFORMANCE_BIN with no npx download.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    env:
+      CONFORMANCE_VERSION: '0.2.0'
+      MCP_CONFORMANCE_BIN: ${{ github.workspace }}/.conformance-cli/node_modules/.bin/conformance
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Restore the pinned conformance CLI
+        uses: actions/cache@v6
+        with:
+          path: .conformance-cli
+          key: ${{ runner.os }}-conformance-${{ env.CONFORMANCE_VERSION }}
+      - name: Install the pinned conformance CLI on a cache miss
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -x "$MCP_CONFORMANCE_BIN" ]; then
+            mkdir -p .conformance-cli
+            npm install --prefix .conformance-cli --no-save --no-audit --no-fund \
+              "@modelcontextprotocol/conformance@${CONFORMANCE_VERSION}"
+          fi
+          test -x "$MCP_CONFORMANCE_BIN"
+          "$MCP_CONFORMANCE_BIN" --version || true
+      - name: Run the pinned conformance suite against the local fixture adapter
+        id: audit
+        shell: bash
+        run: |
+          set -o pipefail
+          ./node_modules/.bin/tsx scripts/mcp-conformance-audit.mts \
+            --output-dir "$RUNNER_TEMP/mcp-conformance-audit" \
+            --expected-failures scripts/mcp-conformance-expected-failures.yaml \
+            --summary-out "$RUNNER_TEMP/mcp-conformance-summary.json" \
+            2>&1 | tee "$RUNNER_TEMP/mcp-conformance.log"
+      - name: Print the conformance summary and exit code
+        if: always()
+        shell: bash
+        run: |
+          echo "conformance step outcome: ${{ steps.audit.outcome }}"
+          if [ -f "$RUNNER_TEMP/mcp-conformance-summary.json" ]; then
+            node -e "const fs=require('fs'); const s=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/mcp-conformance-summary.json','utf8')); console.log(JSON.stringify({ok:s.ok,suite:s.suiteVersion,server:s.server,authorization:s.authorization,baseline:s.baseline},null,2))"
+          else
+            echo "no conformance summary written; see the log artifact"
+          fi
+          if [ -f "$RUNNER_TEMP/mcp-conformance.log" ]; then
+            grep -E "\[audit\] (server|auth metadata).*exit=|\[audit\] baseline|\[audit\] summary" "$RUNNER_TEMP/mcp-conformance.log" | tail -20 || true
+          fi
+      - name: Keep the conformance summary and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-conformance
+          path: |
+            ${{ runner.temp }}/mcp-conformance-summary.json
+            ${{ runner.temp }}/mcp-conformance.log
+          if-no-files-found: warn

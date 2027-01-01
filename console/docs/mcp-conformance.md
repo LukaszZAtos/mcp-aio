@@ -1,4 +1,4 @@
-# Official MCP conformance audit (R253 / T52; refreshed R263, fixture adapter R264, baseline R274, summary R396)
+# Official MCP conformance audit (R253 / T52; refreshed R263, fixture adapter R264, baseline R274, summary R396, informational CI job R611)
 
 **Date:** 2026-12-19 (R253 initial run on `c7a7c7f4`; R263 refresh on `259acedb`; R264 fixture adapter run on `aaec374f`; R274 baseline on `c841a1b9`)
 **Base commit:** `c841a1b9` (`main` after R271/T62, R275 and R272/T67; the R264 audit run on `aaec374f` gave the same results)
@@ -7,9 +7,12 @@
 **Requirements sets:** frozen `2026-07-28` and `2025-11-25` from the package
 **Target:** locally started console `/mcp` (version 0.1.72, temporary `AGENT_ENV_HOME`, production build mode, default profile)
 
-This is a one-time audit, not a CI gate. Decision D15 (whether to add an
-informational or blocking conformance job) is still open; this round changes no
-workflow, threshold, gate, ranking, frozen set, tool, profile, version or fact.
+The dated audit and pinned summary remain the source of the numbers. Decision
+D15 (whether the conformance CI job stays informational or becomes blocking)
+is still open and belongs to the owner. R611 adds the informational job
+described below; it runs for one week (until 2027-01-08) and does not block
+merges while D15 is open. No threshold, ranking, frozen set, tool, profile,
+version or fact changed.
 
 Extension, pending and draft scenarios are recorded separately in
 [`mcp-conformance-extensions.md`](mcp-conformance-extensions.md) (R271 / T62):
@@ -256,7 +259,7 @@ exits 0.
 helper, so they do not enter the baseline or trigger a regression; only
 `FAILURE` counts, matching the audit pass/fail totals above. A missing,
 malformed or duplicate-entry baseline file exits 1 before the suite run.
-No CI gate was added; D15 remains open.
+No blocking CI gate was added; D15 remains open (R611 adds the informational job above).
 
 ## Machine-checked summary (R396 / T127)
 
@@ -349,16 +352,46 @@ existing tools. Proof: [`r399-progressive-discovery.md`](proof/r399-progressive-
    surface on the unchanged real `/mcp` runtime. No product server behavior
    was changed; one legacy fixture timing wait was added in the adapter for the
    `elicitation-sep1330-enums` push request.
-4. **No blocking CI gate was added.** D15 is still a decision. The research
-   plan suggests an informational job after T52 and blocking after two clean
-   weeks; the fixture adapter now makes a future gate report protocol
-   conformance instead of missing fixture names.
+4. **No blocking CI gate was added.** D15 is still a decision. R611 adds the
+   informational job (one week, until 2027-01-08) described above; making it
+   blocking is the owner's D15 decision.
 
 Proof: `console/docs/proof/r253-t52-mcp-conformance.md` (initial run),
 `console/docs/proof/r263-conformance-refresh.md` (R263 refresh) and
 `console/docs/proof/r264-conformance-fixtures.md` (R264 fixture adapter). Raw
 artifacts from the R264 run were written under `/tmp/mcp-conformance-audit-r264`;
 they are temporary and not committed.
+
+## R611 informational conformance CI job (D15 still open)
+
+R611 runs the pinned official suite on every push to `main` in the `conformance`
+job of `.github/workflows/ci.yml` (display name `Official conformance audit
+(informational)`). It uses the same helper and fixture adapter as the manual
+audit, not a mock:
+
+- `@modelcontextprotocol/conformance@0.2.0` is pinned through
+  `CONFORMANCE_VERSION: '0.2.0'`; the installed CLI directory `.conformance-cli`
+  is cached with key `<os>-conformance-0.2.0`, so a cache hit runs the cached
+  binary through `MCP_CONFORMANCE_BIN` with no npx download. A cache miss runs
+  `npm install --prefix .conformance-cli --no-save @modelcontextprotocol/conformance@0.2.0`.
+- The job runs `console/scripts/mcp-conformance-audit.mts` against the local
+  fixture adapter with `--expected-failures scripts/mcp-conformance-expected-failures.yaml`
+  (the one-entry baseline) and `--summary-out $RUNNER_TEMP/mcp-conformance-summary.json`.
+- It prints the server and authorization counts, baseline result and exit codes
+  in the job log and uploads `mcp-conformance-summary.json` and
+  `mcp-conformance.log` as the `mcp-conformance` artifact.
+- The job has `continue-on-error: true` for one week from 2027-01-01 until
+  2027-01-08, so a red audit or a network flake does not block merges while D15
+  is open. A network failure is recorded as a flake in the round proof; no
+  assertion is weakened. When the owner decides D15, remove
+  `continue-on-error: true` to make the same job blocking, or delete the job to
+  keep the audit manual.
+
+The watchlist checker (`scripts/mcp-conformance-watchlist.mts --check`) now
+expects this informational job while D15 is open and rejects a blocking
+conformance job (one without `continue-on-error: true`). `console/tests/r611-testability.test.ts`
+checks the job, the pinned version, the cache key, the expected-failures file,
+the saved summary and the watchlist rule.
 
 ## R582 deterministic A-F score from the pinned summary
 
