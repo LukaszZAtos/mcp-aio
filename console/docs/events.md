@@ -532,8 +532,6 @@ nothing changes Tasks or the automation scheduler.
 | `budget.exceeded` | a token reaches its per-token budget limit (once per window; R223) | same as `budget.warning` with `threshold: "exceeded"` |
 | `slo.warning` | product SLO alert changes, worst severity warning (one aggregated event; R223) | `windowDays`, `changed`, `severity`, `codes`, `metrics`, `details`, `active`, `detail` |
 | `slo.critical` | product SLO alert changes with a new/changed critical alert (R223) | same as `slo.warning` with `severity: "critical"` |
-| `tool.alert` | the 300 s scheduler evaluator sees a per-tool anomaly rule fire (`p99_regression`, `payload_growth`, `timeout_surge`, `tool_call_spike`, `error_rate_surge`, `latency_regression`) outside its cooldown or with a higher severity (R610) | `tool`, `rule`, `severity`, `windowMinutes`, `recent`, `baseline`, `ratio`, `threshold`, `firedAt` |
-| `tool.alert.resolved` | a previously active per-tool rule no longer crosses its threshold (once per incident; R610) | `tool`, `rule`, `since`, `resolvedAt` |
 | `approval.requested` | an irreversible action asks for out-of-band operator approval (R402) | `approvalId`, `tool`, `status: "pending"`, `requestedBy`, `expiresAt` |
 | `approval.decided` | an operator approves or rejects an out-of-band request (R402) | `approvalId`, `tool`, `status` (`approved` or `rejected`), `decidedAt` |
 

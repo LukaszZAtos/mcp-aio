@@ -1108,6 +1108,8 @@ async function main(): Promise<void> {
         'slo.critical',
         'slo.warning',
         'task.finished',
+        'tool.alert',
+        'tool.alert.resolved',
       ])
       for (const type of eventTypes) {
         assert.deepEqual(type.delivery, ['poll', 'stream'], `${type.name} delivery modes without webhook`)
@@ -1368,7 +1370,7 @@ async function main(): Promise<void> {
         'token B must not see token A feedback event through events/poll since',
       )
       const bListed = await customRequest(agentBClient!, 'events/list')
-      assert.equal((bListed.events as unknown[]).length, 21, 'token B events/list still lists event types only')
+      assert.equal((bListed.events as unknown[]).length, 23, 'token B events/list still lists event types only')
       assert.deepEqual(bListed.deliveryModes, ['poll', 'stream'])
       const bListedJson = JSON.stringify(bListed)
       assert.equal(bListedJson.includes(String(aArtifactId)), false, 'events/list must not expose occurrence ids')
