@@ -129,3 +129,9 @@ A new panel surfaces tool-level metrics from the existing `trace-anomaly` engine
 - `npx tsx tests/r604-performance.test.ts` → PASS
 - `npx tsx tests/transport-conformance.test.ts` → PASS (R513, R514, R515, R517)
 - Live site: all 6 languages HTTP 200, build ID matches, no `zielu.uk`
+
+## CI and Deploy Results
+
+- CI: success (run 53155195819, all shards passed)
+- Deploy: success (production site deployed)
+- Live check: 6 pages HTTP 200, build ID matches
