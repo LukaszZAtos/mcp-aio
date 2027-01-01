@@ -269,7 +269,7 @@ async function main(): Promise<void> {
     corpus: Record<string, unknown>
   }
   const before2 = JSON.parse(before2Raw) as {
-    tasks: Array<{ id: string; toolGroup: string; prompt: string; expectedResult: R593Task['expectedResult']; variants: Record<string, any> }>
+    tasks: Array<{ id: string; toolGroup: string; prompt: string; expectedResult: R593Task['expectedResult']; before?: Record<string, any>; after: Record<string, any>; variants?: Record<string, any> }>
     rawRows: Row[]
     after: { variants: Aggregate[] }
     corpus: Record<string, unknown>

@@ -550,7 +550,8 @@ export async function buildContextPack(input: {
     }
     if (moved > 0) rendered = renderPack()
   }
-  const { packageText, sectionInfos, clipped, includedItems } = rendered
+  let packageText = rendered.packageText
+  const { sectionInfos, clipped, includedItems } = rendered
 
   let usedTokens = measure(packageText)
   let truncated = false
