@@ -1,6 +1,6 @@
 # R593 audit — real-data token savings and rubric quality of the R592 context pack
 
-Date: 2027-01-01. Status: local gates PASS; CI success not yet recorded; production deploy success not yet recorded; live check success not yet recorded. Functional commit pending the first push of this round.
+Date: 2027-01-01. Status: delivered — local gates PASS, CI success (run 53071258230, 34/34 jobs, attempt 1), production deploy succeeded (operation 7fb96a9e-0e5e-4fbb-97ed-8d3bfd1e3f4d) and live check PASS on build 747cea565fb6c577. Functional commit `1d4b1923` (`fix(R593): include workflow name in live content check concurrency group`); initial feature commit `6e508b83`.
 
 ## Method and goal
 
@@ -88,7 +88,8 @@ Per-task raw summary (full output tokens are larger when more facts are found; r
 
 - CI fix after the first R593 run (`Operator console suites (3/4)` failed `ci-concurrency-groups.test.ts` on the R597 workflow): `.github/workflows/live-content-check.yml` now uses `group: live-content-check-${{ github.workflow }}` so the workflow name is part of its concurrency group.
 
-- Functional change: commit pending first push.
-- CI: success not yet recorded.
-- Production deploy: success not yet recorded.
-- Live check: success not yet recorded.
+- Functional changes: `6e508b83` (`feat(R593): measure real context pack token savings and quality`, plus code and proof files) and `1d4b1923` (`fix(R593): include workflow name in live content check concurrency group`).
+- First CI run on `6e508b83`: run 53070220643 failed 33/34; only `Operator console suites (3/4)` failed `ci-concurrency-groups.test.ts` on the pre-existing R597 `.github/workflows/live-content-check.yml` bare concurrency group. Fixed in `1d4b1923` by adding `${{ github.workflow }}` to the group.
+- CI: success on `1d4b1923` — run 53071258230, 34/34 jobs, attempt 1.
+- Production deploy: success — operation `7fb96a9e-0e5e-4fbb-97ed-8d3bfd1e3f4d`, environment production, requestId `r593-context-pack-bench-20270101-01`, URL `https://mcp-aio.freebuff.site`.
+- Live check: success — `scripts/check-site-build.mjs --wait-for-live` PASS on build `747cea565fb6c577` (entry `/assets/index-URXDNNPH.js`); all six language pages HTTP 200 with matching build id; live `/assets/Improvement-C_oahD-j.js` contains `data-context-pack-benchmark`, `data-benchmark-variant`, `92.76`, `EVAL_MODEL_API_KEY`; live `lazy-{en,pl,de,es,fr,uk}` chunks all HTTP 200 and contain `R593`, `92.76`, `benchModelNote` (en `lazy-en-BDaUcKw8.js`, pl `lazy-pl-D_-9k6S8.js`, de `lazy-de-BJc1VIYL.js`, es `lazy-es-DwE7rFLR.js`, fr `lazy-fr-DNHMwUSE.js`, uk `lazy-uk-cDHbqe7J.js`).
