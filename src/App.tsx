@@ -1,16 +1,17 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { useI18n } from './i18n'
 import { canonicalUrl, isHomePath } from './i18n/meta'
 import { match, scrollToHash, useLocation } from './lib/router'
 import { Home } from './pages/Home'
+import { NotFound } from './pages/NotFound'
 import { DeferredFooter } from './components/DeferredFooter'
 import { Nav } from './sections/Nav'
 
 /* The site is one product page: `/`, `/<lang>/` plus the 404. Section links use
-   hashes. The 404 page is not part of the home page, so it loads only when needed. */
-const LazyNotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
+   hashes. The 404 page reads the small shell copy, so it ships in the initial
+   bundle without a lazy request on the error path. */
 const routes: { path: string; render: () => ReactNode }[] = [{ path: '/', render: () => <Home /> }]
 
 export function App() {
@@ -51,11 +52,7 @@ export function App() {
       </a>
       <Nav />
       <main id="main" tabIndex={-1} className="min-h-[60vh] focus:outline-none">
-        {hit ? hit.render() : (
-          <Suspense fallback={null}>
-            <LazyNotFound />
-          </Suspense>
-        )}
+        {hit ? hit.render() : <NotFound />}
       </main>
       <DeferredFooter />
     </>

@@ -647,7 +647,7 @@ async function main(): Promise<void> {
     const lazy = await federationCopy(code)
     fedCopies[code] = lazy.federation
     releaseCopies[code] = lazy.releases
-    const footer = await read(`src/i18n/${code}.ts`)
+    const footer = (await read(`src/i18n/${code}.ts`)) + (await read(`src/i18n/shell/${code}.ts`))
     assert.ok(footer.includes("href: '/#federation'"), `${code} footer links federation`)
   }
 
