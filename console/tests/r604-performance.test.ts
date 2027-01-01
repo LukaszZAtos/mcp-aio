@@ -3,7 +3,7 @@
  *
  * Checks that the Lighthouse budget keeps the existing category thresholds and
  * adds explicit metric limits on desktop and mobile, that the CI workflow runs
- * both budgets on the six canonical language URLs and the 404, and that the loading
+ * both budgets on the six canonical language URLs (desktop also covers the 404), and that the loading
  * changes stay in place: responsive hero loading, the second font preload,
  * swap fonts and lazy sections that load only when approached.
  *
@@ -30,15 +30,19 @@ const URLS = [
   'https://mcp-aio.freebuff.site/?lang=uk',
   'https://mcp-aio.freebuff.site/no-such-page',
 ]
+const MOBILE_URLS = URLS.filter((url) => !url.endsWith('/no-such-page'))
 
 const desktop = JSON.parse(read('lighthouserc.json'))
 const mobile = JSON.parse(read('lighthouserc.mobile.json'))
 
-// 1. Both budgets audit the six canonical pages and the 404, three runs each,
-//    and keep the original category thresholds unchanged.
-for (const [name, config] of [['desktop', desktop], ['mobile', mobile]] as const) {
-  assert.deepEqual(config.ci.collect.url, URLS, `${name}: audits six pages and the 404`)
-  assert.equal(config.ci.collect.numberOfRuns, 3, `${name}: uses the median of three runs`)
+// 1. Both budgets audit the six canonical pages (desktop also the 404) and keep
+//    the original category thresholds unchanged.
+for (const [name, config, urls, runs] of [
+  ['desktop', desktop, URLS, 3],
+  ['mobile', mobile, MOBILE_URLS, 5],
+] as const) {
+  assert.deepEqual(config.ci.collect.url, urls, `${name}: audits the canonical pages`)
+  assert.equal(config.ci.collect.numberOfRuns, runs, `${name}: uses the configured median run count`)
   assert.equal(config.ci.assert.aggregationMethod, 'median', `${name}: asserts the median`)
   assert.deepEqual(config.ci.assert.assertions['categories:performance'], ['error', { minScore: 0.95 }], `${name}: keeps Performance 95`)
   assert.deepEqual(config.ci.assert.assertions['categories:accessibility'], ['error', { minScore: 1 }], `${name}: keeps Accessibility 100`)

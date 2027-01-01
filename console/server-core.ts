@@ -360,7 +360,6 @@ const __lazy_3 = () => import('./agent-env-mcp-server/src/tools/continuous-impro
 const __lazy_4 = () => import('./agent-env-mcp-server/src/store/goals.js')
 const __lazy_5 = () => import('./src/server/ai-engine.js')
 
-
 interface OperatorAuthRecord {
   version: 1
   salt: string
@@ -834,7 +833,6 @@ export async function createMcpAioApp(
   }
   const externalMcpSessions = new Map<string, ExternalMcpSessionSummary>()
   const { applyBreakdown, recordHeaderCompatibility, headerCompatibilitySnapshot, headerMethodRowsInRange, headerToolRowsInRange, headerClientRowsInRange, envHeaderMismatchModeValue, envLogOnlyUntilValue, resolveHeaderMismatchRuntime, headerCompatibilityMetrics } = createHeaderCompatibilityHelpers({ stores, externalMcpSessions })
-
 
   // Legacy 2025-era sessions live only in this process. Sessions, their SSE
   // replay buffer and the in-flight request table all have hard caps and idle
@@ -3807,7 +3805,6 @@ export async function createMcpAioApp(
   // R603: SEP-3676 / SEP-2598 vote readiness from the real tool catalogue.
   await (await import('./src/server/routes/r603-routes.js')).register(app, { describeError, requireScope, sendRedactedJson })
 
-  // R604: public site performance audit from real live measurements.
   await (await import('./src/server/routes/r604-routes.js')).register(app, { describeError, requireScope, sendRedactedJson })
 
   // R109: thin HTTP adapters over the R97/R100 events delivery log and replay.
