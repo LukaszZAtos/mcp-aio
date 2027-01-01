@@ -3,11 +3,11 @@
     "collect": {
       "url": [
         "https://mcp-aio.freebuff.site/",
-        "https://mcp-aio.freebuff.site/pl/",
-        "https://mcp-aio.freebuff.site/de/",
-        "https://mcp-aio.freebuff.site/es/",
-        "https://mcp-aio.freebuff.site/fr/",
-        "https://mcp-aio.freebuff.site/uk/",
+        "https://mcp-aio.freebuff.site/?lang=pl",
+        "https://mcp-aio.freebuff.site/?lang=de",
+        "https://mcp-aio.freebuff.site/?lang=es",
+        "https://mcp-aio.freebuff.site/?lang=fr",
+        "https://mcp-aio.freebuff.site/?lang=uk",
         "https://mcp-aio.freebuff.site/no-such-page"
       ],
       "numberOfRuns": 3,

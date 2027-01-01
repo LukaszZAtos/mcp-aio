@@ -3,7 +3,7 @@
  *
  * Checks that the Lighthouse budget keeps the existing category thresholds and
  * adds explicit metric limits on desktop and mobile, that the CI workflow runs
- * both budgets on the six language paths and the 404, and that the loading
+ * both budgets on the six canonical language URLs and the 404, and that the loading
  * changes stay in place: responsive hero loading, the second font preload,
  * swap fonts and lazy sections that load only when approached.
  *
@@ -19,13 +19,15 @@ const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = join(consoleRoot, '..')
 const read = (path: string) => readFileSync(join(repoRoot, path), 'utf8')
 
+// The site's canonical language URLs are `/?lang=xx`; the `/xx/` addresses are
+// aliases whose canonical points there, so Lighthouse audits the canonical form.
 const URLS = [
   'https://mcp-aio.freebuff.site/',
-  'https://mcp-aio.freebuff.site/pl/',
-  'https://mcp-aio.freebuff.site/de/',
-  'https://mcp-aio.freebuff.site/es/',
-  'https://mcp-aio.freebuff.site/fr/',
-  'https://mcp-aio.freebuff.site/uk/',
+  'https://mcp-aio.freebuff.site/?lang=pl',
+  'https://mcp-aio.freebuff.site/?lang=de',
+  'https://mcp-aio.freebuff.site/?lang=es',
+  'https://mcp-aio.freebuff.site/?lang=fr',
+  'https://mcp-aio.freebuff.site/?lang=uk',
   'https://mcp-aio.freebuff.site/no-such-page',
 ]
 
