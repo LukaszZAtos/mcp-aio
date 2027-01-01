@@ -4,6 +4,7 @@
 **Proof commit:** the commit that adds this proof (newer than `15d1d3d8`, so proof freshness passes)
 **Version:** `0.1.76` unchanged; no publish, no deploy, no threshold or limit changed
 **CI status:** the main `CI` workflow is green on `15d1d3d8` (run 53217624021, 35/35 jobs). The failures left are the live site answering HTTP 429 to the external Site version and Lighthouse checks, plus the skipped deploy (no `FREEBUFF_SITES_TOKEN`).
+- Deploy: success not achieved - `Deploy production site` was skipped in run 53217623985 and in the proof-commit run 53219428908 (no `FREEBUFF_SITES_TOKEN`); no deploy success is claimed.
 
 ## 1. Conformance CI job
 
