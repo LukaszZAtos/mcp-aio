@@ -76,15 +76,50 @@ allow the request instead:
   notice, last change and error/saved feedback. It uses the two existing
   header config routes above.
 
+## R601 fail-closed missing headers, cache keys and -32020 panel count
+
+R601 extends the R551/R552 cross-check on modern 2026-07-28 requests:
+
+- **Bad or missing header fails closed**: a present mismatch still answers HTTP
+  400 with JSON-RPC `-32020`, `data.code: HEADER_MISMATCH`, both values in the
+  readable message and `data.mismatch`; a missing required `Mcp-Method` (all
+  modern requests with a body method) or `Mcp-Name` (when the body names a
+  tool/resource/prompt, for example `tools/call` or `resources/read`) answers
+  the same HTTP 400 / `-32020` / `HEADER_MISMATCH` with the missing header in
+  the message, `data.missing: { method, name }` and `protocolVersion:
+  "2026-07-28"`. `Mcp-Name` is not required for `tools/list`. The warning log
+  line adds `(missing required Mcp-Method)` or `(missing required Mcp-Name)`
+  and keeps both header and body values. Legacy 2025 clients that omit both
+  headers keep working through body-fallback.
+- **Log-only mode**: a missing modern header is logged and synthesized from
+  the body before downstream SDK validation, and counted as `logOnlyAllowed`,
+  so the call still runs. Default error mode counts the rejected request in
+  `rejected` and in method/name mismatch counters on the compatibility metrics.
+- **Cache keys**: the runtime gateway cache key now carries the resolved
+  language/requested `acceptLanguage` preference and both `Mcp-Method` and
+  `Mcp-Name` header values (including the original header attribution in
+  log-only mode), so a shared cache entry is never reused across languages or
+  different `Mcp-Name` identities.
+- **Overview and panel**: `GET /api/metering/headers/overview` returns the
+  real `-32020` rejection count in `policy.rejected` and
+  `summary.mismatch.rejected`; `HeaderMeteringPanel` shows `-32020 ·
+  Rejected: N` beside the R590 mismatch/missing badges
+  (`data-header-metering-rejected32020`) and in the policy line
+  (`data-policy-rejected`), with the existing six-language `r590.metering.rejected`
+  label (9,193 keys unchanged).
+
 Tests: `tests/mcp-headers.test.ts` (R550),
 `tests/r551-header-crosscheck.test.ts` (mismatch errors and logs with both
 values, matching metering, headerless legacy client),
 `tests/r552-header-log-only.test.ts` (default error, log-only passes with
-warning carrying both values) and `tests/r553-headers-panel.test.ts` (default
+warning carrying both values), `tests/r553-headers-panel.test.ts` (default
 400, validation error, persisted log-only runtime switch, audit rows and real
-Chromium panel switch when available). Proof:
-`console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`,
-`console/docs/proof/r552-audit.md` and `console/docs/proof/r553-audit.md`.
+Chromium panel switch when available) and
+`tests/r601-sep-2792-mismatch-cache.test.ts` (bad/missing headers fail closed,
+real overview/panel `-32020` count and shared-cache language/header isolation).
+Proof: `console/docs/proof/r550-audit.md`, `console/docs/proof/r551-audit.md`,
+`console/docs/proof/r552-audit.md`, `console/docs/proof/r553-audit.md` and
+`console/docs/proof/R601-sep-2792-mismatch-cache.md`.
 
 ## R554 compatibility metrics and log-only window expiry
 

@@ -56,7 +56,7 @@ owner decision.
 
 - **Publish 0.1.76**: release materials are prepared, but no `npm publish`, tag or GitHub release was made. Publishing remains an owner decision.
 - **Retire D15 or add a conformance CI job**: the official audit stays a pinned/manual summary; R582 added the deterministic A-F scorecard without a CI job. An informational or blocking job needs an owner decision.
-- **SEP-2792 default**: R588 enables language negotiation by default on explicit owner request (`MCP_USER_LANGUAGE=on`, `off` keeps old behavior); remaining Final-only semantics (`400 HeaderMismatch`, cache-key rules) stay unimplemented until SEP-2792 is Final/merged.
+- **SEP-2792 default and R601 leftovers**: R588 enables language negotiation by default on explicit owner request (`MCP_USER_LANGUAGE=on`, `off` keeps old behavior); R601 adds fail-closed `400 HeaderMismatch (-32020)` for bad or missing `Mcp-Method`/`Mcp-Name` on modern requests, includes the `acceptLanguage` language and both headers in gateway cache keys, and shows the `-32020` rejection count beside header metering. Remaining Final-only semantics (separate mirrored-metadata mismatch rejection, elicitation/progress translation) wait for SEP-2792 Final/merge.
 - **R592-R593 queue**: the next rounds are in `console/docs/research/round43-task-queue.md`; R581-R591 are delivered (R586 compact header fix, R587 Access budget, R588 SEP-2792 localized descriptions, R589 tool definition hash gate, R590 header metering follow-up, R591 per-key hard cost limit) and the queue continues with R592 (context pack in token limit) and R593 (token savings and quality measurement).
 
 ## Larger update left with risk note and plan

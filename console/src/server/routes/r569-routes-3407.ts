@@ -815,6 +815,17 @@ export function register(app: Express, deps: R569Deps): void {
             : null
         const methodMismatch = rawHeaderMethod !== null && bodyMethod !== null && rawHeaderMethod !== bodyMethod
         const nameMismatch = rawHeaderName !== null && bodyName !== null && rawHeaderName !== bodyName
+        // R601: modern 2026-07-28 requests must carry Mcp-Method and, when the
+        // body names a tool/resource/prompt, Mcp-Name. Missing required headers
+        // fail closed like a present-header mismatch in the default error mode;
+        // legacy clients that omit both headers keep their body-fallback path.
+        const modernRequest = requestIsModern === true
+        const missingMethodHeader = modernRequest && rawHeaderMethod === null && bodyMethod !== null
+        const missingNameHeader = modernRequest && rawHeaderName === null && bodyName !== null
+        const missingRequiredHeaders = missingMethodHeader || missingNameHeader
+        const methodMismatchEffective = methodMismatch || missingMethodHeader
+        const nameMismatchEffective = nameMismatch || missingNameHeader
+        const mismatch = methodMismatchEffective || nameMismatchEffective
         const rawClientInfo = bodyObject?.params?._meta?.['io.modelcontextprotocol/clientInfo']
         const clientInfoName =
           rawClientInfo && typeof rawClientInfo === 'object' && typeof (rawClientInfo as { name?: unknown }).name === 'string'
@@ -827,7 +838,6 @@ export function register(app: Express, deps: R569Deps): void {
           'unknown'
         ).slice(0, 120)
         const hasHeaders = rawHeaderMethod !== null || rawHeaderName !== null
-        const mismatch = methodMismatch || nameMismatch
         meteringAttribution = {
           method: rawHeaderMethod ?? bodyMethod ?? 'unknown',
           name: rawHeaderName ?? bodyName ?? null,
@@ -843,6 +853,10 @@ export function register(app: Express, deps: R569Deps): void {
           const safeBodyMethod = bodyMethod ? bodyMethod.slice(0, 200) : null
           const safeHeaderName = rawHeaderName ? rawHeaderName.slice(0, 200) : null
           const safeBodyName = bodyName ? bodyName.slice(0, 200) : null
+          const missingLabels = [
+            missingMethodHeader ? 'Mcp-Method' : null,
+            missingNameHeader ? 'Mcp-Name' : null,
+          ].filter((label): label is string => label !== null)
           const headerRuntime = await resolveHeaderMismatchRuntime(Date.now())
           const logOnlyMismatch = headerRuntime.mode === 'log-only'
           recordHeaderCompatibility({
@@ -851,27 +865,32 @@ export function register(app: Express, deps: R569Deps): void {
             mismatch: true,
             method: bodyMethod,
             tool: bodyName,
-            methodMismatch,
-            nameMismatch,
+            methodMismatch: methodMismatchEffective,
+            nameMismatch: nameMismatchEffective,
             logOnlyAllowed: logOnlyMismatch,
             rejected: !logOnlyMismatch,
           })
           writeStructuredLog({
             level: 'warning',
-            msg: `mcp header/body mismatch${logOnlyMismatch ? ' (log-only: allowed)' : ''}: Mcp-Method header=${safeHeaderMethod ?? 'absent'} body=${safeBodyMethod ?? 'absent'} Mcp-Name header=${safeHeaderName ?? 'absent'} body=${safeBodyName ?? 'absent'}`,
+            msg: `mcp header/body mismatch${missingLabels.length > 0 ? ` (missing required ${missingLabels.join('/')})` : ''}${logOnlyMismatch ? ' (log-only: allowed)' : ''}: Mcp-Method header=${safeHeaderMethod ?? 'absent'} body=${safeBodyMethod ?? 'absent'} Mcp-Name header=${safeHeaderName ?? 'absent'} body=${safeBodyName ?? 'absent'}`,
             method: safeBodyMethod ?? 'mcp',
             tool: safeBodyName ?? undefined,
           })
           if (logOnlyMismatch) {
             // The warning keeps both original values; downstream SDK validation
             // and metering see the JSON-RPC body values so the request can pass.
-            if (rawHeaderMethod !== null && bodyMethod !== null && rawHeaderMethod !== bodyMethod) {
+            if (bodyMethod !== null && rawHeaderMethod !== bodyMethod) {
               req.headers['mcp-method'] = bodyMethod
             }
-            if (rawHeaderName !== null && bodyName !== null && rawHeaderName !== bodyName) {
+            if (bodyName !== null && rawHeaderName !== bodyName) {
               req.headers['mcp-name'] = bodyName
             }
           } else {
+            const missingSuffix = missingRequiredHeaders
+              ? missingLabels.length === 1
+                ? ` Missing required ${missingLabels[0]} header for 2026-07-28 requests.`
+                : ` Missing required headers for 2026-07-28 requests: ${missingLabels.join(', ')}.`
+              : ''
             res
               .status(400)
               .setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -881,13 +900,19 @@ export function register(app: Express, deps: R569Deps): void {
                 id: bodyObject && 'id' in bodyObject ? bodyObject.id ?? null : null,
                 error: {
                   code: -32020,
-                  message: `Header mismatch: Mcp-Method header=${safeHeaderMethod ?? 'absent'} vs body method=${safeBodyMethod ?? 'absent'}; Mcp-Name header=${safeHeaderName ?? 'absent'} vs body name=${safeBodyName ?? 'absent'}. Headers must match the JSON-RPC body.`,
+                  message: `Header mismatch${missingLabels.length > 0 ? ` (${missingLabels.join(', ')})` : ''}: Mcp-Method header=${safeHeaderMethod ?? 'absent'} vs body method=${safeBodyMethod ?? 'absent'}; Mcp-Name header=${safeHeaderName ?? 'absent'} vs body name=${safeBodyName ?? 'absent'}. Headers must match the JSON-RPC body.${missingSuffix}`,
                   data: {
                     code: 'HEADER_MISMATCH',
                     mismatch: {
                       method: { header: safeHeaderMethod, body: safeBodyMethod },
                       name: { header: safeHeaderName, body: safeBodyName },
                     },
+                    ...(missingRequiredHeaders
+                      ? {
+                          missing: { method: missingMethodHeader, name: missingNameHeader },
+                          protocolVersion: '2026-07-28',
+                        }
+                      : {}),
                   },
                 },
               })

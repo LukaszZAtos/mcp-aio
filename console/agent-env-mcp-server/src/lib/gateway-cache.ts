@@ -28,6 +28,14 @@ export interface GatewayCacheKeyInput {
   scopes: readonly string[]
   toolName: string
   args: unknown
+  /** R601: resolved user language from acceptLanguage (falls back to language). */
+  language?: string | null
+  /** R601: requested acceptLanguage preference value, keeping language variants isolated. */
+  acceptLanguage?: string | null
+  /** R601: SEP-2243 Mcp-Method request header value. */
+  mcpMethod?: string | null
+  /** R601: SEP-2243 Mcp-Name request header value. */
+  mcpName?: string | null
 }
 
 export interface GatewayCacheStats {
@@ -138,12 +146,20 @@ export function canonicalizeValue(value: unknown): unknown {
 
 export function computeGatewayCacheKey(input: GatewayCacheKeyInput): string {
   const normalizedScopes = [...new Set(input.scopes.map((s) => s.trim()).filter(Boolean))].sort()
+  const language = (input.language ?? input.acceptLanguage ?? 'en').trim().toLowerCase() || 'en'
+  const acceptLanguage = (input.acceptLanguage ?? input.language ?? '').trim().toLowerCase()
+  const mcpMethod = (input.mcpMethod ?? '').trim()
+  const mcpName = (input.mcpName ?? '').trim()
   const payload = JSON.stringify([
     input.callerIdentity || 'anonymous',
     input.profile || 'default',
     normalizedScopes,
     input.toolName,
     canonicalizeValue(input.args ?? {}),
+    language,
+    acceptLanguage,
+    mcpMethod,
+    mcpName,
   ])
   return createHash('sha256').update(payload, 'utf8').digest('hex')
 }

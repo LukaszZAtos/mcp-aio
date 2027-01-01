@@ -1,4 +1,4 @@
-# Per-request user language preference (R548/R588, SEP-2792)
+# Per-request user language preference (R548/R588/R601, SEP-2792)
 
 The server honors the SEP-2792 per-request user language preference for tool,
 prompt and resource titles and descriptions (R588) and for shared human-facing
@@ -80,19 +80,53 @@ Direct in-process and stdio calls without a request context get `en`.
   `_meta.contentLanguage`). It calls `GET /api/tool-language?lang=<lang>&tool=<name>`
   (`memory:read`), which uses the same matcher and catalogue as the MCP server.
 
+## R601 fail-closed routing headers and cache keys
+
+R601 closes the SEP-2792 leftovers that had waited for Final on explicit owner
+request:
+
+- **`400 HeaderMismatch (-32020)` fail closed**: on modern 2026-07-28 requests,
+  a bad `Mcp-Method`/`Mcp-Name` header or a missing required one answers HTTP
+  400 with JSON-RPC code `-32020`, `data.code: HEADER_MISMATCH`, a readable
+  message with both header and body values, `data.mismatch` and (when missing)
+  `data.missing` plus `protocolVersion: 2026-07-28`. `Mcp-Name` is required
+  only when the body names a tool, resource or prompt (`tools/list` needs no
+  `Mcp-Name`). A warning log line names the missing header and both values.
+  Default mode fails closed; log-only mode logs and synthesizes missing modern
+  headers from the body so the call continues. Legacy 2025 clients that omit
+  both headers keep the body-fallback compatibility path.
+- **Cache key**: `GatewayCacheKeyInput` and `computeGatewayCacheKey` include
+  the resolved language from `acceptLanguage` (`language`, `acceptLanguage`)
+  and the `Mcp-Method`/`Mcp-Name` header values (`mcpMethod`, `mcpName`). The
+  runtime passes the request user-language context (metadata preference or
+  `Accept-Language` fallback) and both routing headers, including the original
+  header attribution in log-only mode, so a shared gateway cache cannot return
+  a response in the wrong language or under another `Mcp-Name` identity.
+- **Console panel**: the admin overview counts `-32020` rejections (both
+  mismatches and fail-closed missing headers) in `policy.rejected` and
+  `summary.mismatch.rejected`; `HeaderMeteringPanel` shows the `-32020`
+  rejection count beside the R590 mismatch/missing badges and in the policy
+  line from the real API response.
+- **Tests**: `console/tests/r601-sep-2792-mismatch-cache.test.ts` covers bad and
+  missing headers, real overview counts, JSDOM panel rendering and the shared
+  cache with two languages and two `Mcp-Name` values; `mcp-headers.md` and
+  `header-metering.md` describe the headers/metering side.
+
 ## What is intentionally not done before SEP-2792 is Final
 
 SEP-2792 is Accepted but not merged into the MCP draft (status check on
 2026-12-24, see [spec-2027-03-30.md](spec-2027-03-30.md) and
 [round 43 research](research/round43-2026-12-30.md)). It is on the 2027-03-30
 targeted list (Accepted, P1). The TypeScript SDK reference PR #2158 is still
-open and draft. The R548/R588 subset follows the request/result field names and
-fallback rules of the proposal; the rest waits for the final specification:
+open and draft. R601 implements the owner-requested fail-closed header
+rejection and cache-key part; the remaining items wait for the final
+specification:
 
-- no `400 HeaderMismatch (-32020)` rejection when mirrored metadata and
-  `Accept-Language` differ (the current code takes metadata first);
-- no cache-key or shared-cache protocol change beyond the response `Vary`
-  header;
+- no separate mismatch rejection between mirrored `acceptLanguage` metadata
+  and `Accept-Language` beyond the routing-header fail-closed rule above (the
+  current code still takes metadata first);
+- no broader shared-cache protocol change beyond the response `Vary` header and
+  the R601 cache-key fields;
 - no translation of elicitation messages, progress messages or notification
   metadata beyond the listing/get metadata above;
 - `tools/call` result content is not translated wholesale; only metadata,
@@ -130,7 +164,10 @@ fallback rules of the proposal; the rest waits for the final specification:
   `console/tests/user-language-http.test.ts` (real `/mcp` server with flag on
   and off: pl/de/uk, no language, unknown language plus warning log, header
   fallback, metadata precedence, `contentLanguage`, trace `meta.language`,
-  localized `tools/list` titles/descriptions with unchanged names/schemas) and
+  localized `tools/list` titles/descriptions with unchanged names/schemas),
   `console/tests/r588-tool-language.test.ts` (catalogue completeness, default
   on, `acceptLanguage: pl, en;q=0.9` -> Polish + `contentLanguage: pl`,
-  unknown -> English, prompts/resources/templates, header fallback).
+  unknown -> English, prompts/resources/templates, header fallback) and
+  `console/tests/r601-sep-2792-mismatch-cache.test.ts` (fail-closed bad/missing
+  `Mcp-Method`/`Mcp-Name`, shared-cache language/header keys and `-32020`
+  overview/panel count).

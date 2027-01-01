@@ -5605,6 +5605,20 @@ export function buildMcpServerInstance(
       !options?.internalCatalog &&
       toolReadOnlyRegistry.get(name!) === true
     const cacheRootsKey = [...clientRootsRegistry.roots(clientRootsSessionId)].sort().join('|')
+    // R601: a shared gateway cache entry carries the resolved/requested
+    // acceptLanguage language and both SEP-2243 routing headers, so a cached
+    // response can never leak across languages or header-keyed identities.
+    const cacheHeaderFields = currentMcpHeaderFields()
+    const cacheMeteringAttribution = currentMeteringAttribution()
+    const cacheUserLanguage = cacheReqState?.userLanguage ?? currentUserLanguage()
+    const cacheLanguage =
+      cacheUserLanguage?.lang ?? cacheReqState?.lang ?? 'en'
+    const cacheAcceptLanguage =
+      cacheUserLanguage?.requested ?? cacheReqState?.lang ?? cacheLanguage
+    const cacheMcpMethod =
+      cacheMeteringAttribution?.headerMethod ?? cacheHeaderFields.mcpMethodHeader ?? cacheReqState?.mcpMethodHeader ?? null
+    const cacheMcpName =
+      cacheMeteringAttribution?.headerName ?? cacheHeaderFields.mcpNameHeader ?? cacheReqState?.mcpNameHeader ?? null
     const cacheKeyInput = isReadOnlyCacheCall || (name && !options?.internalCatalog)
       ? {
           callerIdentity:
@@ -5625,6 +5639,10 @@ export function buildMcpServerInstance(
           ],
           toolName: name!,
           args: params.arguments,
+          language: cacheLanguage,
+          acceptLanguage: cacheAcceptLanguage,
+          mcpMethod: cacheMcpMethod,
+          mcpName: cacheMcpName,
         }
       : null
     if (isReadOnlyCacheCall && cacheKeyInput) {

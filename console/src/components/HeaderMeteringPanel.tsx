@@ -225,6 +225,9 @@ export default function HeaderMeteringPanel() {
   const policy = data?.policy
   const mismatches = policy?.mismatches ?? summary?.mismatch.total ?? 0
   const missingHeaders = policy?.missingHeaders ?? summary?.missingHeaders ?? 0
+  // R601: -32020 rejections count from the real overview API (policy.rejected
+  // sums snapshot counters, including fail-closed missing-header rejections).
+  const rejected32020 = Math.max(0, Number(policy?.rejected ?? summary?.mismatch.rejected ?? 0) || 0)
   const periodLabel = (key: PeriodKey): string => __t(`r590.metering.period.${key}`)
 
   return (
@@ -343,6 +346,15 @@ export default function HeaderMeteringPanel() {
               >
                 {plural('r590.metering.missing', missingHeaders)}
               </span>
+              <span
+                data-header-metering-rejected32020={rejected32020}
+                title="-32020 HeaderMismatch"
+                className={`rounded border px-2 py-0.5 font-mono text-micro ${
+                  rejected32020 > 0 ? 'border-danger/60 bg-danger/10 text-danger' : 'border-line bg-canvas text-muted-ink'
+                }`}
+              >
+                -32020 · {__t('r590.metering.rejected')}: {formatNumber(rejected32020)}
+              </span>
               <span className="font-mono text-micro text-muted-ink" data-metering-export-version>
                 {__t('r583.metering.exportVersion', { version: String(data.exportVersion) })}
               </span>
@@ -458,8 +470,8 @@ export default function HeaderMeteringPanel() {
                 <span data-policy-mismatches={policy.mismatches}>
                   {plural('r590.metering.mismatches', policy.mismatches)} ({formatNumber(policy.mismatchPct)}%)
                 </span>
-                <span data-policy-rejected className="text-muted-ink">
-                  {__t('r590.metering.rejected')}: {formatNumber(policy.rejected)}
+                <span data-policy-rejected={rejected32020} className="text-muted-ink">
+                  -32020 {__t('r590.metering.rejected')}: {formatNumber(rejected32020)}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-micro">

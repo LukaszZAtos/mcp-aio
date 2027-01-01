@@ -79,6 +79,21 @@ scope (a non-admin token gets 403). It accepts `period=24h|7d|30d|all` or
 - `auditExamples`: up to 10 recent trace events with state
   `missing-header` or `mismatch`, method, name, tool, key id and audit link.
 
+## R601 -32020 rejection counter
+
+R601 makes fail-closed missing modern `Mcp-Method`/`Mcp-Name` rejections part
+of the real overview counters: the request is recorded before response with
+`mismatch: true`, the missing side flagged as a method/name mismatch, and
+`rejected` incremented in the compatibility snapshot. The overview API exposes
+the total in `policy.rejected` (and `summary.mismatch.rejected`, with
+`summary.mismatch.total = traced + rejected`); method buckets carry their
+per-method `rejected` counts. `HeaderMeteringPanel` renders a dedicated
+`-32020 · Rejected: N` badge beside the R590 mismatch/missing badges
+(`data-header-metering-rejected32020`) and repeats `-32020 Rejected: N` in the
+policy line (`data-policy-rejected`), taking the value from the real API
+response. Existing six-language `r590.metering.rejected` labels are reused
+(9,193 keys unchanged). Test: `console/tests/r601-sep-2792-mismatch-cache.test.ts`.
+
 The Costs view renders `HeaderMeteringPanel` (`data-header-metering`). It calls
 the admin overview, hides itself completely on 403, and shows a period select
 (`data-metering-period`), method/name filters, CSV/JSON export, summary and
