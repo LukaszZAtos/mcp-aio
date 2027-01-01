@@ -186,7 +186,9 @@ try {
   assert.equal(bad.status, 400, 'default error mode rejects mismatch')
   assert.equal(bad.payload.error?.data?.code, 'HEADER_MISMATCH')
   const legacy = await mcpRequest({ client: 'client-legacy', bodyMethod: 'tools/list', headerless: true })
-  assert.ok([200, 400].includes(legacy.status), `headerless request handled: ${legacy.status}`)
+  assert.equal(legacy.status, 400, 'modern body envelope without Mcp-Method fails closed (R601)')
+  assert.equal(legacy.payload.error?.code, -32020)
+  assert.equal(legacy.payload.error?.data?.code, 'HEADER_MISMATCH')
 
   let metrics = (await api<Json>('/api/mcp/headers/metrics')).body
   assert.equal(metrics.ok, true)
@@ -194,10 +196,10 @@ try {
   assert.equal(metrics.requests, 3, 'three MCP requests counted')
   assert.equal(metrics.withHeaders, 2, 'two requests carried protocol headers')
   assert.equal(metrics.headerless, 1, 'one request was headerless')
-  assert.equal(metrics.mismatches, 1, 'one mismatch counted')
-  assert.equal(metrics.methodMismatches, 1)
+  assert.equal(metrics.mismatches, 2, 'present mismatch and missing modern Mcp-Method counted')
+  assert.equal(metrics.methodMismatches, 2)
   assert.equal(metrics.nameMismatches, 0)
-  assert.equal(metrics.rejected, 1)
+  assert.equal(metrics.rejected, 2)
   assert.equal(metrics.logOnlyAllowed, 0)
   const clientBad = (metrics.clients as Json[]).find((client) => client.client === 'client-bad')
   const clientGood = (metrics.clients as Json[]).find((client) => client.client === 'client-good')
@@ -210,6 +212,7 @@ try {
   assert.ok(clientBad.lastMismatchAt)
   assert.ok(clientGood && clientGood.mismatches === 0 && clientGood.withHeaders === 1)
   assert.ok(clientLegacy && clientLegacy.headerless === 1)
+  assert.equal(clientLegacy.rejected, 1)
   assert.ok(metrics.mismatchRatePct > 0 && metrics.mismatchRatePct <= 100)
 
   // ---- 3. Windowed log-only: allow, expire, audit once, return to error ----
@@ -230,9 +233,9 @@ try {
   metrics = (await api<Json>('/api/mcp/headers/metrics')).body
   assert.equal(metrics.mode, 'log-only')
   assert.equal(metrics.logOnlyUntil, until)
-  assert.equal(metrics.mismatches, 2)
+  assert.equal(metrics.mismatches, 3)
   assert.equal(metrics.logOnlyAllowed, 1)
-  assert.equal(metrics.rejected, 1)
+  assert.equal(metrics.rejected, 2)
   const clientBadAllowed = (metrics.clients as Json[]).find((client) => client.client === 'client-bad')
   assert.ok(clientBadAllowed, 'client-bad metrics row exists after log-only request')
   assert.equal(clientBadAllowed.logOnlyAllowed, 1)
@@ -263,8 +266,8 @@ try {
   const rejected = await mcpRequest({ client: 'client-bad', bodyMethod: 'tools/list', headerMethod: 'tools/call' })
   assert.equal(rejected.status, 400, 'mismatch is rejected again after expiry')
   metrics = (await api<Json>('/api/mcp/headers/metrics')).body
-  assert.equal(metrics.mismatches, 3)
-  assert.equal(metrics.rejected, 2)
+  assert.equal(metrics.mismatches, 4)
+  assert.equal(metrics.rejected, 3)
   assert.equal(metrics.logOnlyAllowed, 1)
 
   // ---- 4. Real Chromium UI: metrics, client table and window input ----
@@ -304,7 +307,7 @@ try {
     await page.locator('[data-header-metrics]').first().waitFor({ state: 'attached', timeout: 20_000 })
     await page.locator('[data-header-metrics] [data-header-metric="mismatches"]').first().waitFor({ state: 'attached', timeout: 20_000 })
     const mismatchText = await page.locator('[data-header-metrics] [data-header-metric="mismatches"]').first().innerText()
-    assert.equal(Number.parseInt(mismatchText, 10), 3, `panel shows mismatch count: ${mismatchText}`)
+    assert.equal(Number.parseInt(mismatchText, 10), 4, `panel shows mismatch count: ${mismatchText}`)
     const clientRow = page.locator('[data-header-client-row="client-bad"]').first()
     assert.equal(await clientRow.count(), 1, 'panel lists client-bad row')
     assert.match(await clientRow.innerText(), /client-bad/)

@@ -83,11 +83,15 @@ R601 extends the R551/R552 cross-check on modern 2026-07-28 requests:
 - **Bad or missing header fails closed**: a present mismatch still answers HTTP
   400 with JSON-RPC `-32020`, `data.code: HEADER_MISMATCH`, both values in the
   readable message and `data.mismatch`; a missing required `Mcp-Method` (all
-  modern requests with a body method) or `Mcp-Name` (when the body names a
-  tool/resource/prompt, for example `tools/call` or `resources/read`) answers
-  the same HTTP 400 / `-32020` / `HEADER_MISMATCH` with the missing header in
-  the message, `data.missing: { method, name }` and `protocolVersion:
-  "2026-07-28"`. `Mcp-Name` is not required for `tools/list`. The warning log
+  modern requests with a body method) or `Mcp-Name` on the SEP-2243 standard
+  header table (`tools/call`, `prompts/get`, `resources/read`, `tasks/get`,
+  `tasks/update`, `tasks/cancel`, `events/poll`, `events/stream`,
+  `events/subscribe`, `events/unsubscribe`) answers the same HTTP 400 /
+  `-32020` / `HEADER_MISMATCH` with the missing header in the message,
+  `data.missing: { method, name }` and `protocolVersion: "2026-07-28"`.
+  `Mcp-Name` is not required for off-table methods such as `tools/list` or
+  extension methods such as `skills/get`; a present but wrong `Mcp-Name` is
+  still rejected. The warning log
   line adds `(missing required Mcp-Method)` or `(missing required Mcp-Name)`
   and keeps both header and body values. Legacy 2025 clients that omit both
   headers keep working through body-fallback.

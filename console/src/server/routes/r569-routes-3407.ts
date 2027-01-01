@@ -802,26 +802,50 @@ export function register(app: Express, deps: R569Deps): void {
         const rawHeaderName = firstHeaderValue(req.headers['mcp-name'])?.trim() || null
         const bodyObject =
           req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-            ? (req.body as { method?: unknown; id?: unknown; params?: { name?: unknown; uri?: unknown; _meta?: Record<string, unknown> } })
+            ? (req.body as { method?: unknown; id?: unknown; params?: { name?: unknown; uri?: unknown; taskId?: unknown; _meta?: Record<string, unknown> } })
             : null
         const bodyMethod = bodyObject && typeof bodyObject.method === 'string' ? bodyObject.method : null
+        // SEP-2243/SEP-2663/SEP-3415 standard-header name mapping (same table as
+        // the SDK): only these methods require Mcp-Name; extension methods such
+        // as skills/get keep it optional unless a header is sent.
+        const mcpNameFields: Record<string, 'name' | 'uri' | 'taskId'> = {
+          'tools/call': 'name',
+          'prompts/get': 'name',
+          'resources/read': 'uri',
+          'tasks/get': 'taskId',
+          'tasks/update': 'taskId',
+          'tasks/cancel': 'taskId',
+          'events/poll': 'name',
+          'events/stream': 'name',
+          'events/subscribe': 'name',
+          'events/unsubscribe': 'name',
+        }
+        const nameField = bodyMethod && Object.prototype.hasOwnProperty.call(mcpNameFields, bodyMethod)
+          ? mcpNameFields[bodyMethod]
+          : null
+        const paramsObject = bodyObject && bodyObject.params && typeof bodyObject.params === 'object' ? bodyObject.params : null
+        const mappedName = nameField && paramsObject && typeof paramsObject[nameField] === 'string'
+          ? (paramsObject[nameField] as string)
+          : null
         const bodyName =
-          bodyObject && bodyObject.params && typeof bodyObject.params === 'object'
-            ? typeof bodyObject.params.name === 'string'
-              ? bodyObject.params.name
-              : typeof bodyObject.params.uri === 'string'
-                ? bodyObject.params.uri
+          mappedName ??
+          (paramsObject
+            ? typeof paramsObject.name === 'string'
+              ? paramsObject.name
+              : typeof paramsObject.uri === 'string'
+                ? paramsObject.uri
                 : null
-            : null
+            : null)
         const methodMismatch = rawHeaderMethod !== null && bodyMethod !== null && rawHeaderMethod !== bodyMethod
         const nameMismatch = rawHeaderName !== null && bodyName !== null && rawHeaderName !== bodyName
         // R601: modern 2026-07-28 requests must carry Mcp-Method and, when the
-        // body names a tool/resource/prompt, Mcp-Name. Missing required headers
-        // fail closed like a present-header mismatch in the default error mode;
-        // legacy clients that omit both headers keep their body-fallback path.
+        // standard-header table maps a name field, Mcp-Name. Missing required
+        // headers fail closed like a present-header mismatch in the default
+        // error mode; legacy clients that omit both headers keep their
+        // body-fallback path.
         const modernRequest = requestIsModern === true
         const missingMethodHeader = modernRequest && rawHeaderMethod === null && bodyMethod !== null
-        const missingNameHeader = modernRequest && rawHeaderName === null && bodyName !== null
+        const missingNameHeader = modernRequest && rawHeaderName === null && mappedName !== null
         const missingRequiredHeaders = missingMethodHeader || missingNameHeader
         const methodMismatchEffective = methodMismatch || missingMethodHeader
         const nameMismatchEffective = nameMismatch || missingNameHeader
