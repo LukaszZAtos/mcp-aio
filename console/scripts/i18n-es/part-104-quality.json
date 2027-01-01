@@ -10,6 +10,8 @@
  "quality.group.tuning.help": "Estos conjuntos sirven para ajustar y detectar regresiones. No son prueba de calidad para usuarios nuevos, porque las correcciones se hicieron viendo sus resultados.",
  "quality.group.measurement.title": "Conjuntos de medición",
  "quality.group.measurement.help": "Cada conjunto usó un método distinto y se congeló antes de su primera ejecución. La primera ejecución es el resultado sin ajustes; un valor posterior tras correcciones es una medición de regresión, no una prueba para usuarios nuevos.",
+ "quality.toolHealth.title": "Panel de métricas por herramienta",
+ "quality.toolHealth.help": "Muestra llamadas, errores, latencia p50/p95/p99, tamaño del payload y última llamada por herramienta desde TraceStore. Alertas del motor trace-anomaly existente.",
  "quality.chart.title": "Primera ejecución en conjuntos de medición consecutivos",
  "quality.chart.help": "Las barras muestran top-1 de la primera ejecución de cada conjunto. Escala 0–100 %.",
  "quality.why.title": "Por qué cuenta la primera ejecución",

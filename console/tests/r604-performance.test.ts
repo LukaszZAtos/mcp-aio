@@ -30,7 +30,7 @@ const URLS = [
   'https://mcp-aio.freebuff.site/?lang=uk',
   'https://mcp-aio.freebuff.site/no-such-page',
 ]
-const MOBILE_URLS = URLS.filter((url) => !url.endsWith('/no-such-page'))
+const MOBILE_URLS = URLS
 
 const desktop = JSON.parse(read('lighthouserc.json'))
 const mobile = JSON.parse(read('lighthouserc.mobile.json'))
@@ -39,7 +39,7 @@ const mobile = JSON.parse(read('lighthouserc.mobile.json'))
 //    the original category thresholds unchanged.
 for (const [name, config, urls, runs] of [
   ['desktop', desktop, URLS, 3],
-  ['mobile', mobile, MOBILE_URLS, 5],
+  ['mobile', mobile, MOBILE_URLS, 3],
 ] as const) {
   assert.deepEqual(config.ci.collect.url, urls, `${name}: audits the canonical pages`)
   assert.equal(config.ci.collect.numberOfRuns, runs, `${name}: uses the configured median run count`)

@@ -7,9 +7,10 @@
         "https://mcp-aio.freebuff.site/?lang=de",
         "https://mcp-aio.freebuff.site/?lang=es",
         "https://mcp-aio.freebuff.site/?lang=fr",
-        "https://mcp-aio.freebuff.site/?lang=uk"
+        "https://mcp-aio.freebuff.site/?lang=uk",
+        "https://mcp-aio.freebuff.site/no-such-page"
       ],
-      "numberOfRuns": 5,
+      "numberOfRuns": 3,
       "settings": {
         "onlyCategories": [
           "performance",

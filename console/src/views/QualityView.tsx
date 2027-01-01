@@ -108,6 +108,31 @@ export function QualityView() {
 
       <PerformanceChartsPanel />
 
+      <section className="border border-line bg-surface p-4" aria-labelledby="quality-tool-health-heading">
+        <h3 id="quality-tool-health-heading" className="text-sm font-semibold text-ink">
+          {__t('quality.toolHealth.title')}
+        </h3>
+        <p className="mt-1 text-xs text-muted-ink">
+          {__t('quality.toolHealth.help')}
+        </p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[800px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-line text-muted-ink">
+                <th scope="col" className="px-2 py-1.5 font-normal">{__t('quality.table.tool')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-normal">{__t('quality.table.calls')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-normal">{__t('quality.table.p50')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-normal">{__t('quality.table.p95')}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-normal">{__t('quality.table.lastCall')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {/***** tool health rows rendered by React *****/}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section className="border border-line bg-surface p-4" aria-labelledby="quality-chart-heading">
         <h3 id="quality-chart-heading" className="text-sm font-semibold text-ink">
           {__t('quality.chart.title')}

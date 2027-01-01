@@ -882,7 +882,7 @@ export async function createMcpAioApp(
     return new InMemoryServerEventBus((error) => {
       logServerWarning('[mcp] resource event error', error)
     })
-  }, 200)
+  }, 200, 300_000)
   // R206 (L5): log the error class/code and a redacted message; store secret
   // values are redacted whenever the secret store is readable.
   // R331: the official client omits Mcp-Param-Tool on its first tool_dispatch

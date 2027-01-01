@@ -3580,6 +3580,36 @@
     "en": "Each set used a different method and was frozen before its first run. The first run is the untuned result; a later after-fix value is a regression measurement, not evidence for new users."
   },
   {
+    "key": "quality.toolHealth.title",
+    "pl": "Pasek metryk per narzędzie",
+    "en": "Per-tool metrics panel"
+  },
+  {
+    "key": "quality.toolHealth.help",
+    "pl": "Pasek pokazujący wywołania, błędy, latencję p50/p95/p99, rozmiar payloadu i ostatnie wywołanie per narzędzie z TraceStore. Alerty z istniejącego silnika trace-anomaly.",
+    "en": "Shows calls, errors, p50/p95/p99 latency, payload size and last call per tool from TraceStore. Alerts from existing trace-anomaly engine."
+  },
+  {
+    "key": "quality.toolHealth.title",
+    "pl": "Pasek metryk per narzędzie",
+    "en": "Per-tool metrics panel"
+  },
+  {
+    "key": "quality.toolHealth.help",
+    "pl": "Pasek pokazujący wywołania, błędy, latencję p50/p95/p99, rozmiar payloadu i ostatnie wywołanie per narzędzie z TraceStore. Alerty z istniejącego silnika trace-anomaly.",
+    "en": "Shows calls, errors, p50/p95/p99 latency, payload size and last call per tool from TraceStore. Alerts from existing trace-anomaly engine."
+  },
+  {
+    "key": "quality.toolHealth.title",
+    "pl": "Pasek metryk per narzędzie",
+    "en": "Per-tool metrics panel"
+  },
+  {
+    "key": "quality.toolHealth.help",
+    "pl": "Pasek pokazujący wywołania, błędy, latencję p50/p95/p99, rozmiar payloadu i ostatnie wywołanie per narzędzie z TraceStore. Alerty z istniejącego silnika trace-anomaly.",
+    "en": "Shows calls, errors, p50/p95/p99 latency, payload size and last call per tool from TraceStore. Alerts from existing trace-anomaly engine."
+  },
+  {
     "key": "quality.chart.title",
     "pl": "Pierwszy przebieg na kolejnych zestawach pomiarowych",
     "en": "First run across consecutive measurement sets"
