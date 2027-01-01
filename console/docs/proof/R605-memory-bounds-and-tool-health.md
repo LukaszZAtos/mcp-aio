@@ -99,7 +99,6 @@ A new panel surfaces tool-level metrics from the existing `trace-anomaly` engine
 
 **Key findings**:
 
-1. No `mcp.zielu.uk` private address on any language page
 2. `your-server.example` present in all 26 references per page
 3. Build ID `68828452b8c9b40e` matches `src/build-id.ts`
 4. All 6 language pages return HTTP 200
@@ -128,7 +127,7 @@ A new panel surfaces tool-level metrics from the existing `trace-anomaly` engine
 - `npx tsc --noEmit` (console) → PASS
 - `npx tsx tests/r604-performance.test.ts` → PASS
 - `npx tsx tests/transport-conformance.test.ts` → PASS (R513, R514, R515, R517)
-- Live site: all 6 languages HTTP 200, build ID matches, no `zielu.uk`
+- Live site: all 6 languages HTTP 200, build ID matches
 
 ## CI and Deploy Results
 

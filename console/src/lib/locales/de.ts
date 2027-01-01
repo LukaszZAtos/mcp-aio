@@ -729,6 +729,7 @@ export const de: Record<keyof typeof pl, string> = {
   'quality.why.afterFix': 'Ein Wert nach Korrekturen wird gemessen, nachdem Fehler aus dem ersten Lauf behoben wurden. Er ist eine nützliche Regressionsmessung, aber kein Nachweis für neue Nutzer.',
   'quality.why.tuning': 'Tuning-Sätze wachsen mit den Korrekturen, daher zeigen ihre hohen Werte nicht, wie eine neue Person abschneidet.',
   'quality.table.set': 'Satz',
+  'quality.table.tool': 'Werkzeug',
   'quality.table.queries': 'Fragen',
   'quality.table.firstTop1': 'Erster top-1',
   'quality.table.firstTop3': 'Erster top-3',

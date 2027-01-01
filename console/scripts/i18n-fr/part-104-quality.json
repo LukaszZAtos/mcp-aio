@@ -19,6 +19,7 @@
  "quality.why.afterFix": "Une valeur après corrections est mesurée après avoir corrigé les erreurs trouvées lors de la première exécution. C’est une mesure de régression utile, mais pas une preuve pour de nouveaux utilisateurs.",
  "quality.why.tuning": "Les jeux de réglage évoluent avec les corrections, donc leurs scores élevés ne montrent pas ce que fera une nouvelle personne.",
  "quality.table.set": "Jeu",
+ "quality.table.tool": "Outil",
  "quality.table.queries": "Requêtes",
  "quality.table.firstTop1": "Premier top-1",
  "quality.table.firstTop3": "Premier top-3",

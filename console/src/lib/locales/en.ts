@@ -728,6 +728,7 @@ export const en: Record<keyof typeof pl, string> = {
   'quality.why.afterFix': 'An after-fix value is measured after fixing errors found by the first run. It is a useful regression measurement, but not evidence for new users.',
   'quality.why.tuning': 'Tuning sets grow together with the fixes, so their high scores do not show how a new user will do.',
   'quality.table.set': 'Set',
+  'quality.table.tool': 'Tool',
   'quality.table.queries': 'Queries',
   'quality.table.firstTop1': 'First-run top-1',
   'quality.table.firstTop3': 'First-run top-3',

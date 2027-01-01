@@ -3625,6 +3625,11 @@
     "en": "Set"
   },
   {
+    "key": "quality.table.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
     "key": "quality.table.queries",
     "pl": "Zapytania",
     "en": "Queries"

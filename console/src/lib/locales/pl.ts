@@ -726,6 +726,7 @@ export const pl = {
   'quality.why.afterFix': 'Wynik „po poprawkach” jest mierzony po naprawieniu błędów, które ujawnił pierwszy przebieg. To przydatny pomiar regresyjny, ale nie jest dowodem na nowych użytkownikach.',
   'quality.why.tuning': 'Zestawy tuningowe rosną razem z poprawkami, więc ich wysokie wyniki nie mówią, jak poradzi sobie nowa osoba.',
   'quality.table.set': 'Zestaw',
+  'quality.table.tool': 'Narzędzie',
   'quality.table.queries': 'Zapytania',
   'quality.table.firstTop1': 'Pierwszy top-1',
   'quality.table.firstTop3': 'Pierwszy top-3',

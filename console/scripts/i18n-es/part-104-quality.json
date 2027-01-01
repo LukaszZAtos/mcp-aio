@@ -19,6 +19,7 @@
  "quality.why.afterFix": "Un valor tras correcciones se mide después de arreglar errores hallados en la primera ejecución. Es una medición de regresión útil, pero no una prueba para usuarios nuevos.",
  "quality.why.tuning": "Los conjuntos de ajuste crecen junto con las correcciones, así que sus puntuaciones altas no muestran cómo le irá a una persona nueva.",
  "quality.table.set": "Conjunto",
+ "quality.table.tool": "Herramienta",
  "quality.table.queries": "Consultas",
  "quality.table.firstTop1": "Primer top-1",
  "quality.table.firstTop3": "Primer top-3",

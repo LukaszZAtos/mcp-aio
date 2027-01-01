@@ -31,6 +31,7 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'quality.table.queries': 'Zapytania',
   'quality.table.role': 'Rola',
   'quality.table.set': 'Zestaw',
+  'quality.table.tool': 'Narzędzie',
   'quality.title': 'Jakość wyszukiwania narzędzi',
   'quality.toolHealth.help': 'Pasek pokazujący wywołania, błędy, latencję p50/p95/p99, rozmiar payloadu i ostatnie wywołanie per narzędzie z TraceStore. Alerty z istniejącego silnika trace-anomaly.',
   'quality.toolHealth.title': 'Pasek metryk per narzędzie',

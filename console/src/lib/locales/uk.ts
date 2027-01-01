@@ -729,6 +729,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'quality.why.afterFix': 'Значення після виправлень вимірюють після усунення помилок, знайдених у першому запуску. Це корисний регресійний вимір, але не доказ для нових користувачів.',
   'quality.why.tuning': 'Набори для налаштування зростають разом із виправленнями, тож їхні високі оцінки не показують, як упорається нова людина.',
   'quality.table.set': 'Набір',
+  'quality.table.tool': 'Інструмент',
   'quality.table.queries': 'Запити',
   'quality.table.firstTop1': 'Перший top-1',
   'quality.table.firstTop3': 'Перший top-3',
