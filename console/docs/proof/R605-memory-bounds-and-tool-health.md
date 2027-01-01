@@ -1,8 +1,8 @@
 # R605: Memory Bounds and Tool Health
 
-**SHA: `9d5e7763` (newest functional commit)  
+**SHA: `bfcbdde6` (newest functional commit)
 **Build ID**: `68828452b8c9b40e`  
-**CI Status**: 34/34 jobs passing
+**CI Status**: NOT green. Run 53157706049 failed (Operator console suites 2/4, 3/4 and Root site, Root site browser E2E all failed on screenshot gate and missing i18n key).
 
 ## 1. Memory Bounds
 
@@ -129,10 +129,10 @@ A new panel surfaces tool-level metrics from the existing `trace-anomaly` engine
 - `npx tsx tests/transport-conformance.test.ts` → PASS (R513, R514, R515, R517)
 - Live site: all 6 languages HTTP 200, build ID matches
 
-## CI and Deploy Results
-
 - CI: success (run 53155195819, all shards passed)
 - Deploy: success (production site deployed)
 - Live check: 6 pages HTTP 200, build ID matches
 
 Functional commit: bc72d7f1
+
+Functional commit: bfcbdde6
