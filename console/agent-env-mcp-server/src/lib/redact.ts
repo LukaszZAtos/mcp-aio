@@ -142,6 +142,61 @@ export function redactTextKeepingFreshToken(text: string, extraSecrets: string[]
   return redactText(placeholder, extraSecrets).replace(/\u0000fresh(\d+)\u0000/g, (_match, index: string) => kept[Number(index)] ?? '')
 }
 
+/**
+ * R611: redact a `notifications/progress` SSE line while keeping the
+ * client-owned `params.progressToken`.
+ *
+ * The shared redactor masks any `*Token` key with a long value, which also
+ * matches the protocol's `progressToken` (and turns a numeric token into
+ * invalid JSON). A client that receives a notification without its own token
+ * cannot match it to the call and reports no progress (official conformance
+ * `tools-call-with-progress`). For a `data:` JSON-RPC `notifications/progress`
+ * message this helper swaps the token for a harmless placeholder before the
+ * redactor runs and puts the original value back afterwards, so every other
+ * field, including the message text, stays redacted. Every other line is
+ * passed to the redactor unchanged.
+ */
+export function redactProgressNotificationLine(
+  originalLine: string,
+  redact: (text: string) => string,
+): string {
+  const trimmed = originalLine.trim()
+  if (!trimmed.startsWith('data:')) return redact(originalLine)
+  let originalMessage: { method?: unknown; params?: unknown }
+  try {
+    const parsed = JSON.parse(trimmed.slice(5).trim()) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return redact(originalLine)
+    originalMessage = parsed as { method?: unknown; params?: unknown }
+  } catch {
+    return redact(originalLine)
+  }
+  if (originalMessage.method !== 'notifications/progress') return redact(originalLine)
+  const params = originalMessage.params
+  if (!params || typeof params !== 'object' || Array.isArray(params)) return redact(originalLine)
+  const token = (params as Record<string, unknown>).progressToken
+  if (typeof token !== 'string' && typeof token !== 'number') return redact(originalLine)
+  const suffix = originalLine.endsWith('\r\n') ? '\r\n' : originalLine.endsWith('\n') ? '\n' : ''
+  const masked = { ...originalMessage, params: { ...(params as Record<string, unknown>), progressToken: '__r611_progress__' } }
+  const redacted = redact(`data: ${JSON.stringify(masked)}${suffix}`)
+  const redactedTrimmed = redacted.trim()
+  if (!redactedTrimmed.startsWith('data:')) return redacted
+  try {
+    const restored = JSON.parse(redactedTrimmed.slice(5).trim()) as { method?: unknown; params?: unknown }
+    if (
+      restored?.method !== 'notifications/progress' ||
+      !restored.params ||
+      typeof restored.params !== 'object' ||
+      Array.isArray(restored.params)
+    ) {
+      return redacted
+    }
+    ;(restored.params as Record<string, unknown>).progressToken = token
+    return `data: ${JSON.stringify(restored)}${suffix}`
+  } catch {
+    return redacted
+  }
+}
+
 export function redactMessage<T>(value: T, extraSecrets: string[] = []): T {
   // Keep the secret snapshot local to this synchronous traversal. The next
   // response must reflect any credential rotation, even on a catalog cache hit.

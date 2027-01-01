@@ -102,6 +102,7 @@ export interface R569Deps {
   recordHeaderCompatibility: any
   redactText: any
   redactTextKeepingFreshToken: any
+  redactProgressNotificationLine: any
   requestBaseUrl: any
   requestLimits: any
   requireAdminScope: any
@@ -227,6 +228,7 @@ export function register(app: Express, deps: R569Deps): void {
     recordHeaderCompatibility,
     redactText,
     redactTextKeepingFreshToken,
+    redactProgressNotificationLine,
     requestBaseUrl,
     requestLimits,
     requireAdminScope,
@@ -1668,7 +1670,7 @@ export function register(app: Express, deps: R569Deps): void {
               }
             }
           }
-          const safe = redactChunk(line)
+          const safe = redactProgressNotificationLine(line, redactChunk)
           redactedResponse += safe
           if (!res.writableEnded && !res.destroyed) res.write(safe)
         }

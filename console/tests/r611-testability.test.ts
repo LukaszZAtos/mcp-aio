@@ -11,6 +11,7 @@ import {
   conformanceWorkflowJobs,
   loadConformanceWatchlist,
 } from '../scripts/mcp-conformance-watchlist.mts'
+import { redactProgressNotificationLine, redactText } from '../agent-env-mcp-server/src/lib/redact.js'
 
 const consoleRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const repoRoot = resolve(consoleRoot, '..')
@@ -286,6 +287,52 @@ try {
   await rm(blockingRepo, { recursive: true, force: true })
 }
 
+// ---------------------------------------------------------------------------
+// 4. R611: notifications/progress keep the client progressToken after redaction.
+// ---------------------------------------------------------------------------
+{
+  const progressLine =
+    'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"abc123def456ghi","progress":50,"total":100,"message":"Progress: 50% ghp_abcdefgh12345678"}}\n'
+  // The shared redactor alone would mask the client token; that was the bug.
+  assert.ok(redactText(progressLine).includes('"progressToken":"[REDACTED]"'), 'the shared redactor masks the progressToken field')
+  const safe = redactProgressNotificationLine(progressLine, redactText)
+  const safeMessage = JSON.parse(safe.trim().slice(5).trim())
+  assert.equal(safeMessage.method, 'notifications/progress')
+  assert.equal(safeMessage.params.progressToken, 'abc123def456ghi', 'the client progressToken survives redaction')
+  assert.ok(safe.endsWith('\n'), 'the line ending is preserved')
+  assert.ok(!safe.includes('ghp_abcdefgh12345678'), 'every other value stays redacted')
+  assert.ok(safeMessage.params.message.includes('[REDACTED:github_token]'), 'the message text is still redacted')
+
+  const numericLine =
+    'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":123456789012345,"progress":0}}\r\n'
+  const safeNumeric = redactProgressNotificationLine(numericLine, redactText)
+  const numericMessage = JSON.parse(safeNumeric.trim().slice(5).trim())
+  assert.equal(numericMessage.params.progressToken, 123456789012345, 'a numeric progressToken is kept too')
+  assert.ok(safeNumeric.endsWith('\r\n'), 'a CRLF line ending is preserved')
+
+  // A tool result or another notification that merely contains the field stays fully redacted.
+  const resultLine =
+    'data: {"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"notifications/progress progressToken=long-secret-value-123456"}]}}\n'
+  const redactedResult = redactText(resultLine)
+  assert.equal(redactProgressNotificationLine(resultLine, redactText), redactedResult, 'a tool result line is not exempted')
+  assert.ok(!redactedResult.includes('long-secret-value-123456'), 'the tool result value is redacted')
+  const otherLine =
+    'data: {"jsonrpc":"2.0","method":"notifications/message","params":{"progressToken":"abc123def456ghi","message":"x"}}\n'
+  assert.equal(
+    redactProgressNotificationLine(otherLine, redactText),
+    redactText(otherLine),
+    'a non-progress notification is not exempted',
+  )
+  const malformed = 'data: {not json\n'
+  assert.equal(redactProgressNotificationLine(malformed, redactText), redactText(malformed), 'a malformed line is passed through')
+
+  const routeSource = await readFile(join(consoleRoot, 'src', 'server', 'routes', 'r569-routes-3407.ts'), 'utf8')
+  assert.ok(
+    routeSource.includes('redactProgressNotificationLine(line, redactChunk)'),
+    'the MCP SSE forwarding path keeps the progressToken after redaction',
+  )
+}
+
 console.log(
-  `PASS R611 testability: i18n-build --check fails on duplicate and missing keys (${i18nInputs.length} inputs, 7 fixtures), ${changelogProofPaths.length} CHANGELOG proof paths exist and a missing one fails, conformance job is pinned 0.2.0 with cached CLI, expected-failures baseline and summary artifact, watchlist keeps D15 open and rejects a blocking job`,
+  `PASS R611 testability: i18n-build --check fails on duplicate and missing keys (${i18nInputs.length} inputs, 7 fixtures), ${changelogProofPaths.length} CHANGELOG proof paths exist and a missing one fails, conformance job is pinned 0.2.0 with cached CLI, expected-failures baseline and summary artifact, watchlist keeps D15 open and rejects a blocking job, notifications/progress keep the client progressToken after redaction`,
 )
