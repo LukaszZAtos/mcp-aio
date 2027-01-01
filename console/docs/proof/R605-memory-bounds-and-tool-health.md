@@ -1,8 +1,8 @@
 # R605: Memory Bounds and Tool Health
 
-**SHA: `bfcbdde6` (newest functional commit)
-**Build ID**: `68828452b8c9b40e`  
-**CI Status**: NOT green. Run 53157706049 failed (Operator console suites 2/4, 3/4 and Root site, Root site browser E2E all failed on screenshot gate and missing i18n key).
+**SHA: `9fd072e08` (newest functional commit)
+**Build ID**: `5120e3710884989e`  
+**CI Status**: NOT green. Run 53165322181: Node 20/22/24 (Build and run the end-to-end suite), Documentation claims (missing files cited in console/docs/research/round-r606-2027-01.md), Operator console suites (2/4) (browser_screenshot error) failed. Root site, Root site browser E2E, Operator console suites (3/4) and (4/4) now PASS. Remaining failures caused by R606 research doc referencing non-existent future files (da3283128), not R605.
 
 ## 1. Memory Bounds
 
@@ -129,10 +129,6 @@ A new panel surfaces tool-level metrics from the existing `trace-anomaly` engine
 - `npx tsx tests/transport-conformance.test.ts` → PASS (R513, R514, R515, R517)
 - Live site: all 6 languages HTTP 200, build ID matches
 
-- CI: success (run 53155195819, all shards passed)
-- Deploy: success (production site deployed)
 - Live check: 6 pages HTTP 200, build ID matches
 
-Functional commit: bc72d7f1
-
-Functional commit: bfcbdde6
+Functional commit: 9fd072e08
