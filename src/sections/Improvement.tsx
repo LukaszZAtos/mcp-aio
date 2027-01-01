@@ -15,7 +15,7 @@ import {
   type ImprovementKpi,
   type ImprovementKpiId,
 } from '../improvement-data'
-import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_MEASUREMENT } from '../context-optimizer-data'
+import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_BENCHMARK, CONTEXT_PACK_MEASUREMENT } from '../context-optimizer-data'
 import { PROMETHEUS_FACTS } from '../observability-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -593,6 +593,63 @@ export function Improvement() {
                   <span>workPerformed: false</span>
                 </p>
               </div>
+            </div>
+
+            <div className="mt-7 min-w-0 border-t border-line pt-5" data-context-pack-benchmark>
+              <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.benchmarkTitle}</h4>
+              <p className="mt-1.5 max-w-[110ch] break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.benchmarkNote}</p>
+              <div className="mt-3 min-w-0 overflow-x-auto rounded-card border border-line">
+                <table className="w-full min-w-[880px] border-collapse text-left t-mono text-[11px]">
+                  <thead className="bg-page text-faint">
+                    <tr>
+                      <th scope="col" className="px-3 py-2 font-medium">{a.contextOptimizer.benchmarkVariant}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchInputMean}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchInputMedian}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchInputP95}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchOutputMean}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchTimeMean}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchRelevance}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchMissed}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchSavingsMean}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchSavingsMedian}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchSavingsP95}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {CONTEXT_PACK_BENCHMARK.variants.map((row) => (
+                      <tr
+                        key={row.id}
+                        data-benchmark-variant={row.id}
+                        data-benchmark-input-mean={row.inputTokens.mean}
+                        data-benchmark-relevance={row.relevance.mean}
+                        data-benchmark-missed={row.missedCriticalSections}
+                        data-benchmark-savings-mean={row.savingsPct.inputTokens.mean}
+                        className="border-t border-line text-soft"
+                      >
+                        <th scope="row" className="px-3 py-2 font-medium text-fg">
+                          {row.id === 'full'
+                            ? a.contextOptimizer.benchVariantFull
+                            : row.id === 'clipped'
+                              ? a.contextOptimizer.benchVariantClipped
+                              : a.contextOptimizer.benchVariantPack}
+                        </th>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.inputTokens.mean, lang, 2)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.inputTokens.median, lang, 2)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.inputTokens.p95, lang, 2)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.outputTokens.mean, lang, 2)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.timeMs.mean, lang, 3)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.relevance.mean * 100, lang, 2)}%</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{row.missedCriticalSections}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.savingsPct.inputTokens.mean, lang, 2)}%</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.savingsPct.inputTokens.median, lang, 2)}%</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.savingsPct.inputTokens.p95, lang, 2)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 max-w-[110ch] break-words t-body-sm leading-[1.45] text-soft">{a.contextOptimizer.benchConclusion}</p>
+              <p className="mt-2 max-w-[110ch] break-words t-mono text-[11px] leading-[1.5] text-faint">{a.contextOptimizer.benchModelNote}</p>
             </div>
 
             <div className="mt-7 grid gap-x-8 gap-y-5 border-t border-line pt-5 lg:grid-cols-2">

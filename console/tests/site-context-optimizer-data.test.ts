@@ -10,7 +10,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
+import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_BENCHMARK, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
 import { evaluateReleaseSync, parseChangelog, parseCheckFactsCounts } from '../../scripts/lib/release-history.mjs'
 import { buildToolsCatalog, parseToolGroups, toolsCatalogSource } from '../../scripts/lib/tools-catalog.mjs'
 import { buildHostsCatalog, hostsCatalogSource } from '../../scripts/lib/hosts-catalog.mjs'
@@ -224,6 +224,68 @@ async function main(): Promise<void> {
   assert.ok(ciDoc.includes('R225 context optimizer') && ciDoc.includes('category (`context`)'), 'Continuous Improvement doc links R225 under category context')
   assert.ok(guide.includes('context') && guide.includes('outcome ledger'), 'guide mentions context outcomes')
 
+  // R593: 24-task real-data benchmark, raw CSV, proof and six-language table copy.
+  const [benchmarkCsv, benchmarkProof] = await Promise.all([
+    read('console/docs/proof/R593-token-savings.csv'),
+    read('console/docs/proof/R593-token-savings.md'),
+  ])
+  const bench = CONTEXT_PACK_BENCHMARK
+  assert.equal(bench.round, 'R593')
+  assert.equal(bench.tasks.length, 24)
+  assert.equal(bench.variants.length, 3)
+  assert.deepEqual(bench.variants.map((variant) => variant.id), ['full', 'clipped', 'pack'])
+  assert.ok(new Set(bench.tasks.map((task) => task.toolGroup)).size >= 16, 'R593 covers many tool groups')
+  assert.equal(bench.modelMeasurement.modelMeasured, false)
+  assert.ok(String(bench.modelMeasurement.missingKey).includes('EVAL_MODEL_API_KEY'))
+  assert.equal(bench.tokenizer.name, 'gpt-tokenizer')
+  assert.equal(bench.tokenizer.encoding, 'r50k_base')
+  assert.equal(bench.limitTokens, 900)
+  assert.equal(bench.clipTokens, 900)
+  assert.equal(bench.corpus.handovers, 9)
+  assert.equal(bench.corpus.prompts, 5)
+  assert.equal(bench.corpus.traces, 181)
+  assert.equal(bench.corpus.fullTokens, 16081)
+  const [benchFull, benchClipped, benchPack] = bench.variants
+  assert.equal(benchFull.inputTokens.mean, 16100.46)
+  assert.equal(benchClipped.inputTokens.mean, 919.46)
+  assert.equal(benchPack.inputTokens.mean, 1166.29)
+  assert.equal(benchFull.relevance.mean, 1)
+  assert.equal(benchClipped.relevance.mean, 0.5833)
+  assert.equal(benchPack.relevance.mean, 0.75)
+  assert.equal(benchFull.missedCriticalSections, 0)
+  assert.equal(benchClipped.missedCriticalSections, 10)
+  assert.equal(benchPack.missedCriticalSections, 6)
+  assert.equal(benchPack.savingsPct.inputTokens.mean, 92.76)
+  assert.equal(benchPack.savingsPct.inputTokens.median, 92.75)
+  assert.equal(benchPack.savingsPct.inputTokens.p95, 92.8)
+  assert.equal(benchPack.passRatePct, 75)
+  assert.equal(benchClipped.passRatePct, 58.33)
+  const csvLines = benchmarkCsv.trim().split('\n')
+  assert.equal(csvLines.length, 73, 'R593 CSV has header plus 24 x 3 rows')
+  for (const column of ['task_id', 'tool_group', 'prompt', 'variant', 'input_tokens', 'output_tokens', 'time_ms', 'relevance', 'missed_critical_sections']) {
+    assert.ok(csvLines[0]!.includes(column), `R593 CSV has column ${column}`)
+  }
+  for (const variant of ['full', 'clipped', 'pack']) {
+    assert.equal(csvLines.slice(1).filter((line) => line.includes(`,${variant},`)).length, 24, `R593 CSV has 24 ${variant} rows`)
+  }
+  for (const marker of ['Method', 'Raw data', 'Conclusions', 'No model key', 'EVAL_MODEL_API_KEY', 'R593-token-savings.csv', 'gpt-tokenizer', 'r50k_base', '16,081', '92.76', '92.75', '92.80', '75', '58.33']) {
+    assert.ok(benchmarkProof.includes(marker), `R593 proof includes ${marker}`)
+  }
+  for (const marker of [
+    'CONTEXT_PACK_BENCHMARK',
+    'data-context-pack-benchmark',
+    'data-benchmark-variant=',
+    'data-benchmark-input-mean=',
+    'data-benchmark-relevance=',
+    'data-benchmark-missed=',
+    'data-benchmark-savings-mean=',
+    'benchmarkTitle',
+    'benchConclusion',
+    'benchModelNote',
+  ]) {
+    assert.ok(section.includes(marker), `context optimizer section includes R593 marker ${marker}`)
+  }
+
   // Section and chart wiring.
   for (const marker of [
     'data-context-optimizer',
@@ -269,6 +331,17 @@ async function main(): Promise<void> {
     for (const id of sourceIds) assert.ok(copy.sourceNames[id].length > 0, `${code} names source ${id}`)
     const serialized = JSON.stringify(copy)
     for (const term of [
+      'R593',
+      '16,081',
+      '92.76',
+      '92.75',
+      '92.80',
+      '75%',
+      '58.33%',
+      '1,166',
+      'gpt-tokenizer',
+      'r50k_base',
+      'EVAL_MODEL_API_KEY',
       'R225',
       'context_optimizer',
       'optimization_advice',

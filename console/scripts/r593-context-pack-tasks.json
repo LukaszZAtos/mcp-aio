@@ -1,0 +1,374 @@
+{
+  "version": 1,
+  "round": "R593",
+  "frozenAt": "2027-01-01",
+  "method": "Frozen 24-task set for the R593 context-pack measurement. Each task names the MCP tool group it exercises, a repeatable prompt, the expected result (required facts) and the critical source records that hold those facts. Facts come from real repository data: console/CHANGELOG.md handovers and console/docs/proof-agent-ux/tasks.json measured tool traces. The deterministic reader is a local rubric extractor, not a language model; a model key is not present in this environment.",
+  "rubric": {
+    "relevance": "matched required facts / total required facts (0..1); pass when all required facts are present in the context",
+    "missedCriticalSections": "number of critical source records whose full fact set is absent from the context (0 for the full context)",
+    "answer": "deterministic extractor returns each matched fact or 'not found in context'; output tokens count that answer text",
+    "time": "median wall-clock ms of 7 local runs for building the context, extracting the answer and counting its tokens (not model latency)"
+  },
+  "tasks": [
+    {
+      "id": "r593-01",
+      "toolGroup": "optimization_advice",
+      "prompt": "Which module builds the deterministic package, and what fixed section priority does it use?",
+      "expectedResult": {
+        "answer": "context-pack.ts uses handovers > prompts > traces",
+        "requiredFacts": [
+          "context-pack.ts",
+          "handovers > prompts > traces"
+        ],
+        "criticalSources": [
+          "hnd_r592"
+        ]
+      }
+    },
+    {
+      "id": "r593-02",
+      "toolGroup": "optimization_advice",
+      "prompt": "Which three input kinds does the deterministic package read before ranking?",
+      "expectedResult": {
+        "answer": "prompt history, handovers and traces",
+        "requiredFacts": [
+          "prompt history",
+          "handovers and traces"
+        ],
+        "criticalSources": [
+          "hnd_r592"
+        ]
+      }
+    },
+    {
+      "id": "r593-03",
+      "toolGroup": "traces",
+      "prompt": "Which headers stay the attribution source on every MCP request, and which trace report field counts missing headers?",
+      "expectedResult": {
+        "answer": "Mcp-Method and Mcp-Name; summary.missingHeaders",
+        "requiredFacts": [
+          "Mcp-Method",
+          "summary.missingHeaders"
+        ],
+        "criticalSources": [
+          "hnd_r590"
+        ]
+      }
+    },
+    {
+      "id": "r593-04",
+      "toolGroup": "traces",
+      "prompt": "When a header is absent, what state does the trace report record, and which name header is checked?",
+      "expectedResult": {
+        "answer": "body-fallback; Mcp-Name",
+        "requiredFacts": [
+          "Mcp-Name",
+          "body-fallback"
+        ],
+        "criticalSources": [
+          "hnd_r590"
+        ]
+      }
+    },
+    {
+      "id": "r593-05",
+      "toolGroup": "tokens",
+      "prompt": "Which blocking mode refuses the request at the full budget, and which HTTP status does it return?",
+      "expectedResult": {
+        "answer": "enforce mode blocks with HTTP 429",
+        "requiredFacts": [
+          "enforce",
+          "429"
+        ],
+        "criticalSources": [
+          "hnd_r591"
+        ]
+      }
+    },
+    {
+      "id": "r593-06",
+      "toolGroup": "budget",
+      "prompt": "Which header tells a blocked client when its budget renews, and what dimension names the refusal?",
+      "expectedResult": {
+        "answer": "Retry-After; tools/call checks the key budget",
+        "requiredFacts": [
+          "Retry-After",
+          "tools/call"
+        ],
+        "criticalSources": [
+          "hnd_r591"
+        ]
+      }
+    },
+    {
+      "id": "r593-07",
+      "toolGroup": "gateway",
+      "prompt": "What digest algorithm and versioned identifier does the shared tool definition hash use?",
+      "expectedResult": {
+        "answer": "SHA-256 with mcp-aio/tool-definition-hash/v1",
+        "requiredFacts": [
+          "SHA-256",
+          "mcp-aio/tool-definition-hash/v1"
+        ],
+        "criticalSources": [
+          "hnd_r589"
+        ]
+      }
+    },
+    {
+      "id": "r593-08",
+      "toolGroup": "audit",
+      "prompt": "Which console module shares the canonical hash with the server, and which digest type do both compute?",
+      "expectedResult": {
+        "answer": "console/src/lib/tool-definition-hash.ts computes SHA-256",
+        "requiredFacts": [
+          "console/src/lib/tool-definition-hash.ts",
+          "SHA-256"
+        ],
+        "criticalSources": [
+          "hnd_r589"
+        ]
+      }
+    },
+    {
+      "id": "r593-09",
+      "toolGroup": "skills",
+      "prompt": "Which SEP localizes tool and resource titles, and which request metadata key selects the language?",
+      "expectedResult": {
+        "answer": "SEP-2792; acceptLanguage",
+        "requiredFacts": [
+          "SEP-2792",
+          "acceptLanguage"
+        ],
+        "criticalSources": [
+          "hnd_r588"
+        ]
+      }
+    },
+    {
+      "id": "r593-10",
+      "toolGroup": "prompts",
+      "prompt": "Which prompt and resource read methods resolve the request language in R588?",
+      "expectedResult": {
+        "answer": "prompts/get and resources/read",
+        "requiredFacts": [
+          "prompts/get",
+          "resources/read"
+        ],
+        "criticalSources": [
+          "hnd_r588"
+        ]
+      }
+    },
+    {
+      "id": "r593-11",
+      "toolGroup": "budget",
+      "prompt": "Which API response now carries the default budget policy object, and what is that field called?",
+      "expectedResult": {
+        "answer": "GET /api/access returns defaultBudgetPolicy",
+        "requiredFacts": [
+          "GET /api/access",
+          "defaultBudgetPolicy"
+        ],
+        "criticalSources": [
+          "hnd_r587"
+        ]
+      }
+    },
+    {
+      "id": "r593-12",
+      "toolGroup": "tokens",
+      "prompt": "Which token store method resolves the policy, and which endpoint stayed unchanged?",
+      "expectedResult": {
+        "answer": "stores.tokens.getDefaultBudgetPolicy(); /api/tokens stays unchanged",
+        "requiredFacts": [
+          "stores.tokens.getDefaultBudgetPolicy()",
+          "/api/tokens"
+        ],
+        "criticalSources": [
+          "hnd_r587"
+        ]
+      }
+    },
+    {
+      "id": "r593-13",
+      "toolGroup": "discovery",
+      "prompt": "Which helper computes field-level metadata diffs, and which two schema fields are compared?",
+      "expectedResult": {
+        "answer": "diffDefinitionFields compares inputSchema and outputSchema",
+        "requiredFacts": [
+          "diffDefinitionFields",
+          "inputSchema"
+        ],
+        "criticalSources": [
+          "hnd_r585"
+        ]
+      }
+    },
+    {
+      "id": "r593-14",
+      "toolGroup": "discovery",
+      "prompt": "Which type names a demo metadata diff entry, and which file defines these diff fields?",
+      "expectedResult": {
+        "answer": "DemoFieldDiff in src/demo-data.ts",
+        "requiredFacts": [
+          "DemoFieldDiff",
+          "src/demo-data.ts"
+        ],
+        "criticalSources": [
+          "hnd_r585"
+        ]
+      }
+    },
+    {
+      "id": "r593-15",
+      "toolGroup": "product",
+      "prompt": "Which lazy page section shows the public dry-run demo, and which source file renders it?",
+      "expectedResult": {
+        "answer": "the #demo section rendered by src/sections/Demo.tsx",
+        "requiredFacts": [
+          "#demo",
+          "src/sections/Demo.tsx"
+        ],
+        "criticalSources": [
+          "hnd_r584"
+        ]
+      }
+    },
+    {
+      "id": "r593-16",
+      "toolGroup": "http",
+      "prompt": "Which three tools can be selected in the public demo?",
+      "expectedResult": {
+        "answer": "memory_list, file_write and http_request",
+        "requiredFacts": [
+          "memory_list",
+          "http_request"
+        ],
+        "criticalSources": [
+          "hnd_r584"
+        ]
+      }
+    },
+    {
+      "id": "r593-17",
+      "toolGroup": "evaluation",
+      "prompt": "Which conformance suite version and summary hash pin the A-F score?",
+      "expectedResult": {
+        "answer": "suite 0.2.0, SHA-256 4c126d...e1b6",
+        "requiredFacts": [
+          "0.2.0",
+          "4c126d...e1b6"
+        ],
+        "criticalSources": [
+          "hnd_r582"
+        ]
+      }
+    },
+    {
+      "id": "r593-18",
+      "toolGroup": "evaluation",
+      "prompt": "Which saved summary file pins the conformance score, and which short digest suffix appears in it?",
+      "expectedResult": {
+        "answer": "mcp-conformance-summary.json with 4c126d...e1b6",
+        "requiredFacts": [
+          "mcp-conformance-summary.json",
+          "4c126d...e1b6"
+        ],
+        "criticalSources": [
+          "hnd_r582"
+        ]
+      }
+    },
+    {
+      "id": "r593-19",
+      "toolGroup": "files",
+      "prompt": "In the gateway profile of fix-bug, which grep search step took 67 ms?",
+      "expectedResult": {
+        "answer": "logical tool fs_grep in 67ms",
+        "requiredFacts": [
+          "fs_grep",
+          "67ms"
+        ],
+        "criticalSources": [
+          "trace_fix-bug_gateway_3"
+        ]
+      }
+    },
+    {
+      "id": "r593-20",
+      "toolGroup": "test",
+      "prompt": "In the full profile of fix-bug, which test tool took 127 ms?",
+      "expectedResult": {
+        "answer": "test_run took 127ms",
+        "requiredFacts": [
+          "test_run",
+          "127ms"
+        ],
+        "criticalSources": [
+          "trace_fix-bug_full_6"
+        ]
+      }
+    },
+    {
+      "id": "r593-21",
+      "toolGroup": "environment",
+      "prompt": "In the coding profile of repair-install, which environment check tool took 102 ms?",
+      "expectedResult": {
+        "answer": "env_check took 102ms",
+        "requiredFacts": [
+          "env_check",
+          "102ms"
+        ],
+        "criticalSources": [
+          "trace_repair-install_coding_1"
+        ]
+      }
+    },
+    {
+      "id": "r593-22",
+      "toolGroup": "memory",
+      "prompt": "In the gateway profile of rescue-memory, which memory lookup took 37 ms during discovery?",
+      "expectedResult": {
+        "answer": "memory_search took 37ms",
+        "requiredFacts": [
+          "memory_search",
+          "37ms"
+        ],
+        "criticalSources": [
+          "trace_rescue-memory_gateway_6"
+        ]
+      }
+    },
+    {
+      "id": "r593-23",
+      "toolGroup": "gateway",
+      "prompt": "In the gateway profile of two-source-report, which read tool took 54 ms in dispatch?",
+      "expectedResult": {
+        "answer": "fs_read took 54ms in dispatch",
+        "requiredFacts": [
+          "fs_read",
+          "54ms"
+        ],
+        "criticalSources": [
+          "trace_two-source-report_gateway_12"
+        ]
+      }
+    },
+    {
+      "id": "r593-24",
+      "toolGroup": "memory",
+      "prompt": "In the coding profile of consent-action, which delete tool failed in 5 ms on its second failed attempt?",
+      "expectedResult": {
+        "answer": "memory_delete failed in 5ms",
+        "requiredFacts": [
+          "memory_delete",
+          "5ms"
+        ],
+        "criticalSources": [
+          "trace_consent-action_coding_4"
+        ]
+      }
+    }
+  ]
+}

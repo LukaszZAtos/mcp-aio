@@ -1,4 +1,4 @@
-# Round 43 task queue - R581-R592 delivered, queue R593 (31 December 2026)
+# Round 43 task queue - R581-R593 delivered, queue R594 (1 January 2027)
 
 **Date:** 2026-12-31 (updated at the end of round R590; R586 compact header fix, R587 Access budget, R588 SEP-2792 descriptions, R589 tool definition hash gate, R590 header metering follow-up, R591 per-key hard cost limit and R592 deterministic context pack in a hard token limit delivered).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
@@ -69,6 +69,10 @@ The round nested both security/cost items from the queue and renumbered the rema
 | **R593** | Token savings and quality measurement | `costs` | P2 | Measure token savings and answer quality after R592 so context-pack reductions do not hide quality regressions. | R592 |
 
 Skill marketplace polish and a separate site demo of the marketplace remain candidates for a later round unless the owner promotes them above the R592-R593 queue.
+
+## R593 - Real-data context pack token savings and quality benchmark (delivered)
+
+Delivered in R593: frozen 24-task set across 16 tool groups in `console/scripts/r593-context-pack-tasks.json`; deterministic real corpus (9 CHANGELOG handovers, 5 real eval prompt-history entries, 181 measured trace steps; 16,081 full-context r50k_base tokens) and script `console/scripts/r593-context-pack-bench.mts`; full vs first-900-token primitive clip vs R592 pack at limit 900; input tokens measured with `gpt-tokenizer` `r50k_base`, deterministic-reader output tokens, local time, rubric relevance and missed critical sections. Measured pack saving vs full: mean 92.76%, median 92.75%, p95 92.80%; relevance 75% and missed critical 6 vs clip 58.33%/10; fixed priority spends the 900-token budget on handovers so 6 trace tasks fail. Missing model key (`EVAL_MODEL_API_KEY`/`OPENAI_API_KEY`) is stated explicitly; model answer quality, model billing and model latency are not measured. Raw CSV `console/docs/proof/R593-token-savings.csv`, JSON, proof `console/docs/proof/R593-token-savings.md`, site table and conclusion in six languages, tests in `site-context-optimizer-data.test.ts`. Queue continues R594.
 
 ## R592 - Deterministic context pack in a hard token limit (delivered)
 
