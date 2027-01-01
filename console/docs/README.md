@@ -9,6 +9,7 @@ scripts and tests, with the real commands and limits.
 
 | Document | What it covers |
 | --- | --- |
+| [proof/R610-tool-alerts.md](proof/R610-tool-alerts.md) | R610 per-tool alert rules (`p99_regression`, `payload_growth`, `timeout_surge`, `tool_call_spike`) with thresholds and severities, `tool.alert`/`tool.alert.resolved` events and catalog, locked evaluator state with cooldowns/escalation/resolution/2000-entry cap in the existing 300 s timer, tests, docs and CI |
 | [proof/R609-quality-panel.md](proof/R609-quality-panel.md) | R609 Quality tool health panel on `GET /api/observability/tools`: real rows (calls, errors, error rate, p50/p95/p99, payload, last call, trend, alert badge), alert list, name/group filters, six sorts, paging, states, lazy chunk inside the generated budgets, existing `quality.table.*`/`toolObs.*` keys only, six locales, tests and CI |
 | [proof/R608-per-owner-limits.md](proof/R608-per-owner-limits.md) | R608 per-owner limits for external sessions (10/owner, 30 min TTL, `http_*` 5 min), elevations (5/owner) and gateway cache (100/caller LRU), soft oldest-own-row eviction, hard 429 `SESSION_LIMIT`/`ELEVATION_OWNER_LIMIT` with `AGENT_ENV_OWNER_LIMITS_HARD=1`, 5 env vars with ranges, memory at 1k/10k owners, tests and CI |
 | [public-demo.md](public-demo.md) | R584/R585 public product-page demo: dry-run preview, argument validation, field-level metadata diff preview (before/after), description/metadata gate with changed fields and scan findings, simulated approval, six languages, no network, no account and no side effects |
