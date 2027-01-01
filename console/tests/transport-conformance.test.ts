@@ -2323,8 +2323,9 @@ async function main(): Promise<void> {
 
       // R416: related watch row for Events conformance PR #521, separate from
       // the 36 SEP-3371 requirements and the one-entry 0.2.0 baseline.
-      assert.equal(watchlist.relatedPullRequests.length, 1, 'one related watch row for PR #521')
-      const pr521 = watchlist.relatedPullRequests[0]
+      assert.equal(watchlist.relatedPullRequests.length, 3, 'three related watch rows: PR #521, #3676 and #2598')
+      const pr521 = watchlist.relatedPullRequests.find((row) => row.number === 521)!
+      assert.ok(pr521, 'related watch rows include PR #521')
       assert.equal(pr521.number, 521)
       assert.equal(pr521.url, 'https://github.com/modelcontextprotocol/conformance/pull/521')
       assert.equal(pr521.title, 'feat(sep-3415): Conformance suite for triggers and events')
@@ -2342,7 +2343,8 @@ async function main(): Promise<void> {
       assert.ok(pr521Row.includes(pr521.url), 'doc row links PR #521')
       assert.ok(pr521Row.includes(pr521.updatedAt), 'doc row carries the 2026-12-20 updated date')
       const wrongPrDate = structuredClone(watchlist)
-      wrongPrDate.relatedPullRequests[0].updatedAt = '2026-12-18'
+      const wrongPrIndex = wrongPrDate.relatedPullRequests.findIndex((row) => row.number === 521)
+      wrongPrDate.relatedPullRequests[wrongPrIndex].updatedAt = '2026-12-18'
       const rejectedPrDate = checkConformanceWatchlist(wrongPrDate)
       assert.equal(rejectedPrDate.ok, false, 'PR #521 with a wrong updated date is rejected')
       assert.ok(rejectedPrDate.errors.some((error) => error.includes('PR #521 updatedAt must be the pinned real date 2026-12-20')))
