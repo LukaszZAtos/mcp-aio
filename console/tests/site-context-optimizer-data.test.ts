@@ -73,8 +73,8 @@ async function main(): Promise<void> {
   // Tool, group and actions.
   assert.equal(CONTEXT_OPTIMIZER_FACTS.tool, 'context_optimizer')
   assert.equal(CONTEXT_OPTIMIZER_FACTS.group, 'optimization_advice')
-  assert.deepEqual([...CONTEXT_OPTIMIZER_FACTS.actions], ['pack', 'feedback', 'history'])
-  assert.ok(toolSource.includes("z.enum(['pack', 'feedback', 'history'])"), 'tool declares pack, feedback and history')
+  assert.deepEqual([...CONTEXT_OPTIMIZER_FACTS.actions], ['pack', 'feedback', 'history', 'build'])
+  assert.ok(toolSource.includes("z.enum(['pack', 'feedback', 'history', 'build'])"), 'tool declares pack, feedback, history and build')
   assert.ok(envSource.includes("group: 'optimization_advice'") && /optimization_advice[\s\S]{0,300}context_optimizer/.test(envSource), 'context_optimizer sits in optimization_advice')
   assert.ok(guide.includes('`context_optimizer`') && guide.includes('`optimization_advice`'), 'guide names tool and group')
   assert.ok(runbook.includes('### Context optimizer (R225)') && runbook.includes('context_optimizer'), 'runbook documents R225')

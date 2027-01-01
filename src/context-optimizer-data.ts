@@ -8,7 +8,7 @@
 export const CONTEXT_OPTIMIZER_FACTS = {
   tool: 'context_optimizer',
   group: 'optimization_advice',
-  actions: ['pack', 'feedback', 'history'] as const,
+  actions: ['pack', 'feedback', 'history', 'build'] as const,
   budget: {
     defaultTokens: 900,
     minTokens: 200,
