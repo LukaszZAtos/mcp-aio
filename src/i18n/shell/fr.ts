@@ -4,6 +4,7 @@
   loaded on demand from the lazy copy chunks.
 */
 import type { ShellCopy } from './en'
+import { ISSUES, REPO, TOOL_REF } from '../../content'
 import { FACTS, MEASURED } from '../../shell-facts'
 
 const fmt = (value: number, digits = 0) =>
@@ -129,6 +130,52 @@ export const shellFr: ShellCopy = {
       { href: '/#install', label: 'les étapes d’installation' },
       { href: '/#faq', label: 'les questions' },
     ],
+  },
+
+  footer: {
+    blurb: 'Un serveur MCP et une console qui donnent à un agent de code mémoire, compétences, fichiers, bac à sable, objectifs, hébergement et piste d’audit, avec une vue pour l’humain qui regarde.',
+    columns: [
+      {
+        title: 'Produit',
+        links: [
+          { label: 'Pourquoi c’est rentable', href: '/#savings' },
+          { label: `Les ${FACTS.tools} outils`, href: '/#tools' },
+          { label: 'Sécurité', href: '/#security' },
+          { label: 'Console', href: '/#console' },
+          { label: 'Fédération', href: '/#federation' },
+          { label: 'Installer', href: '/#install' },
+          { label: 'Questions', href: '/#faq' },
+        ],
+      },
+      {
+        title: 'Sous le capot',
+        links: [
+          { label: 'Contrôle des agents', href: '/#agents' },
+          { label: 'Thèmes et langues', href: '/#inside' },
+          { label: 'Preuves', href: '/#proof' },
+          { label: 'Versions', href: '/#whats-new' },
+        ],
+      },
+      {
+        title: 'Docs',
+        links: [
+          { label: 'README de la console', href: TOOL_REF },
+          { label: 'Architecture', href: `${REPO}/blob/main/docs/all-in-one-plan.md` },
+          { label: 'Journal des modifications', href: `${REPO}/blob/main/console/CHANGELOG.md` },
+          { label: 'Dépannage', href: TOOL_REF },
+        ],
+      },
+      {
+        title: 'Dépôt',
+        links: [
+          { label: 'mcp-aio sur GitHub', href: REPO },
+          { label: 'Tickets', href: ISSUES },
+          { label: 'Licence MIT', href: `${REPO}/blob/main/LICENSE` },
+        ],
+      },
+    ],
+    legal: '© 2026 MCP-AIO · licence MIT · Le serveur, la console et ce site vivent dans le dépôt mcp-aio.',
+    versionLine: (page: string, product: string) => `cette page décrit la version ${page} · produit\u00A0: ${product}`,
   },
 }
 

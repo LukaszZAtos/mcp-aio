@@ -2,6 +2,7 @@
 import type { Express } from 'express'
 
 import type { PerformanceAuditReport } from '../../lib/r604-performance.js'
+import { resolveServerLang, st } from '../i18n-server.js'
 import { PERFORMANCE_AUDIT_DATA } from '../r604-performance.data.js'
 
 export interface R604Deps {
@@ -17,7 +18,16 @@ export function register(app: Express, deps: R604Deps): void {
 
   app.get('/api/performance/audit', requireScope('traces:read'), async (_req, res) => {
     try {
-      sendRedactedJson(res, 200, report())
+      const lang = resolveServerLang(res.req?.query.lang, res.req?.header('accept-language'))
+      sendRedactedJson(res, 200, {
+        ...report(),
+        breakdownLabels: {
+          js: st(lang, 'r604.breakdown.js'),
+          fonts: st(lang, 'r604.breakdown.fonts'),
+          images: st(lang, 'r604.breakdown.images'),
+          total: st(lang, 'r604.breakdown.total'),
+        },
+      })
     } catch (error: any) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }

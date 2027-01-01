@@ -3,7 +3,7 @@
   y cargada solo cuando se elige español.
 */
 import { GROUP_COUNTS } from '../chart-data'
-import { ISSUES, REPO, TOOL_REF } from '../content'
+import { REPO } from '../content'
 import { FACTS, MEASURED, RESULTS } from '../facts'
 import type { Copy } from './en'
 import { shellEs } from './shell/es'
@@ -390,51 +390,7 @@ export const es: Copy = {
     issueLabel: 'Abra una incidencia',
     noAnswerSuffix: 'y la respuesta se añade a esta lista.',
   },
-  footer: {
-    blurb: 'Un servidor MCP y una consola que dan a un agente de programación memoria, habilidades, archivos, un sandbox, objetivos, alojamiento y un rastro de auditoría, con una vista para la persona que lo observa.',
-    columns: [
-      {
-        title: 'Producto',
-        links: [
-          { label: 'Por qué compensa', href: '/#savings' },
-          { label: `Las ${FACTS.tools} herramientas`, href: '/#tools' },
-          { label: 'Seguridad', href: '/#security' },
-          { label: 'Consola', href: '/#console' },
-          { label: 'Federación', href: '/#federation' },
-          { label: 'Instalar', href: '/#install' },
-          { label: 'Preguntas', href: '/#faq' },
-        ],
-      },
-      {
-        title: 'Interior',
-        links: [
-          { label: 'Control de agentes', href: '/#agents' },
-          { label: 'Temas e idiomas', href: '/#inside' },
-          { label: 'Pruebas', href: '/#proof' },
-          { label: 'Versiones', href: '/#whats-new' },
-        ],
-      },
-      {
-        title: 'Documentación',
-        links: [
-          { label: 'README de la consola', href: TOOL_REF },
-          { label: 'Arquitectura', href: `${REPO}/blob/main/docs/all-in-one-plan.md` },
-          { label: 'Registro de cambios', href: `${REPO}/blob/main/console/CHANGELOG.md` },
-          { label: 'Solución de problemas', href: TOOL_REF },
-        ],
-      },
-      {
-        title: 'Repositorio',
-        links: [
-          { label: 'mcp-aio en GitHub', href: REPO },
-          { label: 'Incidencias', href: ISSUES },
-          { label: 'Licencia MIT', href: `${REPO}/blob/main/LICENSE` },
-        ],
-      },
-    ],
-    legal: '© 2026 MCP-AIO · Licencia MIT · El servidor, la consola y este sitio viven en el repositorio mcp-aio.',
-    versionLine: (page: string, product: string) => `esta página describe la versión ${page} · producto: ${product}`,
-  },
+
   catalogSearch: {
     eyebrow: 'Buscar en el catálogo',
     title: 'Encuentra una herramienta sin conectar un servidor',

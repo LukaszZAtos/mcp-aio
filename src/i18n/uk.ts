@@ -3,7 +3,7 @@
   `Copy`, і завантажується лише тоді, коли вибрано українську мову.
 */
 import { GROUP_COUNTS } from '../chart-data'
-import { ISSUES, REPO, TOOL_REF } from '../content'
+import { REPO } from '../content'
 import { FACTS, MEASURED, RESULTS } from '../facts'
 import type { Copy } from './en'
 import { shellUk } from './shell/uk'
@@ -394,51 +394,7 @@ export const uk: Copy = {
     issueLabel: 'Відкрити issue',
     noAnswerSuffix: 'і відповідь потрапить до цього списку.',
   },
-  footer: {
-    blurb: 'Сервер MCP і консоль, що дають агенту програмування пам’ять, навички, файли, пісочницю, цілі, хостинг і слід аудиту, з поданням для людини, яка за цим стежить.',
-    columns: [
-      {
-        title: 'Продукт',
-        links: [
-          { label: 'Чому це вигідно', href: '/#savings' },
-          { label: `Усі ${FACTS.tools} інструментів`, href: '/#tools' },
-          { label: 'Безпека', href: '/#security' },
-          { label: 'Консоль', href: '/#console' },
-          { label: 'Федерація', href: '/#federation' },
-          { label: 'Встановлення', href: '/#install' },
-          { label: 'Питання', href: '/#faq' },
-        ],
-      },
-      {
-        title: 'Усередині',
-        links: [
-          { label: 'Керування агентами', href: '/#agents' },
-          { label: 'Теми й мови', href: '/#inside' },
-          { label: 'Докази', href: '/#proof' },
-          { label: 'Релізи', href: '/#whats-new' },
-        ],
-      },
-      {
-        title: 'Документація',
-        links: [
-          { label: 'README консолі', href: TOOL_REF },
-          { label: 'Архітектура', href: `${REPO}/blob/main/docs/all-in-one-plan.md` },
-          { label: 'Журнал змін', href: `${REPO}/blob/main/console/CHANGELOG.md` },
-          { label: 'Усунення несправностей', href: TOOL_REF },
-        ],
-      },
-      {
-        title: 'Репозиторій',
-        links: [
-          { label: 'mcp-aio на GitHub', href: REPO },
-          { label: 'Проблеми', href: ISSUES },
-          { label: 'Ліцензія MIT', href: `${REPO}/blob/main/LICENSE` },
-        ],
-      },
-    ],
-    legal: '© 2026 MCP-AIO · ліцензія MIT · Сервер, консоль і цей сайт живуть у репозиторії mcp-aio.',
-    versionLine: (page: string, product: string) => `ця сторінка описує версію ${page} · продукт: ${product}`,
-  },
+
   catalogSearch: {
     eyebrow: 'Пошук у каталозі',
     title: 'Знайдіть інструмент, не підключаючи сервер',

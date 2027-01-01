@@ -100,6 +100,9 @@ assert.ok(!footer.includes("addEventListener('scroll', reveal"), 'first scroll n
 assert.ok(footer.includes("rootMargin: '800px 0px'"), 'footer still loads near the bottom')
 
 // 5. The 404 page paints from the small shell copy, not the big lazy chunk.
+const footerSection = read('src/sections/Footer.tsx')
+assert.ok(footerSection.includes('t.footer'), 'Footer reads the shell copy')
+assert.ok(!footerSection.includes('useLazyCopy'), 'Footer does not load the big lazy chunk')
 const notFound = read('src/pages/NotFound.tsx')
 assert.ok(notFound.includes('useI18n'), 'NotFound reads the shell copy')
 assert.ok(notFound.includes('t.notFound'), 'NotFound uses the shell notFound copy')
@@ -107,7 +110,9 @@ assert.ok(!notFound.includes('useLazyCopy'), 'NotFound does not load the big laz
 for (const lang of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
   const shell = read(`src/i18n/shell/${lang}.ts`)
   assert.ok(shell.includes('notFound: {'), `${lang} shell carries the 404 copy`)
+  assert.ok(shell.includes('footer: {'), `${lang} shell carries the footer copy`)
   const base = read(`src/i18n/${lang}.ts`)
+  assert.ok(!base.includes('\n  footer: {'), `${lang} base copy reuses the shell footer copy`)
   assert.ok(!base.includes('\n  notFound: {'), `${lang} base copy reuses the shell 404 copy`)
 }
 

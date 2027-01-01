@@ -4,6 +4,7 @@
   loaded on demand from the lazy copy chunks.
 */
 import type { ShellCopy } from './en'
+import { ISSUES, REPO, TOOL_REF } from '../../content'
 import { FACTS, MEASURED } from '../../shell-facts'
 
 const fmt = (value: number, digits = 0) =>
@@ -125,6 +126,52 @@ export const shellDe: ShellCopy = {
       { href: '/#install', label: 'die Installationsschritte' },
       { href: '/#faq', label: 'die Fragen' },
     ],
+  },
+
+  footer: {
+    blurb: 'Ein MCP-Server und eine Konsole, die einem Coding-Agenten Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Hosting und einen Audit-Trail geben, mit einer Ansicht für den Menschen, der zusieht.',
+    columns: [
+      {
+        title: 'Produkt',
+        links: [
+          { label: 'Warum es sich lohnt', href: '/#savings' },
+          { label: `Die ${FACTS.tools} Werkzeuge`, href: '/#tools' },
+          { label: 'Sicherheit', href: '/#security' },
+          { label: 'Konsole', href: '/#console' },
+          { label: 'Federation', href: '/#federation' },
+          { label: 'Installation', href: '/#install' },
+          { label: 'Fragen', href: '/#faq' },
+        ],
+      },
+      {
+        title: 'Innen',
+        links: [
+          { label: 'Agenten-Kontrolle', href: '/#agents' },
+          { label: 'Themes und Sprachen', href: '/#inside' },
+          { label: 'Nachweis', href: '/#proof' },
+          { label: 'Versionen', href: '/#whats-new' },
+        ],
+      },
+      {
+        title: 'Docs',
+        links: [
+          { label: 'Konsolen-README', href: TOOL_REF },
+          { label: 'Architektur', href: `${REPO}/blob/main/docs/all-in-one-plan.md` },
+          { label: 'Changelog', href: `${REPO}/blob/main/console/CHANGELOG.md` },
+          { label: 'Fehlerbehebung', href: TOOL_REF },
+        ],
+      },
+      {
+        title: 'Repository',
+        links: [
+          { label: 'mcp-aio auf GitHub', href: REPO },
+          { label: 'Issues', href: ISSUES },
+          { label: 'MIT-Lizenz', href: `${REPO}/blob/main/LICENSE` },
+        ],
+      },
+    ],
+    legal: '© 2026 MCP-AIO · MIT-Lizenz · Server, Konsole und diese Seite leben im Repository mcp-aio.',
+    versionLine: (page: string, product: string) => `diese Seite beschreibt Version ${page} · Produkt: ${product}`,
   },
 }
 

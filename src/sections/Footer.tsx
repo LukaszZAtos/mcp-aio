@@ -3,15 +3,14 @@ import { LanguageSwitch } from '../components/LanguageSwitch'
 import { Logo } from '../components/Logo'
 import { REPO } from '../content'
 import { FACTS } from '../facts'
-import { useLazyCopy } from '../i18n/useLazyCopy'
+import { useI18n } from '../i18n'
 import { Link } from '../lib/router'
 import { PRODUCT } from '../product'
 
 /* The footer links follow the page: eighteen sections, four columns. */
 export function Footer() {
-  const lazy = useLazyCopy()
-  if (!lazy) return <footer className="band-page border-t border-line" aria-busy="true" />
-  const f = lazy.footer
+  const { t } = useI18n()
+  const f = t.footer
   return (
     <footer className="band-page border-t border-line">
       <Container className="gap-y-12 py-16">

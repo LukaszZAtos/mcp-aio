@@ -3,6 +3,7 @@
   language copy in the initial JavaScript closure. Below-the-fold copy is
   loaded on demand from the lazy copy chunks.
 */
+import { ISSUES, REPO, TOOL_REF } from '../../content'
 import { FACTS, MEASURED } from '../../shell-facts'
 
 
@@ -121,6 +122,51 @@ export const shellEn = {
       { href: '/#install', label: 'the install steps' },
       { href: '/#faq', label: 'the questions' },
     ],
+  },
+  footer: {
+    blurb: 'An MCP server and console that give a coding agent memory, skills, files, a sandbox, goals, hosting and an audit trail, with a human view.',
+    columns: [
+      {
+        title: 'Product',
+        links: [
+          { label: 'Why it pays', href: '/#savings' },
+          { label: `The ${FACTS.tools} tools`, href: '/#tools' },
+          { label: 'Security', href: '/#security' },
+          { label: 'Console', href: '/#console' },
+          { label: 'Federation', href: '/#federation' },
+          { label: 'Install', href: '/#install' },
+          { label: 'Questions', href: '/#faq' },
+        ],
+      },
+      {
+        title: 'Inside',
+        links: [
+          { label: 'Agent control', href: '/#agents' },
+          { label: 'Themes and languages', href: '/#inside' },
+          { label: 'Proof', href: '/#proof' },
+          { label: 'Releases', href: '/#whats-new' },
+        ],
+      },
+      {
+        title: 'Docs',
+        links: [
+          { label: 'Console README', href: TOOL_REF },
+          { label: 'Architecture', href: `${REPO}/blob/main/docs/all-in-one-plan.md` },
+          { label: 'Changelog', href: `${REPO}/blob/main/console/CHANGELOG.md` },
+          { label: 'Troubleshooting', href: TOOL_REF },
+        ],
+      },
+      {
+        title: 'Repository',
+        links: [
+          { label: 'mcp-aio on GitHub', href: REPO },
+          { label: 'Issues', href: ISSUES },
+          { label: 'MIT licence', href: `${REPO}/blob/main/LICENSE` },
+        ],
+      },
+    ],
+    legal: '© 2026 MCP-AIO · MIT licence · The server, the console and this site live in the mcp-aio repository.',
+    versionLine: (page: string, product: string) => `this page describes version ${page} · product: ${product}`,
   },
 }
 

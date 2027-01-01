@@ -55,7 +55,7 @@ function MetricChart({ pages, device, metric, digits }: { pages: PerformancePage
         </span>
       </figcaption>
       <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label={`${title}: ${__t(METRICS.find((entry) => entry.key === metric)!.label)}`}>
-        <title>{`${title}: ${__t(METRICS.find((entry) => entry.key === metric)!.label)} (${__t('r604.device.' + device)})`}</title>
+        <title>{`${title}: ${__t(METRICS.find((entry) => entry.key === metric)!.label)} (${__t(device === 'mobile' ? 'r604.device.mobile' : 'r604.device.desktop')})`}</title>
         {pages.map((page, index) => {
           const x = left + index * groupWidth + groupWidth / 2
           const beforeValue = metricValue(page.before[device], metric)
