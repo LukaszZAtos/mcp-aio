@@ -14,11 +14,29 @@ export const LATENCY_REGRESSION_MIN_SAMPLES = 5
 export const LATENCY_REGRESSION_MIN_MS = 500
 export const LATENCY_REGRESSION_RATIO = 2.5
 
+/** R610: per-tool alert thresholds. */
+export const P99_REGRESSION_RATIO = 2.5
+export const P99_REGRESSION_MIN_MS = 1000
+export const P99_REGRESSION_MIN_SAMPLES = 20
+export const PAYLOAD_GROWTH_RATIO = 2.0
+export const PAYLOAD_GROWTH_MIN_BYTES = 16_384
+export const PAYLOAD_GROWTH_MIN_SAMPLES = 10
+export const TIMEOUT_MIN_FAILURES = 3
+export const TIMEOUT_RATE = 0.2
+export const TIMEOUT_MIN_CALLS = 5
+export const TOOL_CALL_SPIKE_RATIO = 3.0
+export const TOOL_CALL_SPIKE_MIN_CALLS = 30
+export const TOOL_CALL_SPIKE_NEW_MIN_CALLS = 60
+
 export type TraceAnomalyKind =
   | 'call_rate_spike'
   | 'error_rate_surge'
   | 'policy_denial_probe'
   | 'latency_regression'
+  | 'p99_regression'
+  | 'payload_growth'
+  | 'timeout_surge'
+  | 'tool_call_spike'
 
 export type TraceAnomalySeverity = 'high' | 'medium' | 'low'
 
@@ -73,6 +91,7 @@ const DEFAULT_RECENT_WINDOW_MS = 15 * 60_000
 const DEFAULT_BASELINE_WINDOW_MS = 105 * 60_000
 const DENIAL_ERROR_RE =
   /(?:^|[^a-z0-9])(?:denied|forbidden|unauthorized|blocked|loop guard|bridge_policy|output_guardrail|approval required|scope|not allowed)(?:$|[^a-z0-9])/i
+const TIMEOUT_ERROR_RE = /timeout|timed out|ETIMEDOUT|deadline exceeded/i
 
 const SEVERITY_ORDER: Readonly<Record<TraceAnomalySeverity, number>> = {
   high: 0,
@@ -84,11 +103,43 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100
 }
 
-function p95(values: number[]): number {
+function percentile(values: number[], fraction: number): number {
   if (values.length === 0) return 0
   const sorted = [...values].sort((a, b) => a - b)
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * 0.95) - 1))
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * fraction) - 1))
   return sorted[idx]!
+}
+
+function p95(values: number[]): number {
+  return percentile(values, 0.95)
+}
+
+function p99(values: number[]): number {
+  return percentile(values, 0.99)
+}
+
+function payloadBytesOf(event: TraceEvent): number {
+  if (typeof event.outputBytes === 'number' && Number.isFinite(event.outputBytes) && event.outputBytes >= 0) {
+    return Math.round(event.outputBytes)
+  }
+  if (typeof event.outputChars === 'number' && Number.isFinite(event.outputChars) && event.outputChars >= 0) {
+    return Math.round(event.outputChars)
+  }
+  if (typeof event.resultTokens === 'number' && Number.isFinite(event.resultTokens) && event.resultTokens >= 0) {
+    return Math.round(event.resultTokens * 4)
+  }
+  return 0
+}
+
+function average(values: number[]): number {
+  if (values.length === 0) return 0
+  return values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
+function timeoutText(event: TraceEvent): string {
+  if (event.error && event.error.trim()) return event.error
+  const failure = event.meta?.failure
+  return typeof failure === 'string' ? failure : ''
 }
 
 function subjectKeyForEvent(event: TraceEvent): string {
@@ -140,19 +191,20 @@ export function analyzeTraceAnomalies(
   const baselineBySubject = new Map<string, number>()
   const recentErrorsBySubject = new Map<string, { total: number; errors: number }>()
   const recentDenialsBySubject = new Map<string, number>()
-  const recentByTool = new Map<string, { total: number; errors: number; durations: number[] }>()
-  const baselineDurationsByTool = new Map<string, number[]>()
+  const recentByTool = new Map<string, { total: number; errors: number; durations: number[]; payloads: number[]; timeouts: number }>()
+  const baselineByTool = new Map<string, { total: number; durations: number[]; payloads: number[] }>()
 
   for (const event of baselineEvents) {
     const subj = subjectKeyForEvent(event)
     baselineBySubject.set(subj, (baselineBySubject.get(subj) ?? 0) + 1)
-    if (event.tool && typeof event.durationMs === 'number' && Number.isFinite(event.durationMs) && event.durationMs >= 0) {
-      let arr = baselineDurationsByTool.get(event.tool)
-      if (!arr) {
-        arr = []
-        baselineDurationsByTool.set(event.tool, arr)
+    if (event.tool) {
+      const toolAgg = baselineByTool.get(event.tool) ?? { total: 0, durations: [], payloads: [] }
+      toolAgg.total += 1
+      toolAgg.payloads.push(payloadBytesOf(event))
+      if (typeof event.durationMs === 'number' && Number.isFinite(event.durationMs) && event.durationMs >= 0) {
+        toolAgg.durations.push(event.durationMs)
       }
-      arr.push(event.durationMs)
+      baselineByTool.set(event.tool, toolAgg)
     }
   }
 
@@ -171,9 +223,11 @@ export function analyzeTraceAnomalies(
     recentErrorsBySubject.set(subj, subjErr)
 
     if (event.tool) {
-      const toolAgg = recentByTool.get(event.tool) ?? { total: 0, errors: 0, durations: [] }
+      const toolAgg = recentByTool.get(event.tool) ?? { total: 0, errors: 0, durations: [], payloads: [], timeouts: 0 }
       toolAgg.total += 1
       if (event.status === 'error') toolAgg.errors += 1
+      if (event.status === 'error' && TIMEOUT_ERROR_RE.test(timeoutText(event))) toolAgg.timeouts += 1
+      toolAgg.payloads.push(payloadBytesOf(event))
       if (typeof event.durationMs === 'number' && Number.isFinite(event.durationMs) && event.durationMs >= 0) {
         toolAgg.durations.push(event.durationMs)
       }
@@ -295,7 +349,8 @@ export function analyzeTraceAnomalies(
 
   // 4. P95 latency regressions per tool.
   for (const [tool, agg] of recentByTool.entries()) {
-    const baseDurations = baselineDurationsByTool.get(tool)
+    const base = baselineByTool.get(tool)
+    const baseDurations = base?.durations
     if (!baseDurations || agg.durations.length < LATENCY_REGRESSION_MIN_SAMPLES || baseDurations.length < LATENCY_REGRESSION_MIN_SAMPLES) continue
     const recentP95 = p95(agg.durations)
     const baselineP95 = p95(baseDurations)
@@ -320,6 +375,135 @@ export function analyzeTraceAnomalies(
       },
       remediation: 'Check upstream latency, bridge circuit health, or oversized tool payloads.',
     })
+  }
+
+  // 5. R610: P99 latency regressions per tool (higher sample floor than P95).
+  for (const [tool, agg] of recentByTool.entries()) {
+    const baseDurations = baselineByTool.get(tool)?.durations
+    if (!baseDurations || agg.durations.length < P99_REGRESSION_MIN_SAMPLES || baseDurations.length < P99_REGRESSION_MIN_SAMPLES) continue
+    const recentP99 = p99(agg.durations)
+    const baselineP99 = p99(baseDurations)
+    if (recentP99 < P99_REGRESSION_MIN_MS || baselineP99 <= 0) continue
+    const ratio = recentP99 / baselineP99
+    if (ratio < P99_REGRESSION_RATIO) continue
+    const severity: TraceAnomalySeverity = ratio >= 5 ? 'high' : 'medium'
+    findings.push({
+      id: `p99:${tool}`,
+      kind: 'p99_regression',
+      severity,
+      subjectType: 'tool',
+      subject: tool,
+      score: Math.min(100, Math.round(ratio * 18)),
+      summary: `P99 latency regressed ${round2(ratio)}x (${round2(recentP99)}ms vs ${round2(baselineP99)}ms baseline).`,
+      metrics: {
+        recentP99Ms: round2(recentP99),
+        baselineP99Ms: round2(baselineP99),
+        ratio: round2(ratio),
+        recentSamples: agg.durations.length,
+        baselineSamples: baseDurations.length,
+      },
+      remediation: 'Inspect the slowest tail calls for this tool, upstream timeouts or large payloads.',
+    })
+  }
+
+  // 6. R610: payload growth per tool.
+  for (const [tool, agg] of recentByTool.entries()) {
+    const base = baselineByTool.get(tool)
+    if (!base || agg.payloads.length < PAYLOAD_GROWTH_MIN_SAMPLES || base.payloads.length < PAYLOAD_GROWTH_MIN_SAMPLES) continue
+    const recentAvg = average(agg.payloads)
+    const baselineAvg = average(base.payloads)
+    if (baselineAvg <= 0 || recentAvg < PAYLOAD_GROWTH_MIN_BYTES) continue
+    const ratio = recentAvg / baselineAvg
+    if (ratio < PAYLOAD_GROWTH_RATIO) continue
+    const severity: TraceAnomalySeverity = ratio >= 4 ? 'high' : 'medium'
+    findings.push({
+      id: `payload:${tool}`,
+      kind: 'payload_growth',
+      severity,
+      subjectType: 'tool',
+      subject: tool,
+      score: Math.min(100, Math.round(ratio * 20)),
+      summary: `Average payload grew ${round2(ratio)}x (${Math.round(recentAvg)} B vs ${Math.round(baselineAvg)} B baseline).`,
+      metrics: {
+        recentAvgPayloadBytes: round2(recentAvg),
+        baselineAvgPayloadBytes: round2(baselineAvg),
+        ratio: round2(ratio),
+        recentSamples: agg.payloads.length,
+        baselineSamples: base.payloads.length,
+      },
+      remediation: 'Check the tool output size and add pagination or a result limit.',
+    })
+  }
+
+  // 7. R610: timeout surge per tool.
+  for (const [tool, agg] of recentByTool.entries()) {
+    if (agg.total < TIMEOUT_MIN_CALLS || agg.timeouts < TIMEOUT_MIN_FAILURES) continue
+    const timeoutRate = agg.timeouts / agg.total
+    if (timeoutRate < TIMEOUT_RATE) continue
+    const severity: TraceAnomalySeverity = agg.timeouts >= 10 || timeoutRate >= 0.5 ? 'high' : 'medium'
+    findings.push({
+      id: `timeout:${tool}`,
+      kind: 'timeout_surge',
+      severity,
+      subjectType: 'tool',
+      subject: tool,
+      score: Math.min(100, Math.round(timeoutRate * 80 + Math.min(20, agg.timeouts))),
+      summary: `Tool timeouts reached ${round2(timeoutRate * 100)}% (${agg.timeouts}/${agg.total} recent calls).`,
+      metrics: {
+        recentTimeouts: agg.timeouts,
+        recentCalls: agg.total,
+        timeoutRate: round2(timeoutRate),
+      },
+      remediation: 'Check upstream latency, bridge timeouts and the tool deadline configuration.',
+    })
+  }
+
+  // 8. R610: per-tool call spike.
+  for (const [tool, agg] of recentByTool.entries()) {
+    const baselineCalls = baselineByTool.get(tool)?.total ?? 0
+    const recentCalls = agg.total
+    const recentRate = recentCalls / recentMinutes
+    const baselineRate = baselineCalls / baselineMinutes
+    if (baselineCalls > 0 && recentCalls >= TOOL_CALL_SPIKE_MIN_CALLS) {
+      const ratio = recentRate / baselineRate
+      if (ratio < TOOL_CALL_SPIKE_RATIO) continue
+      const severity: TraceAnomalySeverity = ratio >= 6 || recentCalls >= 120 ? 'high' : 'medium'
+      findings.push({
+        id: `toolspike:${tool}`,
+        kind: 'tool_call_spike',
+        severity,
+        subjectType: 'tool',
+        subject: tool,
+        score: Math.min(100, Math.round(ratio * 15)),
+        summary: `Tool call rate spiked ${round2(ratio)}x vs baseline (${recentCalls} calls in ${round2(recentMinutes)} min).`,
+        metrics: {
+          recentCalls,
+          baselineCalls,
+          recentRatePerMin: round2(recentRate),
+          baselineRatePerMin: round2(baselineRate),
+          ratio: round2(ratio),
+        },
+        remediation: 'Inspect callers of this tool for loops or a runaway workflow.',
+      })
+    } else if (baselineCalls === 0 && recentCalls >= TOOL_CALL_SPIKE_NEW_MIN_CALLS) {
+      const severity: TraceAnomalySeverity = recentCalls >= 120 ? 'high' : 'medium'
+      findings.push({
+        id: `toolspike:${tool}`,
+        kind: 'tool_call_spike',
+        severity,
+        subjectType: 'tool',
+        subject: tool,
+        score: Math.min(100, Math.round((recentCalls / TOOL_CALL_SPIKE_MIN_CALLS) * 20)),
+        summary: `New tool burst with zero baseline traffic (${recentCalls} calls in ${round2(recentMinutes)} min).`,
+        metrics: {
+          recentCalls,
+          baselineCalls: 0,
+          recentRatePerMin: round2(recentRate),
+          baselineRatePerMin: 0,
+        },
+        remediation: 'Verify that this tool started intentionally and check loop limits for the caller.',
+      })
+    }
   }
 
   findings.sort((a, b) => {

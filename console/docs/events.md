@@ -532,6 +532,8 @@ nothing changes Tasks or the automation scheduler.
 | `budget.exceeded` | a token reaches its per-token budget limit (once per window; R223) | same as `budget.warning` with `threshold: "exceeded"` |
 | `slo.warning` | product SLO alert changes, worst severity warning (one aggregated event; R223) | `windowDays`, `changed`, `severity`, `codes`, `metrics`, `details`, `active`, `detail` |
 | `slo.critical` | product SLO alert changes with a new/changed critical alert (R223) | same as `slo.warning` with `severity: "critical"` |
+| `tool.alert` | the 300 s scheduler evaluator sees a per-tool anomaly rule fire (`p99_regression`, `payload_growth`, `timeout_surge`, `tool_call_spike`, `error_rate_surge`, `latency_regression`) outside its cooldown or with a higher severity (R610) | `tool`, `rule`, `severity`, `windowMinutes`, `recent`, `baseline`, `ratio`, `threshold`, `firedAt` |
+| `tool.alert.resolved` | a previously active per-tool rule no longer crosses its threshold (once per incident; R610) | `tool`, `rule`, `since`, `resolvedAt` |
 | `approval.requested` | an irreversible action asks for out-of-band operator approval (R402) | `approvalId`, `tool`, `status: "pending"`, `requestedBy`, `expiresAt` |
 | `approval.decided` | an operator approves or rejects an out-of-band request (R402) | `approvalId`, `tool`, `status` (`approved` or `rejected`), `decidedAt` |
 
@@ -541,6 +543,18 @@ event; a later poll compares the current file and records one event when the
 file exists, changed or disappeared. The file content never enters the event;
 read it with `fs_read`. A path outside the workspace or sandbox and a symlink
 are refused. The baseline is keyed by token, so two tokens watch independently.
+
+Per-tool alerts come from `analyzeTraceAnomalies` (recent 15 min vs baseline 105 min)
+through `evaluateToolAlertChanges` in `console/agent-env-mcp-server/src/lib/tool-alert-evaluator.ts`,
+called from the existing 300 s product report timer. State is kept in
+`$AGENT_ENV_HOME/tool-alert-state.json` under a lock, at most 2,000 `(tool, rule)`
+entries (inactive entries older than 7 days are dropped). Cooldowns: 15 min for
+`timeout_surge` and `error_rate_surge`, 30 min for `p99_regression`,
+`tool_call_spike` and `latency_regression`, 60 min for `payload_growth`. A
+severity escalation fires immediately; a resolved rule fires one
+`tool.alert.resolved`. Events are shared system events (`ownerId: null`) and
+use the same signed webhooks, poll and stream subscriptions; subscribe to
+`tool.alert` with `arguments: { tool, rule, severity }` to filter.
 
 Events are lightweight by design:
 

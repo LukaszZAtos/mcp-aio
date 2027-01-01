@@ -340,6 +340,7 @@ async function main(): Promise<void> {
       'approval.decided', 'approval.expired', 'approval.requested', 'artifact.created', 'artifact.deleted',
       'budget.exceeded', 'budget.warning', 'feedback.created', 'file.changed', 'memory.changed', 'observability.effectiveness.decline', 'observability.osiris.task.stalled', 'observability.regression.opened', 'observability.sla.breached',
       'observability.sla.digest', 'observability.sla.escalated', 'skill.promoted', 'skills.sync.diff', 'slo.critical', 'slo.warning', 'task.finished',
+      'tool.alert', 'tool.alert.resolved',
     ])
     for (const type of types) {
       assert.equal(typeof type.description, 'string')
@@ -361,7 +362,7 @@ async function main(): Promise<void> {
       cursor = lastPage.result.nextCursor as string | undefined
     }
     const pagedNames = allPaged.map((type) => type.name)
-    assert.equal(new Set(pagedNames).size, 21, 'events/list pages cover every type once')
+    assert.equal(new Set(pagedNames).size, 23, 'events/list pages cover every type once')
     assert.equal(lastPage.result.nextCursor, undefined)
 
     // 3. Feedback: real source, no message and no secret in the event.

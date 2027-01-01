@@ -81,6 +81,9 @@ export const EVENT_NAMES = [
   'observability.retention.audit.annotation.deleted',
   'observability.retention.audit.view.link_created',
   'observability.task-archive.trust-store.auto_rotated',
+  // R610: per-tool anomaly alerts and their resolution from the scheduler evaluator.
+  'tool.alert',
+  'tool.alert.resolved',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -382,6 +385,14 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
       (!metric || list(event.data.metrics).includes(metric)) &&
       (!code || list(event.data.codes).includes(code))
   }
+  if (name === 'tool.alert' || name === 'tool.alert.resolved') {
+    const rule = str('rule')
+    const severity = str('severity')
+    return (event) =>
+      (!tool || event.data.tool === tool) &&
+      (!rule || event.data.rule === rule) &&
+      (!severity || event.data.severity === severity)
+  }
   return () => true
 }
 
@@ -473,6 +484,10 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Retention prune schedule updated by ${text('actor') || 'operator'}: changed ${text('changed') || 'none'} (intervalMs ${typeof data.intervalMs === 'number' ? data.intervalMs : '?'}, orphanMaxAgeMs ${typeof data.orphanMaxAgeMs === 'number' ? data.orphanMaxAgeMs : '?'}, dryRun ${data.dryRun === true ? 'true' : 'false'}, enabled ${data.enabled === true ? 'true' : 'false'}).`
     case 'observability.retention.archive.rotated':
       return `Task archive rotation (${text('reason') || 'limits'}): ${typeof data.filesBefore === 'number' ? data.filesBefore : 0} -> ${typeof data.filesAfter === 'number' ? data.filesAfter : 0} files, ${typeof data.bytesBefore === 'number' ? data.bytesBefore : 0} -> ${typeof data.bytesAfter === 'number' ? data.bytesAfter : 0} bytes, removed ${typeof data.removedCount === 'number' ? data.removedCount : 0}${text('removedFileList') ? ` (${text('removedFileList')})` : ''}.`
+    case 'tool.alert':
+      return `Tool ${text('tool') || 'unknown'} ${text('rule') || 'anomaly'} (${text('severity') || 'low'}) in the last ${typeof data.windowMinutes === 'number' ? data.windowMinutes : 15} min.`
+    case 'tool.alert.resolved':
+      return `Tool ${text('tool') || 'unknown'} ${text('rule') || 'anomaly'} resolved.`
     case 'observability.osiris.task.stalled':
       return `osiris task${text('taskId') ? ` ${text('taskId')}` : ''}${text('subject') ? ` (${text('subject')})` : ''} is ${text('status') || 'accepted'} for ${typeof data.ageMinutes === 'number' ? data.ageMinutes : 0} min without verification (threshold ${typeof data.thresholdMinutes === 'number' ? data.thresholdMinutes : 0} min).`
     default:

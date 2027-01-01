@@ -420,6 +420,62 @@ function eventTypes(): Array<Record<string, unknown>> {
       },
     },
     {
+      name: 'tool.alert',
+      title: 'Per-tool anomaly alert',
+      description: 'Fires when a tool crosses a per-tool anomaly rule (P99 latency regression, payload growth, timeout surge, call spike, error rate or P95 latency) and the rule is outside its cooldown or escalated in severity. Carries the tool name, rule, severity and monitored numbers only; never prompts, arguments, file paths or tokens.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tool: { type: 'string', description: 'Only alerts for this tool name.' },
+          rule: { type: 'string', description: 'Only alerts for this rule kind.' },
+          severity: { type: 'string', enum: ['high', 'medium', 'low'], description: 'Only alerts of this severity.' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          tool: { type: 'string' },
+          rule: { type: 'string' },
+          severity: { type: 'string', enum: ['high', 'medium', 'low'] },
+          windowMinutes: { type: 'number' },
+          recent: { type: 'object' },
+          baseline: { type: 'object' },
+          ratio: { type: ['number', 'null'] },
+          threshold: { type: ['number', 'null'] },
+          firedAt: { type: 'string' },
+        },
+        required: ['tool', 'rule', 'severity', 'windowMinutes', 'firedAt'],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: 'tool.alert.resolved',
+      title: 'Per-tool anomaly alert resolved',
+      description: 'Fires once when a previously active per-tool anomaly rule stops crossing its threshold. Carries the tool name, rule and timestamps only.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tool: { type: 'string', description: 'Only resolutions for this tool name.' },
+          rule: { type: 'string', description: 'Only resolutions for this rule kind.' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          tool: { type: 'string' },
+          rule: { type: 'string' },
+          since: { type: 'string' },
+          resolvedAt: { type: 'string' },
+        },
+        required: ['tool', 'rule', 'since', 'resolvedAt'],
+        additionalProperties: false,
+      },
+    },
+    {
       name: 'memory.changed',
       title: 'Memory note changed',
       description: 'Fires when memory_set creates or updates a note, memory_delete deletes one, or memory_consolidate applies a merge. The payload carries the memory key namespace profile, key and action only; the note value never enters an event.',

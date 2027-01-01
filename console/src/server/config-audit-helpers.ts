@@ -13,6 +13,7 @@ import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 type ConfigAuditCaller = { label?: string | null; role?: string | null }
 const __lazyProductMetrics = () => import('../../agent-env-mcp-server/src/product/metrics.js')
 const __lazySloAlerts = () => import('../../agent-env-mcp-server/src/product/slo-alerts.js')
+const __lazyToolAlerts = () => import('../../agent-env-mcp-server/src/lib/tool-alert-evaluator.js')
 
 export interface R569Deps {
   stores: UnifiedStores
@@ -28,6 +29,8 @@ export function createConfigAuditHelpers(deps: R569Deps) {
 // R223 (G4): one helper for the route, the tool path and the background
 // timer: compute the product report and emit aggregated SLO alert changes.
 const sloAlertStateFile = join(stores.config.home, 'slo-alert-state.json')
+// R610: per-tool anomaly alerts reuse the same 300 s timer and event store.
+const toolAlertStateFile = join(stores.config.home, 'tool-alert-state.json')
 async function collectProductReportWithAlerts(lang: 'pl' | 'en'): Promise<Awaited<ReturnType<typeof collectProductReport>>> {
   const outcomes = new OutcomeStore(stores.config.outcomesFile)
   const report = await ((await __lazyProductMetrics()).collectProductReport)({
@@ -44,6 +47,17 @@ async function collectProductReportWithAlerts(lang: 'pl' | 'en'): Promise<Awaite
     events: stores.events,
   }).catch(() => null)
   if (evaluation?.emitted) await notifyAlertResourceUpdated().catch(() => undefined)
+  try {
+    const traceEvents = await stores.traces.read({ limit: 5000 })
+    const toolEvaluation = await ((await __lazyToolAlerts()).evaluateToolAlertChanges)({
+      events: traceEvents,
+      stateFile: toolAlertStateFile,
+      record: (input) => stores.events.record(input),
+    })
+    if (toolEvaluation.emitted.length > 0) await notifyAlertResourceUpdated().catch(() => undefined)
+  } catch {
+    // Tool alerts never block product metrics or the scheduler.
+  }
   return report
 }
 
