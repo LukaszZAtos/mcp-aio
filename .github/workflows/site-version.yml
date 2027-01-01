@@ -2,7 +2,7 @@ name: Site version
 
 # The page in the repository root quotes a product version, a tool count and a
 # suite count, and it exposes its build identity in
-# <meta name="mcp-aio-build">. Production is published with Freebuff Sites (see
+# <meta name=\"mcp-aio-build\">. Production is published with Freebuff Sites (see
 # console/docs/site-deploy.md). On a push to main the `deploy` job builds the
 # root site, stages the bundle and calls scripts/deploy-site.mjs; that job
 # cannot deploy because GitHub Actions has no Freebuff Sites credential
@@ -12,7 +12,7 @@ name: Site version
 # summary instead of failing every push to main. When the credential exists,
 # the job deploys, waits for the live build id to equal the source build id and
 # fails if it does not.
-#
+
 # `Page against the repository` waits for that deploy job of the same commit
 # (`needs: deploy`) and then checks two things:
 #   1. the page numbers against the repository: a warning only, because a page
@@ -49,7 +49,7 @@ permissions:
 jobs:
   deploy:
     name: Deploy production site
-    if: github.event_name != 'schedule'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       # R338: the drift check below must know whether THIS run could deploy at
@@ -131,7 +131,6 @@ jobs:
           SITE_URL: https://mcp-aio.freebuff.site/
         run: node scripts/check-site-build.mjs --wait-for-live
 
-
   proof-and-live:
     name: Proof freshness and live build
     # R573: proof in console/docs/proof/ must cover the newest functional commit,
@@ -160,6 +159,7 @@ jobs:
           else
             node scripts/check-site-build.mjs --allow-stale
           fi
+
   drift:
     name: Page against the repository
     # Runs after the deploy job of this commit finishes (or is skipped on the

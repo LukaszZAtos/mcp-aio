@@ -20,6 +20,7 @@ const fetch = globalThis.fetch;
 
 const LANGUAGES = ['pl', 'en', 'de', 'es', 'fr', 'uk'];
 const BASE_URL = 'https://mcp-aio.freebuff.site';
+const EXPECTED_BUILD_ID = process.env.EXPECTED_BUILD_ID || '';
 
 async function fetchPage(lang) {
   const url = `${BASE_URL}/?lang=${lang}`;
@@ -49,8 +50,8 @@ async function main() {
 
     // Check build ID
     const buildId = parseBuildId(html);
-    if (buildId !== 'ca1e2cda23257cef') {
-      console.log(`  FAIL: Build ID meta is "${buildId}", expected "ca1e2cda23257cef"`);
+    if (buildId !== EXPECTED_BUILD_ID) {
+      console.log(`  FAIL: Build ID meta is "${buildId}", expected "${EXPECTED_BUILD_ID}"`);
       allPassed = false;
     } else {
       console.log(`  OK: Build ID meta = ${buildId}`);

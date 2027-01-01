@@ -1,0 +1,40 @@
+name: Live content check
+
+# R597: once a day, verify the live site's build id and watchlist content
+# against src/build-id.ts, including lazily loaded features.generated chunks.
+# Fails if the live page does not carry the expected build id or if the
+# watchlist SEP entries / conformance dates are missing from the bundles.
+# Runs on a schedule and on demand; never runs on push.
+
+on:
+  schedule:
+    - cron: '0 6 * * *'  # Runs daily at 6:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: live-content-check
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  live-content-check:
+    name: Live content check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Read expected build ID from src/build-id.ts
+        run: |
+          EXPECTED_BUILD=$(grep 'SITE_BUILD_ID' src/build-id.ts | sed "s/.*= *'//;s/'.*//" )
+          echo "EXPECTED_BUILD_ID=$EXPECTED_BUILD" >> "$GITHUB_ENV"
+          echo "Expected build ID: $EXPECTED_BUILD"
+      - name: Run live content check script
+        env:
+          SITE_URL: https://mcp-aio.freebuff.site/
+        run: node scripts/live-content-check.mjs
