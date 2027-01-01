@@ -1,14 +1,14 @@
 /* R604: measured live performance data for the console panel. Generated from real runs; do not hand-edit values. */
 export const PERFORMANCE_AUDIT_DATA = {
   "ok": true,
-  "generatedAt": "2027-01-01T10:18:41.072Z",
-  "source": "Lighthouse 12.6.1 median of 3 runs in GitHub Actions + real Chromium live measurement (Playwright, cache off, 4x CPU / Slow 4G on phone, CPU 1 / 10 Mbps on computer)",
+  "generatedAt": "2027-01-01T11:36:10.431Z",
+  "source": "Lighthouse 12.6.1 medians in GitHub Actions (desktop 3 runs, mobile 5 runs) + real Chromium live measurement (Playwright, cache off, 4x CPU / Slow 4G on phone, CPU 1 / 10 Mbps on computer)",
   "liveUrl": "https://mcp-aio.freebuff.site",
   "beforeBuildId": "35d4b19806eecc84",
-  "afterBuildId": "20f19218e7105dd1",
+  "afterBuildId": "68828452b8c9b40e",
   "ciRuns": {
     "before": 53120415354,
-    "after": 53123050915
+    "after": 53131474305
   },
   "measurement": {
     "mobile": "412x823 DPR 1.75, 4x CPU, Slow 4G (150 ms RTT, 1.6 Mbps down, 0.75 Mbps up); clicked #savings for INP",
@@ -69,25 +69,25 @@ export const PERFORMANCE_AUDIT_DATA = {
       "after": {
         "mobile": {
           "lighthouse": {
-            "performance": 90,
+            "performance": 96,
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 3175,
+            "lcpMs": 2318,
             "cls": 0,
-            "tbtMs": 9,
-            "ttfbMs": 152,
-            "weightBytes": 325179
+            "tbtMs": 0,
+            "ttfbMs": 26,
+            "weightBytes": 327228
           },
           "field": {
-            "lcpMs": 1588,
+            "lcpMs": 1196,
             "cls": 0,
-            "inpMs": 56,
-            "ttfbMs": 165,
-            "jsBytes": 86658,
+            "inpMs": 40,
+            "ttfbMs": 187,
+            "jsBytes": 88695,
             "fontBytes": 181268,
             "imageBytes": 25137,
-            "totalBytes": 311890
+            "totalBytes": 295400
           }
         },
         "desktop": {
@@ -96,21 +96,21 @@ export const PERFORMANCE_AUDIT_DATA = {
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 851,
+            "lcpMs": 815,
             "cls": 0,
             "tbtMs": 0,
-            "ttfbMs": 77,
-            "weightBytes": 370281
+            "ttfbMs": 33,
+            "weightBytes": 372233
           },
           "field": {
-            "lcpMs": 692,
+            "lcpMs": 392,
             "cls": 0.0009,
             "inpMs": 16,
-            "ttfbMs": 140,
-            "jsBytes": 86658,
+            "ttfbMs": 93,
+            "jsBytes": 88695,
             "fontBytes": 181268,
             "imageBytes": 70137,
-            "totalBytes": 356890
+            "totalBytes": 340400
           }
         }
       }
@@ -170,49 +170,49 @@ export const PERFORMANCE_AUDIT_DATA = {
       "after": {
         "mobile": {
           "lighthouse": {
-            "performance": 91,
+            "performance": 96,
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 3169,
+            "lcpMs": 2375,
             "cls": 0,
             "tbtMs": 0,
-            "ttfbMs": 137,
-            "weightBytes": 460213
+            "ttfbMs": 34,
+            "weightBytes": 463029
           },
           "field": {
-            "lcpMs": 1896,
+            "lcpMs": 1424,
             "cls": 0,
             "inpMs": 16,
-            "ttfbMs": 163,
-            "jsBytes": 89052,
+            "ttfbMs": 165,
+            "jsBytes": 91864,
             "fontBytes": 311768,
             "imageBytes": 25889,
-            "totalBytes": 446131,
+            "totalBytes": 429821,
             "inpBelow16ms": true
           }
         },
         "desktop": {
           "lighthouse": {
-            "performance": 99,
+            "performance": 98,
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 908,
-            "cls": 0,
+            "lcpMs": 962,
+            "cls": 0.0001,
             "tbtMs": 0,
-            "ttfbMs": 105,
-            "weightBytes": 506957
+            "ttfbMs": 130,
+            "weightBytes": 509762
           },
           "field": {
-            "lcpMs": 1104,
-            "cls": 0.0024,
+            "lcpMs": 884,
+            "cls": 0,
             "inpMs": 16,
-            "ttfbMs": 711,
-            "jsBytes": 89081,
+            "ttfbMs": 420,
+            "jsBytes": 91841,
             "fontBytes": 311768,
             "imageBytes": 72614,
-            "totalBytes": 492885
+            "totalBytes": 476523
           }
         }
       }
@@ -272,25 +272,25 @@ export const PERFORMANCE_AUDIT_DATA = {
       "after": {
         "mobile": {
           "lighthouse": {
-            "performance": 91,
+            "performance": 96,
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 3182,
-            "cls": 0,
+            "lcpMs": 2374,
+            "cls": 0.0032,
             "tbtMs": 0,
-            "ttfbMs": 134,
-            "weightBytes": 329170
+            "ttfbMs": 44,
+            "weightBytes": 331935
           },
           "field": {
-            "lcpMs": 1936,
+            "lcpMs": 1440,
             "cls": 0,
             "inpMs": 16,
-            "ttfbMs": 164,
-            "jsBytes": 88950,
+            "ttfbMs": 169,
+            "jsBytes": 91721,
             "fontBytes": 181268,
             "imageBytes": 26058,
-            "totalBytes": 315652,
+            "totalBytes": 299347,
             "inpBelow16ms": true
           }
         },
@@ -300,21 +300,21 @@ export const PERFORMANCE_AUDIT_DATA = {
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 813,
+            "lcpMs": 806,
             "cls": 0,
             "tbtMs": 0,
-            "ttfbMs": 65,
-            "weightBytes": 376029
+            "ttfbMs": 147,
+            "weightBytes": 378780
           },
           "field": {
-            "lcpMs": 532,
+            "lcpMs": 816,
             "cls": 0,
             "inpMs": 16,
-            "ttfbMs": 103,
-            "jsBytes": 89111,
+            "ttfbMs": 124,
+            "jsBytes": 91721,
             "fontBytes": 181268,
             "imageBytes": 72948,
-            "totalBytes": 362703
+            "totalBytes": 346237
           }
         }
       }
@@ -374,25 +374,25 @@ export const PERFORMANCE_AUDIT_DATA = {
       "after": {
         "mobile": {
           "lighthouse": {
-            "performance": 91,
+            "performance": 96,
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 3123,
-            "cls": 0,
+            "lcpMs": 2351,
+            "cls": 0.0032,
             "tbtMs": 0,
-            "ttfbMs": 102,
-            "weightBytes": 329085
+            "ttfbMs": 63,
+            "weightBytes": 331815
           },
           "field": {
-            "lcpMs": 1760,
+            "lcpMs": 1400,
             "cls": 0.0032,
             "inpMs": 16,
-            "ttfbMs": 169,
-            "jsBytes": 89018,
+            "ttfbMs": 160,
+            "jsBytes": 91799,
             "fontBytes": 181268,
             "imageBytes": 25944,
-            "totalBytes": 315498,
+            "totalBytes": 299311,
             "inpBelow16ms": true
           }
         },
@@ -402,21 +402,21 @@ export const PERFORMANCE_AUDIT_DATA = {
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 857,
+            "lcpMs": 909,
             "cls": 0,
             "tbtMs": 0,
-            "ttfbMs": 43,
-            "weightBytes": 376427
+            "ttfbMs": 181,
+            "weightBytes": 379209
           },
           "field": {
-            "lcpMs": 648,
+            "lcpMs": 676,
             "cls": 0,
             "inpMs": 16,
-            "ttfbMs": 110,
-            "jsBytes": 89018,
+            "ttfbMs": 98,
+            "jsBytes": 91799,
             "fontBytes": 181268,
             "imageBytes": 73370,
-            "totalBytes": 362924
+            "totalBytes": 346737
           }
         }
       }
@@ -476,25 +476,25 @@ export const PERFORMANCE_AUDIT_DATA = {
       "after": {
         "mobile": {
           "lighthouse": {
-            "performance": 91,
+            "performance": 96,
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 3207,
-            "cls": 0,
+            "lcpMs": 2363,
+            "cls": 0.0011,
             "tbtMs": 0,
-            "ttfbMs": 171,
-            "weightBytes": 329392
+            "ttfbMs": 35,
+            "weightBytes": 332197
           },
           "field": {
-            "lcpMs": 1884,
-            "cls": 0,
+            "lcpMs": 1396,
+            "cls": 0.0011,
             "inpMs": 16,
-            "ttfbMs": 163,
-            "jsBytes": 89023,
+            "ttfbMs": 159,
+            "jsBytes": 91844,
             "fontBytes": 181268,
             "imageBytes": 26145,
-            "totalBytes": 315819,
+            "totalBytes": 299557,
             "inpBelow16ms": true
           }
         },
@@ -504,21 +504,22 @@ export const PERFORMANCE_AUDIT_DATA = {
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 908,
+            "lcpMs": 866,
             "cls": 0,
             "tbtMs": 0,
-            "ttfbMs": 50,
-            "weightBytes": 376657
+            "ttfbMs": 150,
+            "weightBytes": 379599
           },
           "field": {
-            "lcpMs": 460,
-            "cls": 0.0002,
+            "lcpMs": 488,
+            "cls": 0,
             "inpMs": 16,
-            "ttfbMs": 90,
-            "jsBytes": 89045,
+            "ttfbMs": 97,
+            "jsBytes": 91844,
             "fontBytes": 181268,
             "imageBytes": 73489,
-            "totalBytes": 363170
+            "totalBytes": 346901,
+            "inpBelow16ms": true
           }
         }
       }
@@ -578,25 +579,25 @@ export const PERFORMANCE_AUDIT_DATA = {
       "after": {
         "mobile": {
           "lighthouse": {
-            "performance": 91,
+            "performance": 96,
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 3177,
+            "lcpMs": 2345,
             "cls": 0,
             "tbtMs": 0,
-            "ttfbMs": 96,
-            "weightBytes": 327630
+            "ttfbMs": 64,
+            "weightBytes": 330671
           },
           "field": {
-            "lcpMs": 1932,
+            "lcpMs": 1388,
             "cls": 0,
             "inpMs": 16,
-            "ttfbMs": 166,
-            "jsBytes": 89434,
+            "ttfbMs": 162,
+            "jsBytes": 92378,
             "fontBytes": 181268,
             "imageBytes": 23216,
-            "totalBytes": 314239,
+            "totalBytes": 297162,
             "inpBelow16ms": true
           }
         },
@@ -606,21 +607,21 @@ export const PERFORMANCE_AUDIT_DATA = {
             "accessibility": 100,
             "bestPractices": 100,
             "seo": 100,
-            "lcpMs": 880,
+            "lcpMs": 877,
             "cls": 0,
             "tbtMs": 0,
-            "ttfbMs": 46,
-            "weightBytes": 373183
+            "ttfbMs": 111,
+            "weightBytes": 376095
           },
           "field": {
-            "lcpMs": 504,
+            "lcpMs": 412,
             "cls": 0,
             "inpMs": 16,
-            "ttfbMs": 52,
-            "jsBytes": 89502,
+            "ttfbMs": 49,
+            "jsBytes": 92400,
             "fontBytes": 181268,
             "imageBytes": 68726,
-            "totalBytes": 359717
+            "totalBytes": 342694
           }
         }
       }

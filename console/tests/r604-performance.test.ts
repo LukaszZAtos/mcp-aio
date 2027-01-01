@@ -130,7 +130,7 @@ assert.ok(/"?afterBuildId"?:\s*['"][0-9a-f]{16}['"]/.test(reportSource), 'data r
 for (const lang of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
   assert.ok(reportSource.includes(`"lang": "${lang}"`), `data has a ${lang} page row`)
 }
-assert.match(reportSource, /"ciRuns":\s*\{\s*"before":\s*53120415354,\s*"after":\s*53123050915\s*\}/, 'data records the Lighthouse run ids')
+assert.match(reportSource, /"ciRuns":\s*\{\s*"before":\s*53120415354,\s*"after":\s*53131474305\s*\}/, 'data records the Lighthouse run ids')
 const route = read('console/src/server/routes/r604-routes.ts')
 assert.ok(route.includes("app.get('/api/performance/audit', requireScope('traces:read')"), 'route is read-only and scoped to traces:read')
 assert.ok(route.includes("from '../r604-performance.data.js'"), 'route reads the server-side data module')
