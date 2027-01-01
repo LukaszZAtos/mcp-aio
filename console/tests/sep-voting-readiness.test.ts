@@ -88,7 +88,7 @@ assert.ok(SEP_2598_SOURCES.some((url) => url.includes('voting.modelcontextprotoc
 const coverage = requirement('sep3676.output-schema-every-tool')
 assert.equal(coverage.state, inventory.withOutputSchema === inventory.totalTools ? 'have' : 'partial')
 assert.ok(coverage.evidence.includes(`${inventory.withOutputSchema}/${inventory.totalTools}`))
-assert.ok(coverage.evidence.includes(`${inventory.missingOutputSchema} bez`))
+assert.ok(coverage.evidence.includes(`${inventory.missingOutputSchema} without`))
 assert.match(coverage.decision ?? '', /Final/)
 
 const resultSwitch = requirement('sep3676.result-and-result-schema')
@@ -99,7 +99,7 @@ assert.match(resultSwitch.decision ?? '', /Final/)
 
 const selfContained = requirement('sep3676.self-contained-output-schemas')
 assert.equal(selfContained.state, inventory.withOutputSchema === inventory.totalTools ? 'have' : 'partial')
-assert.ok(selfContained.evidence.includes(`${inventory.schemasWithExternalRef} z zewnętrznym $ref`))
+assert.ok(selfContained.evidence.includes(`${inventory.schemasWithExternalRef} with external $ref`))
 
 const errorShape = requirement('sep3676.error-shape')
 assert.equal(errorShape.state, 'partial')
@@ -119,7 +119,7 @@ assert.ok(audience.evidence.includes(`${inventory.schemasWithAudience} outputSch
 const clientUrns = requirement('sep3676.client-offline-builtin-urns')
 assert.equal(clientUrns.state, 'missing')
 assert.equal(clientUrns.applicable, false)
-assert.match(clientUrns.decision ?? '', /Nie dotyczy/)
+assert.match(clientUrns.decision ?? '', /Not applicable/)
 
 const adoptionSwitch = requirement('sep3676.adoption-revision-switch')
 assert.equal(adoptionSwitch.state, 'missing')
@@ -141,7 +141,7 @@ assert.ok(standard.evidence.includes('streamable-http'))
 
 const standardOnly = requirement('sep2598.standard-only-no-new-requirements')
 assert.equal(standardOnly.state, 'have')
-assert.ok(standardOnly.evidence.includes('brak'))
+assert.ok(standardOnly.evidence.includes('none'))
 
 const publicHttp = requirement('sep2598.public-streamable-http')
 assert.equal(publicHttp.state, 'have')
@@ -150,13 +150,13 @@ assert.ok(publicHttp.evidence.includes('/mcp'))
 const customModel = requirement('sep2598.custom-transport-data-model')
 assert.equal(customModel.state, 'missing')
 assert.equal(customModel.applicable, false)
-assert.match(customModel.decision ?? '', /Nie dotyczy/)
+assert.match(customModel.decision ?? '', /Not applicable/)
 assert.match(customModel.decision ?? '', /SEP-3498/)
 
 const sdkInterface = requirement('sep2598.tier1-sdk-interface')
 assert.equal(sdkInterface.applicable, false)
-assert.match(sdkInterface.decision ?? '', /Nie dotyczy/)
-assert.match(sdkInterface.evidence, /SDK MCP/)
+assert.match(sdkInterface.decision ?? '', /Not applicable/)
+assert.match(sdkInterface.evidence, /MCP SDK/)
 
 const customConformance = requirement('sep2598.custom-wire-conformance')
 assert.equal(customConformance.applicable, false)
