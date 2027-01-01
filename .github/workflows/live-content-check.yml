@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: live-content-check
+  group: live-content-check-${{ github.workflow }}
   cancel-in-progress: true
 
 permissions:

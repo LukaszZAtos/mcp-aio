@@ -86,6 +86,8 @@ Per-task raw summary (full output tokens are larger when more facts are found; r
 
 ## Commits, CI, deploy and live check
 
+- CI fix after the first R593 run (`Operator console suites (3/4)` failed `ci-concurrency-groups.test.ts` on the R597 workflow): `.github/workflows/live-content-check.yml` now uses `group: live-content-check-${{ github.workflow }}` so the workflow name is part of its concurrency group.
+
 - Functional change: commit pending first push.
 - CI: success not yet recorded.
 - Production deploy: success not yet recorded.
