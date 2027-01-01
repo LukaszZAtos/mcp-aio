@@ -1,4 +1,4 @@
-# Round 43 task queue - R581-R593 delivered, queue R594 (1 January 2027)
+# Round 43 task queue - R581-R593 and R598 delivered, queue R599 (1 January 2027)
 
 **Date:** 2026-12-31 (updated at the end of round R590; R586 compact header fix, R587 Access budget, R588 SEP-2792 descriptions, R589 tool definition hash gate, R590 header metering follow-up, R591 per-key hard cost limit and R592 deterministic context pack in a hard token limit delivered).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
@@ -69,6 +69,11 @@ The round nested both security/cost items from the queue and renumbered the rema
 | **R593** | Token savings and quality measurement | `costs` | P2 | Measure token savings and answer quality after R592 so context-pack reductions do not hide quality regressions. | R592 |
 
 Skill marketplace polish and a separate site demo of the marketplace remain candidates for a later round unless the owner promotes them above the R592-R593 queue.
+
+
+## R598 - Adaptive per-source context pack budget (delivered)
+
+Delivered in R598: fixed the measured R593 limitation where fixed section priority spent the 900-token limit on handovers and reached 0/6 trace tasks. `context-pack.ts` now reserves minimum shares per non-empty source (20% handovers, 24% prompts, 24% traces), returns empty-source budget to the remaining sources, caps one item at 50% of the hard limit, splits the remainder adaptively from query overlap, available data and importance, and sorts section priority by allocated budget. Token counts use `gpt-tokenizer` `r50k_base` via `getTokenCountFn()` and equal the tokenizer to the token; limits 200/4000 are never exceeded. Hard limit 900 and `POST /api/context-packs/build` are unchanged. New `console/tests/r598-context-pack-allocation.test.ts` covers minimum shares, single-source cap, empty-source return, adaptive priority, exact tokenizer equality, limits 200/4000 and determinism; updated `r592-context-pack.test.ts` still passes. Reran the same 24 tasks/corpus via `console/scripts/r598-context-pack-bench.mts`: before R593 pack 1166.29 input tokens, 92.76% saving, 75% relevance, 6 missed critical, 0/6 traces; after R598 pack 853.88 input tokens, 94.70% saving (median 94.79%, p95 94.97%), 95.83% relevance, 1 missed critical, 6/6 traces; 23/24 tasks pass. Full 100% and clip 58.33% unchanged. No model key (`EVAL_MODEL_API_KEY`): model billing/latency/answer quality not measured. CSV/JSON `console/docs/proof/R598-token-savings.{csv,json}`, proof `console/docs/proof/R598-token-savings.md`, site table in `#context-optimizer` in six languages with round/trace columns and explicit R593 before → R598 after rows, R593 baseline files preserved. Queue continues R599.
 
 ## R593 - Real-data context pack token savings and quality benchmark (delivered)
 

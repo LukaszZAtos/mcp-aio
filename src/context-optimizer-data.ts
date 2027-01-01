@@ -1,4 +1,5 @@
 import contextPackBenchmark from './context-pack-benchmark.generated.json'
+import contextPackBenchmarkR598 from './context-pack-benchmark-r598.generated.json'
 
 /*
   R244: repository facts for the R225 context optimizer site block.
@@ -117,3 +118,11 @@ export const CONTEXT_PACK_MEASUREMENT = {
   explicitly marked unmeasured because no model key was present.
 */
 export const CONTEXT_PACK_BENCHMARK = contextPackBenchmark
+
+/*
+  R598: same 24-task benchmark rerun with adaptive per-source token allocation.
+  The R593 baseline stays in CONTEXT_PACK_BENCHMARK and R593 proof files for
+  the explicit before/after comparison. Raw CSV/JSON for both rounds live in
+  console/docs/proof/R598-token-savings.{csv,json}.
+*/
+export const CONTEXT_PACK_BENCHMARK_R598 = contextPackBenchmarkR598

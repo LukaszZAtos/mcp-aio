@@ -36,6 +36,7 @@ import {
   normalizeContextPackLimit,
   type ContextPackSourceItem,
 } from '../agent-env-mcp-server/src/lib/context-pack.js'
+import { measureTokens } from '../agent-env-mcp-server/src/lib/token-count.js'
 import { ContextPackStore } from '../agent-env-mcp-server/src/store/context-pack.js'
 import { HandoverStore } from '../agent-env-mcp-server/src/store/handovers.js'
 import { PromptHistoryStore } from '../agent-env-mcp-server/src/store/prompt-history.js'
@@ -90,59 +91,76 @@ try {
     },
   ]
   const input = { query: 'memory deploy gates', projectId: 'alpha', period: '7d' as const, sources }
-  const a = buildContextPack({ ...input, limitTokens: 400 })
-  const b = buildContextPack({ ...input, limitTokens: 400 })
+  const a = await buildContextPack({ ...input, limitTokens: 400 })
+  const b = await buildContextPack({ ...input, limitTokens: 400 })
   assert.equal(a.package, b.package, 'same sources and limit give the same package')
   assert.equal(a.hash, b.hash, 'same sources and limit give the same hash')
   assert.equal(a.hash, createHash('sha256').update(a.package, 'utf8').digest('hex'), 'hash is SHA-256 of the exact package')
   assert.equal(a.bytes, Buffer.byteLength(a.package, 'utf8'))
-  assert.equal(a.usedTokens, Math.ceil(a.package.length / 4), 'token counter is ceil(chars/4)')
+  const aCount = await measureTokens(a.package)
+  assert.equal(a.usedTokens, aCount.tokens, 'used tokens match gpt-tokenizer r50k_base exactly')
+  assert.equal(a.tokensMeasured, true, 'pack tokens are measured with the tokenizer')
+  assert.ok(a.tokenEstimate.includes('r50k_base'), 'pack names the tokenizer')
+  assert.equal(a.allocation.adaptive, true)
+  assert.ok(a.allocation.sectionBudgetTokens > 0)
   assert.ok(a.hash.length === 64)
   assert.ok(a.clippedSections >= 1 && a.clippedItems >= 1, 'tight limit clips sections and items')
   assert.deepEqual(
     a.sections.map((section) => section.id),
     ['handovers', 'prompts', 'traces'],
-    'section priority is handovers > prompts > traces',
+    'sections are reported in source order with adaptive priority values',
+  )
+  assert.deepEqual(
+    [...a.sections].map((section) => section.priority).sort(),
+    [1, 2, 3],
+    'adaptive section priority is a permutation of ranks 1..3',
+  )
+  assert.deepEqual(
+    [...a.sections].sort((left, right) => left.priority - right.priority).map((section) => section.budgetTokens),
+    [...a.sections].map((section) => section.budgetTokens).sort((left, right) => right - left),
+    'rank 1 has the largest allocated budget',
   )
 
   for (const limit of [200, 240, 300, 400, 800, 1200]) {
-    const built = buildContextPack({ ...input, limitTokens: limit })
+    const built = await buildContextPack({ ...input, limitTokens: limit })
     assert.equal(built.limitTokens, limit)
     assert.ok(built.usedTokens <= limit, `limit ${limit}: used ${built.usedTokens} never exceeds the hard limit`)
     assert.equal(built.remainingTokens, limit - built.usedTokens)
-    assert.equal(built.usedTokens, Math.ceil(built.package.length / 4))
+    const builtCount = await measureTokens(built.package)
+    assert.equal(built.usedTokens, builtCount.tokens, `limit ${limit}: used tokens match gpt-tokenizer`)
+    assert.equal(built.tokensMeasured, true)
     assert.ok(built.clipped.every((item) => item.reason === 'budget' || item.reason === 'trimmed-to-fit'))
     if (built.clippedItems > 0) {
       assert.ok(built.clipped.some((item) => ['handovers', 'prompts', 'traces'].includes(item.section)))
     }
   }
 
-  const tight = buildContextPack({ ...input, limitTokens: 200 })
+  const tight = await buildContextPack({ ...input, limitTokens: 200 })
   const handoverSection = tight.sections.find((section) => section.id === 'handovers')!
   const traceSection = tight.sections.find((section) => section.id === 'traces')!
-  assert.equal(handoverSection.included, 1, 'tight limit keeps the handover first')
-  assert.equal(traceSection.included, 0, 'tight limit drops lower-priority traces')
-  assert.ok(tight.clipped.some((item) => item.section === 'traces' && item.reason === 'budget'), 'dropped trace has budget reason')
-  assert.ok(tight.clipped.some((item) => item.reason === 'trimmed-to-fit'), 'shortened item has trimmed-to-fit reason')
+  assert.ok(tight.includedItems >= 1, 'tight limit includes at least one item from the adaptive allocation')
+  assert.ok(traceSection.minTokens > 0 && traceSection.budgetTokens >= traceSection.minTokens, 'trace source gets its minimum share')
+  assert.ok(handoverSection.minTokens > 0 && handoverSection.budgetTokens >= handoverSection.minTokens, 'handover source gets its minimum share')
+  assert.ok(tight.clipped.some((item) => item.reason === 'trimmed-to-fit' || item.reason === 'budget'), 'tight limit records clipping reasons')
 
-  const wide = buildContextPack({ ...input, limitTokens: 1400 })
+  const wide = await buildContextPack({ ...input, limitTokens: 1400 })
   assert.equal(wide.clippedItems, 0, 'wide limit clips nothing')
   assert.equal(wide.clippedSections, 0)
   assert.ok(wide.package.includes('sk-r592-unit-secret') === false, 'secret-like token is redacted')
   assert.ok(wide.package.includes('[REDACTED') || wide.package.includes('***') || wide.package.includes('<redacted'), 'redaction marker is present')
 
-  const withQuery = buildContextPack({ ...input, query: 'memory_get failure', limitTokens: 1400 })
+  const withQuery = await buildContextPack({ ...input, query: 'memory_get failure', limitTokens: 1400 })
   assert.notEqual(withQuery.hash, wide.hash, 'different query changes the package and hash')
   assert.equal(withQuery.query, 'memory_get failure')
 
-  const normalized = buildContextPack({ ...input, limitTokens: 50 })
+  const normalized = await buildContextPack({ ...input, limitTokens: 50 })
   assert.equal(normalized.limitTokens, CONTEXT_PACK_DEFAULT_LIMIT, 'below-minimum limit falls back to the default hard limit')
   assert.equal(normalizeContextPackLimit(4000), 4000)
   assert.equal(normalizeContextPackLimit(4001), null, 'over-maximum limit is rejected')
 
   // Empty input: a valid header only, no items, no clipping, same hash each time.
-  const empty = buildContextPack({ limitTokens: 200, sources: [] })
-  const emptyAgain = buildContextPack({ limitTokens: 200, sources: [] })
+  const empty = await buildContextPack({ limitTokens: 200, sources: [] })
+  const emptyAgain = await buildContextPack({ limitTokens: 200, sources: [] })
   assert.equal(empty.usedTokens <= 200, true, 'empty input stays inside the hard limit')
   assert.equal(empty.includedItems, 0)
   assert.equal(empty.clippedItems, 0)
@@ -179,17 +197,18 @@ try {
       importance: 0.4,
     })),
   ]
-  const big = buildContextPack({ query: 'handover blocker', limitTokens: 200, sources: bigSources })
-  const bigAgain = buildContextPack({ query: 'handover blocker', limitTokens: 200, sources: bigSources })
+  const big = await buildContextPack({ query: 'handover blocker', limitTokens: 200, sources: bigSources })
+  const bigAgain = await buildContextPack({ query: 'handover blocker', limitTokens: 200, sources: bigSources })
   assert.equal(big.usedTokens <= 200, true, 'very large input never exceeds the hard limit')
   assert.equal(big.candidateItems, 901)
   assert.equal(big.hash, bigAgain.hash, 'very large input gives the same hash each time')
   const bigHandover = big.sections.find((section) => section.id === 'handovers')!
   const bigPrompts = big.sections.find((section) => section.id === 'prompts')!
-  assert.equal(bigHandover.included, 1, 'critical handover is included on very large input')
+  assert.equal(bigHandover.included >= 1, true, 'critical handover is included on very large input')
   assert.ok(big.package.includes('[handovers:h-critical]'), 'critical handover text is present')
-  assert.equal(bigPrompts.included, 0, 'lower-priority prompts are clipped before the critical handover')
+  assert.ok(bigPrompts.budgetTokens >= bigPrompts.minTokens && bigPrompts.minTokens > 0, 'prompt source keeps its minimum share')
   assert.ok(big.clippedItems > 0)
+  assert.ok(big.sourceTokens > 0)
   console.log('PASS R592 unit: deterministic package/hash, hard limit, priority, clipped reasons, redaction, empty and very large input')
 } finally {
   await rm(unitDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
@@ -220,7 +239,7 @@ try {
   resolved = await store.resolveLimit(900, {})
   assert.equal(resolved.limitTokens, 900)
   assert.equal(resolved.source, 'default')
-  const built = buildContextPack({
+  const built = await buildContextPack({
     limitTokens: 300,
     sources: [
       {
@@ -475,7 +494,7 @@ try {
   assert.ok(p1.package.includes('Alpha release handover'), 'alpha handover text is in the package')
   assert.ok(!p1.package.includes('Beta release'), 'beta sources are filtered out by project')
   assert.ok(!p1.package.includes('Beta project'), 'beta handover text is filtered out')
-  assert.equal(p1.usedTokens, Math.ceil(p1.package.length / 4))
+  assert.equal(p1.usedTokens, (await measureTokens(p1.package)).tokens, 'preview used tokens match gpt-tokenizer')
   assert.ok(p1.usedTokens <= p1.limitTokens)
   assert.equal(p1.hash.length, 64)
   assert.ok(preview1.body.projects.includes('alpha') && preview1.body.projects.includes('beta'))
@@ -549,7 +568,7 @@ try {
   assert.ok(saved.id, 'stored pack has an id')
   assert.equal(saved.hash, built.body.preview.hash)
   assert.equal(saved.bytes, Buffer.byteLength(saved.package, 'utf8'))
-  assert.equal(saved.usedTokens, Math.ceil(saved.package.length / 4))
+  assert.equal(saved.usedTokens, (await measureTokens(saved.package)).tokens, 'stored pack used tokens match gpt-tokenizer')
   assert.ok(saved.usedTokens <= 230, 'requested budget is a hard limit')
   assert.equal(saved.limitTokens, 230)
   assert.equal(saved.limitSource, 'request')
@@ -631,7 +650,7 @@ try {
   assert.equal(cliJson1.sentToModel, false, 'CLI counts the pack without sending it to a model')
   assert.equal(cliJson1.limitTokens, 250, 'CLI --limit lowers the active limit')
   assert.ok(cliJson1.usedTokens <= 250)
-  assert.equal(cliJson1.usedTokens, Math.ceil(String(cliJson1.package).length / 4))
+  assert.equal(cliJson1.usedTokens, (await measureTokens(String(cliJson1.package))).tokens, 'CLI used tokens match gpt-tokenizer')
   assert.ok(cliJson1.clippedSections >= 1)
   assert.equal(cliJson1.packId, null, 'CLI without --save does not store a pack')
   const cli2 = await runCli(['--query', 'release', '--project', 'alpha', '--period', 'all', '--limit', '250', '--json', '--save'])

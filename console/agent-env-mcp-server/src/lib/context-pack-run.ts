@@ -173,7 +173,7 @@ export async function buildContextPackFromStores(input: {
     period,
     nowMs: input.nowMs,
   })
-  const built = buildContextPack({
+  const built = await buildContextPack({
     query: input.query ?? '',
     limitTokens: limit.limitTokens,
     projectId,

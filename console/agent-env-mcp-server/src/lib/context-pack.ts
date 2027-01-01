@@ -1,24 +1,41 @@
 /**
- * R592: deterministic context pack within one hard token limit.
+ * R592/R598: deterministic context pack within one hard token limit.
  *
- * The pack is built from prompt history, handovers and traces. Section priority
- * is fixed (handovers, prompts, traces). Inside one section the newest and most
- * important items come first. Every byte in the package is redacted, the token
- * count uses the same local ceil(chars / 4) estimate as R225, and the final
- * package is checked against the hard limit before it is returned. The hash is
- * SHA-256 of the exact package text, so the same history, traces and limit give
- * the same package and hash without depending on the wall clock.
+ * R598 gives each source section a minimum share of the hard limit and splits
+ * the remainder adaptively by query overlap, available data and item
+ * importance. A section with no data gives its share back to the others. No
+ * single source may use more than half of the hard limit. Token counts come
+ * from the same lazy gpt-tokenizer r50k_base path as server traces; the final
+ * package never exceeds the hard limit. The hash is SHA-256 of the exact
+ * package text, so the same history, traces, query and limit give the same
+ * package and hash without depending on the wall clock.
  */
 import { createHash } from 'node:crypto'
 
-import { estimateTokens, tokenizeContext } from './context-optimizer.js'
+import { tokenizeContext } from './context-optimizer.js'
 import { redactText } from './redact.js'
+import {
+  TOKENIZER_ENCODING,
+  TOKENIZER_NAME,
+  TOKENIZER_VERSION,
+  getTokenCountFn,
+  type CountFn,
+} from './token-count.js'
 
 export const CONTEXT_PACK_VERSION = 1
 export const CONTEXT_PACK_DEFAULT_LIMIT = 900
 export const CONTEXT_PACK_MIN_LIMIT = 200
 export const CONTEXT_PACK_MAX_LIMIT = 4000
 export const CONTEXT_PACK_PERIODS = ['24h', '7d', '30d', 'all'] as const
+
+/** Minimum share of the section budget reserved for each non-empty source. */
+export const CONTEXT_PACK_SECTION_MIN_SHARE = {
+  handovers: 0.2,
+  prompts: 0.24,
+  traces: 0.24,
+} as const
+/** No single source line may use more than this share of the hard limit. */
+export const CONTEXT_PACK_MAX_SINGLE_SOURCE_SHARE = 0.5
 
 export type ContextPackPeriod = (typeof CONTEXT_PACK_PERIODS)[number]
 export type ContextPackSectionId = 'handovers' | 'prompts' | 'traces'
@@ -46,11 +63,20 @@ export interface ContextPackClippedItem {
 
 export interface ContextPackSectionInfo {
   id: ContextPackSectionId
+  /** Adaptive rank: 1 is the section with the largest allocated budget. */
   priority: number
   candidates: number
   included: number
   clipped: number
   tokens: number
+  /** Reserved minimum share for this non-empty source (0 when empty). */
+  minTokens: number
+  /** Final token budget allocated to this section (0 when empty). */
+  budgetTokens: number
+  /** Adaptive budget share of the section budget, in percent. */
+  budgetSharePct: number
+  /** Demand score used to split the remainder (0 when empty). */
+  demand: number
 }
 
 export interface BuiltContextPack {
@@ -64,7 +90,12 @@ export interface BuiltContextPack {
   limitTokens: number
   remainingTokens: number
   utilizationPct: number
-  tokenEstimate: 'ceil(chars/4)'
+  tokenEstimate: string
+  tokensMeasured: boolean
+  tokenizer: string
+  tokenizerEncoding: string
+  tokenizerVersion: string
+  tokenEstimateReason?: string
   query: string
   projectId: string | null
   period: ContextPackPeriod
@@ -77,12 +108,19 @@ export interface BuiltContextPack {
   clipped: ContextPackClippedItem[]
   sourceCounts: Record<ContextPackSectionId, number>
   truncated: boolean
+  allocation: {
+    headerTokens: number
+    sectionBudgetTokens: number
+    minShare: Record<ContextPackSectionId, number>
+    maxSingleSourceShare: number
+    adaptive: true
+  }
 }
 
-const SECTION_META: Record<ContextPackSectionId, { priority: number; label: string }> = {
-  handovers: { priority: 1, label: 'Handovers' },
-  prompts: { priority: 2, label: 'Prompts' },
-  traces: { priority: 3, label: 'Traces' },
+const SECTION_META: Record<ContextPackSectionId, { label: string }> = {
+  handovers: { label: 'Handovers' },
+  prompts: { label: 'Prompts' },
+  traces: { label: 'Traces' },
 }
 const SECTION_ORDER: ContextPackSectionId[] = ['handovers', 'prompts', 'traces']
 const MAX_CANDIDATES_PER_SECTION: Record<ContextPackSectionId, number> = {
@@ -129,40 +167,59 @@ function timestampMs(timestamp: string | null | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-function truncateToTokenLimit(text: string, limit: number): string {
-  if (estimateTokens(text) <= limit) return text
+function truncateToTokenLimit(text: string, limit: number, measure: CountFn): string {
+  if (measure(text) <= limit) return text
   let lo = 0
   let hi = text.length
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2)
-    if (estimateTokens(text.slice(0, mid)) <= limit) lo = mid
+    if (measure(text.slice(0, mid)) <= limit) lo = mid
     else hi = mid - 1
   }
   return text.slice(0, Math.max(0, lo))
 }
 
-export function buildContextPack(input: {
+export async function buildContextPack(input: {
   query?: string
   limitTokens: number
   projectId?: string | null
   period?: ContextPackPeriod
   sources: ContextPackSourceItem[]
   extraSecrets?: string[]
-}): BuiltContextPack {
+}): Promise<BuiltContextPack> {
   const extraSecrets = input.extraSecrets ?? []
   const limit = normalizeContextPackLimit(input.limitTokens) ?? CONTEXT_PACK_DEFAULT_LIMIT
   const period = normalizeContextPackPeriod(input.period)
   const projectId = clean(input.projectId ?? '', extraSecrets, 64) || null
   const query = clean(input.query ?? '', extraSecrets, MAX_QUERY_CHARS)
-  const queryTerms = tokenizeContext(query).slice(0, 16)
+  const baseQueryTerms = tokenizeContext(query).slice(0, 16)
+  const numericQueryTerms = [...new Set(query.match(/\d+/g) ?? [])].filter(
+    (term) => !baseQueryTerms.includes(term),
+  )
+  const queryTerms = [...baseQueryTerms, ...numericQueryTerms].slice(0, 24)
+  const textHasTerm = (textLower: string, term: string): boolean =>
+    /^\d+$/.test(term) ? new RegExp(`(?:^|\\D)${term}(?:\\D|$)`).test(textLower) : textLower.includes(term)
   const sourceCounts: Record<ContextPackSectionId, number> = { handovers: 0, prompts: 0, traces: 0 }
+
+  let countFn: CountFn | null = null
+  let tokenizerFailure: string | null = null
+  try {
+    countFn = await getTokenCountFn()
+  } catch (error) {
+    tokenizerFailure = `tokenizer unavailable (${TOKENIZER_NAME} ${TOKENIZER_ENCODING}@${TOKENIZER_VERSION}): ${
+      error instanceof Error ? error.message : String(error)
+    }`
+  }
+  const measure: CountFn = (text) =>
+    countFn ? Math.max(0, Math.trunc(countFn(text))) : Math.max(0, Math.ceil(text.length / 4))
+  const tokensMeasured = countFn !== null
 
   const prepared = input.sources.map((source) => {
     const title = clean(source.title, extraSecrets, MAX_TITLE_CHARS) || source.section
     const body = clean(source.body, extraSecrets, MAX_BODY_CHARS)
     const sourceId = clean(source.id, extraSecrets, 80) || 'item'
     const textLower = `${title} ${body} ${sourceId}`.toLowerCase()
-    const matched = queryTerms.filter((term) => textLower.includes(term))
+    const matched = queryTerms.filter((term) => textHasTerm(textLower, term))
     const overlap = queryTerms.length > 0 ? matched.length / queryTerms.length : 0
     const sourceTimestamp = clean(source.timestamp ?? '', extraSecrets, 40) || null
     const importance = typeof source.importance === 'number' && Number.isFinite(source.importance)
@@ -198,7 +255,10 @@ export function buildContextPack(input: {
         item.timestampMs !== null && maxTimestamp !== undefined
           ? clamp(1 - Math.max(0, maxTimestamp - item.timestampMs) / (30 * 24 * 60 * 60 * 1000), 0, 1)
           : 0
-      const score = Math.round((item.importance + 0.35 * recency + 0.25 * item.overlap) * 10_000) / 10_000
+      // R598: query overlap is the strongest ranking signal so a specific
+      // request reaches its matching source even when older or less important
+      // than recent failures. Importance and recency still break ties.
+      const score = Math.round((0.25 * item.importance + 0.25 * recency + 0.65 * item.overlap) * 10_000) / 10_000
       return { ...item, score }
     })
     scored.sort(
@@ -212,7 +272,9 @@ export function buildContextPack(input: {
   }
 
   const sourceTokens = prepared.reduce(
-    (sum, item) => sum + estimateTokens(`- [${item.section}:${item.id}] ${item.timestamp ?? 'unknown-time'} | ${item.title}: ${item.body}`),
+    (sum, item) =>
+      sum +
+      measure(`- [${item.section}:${item.id}] ${item.timestamp ?? 'unknown-time'} | ${item.title}: ${item.body}`),
     0,
   )
 
@@ -220,48 +282,125 @@ export function buildContextPack(input: {
   packageText += `\nQuery: ${query || '(none)'}`
   packageText += `\nProject: ${projectId ?? '(all)'}`
   packageText += `\nPeriod: ${period}`
-  packageText += `\nPriority: handovers > prompts > traces; newest and most important first.`
+  packageText += `\nPriority: adaptive section budgets (minimum per source, remainder from query overlap and available data).`
+  const headerTokens = measure(packageText)
+  const sectionBudgetTokens = Math.max(0, limit - headerTokens)
 
+  const demands = {} as Record<ContextPackSectionId, number>
+  const minTokens = {} as Record<ContextPackSectionId, number>
+  const budgetTokens = {} as Record<ContextPackSectionId, number>
+  const nonEmptySections: ContextPackSectionId[] = []
+  for (const section of SECTION_ORDER) {
+    const items = rankedBySection.get(section) ?? []
+    if (items.length === 0) {
+      demands[section] = 0
+      minTokens[section] = 0
+      budgetTokens[section] = 0
+      continue
+    }
+    nonEmptySections.push(section)
+    const top = items.slice(0, 8)
+    const topOverlap = Math.max(...top.map((item) => item.overlap))
+    const avgOverlap = top.reduce((sum, item) => sum + item.overlap, 0) / top.length
+    const querySignal = queryTerms.length > 0 ? clamp(topOverlap * 0.7 + avgOverlap * 0.3, 0, 1) : 0
+    const availability = clamp(Math.log1p(items.length) / Math.log1p(80), 0, 1)
+    const importance = clamp(top.reduce((sum, item) => sum + Math.min(1, item.importance / 2), 0) / top.length, 0, 1)
+    demands[section] = Math.round((0.1 + 0.55 * querySignal + 0.25 * availability + 0.1 * importance) * 10_000) / 10_000
+    minTokens[section] = Math.floor(sectionBudgetTokens * CONTEXT_PACK_SECTION_MIN_SHARE[section])
+  }
+
+  const minSum = nonEmptySections.reduce((sum, section) => sum + minTokens[section], 0)
+  const remainder = Math.max(0, sectionBudgetTokens - minSum)
+  const demandSum = nonEmptySections.reduce((sum, section) => sum + demands[section], 0)
+  const rawShares = new Map<ContextPackSectionId, number>()
+  for (const section of nonEmptySections) {
+    const share = demandSum > 0 ? remainder * (demands[section] / demandSum) : remainder / nonEmptySections.length
+    rawShares.set(section, minTokens[section] + share)
+    budgetTokens[section] = Math.floor(rawShares.get(section)!)
+  }
+  let distributed = nonEmptySections.reduce((sum, section) => sum + budgetTokens[section], 0)
+  const residualOrder = [...nonEmptySections].sort((a, b) => {
+    const fracA = rawShares.get(a)! - Math.floor(rawShares.get(a)!)
+    const fracB = rawShares.get(b)! - Math.floor(rawShares.get(b)!)
+    return fracB - fracA || demands[b] - demands[a] || SECTION_ORDER.indexOf(a) - SECTION_ORDER.indexOf(b)
+  })
+  for (const section of residualOrder) {
+    if (distributed >= Math.min(sectionBudgetTokens, minSum + remainder)) break
+    budgetTokens[section] += 1
+    distributed += 1
+  }
+  // Defensive clamp: token arithmetic can never exceed the section budget.
+  if (distributed > sectionBudgetTokens) {
+    let excess = distributed - sectionBudgetTokens
+    for (const section of [...nonEmptySections].reverse()) {
+      const take = Math.min(excess, budgetTokens[section])
+      budgetTokens[section] -= take
+      excess -= take
+      if (excess <= 0) break
+    }
+  }
+
+  const maxSingleSourceTokens = Math.max(1, Math.floor(limit * CONTEXT_PACK_MAX_SINGLE_SOURCE_SHARE))
+  const orderedSections = [...SECTION_ORDER].sort(
+    (a, b) =>
+      budgetTokens[b] - budgetTokens[a] ||
+      demands[b] - demands[a] ||
+      SECTION_ORDER.indexOf(a) - SECTION_ORDER.indexOf(b),
+  )
+  const priorityOf = new Map(orderedSections.map((section, index) => [section, index + 1]))
   const sectionInfos: ContextPackSectionInfo[] = SECTION_ORDER.map((id) => ({
     id,
-    priority: SECTION_META[id].priority,
+    priority: priorityOf.get(id) ?? SECTION_ORDER.indexOf(id) + 1,
     candidates: sourceCounts[id],
     included: 0,
     clipped: 0,
     tokens: 0,
+    minTokens: minTokens[id],
+    budgetTokens: budgetTokens[id],
+    budgetSharePct:
+      sectionBudgetTokens > 0 ? Math.round((budgetTokens[id] / sectionBudgetTokens) * 10_000) / 100 : 0,
+    demand: demands[id],
   }))
   const infoById = new Map(sectionInfos.map((info) => [info.id, info]))
   const clipped: ContextPackClippedItem[] = []
   let includedItems = 0
 
-  const buildLine = (item: { section: ContextPackSectionId; id: string; timestamp: string | null; title: string }, body: string): string =>
-    `- [${item.section}:${item.id}] ${item.timestamp ?? 'unknown-time'} | ${item.title}: ${body}`
+  const buildLine = (
+    item: { section: ContextPackSectionId; id: string; timestamp: string | null; title: string },
+    body: string,
+  ): string => `- [${item.section}:${item.id}] ${item.timestamp ?? 'unknown-time'} | ${item.title}: ${body}`
 
-  for (const section of SECTION_ORDER) {
+  for (const section of orderedSections) {
     const items = rankedBySection.get(section) ?? []
     const info = infoById.get(section)!
     const label = SECTION_META[section].label
+    const sectionStartTokens = measure(packageText)
     let headingAdded = false
+    const fits = (candidateText: string): boolean =>
+      measure(candidateText) <= limit &&
+      measure(candidateText) - sectionStartTokens <= info.budgetTokens &&
+      measure(candidateText) - sectionStartTokens <= sectionBudgetTokens
+
     for (const item of items) {
       const baseLine = buildLine(item, '')
       const heading = headingAdded ? '' : `\n\n## ${label}`
       const fullLine = buildLine(item, item.body || '(empty)')
+      const originalTokens = measure(fullLine)
       const withFull = `${packageText}${heading}\n${fullLine}`
-      if (estimateTokens(withFull) <= limit) {
+      if (originalTokens <= maxSingleSourceTokens && fits(withFull)) {
         packageText = withFull
         headingAdded = true
-        const itemTokens = estimateTokens(fullLine)
+        const itemTokens = measure(fullLine)
         info.included += 1
         info.tokens += itemTokens
         includedItems += 1
         continue
       }
 
-      const originalTokens = estimateTokens(fullLine)
       let included = false
       if (item.body) {
         const fixedWithHeading = `${packageText}${heading}\n${baseLine}`
-        if (estimateTokens(fixedWithHeading) <= limit) {
+        if (measure(baseLine) <= maxSingleSourceTokens && fits(fixedWithHeading)) {
           let lo = 0
           let hi = item.body.length
           let best = 0
@@ -272,8 +411,13 @@ export function buildContextPack(input: {
               lo = mid + 1
               continue
             }
-            const candidate = buildLine(item, candidateBody)
-            if (estimateTokens(`${packageText}${heading}\n${candidate}`) <= limit) {
+            const candidateLine = buildLine(item, candidateBody)
+            if (measure(candidateLine) > maxSingleSourceTokens) {
+              hi = mid - 1
+              continue
+            }
+            const candidateText = `${packageText}${heading}\n${candidateLine}`
+            if (fits(candidateText)) {
               best = mid
               lo = mid + 1
             } else {
@@ -284,10 +428,10 @@ export function buildContextPack(input: {
             const trimmedBody = `${item.body.slice(0, best).trimEnd()}…`
             const trimmedLine = buildLine(item, trimmedBody)
             const candidateText = `${packageText}${heading}\n${trimmedLine}`
-            if (estimateTokens(candidateText) <= limit) {
+            const includedTokens = measure(trimmedLine)
+            if (includedTokens <= maxSingleSourceTokens && fits(candidateText)) {
               packageText = candidateText
               headingAdded = true
-              const includedTokens = estimateTokens(trimmedLine)
               info.included += 1
               info.clipped += 1
               info.tokens += includedTokens
@@ -321,11 +465,11 @@ export function buildContextPack(input: {
     }
   }
 
-  let usedTokens = estimateTokens(packageText)
+  let usedTokens = measure(packageText)
   let truncated = false
   if (usedTokens > limit) {
-    packageText = truncateToTokenLimit(packageText, limit)
-    usedTokens = estimateTokens(packageText)
+    packageText = truncateToTokenLimit(packageText, limit, measure)
+    usedTokens = measure(packageText)
     truncated = true
   }
   const hash = createHash('sha256').update(packageText, 'utf8').digest('hex')
@@ -343,7 +487,12 @@ export function buildContextPack(input: {
     limitTokens: limit,
     remainingTokens: Math.max(0, limit - usedTokens),
     utilizationPct: Math.round((usedTokens / limit) * 10_000) / 100,
-    tokenEstimate: 'ceil(chars/4)',
+    tokenEstimate: tokensMeasured ? `${TOKENIZER_NAME} ${TOKENIZER_ENCODING}` : 'ceil(chars/4)',
+    tokensMeasured,
+    tokenizer: TOKENIZER_NAME,
+    tokenizerEncoding: TOKENIZER_ENCODING,
+    tokenizerVersion: TOKENIZER_VERSION,
+    ...(tokenizerFailure ? { tokenEstimateReason: `${tokenizerFailure}; used ceil(chars/4) estimate` } : {}),
     query,
     projectId,
     period,
@@ -356,5 +505,12 @@ export function buildContextPack(input: {
     clipped,
     sourceCounts,
     truncated,
+    allocation: {
+      headerTokens,
+      sectionBudgetTokens,
+      minShare: { ...CONTEXT_PACK_SECTION_MIN_SHARE },
+      maxSingleSourceShare: CONTEXT_PACK_MAX_SINGLE_SOURCE_SHARE,
+      adaptive: true,
+    },
   }
 }

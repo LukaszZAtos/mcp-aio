@@ -108,6 +108,10 @@ function normalizeSections(raw: unknown): ContextPackSectionInfo[] {
       included: Math.max(0, Math.round(Number(item.included) || 0)),
       clipped: Math.max(0, Math.round(Number(item.clipped) || 0)),
       tokens: Math.max(0, Math.round(Number(item.tokens) || 0)),
+      minTokens: Math.max(0, Math.round(Number(item.minTokens) || 0)),
+      budgetTokens: Math.max(0, Math.round(Number(item.budgetTokens) || 0)),
+      budgetSharePct: Math.round((Number(item.budgetSharePct) || 0) * 100) / 100,
+      demand: Math.round((Number(item.demand) || 0) * 10_000) / 10_000,
     })
   }
   return out
@@ -132,7 +136,12 @@ function normalizePack(raw: unknown): StoredContextPack | null {
     limitTokens,
     remainingTokens: Math.max(0, limitTokens - usedTokens),
     utilizationPct: Math.round((usedTokens / limitTokens) * 10_000) / 100,
-    tokenEstimate: 'ceil(chars/4)',
+    tokenEstimate: typeof obj.tokenEstimate === 'string' && obj.tokenEstimate ? obj.tokenEstimate : 'ceil(chars/4)',
+    tokensMeasured: obj.tokensMeasured === true,
+    tokenizer: typeof obj.tokenizer === 'string' && obj.tokenizer ? obj.tokenizer : 'gpt-tokenizer',
+    tokenizerEncoding: typeof obj.tokenizerEncoding === 'string' && obj.tokenizerEncoding ? obj.tokenizerEncoding : 'r50k_base',
+    tokenizerVersion: typeof obj.tokenizerVersion === 'string' && obj.tokenizerVersion ? obj.tokenizerVersion : '4.1.2',
+    ...(typeof obj.tokenEstimateReason === 'string' && obj.tokenEstimateReason ? { tokenEstimateReason: obj.tokenEstimateReason.slice(0, 300) } : {}),
     query: typeof obj.query === 'string' ? obj.query.slice(0, 300) : '',
     projectId: typeof obj.projectId === 'string' && obj.projectId ? obj.projectId.slice(0, 64) : null,
     period,
@@ -149,6 +158,17 @@ function normalizePack(raw: unknown): StoredContextPack | null {
       traces: Math.max(0, Math.round(Number(sourceCountsRaw.traces) || 0)),
     },
     truncated: obj.truncated === true,
+    allocation: {
+      headerTokens: Math.max(0, Math.round(Number((obj.allocation as Record<string, unknown> | undefined)?.headerTokens) || 0)),
+      sectionBudgetTokens: Math.max(0, Math.round(Number((obj.allocation as Record<string, unknown> | undefined)?.sectionBudgetTokens) || 0)),
+      minShare: {
+        handovers: Math.max(0, Number((obj.allocation as Record<string, any> | undefined)?.minShare?.handovers) || 0),
+        prompts: Math.max(0, Number((obj.allocation as Record<string, any> | undefined)?.minShare?.prompts) || 0),
+        traces: Math.max(0, Number((obj.allocation as Record<string, any> | undefined)?.minShare?.traces) || 0),
+      },
+      maxSingleSourceShare: Math.max(0, Number((obj.allocation as Record<string, unknown> | undefined)?.maxSingleSourceShare) || 0),
+      adaptive: true,
+    },
     id: obj.id.slice(0, 80),
     createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : '',
     limitSource:

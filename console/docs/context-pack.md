@@ -5,6 +5,8 @@ history, handovers and traces. The pack always stays inside one hard token
 limit, shows the token counter before anything is sent, and records why each
 section or item was clipped.
 
+> R598 update: section priority is now adaptive, not fixed. The 900-token section budget is split across non-empty sources with minimum shares (20% handovers, 24% prompts, 24% traces), empty sources return their share, one item is capped at 50% of the hard limit, and the remainder is split by query overlap, available data and importance. Section priority is sorted by allocated budget; token counts use `gpt-tokenizer` `r50k_base` and match its count to the token. Hard limit 900 and `POST /api/context-packs/build` are unchanged; see `console/docs/proof/R598-token-savings.md`.
+
 ## Sources and priority
 
 Sources are read from the local stores under `AGENT_ENV_HOME`:

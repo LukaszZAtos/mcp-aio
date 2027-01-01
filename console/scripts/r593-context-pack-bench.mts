@@ -258,17 +258,17 @@ async function main(): Promise<void> {
   for (const task of taskFile.tasks) {
     const facts = task.expectedResult.requiredFacts
     const critical = task.expectedResult.criticalSources
-    const contextBuilders: Record<'full' | 'clipped' | 'pack', () => string> = {
+    const contextBuilders: Record<'full' | 'clipped' | 'pack', () => string | Promise<string>> = {
       full: () => fullContext,
       clipped: () => primitiveContext,
-      pack: () =>
-        buildContextPack({
+      pack: async () =>
+        (await buildContextPack({
           query: task.prompt,
           limitTokens: LIMIT,
           projectId: 'mcp-aio',
           period: 'all',
           sources,
-        }).package,
+        })).package,
     }
     const taskVariants: Record<string, Record<string, unknown>> = {}
     for (const variant of ['full', 'clipped', 'pack'] as const) {
@@ -280,7 +280,7 @@ async function main(): Promise<void> {
       let contextCount = 0
       for (let rep = 0; rep < REPS; rep += 1) {
         const started = performance.now()
-        contextText = contextBuilders[variant]()
+        contextText = await contextBuilders[variant]()
         const matched = facts.filter((fact) => contextText.includes(fact))
         answer = matched.length > 0 ? `Answer: ${matched.join('; ')}` : 'Answer: not found in context.'
         const out = await measureTokens(answer)

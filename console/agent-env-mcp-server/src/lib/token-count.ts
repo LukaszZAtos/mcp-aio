@@ -32,7 +32,7 @@ export function estimateTokens(text: string): number {
   return Math.max(0, Math.ceil(text.length / 4))
 }
 
-type CountFn = (text: string) => number
+export type CountFn = (text: string) => number
 
 let countPromise: Promise<CountFn> | null = null
 
@@ -50,6 +50,11 @@ async function loadCounter(): Promise<CountFn> {
     })
   }
   return countPromise
+}
+
+/** Load the same lazy r50k_base counter synchronously after one await (R598 context pack budget). */
+export async function getTokenCountFn(): Promise<CountFn> {
+  return await loadCounter()
 }
 
 /** Measure text with the lazy r50k_base tokenizer; on failure return a labelled estimate. */

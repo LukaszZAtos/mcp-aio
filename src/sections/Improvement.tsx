@@ -15,7 +15,7 @@ import {
   type ImprovementKpi,
   type ImprovementKpiId,
 } from '../improvement-data'
-import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_BENCHMARK, CONTEXT_PACK_MEASUREMENT } from '../context-optimizer-data'
+import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_BENCHMARK_R598, CONTEXT_PACK_MEASUREMENT } from '../context-optimizer-data'
 import { PROMETHEUS_FACTS } from '../observability-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -24,6 +24,37 @@ const CODE = 'inline-block max-w-full break-all rounded border border-line px-1.
 function blob(path: string) {
   return `${REPO}/blob/main/${path}`
 }
+
+const r598Benchmark = CONTEXT_PACK_BENCHMARK_R598
+const r598Full = r598Benchmark.after.variants.find((variant) => variant.id === 'full')!
+const r598Clipped = r598Benchmark.after.variants.find((variant) => variant.id === 'clipped')!
+const r598Before = r598Benchmark.comparison.pack.before
+const r598After = r598Benchmark.comparison.pack.after
+const packRow = (
+  id: string,
+  round: string,
+  labelKey: string,
+  metrics: typeof r598After,
+) => ({
+  id,
+  round,
+  labelKey,
+  inputTokens: { mean: metrics.inputMean, median: metrics.inputMedian, p95: metrics.inputP95 },
+  outputTokens: { mean: metrics.outputMean },
+  timeMs: { mean: metrics.timeMean },
+  relevance: { mean: metrics.relevancePct / 100 },
+  missedCriticalSections: metrics.missedCriticalSections,
+  traceCoverage: { passed: metrics.tracePassed, total: metrics.traceTotal },
+  savingsPct: {
+    inputTokens: { mean: metrics.savingsMean, median: metrics.savingsMedian, p95: metrics.savingsP95 },
+  },
+})
+const BENCHMARK_ROWS = [
+  { ...r598Full, round: 'R598', labelKey: 'full' },
+  { ...r598Clipped, round: 'R598', labelKey: 'clipped' },
+  packRow('pack-before', 'R593', 'pack-before', r598Before),
+  packRow('pack-after', 'R598', 'pack-after', r598After),
+]
 
 /*
   R238/R241/R244: Continuous Improvement (R226), operator cost alerts with
@@ -599,9 +630,10 @@ export function Improvement() {
               <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.benchmarkTitle}</h4>
               <p className="mt-1.5 max-w-[110ch] break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.benchmarkNote}</p>
               <div className="mt-3 min-w-0 overflow-x-auto rounded-card border border-line">
-                <table className="w-full min-w-[880px] border-collapse text-left t-mono text-[11px]">
+                <table className="w-full min-w-[1040px] border-collapse text-left t-mono text-[11px]">
                   <thead className="bg-page text-faint">
                     <tr>
+                      <th scope="col" className="px-3 py-2 font-medium">{a.contextOptimizer.benchRound}</th>
                       <th scope="col" className="px-3 py-2 font-medium">{a.contextOptimizer.benchmarkVariant}</th>
                       <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchInputMean}</th>
                       <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchInputMedian}</th>
@@ -610,28 +642,35 @@ export function Improvement() {
                       <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchTimeMean}</th>
                       <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchRelevance}</th>
                       <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchMissed}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchTraceCoverage}</th>
                       <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchSavingsMean}</th>
                       <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchSavingsMedian}</th>
                       <th scope="col" className="px-3 py-2 text-right font-medium">{a.contextOptimizer.benchSavingsP95}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {CONTEXT_PACK_BENCHMARK.variants.map((row) => (
+                    {BENCHMARK_ROWS.map((row) => (
                       <tr
                         key={row.id}
                         data-benchmark-variant={row.id}
+                        data-benchmark-round={row.round}
                         data-benchmark-input-mean={row.inputTokens.mean}
                         data-benchmark-relevance={row.relevance.mean}
                         data-benchmark-missed={row.missedCriticalSections}
+                        data-benchmark-trace-passed={row.traceCoverage.passed}
+                        data-benchmark-trace-total={row.traceCoverage.total}
                         data-benchmark-savings-mean={row.savingsPct.inputTokens.mean}
                         className="border-t border-line text-soft"
                       >
+                        <td className="px-3 py-2 tabular-nums text-faint">{row.round}</td>
                         <th scope="row" className="px-3 py-2 font-medium text-fg">
-                          {row.id === 'full'
+                          {row.labelKey === 'full'
                             ? a.contextOptimizer.benchVariantFull
-                            : row.id === 'clipped'
+                            : row.labelKey === 'clipped'
                               ? a.contextOptimizer.benchVariantClipped
-                              : a.contextOptimizer.benchVariantPack}
+                              : row.labelKey === 'pack-before'
+                                ? a.contextOptimizer.benchVariantPackBefore
+                                : a.contextOptimizer.benchVariantPackAfter}
                         </th>
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.inputTokens.mean, lang, 2)}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.inputTokens.median, lang, 2)}</td>
@@ -640,6 +679,7 @@ export function Improvement() {
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.timeMs.mean, lang, 3)}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.relevance.mean * 100, lang, 2)}%</td>
                         <td className="px-3 py-2 text-right tabular-nums">{row.missedCriticalSections}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{`${row.traceCoverage.passed}/${row.traceCoverage.total}`}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.savingsPct.inputTokens.mean, lang, 2)}%</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.savingsPct.inputTokens.median, lang, 2)}%</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.savingsPct.inputTokens.p95, lang, 2)}%</td>
