@@ -1,6 +1,6 @@
 # R599 audit — whole-token IDF ranking, r593-02 fix and trace coverage at limits
 
-Date: 2027-01-01. Status: delivered — local gates PASS; remote CI and production deploy are recorded below after the push (CI: success is reported only after the push; before that, remote CI status is pending; production deploy: success is reported only after the deploy; before that, remote deploy status is pending). Functional commit: `PENDING_R599_SHA`.
+Date: 2027-01-01. Status: delivered — local gates PASS, CI success (run 53081525859, 34/34 jobs) and production deploy succeeded (operation d716f1ed-4d75-4a83-b74a-11b34be2bd64); live check PASS on build b0af00e5ad428126. Functional commit `039d8715acfd078a0d80950adb12ee511548ed01` (initial R599 commit `605ca82720e27a6b1ff19604b61b3bbdab6edc91`).
 
 ## Goal
 
@@ -102,7 +102,7 @@ Savings are per task against the full context variant (`(full - variant) / full 
 
 ## CI, deploy and live check
 
-- Local gates: focused R599/R598/R592/site tests PASS; root typecheck and production site build PASS; follow-up commit fixes console TypeScript build errors (`npx tsc --noEmit` in console PASS).
-- CI: success is reported only after the CI run finishes; before that, remote CI status is pending.
-- Production deploy: success is reported only after the deploy finishes; before that, remote deploy status is pending.
-- Live check: pending until the new build is deployed and checked.
+- Local gates: focused R599/R598/R592/site tests PASS; root typecheck and production site build PASS; follow-up commit `039d8715` fixes console TypeScript build errors (`npx tsc --noEmit` in console PASS, `npm run build:server` PASS).
+- CI: success — run `53081525859`, 34/34 jobs, head `039d8715acfd078a0d80950adb12ee511548ed01` (earlier run `53081064286` failed console TS build because of a const reassignment and benchmark row typing; fixed in this commit, final CI all green).
+- Production deploy: success — operation `d716f1ed-4d75-4a83-b74a-11b34be2bd64`, environment production, requestId `r599-whole-token-idf-20270101-01`, URL `https://mcp-aio.freebuff.site`, published true, deployed_at `2027-01-01T03:33:22.157Z`.
+- Live check: success — `scripts/check-site-build.mjs --wait-for-live` PASS on build `b0af00e5ad428126` (entry `/assets/index-CVOLUpmf.js`); all six language pages (`/`, `/pl/`, `/de/`, `/es/`, `/fr/`, `/uk/`) returned HTTP 200 with matching build id `b0af00e5ad428126`; live `/assets/Improvement-DA536Ija.js` returned HTTP 200 and contains `data-context-pack-benchmark`, `data-benchmark-round`, `data-benchmark-trace-passed`, `benchVariantPackAfterR599`, `R593`, `R598`, `R599`, `892.08`, `94.46`, `6/6`; live `lazy-{en,pl,de,es,fr,uk}` chunks all returned HTTP 200 and contain `R599`, `benchVariantPackAfterR599`, `892.08`, `94.46`, `6/6` (`lazy-en-CUbVgrO3.js`, `lazy-pl-B7PltbgV.js`, `lazy-de-D1LrYVIh.js`, `lazy-es-BApHruhy.js`, `lazy-fr-BOAxmYwi.js`, `lazy-uk-Dz4wkDWH.js`). `EXPECTED_BUILD_ID=b0af00e5ad428126 node scripts/live-content-check.mjs` PASS: ALL CHECKS PASSED (only pre-existing SEP/date warnings, no errors).
