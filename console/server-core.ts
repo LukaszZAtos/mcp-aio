@@ -170,6 +170,7 @@ import {
 } from './src/server/legacy-mcp.js'
 import { reserveSseTicket, SSE_TICKETS_PER_CALLER, SseStreamLimiter } from './src/server/sse-tickets.js'
 import { reserveScopeElevation } from './src/server/scope-elevations.js'
+import { pruneExternalSessions } from './src/server/external-sessions.js'
 import { ModernBusPool } from './src/server/modern-bus-pool.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { discoverComposeFiles, listHostContainers } from './agent-env-mcp-server/src/lib/container-inspect.js'
@@ -456,6 +457,8 @@ export interface ExternalMcpSessionSummary {
   sessionId: string
   agent: string
   tokenId: string | null
+  /** R608: owner used by the per-owner limit; tokenId, or 'tok_' + bearer hash when the token has no id. */
+  ownerKey?: string
   tokenLabel: string
   profileId: string
   clampedByToken: boolean
@@ -547,6 +550,8 @@ interface RetentionPruneRunInput {
 export interface ScopeElevation {
   callerKey: string
   tokenId: string | null
+  /** R608: the agent that owns the token, when known; owner key for the per-owner cap. */
+  agentId?: string | null
   label: string
   role: string
   scope: 'mcp:write'
@@ -976,6 +981,15 @@ export async function createMcpAioApp(
 
   const legacyMcpCleanupTimer = setInterval(() => pruneLegacySessions(), 5_000)
   legacyMcpCleanupTimer.unref?.()
+
+  // R608: idle external session rows expire on the same 5 s tick as the legacy
+  // sessions, so a quiet server does not keep a row until the next /mcp call.
+  const externalSessionCleanupTimer = setInterval(() => {
+    pruneExternalSessions(externalMcpSessions, Date.now(), {
+      ttlMs: stores.config.ownerSessionTtlMs,
+    })
+  }, 5_000)
+  externalSessionCleanupTimer.unref?.()
 
   const trackLegacyInFlight = (
     sessionId: string,
@@ -4605,6 +4619,7 @@ export async function createMcpAioApp(
     if (agentBehaviorAuditTimer) clearInterval(agentBehaviorAuditTimer)
     if (sloAlertTimer) clearInterval(sloAlertTimer)
     clearInterval(legacyMcpCleanupTimer)
+    clearInterval(externalSessionCleanupTimer)
     for (const sessionId of [...legacySessions.keys()]) closeLegacySession(sessionId)
     legacyEventBuffer.clear()
     legacyInFlight.clear()

@@ -7,6 +7,7 @@ import type { LegacyInFlightEntry } from '../../../server.js'
 import type { ExternalMcpSessionSummary } from '../../../server.js'
 import type { AuthenticatedCaller } from '../../../server.js'
 import type { Client } from '@modelcontextprotocol/client'
+import { pruneExternalSessions, reserveExternalSession } from '../external-sessions.js'
 
 export interface R569Deps {
   app?: Express
@@ -341,6 +342,7 @@ export function register(app: Express, deps: R569Deps): void {
       const entry: ScopeElevation = {
         callerKey: key,
         tokenId: caller.tokenId ?? null,
+        agentId: caller.agentId ?? null,
         label: caller.label,
         role: caller.role,
         scope: WRITE_SCOPE,
@@ -349,23 +351,39 @@ export function register(app: Express, deps: R569Deps): void {
         ttlSeconds,
         source: 'POST /api/mcp/elevate',
       }
+      // R608: per-owner cap beside the global 200. Soft (default) removes the
+      // owner's oldest live grant; hard refuses with ELEVATION_OWNER_LIMIT only
+      // when AGENT_ENV_OWNER_LIMITS_HARD=1. Another owner's grants stay.
+      // The owner is the agent when the token belongs to one (so several tokens
+      // of the same agent share the cap), then the token id, then the bearer hash.
+      const ownerKeyForElevation = caller.agentId ?? caller.tokenId ?? `tok_${key}`
       const reserved = reserveScopeElevation(
         scopeElevations,
         key,
         entry,
         stores.config.scopeElevationsMax,
         now,
+        {
+          maxPerOwner: stores.config.ownerElevationLimit,
+          hard: stores.config.ownerLimitsHard,
+          ownerOf: (grant: ScopeElevation) => grant.agentId ?? grant.tokenId ?? `tok_${grant.callerKey}`,
+          grantedAtOf: (grant: ScopeElevation) => Date.parse(grant.grantedAt) || grant.expiresAt,
+        },
       )
       if (!reserved.ok) {
+        const ownerLimited = reserved.reason === 'owner'
         res
           .status(429)
           .setHeader('Retry-After', String(reserved.retryAfterSec))
           .json({
             ok: false,
-            code: 'ELEVATION_LIMIT',
-            error: localizeServerText('Too many live write-scope elevations on this server. Try again later.', resolveServerLang(req.query, req.header('accept-language'))),
+            code: ownerLimited ? 'ELEVATION_OWNER_LIMIT' : 'ELEVATION_LIMIT',
+            error: ownerLimited
+              ? `This owner already holds ${reserved.limit ?? stores.config.ownerElevationLimit} live write-scope elevations. Wait for one to expire, then request a new one.`
+              : localizeServerText('Too many live write-scope elevations on this server. Try again later.', resolveServerLang(req.query, req.header('accept-language'))),
             retryAfterSec: reserved.retryAfterSec,
-            limit: stores.config.scopeElevationsMax,
+            limit: ownerLimited ? (reserved.limit ?? stores.config.ownerElevationLimit) : stores.config.scopeElevationsMax,
+            ...(ownerLimited ? { ownerKey: ownerKeyForElevation } : {}),
             hint: 'Wait for an existing elevation to expire, then request a new one.',
           })
         return
@@ -412,10 +430,31 @@ export function register(app: Express, deps: R569Deps): void {
         expiresAt: new Date(entry.expiresAt).toISOString(),
         ttlSeconds: entry.ttlSeconds,
       }))
+    // R608: live grants per owner (tokenId, or label for tokens without an id).
+    const byOwner = new Map<string, { ownerKey: string; agentId: string | null; tokenId: string | null; label: string; active: number }>()
+    for (const entry of scopeElevations.values()) {
+      if (entry.expiresAt <= now) continue
+      const ownerKey = entry.agentId ?? entry.tokenId ?? `tok_${entry.callerKey}`
+      const row = byOwner.get(ownerKey) ?? {
+        ownerKey,
+        agentId: entry.agentId ?? null,
+        tokenId: entry.tokenId ?? null,
+        label: entry.label,
+        active: 0,
+      }
+      row.active += 1
+      byOwner.set(ownerKey, row)
+    }
     sendRedactedJson(res, 200, {
       ok: true,
       activeCount: active.length,
       active,
+      ownerLimits: {
+        limitPerOwner: stores.config.ownerElevationLimit,
+        hard: stores.config.ownerLimitsHard,
+        globalLimit: stores.config.scopeElevationsMax,
+        activeByOwner: [...byOwner.values()].sort((a, b) => b.active - a.active || a.label.localeCompare(b.label)),
+      },
       log: elevationLog,
     })
   })
@@ -768,6 +807,40 @@ export function register(app: Express, deps: R569Deps): void {
           : null
       const ownerKey = caller.tokenId ?? `tok_${bearerHash(req)}`
       const resilienceCallerId = ownerKey
+      // R608: idle session rows expire on access, and a new named session row
+      // respects the per-owner cap beside the global 200 cap. Soft (default)
+      // evicts the owner's oldest row; hard (AGENT_ENV_OWNER_LIMITS_HARD=1)
+      // refuses with 429 SESSION_LIMIT before the tool runs.
+      pruneExternalSessions(externalMcpSessions, Date.now(), { ttlMs: stores.config.ownerSessionTtlMs })
+      if (!externalMcpSessions.has(sessionId)) {
+        const sessionReserve = reserveExternalSession(externalMcpSessions, {
+          sessionId,
+          ownerKey,
+          nowMs: Date.now(),
+          ttlMs: stores.config.ownerSessionTtlMs,
+          perOwner: stores.config.ownerSessionLimit,
+          hard: stores.config.ownerLimitsHard,
+        })
+        if (!sessionReserve.ok) {
+          res.setHeader('Retry-After', String(sessionReserve.retryAfterSec))
+          res.status(429).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: st(resolveMcpLang(req.query.lang, req.header('accept-language')), 'mcp.session.callerLimit'),
+              data: {
+                code: 'SESSION_LIMIT',
+                limitSessionsPerOwner: sessionReserve.limit,
+                retryAfterSec: sessionReserve.retryAfterSec,
+                retryable: true,
+                recovery: 'close_session',
+              },
+            },
+            id: null,
+          })
+          return
+        }
+      }
       const callerIsAdmin = hasScope(caller, 'admin')
       const rawApprovalHeader = req.headers[APPROVAL_ID_HEADER]
       const oobApprovalId =
@@ -1511,6 +1584,7 @@ export function register(app: Express, deps: R569Deps): void {
       if (existing) {
         existing.agent = agentLabel
         existing.tokenId = caller.tokenId ?? existing.tokenId
+        existing.ownerKey = existing.ownerKey ?? ownerKey
         existing.tokenLabel = caller.label
         existing.profileId = displayProfileId
         existing.clampedByToken = existing.clampedByToken || displayClamped
@@ -1536,6 +1610,7 @@ export function register(app: Express, deps: R569Deps): void {
           sessionId,
           agent: agentLabel,
           tokenId: caller.tokenId ?? null,
+          ownerKey,
           tokenLabel: caller.label,
           profileId: displayProfileId,
           clampedByToken: displayClamped,
@@ -1650,6 +1725,7 @@ export function register(app: Express, deps: R569Deps): void {
   app.get('/api/mcp/sessions', requireScope('traces:read'), requireAdminScope, (_req, res) => {
     pruneLegacySessions()
     const now = Date.now()
+    pruneExternalSessions(externalMcpSessions, now, { ttlMs: stores.config.ownerSessionTtlMs })
     const sessions = [...externalMcpSessions.values()].sort(
       (a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt),
     )
@@ -1664,6 +1740,13 @@ export function register(app: Express, deps: R569Deps): void {
         totalErrors: sessions.reduce((sum, s) => sum + s.errorCount, 0),
         totalApprovalWaits: sessions.reduce((sum, s) => sum + s.approvalWaitCount, 0),
         clampedSessions: sessions.filter((s) => s.clampedByToken).length,
+        ownerLimits: {
+          limitPerOwner: stores.config.ownerSessionLimit,
+          sessionTtlMs: stores.config.ownerSessionTtlMs,
+          httpSessionTtlMs: 5 * 60_000,
+          hard: stores.config.ownerLimitsHard,
+          globalLimit: stores.config.externalMcpSessionsMax,
+        },
         legacyTransport: {
           sessions: legacySessions.size,
           maxSessions: legacyLimits.maxSessions,

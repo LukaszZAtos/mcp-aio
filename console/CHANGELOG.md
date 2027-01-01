@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R608 Per-owner limits for sessions, elevations and the gateway cache (1 January 2027)
+
+- **R608-001 External sessions**: 10 named session rows per owner (`AGENT_ENV_OWNER_SESSION_LIMIT`), idle TTL 30 min (`AGENT_ENV_OWNER_SESSION_TTL_MS`) for named rows and 5 min for synthetic `http_*` rows, which are not counted against the owner cap. At the cap the owner's oldest named row is evicted (soft, default); with `AGENT_ENV_OWNER_LIMITS_HARD=1` the request is refused with HTTP 429 JSON-RPC `SESSION_LIMIT` and `Retry-After`. The global 200 cap stays unchanged and another owner's rows are never touched. `GET /api/mcp/sessions` reports `summary.ownerLimits`.
+- **R608-002 Elevations**: 5 live write-scope grants per owner (`AGENT_ENV_OWNER_ELEVATION_LIMIT`) beside the global 200 cap. Owner = agent id when the token belongs to an agent, then token id, then `tok_` + bearer hash. Soft (default) removes the owner's oldest grant; `AGENT_ENV_OWNER_LIMITS_HARD=1` refuses with HTTP 429 `ELEVATION_OWNER_LIMIT`. `GET /api/mcp/elevations` reports `ownerLimits.activeByOwner`.
+- **R608-003 Gateway cache**: 100 entries per caller (`AGENT_ENV_OWNER_CACHE_LIMIT`, also `maxEntriesPerCaller` in the cache policy and `PUT /api/operator/gateway-cache`), LRU of that caller's own entry only; the global 500 cap is unchanged and `stats.callerEvictions` counts per-caller evictions.
+- **R608-004 Tests, plan and proof**: new `console/tests/r608-owner-limits.test.ts` (unit: TTL, soft/hard, other owner untouched, cache per-caller LRU, env parsing) and `console/tests/r608-owner-limits-http.test.ts` (real HTTP: 429 `SESSION_LIMIT` / `ELEVATION_OWNER_LIMIT`, owner isolation, operator cache policy); 60 previously unplanned test files (including `gateway-cache.test.ts` and `trace-anomaly.test.ts`) plus the two R608 suites added to `console/scripts/test-plan.mjs` (179 → 241 commands); memory measured at 1k and 10k owners by `console/scripts/r608-owner-limits-memory.mts`; proof in `console/docs/proof/R608-per-owner-limits.md`.
+
 ### R605 Memory bounds and tool health (1 January 2027)
 
 - **R605-001 ModernBusPool TTL**: `ModernBusPool` now evicts buses idle for more than 300 s (5 min) before applying the LRU cap. Active buses (`listenerCount > 0`) are never evicted by either TTL or LRU. Per-owner isolation is maintained: one caller cannot evict another caller's active bus. Constructor signature extended with `ttlMs` parameter (default 300 000 ms).

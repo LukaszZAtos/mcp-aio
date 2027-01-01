@@ -31,6 +31,50 @@ function boolEnv(name: string, fallback: boolean): boolean {
   return raw === '1' || raw === 'true' || raw === 'yes'
 }
 
+function boundedIntFrom(
+  env: Record<string, string | undefined>,
+  name: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const raw = env[name]?.trim()
+  if (!raw) return fallback
+  const n = Number.parseInt(raw, 10)
+  if (!Number.isFinite(n)) return fallback
+  return Math.max(min, Math.min(max, n))
+}
+
+function boolFrom(env: Record<string, string | undefined>, name: string, fallback: boolean): boolean {
+  const raw = env[name]?.trim().toLowerCase()
+  if (!raw) return fallback
+  return raw === '1' || raw === 'true' || raw === 'yes'
+}
+
+export interface OwnerLimitConfig {
+  /** R608: per-owner caps that sit beside the global caps (200 sessions, 200 elevations, 500 cache entries). */
+  ownerSessionLimit: number
+  ownerSessionTtlMs: number
+  ownerElevationLimit: number
+  ownerCacheLimit: number
+  ownerLimitsHard: boolean
+}
+
+/**
+ * R608: parses the five owner-limit variables with their documented range and
+ * default. Out-of-range numbers clamp to the range; a non-number keeps the
+ * default. Pure, so tests can pass a fake environment.
+ */
+export function ownerLimitConfigFromEnv(env: Record<string, string | undefined> = process.env): OwnerLimitConfig {
+  return {
+    ownerSessionLimit: boundedIntFrom(env, 'AGENT_ENV_OWNER_SESSION_LIMIT', 10, 1, 200),
+    ownerSessionTtlMs: boundedIntFrom(env, 'AGENT_ENV_OWNER_SESSION_TTL_MS', 1_800_000, 60_000, 86_400_000),
+    ownerElevationLimit: boundedIntFrom(env, 'AGENT_ENV_OWNER_ELEVATION_LIMIT', 5, 1, 200),
+    ownerCacheLimit: boundedIntFrom(env, 'AGENT_ENV_OWNER_CACHE_LIMIT', 100, 1, 10_000),
+    ownerLimitsHard: boolFrom(env, 'AGENT_ENV_OWNER_LIMITS_HARD', false),
+  }
+}
+
 /** R548: off/on flag; only `on` (or 1/true) enables it. */
 function onOffEnv(name: string, fallback: boolean): boolean {
   const raw = process.env[name]?.trim().toLowerCase()
@@ -237,6 +281,12 @@ export interface Config {
   authFailureKeysMax: number
   scopeElevationsMax: number
   elevationLogMax: number
+  /** R608: per-owner limits; the global caps above stay unchanged. */
+  ownerSessionLimit: number
+  ownerSessionTtlMs: number
+  ownerElevationLimit: number
+  ownerCacheLimit: number
+  ownerLimitsHard: boolean
   otelEnabled: boolean
   otelEndpoint: string
   otelServiceName: string
@@ -545,6 +595,7 @@ export const config: Config = {
   authFailureKeysMax: intEnv('AGENT_ENV_AUTH_FAILURE_KEYS_MAX', 1000),
   scopeElevationsMax: intEnv('AGENT_ENV_SCOPE_ELEVATIONS_MAX', 200),
   elevationLogMax: intEnv('AGENT_ENV_ELEVATION_LOG_MAX', 100),
+  ...ownerLimitConfigFromEnv(),
   otelEnabled: boolEnv('AGENT_ENV_OTEL', false),
   otelEndpoint: process.env.AGENT_ENV_OTEL_ENDPOINT?.trim() || 'http://127.0.0.1:4318/v1/traces',
   otelServiceName: process.env.AGENT_ENV_OTEL_SERVICE_NAME?.trim() || 'mcp-aio',

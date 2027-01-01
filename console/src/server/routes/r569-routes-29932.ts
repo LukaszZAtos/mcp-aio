@@ -211,6 +211,7 @@ export function register(app: Express, deps: R569Deps): void {
       enabled: z.boolean().optional(),
       defaultTtlMs: z.number().int().min(1000).max(3_600_000).optional(),
       maxEntries: z.number().int().min(10).max(10_000).optional(),
+      maxEntriesPerCaller: z.number().int().min(1).max(10_000).optional(),
       maxEntryBytes: z.number().int().min(1024).max(2_097_152).optional(),
       toolTtlOverrides: z.record(z.string().min(1).max(160), z.number().int().min(0).max(3_600_000)).optional(),
     })

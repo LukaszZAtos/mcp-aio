@@ -3069,6 +3069,8 @@ export interface ExternalMcpSessionSummary {
   sessionId: string
   agent: string
   tokenId: string | null
+  /** R608: owner key used by the per-owner session limit. */
+  ownerKey?: string
   tokenLabel: string
   profileId: string
   clampedByToken: boolean

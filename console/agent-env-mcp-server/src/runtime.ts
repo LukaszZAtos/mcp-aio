@@ -1275,7 +1275,7 @@ export async function createUnifiedStores(
   const bridgePolicyStore = new BridgePolicyStore(cfg.home)
   const teamMemoryGovernanceStore = new TeamMemoryGovernanceStore(cfg.home)
   const outputGuardrailStore = new OutputGuardrailStore(cfg.home)
-  const gatewayCache = new GatewayResponseCache(cfg.home)
+  const gatewayCache = new GatewayResponseCache(cfg.home, { maxEntriesPerCaller: cfg.ownerCacheLimit })
   const webhooks = new WebhookService(events, tokens)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)

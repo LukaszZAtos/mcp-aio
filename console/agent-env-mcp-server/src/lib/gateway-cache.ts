@@ -15,6 +15,8 @@ export interface GatewayCachePolicy {
   enabled: boolean
   defaultTtlMs: number
   maxEntries: number
+  /** R608: per-caller entry cap; the global maxEntries cap stays unchanged. */
+  maxEntriesPerCaller: number
   maxEntryBytes: number
   toolTtlOverrides: Record<string, number>
   updatedAt: string
@@ -44,6 +46,8 @@ export interface GatewayCacheStats {
   hitRate: number
   invalidations: number
   evictions: number
+  /** R608: entries removed by the per-caller LRU cap. */
+  callerEvictions: number
   skippedOversize: number
   skippedVolatile: number
   activeEntries: number
@@ -70,6 +74,7 @@ interface GatewayCacheFileShape {
 
 const DEFAULT_TTL_MS = 30_000
 const DEFAULT_MAX_ENTRIES = 500
+const DEFAULT_MAX_ENTRIES_PER_CALLER = 100
 const DEFAULT_MAX_ENTRY_BYTES = 131_072
 const MAX_TTL_MS = 3_600_000
 const POLICY_CACHE_TTL_MS = 2_000
@@ -115,14 +120,26 @@ function clampInt(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(value)))
 }
 
-export function defaultGatewayCachePolicy(nowIso = new Date().toISOString()): GatewayCachePolicy {
+export function defaultGatewayCachePolicy(
+  nowIso = new Date().toISOString(),
+  ownerLimitOverride?: number,
+): GatewayCachePolicy {
   const envEnabled =
     process.env.AGENT_ENV_GATEWAY_CACHE_ENABLED === '1' ||
     process.env.AGENT_ENV_GATEWAY_CACHE_ENABLED === 'true'
+  const rawOwnerLimit = process.env.AGENT_ENV_OWNER_CACHE_LIMIT?.trim()
+  const parsedOwnerLimit = rawOwnerLimit ? Number.parseInt(rawOwnerLimit, 10) : NaN
+  const maxEntriesPerCaller =
+    typeof ownerLimitOverride === 'number' && Number.isFinite(ownerLimitOverride)
+      ? clampInt(ownerLimitOverride, 1, 10_000)
+      : Number.isFinite(parsedOwnerLimit)
+        ? clampInt(parsedOwnerLimit, 1, 10_000)
+        : DEFAULT_MAX_ENTRIES_PER_CALLER
   return {
     enabled: envEnabled,
     defaultTtlMs: DEFAULT_TTL_MS,
     maxEntries: DEFAULT_MAX_ENTRIES,
+    maxEntriesPerCaller,
     maxEntryBytes: DEFAULT_MAX_ENTRY_BYTES,
     toolTtlOverrides: {},
     updatedAt: nowIso,
@@ -216,16 +233,21 @@ export class GatewayResponseCache {
   private misses = 0
   private invalidations = 0
   private evictions = 0
+  private callerEvictions = 0
   private skippedOversize = 0
   private skippedVolatile = 0
 
-  constructor(homeDir: string) {
+  /** R608: config value used as the default per-caller cap when the policy file has none. */
+  private readonly defaultMaxEntriesPerCaller: number | undefined
+
+  constructor(homeDir: string, options?: { maxEntriesPerCaller?: number }) {
     this.filePath = join(homeDir, 'gateway-cache-policy.json')
     this.lockDir = join(homeDir, '.locks')
+    this.defaultMaxEntriesPerCaller = options?.maxEntriesPerCaller
   }
 
   private normalizePolicy(raw: Partial<GatewayCachePolicy> | null | undefined): GatewayCachePolicy {
-    const base = defaultGatewayCachePolicy()
+    const base = defaultGatewayCachePolicy(undefined, this.defaultMaxEntriesPerCaller)
     if (!raw || typeof raw !== 'object') return base
     const overrides: Record<string, number> = {}
     if (raw.toolTtlOverrides && typeof raw.toolTtlOverrides === 'object' && !Array.isArray(raw.toolTtlOverrides)) {
@@ -245,6 +267,10 @@ export class GatewayResponseCache {
         typeof raw.maxEntries === 'number' && Number.isFinite(raw.maxEntries)
           ? clampInt(raw.maxEntries, 10, 10_000)
           : base.maxEntries,
+      maxEntriesPerCaller:
+        typeof raw.maxEntriesPerCaller === 'number' && Number.isFinite(raw.maxEntriesPerCaller)
+          ? clampInt(raw.maxEntriesPerCaller, 1, 10_000)
+          : base.maxEntriesPerCaller,
       maxEntryBytes:
         typeof raw.maxEntryBytes === 'number' && Number.isFinite(raw.maxEntryBytes)
           ? clampInt(raw.maxEntryBytes, 1024, 2_097_152)
@@ -264,7 +290,7 @@ export class GatewayResponseCache {
       return {
         schemaVersion: STORE_SCHEMA_VERSION,
         version: 1,
-        policy: defaultGatewayCachePolicy(),
+        policy: defaultGatewayCachePolicy(undefined, this.defaultMaxEntriesPerCaller),
       }
     }
     assertKnownSchema(read.value, this.filePath)
@@ -427,7 +453,28 @@ export class GatewayResponseCache {
       lastAccessMs: nowMs,
     })
     this.evictToCapacity(policy.maxEntries)
+    this.evictCallerToCapacity(input.callerIdentity || 'anonymous', policy.maxEntriesPerCaller)
     return { stored: true }
+  }
+
+  /**
+   * R608: drops the least recently used entries of ONE caller above
+   * maxEntriesPerCaller. Another caller's entries are never touched here.
+   */
+  private evictCallerToCapacity(callerIdentity: string, maxPerCaller: number): void {
+    const limit = Math.max(1, maxPerCaller)
+    const own: Array<{ key: string; lastAccessMs: number }> = []
+    for (const [key, entry] of this.entries.entries()) {
+      if (entry.callerIdentity === callerIdentity) own.push({ key, lastAccessMs: entry.lastAccessMs })
+    }
+    if (own.length <= limit) return
+    own.sort((a, b) => a.lastAccessMs - b.lastAccessMs || a.key.localeCompare(b.key))
+    for (const item of own.slice(0, own.length - limit)) {
+      if (this.entries.delete(item.key)) {
+        this.evictions += 1
+        this.callerEvictions += 1
+      }
+    }
   }
 
   invalidateForMutation(toolName: string): number {
@@ -496,6 +543,7 @@ export class GatewayResponseCache {
         hitRate,
         invalidations: this.invalidations,
         evictions: this.evictions,
+        callerEvictions: this.callerEvictions,
         skippedOversize: this.skippedOversize,
         skippedVolatile: this.skippedVolatile,
         activeEntries: this.entries.size,
