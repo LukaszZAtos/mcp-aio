@@ -29,10 +29,8 @@ export function DeferredFooter() {
       { rootMargin: '800px 0px' },
     )
     observer.observe(el)
-    window.addEventListener('scroll', reveal, { passive: true, once: true })
     return () => {
       observer.disconnect()
-      window.removeEventListener('scroll', reveal)
     }
   }, [show])
 

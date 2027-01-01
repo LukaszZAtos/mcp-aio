@@ -2,6 +2,8 @@ name: Lighthouse
 
 # Blocks a page that is slower, less accessible, less safe or less findable than
 # the budget: Performance 95, Accessibility 100, Best practices 100, SEO 100.
+# The performance budget also fails a median LCP, CLS, TBT, TTFB or page weight
+# above its limit on both desktop and mobile.
 #
 # The site is deployed by Freebuff Sites, not by this workflow, so the run on a
 # push measures the deployment that is live at that moment. Run the workflow by
@@ -35,5 +37,22 @@ jobs:
         uses: treosh/lighthouse-ci-action@v12
         with:
           configPath: ./lighthouserc.json
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+  lighthouse-mobile:
+    name: Scores against the mobile budget
+    needs: lighthouse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test rate-limit handling
+        run: node --test .github/scripts/lighthouse-ready.test.mjs
+      - name: Wait for the live page to accept requests
+        timeout-minutes: 7
+        run: node .github/scripts/lighthouse-ready.mjs
+      - name: Lighthouse on the live page (mobile)
+        uses: treosh/lighthouse-ci-action@v12
+        with:
+          configPath: ./lighthouserc.mobile.json
           uploadArtifacts: true
           temporaryPublicStorage: true

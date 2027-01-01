@@ -44,6 +44,11 @@ export function Shot({
   const srcSet = widths.map((width) => `/images/resp/${base}-${width}.webp ${width}w`).join(', ')
   const avifSet = (avifWidths ?? []).map((width) => `/images/resp/${base}-${width}.avif ${width}w`).join(', ')
   const [failed, setFailed] = useState(false)
+  /* The hero capture is below the first phone screen, where the LCP element is
+     text. Keep it eager on desktop, but let a narrow screen load it natively
+     when it approaches the viewport instead of competing with the fonts. */
+  const desktop = typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(min-width: 1024px)').matches
+  const eagerLoad = Boolean(eager && desktop)
 
   return (
     <figure className={cx('min-w-0', className)}>
@@ -70,9 +75,9 @@ export function Shot({
             alt={alt}
             width={w}
             height={h}
-            loading={eager ? 'eager' : 'lazy'}
+            loading={eagerLoad ? 'eager' : 'lazy'}
             decoding="async"
-            fetchPriority={eager ? 'high' : undefined}
+            fetchPriority={eagerLoad ? 'high' : undefined}
             onError={() => setFailed(true)}
             className="block h-auto w-full rounded-card-sm ring-1 ring-inset ring-line-strong"
           />

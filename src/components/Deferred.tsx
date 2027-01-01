@@ -32,14 +32,21 @@ export function deferred(id: string, className: string, load: () => Promise<{ de
         { rootMargin: '800px 0px' },
       )
       observer.observe(el)
-      /* A first scroll loads the below-the-fold chunks ahead of the viewport,
-         so an anchor jump or a fast scroll never lands on an empty section. */
-      window.addEventListener('scroll', reveal, { passive: true, once: true })
+      /* An anchor jump loads its target at once; all other sections wait until
+         they approach the viewport. One first scroll used to mount every lazy
+         chunk on the page at the same time, which is real work for a reader
+         who only moved one screen. */
+      const revealHash = () => {
+        const target = decodeURIComponent(window.location.hash.replace(/^#/, ''))
+        if (target === id || (alias && target === alias)) reveal()
+      }
+      revealHash()
+      window.addEventListener('hashchange', revealHash)
       return () => {
         observer.disconnect()
-        window.removeEventListener('scroll', reveal)
+        window.removeEventListener('hashchange', revealHash)
       }
-    }, [show])
+    }, [show, id, alias])
 
     if (!show) {
       return (

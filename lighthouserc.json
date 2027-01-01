@@ -3,11 +3,11 @@
     "collect": {
       "url": [
         "https://mcp-aio.freebuff.site/",
-        "https://mcp-aio.freebuff.site/?lang=pl",
-        "https://mcp-aio.freebuff.site/?lang=de",
-        "https://mcp-aio.freebuff.site/?lang=es",
-        "https://mcp-aio.freebuff.site/?lang=fr",
-        "https://mcp-aio.freebuff.site/?lang=uk",
+        "https://mcp-aio.freebuff.site/pl/",
+        "https://mcp-aio.freebuff.site/de/",
+        "https://mcp-aio.freebuff.site/es/",
+        "https://mcp-aio.freebuff.site/fr/",
+        "https://mcp-aio.freebuff.site/uk/",
         "https://mcp-aio.freebuff.site/no-such-page"
       ],
       "numberOfRuns": 3,
@@ -22,7 +22,12 @@
         "categories:performance": ["error", { "minScore": 0.95 }],
         "categories:accessibility": ["error", { "minScore": 1 }],
         "categories:best-practices": ["error", { "minScore": 1 }],
-        "categories:seo": ["error", { "minScore": 1 }]
+        "categories:seo": ["error", { "minScore": 1 }],
+        "largest-contentful-paint": ["error", { "maxNumericValue": 1500 }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.05 }],
+        "total-blocking-time": ["error", { "maxNumericValue": 150 }],
+        "server-response-time": ["error", { "maxNumericValue": 800 }],
+        "total-byte-weight": ["error", { "maxNumericValue": 600000 }]
       }
     }
   }
