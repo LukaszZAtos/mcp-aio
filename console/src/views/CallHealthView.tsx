@@ -3,6 +3,14 @@ import { ListState, safeErrorMessage } from '../components/ListState'
 import { AlertTriangle, CheckCircle2, Clock, HeartPulse, RefreshCw } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest, formatTimestamp } from '../lib/api'
+import {
+  TOOL_HEALTH_SORTS,
+  parseToolHealth,
+  toolHealthRequest,
+  type ToolHealthAlert,
+  type ToolHealthRow,
+  type ToolHealthSeverity,
+} from '../lib/tool-health'
 
 interface CallHealthViewProps {
   refreshSignal: number
@@ -192,37 +200,9 @@ function parseResilience(raw: unknown): CallHealthData {
   return { totals, circuits, tools }
 }
 
-type ToolAlertSeverity = 'high' | 'medium' | 'low'
-
-interface ToolAlert {
-  id: string
-  kind: string
-  severity: ToolAlertSeverity
-  subject: string
-  summary: string
-}
-
-interface ToolObsRow {
-  tool: string
-  group: string
-  calls: number
-  errors: number
-  errorRate: number
-  p50Ms: number
-  p95Ms: number
-  p99Ms: number
-  avgPayloadBytes: number
-  maxPayloadBytes: number
-  lastCallAt: string
-  trend: {
-    previousCalls: number
-    callsDeltaPct: number | null
-    errorRateDeltaPts: number | null
-    p95DeltaPct: number | null
-    avgPayloadDeltaPct: number | null
-  }
-  alerts: ToolAlert[]
-}
+type ToolAlertSeverity = ToolHealthSeverity
+type ToolAlert = ToolHealthAlert
+type ToolObsRow = ToolHealthRow
 
 interface FeedbackWorstToolRow {
   tool: string
@@ -491,64 +471,9 @@ function numOrNullOr(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function parseToolAlert(value: unknown): ToolAlert | null {
-  if (!isRecord(value)) return null
-  const subject = strOrNull(value.subject)
-  const summary = strOrNull(value.summary)
-  const severity = value.severity === 'high' || value.severity === 'medium' || value.severity === 'low'
-    ? value.severity
-    : 'low'
-  if (!subject || !summary) return null
-  return {
-    id: strOrNull(value.id) ?? `${severity}:${subject}`,
-    kind: strOrNull(value.kind) ?? 'anomaly',
-    severity,
-    subject,
-    summary,
-  }
-}
-
 function parseToolObservability(raw: unknown): ToolObsData {
   const root = isRecord(raw) ? raw : {}
-  const windowRec = isRecord(root.window) ? root.window : {}
-  const pagingRec = isRecord(root.paging) ? root.paging : {}
-  const facetsRec = isRecord(root.facets) ? root.facets : {}
-  const alerts = Array.isArray(root.alerts)
-    ? (root.alerts.map(parseToolAlert).filter((item) => item !== null) as ToolAlert[])
-    : []
-  const tools: ToolObsRow[] = []
-  if (Array.isArray(root.tools)) {
-    for (const item of root.tools) {
-      if (!isRecord(item)) continue
-      const tool = strOrNull(item.tool)
-      if (!tool) continue
-      const trendRec = isRecord(item.trend) ? item.trend : {}
-      const rowAlerts = Array.isArray(item.alerts)
-        ? (item.alerts.map(parseToolAlert).filter((alert) => alert !== null) as ToolAlert[])
-        : []
-      tools.push({
-        tool,
-        group: strOrNull(item.group) ?? 'other',
-        calls: numOrZero(item.calls),
-        errors: numOrZero(item.errors),
-        errorRate: numOrZero(item.errorRate),
-        p50Ms: numOrZero(item.p50Ms),
-        p95Ms: numOrZero(item.p95Ms),
-        p99Ms: numOrZero(item.p99Ms),
-        avgPayloadBytes: numOrZero(item.avgPayloadBytes),
-        maxPayloadBytes: numOrZero(item.maxPayloadBytes),
-        lastCallAt: strOrNull(item.lastCallAt) ?? '',
-        trend: {
-          previousCalls: numOrZero(trendRec.previousCalls),
-          callsDeltaPct: numOrNullOr(trendRec.callsDeltaPct),
-          errorRateDeltaPts: numOrNullOr(trendRec.errorRateDeltaPts),
-          p95DeltaPct: numOrNullOr(trendRec.p95DeltaPct),
-          avgPayloadDeltaPct: numOrNullOr(trendRec.avgPayloadDeltaPct),
-        },
-        alerts: rowAlerts,
-      })
-    }
-  }
+  const report = parseToolHealth(raw)
   const feedbackRec = isRecord(root.feedback) ? root.feedback : {}
   const feedbackSources: FeedbackSourceRow[] = []
   if (Array.isArray(feedbackRec.sources)) {
@@ -591,22 +516,11 @@ function parseToolObservability(raw: unknown): ToolObsData {
     }
   }
   return {
-    windowMinutes: numOrZero(windowRec.minutes) || 60,
-    paging: {
-      limit: numOrZero(pagingRec.limit) || 10,
-      offset: numOrZero(pagingRec.offset),
-      total: numOrZero(pagingRec.total),
-      returned: numOrZero(pagingRec.returned),
-      hasMore: pagingRec.hasMore === true,
-      nextOffset: numOrNullOr(pagingRec.nextOffset),
-    },
-    facets: {
-      groups: Array.isArray(facetsRec.groups)
-        ? facetsRec.groups.filter((group): group is string => typeof group === 'string')
-        : [],
-    },
-    alerts,
-    tools,
+    windowMinutes: report.windowMinutes,
+    paging: report.paging,
+    facets: report.facets,
+    alerts: report.alerts,
+    tools: report.tools,
     feedback: { sources: feedbackSources },
     loops: parseOsirisLoops(root.loops),
   }
@@ -630,14 +544,7 @@ const ALERT_LABEL: Record<ToolAlertSeverity, CatalogKey> = {
   low: 'toolObs.alert.low',
 }
 
-const OBS_SORTS: Array<{ value: string; labelKey: CatalogKey }> = [
-  { value: 'p95Ms', labelKey: 'toolObs.sort.p95Ms' },
-  { value: 'calls', labelKey: 'toolObs.sort.calls' },
-  { value: 'errors', labelKey: 'toolObs.sort.errors' },
-  { value: 'errorRate', labelKey: 'toolObs.sort.errorRate' },
-  { value: 'avgPayloadBytes', labelKey: 'toolObs.sort.avgPayloadBytes' },
-  { value: 'lastCallAt', labelKey: 'toolObs.sort.lastCallAt' },
-]
+const OBS_SORTS = TOOL_HEALTH_SORTS
 const OBS_LIMIT = 10
 const QUALITY_LABEL: Record<FeedbackSourceRow['quality'], CatalogKey> = {
   good: 'learn.feedback.quality.good',
@@ -747,16 +654,19 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const loadObs = useCallback(async () => {
     setObsLoading(true)
     try {
-      const params = new URLSearchParams({
-        windowMinutes: '60',
-        limit: String(OBS_LIMIT),
-        offset: String(obsFilters.offset),
-        sort: obsFilters.sort,
-        order: obsFilters.order,
-      })
-      if (obsFilters.name) params.set('name', obsFilters.name)
-      if (obsFilters.group) params.set('group', obsFilters.group)
-      const raw = await apiRequest<unknown>(`/api/observability/tools?${params.toString()}`)
+      const raw = await apiRequest<unknown>(
+        toolHealthRequest(
+          {
+            name: obsFilters.name,
+            group: obsFilters.group,
+            sort: obsFilters.sort,
+            order: obsFilters.order as 'asc' | 'desc',
+            offset: obsFilters.offset,
+          },
+          OBS_LIMIT,
+          60,
+        ),
+      )
       setObs(parseToolObservability(raw))
       setObsError(null)
     } catch (err) {

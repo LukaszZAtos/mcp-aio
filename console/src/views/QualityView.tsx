@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { formatTimestamp } from '../lib/api'
 import { ConformanceScorePanel } from '../components/ConformanceScorePanel'
 import { PerformanceChartsPanel } from '../components/PerformanceChartsPanel'
+import { ToolHealthPanel } from '../components/ToolHealthPanel'
 import { SepVotingReadinessPanel } from '../components/SepVotingReadinessPanel'
 import { ListState } from '../components/ListState'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
@@ -115,21 +116,8 @@ export function QualityView() {
         <p className="mt-1 text-xs text-muted-ink">
           {__t('quality.toolHealth.help')}
         </p>
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[800px] border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-line text-muted-ink">
-                <th scope="col" className="px-2 py-1.5 font-normal">{__t('quality.table.tool')}</th>
-                <th scope="col" className="px-2 py-1.5 text-right font-normal">{__t('quality.table.calls')}</th>
-                <th scope="col" className="px-2 py-1.5 text-right font-normal">{__t('quality.table.p50')}</th>
-                <th scope="col" className="px-2 py-1.5 text-right font-normal">{__t('quality.table.p95')}</th>
-                <th scope="col" className="px-2 py-1.5 text-right font-normal">{__t('quality.table.lastCall')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {/***** tool health rows rendered by React *****/}
-            </tbody>
-          </table>
+        <div className="mt-2">
+          <ToolHealthPanel />
         </div>
       </section>
 

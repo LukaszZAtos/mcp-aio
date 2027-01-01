@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R609 Quality panel with real per-tool health data (1 January 2027)
+
+- **R609-001 Quality tool health panel**: the empty table in the Quality view now renders real rows from `GET /api/observability/tools` through the new `console/src/components/ToolHealthPanel.tsx`: tool, group, calls, errors, error rate, p50 / p95 / p99 latency, average / max payload, last call, trend and per-tool alert badges, plus the alert list, top 10 rows per page. Filters (tool name, group), sorting (p95, calls, errors, error rate, average payload, last call), paging, loading, empty and error states work like the other console tables. All copy uses existing `quality.table.*` and `toolObs.*` keys; no new i18n key or translation was added.
+- **R609-002 Shared read model**: new `console/src/lib/tool-health.ts` holds `parseToolHealth`, `toolHealthRequest`, `TOOL_HEALTH_SORTS` and the row types; the Call health view now imports the same parser and query builder instead of its own copy, keeping its feedback and loop sections unchanged.
+- **R609-003 Tests and plan**: new `console/tests/r609-quality-panel.test.ts` checks the mount, the endpoint and sort keys, filters, sorting, paging, alerts, states, parser on a real `buildToolObservability` report and that every used key exists in all six locales with the `toolObs.*`, `quality.table.*` and `quality.toolHealth.*` counts unchanged; added to `console/scripts/test-plan.mjs` (242 commands, shard 4). Regenerated the split Polish locale chunks without adding keys.
+- **R609-004 Proof**: `console/docs/proof/R609-quality-panel.md`.
+
 ### R608 Per-owner limits for sessions, elevations and the gateway cache (1 January 2027)
 
 - **R608-001 External sessions**: 10 named session rows per owner (`AGENT_ENV_OWNER_SESSION_LIMIT`), idle TTL 30 min (`AGENT_ENV_OWNER_SESSION_TTL_MS`) for named rows and 5 min for synthetic `http_*` rows, which are not counted against the owner cap. At the cap the owner's oldest named row is evicted (soft, default); with `AGENT_ENV_OWNER_LIMITS_HARD=1` the request is refused with HTTP 429 JSON-RPC `SESSION_LIMIT` and `Retry-After`. The global 200 cap stays unchanged and another owner's rows are never touched. `GET /api/mcp/sessions` reports `summary.ownerLimits`.
