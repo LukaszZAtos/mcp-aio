@@ -170,7 +170,8 @@ import {
 } from './src/server/legacy-mcp.js'
 import { reserveSseTicket, SSE_TICKETS_PER_CALLER, SseStreamLimiter } from './src/server/sse-tickets.js'
 import { reserveScopeElevation } from './src/server/scope-elevations.js'
-import { pruneExternalSessions } from './src/server/external-sessions.js'
+import { pruneExternalSessions, type ExternalMcpSessionSummary } from './src/server/external-sessions.js'
+export type { ExternalMcpSessionSummary } from './src/server/external-sessions.js'
 import { ModernBusPool } from './src/server/modern-bus-pool.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { discoverComposeFiles, listHostContainers } from './agent-env-mcp-server/src/lib/container-inspect.js'
@@ -451,27 +452,6 @@ export interface LegacyInFlightEntry {
   method: string
   controller: AbortController
   startedAt: number
-}
-
-export interface ExternalMcpSessionSummary {
-  sessionId: string
-  agent: string
-  tokenId: string | null
-  /** R608: owner used by the per-owner limit; tokenId, or 'tok_' + bearer hash when the token has no id. */
-  ownerKey?: string
-  tokenLabel: string
-  profileId: string
-  clampedByToken: boolean
-  toolCount: number
-  estimatedSchemaTokens: number
-  requestCount: number
-  toolCallCount: number
-  errorCount: number
-  approvalWaitCount: number
-  lastMethod: string | null
-  lastTool: string | null
-  firstSeenAt: string
-  lastSeenAt: string
 }
 
 function constantTimeMatch(a: string, b: string): boolean {

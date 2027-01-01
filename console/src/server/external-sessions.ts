@@ -13,6 +13,28 @@
  */
 export const HTTP_SESSION_TTL_MS = 5 * 60_000
 
+/** The session telemetry row stored in the console map (GET /api/mcp/sessions). */
+export interface ExternalMcpSessionSummary {
+  sessionId: string
+  agent: string
+  tokenId: string | null
+  /** R608: owner used by the per-owner limit; tokenId, or 'tok_' + bearer hash when the token has no id. */
+  ownerKey?: string
+  tokenLabel: string
+  profileId: string
+  clampedByToken: boolean
+  toolCount: number
+  estimatedSchemaTokens: number
+  requestCount: number
+  toolCallCount: number
+  errorCount: number
+  approvalWaitCount: number
+  lastMethod: string | null
+  lastTool: string | null
+  firstSeenAt: string
+  lastSeenAt: string
+}
+
 export interface ExternalSessionRow {
   sessionId: string
   tokenId?: string | null
