@@ -888,7 +888,7 @@ try {
     // Six languages: every R592 key exists and is not empty in base + de/es/fr/uk parts.
     const baseEntries = (await import('../scripts/i18n-base.json')).default as Array<{ key: string; pl: string; en: string }>
     const baseR592 = baseEntries.filter((entry) => entry.key.startsWith('r592.pack.'))
-    assert.equal(baseR592.length, 67, 'base has 67 R592 keys')
+    assert.equal(baseR592.length, 75, 'base has 75 R592 keys')
     for (const entry of baseR592) {
       assert.ok(entry.pl.trim().length > 0, `pl: ${entry.key}`)
       assert.ok(entry.en.trim().length > 0, `en: ${entry.key}`)
@@ -900,7 +900,7 @@ try {
       uk: (await import('../scripts/i18n-uk/part-r592-context-pack.json')).default as Record<string, string>,
     }
     for (const [lang, catalog] of Object.entries(parts)) {
-      assert.equal(Object.keys(catalog).length, 67, `${lang}: 67 R592 keys`)
+      assert.equal(Object.keys(catalog).length, 75, `${lang}: 75 R592 keys`)
       for (const entry of baseR592) {
         const value = catalog[entry.key]
         assert.ok(typeof value === 'string' && value.trim().length > 0, `${lang}: ${entry.key} is not empty`)

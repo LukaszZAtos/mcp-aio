@@ -227,16 +227,16 @@ the trace tokenizer (`gpt-tokenizer` r50k_base 4.1.2) on
 | coding | 40 | 77,687 | 21,820 | 21,820 | 0 | 16,227 | — |
 | orchestrator | 62 | 140,762 | 39,226 | 39,226 | 0 | 30,232 | — |
 | research | 181 | 330,691 | 92,563 | 92,563 | 0 | 68,382 | — |
-| ops | 231 | 425,666 | 119,560 | 119,560 | 0 | 88,075 | — |
-| full | 399 | 742,011 | 209,666 | 209,666 | 0 | 153,834 | 153,834 |
+| ops | 232 | 428,494 | 120,312 | 120,312 | 0 | 88,705 | — |
+| full | 400 | 744,839 | 209,666 | 209,666 | 0 | 154,465 | 154,465 |
 
 All 7 profiles returned identical bytes on repeat calls and after restart. The
 measured tokens match the README profile table exactly on every profile. The
 snapshot-style estimate (`ceil(chars / 4)` over the normalized, name-sorted
-list) is 1,876 for gateway and 153,834 for full. The R290 run found 1,744 and
+list) is 1,876 for gateway and 154,465 for full. The R290 run found 1,744 and
 133,135 in the generated `console/docs/tool-discovery.md` cost table (+7.6%
 and +7.7%); the current evaluation regenerated that file, so it now shows the
-same 1,876 and 153,834 (diff 0). The script keeps the ±10% tolerance
+same 1,876 and 154,465 (diff 0). The script keeps the ±10% tolerance
 for this estimator so a future snapshot drift is reported and a real
 regression fails.
 
