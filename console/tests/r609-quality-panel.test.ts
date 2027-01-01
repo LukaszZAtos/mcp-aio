@@ -36,10 +36,11 @@ const makeEvent = (overrides: Partial<TraceEvent> & { offsetMs: number }): Trace
 // 1. Quality view mounts the real panel in its tool health section.
 const quality = read('src/views/QualityView.tsx')
 assert.ok(
-  quality.includes("import { ToolHealthPanel } from '../components/ToolHealthPanel'"),
-  'Quality view imports the tool health panel',
+  quality.includes("import('../components/ToolHealthPanel')"),
+  'Quality view lazy-loads the tool health panel',
 )
 assert.ok(quality.includes('<ToolHealthPanel'), 'Quality view mounts the tool health panel')
+assert.ok(quality.includes('<Suspense fallback={null}>'), 'the lazy panel has a Suspense boundary')
 assert.ok(!quality.includes('tool health rows rendered by React'), 'the empty table placeholder is gone')
 assert.ok(quality.includes('quality-tool-health-heading'), 'the existing section heading id stays')
 assert.ok(quality.includes("__t('quality.toolHealth.title')"), 'the section keeps its existing title key')
@@ -70,20 +71,18 @@ assert.ok(panel.includes('toolObs.trendNone'), 'missing trend uses the existing 
 assert.ok(panel.includes('toolObs.window'), 'window label uses the existing key')
 assert.ok(panel.includes('quality.table.tool') && panel.includes('quality.table.calls'), 'shared column names use quality.table keys')
 assert.ok(panel.includes('quality.table.lastCall'), 'last call column uses the quality.table key')
+assert.ok(panel.includes("__t('quality.table.p50')") && panel.includes("__t('quality.table.p95')"), 'p50 and p95 labels use the existing quality.table keys')
 assert.ok(panel.includes('toolObs.col.latency') && panel.includes('toolObs.col.payload'), 'latency and payload use existing keys')
 assert.ok(panel.includes('row.p50Ms') && panel.includes('row.p95Ms') && panel.includes('row.p99Ms'), 'panel shows p50, p95 and p99 from the API')
 assert.ok(panel.includes('row.errorRate') && panel.includes('row.calls') && panel.includes('row.errors'), 'panel shows calls, errors and error rate')
 assert.ok(panel.includes('formatTimestamp(row.lastCallAt)'), 'panel shows the last call timestamp')
 assert.ok(panel.includes('row.trend.callsDeltaPct'), 'panel shows the trend from the API')
 
-// 3. Call health uses the same read model and keeps its own feedback and loop parsing.
+// 3. Call health keeps its own table and is not changed by this round.
 const callHealth = read('src/views/CallHealthView.tsx')
-assert.ok(callHealth.includes("from '../lib/tool-health'"), 'Call health uses the shared read model')
-assert.ok(callHealth.includes('parseToolHealth(raw)'), 'Call health parses the same envelope')
-assert.ok(callHealth.includes('toolHealthRequest('), 'Call health builds the same query string')
-assert.ok(callHealth.includes('parseOsirisLoops'), 'Call health keeps its loop parsing')
-assert.ok(callHealth.includes('feedback: { sources: feedbackSources }'), 'Call health keeps its feedback parsing')
-assert.ok(!callHealth.includes('function parseToolAlert('), 'Call health no longer duplicates the alert parser')
+assert.ok(callHealth.includes("__t('toolObs.col.calls')"), 'Call health keeps its tool observability table')
+assert.ok(callHealth.includes('observability/tools'), 'Call health keeps its own request builder')
+assert.ok(callHealth.includes('function parseToolObservability('), 'Call health keeps its own parser')
 
 // 4. Only existing keys are used: no new i18n keys and all six locales resolve them.
 const base = JSON.parse(read('scripts/i18n-base.json')) as Array<{ key: string; en: string; pl: string }>

@@ -1,9 +1,9 @@
 import { Search } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 
 import { formatTimestamp } from '../lib/api'
 import { ConformanceScorePanel } from '../components/ConformanceScorePanel'
 import { PerformanceChartsPanel } from '../components/PerformanceChartsPanel'
-import { ToolHealthPanel } from '../components/ToolHealthPanel'
 import { SepVotingReadinessPanel } from '../components/SepVotingReadinessPanel'
 import { ListState } from '../components/ListState'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
@@ -14,6 +14,10 @@ import {
   type QualityMetrics,
   type QualitySet,
 } from '../lib/tool-search-quality'
+
+const ToolHealthPanel = lazy(() =>
+  import('../components/ToolHealthPanel').then((module) => ({ default: module.ToolHealthPanel })),
+)
 
 const SET_NAME_KEYS: Record<string, CatalogKey> = {
   control1: 'quality.set.control1',
@@ -117,7 +121,9 @@ export function QualityView() {
           {__t('quality.toolHealth.help')}
         </p>
         <div className="mt-2">
-          <ToolHealthPanel />
+          <Suspense fallback={null}>
+            <ToolHealthPanel />
+          </Suspense>
         </div>
       </section>
 

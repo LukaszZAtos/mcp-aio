@@ -235,7 +235,11 @@ export function ToolHealthPanel({ refreshSignal = 0, limit = TOOL_HEALTH_LIMIT }
                 <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.errors)}</td>
                 <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatPercent(row.errorRate, 1)}</td>
                 <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
-                  {formatNumber(row.p50Ms)} / {formatNumber(row.p95Ms)} / {formatNumber(row.p99Ms)}
+                  <span title={__t('quality.table.p50')}>{formatNumber(row.p50Ms)}</span>
+                  {' / '}
+                  <span title={__t('quality.table.p95')}>{formatNumber(row.p95Ms)}</span>
+                  {' / '}
+                  {formatNumber(row.p99Ms)}
                 </td>
                 <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
                   {formatNumber(row.avgPayloadBytes)} / {formatNumber(row.maxPayloadBytes)}

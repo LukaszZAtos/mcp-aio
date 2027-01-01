@@ -348,8 +348,6 @@ export const plPartial: Partial<Record<keyof typeof pl, string>> = {
   'podaj-wartosc-logiczna-autoinjectindojo-361z10': 'Podaj wartość logiczną autoInjectInDojo.',
   'podaj-wzorzec-wyszukiwania-1-200-ggzczc': 'Podaj wzorzec wyszukiwania (1–200 znaków).',
   'przekroczono-wspolny-budzet-tokenow-sesji-o2qxdg': 'Przekroczono wspólny budżet tokenów sesji ({0}/{0}).',
-  'quality.table.p50': 'p50',
-  'quality.table.p95': 'p95',
   'r604.breakdown.fonts': 'Fonty',
   'r604.breakdown.images': 'Obrazy',
   'r604.breakdown.js': 'JS',

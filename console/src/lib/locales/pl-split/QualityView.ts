@@ -30,6 +30,8 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'quality.table.firstTop3': 'Pierwszy top-3',
   'quality.table.lastCall': 'Ostatnie wywołanie',
   'quality.table.noTool': 'No-tool',
+  'quality.table.p50': 'p50',
+  'quality.table.p95': 'p95',
   'quality.table.queries': 'Zapytania',
   'quality.table.role': 'Rola',
   'quality.table.set': 'Zestaw',
