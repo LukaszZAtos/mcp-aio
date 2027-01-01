@@ -7,6 +7,9 @@ section or item was clipped.
 
 > R598 update: section priority is now adaptive, not fixed. The 900-token section budget is split across non-empty sources with minimum shares (20% handovers, 24% prompts, 24% traces), empty sources return their share, one item is capped at 50% of the hard limit, and the remainder is split by query overlap, available data and importance. Section priority is sorted by allocated budget; token counts use `gpt-tokenizer` `r50k_base` and match its count to the token. Hard limit 900 and `POST /api/context-packs/build` are unchanged; see `console/docs/proof/R598-token-savings.md`.
 
+
+> R599 update: ranking now matches whole tokens (camel-case and plural/verb suffix aware) with section-local IDF weights, so `r593-02` reaches `hnd_r592`; minimum shares are 15% handovers, 24% prompts and 24% traces, and at small limits spare budget above minimums moves to the highest-demand unmet section when its top item is trimmed or dropped. Limits 200–4000, hard limit 900 and `POST /api/context-packs/build` are unchanged; see `console/docs/proof/R599-token-savings.md`.
+
 ## Sources and priority
 
 Sources are read from the local stores under `AGENT_ENV_HOME`:

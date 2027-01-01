@@ -1,5 +1,6 @@
 import contextPackBenchmark from './context-pack-benchmark.generated.json'
 import contextPackBenchmarkR598 from './context-pack-benchmark-r598.generated.json'
+import contextPackBenchmarkR599 from './context-pack-benchmark-r599.generated.json'
 
 /*
   R244: repository facts for the R225 context optimizer site block.
@@ -126,3 +127,10 @@ export const CONTEXT_PACK_BENCHMARK = contextPackBenchmark
   console/docs/proof/R598-token-savings.{csv,json}.
 */
 export const CONTEXT_PACK_BENCHMARK_R598 = contextPackBenchmarkR598
+
+/*
+  R599: same 24-task benchmark rerun after the whole-token/IDF ranking and
+  small-limit top-item protection fix. R593 and R598 stay as historical rounds;
+  all three rounds live in console/docs/proof/R599-token-savings.{csv,json}.
+*/
+export const CONTEXT_PACK_BENCHMARK_R599 = contextPackBenchmarkR599

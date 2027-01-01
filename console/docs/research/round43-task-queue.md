@@ -1,4 +1,4 @@
-# Round 43 task queue - R581-R593 and R598 delivered, queue R599 (1 January 2027)
+# Round 43 task queue - R581-R593, R598 and R599 delivered (1 January 2027)
 
 **Date:** 2026-12-31 (updated at the end of round R590; R586 compact header fix, R587 Access budget, R588 SEP-2792 descriptions, R589 tool definition hash gate, R590 header metering follow-up, R591 per-key hard cost limit and R592 deterministic context pack in a hard token limit delivered).
 **Basis:** [round43-2026-12-30.md](round43-2026-12-30.md), OWASP MCP Top 10, MCP-AIO state on `main`.
@@ -123,3 +123,8 @@ Delivered in R587 (see the delivered section above): `/api/access` policy summar
 - No wire implementation of SEP-3498, SEP-3371, SEP-3543, SEP-3676 or SEP-2598 before Final/merge.
 - No new CI conformance job without D15; no publish/tag/version bump; no dependency upgrade without dedicated review and proof.
 - Owner decisions stay separate: publish 0.1.76, migrate `@cloudflare/vite-plugin` 1.72.4 -> 2.2.3, D15.
+
+## R599 - Whole-token IDF ranking and trace coverage at limits (delivered)
+
+Delivered in R599: fixed the real selection cause of the last R598 miss `r593-02`. The required facts `prompt history` and `handovers and traces` were already in corpus handover `hnd_r592`; old substring matches (`read` in "readable", `the`, `before`) outranked it. `context-pack.ts` now matches whole tokens with camel-case/plural/verb splitting, section-local IDF weights and numeric boundary matching, with minimum shares 15% handovers, 24% prompts and 24% traces and small-limit top-item budget protection; rule/rubric, tasks, corpus and limit 900 were not changed. New `console/tests/r599-context-pack-regression.test.ts` proves `r593-02` and all 6 trace targets/facts at limits 200 and 4000. Same 24-task benchmark rerun: R599 pack 892.08 input tokens, 94.46% saving, 100% relevance and 24/24 pass, 0 missed critical, 6/6 trace tasks; R593 before 1166.29, 92.76%, 75%, 6 missed, 0/6; R598 853.88, 94.70%, 95.83%, 1 missed, 6/6. CSV/JSON `console/docs/proof/R599-token-savings.{csv,json}` contains R593+R598+R599 rows; proof `R599-token-savings.md`; site `#context-optimizer` table shows R593/R598/R599 in six languages; no model key was present.
+

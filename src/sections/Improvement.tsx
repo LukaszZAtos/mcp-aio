@@ -15,7 +15,7 @@ import {
   type ImprovementKpi,
   type ImprovementKpiId,
 } from '../improvement-data'
-import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_BENCHMARK_R598, CONTEXT_PACK_MEASUREMENT } from '../context-optimizer-data'
+import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_BENCHMARK_R598, CONTEXT_PACK_BENCHMARK_R599, CONTEXT_PACK_MEASUREMENT } from '../context-optimizer-data'
 import { PROMETHEUS_FACTS } from '../observability-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -26,15 +26,17 @@ function blob(path: string) {
 }
 
 const r598Benchmark = CONTEXT_PACK_BENCHMARK_R598
-const r598Full = r598Benchmark.after.variants.find((variant) => variant.id === 'full')!
-const r598Clipped = r598Benchmark.after.variants.find((variant) => variant.id === 'clipped')!
-const r598Before = r598Benchmark.comparison.pack.before
 const r598After = r598Benchmark.comparison.pack.after
+const r599Benchmark = CONTEXT_PACK_BENCHMARK_R599
+const r599Full = r599Benchmark.after.variants.find((variant) => variant.id === 'full')!
+const r599Clipped = r599Benchmark.after.variants.find((variant) => variant.id === 'clipped')!
+const r599Before = r599Benchmark.comparison.pack.before
+const r599After = r599Benchmark.comparison.pack.after
 const packRow = (
   id: string,
   round: string,
   labelKey: string,
-  metrics: typeof r598After,
+  metrics: typeof r599After,
 ) => ({
   id,
   round,
@@ -50,10 +52,11 @@ const packRow = (
   },
 })
 const BENCHMARK_ROWS = [
-  { ...r598Full, round: 'R598', labelKey: 'full' },
-  { ...r598Clipped, round: 'R598', labelKey: 'clipped' },
-  packRow('pack-before', 'R593', 'pack-before', r598Before),
+  { ...r599Full, round: 'R599', labelKey: 'full' },
+  { ...r599Clipped, round: 'R599', labelKey: 'clipped' },
+  packRow('pack-before', 'R593', 'pack-before', r599Before),
   packRow('pack-after', 'R598', 'pack-after', r598After),
+  packRow('pack-after-r599', 'R599', 'pack-after-r599', r599After),
 ]
 
 /*
@@ -670,7 +673,9 @@ export function Improvement() {
                               ? a.contextOptimizer.benchVariantClipped
                               : row.labelKey === 'pack-before'
                                 ? a.contextOptimizer.benchVariantPackBefore
-                                : a.contextOptimizer.benchVariantPackAfter}
+                                : row.labelKey === 'pack-after-r599'
+                                  ? a.contextOptimizer.benchVariantPackAfterR599
+                                  : a.contextOptimizer.benchVariantPackAfter}
                         </th>
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.inputTokens.mean, lang, 2)}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatNumber(row.inputTokens.median, lang, 2)}</td>

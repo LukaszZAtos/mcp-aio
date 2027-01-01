@@ -10,7 +10,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_BENCHMARK, CONTEXT_PACK_BENCHMARK_R598, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
+import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_BENCHMARK, CONTEXT_PACK_BENCHMARK_R598, CONTEXT_PACK_BENCHMARK_R599, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
 import { evaluateReleaseSync, parseChangelog, parseCheckFactsCounts } from '../../scripts/lib/release-history.mjs'
 import { buildToolsCatalog, parseToolGroups, toolsCatalogSource } from '../../scripts/lib/tools-catalog.mjs'
 import { buildHostsCatalog, hostsCatalogSource } from '../../scripts/lib/hosts-catalog.mjs'
@@ -273,6 +273,7 @@ async function main(): Promise<void> {
   }
   for (const marker of [
     'CONTEXT_PACK_BENCHMARK_R598',
+    'CONTEXT_PACK_BENCHMARK_R599',
     'data-context-pack-benchmark',
     'data-benchmark-variant=',
     'data-benchmark-round=',
@@ -287,6 +288,7 @@ async function main(): Promise<void> {
     'benchModelNote',
     'benchVariantPackBefore',
     'benchVariantPackAfter',
+    'benchVariantPackAfterR599',
     'benchTraceCoverage',
     'benchRound',
   ]) {
@@ -367,6 +369,90 @@ async function main(): Promise<void> {
     assert.ok(benchmarkProofR598.includes(marker), `R598 proof includes ${marker}`)
   }
 
+
+  // R599: same 24 tasks rerun after whole-token/IDF ranking and small-limit protection; third round column.
+  const [benchmarkCsvR599, benchmarkProofR599] = await Promise.all([
+    read('console/docs/proof/R599-token-savings.csv'),
+    read('console/docs/proof/R599-token-savings.md'),
+  ])
+  const benchR599 = CONTEXT_PACK_BENCHMARK_R599
+  assert.equal(benchR599.round, 'R599')
+  assert.deepEqual([...benchR599.baselineRounds], ['R593', 'R598'])
+  assert.equal(benchR599.tasks.length, 24)
+  assert.equal(benchR599.traceTaskIds.length, 6)
+  assert.deepEqual(benchR599.traceTaskIds, ['r593-19', 'r593-20', 'r593-21', 'r593-22', 'r593-23', 'r593-24'])
+  assert.equal(benchR599.modelMeasurement.modelMeasured, false)
+  assert.ok(String(benchR599.modelMeasurement.missingKey).includes('EVAL_MODEL_API_KEY'))
+  assert.equal(benchR599.tokenizer.name, 'gpt-tokenizer')
+  assert.equal(benchR599.tokenizer.encoding, 'r50k_base')
+  assert.equal(benchR599.builder.hardLimitTokens, 900)
+  assert.equal(benchR599.builder.apiUnchanged, 'POST /api/context-packs/build')
+  assert.equal(benchR599.builder.adaptive, true)
+  assert.deepEqual(benchR599.builder.minShare, { handovers: 0.15, prompts: 0.24, traces: 0.24 })
+  assert.equal(benchR599.builder.maxSingleSourceShare, 0.5)
+  assert.equal(benchR599.corpus.handovers, 9)
+  assert.equal(benchR599.corpus.prompts, 5)
+  assert.equal(benchR599.corpus.traces, 181)
+  assert.equal(benchR599.corpus.fullTokens, 16081)
+  assert.equal(benchR599.corpus.fullSha256, '36d758c53a6472c75831db29fd9d30c330cdb10a1def1b65e9a299b89f345cc8')
+  assert.deepEqual(benchR599.after.variants.map((variant) => variant.id), ['full', 'clipped', 'pack'])
+  const afterFullR599 = benchR599.after.variants[0]!
+  const afterClippedR599 = benchR599.after.variants[1]!
+  const afterPackR599 = benchR599.after.variants[2]!
+  assert.equal(afterFullR599.inputTokens.mean, 16100.46)
+  assert.equal(afterClippedR599.inputTokens.mean, 919.46)
+  assert.equal(afterPackR599.inputTokens.mean, 892.08)
+  assert.equal(afterPackR599.inputTokens.median, 889)
+  assert.equal(afterPackR599.inputTokens.p95, 921)
+  assert.equal(afterPackR599.relevance.mean, 1)
+  assert.equal(afterPackR599.passRatePct, 100)
+  assert.equal(afterPackR599.missedCriticalSections, 0)
+  assert.equal(afterPackR599.savingsPct.inputTokens.mean, 94.46)
+  assert.equal(afterPackR599.savingsPct.inputTokens.median, 94.48)
+  assert.equal(afterPackR599.savingsPct.inputTokens.p95, 94.67)
+  assert.equal(afterFullR599.traceCoverage.passed, 6)
+  assert.equal(afterClippedR599.traceCoverage.passed, 0)
+  assert.equal(afterPackR599.traceCoverage.passed, 6)
+  assert.equal(afterPackR599.traceCoverage.total, 6)
+  assert.equal(benchR599.comparison.pack.before.inputMean, 1166.29)
+  assert.equal(benchR599.comparison.pack.before.savingsMean, 92.76)
+  assert.equal(benchR599.comparison.pack.before.relevancePct, 75)
+  assert.equal(benchR599.comparison.pack.before.missedCriticalSections, 6)
+  assert.equal(benchR599.comparison.pack.before.tracePassed, 0)
+  assert.equal(benchR599.comparison.pack.before.traceTotal, 6)
+  assert.equal(benchR599.comparison.pack.afterR598.inputMean, 853.88)
+  assert.equal(benchR599.comparison.pack.afterR598.savingsMean, 94.7)
+  assert.equal(benchR599.comparison.pack.afterR598.relevancePct, 95.83)
+  assert.equal(benchR599.comparison.pack.afterR598.missedCriticalSections, 1)
+  assert.equal(benchR599.comparison.pack.afterR598.tracePassed, 6)
+  assert.equal(benchR599.comparison.pack.afterR598.traceTotal, 6)
+  assert.equal(benchR599.comparison.pack.after.inputMean, 892.08)
+  assert.equal(benchR599.comparison.pack.after.savingsMean, 94.46)
+  assert.equal(benchR599.comparison.pack.after.relevancePct, 100)
+  assert.equal(benchR599.comparison.pack.after.missedCriticalSections, 0)
+  assert.equal(benchR599.comparison.pack.after.tracePassed, 6)
+  assert.equal(benchR599.comparison.pack.after.traceTotal, 6)
+  assert.equal(benchR599.comparison.pack.delta.tracePassed, 6)
+  assert.equal(benchR599.comparison.pack.deltaFromR598.relevancePct, 4.17)
+  assert.equal(benchR599.comparison.pack.deltaFromR598.missedCriticalSections, -1)
+  assert.equal(benchR599.tasks.filter((task) => task.isTraceTask).length, 6)
+  assert.equal(benchR599.tasks.filter((task) => task.isTraceTask && task.after.passed).length, 6, 'all 6 trace tasks pass after R599')
+  assert.equal(benchR599.tasks.filter((task) => task.after.passed).length, 24, '24 of 24 tasks pass after R599')
+  assert.equal(benchR599.tasks.find((task) => task.id === 'r593-02')!.after.passed, true, 'r593-02 passes after R599')
+  const csvLinesR599 = benchmarkCsvR599.trim().split('\n')
+  assert.equal(csvLinesR599.length, 217, 'R599 CSV has header plus R593, R598 and R599 24 x 3 rows')
+  for (const column of ['round', 'task_id', 'tool_group', 'prompt', 'variant', 'input_tokens', 'output_tokens', 'time_ms', 'relevance', 'missed_critical_sections']) {
+    assert.ok(csvLinesR599[0]!.includes(column), `R599 CSV has column ${column}`)
+  }
+  for (const round of ['R593', 'R598', 'R599']) {
+    for (const variant of ['full', 'clipped', 'pack']) {
+      assert.equal(csvLinesR599.slice(1).filter((line) => line.startsWith(`${round},`) && line.includes(`,${variant},`)).length, 24, `R599 CSV has 24 ${round} ${variant} rows`)
+    }
+  }
+  for (const marker of ['Method', 'R599', 'R593', 'R598', 'r593-02', 'whole-token', 'IDF', '24/24', '100%', '94.46', '94.48', '94.67', '892.08', '6/6', '0/6', '15%', '24%', '50%', '200', '4000', '900', 'POST /api/context-packs/build', 'No model key', 'EVAL_MODEL_API_KEY', 'R599-token-savings.csv', 'R593-token-savings.json', 'R598-token-savings.json', 'gpt-tokenizer', 'r50k_base', '16,081']) {
+    assert.ok(benchmarkProofR599.includes(marker), `R599 proof includes ${marker}`)
+  }
+
   // Section and chart wiring.
   for (const marker of [
     'data-context-optimizer',
@@ -414,6 +500,14 @@ async function main(): Promise<void> {
     for (const term of [
       'R593',
       'R598',
+      'R599',
+      '15%',
+      '94.46',
+      '94.48',
+      '94.67',
+      '892.08',
+      '24/24',
+      '100%',
       '16,081',
       '92.76',
       '92.75',
