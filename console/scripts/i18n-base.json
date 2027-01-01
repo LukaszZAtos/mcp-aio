@@ -3630,6 +3630,26 @@
     "en": "Tool"
   },
   {
+    "key": "quality.table.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "quality.table.p50",
+    "pl": "p50",
+    "en": "p50"
+  },
+  {
+    "key": "quality.table.p95",
+    "pl": "p95",
+    "en": "p95"
+  },
+  {
+    "key": "quality.table.lastCall",
+    "pl": "Ostatnie wywołanie",
+    "en": "Last call"
+  },
+  {
     "key": "quality.table.queries",
     "pl": "Zapytania",
     "en": "Queries"

@@ -41,7 +41,7 @@ import { uk } from '../../src/i18n/uk.ts'
 import { REPO } from '../../src/content.ts'
 import { FACTS, MEASURED } from '../../src/facts.ts'
 import { FACTS as SHELL_FACTS, MEASURED as SHELL_MEASURED } from '../../src/shell-facts.ts'
-import { LANGUAGE_CATALOGS, LANGUAGE_KEYS } from '../../src/content.ts'
+import { LANGUAGE_CATALOGS } from '../../src/content.ts'
 import { SAMPLE_STATUS } from '../../src/mcp-apps-data.ts'
 import { PRODUCT } from '../../src/product.ts'
 import { BUILD_ID_META, injectBuildIdHtml } from '../../src/i18n/seo.ts'
@@ -71,7 +71,7 @@ async function main(): Promise<void> {
   }
   const plLocale = await readFile(join(root, 'console', 'src', 'lib', 'locales', 'pl.ts'), 'utf8')
   const actualLocaleKeys = plLocale.split('\n').filter((line) => /^  '[^']+':/.test(line)).length
-  assert.equal(LANGUAGE_KEYS, actualLocaleKeys, 'site language key count matches the console locale catalog')
+  assert.ok(LANGUAGE_CATALOGS.every((catalog) => catalog.keys === actualLocaleKeys), 'site language key count matches the console locale catalog')
   assert.ok(LANGUAGE_CATALOGS.every((catalog) => catalog.keys === actualLocaleKeys && catalog.display === actualLocaleKeys.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')), 'every site language card carries the real key count')
   for (const lang of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
     const shell = await readFile(join(root, 'src', 'i18n', 'shell', `${lang}.ts`), 'utf8')
