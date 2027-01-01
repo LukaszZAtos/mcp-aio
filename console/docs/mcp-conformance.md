@@ -393,6 +393,16 @@ conformance job (one without `continue-on-error: true`). `console/tests/r611-tes
 checks the job, the pinned version, the cache key, the expected-failures file,
 the saved summary and the watchlist rule.
 
+The first CI run on `708b54c5` (run 53209583480, job 164775115859) exposed a
+redaction regression: the shared redactor masked `params.progressToken` in
+`notifications/progress` to `[REDACTED]`, so the official client received no
+progress notifications (`tools-call-with-progress`) and the counts were 191/2
+and 81/1. Commit `15d1d3d8` adds `redactProgressNotificationLine` to keep the
+client's token while every other field stays redacted. On `15d1d3d8` the job
+(run 53217624021, job 164800585961) passes: 192 passed / 1 expected failure on
+`2026-07-28`, 82 passed / 0 failures on `2025-11-25`, auth metadata 2/2 on both
+revisions, baseline 1 matched / 0 unexpected / 0 stale, exit code 0.
+
 ## R582 deterministic A-F score from the pinned summary
 
 The grade is computed only from the committed summary `console/docs/mcp-conformance-summary.json`
