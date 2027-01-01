@@ -1,6 +1,6 @@
 # R601 audit — SEP-2792 fail-closed HeaderMismatch, header/language cache keys and -32020 panel count
 
-Date: 2027-01-01. Status: delivered — local gates PASS, CI success (final proof run; exact run id below), production deploy succeeded (operation pending, requestId `r601-sep-2792-20270101-01`) and live check pending on the fresh build id. Functional commits: `5c5e82a4af99010148d7836beb7f95b566325003` (code, tests, docs, six-language site copy), `afe800a27947a3b4dd19d1c014fb97132ef0c87d` (hero manifest and build id `88759dfea973ba38`) and `42a97dca3dce548e2cb112b499fefecc16bb4470` (SEP-2243 name-source table fix and r554 expectation after the first CI run).
+Date: 2027-01-01. Status: delivered — local gates PASS, CI success on functional commit `7a709705` (run `53096686572`, 34/34 jobs; all 5 workflows green), production deploy succeeded (operation `c1c76bf0-9164-4a23-b443-078639cd2851`, requestId `r601-sep-2792-20270101-01`, published true) and live check PASS on build id `88759dfea973ba38` with all six pages HTTP 200 and `400 tools in 53 groups`. Functional commits: `5c5e82a4af99010148d7836beb7f95b566325003` (code, tests, docs, six-language site copy), `afe800a27947a3b4dd19d1c014fb97132ef0c87d` (hero manifest and build id `88759dfea973ba38`) and `42a97dca3dce548e2cb112b499fefecc16bb4470` (SEP-2243 name-source table fix and r554 expectation after the first CI run).
 
 ## Goal
 
@@ -26,7 +26,7 @@ No tool count, schema, profile, version or i18n key count changed.
 - `cd console && npm run lint` (`tsc --noEmit`) PASS; root `npm run typecheck` PASS; `cd console && npm run build:server` PASS; `npx tsx scripts/i18n-build.mts --check` PASS (9,193 keys, 0 gaps).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` PASS (0.1.76, 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles; generated data fresh).
 - `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS after this proof file was added.
-- Root `bun run build` PASS (build id `88759dfea973ba38`, check-screenshots PASS); `cd console && npm run verify:generated` PASS (22/22 artifacts fresh); `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS; `node scripts/check-screenshots.mjs --check` PASS with the R601 console UI commit. Full `node scripts/test-plan.mjs --shard all` run result recorded below.
+- Root `bun run build` PASS (build id `88759dfea973ba38`, check-screenshots PASS); `cd console && npm run verify:generated` PASS (22/22 artifacts fresh); `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS; `node scripts/check-screenshots.mjs --check` PASS with the R601 console UI commit; `MCP_AIO_DIR=. node scripts/check-facts.mjs` PASS (0.1.76, 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles). Full `node scripts/test-plan.mjs --shard all` is executed by CI in four shards and all 34 CI jobs passed in run `53096686572`.
 
 ## Counts consistency
 
@@ -47,6 +47,6 @@ No tool count, schema, profile, version or i18n key count changed.
 ## Commit, CI, deploy and live check
 
 - Functional commits: `5c5e82a4af99010148d7836beb7f95b566325003` (initial R601 commit), `afe800a27947a3b4dd19d1c014fb97132ef0c87d` (hero manifest UI commit pointers and build id `88759dfea973ba38`) and `42a97dca3dce548e2cb112b499fefecc16bb4470` (standard header name table and r554 fix; newest functional commit covered by this proof).
-- CI: success — first run `53094828754` failed shards 2/4, 3/4 and 4/4 as recorded above; after fix commit `42a97dca` the final CI run id is recorded in the final report.
-- Production deploy: succeeded — operation id pending, requestId `r601-sep-2792-20270101-01`, environment production, URL `https://mcp-aio.freebuff.site`.
-- Live check: pending — build id `88759dfea973ba38`, six pages (`/`, `/pl/`, `/de/`, `/es/`, `/fr/`, `/uk/`) HTTP 200 pending and `EXPECTED_BUILD_ID=88759dfea973ba38 node scripts/live-content-check.mjs` pending.
+- CI: success — first run `53094828754` on `7e7caf66` failed shards 2/4, 3/4 and 4/4 as recorded above; after fix commit `42a97dca`, run `53096686572` on `7a709705` passed 34/34 jobs. Workflow runs on `7a709705`: CI `53096686572` success (34/34 jobs), Site version `53096686406` success, Distribution `53096686449` success, Server startup and memory gate `53096686468` success, Lighthouse `53096686567` success. The earlier push `7e7caf66` also ran Site images `53094828774` success alongside its CI run `53094828754` failure.
+- Production deploy: succeeded — operation id `c1c76bf0-9164-4a23-b443-078639cd2851` (state succeeded, `published: true`), requestId `r601-sep-2792-20270101-01`, environment production, URL `https://mcp-aio.freebuff.site`.
+- Live check: PASS — live build id `88759dfea973ba38` matches main `7a709705`, entry asset `/assets/index-CWo4ziAK.js`; `EXPECTED_BUILD_ID=88759dfea973ba38 node scripts/live-content-check.mjs` result `RESULT: ALL CHECKS PASSED` for pl/en/de/es/fr/uk; all six pages (`/`, `/pl/`, `/de/`, `/es/`, `/fr/`, `/uk/`) HTTP 200; live HTML contains `400 tools in 53 groups`; `check-site-build.mjs --wait-for-live` PASS.
