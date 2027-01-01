@@ -719,6 +719,8 @@ export const en: Record<keyof typeof pl, string> = {
   'quality.group.tuning.help': 'These sets support tuning and catch regressions. They are not evidence of quality for new users, because fixes were made with their results in view.',
   'quality.group.measurement.title': 'Measurement sets',
   'quality.group.measurement.help': 'Each set used a different method and was frozen before its first run. The first run is the untuned result; a later after-fix value is a regression measurement, not evidence for new users.',
+  'quality.toolHealth.title': 'Per-tool metrics panel',
+  'quality.toolHealth.help': 'Shows calls, errors, p50/p95/p99 latency, payload size and last call per tool from TraceStore. Alerts from existing trace-anomaly engine.',
   'quality.chart.title': 'First run across consecutive measurement sets',
   'quality.chart.help': 'Bars show top-1 from the first run of each set. Scale 0–100%.',
   'quality.why.title': 'Why the first run counts',

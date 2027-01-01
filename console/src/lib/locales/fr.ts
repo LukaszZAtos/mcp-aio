@@ -720,6 +720,8 @@ export const fr: Record<keyof typeof pl, string> = {
   'quality.group.tuning.help': 'Ces jeux servent au réglage et à détecter les régressions. Ils ne prouvent pas la qualité pour de nouveaux utilisateurs, car les corrections ont été faites en voyant leurs résultats.',
   'quality.group.measurement.title': 'Jeux de mesure',
   'quality.group.measurement.help': 'Chaque jeu utilise une méthode différente et a été figé avant sa première exécution. La première exécution est le résultat sans réglage ; une valeur ultérieure après corrections est une mesure de régression, pas une preuve pour de nouveaux utilisateurs.',
+  'quality.toolHealth.title': 'Barre de métriques par outil',
+  'quality.toolHealth.help': 'Affiche les appels, les erreurs, la latence p50/p95/p99, la taille de la charge utile et l\'appel le plus récent par outil depuis TraceStore. Alertes du moteur trace-anomaly existant.',
   'quality.chart.title': 'Première exécution sur les jeux de mesure successifs',
   'quality.chart.help': 'Les barres montrent top-1 de la première exécution de chaque jeu. Échelle 0–100 %.',
   'quality.why.title': 'Pourquoi la première exécution compte',

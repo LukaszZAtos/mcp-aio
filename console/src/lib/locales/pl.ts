@@ -717,6 +717,8 @@ export const pl = {
   'quality.group.tuning.help': 'Te zestawy służą do dostrajania i łapania regresji. Nie są dowodem jakości dla nowych użytkowników, bo poprawki powstawały z ich wynikami przed oczami.',
   'quality.group.measurement.title': 'Zestawy pomiarowe',
   'quality.group.measurement.help': 'Każdy zestaw powstał inną metodą i został zamrożony przed pierwszym przebiegiem. Pierwszy przebieg to wynik bez dostrajania; późniejsze „po poprawkach” to pomiar regresyjny, nie dowód na nowych użytkownikach.',
+  'quality.toolHealth.title': 'Pasek metryk per narzędzie',
+  'quality.toolHealth.help': 'Pasek pokazujący wywołania, błędy, latencję p50/p95/p99, rozmiar payloadu i ostatnie wywołanie per narzędzie z TraceStore. Alerty z istniejącego silnika trace-anomaly.',
   'quality.chart.title': 'Pierwszy przebieg na kolejnych zestawach pomiarowych',
   'quality.chart.help': 'Słupki pokazują top-1 z pierwszego przebiegu każdego zestawu. Skala 0–100%.',
   'quality.why.title': 'Dlaczego liczy się pierwszy przebieg',

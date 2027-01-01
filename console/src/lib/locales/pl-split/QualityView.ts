@@ -32,6 +32,8 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'quality.table.role': 'Rola',
   'quality.table.set': 'Zestaw',
   'quality.title': 'Jakość wyszukiwania narzędzi',
+  'quality.toolHealth.help': 'Pasek pokazujący wywołania, błędy, latencję p50/p95/p99, rozmiar payloadu i ostatnie wywołanie per narzędzie z TraceStore. Alerty z istniejącego silnika trace-anomaly.',
+  'quality.toolHealth.title': 'Pasek metryk per narzędzie',
   'quality.why.afterFix': 'Wynik „po poprawkach” jest mierzony po naprawieniu błędów, które ujawnił pierwszy przebieg. To przydatny pomiar regresyjny, ale nie jest dowodem na nowych użytkownikach.',
   'quality.why.firstRun': 'Zestaw jest zamrożony z sumą kontrolną przed pierwszym uruchomieniem. Nikt nie zmienia zapytań po zobaczeniu wyniku, więc pierwszy przebieg pokazuje jakość bez dostrajania pod ten zestaw.',
   'quality.why.title': 'Dlaczego liczy się pierwszy przebieg',

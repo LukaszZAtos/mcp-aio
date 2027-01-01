@@ -720,6 +720,8 @@ export const de: Record<keyof typeof pl, string> = {
   'quality.group.tuning.help': 'Diese Sätze dienen zum Tuning und zum Erkennen von Regressionen. Sie sind kein Qualitätsnachweis für neue Nutzer, weil Korrekturen mit Blick auf ihre Ergebnisse entstanden.',
   'quality.group.measurement.title': 'Messsätze',
   'quality.group.measurement.help': 'Jeder Satz nutzt eine andere Methode und wurde vor dem ersten Lauf eingefroren. Der erste Lauf ist das Ergebnis ohne Tuning; ein späterer Wert nach Korrekturen ist eine Regressionsmessung, kein Nachweis für neue Nutzer.',
+  'quality.toolHealth.title': 'Werkzeug-Metriken-Leiste',
+  'quality.toolHealth.help': 'Leiste, die pro Werkzeug Aufrufe, Fehler, p50/p95/p99-Latenz, Payload-Größe und letzten Aufruf aus TraceStore anzeigt. Alarme aus dem bestehenden trace-anomaly-Engine.',
   'quality.chart.title': 'Erster Lauf über aufeinanderfolgende Messsätze',
   'quality.chart.help': 'Die Balken zeigen top-1 aus dem ersten Lauf jedes Satzes. Skala 0–100 %.',
   'quality.why.title': 'Warum der erste Lauf zählt',
