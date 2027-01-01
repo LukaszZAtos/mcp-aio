@@ -7,6 +7,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { useI18n } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
 import releaseHistory from '../release-history.generated.json'
+import { splitReleaseChanges } from './release-fold'
 
 const OPEN = 2
 
@@ -57,35 +58,59 @@ export function Releases() {
                     </time>
                   </div>
                   <div className="min-w-0">
-                    {item.changes.map((change) => (
-                      <div key={change.heading} className="mt-4 min-w-0 first:mt-0">
-                        <h3 className="break-words t-body-sm font-semibold text-fg">
-                          <RichText text={change.heading} codeClassName="t-mono text-fg break-all" />
-                        </h3>
-                        {change.blocks.map((block, index) =>
-                          block.kind === 'p' ? (
-                            <p key={index} className="mt-1 break-words t-body-sm leading-[1.45] text-muted [overflow-wrap:anywhere]">
-                              <RichText text={block.text} codeClassName="t-mono text-fg break-all" />
-                            </p>
-                          ) : block.kind === 'ul' ? (
-                            <ul key={index} className="mt-1.5 grid list-disc gap-1 pl-4">
-                              {block.items.map((entry, itemIndex) => (
-                                <li key={itemIndex} className="break-words t-body-sm leading-[1.45] text-muted [overflow-wrap:anywhere]">
-                                  <RichText text={entry} codeClassName="t-mono text-fg break-all" />
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <pre
-                              key={index}
-                              className="scrollbar-thin mt-2 max-w-full overflow-x-auto rounded-[8px] bg-page px-3 py-2 t-mono whitespace-pre-wrap break-words text-muted ring-1 ring-inset ring-line"
-                            >
-                              <RichText text={block.text} codeClassName="t-mono text-fg break-all" />
-                            </pre>
-                          ),
-                        )}
-                      </div>
-                    ))}
+                    {(() => {
+                      const { inline, folded } = splitReleaseChanges(item.changes)
+                      return (
+                        <>
+                          {inline.map((change) => (
+                            <div key={change.heading} className="mt-4 min-w-0 first:mt-0">
+                              <h3 className="break-words t-body-sm font-semibold text-fg">
+                                <RichText text={change.heading} codeClassName="t-mono text-fg break-all" />
+                              </h3>
+                              {change.blocks.map((block, index) =>
+                                block.kind === 'p' ? (
+                                  <p key={index} className="mt-1 break-words t-body-sm leading-[1.45] text-muted [overflow-wrap:anywhere]">
+                                    <RichText text={block.text} codeClassName="t-mono text-fg break-all" />
+                                  </p>
+                                ) : block.kind === 'ul' ? (
+                                  <ul key={index} className="mt-1.5 grid list-disc gap-1 pl-4">
+                                    {block.items.map((entry, itemIndex) => (
+                                      <li key={itemIndex} className="break-words t-body-sm leading-[1.45] text-muted [overflow-wrap:anywhere]">
+                                        <RichText text={entry} codeClassName="t-mono text-fg break-all" />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <pre
+                                    key={index}
+                                    className="scrollbar-thin mt-2 max-w-full overflow-x-auto rounded-[8px] bg-page px-3 py-2 t-mono whitespace-pre-wrap break-words text-muted ring-1 ring-inset ring-line"
+                                  >
+                                    <RichText text={block.text} codeClassName="t-mono text-fg break-all" />
+                                  </pre>
+                                ),
+                              )}
+                            </div>
+                          ))}
+                          {folded.length > 0 && (
+                            <details className="mt-4 border-t border-line pt-3" data-release-more>
+                              <summary className="cursor-pointer t-mono text-brand-text">
+                                {r.moreChanges(folded.length)}
+                              </summary>
+                              <ul className="mt-2 grid grid-cols-1 gap-1.5">
+                                {folded.map((change) => (
+                                  <li
+                                    key={change.heading}
+                                    className="min-w-0 break-words t-body-sm leading-[1.4] text-muted [overflow-wrap:anywhere]"
+                                  >
+                                    <RichText text={change.heading} codeClassName="t-mono text-fg break-all" />
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+                        </>
+                      )
+                    })()}
                   </div>
                 </li>
               ))}

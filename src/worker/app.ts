@@ -6,6 +6,7 @@ import { fr } from '../i18n/fr'
 import { pl } from '../i18n/pl'
 import type { SeoLang } from '../i18n/seo'
 import { canonicalUrl, injectStructuredDataHtml } from '../i18n/seo'
+import { isHomePath, langFromPath } from '../i18n/meta'
 import { STRUCTURED_DATA } from '../i18n/structured-data.generated'
 import { uk } from '../i18n/uk'
 
@@ -62,7 +63,7 @@ export async function handleAssetRequest(request: Request, env: WorkerEnv): Prom
   const url = new URL(request.url)
   const path = url.pathname
   const query = url.searchParams.get('lang')?.toLowerCase() ?? null
-  const lang: SeoLang = isSeoLang(query) ? query : 'en'
+  const lang: SeoLang = isSeoLang(query) ? query : langFromPath(path) ?? 'en'
   const asset = path.startsWith('/assets/') || path.startsWith('/fonts/') || path.startsWith('/images/')
 
   let res: Response
@@ -89,7 +90,7 @@ export async function handleAssetRequest(request: Request, env: WorkerEnv): Prom
       headers.set('Content-Type', 'text/html; charset=utf-8')
       headers.set('Content-Language', lang)
       headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300')
-      return new Response(localizeHtml(html, lang, CATALOGS[lang], path), {
+      return new Response(localizeHtml(html, lang, CATALOGS[lang], isHomePath(path) ? '/' : path), {
         status: res.status,
         statusText: res.statusText,
         headers,

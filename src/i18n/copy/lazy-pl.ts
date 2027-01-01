@@ -108,6 +108,7 @@ export const lazyPl: LazyCopy = {
     title: 'Co się zmieniło, wersja po wersji',
     sub: (full: number, older: number) => `${fmt(full)} ${plural(full, { one: 'wydanie', few: 'wydania', many: 'wydań' })} w całości; pozostałe ${fmt(older)} po jednym kliknięciu.`,
     recentFold: (count: number) => `${fmt(count)} ${plural(count, { one: 'wydanie', few: 'wydania', many: 'wydań' })} w całości`,
+    moreChanges: (count: number) => `Pokaż pozostałe ${fmt(count)} ${plural(count, { one: 'zmianę', few: 'zmiany', many: 'zmian' })}`,
     olderSummary: (count: number, first: string, last: string) => `${fmt(count)} starszych ${plural(count, { one: 'wydanie', few: 'wydania', many: 'wydań' })} · v${first} → v${last}`,
     currentLabel: `v${FACTS.version} · bieżące`,
     guarantee: {
@@ -118,7 +119,7 @@ export const lazyPl: LazyCopy = {
         { title: 'Stan pusty to nie błąd', body: 'Brak biegu testów, brak błędów, brak roszczeń: to odpowiada ok: true z pustą listą i następnym krokiem. Tylko prawdziwa awaria jest błędem.' },
         { title: 'Limity przed wywołaniem', body: 'Minimalna długość, liczba elementów i wymagane pola są w schemacie, który dostaje klient, więc złe wywołanie widać przed wysłaniem.' },
       ],
-      honest: 'Interfejs konsoli jest dostarczany po polsku (domy\u015blnie), angielsku, niemiecku, hiszpa\u0144sku, ukrai\u0144sku i francusku, z 9 193 kluczami w ka\u017cdym j\u0119zyku. Tylko tekst, kt\u00f3ry czyta agent, jest po angielsku w ka\u017cdym j\u0119zyku.',
+      honest: 'Interfejs konsoli jest dostarczany po polsku (domy\u015blnie), angielsku, niemiecku, hiszpa\u0144sku, ukrai\u0144sku i francusku, z 9 194 kluczami w ka\u017cdym j\u0119zyku. Tylko tekst, kt\u00f3ry czyta agent, jest po angielsku w ka\u017cdym j\u0119zyku.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },

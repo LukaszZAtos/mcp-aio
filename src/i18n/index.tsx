@@ -2,7 +2,7 @@ import { createContext, useContext, useRef, useState, type ReactNode } from 'rea
 
 import { HERO_AVIF_WIDTHS, HERO_BASE } from '../shell-content'
 import { shellEn, type ShellCopy } from './shell/en'
-import { canonicalUrl, jsonLdText, type StructuredDataId } from './meta'
+import { canonicalUrl, isHomePath, jsonLdText, langFromPath, languageUrl, type StructuredDataId } from './meta'
 
 export type Lang = 'en' | 'de' | 'es' | 'fr' | 'uk' | 'pl'
 
@@ -15,10 +15,12 @@ const I18nContext = createContext<ContextValue | null>(null)
 const isLang = (value: string | null): value is Lang =>
   value === 'en' || value === 'de' || value === 'es' || value === 'fr' || value === 'uk' || value === 'pl'
 
-/* Query wins, then a saved choice, then the first supported browser language. */
+/* Query wins, then the path (`/pl/`), then a saved choice, then the browser language. */
 export function detectLang(): Lang {
   const query = new URLSearchParams(window.location.search).get('lang')?.toLowerCase() ?? null
   if (isLang(query)) return query
+  const fromPath = langFromPath(window.location.pathname)
+  if (fromPath) return fromPath
 
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY)
@@ -71,10 +73,7 @@ function save(lang: Lang) {
 }
 
 function syncUrl(lang: Lang) {
-  const url = new URL(window.location.href)
-  if (lang === 'en') url.searchParams.delete('lang')
-  else url.searchParams.set('lang', lang)
-  const next = `${url.pathname}${url.search}${url.hash}`
+  const next = languageUrl(window.location.href, lang)
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
   if (next !== current) window.history.replaceState(window.history.state, '', next)
 }
@@ -110,7 +109,7 @@ export function applyMeta(lang: Lang, t: ShellCopy) {
   setAttr('meta[name="twitter:title"]', 'content', t.meta.title)
   setAttr('meta[name="twitter:description"]', 'content', t.meta.description)
   setAttr('meta[name="twitter:image:alt"]', 'content', t.meta.imageAlt)
-  const canonical = canonicalUrl(lang, window.location.pathname || '/')
+  const canonical = canonicalUrl(lang, isHomePath(window.location.pathname) ? '/' : window.location.pathname || '/')
   setAttr('link[rel="canonical"]', 'href', canonical)
   setAttr('meta[property="og:url"]', 'content', canonical)
 }
@@ -147,7 +146,7 @@ export function I18nProvider({ initial, children }: { initial: State; children: 
         setState({ lang, t })
         void import('./seo').then(({ structuredDataEntries }) => {
           if (latest.current !== lang) return
-          for (const entry of structuredDataEntries(lang, t, window.location.pathname || '/')) {
+          for (const entry of structuredDataEntries(lang, t, isHomePath(window.location.pathname) ? '/' : window.location.pathname || '/')) {
             setJsonLd(entry.id, entry.data)
           }
         }).catch(() => {})

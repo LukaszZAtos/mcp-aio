@@ -2626,8 +2626,8 @@
   },
   {
     "key": "costs.budget.sessionMeta",
-    "pl": "Sesja: {session} · {calls} wywołań · {tokens} tokenów wyniku",
-    "en": "Session: {session} · {calls} calls · {tokens} result tokens"
+    "pl": "Sesja: {session} · wywołania: {calls} · tokeny wyniku: {tokens}",
+    "en": "Session: {session} · calls: {calls} · result tokens: {tokens}"
   },
   {
     "key": "costs.section.tools",
@@ -11801,7 +11801,7 @@
   },
   {
     "key": "r549.market.sourceRemoved",
-    "pl": "Usunieto zrodlo.",
+    "pl": "Usunięto źródło.",
     "en": "Source removed."
   },
   {
@@ -11866,7 +11866,7 @@
   },
   {
     "key": "r550.guard.errorDecision",
-    "pl": "Nie udalo sie zapisac decyzji.",
+    "pl": "Nie udało się zapisać decyzji.",
     "en": "Could not save the decision."
   },
   {
@@ -11941,12 +11941,12 @@
   },
   {
     "key": "r550.guard.invocationTitle",
-    "pl": "Pelne parametry wywolania",
+    "pl": "Pełne parametry wywołania",
     "en": "Full invocation parameters"
   },
   {
     "key": "r550.guard.invocationEmpty",
-    "pl": "Brak zarejestrowanego wywolania.",
+    "pl": "Brak zarejestrowanego wywołania.",
     "en": "No invocation was recorded yet."
   },
   {
@@ -11986,22 +11986,22 @@
   },
   {
     "key": "costs.tokenBudgets.callsLabel",
-    "pl": "Wywolania",
+    "pl": "Wywołania",
     "en": "Calls"
   },
   {
     "key": "costs.tokenBudgets.usedCalls",
-    "pl": "{used} / {limit} wywolan ({pct}%)",
+    "pl": "{used} / {limit} wywołań ({pct}%)",
     "en": "{used} / {limit} calls ({pct}%)"
   },
   {
     "key": "costs.tokenBudgets.usedCallsNoLimit",
-    "pl": "{used} wywolan (bez limitu)",
+    "pl": "{used} wywołań (bez limitu)",
     "en": "{used} calls (no limit)"
   },
   {
     "key": "costs.tokenBudgets.remainingCalls",
-    "pl": "Pozostalo: {remaining}",
+    "pl": "Pozostało: {remaining}",
     "en": "Remaining: {remaining}"
   },
   {
@@ -12016,87 +12016,87 @@
   },
   {
     "key": "r551.budget.callsLabel",
-    "pl": "Wywolania",
+    "pl": "Wywołania",
     "en": "Calls"
   },
   {
     "key": "r551.budget.clear",
-    "pl": "Usun budzet",
+    "pl": "Usuń budżet",
     "en": "Clear budget"
   },
   {
     "key": "r551.budget.cleared",
-    "pl": "Usunieto budzet.",
+    "pl": "Usunięto budżet.",
     "en": "Budget cleared."
   },
   {
     "key": "r551.budget.errorCalls",
-    "pl": "Limit wywolan musi byc liczba calkowita co najmniej 1.",
+    "pl": "Limit wywołań musi być liczbą całkowitą co najmniej 1.",
     "en": "Call limit must be a whole number of at least 1."
   },
   {
     "key": "r551.budget.errorClear",
-    "pl": "Nie udalo sie usunac budzetu.",
+    "pl": "Nie udało się usunąć budżetu.",
     "en": "Could not clear the budget."
   },
   {
     "key": "r551.budget.errorGroupLimit",
-    "pl": "Grupa {0} musi miec limit wywolan, tokenow albo USD.",
+    "pl": "Grupa {0} musi mieć limit wywołań, tokenów albo USD.",
     "en": "Group {0} must set calls, tokens or USD limit."
   },
   {
     "key": "r551.budget.errorLimit",
-    "pl": "Ustaw co najmniej jeden limit: wywolania, tokeny albo USD.",
+    "pl": "Ustaw co najmniej jeden limit: wywołania, tokeny albo USD.",
     "en": "Set at least one of calls, tokens or USD."
   },
   {
     "key": "r551.budget.errorNumber",
-    "pl": "Limity i prog ostrzegania musza byc liczbami.",
+    "pl": "Limity i próg ostrzegania muszą być liczbami.",
     "en": "Limits and warning threshold must be numbers."
   },
   {
     "key": "r551.budget.errorSave",
-    "pl": "Nie udalo sie zapisac budzetu.",
+    "pl": "Nie udało się zapisać budżetu.",
     "en": "Could not save the budget."
   },
   {
     "key": "r551.budget.errorScopeDuplicate",
-    "pl": "Zakres {0} jest powtorzony.",
+    "pl": "Zakres {0} jest powtórzony.",
     "en": "Scope {0} is duplicated."
   },
   {
     "key": "r551.budget.errorScopeEmpty",
-    "pl": "Zakres {0} musi miec limit, tryb albo prog ostrzegania.",
+    "pl": "Zakres {0} musi mieć limit, tryb albo próg ostrzegania.",
     "en": "Scope {0} needs at least one limit, mode or warning threshold."
   },
   {
     "key": "r551.budget.errorScopeName",
-    "pl": "Kazdy zakres musi miec nazwe.",
+    "pl": "Każdy zakres musi mieć nazwę.",
     "en": "Every scope needs a name."
   },
   {
     "key": "r551.budget.errorTokens",
-    "pl": "Limit tokenow musi byc liczba calkowita co najmniej 1.",
+    "pl": "Limit tokenów musi być liczbą całkowitą co najmniej 1.",
     "en": "Token limit must be a whole number of at least 1."
   },
   {
     "key": "r551.budget.errorUsd",
-    "pl": "Limit USD musi byc wiekszy od 0.",
+    "pl": "Limit USD musi być większy od 0.",
     "en": "USD limit must be greater than 0."
   },
   {
     "key": "r551.budget.errorWarning",
-    "pl": "Prog ostrzegania musi byc miedzy 1 i 100.",
+    "pl": "Próg ostrzegania musi być między 1 i 100.",
     "en": "Warning threshold must be between 1 and 100."
   },
   {
     "key": "r551.budget.groupNamePlaceholder",
-    "pl": "Grupa narzedzi, np. memory",
+    "pl": "Grupa narzędzi, np. memory",
     "en": "Tool group, e.g. memory"
   },
   {
     "key": "r551.budget.hint",
-    "pl": "Edytuj limity wywolan, tokenow i USD, prog ostrzegania, tryb enforce albo log-only oraz limity per grupa i per model. Model dziedziczy limity grupy albo klucza w pustych polach. Kazda zmiana trafia do dziennika audytu konfiguracji.",
+    "pl": "Edytuj limity wywołań, tokenów i USD, próg ostrzegania, tryb egzekwowania albo tylko dziennika oraz limity per grupa i per model. Model dziedziczy limity grupy albo klucza w pustych polach. Każda zmiana trafia do dziennika audytu konfiguracji.",
     "en": "Edit calls, tokens and USD limits, warning threshold, enforce or log-only mode, and per-group or per-model limits. A model inherits its group or key limits for blank fields. Every change is written to the config audit log."
   },
   {
@@ -12121,7 +12121,7 @@
   },
   {
     "key": "r551.budget.modeEnforce",
-    "pl": "enforce",
+    "pl": "egzekwowany",
     "en": "enforce"
   },
   {
@@ -12131,12 +12131,12 @@
   },
   {
     "key": "r551.budget.modeLogOnly",
-    "pl": "log-only",
+    "pl": "tylko log",
     "en": "log-only"
   },
   {
     "key": "r551.budget.modeReport",
-    "pl": "report",
+    "pl": "tylko raport",
     "en": "report"
   },
   {
@@ -12151,7 +12151,7 @@
   },
   {
     "key": "r551.budget.periodDay",
-    "pl": "dzien",
+    "pl": "dzień",
     "en": "day"
   },
   {
@@ -12161,27 +12161,27 @@
   },
   {
     "key": "r551.budget.periodMonth",
-    "pl": "miesiac",
+    "pl": "miesiąc",
     "en": "month"
   },
   {
     "key": "r551.budget.periodWeek",
-    "pl": "tydzien",
+    "pl": "tydzień",
     "en": "week"
   },
   {
     "key": "r551.budget.removeScope",
-    "pl": "Usun",
+    "pl": "Usuń",
     "en": "Remove"
   },
   {
     "key": "r551.budget.save",
-    "pl": "Zapisz budzet",
+    "pl": "Zapisz budżet",
     "en": "Save budget"
   },
   {
     "key": "r551.budget.saved",
-    "pl": "Zapisano budzet.",
+    "pl": "Zapisano budżet.",
     "en": "Budget saved."
   },
   {
@@ -12201,12 +12201,12 @@
   },
   {
     "key": "r551.budget.scopesEmpty",
-    "pl": "Brak limitow per grupa i per model. Dodaj ponizej.",
+    "pl": "Brak limitów per grupa i per model. Dodaj poniżej.",
     "en": "No per-group or per-model limits. Add one below."
   },
   {
     "key": "r551.budget.scopesHint",
-    "pl": "Wiersz grupy wymaga limitu wywolan, tokenow albo USD. Model dziedziczy puste pola z grupy albo budzetu klucza.",
+    "pl": "Wiersz grupy wymaga limitu wywołań, tokenów albo USD. Model dziedziczy puste pola z grupy albo budżetu klucza.",
     "en": "Group rows require a calls, tokens or USD limit. Model rows inherit blank fields from the group or key budget."
   },
   {
@@ -12216,7 +12216,7 @@
   },
   {
     "key": "r551.budget.title",
-    "pl": "Budzet per klucz",
+    "pl": "Budżet per klucz",
     "en": "Budget per key"
   },
   {
@@ -12236,7 +12236,7 @@
   },
   {
     "key": "r551.budget.warningLabel",
-    "pl": "Prog %",
+    "pl": "Próg %",
     "en": "Warning %"
   },
   {
@@ -12246,12 +12246,12 @@
   },
   {
     "key": "r551.budget.kindTool",
-    "pl": "Narzedzie",
+    "pl": "Narzędzie",
     "en": "Tool"
   },
   {
     "key": "r552.audit.clean",
-    "pl": "Wyczysc wygasle",
+    "pl": "Wyczyść wygasłe",
     "en": "Clean expired"
   },
   {
@@ -12286,7 +12286,7 @@
   },
   {
     "key": "r552.audit.pruned",
-    "pl": "Usunieto wygasle wpisy: {0}.",
+    "pl": "Usunięto wygasłe wpisy: {0}.",
     "en": "Removed {0} expired entries."
   },
   {
@@ -12301,12 +12301,12 @@
   },
   {
     "key": "r552.budget.addTool",
-    "pl": "Dodaj limit narzedzia",
+    "pl": "Dodaj limit narzędzia",
     "en": "Add tool limit"
   },
   {
     "key": "r552.budget.scopeDisabled",
-    "pl": "Limit wylaczony",
+    "pl": "Limit wyłączony",
     "en": "Limit disabled"
   },
   {
@@ -12316,17 +12316,17 @@
   },
   {
     "key": "r552.budget.scopeLive",
-    "pl": "wywolania {calls}/{callLimit} · tokeny {tokens}/{tokenLimit} · USD {usd}/{usdLimit} · {pct}% · {state}",
+    "pl": "wywołania {calls}/{callLimit} · tokeny {tokens}/{tokenLimit} · USD {usd}/{usdLimit} · {pct}% · {state}",
     "en": "calls {calls}/{callLimit} · tokens {tokens}/{tokenLimit} · USD {usd}/{usdLimit} · {pct}% · {state}"
   },
   {
     "key": "r552.budget.scopeNoUsage",
-    "pl": "Brak uzycia na zywo",
+    "pl": "Brak użycia na żywo",
     "en": "No live usage yet"
   },
   {
     "key": "r552.budget.toolNamePlaceholder",
-    "pl": "Nazwa narzedzia, np. memory_list",
+    "pl": "Nazwa narzędzia, np. memory_list",
     "en": "Tool name, e.g. memory_list"
   },
   {
@@ -12391,7 +12391,7 @@
   },
   {
     "key": "r553.budget.sparkline",
-    "pl": "Historia uzycia dla {0}",
+    "pl": "Historia użycia dla {0}",
     "en": "Usage history for {0}"
   },
   {
@@ -12436,7 +12436,7 @@
   },
   {
     "key": "r553.headers.errorSave",
-    "pl": "Nie udalo sie zapisac trybu niezgodnosci naglowkow.",
+    "pl": "Nie udało się zapisać trybu niezgodności nagłówków.",
     "en": "Could not save header mismatch mode."
   },
   {
@@ -12481,7 +12481,7 @@
   },
   {
     "key": "r554.budget.aStart",
-    "pl": "Poczatek okresu A",
+    "pl": "Początek okresu A",
     "en": "Period A start"
   },
   {
@@ -12491,17 +12491,17 @@
   },
   {
     "key": "r554.budget.bStart",
-    "pl": "Poczatek okresu B",
+    "pl": "Początek okresu B",
     "en": "Period B start"
   },
   {
     "key": "r554.budget.comparisonHint",
-    "pl": "Wybierz dwa okresy i porownaj probkowane uzycie wybranego zakresu.",
+    "pl": "Wybierz dwa okresy i porównaj próbkowane użycie wybranego zakresu.",
     "en": "Pick two periods and compare sampled usage for the selected scope."
   },
   {
     "key": "r554.budget.comparisonTitle",
-    "pl": "Porownaj dwa okresy",
+    "pl": "Porównaj dwa okresy",
     "en": "Compare two periods"
   },
   {
@@ -12511,7 +12511,7 @@
   },
   {
     "key": "r554.budget.periodSum",
-    "pl": "{0} wywolan · {1} tokenow · {2}",
+    "pl": "{0} wywołań · {1} tokenów · {2}",
     "en": "{0} calls · {1} tokens · {2}"
   },
   {
@@ -12801,12 +12801,12 @@
   },
   {
     "key": "r555.budget.statusInsufficient",
-    "pl": "za malo probek",
+    "pl": "za mało próbek",
     "en": "too few samples"
   },
   {
     "key": "r555.budget.forecastSummary",
-    "pl": "Prognoza {0}: {1}% · {2} wywolan/h · ETA {3}",
+    "pl": "Prognoza {0}: {1}% · {2} wywołań/h · ETA {3}",
     "en": "Projected {0}: {1}% · {2} calls/h · ETA {3}"
   },
   {
@@ -12816,7 +12816,7 @@
   },
   {
     "key": "r555.budget.insufficientHint",
-    "pl": "Za malo probek do prognozy; potrzeba co najmniej 2 probek.",
+    "pl": "Za mało próbek do prognozy; potrzeba co najmniej 2 próbek.",
     "en": "Not enough samples for a forecast; at least 2 samples are needed."
   },
   {
@@ -12831,7 +12831,7 @@
   },
   {
     "key": "r555.budget.exportError",
-    "pl": "Eksport CSV nieudany",
+    "pl": "Eksport CSV nie powiódł się",
     "en": "CSV export failed"
   },
   {
@@ -12896,7 +12896,7 @@
   },
   {
     "key": "r555.headers.errorThreshold",
-    "pl": "Nie udalo sie zapisac progu.",
+    "pl": "Nie udało się zapisać progu.",
     "en": "Could not save the threshold."
   },
   {
@@ -12946,22 +12946,22 @@
   },
   {
     "key": "r556.budget.errorForecastThreshold",
-    "pl": "Prog prognozy musi byc liczba od 0 do 100.",
+    "pl": "Próg prognozy musi być liczbą od 0 do 100.",
     "en": "Forecast threshold must be a number between 0 and 100."
   },
   {
     "key": "r556.budget.forecastThresholdLabel",
-    "pl": "Prog alertu prognozy (%)",
+    "pl": "Próg alertu prognozy (%)",
     "en": "Forecast alert threshold (%)"
   },
   {
     "key": "r556.budget.trendTitle",
-    "pl": "Trend prognozy zakresow",
+    "pl": "Trend prognozy zakresów",
     "en": "Scope forecast trend"
   },
   {
     "key": "r556.budget.trendHint",
-    "pl": "Prognozy wyczerpania grup, modeli i narzedzi w jednym widoku.",
+    "pl": "Prognozy wyczerpania grup, modeli i narzędzi w jednym widoku.",
     "en": "Group, model and tool exhaustion forecasts in one view."
   },
   {
@@ -12971,7 +12971,7 @@
   },
   {
     "key": "r556.budget.trendInsufficient",
-    "pl": "Za malo probek",
+    "pl": "Za mało próbek",
     "en": "Too few samples"
   },
   {
@@ -13071,7 +13071,7 @@
   },
   {
     "key": "r557.headers.errorNewClientThreshold",
-    "pl": "Nie udalo sie zapisac progu nowego klienta.",
+    "pl": "Nie udało się zapisać progu nowego klienta.",
     "en": "Could not save the new-client threshold."
   },
   {
@@ -13176,12 +13176,12 @@
   },
   {
     "key": "r558.budget.historyEmpty",
-    "pl": "Brak historii prognoz w wybranym zakresie budzetu i czasu.",
+    "pl": "Brak historii prognoz w wybranym zakresie budżetu i czasu.",
     "en": "No forecast history in the selected budget and time range."
   },
   {
     "key": "r558.budget.historyFilterHint",
-    "pl": "Filtruj historie prognoz po zakresie budzetu i czasu; eksport CSV uzywa tych samych filtrow.",
+    "pl": "Filtruj historię prognoz po zakresie budżetu i czasu; eksport CSV używa tych samych filtrów.",
     "en": "Filter the forecast history by budget scope and time range; the CSV export uses the same filters."
   },
   {
@@ -13221,12 +13221,12 @@
   },
   {
     "key": "r558.budget.scopeTool",
-    "pl": "Narzedzie",
+    "pl": "Narzędzie",
     "en": "Tool"
   },
   {
     "key": "r558.budget.scopeType",
-    "pl": "Zakres budzetu",
+    "pl": "Zakres budżetu",
     "en": "Budget scope"
   },
   {
@@ -13301,7 +13301,7 @@
   },
   {
     "key": "r559.budget.presetAll",
-    "pl": "Caly czas",
+    "pl": "Cały czas",
     "en": "All time"
   },
   {
@@ -13381,7 +13381,7 @@
   },
   {
     "key": "r561.headers.errorMethodThreshold",
-    "pl": "Nie udalo sie zapisac progu metody",
+    "pl": "Nie udało się zapisać progu metody.",
     "en": "Could not save the method threshold"
   },
   {
@@ -13401,12 +13401,12 @@
   },
   {
     "key": "r562.budget.presetEmpty",
-    "pl": "Brak zapisanych presetow",
+    "pl": "Brak zapisanych presetów",
     "en": "No saved presets"
   },
   {
     "key": "r562.budget.presetDelete",
-    "pl": "Usun",
+    "pl": "Usuń",
     "en": "Delete"
   },
   {
@@ -13421,12 +13421,12 @@
   },
   {
     "key": "r562.budget.presetNameRequired",
-    "pl": "Podaj nazwe presetu",
+    "pl": "Podaj nazwę presetu",
     "en": "Enter a preset name"
   },
   {
     "key": "r562.headers.clearOverride",
-    "pl": "Wyczysc",
+    "pl": "Wyczyść",
     "en": "Clear"
   },
   {
@@ -13456,7 +13456,7 @@
   },
   {
     "key": "r562.headers.errorMethodMaxMismatches",
-    "pl": "Nie udalo sie zapisac limitu rozjazdow",
+    "pl": "Nie udało się zapisać limitu rozjazdów.",
     "en": "Could not save the mismatch limit"
   },
   {
@@ -13466,7 +13466,7 @@
   },
   {
     "key": "r563.budget.presetRename",
-    "pl": "Zmien nazwe",
+    "pl": "Zmień nazwę",
     "en": "Rename"
   },
   {
@@ -13481,12 +13481,12 @@
   },
   {
     "key": "r563.budget.presetRenameConflict",
-    "pl": "Preset o tej nazwie juz istnieje",
+    "pl": "Preset o tej nazwie już istnieje",
     "en": "A preset with this name already exists"
   },
   {
     "key": "r563.budget.presetRenamed",
-    "pl": "Zmieniono nazwe presetu na: {0}",
+    "pl": "Zmieniono nazwę presetu na: {0}",
     "en": "Renamed preset to: {0}"
   },
   {
@@ -13501,7 +13501,7 @@
   },
   {
     "key": "r564.budget.presetExportError",
-    "pl": "Eksport presetow nieudany",
+    "pl": "Eksport presetów nie powiódł się",
     "en": "Preset export failed"
   },
   {
@@ -13511,12 +13511,12 @@
   },
   {
     "key": "r564.budget.presetImportInvalid",
-    "pl": "Nieprawidlowy plik presetow",
+    "pl": "Nieprawidłowy plik presetów",
     "en": "Invalid preset file"
   },
   {
     "key": "r564.budget.presetImportVersion",
-    "pl": "Nieobslugiwana wersja schematu presetow: {0}",
+    "pl": "Nieobsługiwana wersja schematu presetów: {0}",
     "en": "Unsupported preset schema version: {0}"
   },
   {
@@ -13526,7 +13526,7 @@
   },
   {
     "key": "r565.budget.presetExportBackup",
-    "pl": "Backup presetow",
+    "pl": "Backup presetów",
     "en": "Back up presets"
   },
   {
@@ -13536,7 +13536,7 @@
   },
   {
     "key": "r565.budget.presetImportInvalidKind",
-    "pl": "Nieobslugiwany typ pliku presetow",
+    "pl": "Nieobsługiwany typ pliku presetów",
     "en": "Unsupported preset file kind"
   },
   {
@@ -14606,12 +14606,12 @@
   },
   {
     "key": "r592.pack.sectionLine",
-    "pl": "{included}/{candidates} uwzględnione · {clipped} obcięte",
+    "pl": "uwzględniono: {included}/{candidates} · obcięto: {clipped}",
     "en": "{included}/{candidates} included · {clipped} clipped"
   },
   {
     "key": "r592.pack.tokensSuffix",
-    "pl": "tokenów",
+    "pl": "tokeny",
     "en": "tokens"
   },
   {
@@ -14676,7 +14676,7 @@
   },
   {
     "key": "r592.pack.clippedLine",
-    "pl": "{section}:{id} · {reason} · -{dropped} tokenów",
+    "pl": "{section}:{id} · {reason} · mniej tokenów: {dropped}",
     "en": "{section}:{id} · {reason} · -{dropped} tokens"
   },
   {
@@ -14756,7 +14756,7 @@
   },
   {
     "key": "r592.pack.limitSummary",
-    "pl": "Aktywny limit: {limit} tokenów ({source})",
+    "pl": "Aktywny limit tokenów: {limit} ({source})",
     "en": "Active limit: {limit} tokens ({source})"
   },
   {
@@ -14818,5 +14818,10 @@
     "key": "r592.pack.settlementUnallocated",
     "pl": "Nierozdzielone: {tokens} tokenów",
     "en": "Unallocated: {tokens} tokens"
+  },
+  {
+    "key": "costs.budget.reason.perTokenPeriodBudget",
+    "pl": "wywołanie odrzucone przez okresowy budżet tokenów przed wykonaniem; brak pomiaru",
+    "en": "call refused by per-token period budget before execution; no payload was measured"
   }
 ]

@@ -19,7 +19,7 @@
   "costs.budget.stateOk": "dans le budget",
   "costs.budget.stateWarning": "alerte",
   "costs.budget.stateStop": "arrêt",
-  "costs.budget.sessionMeta": "Session : {session} · {calls} appels · {tokens} jetons de résultat",
+  "costs.budget.sessionMeta": "Session : {session} · appels : {calls} · jetons de résultat : {tokens}",
   "costs.section.tools": "Outils les plus coûteux",
   "costs.toolsHint": "Cliquez sur un en-tête de colonne pour trier.",
   "costs.table.tool": "Outil",
@@ -49,5 +49,6 @@
   "costs.noRecommendation": "Aucune recommandation pour cette période.",
   "costs.budget.estimated": "estimé",
   "costs.budget.lastCallMeta": "{tool} · entrée {input} / sortie {output} jetons · {when}",
-  "costs.savings.dispatchSamples": "échantillons de dispatch gateway : {samples} (minimum 5)"
+  "costs.savings.dispatchSamples": "échantillons de dispatch gateway : {samples} (minimum 5)",
+  "costs.budget.reason.perTokenPeriodBudget": "appel refusé par le budget périodique de jetons avant exécution ; aucune mesure"
 }

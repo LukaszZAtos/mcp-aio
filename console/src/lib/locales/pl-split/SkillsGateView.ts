@@ -48,7 +48,7 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'r549.market.sourceNameLabel': 'Nazwa',
   'r549.market.sourceNamePlaceholder': 'np. Moje skille',
   'r549.market.sourceRemove': 'Usun',
-  'r549.market.sourceRemoved': 'Usunieto zrodlo.',
+  'r549.market.sourceRemoved': 'Usunięto źródło.',
   'r549.market.sourceRepo': 'Repozytorium',
   'r549.market.sourceTargetLabel': 'Cel',
   'r549.market.sourceTargetPlaceholder': 'owner/repo lub https://...',

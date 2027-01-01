@@ -153,6 +153,7 @@ export const lazyEn = {
     title: 'What changed, version by version',
     sub: (full: number, older: number) => `${full} releases in full; the other ${older} behind one click.`,
     recentFold: (count: number) => `${count} releases in full`,
+    moreChanges: (count: number) => `Show the other ${count} ${count === 1 ? 'change' : 'changes'}`,
     olderSummary: (count: number, first: string, last: string) => `${count} older releases · v${first} → v${last}`,
     currentLabel: `v${FACTS.version} · current`,
     guarantee: {
@@ -163,7 +164,7 @@ export const lazyEn = {
         { title: 'An empty state is not an error', body: 'No test run, no failures, no claims: those answer ok: true with an empty list and the step to take next. Only a real failure is an error.' },
         { title: 'Limits before the call', body: 'Minimum length, item count and required fields sit in the schema the client receives, so a bad call is visible before it is sent.' },
       ],
-      honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French with 9 193 keys each. Only the text an agent reads is English in every language.',
+      honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French with 9 194 keys each. Only the text an agent reads is English in every language.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },

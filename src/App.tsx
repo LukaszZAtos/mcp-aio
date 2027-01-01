@@ -2,21 +2,21 @@ import { lazy, Suspense, useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { useI18n } from './i18n'
-import { canonicalUrl } from './i18n/meta'
+import { canonicalUrl, isHomePath } from './i18n/meta'
 import { match, scrollToHash, useLocation } from './lib/router'
 import { Home } from './pages/Home'
 import { DeferredFooter } from './components/DeferredFooter'
 import { Nav } from './sections/Nav'
 
-/* The site is one product page: `/` plus the 404. Section links use hashes.
-   The 404 page is not part of the home page, so it loads only when needed. */
+/* The site is one product page: `/`, `/<lang>/` plus the 404. Section links use
+   hashes. The 404 page is not part of the home page, so it loads only when needed. */
 const LazyNotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
 const routes: { path: string; render: () => ReactNode }[] = [{ path: '/', render: () => <Home /> }]
 
 export function App() {
   const { path, hash } = useLocation()
   const { t, lang } = useI18n()
-  const hit = routes.find((r) => match(r.path, path))
+  const hit = isHomePath(path) ? routes.find((r) => match(r.path, '/')) : undefined
   const title = hit ? t.meta.title : `${t.meta.notFoundTitle} | ${t.brand.name}`
 
   useEffect(() => {
@@ -29,7 +29,7 @@ export function App() {
     404 that claims to be `/` is a lie to a crawler, and Lighthouse says so.
   */
   useEffect(() => {
-    const url = canonicalUrl(lang, path === '/' ? '/' : path)
+    const url = canonicalUrl(lang, isHomePath(path) ? '/' : path)
     for (const [selector, attr, value] of [
       ['link[rel="canonical"]', 'href', url],
       ['meta[property="og:url"]', 'content', url],

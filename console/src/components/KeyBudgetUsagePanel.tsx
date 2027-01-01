@@ -149,6 +149,38 @@ function rejectionValue(after: unknown, key: string): unknown {
   return (after as Record<string, unknown>)[key]
 }
 
+const PERIOD_KEYS: Record<string, CatalogKey> = {
+  day: 'costs.tokenBudgets.period.day',
+  week: 'costs.tokenBudgets.period.week',
+  month: 'costs.tokenBudgets.period.month',
+}
+
+const MODE_KEYS: Record<string, CatalogKey> = {
+  enforce: 'costs.tokenBudgets.mode.enforce',
+  report: 'costs.tokenBudgets.mode.report',
+  'log-only': 'costs.tokenBudgets.mode.log-only',
+}
+
+const LIMIT_KEYS: Record<string, CatalogKey> = {
+  calls: 'r591.budget.policy.calls',
+  tokens: 'r591.budget.policy.tokens',
+  usd: 'r591.budget.policy.usd',
+}
+
+function enumLabel(keys: Record<string, CatalogKey>, value: string): string {
+  const key = keys[value]
+  if (!key) return value
+  try {
+    return __t(key)
+  } catch {
+    return value
+  }
+}
+
+function formatLimitValue(value: string): string {
+  return value.replace(/\s+(?:calls?|tokens?|usd)\b\.?$/i, '').trim()
+}
+
 function formatPolicy(policy: Record<string, unknown> | null): string {
   if (!policy) return '—'
   const parts: string[] = []
@@ -160,8 +192,8 @@ function formatPolicy(policy: Record<string, unknown> | null): string {
   if (typeof limitUsd === 'number') parts.push(`${__t('r591.budget.policy.usd')} ${formatUsd(limitUsd)}`)
   const period = typeof policy.period === 'string' ? policy.period : 'day'
   const mode = typeof policy.mode === 'string' ? policy.mode : 'enforce'
-  parts.push(`${__t('r591.budget.policy.period')} ${period}`)
-  parts.push(`${__t('r591.budget.policy.mode')} ${mode}`)
+  parts.push(`${__t('r591.budget.policy.period')} ${enumLabel(PERIOD_KEYS, period)}`)
+  parts.push(`${__t('r591.budget.policy.mode')} ${enumLabel(MODE_KEYS, mode)}`)
   if (typeof policy.warningPct === 'number') {
     parts.push(`${__t('r591.budget.policy.warning')} ${formatNumber(policy.warningPct)}%`)
   }
@@ -305,8 +337,8 @@ export function KeyBudgetUsagePanel({ rows, rejections, heading }: Props) {
                       </span>
                       <span>
                         {__t('r591.budget.periodMode', {
-                          period: __t(`costs.tokenBudgets.period.${period}` as CatalogKey),
-                          mode: __t(`costs.tokenBudgets.mode.${mode}` as CatalogKey),
+                          period: enumLabel(PERIOD_KEYS, period),
+                          mode: enumLabel(MODE_KEYS, mode),
                         })}
                       </span>
                     </div>
@@ -337,8 +369,9 @@ export function KeyBudgetUsagePanel({ rows, rejections, heading }: Props) {
               const after = entry.after
               const policy = policyFromRejection(entry)
               const tool = String(rejectionValue(after, 'tool') ?? '—')
-              const limit = String(rejectionValue(after, 'limit') ?? 'limit')
-              const limitValue = String(rejectionValue(after, 'limitValue') ?? '')
+              const rawLimit = String(rejectionValue(after, 'limit') ?? '')
+              const limit = rawLimit ? enumLabel(LIMIT_KEYS, rawLimit) : '—'
+              const limitValue = formatLimitValue(String(rejectionValue(after, 'limitValue') ?? ''))
               const resetsAt = typeof rejectionValue(after, 'resetsAt') === 'string'
                 ? String(rejectionValue(after, 'resetsAt'))
                 : null

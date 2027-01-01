@@ -105,6 +105,7 @@ export const lazyEs: LazyCopy = {
     title: 'Qué cambió, versión a versión',
     sub: (full: number, older: number) => `${full} versiones completas; las otras ${older} con un clic.`,
     recentFold: (count: number) => `${count} versiones completas`,
+    moreChanges: (count: number) => (count === 1 ? 'Mostrar el otro cambio' : `Mostrar los otros ${count} cambios`),
     olderSummary: (count: number, first: string, last: string) => `${count} versiones anteriores · v${first} → v${last}`,
     currentLabel: `v${FACTS.version} · actual`,
     guarantee: {
@@ -115,7 +116,7 @@ export const lazyEs: LazyCopy = {
         { title: 'Un estado vacío no es un error', body: 'Sin ejecución de pruebas, sin fallos, sin reclamaciones: eso responde ok: true con una lista vacía y el siguiente paso. Solo un fallo real es un error.' },
         { title: 'Límites antes de la llamada', body: 'La longitud mínima, el número de elementos y los campos obligatorios están en el esquema que recibe el cliente, así que una llamada mala se ve antes de enviarla.' },
       ],
-      honest: 'La interfaz de la consola incluye polaco (por defecto), inglés, alemán, español, ucraniano y francés con 9.193 claves cada uno. Solo el texto que lee un agente está en inglés en todos los idiomas.',
+      honest: 'La interfaz de la consola incluye polaco (por defecto), inglés, alemán, español, ucraniano y francés con 9.194 claves cada uno. Solo el texto que lee un agente está en inglés en todos los idiomas.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },

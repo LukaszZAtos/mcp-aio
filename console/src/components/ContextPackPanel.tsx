@@ -433,7 +433,7 @@ export default function ContextPackPanel() {
                       })}
                     </p>
                     <p className="text-[11px] tabular-nums text-ink">
-                      {formatNumber(section.tokens)} {__t('r592.pack.tokensSuffix')}
+                      {__t('r592.pack.tokensSuffix')}: {formatNumber(section.tokens)}
                     </p>
                   </div>
                 ))}

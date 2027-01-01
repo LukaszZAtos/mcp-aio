@@ -1,4 +1,5 @@
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
+import { localizeMeasurementReason } from '../lib/cost-reasons'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { Coins, RefreshCw } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -840,7 +841,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                     <span className="text-micro text-muted-ink">
                       {' '}
                       {__t('costs.budget.estimated')}
-                      {lastCall.measurementReason ? ` · ${lastCall.measurementReason}` : ''}
+                      {lastCall.measurementReason ? ` · ${localizeMeasurementReason(lastCall.measurementReason)}` : ''}
                     </span>
                   )}
                   {lastCall?.source === 'measured' && (

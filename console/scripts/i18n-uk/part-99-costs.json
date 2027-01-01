@@ -19,7 +19,7 @@
   "costs.budget.stateOk": "у межах бюджету",
   "costs.budget.stateWarning": "попередження",
   "costs.budget.stateStop": "зупинка",
-  "costs.budget.sessionMeta": "Сесія: {session} · {calls} викликів · {tokens} токенів результату",
+  "costs.budget.sessionMeta": "Сесія: {session} · виклики: {calls} · токени результату: {tokens}",
   "costs.section.tools": "Найдорожчі інструменти",
   "costs.toolsHint": "Натисніть заголовок стовпця, щоб сортувати.",
   "costs.table.tool": "Інструмент",
@@ -49,5 +49,6 @@
   "costs.noRecommendation": "Немає рекомендації за цей період.",
   "costs.budget.estimated": "оцінено",
   "costs.budget.lastCallMeta": "{tool} · вхід {input} / вихід {output} токенів · {when}",
-  "costs.savings.dispatchSamples": "вибірки dispatch gateway: {samples} (мінімум 5)"
+  "costs.savings.dispatchSamples": "вибірки dispatch gateway: {samples} (мінімум 5)",
+  "costs.budget.reason.perTokenPeriodBudget": "виклик відхилено через періодичний бюджет токенів до виконання; без вимірювання"
 }

@@ -151,9 +151,9 @@ export function Control() {
 
             <details className="mt-5 border-t border-line pt-4">
               <summary className="t-mono text-brand-text">{control.hardenedSummary}</summary>
-              <ul className="mt-2 grid gap-2">
+              <ul className="mt-2 grid grid-cols-1 gap-2">
                 {security.hardening.map((h) => (
-                  <li key={h} className="t-body-sm leading-[1.4] text-muted">
+                  <li key={h} className="min-w-0 break-words t-body-sm leading-[1.4] text-muted [overflow-wrap:anywhere]">
                     {h}
                   </li>
                 ))}

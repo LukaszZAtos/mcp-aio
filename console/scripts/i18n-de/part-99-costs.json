@@ -19,7 +19,7 @@
   "costs.budget.stateOk": "im Budget",
   "costs.budget.stateWarning": "Warnung",
   "costs.budget.stateStop": "Stopp",
-  "costs.budget.sessionMeta": "Sitzung: {session} · {calls} Aufrufe · {tokens} Ergebnistoken",
+  "costs.budget.sessionMeta": "Sitzung: {session} · Aufrufe: {calls} · Ergebnistoken: {tokens}",
   "costs.section.tools": "Teuerste Werkzeuge",
   "costs.toolsHint": "Klicke auf eine Spaltenüberschrift zum Sortieren.",
   "costs.table.tool": "Werkzeug",
@@ -49,5 +49,6 @@
   "costs.noRecommendation": "Keine Empfehlung für diesen Zeitraum.",
   "costs.budget.estimated": "geschätzt",
   "costs.budget.lastCallMeta": "{tool} · Eingang {input} / Ausgang {output} Token · {when}",
-  "costs.savings.dispatchSamples": "Gateway-Dispatch-Stichproben: {samples} (mindestens 5)"
+  "costs.savings.dispatchSamples": "Gateway-Dispatch-Stichproben: {samples} (mindestens 5)",
+  "costs.budget.reason.perTokenPeriodBudget": "Aufruf vor der Ausführung durch das periodische Token-Budget abgelehnt; keine Messung"
 }

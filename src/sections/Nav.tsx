@@ -6,6 +6,7 @@ import { LanguageSwitch } from '../components/LanguageSwitch'
 import { Logo } from '../components/Logo'
 import { DOCS, REPO } from '../shell-content'
 import { useI18n } from '../i18n'
+import { langFromPath } from '../i18n/meta'
 import { cx } from '../lib/cx'
 import { Link, useLocation } from '../lib/router'
 
@@ -32,9 +33,11 @@ export function Nav() {
   const moreWrap = useRef<HTMLDivElement>(null)
   const moreFirst = useRef<HTMLAnchorElement>(null)
   const focusFirstMore = useRef(false)
-  const navItems = t.nav.items.map((item) => ({ label: item.label, href: `/#${item.id}` }))
+  const onLangPath = langFromPath(path) !== null
+  const sectionHref = (id: string) => `${onLangPath ? '' : '/'}#${id}`
+  const navItems = t.nav.items.map((item) => ({ label: item.label, href: sectionHref(item.id) }))
   const { inline, overflow } = splitNavItems(navItems)
-  const overflowActive = overflow.some((item) => item.href === `/#${active}`)
+  const overflowActive = overflow.some((item) => item.href === sectionHref(active))
 
   /* Escape closes the mobile menu or the More dropdown and returns focus to its button. */
   useEffect(() => {
@@ -72,7 +75,7 @@ export function Nav() {
   }, [moreOpen])
 
   useEffect(() => {
-    if (path !== '/') {
+    if (path !== '/' && langFromPath(path) === null) {
       setProgress(0)
       setActive('')
       return

@@ -100,6 +100,7 @@ export const lazyDe: LazyCopy = {
     title: 'Was sich änderte, Version für Version',
     sub: (full: number, older: number) => `${full} Releases vollständig; die anderen ${older} hinter einem Klick.`,
     recentFold: (count: number) => `${count} Releases vollständig`,
+    moreChanges: (count: number) => `Weitere ${count} ${count === 1 ? 'Änderung' : 'Änderungen'} anzeigen`,
     olderSummary: (count: number, first: string, last: string) => `${count} ältere Releases · v${first} → v${last}`,
     currentLabel: `v${FACTS.version} · aktuell`,
     guarantee: {
@@ -110,7 +111,7 @@ export const lazyDe: LazyCopy = {
         { title: 'Ein leerer Zustand ist kein Fehler', body: 'Kein Testlauf, keine Fehlschläge, keine Beanspruchungen: Diese antworten ok: true mit einer leeren Liste und dem nächsten Schritt. Nur ein echter Fehler ist ein Fehler.' },
         { title: 'Limits vor dem Aufruf', body: 'Mindestlänge, Elementzahl und Pflichtfelder stehen im Schema, das der Client erhält, sodass ein schlechter Aufruf sichtbar ist, bevor er gesendet wird.' },
       ],
-      honest: 'Die Konsolenoberfläche kommt in Polnisch (Standard), Englisch, Deutsch, Spanisch, Ukrainisch und Französisch mit je 9 193 Schlüsseln. Nur der Text, den ein Agent liest, ist in jeder Sprache Englisch.',
+      honest: 'Die Konsolenoberfläche kommt in Polnisch (Standard), Englisch, Deutsch, Spanisch, Ukrainisch und Französisch mit je 9 194 Schlüsseln. Nur der Text, den ein Agent liest, ist in jeder Sprache Englisch.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },

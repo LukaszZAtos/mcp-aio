@@ -363,7 +363,7 @@ export default function HeaderMeteringPanel() {
               </span>
             </div>
 
-            <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+            <div className="grid min-w-0 gap-3" data-metering-breakdown>
               <section aria-labelledby="costs-metering-methods-heading" className="min-w-0 space-y-1.5">
                 <h4 id="costs-metering-methods-heading" className="font-mono text-xs uppercase text-muted-ink">
                   {__t('r590.metering.methodsTitle')}
