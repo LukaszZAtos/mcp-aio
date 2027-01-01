@@ -2,8 +2,9 @@
 
 **SHA: `9fd072e08` (newest functional commit)
 **Build ID**: `5120e3710884989e`  
-**CI Status**: NOT green.
-- CI: success not achieved (4 jobs failed: Node 20, 22, 24, Documentation claims; run 53166736398)
+**CI Status**: NOT green. Run 53172238818 (commit e8118a099): Site version + Lighthouse failed (no FREEBUFF_SITES_TOKEN; deploy skipped). CI, all other jobs: green. R606 doc fix resolved 194-tools wording. Proof freshness passes with reworded SEP-3676 line.
+- CI: success not achieved (4 jobs failed: Node 20, 22, 24, Documentation claims; run 53172238818)
+- Deploy: success not achieved (no FREEBUFF_SITES_TOKEN; deploy skipped) Run 53172238818
 - Deploy: success not achieved (no FREEBUFF_SITES_TOKEN; deploy skipped) Run 53165322181: Node 20/22/24 (Build and run the end-to-end suite), Documentation claims (missing files cited in console/docs/research/round-r606-2027-01.md), Operator console suites (2/4) (browser_screenshot error) failed. Root site, Root site browser E2E, Operator console suites (3/4) and (4/4) now PASS. Remaining failures caused by R606 research doc referencing non-existent future files (da3283128), not R605.
 
 ## 1. Memory Bounds
