@@ -49,8 +49,8 @@ async function main() {
 
     // Check build ID
     const buildId = parseBuildId(html);
-    if (buildId !== '77449526a821cc55') {
-      console.log(`  FAIL: Build ID meta is "${buildId}", expected "77449526a821cc55"`);
+    if (buildId !== 'ca1e2cda23257cef') {
+      console.log(`  FAIL: Build ID meta is "${buildId}", expected "ca1e2cda23257cef"`);
       allPassed = false;
     } else {
       console.log(`  OK: Build ID meta = ${buildId}`);
