@@ -1,6 +1,6 @@
 # R598 audit — adaptive per-source context pack budget and R593 before/after benchmark
 
-Date: 2027-01-01. Status: delivered — local gates PASS; remote CI and production deploy are recorded below after the push (CI: success is reported only after the push; before that, remote CI status is pending; production deploy: success is reported only after the deploy; before that, remote deploy status is pending). Functional commit: `PENDING_R598_SHA`.
+Date: 2027-01-01. Status: delivered — local gates PASS, CI success (run 53076723423, 34/34 jobs) and production deploy succeeded (operation fb86e817-b48e-40ea-bb26-e6562389b008); live check PASS on build 84165808516056bd. Functional commit `2e90a225`.
 
 ## Goal
 
@@ -43,30 +43,30 @@ Savings are computed per task against the full context variant (`(full - variant
 
 | Task | Tool group | Required facts | Before R593 pass | After R598 pass | After input tokens | After relevance | After missed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| r593-01 | optimization_advice | 2 | 1 | 1 | 815 | 100% | 0 |
+| r593-01 | optimization_advice | 2 | 1 | 1 | 814 | 100% | 0 |
 | r593-02 | optimization_advice | 2 | 1 | 0 | 893 | 0% | 1 |
-| r593-03 | traces | 2 | 1 | 1 | 855 | 100% | 0 |
-| r593-04 | traces | 2 | 1 | 1 | 855 | 100% | 0 |
-| r593-05 | tokens | 2 | 1 | 1 | 843 | 100% | 0 |
-| r593-06 | budget | 2 | 1 | 1 | 841 | 100% | 0 |
-| r593-07 | gateway | 2 | 1 | 1 | 849 | 100% | 0 |
-| r593-08 | audit | 2 | 1 | 1 | 864 | 100% | 0 |
-| r593-09 | skills | 2 | 1 | 1 | 841 | 100% | 0 |
-| r593-10 | prompts | 2 | 1 | 1 | 862 | 100% | 0 |
-| r593-11 | budget | 2 | 1 | 1 | 858 | 100% | 0 |
-| r593-12 | tokens | 2 | 1 | 1 | 844 | 100% | 0 |
-| r593-13 | discovery | 2 | 1 | 1 | 837 | 100% | 0 |
-| r593-14 | discovery | 2 | 1 | 1 | 840 | 100% | 0 |
-| r593-15 | product | 2 | 1 | 1 | 843 | 100% | 0 |
-| r593-16 | http | 2 | 1 | 1 | 842 | 100% | 0 |
-| r593-17 | evaluation | 2 | 1 | 1 | 840 | 100% | 0 |
-| r593-18 | evaluation | 2 | 1 | 1 | 840 | 100% | 0 |
-| r593-19 | files | 2 | 0 | 1 | 919 | 100% | 0 |
-| r593-20 | test | 2 | 0 | 1 | 918 | 100% | 0 |
-| r593-21 | environment | 2 | 0 | 1 | 913 | 100% | 0 |
+| r593-03 | traces | 2 | 1 | 1 | 839 | 100% | 0 |
+| r593-04 | traces | 2 | 1 | 1 | 838 | 100% | 0 |
+| r593-05 | tokens | 2 | 1 | 1 | 853 | 100% | 0 |
+| r593-06 | budget | 2 | 1 | 1 | 847 | 100% | 0 |
+| r593-07 | gateway | 2 | 1 | 1 | 825 | 100% | 0 |
+| r593-08 | audit | 2 | 1 | 1 | 833 | 100% | 0 |
+| r593-09 | skills | 2 | 1 | 1 | 822 | 100% | 0 |
+| r593-10 | prompts | 2 | 1 | 1 | 813 | 100% | 0 |
+| r593-11 | budget | 2 | 1 | 1 | 796 | 100% | 0 |
+| r593-12 | tokens | 2 | 1 | 1 | 810 | 100% | 0 |
+| r593-13 | discovery | 2 | 1 | 1 | 864 | 100% | 0 |
+| r593-14 | discovery | 2 | 1 | 1 | 861 | 100% | 0 |
+| r593-15 | product | 2 | 1 | 1 | 815 | 100% | 0 |
+| r593-16 | http | 2 | 1 | 1 | 839 | 100% | 0 |
+| r593-17 | evaluation | 2 | 1 | 1 | 819 | 100% | 0 |
+| r593-18 | evaluation | 2 | 1 | 1 | 833 | 100% | 0 |
+| r593-19 | files | 2 | 0 | 1 | 916 | 100% | 0 |
+| r593-20 | test | 2 | 0 | 1 | 916 | 100% | 0 |
+| r593-21 | environment | 2 | 0 | 1 | 919 | 100% | 0 |
 | r593-22 | memory | 2 | 0 | 1 | 920 | 100% | 0 |
-| r593-23 | gateway | 2 | 0 | 1 | 914 | 100% | 0 |
-| r593-24 | memory | 2 | 0 | 1 | 920 | 100% | 0 |
+| r593-23 | gateway | 2 | 0 | 1 | 920 | 100% | 0 |
+| r593-24 | memory | 2 | 0 | 1 | 888 | 100% | 0 |
 
 The one remaining miss (`r593-02`, a non-trace handover task) is a handover-specific query whose words do not include the answer facts; the adaptive handover budget ranks two other handover bullets ahead of the target. All 6 trace tasks (`r593-19`..`r593-24`) now pass, and the overall relevance 95.83% stays well above the required 75% floor. Raw per-task rows and answers are in the CSV; per-task input token values in the table are from `R598-token-savings.json` / `R598-token-savings.csv`.
 
@@ -89,6 +89,6 @@ The one remaining miss (`r593-02`, a non-trace handover task) is a handover-spec
 ## CI, deploy and live check
 
 - Local gates: focused R598/R592/site tests PASS; typecheck and production site build PASS (recorded here before push).
-- CI result: success is reported only after the push; before that, remote CI status is pending.
-- Production deploy: success is reported only after the deploy; before that, remote deploy status is pending.
-- Live check: pending; will verify build id matches `src/build-id.ts` and the comparison table is present on all six language pages (en, pl, de, es, fr, uk).
+- CI: success — run 53076723423, 34/34 jobs, head `2e90a225c127fe416cd7321e4fd9f4e90a4d7921`.
+- Production deploy: success — operation `fb86e817-b48e-40ea-bb26-e6562389b008`, environment production, requestId `r598-adaptive-context-pack-20270101-01`, URL `https://mcp-aio.freebuff.site`.
+- Live check: success — `scripts/check-site-build.mjs --wait-for-live` PASS on build `84165808516056bd` (entry `/assets/index-CaK62ZwX.js`); all six language pages (`/`, `/pl/`, `/de/`, `/es/`, `/fr/`, `/uk/`) returned HTTP 200 with matching build id; live `/assets/Improvement-3QJPNBw7.js` contains `data-benchmark-round`, `data-benchmark-trace-passed`, `data-benchmark-trace-total`, `benchVariantPackBefore`, `benchVariantPackAfter`, `benchTraceCoverage`, `R598`, `853.88`, `6/6`, `EVAL_MODEL_API_KEY`; live `lazy-{en,pl,de,es,fr,uk}` chunks all HTTP 200 and contain `R598`, `94.70`, `95.83%`, `853.88`, `6/6`, `benchVariantPackBefore`, `benchVariantPackAfter`, `benchTraceCoverage`, `EVAL_MODEL_API_KEY` (assets `lazy-en-DuaI3D5e.js`, `lazy-pl-DGc2EsMU.js`, `lazy-de-BD8WkoRg.js`, `lazy-es-DSZoc-EU.js`, `lazy-fr-CsnSHKZW.js`, `lazy-uk-DatFd9gG.js`).
