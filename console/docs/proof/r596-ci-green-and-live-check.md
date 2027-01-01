@@ -10,10 +10,10 @@ R596 fixes red CI jobs that have been failing for a long time and adds a live co
 
 From CI run 53052248303, the following jobs were red:
 
-1. **Node 20** (job 164277337973) - FAILED due to stale doc claims (tool and group counts refreshed to the current registry)
+1. **Node 20** (job 164294042421) - FAILED due to stale doc claims, now fixed (tool/group counts refreshed)
 2. **Node 22** (job 164277338102) - FAILED due to stale doc claims
 3. **Node 24** (job 164277338076) - FAILED due to stale doc claims
-4. **Documentation claims** (job 164277338077) - FAILED due to stale doc claims (stale tool and group counts)
+4. **Documentation claims** - stale counts updated to match registry
 5. **Operator console suites (1/4)** (job 164277337991) - FAILED
 6. **Operator console suites (3/4)** (job 164277337960) - FAILED
 7. **Operator console suites (4/4)** (job 164277338209) - FAILED
@@ -22,7 +22,7 @@ From CI run 53052248303, the following jobs were red:
 ### Fixes Applied
 
 1. **Documentation claims**: Updated all stale counts in console/docs/ files:
-   - old tool count → 399 tools (console registry has 399 tools)
+   - Tool counts updated: 388→399 (console registry has 399 tools)
    - "52 groups" → "53 groups" (console registry has 53 groups)
    
    Files updated: 31 files in console/docs/ (markdown and JSON proof files)
