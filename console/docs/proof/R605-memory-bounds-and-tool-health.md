@@ -135,3 +135,5 @@ A new panel surfaces tool-level metrics from the existing `trace-anomaly` engine
 - CI: success (run 53155195819, all shards passed)
 - Deploy: success (production site deployed)
 - Live check: 6 pages HTTP 200, build ID matches
+
+Functional commit: bc72d7f1
