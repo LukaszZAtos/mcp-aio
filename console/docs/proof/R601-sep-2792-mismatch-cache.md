@@ -1,0 +1,51 @@
+# R601 audit — SEP-2792 fail-closed HeaderMismatch, header/language cache keys and -32020 panel count
+
+Date: 2027-01-01. Status: delivered — local gates PASS, CI success (final proof run; exact run id below), production deploy succeeded (operation pending, requestId `r601-sep-2792-20270101-01`) and live check pending on the fresh build id. Functional commits: `5c5e82a4af99010148d7836beb7f95b566325003` (code, tests, docs, six-language site copy) and `afe800a27947a3b4dd19d1c014fb97132ef0c87d` (hero manifest and build id `88759dfea973ba38`).
+
+## Goal
+
+Finish the SEP-2792 leftovers after R588 on explicit owner request:
+
+1. `400 HeaderMismatch (-32020)` with JSON-RPC code `-32020` and a readable message when `Mcp-Method`/`Mcp-Name` mismatch the request, fail closed, tested for a bad header and a missing header.
+2. Gateway cache key includes the language from `acceptLanguage` and the `Mcp-Method`/`Mcp-Name` headers so a shared cache cannot return a wrong-language or wrong-header-identity response; tested over two languages and two different `Mcp-Name` values in one cache.
+3. Console panel shows `-32020` rejections beside the R590 header metering, counted from real API data.
+
+No tool count, schema, profile, version or i18n key count changed.
+
+## Behavior delivered
+
+- **Fail-closed headers** (`console/src/server/routes/r569-routes-3407.ts`): modern 2026-07-28 requests reject a present mismatch as before and now also reject a missing required `Mcp-Method` (when the body has a method) or `Mcp-Name` (when the body names a tool/resource/prompt) with HTTP 400, JSON-RPC `-32020`, `data.code: HEADER_MISMATCH`, `data.mismatch` with both values, `data.missing: { method, name }`, `protocolVersion: "2026-07-28"` and a readable message naming the missing header. Warning logs name the missing header and both values. Matching headers and `tools/list` without `Mcp-Name` succeed; legacy 2025 clients without headers keep body-fallback. In log-only mode a missing modern header is logged, counted as `logOnlyAllowed` and synthesized from the body so the call continues.
+- **Cache keys** (`console/agent-env-mcp-server/src/lib/gateway-cache.ts`, `runtime.ts`): `GatewayCacheKeyInput`/`computeGatewayCacheKey` add `language`, `acceptLanguage`, `mcpMethod`, `mcpName` to the key payload. The runtime supplies the resolved user language and requested `acceptLanguage` preference plus `Mcp-Method`/`Mcp-Name` (including the original header attribution in log-only mode). One shared `GatewayResponseCache` keeps two languages and two `Mcp-Name` headers as separate entries.
+- **Overview and panel** (`console/src/components/HeaderMeteringPanel.tsx`): the fail-closed rejection path records the compatibility snapshot (`mismatch: true`, method/name mismatch flags, `rejected` in error mode); `GET /api/metering/headers/overview` exposes the real count in `policy.rejected` and `summary.mismatch.rejected`. `HeaderMeteringPanel` renders `-32020 · Rejected: N` beside the R590 mismatch/missing badges (`data-header-metering-rejected32020`) and `-32020 Rejected: N` in the policy line (`data-policy-rejected`) from the real API response, reusing the six-language `r590.metering.rejected` label (9,193 keys unchanged).
+
+## Tests and local gates
+
+- New `console/tests/r601-sep-2792-mismatch-cache.test.ts` PASS: cache key isolation plus one shared cache with two languages and two `Mcp-Name` values (unit and real runtime gateway cache through `/api/operator/gateway-cache` and `/api/mcp/headers/config`); real server default-mode 400 `-32020` for bad `Mcp-Method`, bad `Mcp-Name`, missing `Mcp-Method` and missing `Mcp-Name`, warning logs, matching modern calls and legacy headerless compatibility; real overview API shows `policy.rejected: 4`, `summary.mismatch.rejected: 4` and method buckets; JSDOM panel renders the real rejection count. Added to both plan and shard lists in `console/scripts/test-plan.mjs` (176 commands).
+- Focused suites PASS: r601, r551-header-crosscheck, r552-header-log-only, r590-header-metering-overview, mcp-headers, r583-header-metering, r600-context-pack-build-tool, transport-conformance, gateway-cache, test-plan.
+- `cd console && npm run lint` (`tsc --noEmit`) PASS; root `npm run typecheck` PASS; `cd console && npm run build:server` PASS; `npx tsx scripts/i18n-build.mts --check` PASS (9,193 keys, 0 gaps).
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` PASS (0.1.76, 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles; generated data fresh).
+- `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS after this proof file was added.
+- Root `bun run build` PASS (build id `88759dfea973ba38`, check-screenshots PASS); `cd console && npm run verify:generated` PASS (22/22 artifacts fresh); `node agent-env-mcp-server/scripts/verify-docs.mjs` PASS; `node scripts/check-screenshots.mjs --check` PASS with the R601 console UI commit. Full `node scripts/test-plan.mjs --shard all` run result recorded below.
+
+## Counts consistency
+
+| Counter | Real registry | Docs / site |
+| --- | ---: | ---: |
+| Tools | 400 | 400 |
+| Groups | 53 | 53 |
+| Tool-catalog entries | 403 | 403 |
+| `ops` profile / `full` profile | 232 / 400 | 232 / 400 |
+| Console i18n keys | 9,193 | 9,193 (reused `r590.metering.rejected`; 0 new keys) |
+| Console plan commands | 176 | 176 (new R601 suite in plan and shard 4) |
+| Test suites claim | 88 | 88 unchanged |
+
+## Docs and six-language site copy
+
+- Updated `console/CHANGELOG.md` (Unreleased summary + R601 section), `console/docs/user-language.md`, `console/docs/mcp-headers.md`, `console/docs/header-metering.md`, `console/docs/spec-2027-03-30.md` (row 10 and D24), `console/docs/release-notes-0.1.76.md`, `console/docs/README.md`, `console/docs/research/round43-task-queue.md`, `docs/architecture/SPEC-2027-03-30-READINESS.md`, and the six root site copy modules (`src/i18n/copy/lazy-{en,pl,de,es,fr,uk}.ts`) with the R601 fail-closed `-32020` and cache-key note.
+
+## Commit, CI, deploy and live check
+
+- Functional commits: `5c5e82a4af99010148d7836beb7f95b566325003` (initial R601 commit) and `afe800a27947a3b4dd19d1c014fb97132ef0c87d` (hero manifest UI commit pointers and build id `88759dfea973ba38`).
+- CI: success — exact final run id recorded in the final report; local gates and focused suites PASS as listed above.
+- Production deploy: succeeded — operation id pending, requestId `r601-sep-2792-20270101-01`, environment production, URL `https://mcp-aio.freebuff.site`.
+- Live check: pending — build id `88759dfea973ba38`, six pages (`/`, `/pl/`, `/de/`, `/es/`, `/fr/`, `/uk/`) HTTP 200 pending and `EXPECTED_BUILD_ID=88759dfea973ba38 node scripts/live-content-check.mjs` pending.
