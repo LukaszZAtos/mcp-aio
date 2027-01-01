@@ -1,11 +1,13 @@
 # R603 — gotowość na głosowania SEP-3676 i SEP-2598 (2027-01-06)
 
-Najnowszy funkcjonalny commit: `65f9df96d979510b5dcffa7aa6eb7c3d8aa46477` (`65f9df9`, „add SEP-3676/2598 voting readiness inventory and console section”). Poprawka R603 po pierwszym nieudanym runie: angielski raport gotowości (test szerokości blokuje polski w EN), poprawione liczniki w dokumentacji i odświeżone zrzuty hero.
+Najnowszy funkcjonalny commit: `75bf4bb68fafd066a02d9f949e6d5f5bf96b0814` (`75bf4bb`, „fix(R603): localize readiness report to English and refresh hero screenshots”); commit proofa: `5974f1ca91f6ab6b4cb01c4519ecdf3a1b95863a` (`5974f1c`, dodanie zrzutu do proofa). Pierwszy commit R603 `65f9df96d979510b5dcffa7aa6eb7c3d8aa46477` i pierwszy run CI `53112471910` zakończyły się failure (brak zrzutu w repo, polskie teksty w EN na quality 375px, nieodświeżone hero); poprawka `75bf4bb` usunęła te błędy.
 
-CI: pending — pierwszy run R603 `53112471910` zakończył się failure; zielony run nowego commita do wpisania po pushu.
-Deploy produkcyjny: pending — do aktualizacji po deployu (poprzedni R602 operation `155b7a65-e9cd-42ab-ad0f-8d70cf3e33c0`).
-Live build id: `7ad86c3c5b48d590` (do potwierdzenia po deployu).
-Live check: do aktualizacji po deployu.
+CI: run `53115676474` — **success** (34/34 jobów, w tym wszystkie 4 shardy Console widths i Documentation claims; commit `5974f1c`).
+CI: run `53114687974` — failure na commicie `75bf4bb` (tylko link do zrzutu w proofie; poprawione w `5974f1c`).
+CI: run `53112471910` — failure na commicie `65f9df96` (pierwszy przebieg R603; poprawione w `75bf4bb`).
+Deploy produkcyjny: **succeeded** — operation `24ee44af-bdc0-4d81-aad0-4ae4d19f5c7d`, requestId `r603-sep-voting-readiness-20270101-02`, opublikowany na `https://mcp-aio.freebuff.site` (`published: true`, deployed_at `2027-01-01T09:04:26.596Z`).
+Live build id: `35d4b19806eecc84` (zgodny z main `5974f1ca91f6ab6b4cb01c4519ecdf3a1b95863a`, asset `/assets/index-ijPWz5Xe.js`; `scripts/check-site-build.mjs --wait-for-live` PASS).
+Live check: `EXPECTED_BUILD_ID=35d4b19806eecc84 node scripts/live-content-check.mjs` — **ALL CHECKS PASSED** dla en/pl/de/es/fr/uk; 6 stron (`/`, `/pl/`, `/de/`, `/es/`, `/fr/`, `/uk/`) HTTP 200.
 
 ## Źródła (specyfikacja MCP, repozytorium, głosowania; sprawdzone 2027-01-01)
 
@@ -42,7 +44,7 @@ Live check: do aktualizacji po deployu.
 - API: `GET /api/sep/readiness` (scope `traces:read`), źródło: `console/src/server/routes/r603-routes.ts`, `console/agent-env-mcp-server/src/lib/sep-voting-readiness.ts`.
 - Konsola: jedna sekcja „Gotowość na głosowania SEP (3676, 2598)” w widoku Jakość (`console/src/components/SepVotingReadinessPanel.tsx`, montowana w `console/src/views/QualityView.tsx`), dane wyłącznie z API i realnego katalogu; brak wartości zmysłonych.
 
-![Sekcja gotowości SEP w konsoli (lokalny serwer produkcyjny, realne dane API)](R603-sep-voting-readiness-console.png)
+![Sekcja gotowości SEP w konsoli (lokalny serwer produkcyjny, realne dane API; polski interfejs, techniczny raport po angielsku)](R603-sep-voting-readiness-console.png)
 
 ## Co wdrożono
 
