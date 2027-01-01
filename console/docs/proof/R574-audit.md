@@ -115,7 +115,7 @@ seeded R573 rows and script wiring. Test plan is **156 commands**.
 - Local: `npx tsc --noEmit` (console, 0), root `typecheck` (0), full test plan
   **156/156** commands PASS, `i18n:gate` (OK), `i18n-build --check` (8899 keys,
   0 gaps), `security:scan` (high=0, surfacePin=match, manifest=match),
-  `check:facts` (0.1.75, 399 tools in 53 groups), `verify:docs` (0 after proof),
+  `check:facts` (0.1.75, 400 tools in 53 groups), `verify:docs` (0 after proof),
   `verify:generated` (22/22 fresh after build-id write), `context-cost-check
   --check` (116 USD figures), root build, `check:screenshots` (PASS),
   `build:server`, console build and `chunk-report --check-budget` 53/53 PASS.
@@ -124,7 +124,7 @@ seeded R573 rows and script wiring. Test plan is **156 commands**.
   (< 2.2 MB).
 - Local results: console tsc 0; root typecheck 0; full test plan 156/156;
   `i18n:gate` OK; `i18n-build --check` 8899 keys, 0 gaps; `security:scan`
-  high=0, surfacePin=match, manifest=match; `check:facts` 0.1.75/399 tools;
+  high=0, surfacePin=match, manifest=match; `check:facts` 0.1.75/400 tools;
   `verify:docs` PASS; `verify:generated` 22/22 fresh; `context-cost-check
   --check` 116 USD figures; root build PASS; `check:screenshots` PASS;
   console build + `chunk-report --check-budget` 53/53 PASS; `build:server`

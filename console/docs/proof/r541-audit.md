@@ -40,7 +40,7 @@ Base: `1d764aec` (R540 on `main`, CI 25/25). Date: 27 December 2026.
 - `npx tsx scripts/i18n-build.mts` — 8425 keys, 0 gaps; `--check` PASS.
 - `npm run security:scan` — high=0, blocking=0, surfacePin=match.
 - `npm run verify:docs` (agent-env-mcp-server) — PASS.
-- `npm run check:facts` — PASS (0.1.75, 399 tools, 20 hosts, 88 suites, 7 profiles).
+- `npm run check:facts` — PASS (0.1.75, 400 tools, 20 hosts, 88 suites, 7 profiles).
 - Console build — PASS; chunk budget `call-health` 138098 B ≤ 139799 B (53/53 routes pass).
 - `node --check tests/retention-prune-browser.mjs` — PASS (full Chromium run in CI).
 - `node scripts/build-id.mjs --check` and `node scripts/check-screenshots.mjs --check` — verified after hero refresh (see final CI run).

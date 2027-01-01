@@ -28,9 +28,9 @@ Date: 2026-12-30. Base commit: `a8029424` (R580 proof final). Version unchanged:
 - Full console plan (159 commands; `NGINX_BIN=/tmp/proxybins/usr/sbin/nginx CADDY_BIN=/tmp/proxybins/usr/bin/caddy`): **PASS**. The runner restarted in the middle of two local invocations; the plan was completed in segments on the same tree: steps 1-65 passed in `/tmp/r581-test2.log`; continuation passed steps 66-120 and 122-159 in `/tmp/r581-test-rest.log` and `/tmp/r581-test-rest2.log`; step 121 `tests/r555-budget-forecast-compare-alert.test.ts` failed once on the stale built client after moving the default-policy panel outside the key-budget section, then passed after rebuilding the console client; `r551-budget-editor` and `r552-budget-preview` re-passed on the rebuilt client. CI runs the whole plan in shards.
 - Python skill-catalog tests: **129/129 OK**.
 - `npm run i18n:gate`: **PASS**; `i18n-build --check`: **8,949 keys / 0 gaps** (six languages).
-- `npm run security:scan`: **PASS** (high=0, 399 tools, surfacePin=match, surfaceManifest=match, poisoningWarnings=0).
+- `npm run security:scan`: **PASS** (high=0, 400 tools, surfacePin=match, surfaceManifest=match, poisoningWarnings=0).
 - `verify:generated`: **PASS 22/22 artifacts fresh**; `agent-env-mcp-server` `npm run verify:docs`: **PASS**.
-- `MCP_AIO_DIR=. npm run check:facts`: **PASS** (0.1.76, 399 tools in 53 groups, 88 suites, 20 hosts, 7 profiles); `npm run security:audit`: **PASS** (0 advisories); `node console/scripts/workflow-lint.mjs`: **PASS**.
+- `MCP_AIO_DIR=. npm run check:facts`: **PASS** (0.1.76, 400 tools in 53 groups, 88 suites, 20 hosts, 7 profiles); `npm run security:audit`: **PASS** (0 advisories); `node console/scripts/workflow-lint.mjs`: **PASS**.
 - Console `npm run build` + `chunk-report --check-budget`: **PASS** (53/53 routes, overview 130,898 B); root `bun run build`: **PASS** (budgets and screenshot check verified).
 
 ## Commits, CI, deploy and live checks

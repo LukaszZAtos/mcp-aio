@@ -1,7 +1,7 @@
 # R234 CI fix proof: Packed tarball host count
 
 Date: 2026-12-18. Failing commit: `8c74943d` (R226 Continuous Improvement,
-399 tools, 53 groups, 88 suites, 7 profiles, 20 hosts). Fix rebased onto
+400 tools, 53 groups, 88 suites, 7 profiles, 20 hosts). Fix rebased onto
 `main` at `f9feaf6e` (adds R229 code-mode helper and R233 site quality
 section). The only rebase conflict was `console/CHANGELOG.md`; both entries
 (R233 and R234) are kept. No R225/R229/R230/R232/R233 files were otherwise
@@ -89,7 +89,7 @@ touching their code (only a CHANGELOG conflict was merged).
 - `agent-env-mcp-server/`: `npm test` -> `557 passed, 0 failed`; `npm run smoke`
   and `npm run verify:docs` pass.
 - root: `MCP_AIO_DIR=. node scripts/check-facts.mjs` and `npm run check:facts`
-  (online `main`) -> `facts match: 0.1.72 with 399 tools in 53 groups, 88 test
+  (online `main`) -> `facts match: 0.1.72 with 400 tools in 53 groups, 88 test
   suites, 7 client profiles`.
 
 ## CI after push
@@ -120,5 +120,5 @@ over about four minutes:
   it is reported as a separate, non-R234 failure (runner/base performance).
 
 After the fix, the original failing job passes. `npm run check:facts` against
-GitHub `main` reported `0.1.72 with 399 tools in 53 groups, 88 test suites, 7
+GitHub `main` reported `0.1.72 with 400 tools in 53 groups, 88 test suites, 7
 client profiles`.

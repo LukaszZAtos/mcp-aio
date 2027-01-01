@@ -42,7 +42,7 @@ carry the scope and policy checks described in `docs/capability-map.md`.
 | `evaluation` | `golden_task_list`, `golden_task_save`, `eval_run`, `eval_judge`, `eval_compare`, `eval_schedule` |
 | `routing` | `model_price_list`, `model_price_save`, `model_route`, `route_receipt`, `route_report` |
 | `budget` | `budget_set`, `budget_status`, `budget_forecast`, `budget_check`, `budget_report` |
-| `optimization_advice` | `optimization_advice`, `optimization_advice_history`, `context_optimizer` |
+| `optimization_advice` | `optimization_advice`, `optimization_advice_history`, `context_optimizer`, `context_pack_build` |
 | `sqlite` | `db_list`, `db_schema`, `db_query`, `db_execute` |
 | `mcp_bridge` | `mcp_bridge_list`, `mcp_bridge_add`, `mcp_bridge_sync`, `mcp_bridge_audit`, `mcp_bridge_call`, `mcp_bridge_toggle`, `mcp_bridge_repin`, `mcp_bridge_remove` |
 | `inference` | `ai_provider_list`, `ai_provider_models`, `ai_provider_test`, `ai_complete` |

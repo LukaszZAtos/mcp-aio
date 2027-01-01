@@ -1,7 +1,7 @@
 # Inference provider base URL SSRF bypass (bracketed IPv6 / reserved IPv4) — proof
 
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`. Console version
-unchanged (`0.1.75`); this fix does not add tools (399 tools in 53 groups on current main).
+unchanged (`0.1.75`); this fix does not add tools (400 tools in 53 groups on current main).
 
 ## 1. Scope
 

@@ -1,6 +1,6 @@
 # Optional nightly capabilities consolidated into main
 
-All capabilities ported from `nightly` are opt-in and leave the default console UI, views, themes, languages, version and tool surface unchanged (0.1.72, 399 tools, 53 groups, 7 profiles, 88 suites).
+All capabilities ported from `nightly` are opt-in and leave the default console UI, views, themes, languages, version and tool surface unchanged (0.1.72, 400 tools, 53 groups, 7 profiles, 88 suites).
 
 ## Flags
 
@@ -18,7 +18,7 @@ All capabilities ported from `nightly` are opt-in and leave the default console 
 
 ## QA mode tool list
 
-- Dated note (2026-12-22, **R466 / T191**): the current opt-in QA switch, the 11 `verify_*` tools, their side effects and the `verify_accessibility` DOM-only limit are documented in [../qa-mode.md](../qa-mode.md). The default surface stays 399 tools in 53 groups.
+- Dated note (2026-12-22, **R466 / T191**): the current opt-in QA switch, the 11 `verify_*` tools, their side effects and the `verify_accessibility` DOM-only limit are documented in [../qa-mode.md](../qa-mode.md). The default surface stays 400 tools in 53 groups.
 
 ## Local checks before push
 

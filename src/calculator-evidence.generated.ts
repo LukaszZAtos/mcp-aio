@@ -7,24 +7,24 @@
   a profile measurement changes.
 */
 export const CALCULATOR_EVIDENCE = {
-  facts: { tools: 399, groups: 53, profiles: 7 },
+  facts: { tools: 400, groups: 53, profiles: 7 },
   schemaRange: {
     gateway: 2554,
-    full: 208914,
+    full: 209666,
   },
   hardQueries: {
     queries: 48,
-    generatedAt: "2026-12-31",
+    generatedAt: "2027-01-01",
     schemaOnly: {
       gateway: 1876,
-      full: 153834,
+      full: 154465,
     },
     averageTask: {
       gateway: 2274,
-      full: 153846,
+      full: 154477,
     },
   },
-  measuredAt: "2026-12-31",
+  measuredAt: "2027-01-01",
   tokenizer: "gpt-tokenizer r50k_base@4.1.2",
   files: {
     tasks: 'console/docs/proof-agent-ux/tasks.json',

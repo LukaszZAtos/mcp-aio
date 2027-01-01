@@ -57,13 +57,13 @@ Standards that define the bar:
 
 ## 3. Gap analysis: mcp-aio today against the leaders
 
-This table uses the current repository at version `0.1.75` (399 tools, 53
+This table uses the current repository at version `0.1.75` (400 tools, 53
 groups). "Have" means code or documentation exists in this repository today.
 
 | Area | What we have (R519-R525 and earlier) | What best-in-class has that we lack | Real advantage for us? |
 | --- | --- | --- | --- |
 | Per-tool reliability | R519 `GET /api/observability/tools`: calls, errors, error rate, P50/P95/P99, payload bytes, alerts, R522 before/after effect; R525 exact error-rate comparison | Native OTel per-tool dashboards, error classification by protocol/auth/transport/tool, outcome classes (Zuplo), agent intent clusters (PostHog) | Partial: our data is first-party and zero-instrumentation, but we have fewer dimensions (no protocol/auth split) |
-| MCP gateway | Gateway profile (4 meta-tools), `tool_search`, 399 tools in 53 groups, 7 profiles, tool surface manifest and pin, response cache, bridge policy and audit | Cedar/OPA policy-as-code, portal per-user tool provisioning, upstream federation OAuth with DCR/PKCE, failover and load balancing | Strong in single-binary gateway + catalog; weaker in policy portability and federation auth |
+| MCP gateway | Gateway profile (4 meta-tools), `tool_search`, 400 tools in 53 groups, 7 profiles, tool surface manifest and pin, response cache, bridge policy and audit | Cedar/OPA policy-as-code, portal per-user tool provisioning, upstream federation OAuth with DCR/PKCE, failover and load balancing | Strong in single-binary gateway + catalog; weaker in policy portability and federation auth |
 | OAuth and access control | OAuth 2.1 authorization server, RFC 9207 `iss`, RFC 8707 resource indicators, PKCE, scopes, per-token ownership, request limits, tools/call rate limit (R125), agent limits | Enterprise SSO/SCIM, org/team hierarchy, IdP-brokered upstream OAuth, per-user portal ACLs | Medium: covers spec MUSTs and per-token isolation; enterprise identity gaps remain |
 | OTel and export | Optional OTLP/HTTP JSON spans with `mcp.method.name`, `gen_ai.operation.name`, `gen_ai.tool.name`, `rpc.status_code`; Prometheus metrics; JSON/CSV export for R519-R524 | OTLP logs/metrics for every task/recommendation/regression event and backend-native dashboards | Medium: spans exist; the new R522-R524 effect/task data is not yet exported as OTel events |
 | Deterministic effect measurement | R522 before/after effect; R523 `1x`/`2x`/`4x` post-evidence trend, baseline, verdict; R524 auto `verified`; R525 p95 and pattern reopen | Most products stop at alerts and eval scores; Arize Signal proposes a fix but does not document a measured post-fix verification gate or automatic reopen | **Strong differentiator:** measured proof attached to a remediation state |
@@ -125,7 +125,7 @@ observability/governance loop. They are a research judgement, not a benchmark.
 | Axis | Position | Evidence |
 | --- | --- | --- |
 | Closed-loop remediation | **Ahead of what we could find documented**: telemetry -> recommendation -> evidence task -> measured `verified` -> automatic reopen on error, P95 or pattern recurrence | R519-R525 code, proof files, tests |
-| First-party gateway + observability + governance in one binary | **Strong**: no SDK instrumentation for the gateway path | 399 tools, 53 groups, gateway profile, trace store, security posture |
+| First-party gateway + observability + governance in one binary | **Strong**: no SDK instrumentation for the gateway path | 400 tools, 53 groups, gateway profile, trace store, security posture |
 | Evals and quality | **Behind** leaders: no live LLM-judge evaluators, datasets or annotation queues | `eval_judge` exists, but no live eval pipeline |
 | Enterprise governance | **Behind**: no SSO/SCIM, org hierarchy, compliance mapping reports, native Slack/PagerDuty routing | Token scopes, OAuth 2.1, bridge policy, approvals exist |
 | Standard interoperability | **Behind**: OTel spans exist, but R522-R525 task/effect/regression events are not exported as OTel events | `otel.ts` covers tool spans and metrics |

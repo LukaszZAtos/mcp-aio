@@ -26,8 +26,8 @@ Date: 2026-12-31. Status: delivered. Functional UI commit `9d3192cb`; newest fun
 - `cd console && node scripts/workflow-lint.mjs`: PASS — 2 bounded checkout jobs, retry/backoff contract, workflow-lint job, console-integration job, actions/checkout@v7.
 - `cd console && npm run build`: PASS — client and server 0.1.76 built.
 - `cd console && node scripts/chunk-report.mjs --check-budget`: PASS — per-route JS gzip budgets 53/53, default overview 130,929 B of 333,587 B (baseline 317,702 B + 5%).
-- `agent-env-mcp-server && npm run verify:docs --silent`: PASS — 29 files, 171 relative/repository links, 59 anchors, 27 claims, 88 documented tools for 88 registered, 399 tools in 53 groups; all links/counts hold.
-- Root `npm run check:facts --silent`: PASS — 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles, version 0.1.76, generated data fresh.
+- `agent-env-mcp-server && npm run verify:docs --silent`: PASS — 29 files, 171 relative/repository links, 59 anchors, 27 claims, 88 documented tools for 88 registered, 400 tools in 53 groups; all links/counts hold.
+- Root `npm run check:facts --silent`: PASS — 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles, version 0.1.76, generated data fresh.
 - Root `npm run security:audit --silent`: PASS — 0 advisories.
 - Root `bun run build`: PASS — site build, screenshots check and image budgets within limit (EN gallery start 79.4 kB / 150 kB, theme switch max 76.4 kB / 250 kB, lazy set 66 files 1,631.4 kB / 1,800 kB; UK 1,721.7 kB, PL 1,699.6 kB, DE 1,731.9 kB).
 - Focused tests: `r590-header-metering-overview` PASS (`PASS R590 header metering overview: per-method/name growth, missing/mismatch counters, period, top tools, audit examples, 403`), `self-improvement.test.ts` PASS (`ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`, no unused catalogue entries), plus earlier `r583-header-metering`, `r591-key-cost-limit`, `test-plan`, `site-structured-data`, `route-authz-audit` PASS after merging R591.

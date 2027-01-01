@@ -65,5 +65,13 @@
   "r592.pack.limitSource.default": "par défaut",
   "r592.pack.limitSource.project": "projet",
   "r592.pack.limitSource.key": "clé",
-  "r592.pack.limitSource.request": "requête"
+  "r592.pack.limitSource.request": "requête",
+  "r592.pack.settlementTitle": "Règlement du budget par source",
+  "r592.pack.colSource": "Origine",
+  "r592.pack.colAllocated": "Reçu",
+  "r592.pack.colUsed": "Utilisé",
+  "r592.pack.colReturned": "Rendu",
+  "r592.pack.settlementTotal": "Total général",
+  "r592.pack.settlementNote": "Sources {sources} + en-tête {header} = limite {limit} jetons",
+  "r592.pack.settlementUnallocated": "Non attribué : {tokens} jetons"
 }

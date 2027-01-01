@@ -2,7 +2,7 @@
 
 Date: 2026-12-26
 Base on `main`: `47af1bfab0a3b3a6d0b4e17338726564bb5bb906`
-Version unchanged: `0.1.75`; 399 tools in 53 groups, 88 suites, 20 hosts,
+Version unchanged: `0.1.75`; 400 tools in 53 groups, 88 suites, 20 hosts,
 7 profiles. Existing thresholds, gates, budgets and suite count were not
 changed.
 
@@ -94,7 +94,7 @@ changed.
 | `cd console && npx tsx scripts/i18n-build.mts --check` | PASS 8221 keys, de/es/uk/fr 8221/8221, 0 gaps |
 | `cd console && npm run i18n:gate` | PASS (122 UI files + server files, 0 hardcoded) |
 | `cd console && npm run security:scan` | PASS high=0 medium=123 files=485 packages=391; surfacePin=match; surfaceManifest=match |
-| `npm run check:facts` | PASS 399 tools / 53 groups / 20 hosts / 88 suites / 7 profiles / 0.1.75 |
+| `npm run check:facts` | PASS 400 tools / 53 groups / 20 hosts / 88 suites / 7 profiles / 0.1.75 |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS all links, anchors, numbers and unpublished versions verified |
 | `node scripts/build-id.mjs --check` | PASS after `--write` and build-id commit on `main` |
 | `git diff --check` | PASS |

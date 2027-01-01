@@ -28,7 +28,7 @@
 - `i18n:gate` and `i18n-build --check`: PASS (8,993 keys, 0 gaps).
 - `security:scan`: PASS (high=0, poisoning 3 exempted, blocking 0, surfacePin=match, surfaceManifest=match).
 - `verify:generated`: PASS (22/22, after refreshing site build id `48eba709be528d18`).
-- `verify:docs`: PASS; `check:facts`: PASS (0.1.76, 399 tools in 53 groups, 88 suites, 20 hosts, 7 profiles).
+- `verify:docs`: PASS; `check:facts`: PASS (0.1.76, 400 tools in 53 groups, 88 suites, 20 hosts, 7 profiles).
 - `security:audit`: PASS (0 advisories); workflow lint: PASS.
 - Console build + `chunk-report --check-budget`: PASS (53/53 routes, overview 130,912 B); root `bun run build`: PASS (budgets and screenshot check verified).
 

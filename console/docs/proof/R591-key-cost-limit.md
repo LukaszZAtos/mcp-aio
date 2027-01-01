@@ -26,7 +26,7 @@ Date: 2026-12-31. Status: delivered — local gates PASS, CI run `52995864878` P
 - `cd console && npm run security:scan`: PASS.
 - `node console/scripts/workflow-lint.mjs`: PASS.
 - `cd agent-env-mcp-server && npm run verify:docs`: PASS — every link, anchor and number matches (after this proof file exists).
-- root `npm run check:facts`: PASS — 399 tools, 53 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.76.
+- root `npm run check:facts`: PASS — 400 tools, 53 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.76.
 - root `npm run security:audit`: PASS — 0 advisories.
 - `cd integrations/skill-catalog && .venv/bin/python -m unittest discover`: PASS — 129 tests OK.
 - Focused suites: `r591-key-cost-limit.test.ts` PASS; `key-cost-limits.test.ts` PASS; `r551-budget-editor.test.ts` PASS; `r586-access-default-budget.test.ts` PASS; `self-improvement.test.ts` PASS (ALL 88 suites, including the unused-catalog-key scan).

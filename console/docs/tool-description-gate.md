@@ -157,7 +157,7 @@ Each finding carries the `field` path (for example `title`, `inputSchema.propert
 
 **Metering (no new blocking):** the gate result is copied into per-request storage as `toolGate`; trace `meta.toolDescriptionGate.metadataScan` (compact: suspicious, fieldsScanned, classes, first 10 findings), refusal payload `metadataScan`, structured log line `toolDescriptionGate`, and `/api/observability/tools` (`toolDescriptionGate.metadataScan`) expose the scan. Metadata findings do not add a new block path outside the existing approval gate: they are advisory findings on pending/approved records, and an approved tool is allowed even when it has medium or high findings. Hashing/flag behavior from R581 is unchanged.
 
-Baseline on the 399-tool snapshot: `suspicious: 0`; 10 advisory findings (8 `annotation-contradiction`, 2 `title-description-mismatch`) on existing definitions. Tests: `console/tests/r582-metadata-scan.test.ts`; proof: `console/docs/proof/R582-audit.md`.
+Baseline on the 400-tool snapshot: `suspicious: 0`; 10 advisory findings (8 `annotation-contradiction`, 2 `title-description-mismatch`) on existing definitions. Tests: `console/tests/r582-metadata-scan.test.ts`; proof: `console/docs/proof/R582-audit.md`.
 
 
 Tests: `tests/tool-description-gate.test.ts` (R550),

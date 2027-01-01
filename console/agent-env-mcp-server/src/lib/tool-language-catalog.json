@@ -1863,6 +1863,24 @@
     "uk": "Один оркестровник для контексту запуску завдання. Коли використовувати: змінити стан; не інші завдання (використовуйте tool_search). Повертає: збережений запис або ідентифікатор. Побічні дії: писати; змінює стан. Безпека повторної спроби: never_retry (повторна спроба лише з тим самим Idempotency-Key)."
    }
   },
+  "context_pack_build": {
+   "title": {
+    "en": "Build a deterministic context pack with a per-source token budget settlement",
+    "pl": "Zbuduj deterministyczny pakiet kontekstu z rozliczeniem budżetu per źródło",
+    "de": "Erstellen Sie ein deterministisches Kontextpaket mit Budgetabrechnung pro Quelle",
+    "es": "Cree un paquete de contexto determinista con liquidación de presupuesto por fuente",
+    "fr": "Créez un pack de contexte déterministe avec règlement du budget par source",
+    "uk": "Створіть детермінований пакет контексту з розрахунком бюджету за джерелами"
+   },
+   "description": {
+    "en": "Build a deterministic context pack within a hard token limit and return the package with per-source budget settlement. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+    "pl": "Zbuduj deterministyczny pakiet kontekstu w twardym limicie tokenów i zwróć pakiet z rozliczeniem budżetu per źródło. Kiedy używać: modyfikować stan; a nie inne zadania (użyj oznaczonych narzędzi). Zwraca: zapisany rekord lub identyfikator. Skutki uboczne: zapis; zmienia stan. Bezpieczeństwo ponownej próby: never_retry (ponów próbę tylko z tym samym kluczem Idempotency-Key).",
+    "de": "Erstellen Sie ein deterministisches Kontextpaket in einem harten Token-Limit und geben Sie das Paket mit Budgetabrechnung pro Quelle zurück. Verwendungszweck: Status ändern; keine anderen Aufgaben (use tool_search). Rückgabe: gespeicherter Datensatz oder ID. Nebenwirkungen: schreiben; ändert den Zustand. Wiederholungssicherheit: never_retry (Wiederholung nur mit demselben Idempotency-Key).",
+    "es": "Cree un paquete de contexto determinista dentro de un límite duro de tokens y devuelva el paquete con la liquidación de presupuesto por fuente. Cuándo utilizar: modificar el estado; no otras tareas (use tool_search). Devuelve: registro guardado o identificación. Efectos secundarios: escribir; cambia de estado. Reintentar seguridad: never_retry (reintentar solo con la misma clave de idempotencia).",
+    "fr": "Créez un pack de contexte déterministe dans une limite dure de jetons et renvoyez le paquet avec le règlement du budget par source. Quand l'utiliser : modifier l'état ; pas d'autres tâches (use tool_search). Renvoie : enregistrement ou identifiant enregistré. Effets secondaires : écrire ; change d'état. Sécurité de nouvelle tentative : never_retry (réessayez uniquement avec la même clé d'idempotence).",
+    "uk": "Створіть детермінований пакет контексту в жорсткому ліміті токенів і поверніть пакет із розрахунком бюджету за джерелами. Коли використовувати: змінити стан; не інші завдання (use tool_search). Повертає: збережений запис або ідентифікатор. Побічні дії: запис; змінює стан. Безпека повторної спроби: never_retry (повторна спроба лише з тим самим Idempotency-Key)."
+   }
+  },
   "continuous_improvement_cycle": {
    "title": {
     "en": "Run the Continuous Improvement cycle and propose 1-3 experiments",

@@ -4,6 +4,7 @@ import type { Request, Response, RequestHandler, NextFunction } from 'express'
 import { FEEDBACK_REVIEW_STATUSES as FEEDBACK_REVIEW_STATUSES } from '../../../agent-env-mcp-server/src/store/feedback.js'
 import type { FeedbackReviewStatus as FeedbackReviewStatus } from '../../../agent-env-mcp-server/src/store/feedback.js'
 import { buildContextPackFromStores } from '../../../agent-env-mcp-server/src/lib/context-pack-run.js'
+import { contextPackBudgetSettlement } from '../../../agent-env-mcp-server/src/lib/context-pack-settlement.js'
 import {
   CONTEXT_PACK_MAX_LIMIT,
   CONTEXT_PACK_MIN_LIMIT,
@@ -336,6 +337,7 @@ export function register(app: Express, deps: R569Deps): void {
       sendRedactedJson(res, 200, {
         ok: true,
         preview,
+        settlement: contextPackBudgetSettlement(preview),
         packs,
         limits: {
           ...limits,

@@ -162,7 +162,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   {
     group: 'optimization_advice',
-    tools: ['optimization_advice', 'optimization_advice_history', 'context_optimizer'],
+    tools: ['optimization_advice', 'optimization_advice_history', 'context_optimizer', 'context_pack_build'],
   },
   {
     group: 'sqlite',

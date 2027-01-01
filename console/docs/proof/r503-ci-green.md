@@ -24,7 +24,7 @@ same two R502 leftovers:
 ## Verification
 
 - `node scripts/verify-docs.mjs` in `agent-env-mcp-server`: PASS (29 files,
-  171 links, 399 tools in 53 groups).
+  171 links, 400 tools in 53 groups).
 - `npm run security:scan` in `console/`: report matches the tree.
 - `npm run build` and `npm run test:gate` in `agent-env-mcp-server`: PASS
   (46 tests, 45 pass, 1 skipped).

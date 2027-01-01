@@ -14778,5 +14778,45 @@
     "key": "r592.pack.limitSource.request",
     "pl": "zapytanie",
     "en": "request"
+  },
+  {
+    "key": "r592.pack.settlementTitle",
+    "pl": "Rozliczenie budżetu per źródło",
+    "en": "Budget settlement per source"
+  },
+  {
+    "key": "r592.pack.colSource",
+    "pl": "Źródło",
+    "en": "Source"
+  },
+  {
+    "key": "r592.pack.colAllocated",
+    "pl": "Dostało",
+    "en": "Allocated"
+  },
+  {
+    "key": "r592.pack.colUsed",
+    "pl": "Zużyło",
+    "en": "Used"
+  },
+  {
+    "key": "r592.pack.colReturned",
+    "pl": "Oddało",
+    "en": "Returned"
+  },
+  {
+    "key": "r592.pack.settlementTotal",
+    "pl": "Suma",
+    "en": "Total"
+  },
+  {
+    "key": "r592.pack.settlementNote",
+    "pl": "Źródła {sources} + nagłówek {header} = limit {limit} tokenów",
+    "en": "Sources {sources} + header {header} = limit {limit} tokens"
+  },
+  {
+    "key": "r592.pack.settlementUnallocated",
+    "pl": "Nierozdzielone: {tokens} tokenów",
+    "en": "Unallocated: {tokens} tokens"
   }
 ]

@@ -65,5 +65,13 @@
   "r592.pack.limitSource.default": "predeterminado",
   "r592.pack.limitSource.project": "proyecto",
   "r592.pack.limitSource.key": "clave",
-  "r592.pack.limitSource.request": "solicitud"
+  "r592.pack.limitSource.request": "solicitud",
+  "r592.pack.settlementTitle": "Liquidación de presupuesto por fuente",
+  "r592.pack.colSource": "Fuente",
+  "r592.pack.colAllocated": "Recibido",
+  "r592.pack.colUsed": "Usado",
+  "r592.pack.colReturned": "Devuelto",
+  "r592.pack.settlementTotal": "Suma",
+  "r592.pack.settlementNote": "Fuentes {sources} + encabezado {header} = límite {limit} tokens",
+  "r592.pack.settlementUnallocated": "Sin asignar: {tokens} tokens"
 }

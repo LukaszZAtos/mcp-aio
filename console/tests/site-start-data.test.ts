@@ -1535,7 +1535,7 @@ async function main(): Promise<void> {
   assert.deepEqual(featureData.appOnly.defaultVisibility, ['model', 'app'])
   assert.equal(featureData.appOnly.optIn, true)
   assert.equal(featureData.appOnly.productionToolsOptIn, 0)
-  assert.equal(featureData.appOnly.existingTools, 399)
+  assert.equal(featureData.appOnly.existingTools, 400)
   assert.equal(featureData.appOnly.existingMcpAppsTools, 11)
   assert.equal(featureData.appOnly.refusal.code, 'APP_ONLY_TOOL')
   assert.ok(featureData.appOnly.refusal.message.length > 0 && featureData.appOnly.refusal.hint.length > 0)
@@ -1619,7 +1619,7 @@ async function main(): Promise<void> {
   const generator = join(root, 'scripts', 'features-data.mjs')
   const fresh = spawnSync(process.execPath, [generator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(fresh.status, 0, `features-data --check passes: ${fresh.stderr}`)
-  assert.match(fresh.stdout, /features-data: .*matches the repository \(399 tools, 20 hosts, 2 approval events of 12, 36 watchlist requirements\)/)
+  assert.match(fresh.stdout, /features-data: .*matches the repository \(400 tools, 20 hosts, 2 approval events of 12, 36 watchlist requirements\)/)
   const driftDir = await mkdtemp(join(tmpdir(), 'r36-features-drift-'))
   try {
     const inputs = [
@@ -1744,15 +1744,15 @@ async function main(): Promise<void> {
     const a = featureCopies[code].appOnly
     const appText = [
       JSON.stringify(a),
-      a.sub(399, 11),
-      a.optInBody(399),
+      a.sub(400, 11),
+      a.optInBody(400),
       a.refusalBody('APP_ONLY_TOOL'),
       a.stats.matrixNote(20, 1, 2),
       a.hostsIntro(2, 20),
       a.detailsTitle(20),
       a.markerBody(featureData.appOnly.originMarker),
     ].join(' ')
-    for (const term of ['_meta.ui.visibility', 'APP_ONLY_TOOL', 'UI_HOST_READ_ONLY', 'Claude Code', 'MCP Inspector', '$.mcp.call', 'asApp', '#738', '399', '11', '20']) {
+    for (const term of ['_meta.ui.visibility', 'APP_ONLY_TOOL', 'UI_HOST_READ_ONLY', 'Claude Code', 'MCP Inspector', '$.mcp.call', 'asApp', '#738', '400', '11', '20']) {
       assert.ok(appText.includes(term), `${code} app-only copy keeps ${term}`)
     }
     const e = featureCopies[code].approvalEvents
@@ -1892,12 +1892,12 @@ async function main(): Promise<void> {
   assert.equal(skillData.skill.maxLines, 500)
   assert.match(skillData.skill.sha256, /^[0-9a-f]{64}$/)
   assert.equal(skillData.skill.packagePath, 'dist-server/skills/mcp-aio/SKILL.md')
-  assert.equal(skillData.server.tools, 399)
+  assert.equal(skillData.server.tools, 400)
   assert.equal(skillData.server.groups, 53)
   assert.equal(skillData.server.profiles, 7)
   assert.equal(skillData.server.defaultProfile, 'gateway')
   assert.equal(skillData.server.gatewayTools, 5)
-  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 22, coding: 40, orchestrator: 62, research: 181, ops: 231, full: 399 })
+  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 22, coding: 40, orchestrator: 62, research: 181, ops: 232, full: 400 })
   assert.equal(skillData.server.searchTool, 'tool_search')
   assert.equal(skillData.server.describeTool, 'tool_describe')
   assert.equal(skillData.server.dispatchTool, 'tool_dispatch')
@@ -1930,7 +1930,7 @@ async function main(): Promise<void> {
   const skillGenerator = join(root, 'scripts', 'agent-skill-data.mjs')
   const skillFresh = spawnSync(process.execPath, [skillGenerator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(skillFresh.status, 0, `agent-skill-data --check passes: ${skillFresh.stderr}`)
-  assert.match(skillFresh.stdout, /agent-skill-data: .*matches the repository \(mcp-aio skill \d+ lines, 399 tools in 53 groups across 7 profiles, 3 pickup paths\)/)
+  assert.match(skillFresh.stdout, /agent-skill-data: .*matches the repository \(mcp-aio skill \d+ lines, 400 tools in 53 groups across 7 profiles, 3 pickup paths\)/)
   const skillDriftDir = await mkdtemp(join(tmpdir(), 'r37-agent-skill-drift-'))
   try {
     const skillInputs = [
@@ -2019,7 +2019,7 @@ async function main(): Promise<void> {
     ].join(' ')
     for (const term of [
       'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'gateway', 'AENV_TOKEN',
-      'skills/list', 'resources/read', 'Skills over MCP', '399', '53', '7', '5',
+      'skills/list', 'resources/read', 'Skills over MCP', '400', '53', '7', '5',
       'dist-server/skills/mcp-aio/SKILL.md',
     ]) {
       assert.ok(skillText.includes(term), `${code} agent skill copy keeps ${term}`)
@@ -2077,7 +2077,7 @@ async function main(): Promise<void> {
       'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'gateway', 'AENV_TOKEN',
       'skills/list', 'resources/read', '.agents/skills/mcp-aio/SKILL.md', '.claude/skills/mcp-aio/SKILL.md',
       'skill://mcp-aio/mcp-aio/SKILL.md', 'Codex', 'Claude Code', 'Cursor', 'dist-server/skills/mcp-aio/SKILL.md',
-      'console/docs/agent-skill.md', '399', '53', '7',
+      'console/docs/agent-skill.md', '400', '53', '7',
     ]) {
       assert.ok(skillRendered.includes(term), `${lang}: rendered agent skill section mentions ${term}`)
     }
@@ -2380,7 +2380,7 @@ async function main(): Promise<void> {
     url: 'https://your-server.example/mcp?profile=gateway',
     tools: ['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'],
     toolCount: 5,
-    fullProfileTools: 399,
+    fullProfileTools: 400,
   })
   assert.deepEqual(troubleshootingData.doctor, {
     checks: ['config', 'token', 'reachability', 'tools/list count'],
@@ -2391,7 +2391,7 @@ async function main(): Promise<void> {
   const troubleshootingGenerator = join(root, 'scripts', 'troubleshooting-data.mjs')
   const troubleshootingFresh = spawnSync(process.execPath, [troubleshootingGenerator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(troubleshootingFresh.status, 0, `troubleshooting-data --check passes: ${troubleshootingFresh.stderr}`)
-  assert.match(troubleshootingFresh.stdout, /troubleshooting-data: .*matches the repository \(5 causes, 5 gateway tools \(tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback\), 399 full-profile tools\)/)
+  assert.match(troubleshootingFresh.stdout, /troubleshooting-data: .*matches the repository \(5 causes, 5 gateway tools \(tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback\), 400 full-profile tools\)/)
   const troubleshootingDriftDir = await mkdtemp(join(tmpdir(), 'r39-troubleshooting-drift-'))
   try {
     const troubleshootingInputs = [
@@ -2483,7 +2483,7 @@ async function main(): Promise<void> {
     for (const term of [
       '401', '202', 'WWW-Authenticate', '/.well-known/oauth-protected-resource', 'Authorization: Bearer <token>',
       'initialize', 'notifications/initialized', 'notifications/tools/list_changed', 'gateway', '?profile=gateway',
-      'tools/list', '399', '5', 'doctor',
+      'tools/list', '400', '5', 'doctor',
     ]) {
       assert.ok(troubleshootingText.includes(term), `${code} troubleshooting copy keeps ${term}`)
     }
@@ -2544,7 +2544,7 @@ async function main(): Promise<void> {
       '401', '202', 'WWW-Authenticate', '/.well-known/oauth-protected-resource', 'Authorization: Bearer <token>',
       'initialize', 'notifications/initialized', 'notifications/tools/list_changed', 'gateway', '?profile=gateway',
       'tools/list', 'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback',
-      'https://your-server.example/mcp?profile=gateway', '399', '5', 'doctor', 'console/docs/self-setup.md',
+      'https://your-server.example/mcp?profile=gateway', '400', '5', 'doctor', 'console/docs/self-setup.md',
     ]) {
       assert.ok(troubleshootingRendered.includes(term), `${lang}: rendered troubleshooting section mentions ${term}`)
     }
@@ -2574,7 +2574,7 @@ async function main(): Promise<void> {
   assert.equal(speedData.proof, 'console/docs/proof/r417b-p95-steady.md')
   assert.equal(speedData.docs, 'console/docs/timing-gates.md')
   assert.equal(speedData.version, '0.1.76')
-  assert.deepEqual(speedData.claims, { tools: 399, groups: 53, suites: 88, hosts: 20, profiles: 7 })
+  assert.deepEqual(speedData.claims, { tools: 400, groups: 53, suites: 88, hosts: 20, profiles: 7 })
   assert.equal(speedData.baselineMs, 247.21)
   assert.equal(speedData.limitPct, 5)
   assert.equal(speedData.allowedMs, 259.57)
@@ -2623,7 +2623,7 @@ async function main(): Promise<void> {
   const speedGenerator = join(root, 'scripts', 'speed-data.mjs')
   const speedFresh = spawnSync(process.execPath, [speedGenerator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(speedFresh.status, 0, `speed-data --check passes: ${speedFresh.stderr}`)
-  assert.match(speedFresh.stdout, /speed-data: .*matches the repository \(CI p95 180\.62 ms vs baseline 247\.21 ms, cold start 362\.34 ms, RSS 104\.34\/117\.69\/140\.10 MB, 45 trials in 3 processes, slowdown 423\.77 ms, 0\.1\.76 \/ 399 tools in 53 groups\)/)
+  assert.match(speedFresh.stdout, /speed-data: .*matches the repository \(CI p95 180\.62 ms vs baseline 247\.21 ms, cold start 362\.34 ms, RSS 104\.34\/117\.69\/140\.10 MB, 45 trials in 3 processes, slowdown 423\.77 ms, 0\.1\.76 \/ 400 tools in 53 groups\)/)
   const speedDriftDir = await mkdtemp(join(tmpdir(), 'r40-speed-drift-'))
   try {
     const speedInputs = [
@@ -2668,12 +2668,12 @@ async function main(): Promise<void> {
     assert.notEqual(versionDriftRun.status, 0, 'speed generator --check fails when the proof version claim drifts')
     assert.match(versionDriftRun.stderr, /speed-data: .*version claim 0\.1\.77 drifted from src\/facts\.ts version 0\.1\.76/, 'generator names the version drift')
 
-    const toolDrift = speedProofOriginal.replace('399 tools in 53 groups', '387 tools in 53 groups')
+    const toolDrift = speedProofOriginal.replace('400 tools in 53 groups', '387 tools in 53 groups')
     assert.notEqual(toolDrift, speedProofOriginal, 'the negative test changes the proof tool-count claim')
     await writeFile(speedProofPath, toolDrift)
     const toolDriftRun = runSpeedCheck()
     assert.notEqual(toolDriftRun.status, 0, 'speed generator --check fails when the proof tool-count claim drifts')
-    assert.match(toolDriftRun.stderr, /speed-data: .*tools claim 387 drifted from src\/facts\.ts tools 399/, 'generator names the tool-count drift')
+    assert.match(toolDriftRun.stderr, /speed-data: .*tools claim 387 drifted from src\/facts\.ts tools 400/, 'generator names the tool-count drift')
   } finally {
     await rm(speedDriftDir, { recursive: true, force: true })
   }
@@ -2728,7 +2728,7 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, speedCopies.en.title, `${code} speed title is translated`)
     const speedText = [
       JSON.stringify(copy),
-      copy.sub('0.1.76', 399, 53),
+      copy.sub('0.1.76', 400, 53),
       copy.headlineNote(50834657827, '1873ce78', 'ubuntu-latest', 'v22.24.0'),
       copy.p95Compare('-26.94%', '247.21 ms'),
       copy.trialRange('168.82 ms', '208.20 ms'),
@@ -2742,11 +2742,11 @@ async function main(): Promise<void> {
       copy.slowdownFailed('callP95RegressionPct', 1),
       copy.slowdownBody(3, '423.77 ms', '+71.42%'),
       copy.slowdownRange('367.73 ms', '604.48 ms'),
-      copy.snapshot('0.1.76', 399, 53, 88, 20, 7),
+      copy.snapshot('0.1.76', 400, 53, 88, 20, 7),
     ].join(' ')
     for (const term of [
       '45', '600', '300', '247.21', '259.57', '423.77', '+71.42%', 'callP95RegressionPct',
-      '0.1.76', '399', '53', '88', '20', '7', '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', '226.9',
+      '0.1.76', '400', '53', '88', '20', '7', '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', '226.9',
     ]) {
       assert.ok(speedText.includes(term), `${code} speed copy keeps ${term}`)
     }
@@ -2813,7 +2813,7 @@ async function main(): Promise<void> {
       '362.34 ms', '3000 ms', '104.34 MB', '117.69 MB', '140.10 MB', '450 MB', '700 MB', '226.9 MB',
       '3 ms', '423.77 ms', '+71.42%', '367.73 ms–604.48 ms', 'callP95RegressionPct',
       '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', 'console/docs/timing-gates.md',
-      'console/docs/proof/r417b-p95-steady.md', '0.1.76', '399', '53', '88', '20', '7',
+      'console/docs/proof/r417b-p95-steady.md', '0.1.76', '400', '53', '88', '20', '7',
     ]) {
       assert.ok(speedRendered.includes(term), `${lang}: rendered speed section mentions ${term}`)
     }
@@ -2827,7 +2827,7 @@ async function main(): Promise<void> {
     assert.ok(speedRendered.includes(copy.methodLine1(45, 3, 15, 600)), `${lang}: rendered method line 1 matches copy`)
     assert.ok(speedRendered.includes(copy.methodLine2(300, '247.21 ms', 5, '259.57 ms')), `${lang}: rendered method line 2 matches copy`)
     assert.ok(speedRendered.includes(copy.slowdownBody(3, '423.77 ms', '+71.42%')), `${lang}: rendered slowdown proof matches copy`)
-    assert.ok(speedRendered.includes(copy.snapshot('0.1.76', 399, 53, 88, 20, 7)), `${lang}: rendered snapshot matches copy`)
+    assert.ok(speedRendered.includes(copy.snapshot('0.1.76', 400, 53, 88, 20, 7)), `${lang}: rendered snapshot matches copy`)
     assert.equal(container.querySelectorAll('[data-speed-bar]').length, 3, `${lang}: three bars render`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(speedRendered), false, `${lang}: rendered speed section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
@@ -2850,8 +2850,8 @@ async function main(): Promise<void> {
       ['coding', 40, 19420],
       ['orchestrator', 62, 35187],
       ['research', 181, 82669],
-      ['ops', 231, 106411],
-      ['full', 399, 185495],
+      ['ops', 232, 107118],
+      ['full', 400, 186202],
     ],
     'profile token cost artifact has all seven profiles in order',
   )
@@ -2915,18 +2915,18 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, contextCopies.en.title, `${code} contextCost title is translated`)
     const contextText = [
       JSON.stringify(copy),
-      copy.sub('5 tools', '2,270', '399 tools', '185,495'),
+      copy.sub('5 tools', '2,270', '400 tools', '186,202'),
       copy.chartNote('ceil(jsonChars / 4)'),
       copy.rowTools('5'),
       copy.compareNote('Corsair · 2026-12-18'),
-      copy.gatewayBody('98.8%', '185,495'),
+      copy.gatewayBody('98.8%', '186,202'),
       copy.githubBody('8.6'),
       copy.methodLine1(7),
       copy.methodLine2('ceil(jsonChars / 4)'),
       copy.generated(tokenCostData.generatedAt.slice(0, 10)),
     ].join(' ')
     for (const term of [
-      '2,270', '185,495', 'ceil(jsonChars / 4)', 'GitHub MCP', '46', 'tool_search', 'Corsair',
+      '2,270', '186,202', 'ceil(jsonChars / 4)', 'GitHub MCP', '46', 'tool_search', 'Corsair',
       '2026-12-18', tokenCostData.generatedAt.slice(0, 10), '98.8%', '8.6',
     ]) {
       assert.ok(contextText.includes(term), `${code} contextCost copy keeps ${term}`)
@@ -2990,14 +2990,14 @@ async function main(): Promise<void> {
     assert.ok(chart, `${lang}: context-cost chart has an accessible label`)
     const chartLabel = chart?.getAttribute('aria-label') ?? ''
     const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
-    const savingPct = `${fmt((1 - 2270 / 185495) * 100, 1)}%`
+    const savingPct = `${fmt((1 - 2270 / 186202) * 100, 1)}%`
     const timesSmaller = fmt(19426 / 2270, 1)
-    for (const term of [fmt(2270), fmt(185495), fmt(19426), fmt(399), fmt(46)]) {
+    for (const term of [fmt(2270), fmt(186202), fmt(19426), fmt(400), fmt(46)]) {
       assert.ok(chartLabel.includes(term), `${lang}: context-cost chart label includes ${term}`)
     }
     const contextRendered = container.textContent ?? ''
     for (const term of [
-      fmt(5), fmt(2270), fmt(399), fmt(185495), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
+      fmt(5), fmt(2270), fmt(400), fmt(186202), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
       'console/docs/profile-token-cost.md', 'console/docs/proof/r447-profile-token-cost.md',
       'console/scripts/profile-token-cost.mts', 'console/docs/research/round20-2026-12.md',
       'Corsair · 2026-12-18', tokenCostData.generatedAt.slice(0, 10),
@@ -3013,7 +3013,7 @@ async function main(): Promise<void> {
     assert.ok(contextRendered.includes(copy.docsLink), `${lang}: rendered context-cost docs link is localized`)
     assert.ok(contextRendered.includes(copy.compareNote('Corsair · 2026-12-18')), `${lang}: rendered GitHub MCP note matches copy`)
     assert.ok(contextRendered.includes(copy.compareCaveat), `${lang}: rendered comparison caveat matches copy`)
-    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(185495))), `${lang}: rendered gateway body matches copy`)
+    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(186202))), `${lang}: rendered gateway body matches copy`)
     assert.ok(contextRendered.includes(copy.githubBody(timesSmaller)), `${lang}: rendered GitHub MCP body matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine1(7)), `${lang}: rendered context-cost method line 1 matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine2('ceil(jsonChars / 4)')), `${lang}: rendered context-cost method line 2 matches copy`)
@@ -3039,7 +3039,7 @@ async function main(): Promise<void> {
     package: 'console/package.json',
   })
   assert.equal(round40.version, '0.1.76')
-  assert.deepEqual(round40.claims, { tools: 399, groups: 53, suites: 88, hosts: 20, profiles: 7 })
+  assert.deepEqual(round40.claims, { tools: 400, groups: 53, suites: 88, hosts: 20, profiles: 7 })
   assert.deepEqual(round40.browser.tools, ['browser_performance', 'browser_network'])
   assert.equal(round40.browser.docs, 'console/docs/browser.md')
   assert.deepEqual(round40.browser.performance, {
@@ -3144,7 +3144,7 @@ async function main(): Promise<void> {
   const round40Generator = join(root, 'scripts', 'round40-data.mjs')
   const round40Fresh = spawnSync(process.execPath, [round40Generator, '--check'], { cwd: root, encoding: 'utf8' })
   assert.equal(round40Fresh.status, 0, `round40-data --check passes: ${round40Fresh.stderr}`)
-  assert.match(round40Fresh.stdout, /round40-data: .*matches the repository \(aria 704 vs 1514 tokens on 23 nodes, compaction 12\/12 deterministic, model not_run, grounding caps 50\/20\/240, 0\.1\.76 \/ 399 tools in 53 groups\)/)
+  assert.match(round40Fresh.stdout, /round40-data: .*matches the repository \(aria 704 vs 1514 tokens on 23 nodes, compaction 12\/12 deterministic, model not_run, grounding caps 50\/20\/240, 0\.1\.76 \/ 400 tools in 53 groups\)/)
   const round40DriftDir = await mkdtemp(join(tmpdir(), 'r40-round40-drift-'))
   try {
     const round40Inputs = [
@@ -3293,7 +3293,7 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, browserCopies.en.title, `${code} browserIntelligence title is translated`)
     const browserText = [
       JSON.stringify(copy),
-      copy.sub('0.1.76', 399, 53),
+      copy.sub('0.1.76', 400, 53),
       copy.ariaChartNote('Chromium Headless Shell 141.0.7390.37', 23),
       copy.ariaSaving('53.5%', '53.1%'),
       copy.ariaCharsStat('5,042', '2,364', '2,678'),
@@ -3305,13 +3305,13 @@ async function main(): Promise<void> {
       copy.ariaCapsBody(23, 23),
       copy.ariaTruncationRow('maxNodes 6', 6, 23, '953', '299', 'node_cap'),
       copy.limitsBody('Chromium Headless Shell 141.0.7390.37'),
-      copy.snapshot('0.1.76', 399, 53, 88, 20, 7),
+      copy.snapshot('0.1.76', 400, 53, 88, 20, 7),
     ].join(' ')
     for (const term of [
       'browser_performance', 'browser_network', 'browser_inspect', '@eN', 'LCP, INP, CLS, TTFB', '@e8', '@e3',
       'buyer@example.test', 'Core Web Vitals', 'maxNodes', 'maxChars', '200', '400', '8000', '50000',
       'truncated: true', 'omittedNodes', 'nextCursor',
-      'Chromium Headless Shell 141.0.7390.37', '0.1.76', '399', '53', '88', '20', '7',
+      'Chromium Headless Shell 141.0.7390.37', '0.1.76', '400', '53', '88', '20', '7',
     ]) {
       assert.ok(browserText.includes(term), `${code} browserIntelligence copy keeps ${term}`)
     }
@@ -3420,7 +3420,7 @@ async function main(): Promise<void> {
     assert.ok(rendered.includes(copy.ariaChartTitle), `${lang}: rendered browser chart title is localized`)
     assert.ok(rendered.includes(copy.perfTitle) && rendered.includes(copy.networkTitle), `${lang}: tool headings are present`)
     assert.ok(rendered.includes(copy.limitsTitle) && rendered.includes(copy.limitsBody(round40.aria.browser)), `${lang}: limits copy matches`)
-    assert.ok(rendered.includes(copy.snapshot('0.1.76', 399, 53, 88, 20, 7)), `${lang}: snapshot copy matches`)
+    assert.ok(rendered.includes(copy.snapshot('0.1.76', 400, 53, 88, 20, 7)), `${lang}: snapshot copy matches`)
     assert.ok(rendered.includes(copy.ariaTruncationRow(copy.ariaTruncNodeLabel, 6, 23, fmt(953), fmt(299), 'node_cap')), `${lang}: node-cap truncation row matches`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(rendered), false, `${lang}: rendered browser section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
@@ -3958,8 +3958,8 @@ async function main(): Promise<void> {
     ['coding', 40, 19420],
     ['orchestrator', 62, 35187],
     ['research', 181, 82669],
-    ['ops', 231, 106411],
-    ['full', 399, 185495],
+    ['ops', 232, 107118],
+    ['full', 400, 186202],
   ]
   assert.equal(profileCost.profiles.length, 7, 'R465 generated profile report has seven profiles')
   assert.equal(profileCost.tokenEstimate, 'ceil(jsonChars / 4)', 'R465 generated report states the token estimate rule')
@@ -4037,8 +4037,8 @@ async function main(): Promise<void> {
     const copy = profileGuideCopies[code]
     assert.ok(copy, `${code} lazy copy has profileGuide`)
     assert.deepEqual(featureShape(copy), profileGuideShape, `${code} profileGuide copy has the same shape as EN`)
-    assert.ok(copy.head.sub('2026-12-23', '2,270', '185,495').includes('2,270'), `${code} profileGuide sub includes gateway cost`)
-    assert.ok(copy.head.sub('2026-12-23', '2,270', '185,495').includes('185,495'), `${code} profileGuide sub includes full cost`)
+    assert.ok(copy.head.sub('2026-12-23', '2,270', '186,202').includes('2,270'), `${code} profileGuide sub includes gateway cost`)
+    assert.ok(copy.head.sub('2026-12-23', '2,270', '186,202').includes('186,202'), `${code} profileGuide sub includes full cost`)
     assert.ok(copy.worthLine.includes('research') && copy.worthLine.includes('ops') && copy.worthLine.includes('full'), `${code} profileGuide worth line names research, ops and full`)
     assert.ok(copy.tradeoffLine.includes('tool_search') && copy.tradeoffLine.includes('tool_describe') && copy.tradeoffLine.includes('tool_dispatch'), `${code} profileGuide trade-off names the gateway tools`)
     assert.ok(copy.tradeoffLine.includes('gateway'), `${code} profileGuide trade-off names gateway`)
@@ -4052,13 +4052,13 @@ async function main(): Promise<void> {
   }
   const pgEn = profileGuideCopies.en
   assert.ok(pgEn.head.title.includes('Which profile should I use'), 'R465 EN title answers which profile to use')
-  assert.ok(pgEn.head.sub('2026-12-23', '2,270', '185,495').includes('gateway') && pgEn.head.sub('2026-12-23', '2,270', '185,495').includes('coding or orchestrator'), 'R465 EN sub names gateway and coding/orchestrator starting points')
+  assert.ok(pgEn.head.sub('2026-12-23', '2,270', '186,202').includes('gateway') && pgEn.head.sub('2026-12-23', '2,270', '186,202').includes('coding or orchestrator'), 'R465 EN sub names gateway and coding/orchestrator starting points')
   assert.ok(pgEn.startGateway.includes('always-on') && pgEn.startCode.includes('Code work'), 'R465 EN start badges name always-on and code work')
   assert.ok(pgEn.worthLine.includes('worth the cost'), 'R465 EN worth line states when to go bigger')
   assert.ok(pgEn.tradeoffLine.includes('every turn'), 'R465 EN trade-off states the per-turn context cost')
   assert.ok(pgEn.tradeoffLine.includes('same permitted tools'), 'R465 EN trade-off states the same permitted tools remain reachable')
   assert.ok(pgEn.tradeoffLine.includes('extra round trips'), 'R465 EN trade-off states the extra round-trip cost')
-  assert.ok(pgEn.savingLine('183,225', '82', '2,270', '185,495').includes('183,225'), 'R465 EN saving line includes the real token difference')
+  assert.ok(pgEn.savingLine('183,932', '82', '2,270', '186,202').includes('183,932'), 'R465 EN saving line includes the real token difference')
   assert.ok(pgEn.chartNote('ceil(jsonChars / 4)').includes('ceil(jsonChars / 4)'), 'R465 EN chart note states the token rule')
   const lazyPlSource465 = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
   const plProfileGuideBlock = lazyPlSource465.slice(lazyPlSource465.indexOf('  profileGuide: {'), lazyPlSource465.indexOf('  pricing: {', lazyPlSource465.indexOf('  profileGuide: {')))
@@ -4118,11 +4118,11 @@ async function main(): Promise<void> {
     const worth = container.querySelector('[data-profile-guide-worth]')?.textContent ?? ''
     assert.ok(worth.includes('research') && worth.includes('ops') && worth.includes('full'), `${lang}: worth line names research, ops and full`)
     const savingText = digits(container.querySelector('[data-profile-guide-saving]')?.textContent)
-    assert.ok(savingText.includes('183225') && savingText.includes('82'), `${lang}: saving line shows the real difference and ratio`)
+    assert.ok(savingText.includes('183932') && savingText.includes('82'), `${lang}: saving line shows the real difference and ratio`)
     const chartSvg = container.querySelector('[data-profile-guide-chart] svg')
     assert.ok(chartSvg, `${lang}: saving chart uses the shared Bars SVG`)
     const chartDesc = digits(chartSvg?.querySelector('desc')?.textContent)
-    assert.ok(chartDesc.includes('2270') && chartDesc.includes('185495'), `${lang}: chart desc carries gateway and full token values`)
+    assert.ok(chartDesc.includes('2270') && chartDesc.includes('186202'), `${lang}: chart desc carries gateway and full token values`)
     const tradeoff = container.querySelector('[data-profile-guide-tradeoff]')?.textContent ?? ''
     assert.ok(tradeoff.includes('tool_search') && tradeoff.includes('tool_describe') && tradeoff.includes('tool_dispatch'), `${lang}: trade-off names the gateway reach tools`)
     const sourceLinks = Array.from(container.querySelectorAll('[data-profile-guide-source] a')).map((el) => el.getAttribute('href') ?? '')

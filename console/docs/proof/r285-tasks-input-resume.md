@@ -2,7 +2,7 @@
 
 Date: 2026-12-19
 Base commit: `ac957a34` (`main` after `git pull --rebase origin main`; R283).
-Version stays 0.1.72; 399 tools in 53 groups, 88 suites, 7 client profiles,
+Version stays 0.1.72; 400 tools in 53 groups, 88 suites, 7 client profiles,
 20 hosts, 6 languages; standalone package `agent-env-mcp-server` stays 0.2.0
 = 88 tools / 22 groups. Pinned suite:
 `@modelcontextprotocol/conformance@0.2.0` (gitHead
@@ -126,7 +126,7 @@ checks pass.
 | `cd console && npm test` | exit 0; full suite log `/tmp/r285-npm-test.log` |
 | `cd console && npm run lint` | exit 0 (`tsc --noEmit`) |
 | `cd agent-env-mcp-server && npm run verify:docs` from repo root | exit 0 |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72`, 399 tools in 53 groups, 88 test suites, 7 client profiles) |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72`, 400 tools in 53 groups, 88 test suites, 7 client profiles) |
 | `cd console && npm run security:scan` | exit 0; `high=0 medium=84 files=320 packages=394`; generated report refreshed after the source edit |
 
 First CI attempt on `8eefd182` failed only the "Dependency and surface scan"

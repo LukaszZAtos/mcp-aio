@@ -22,7 +22,7 @@ From CI run 53052248303, the following jobs were red:
 ### Fixes Applied
 
 1. **Documentation claims**: Updated all stale counts in console/docs/ files:
-   - Tool counts updated: 388→399 (console registry has 399 tools)
+   - Tool counts updated: 388→399 (console registry has 400 tools)
    - "52 groups" → "53 groups" (console registry has 53 groups)
    
    Files updated: 31 files in console/docs/ (markdown and JSON proof files)

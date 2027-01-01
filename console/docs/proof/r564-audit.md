@@ -43,7 +43,7 @@ Plan count unchanged (146), no new file. Extended: `tests/r561-trend-rows.test.t
 - `npx tsx scripts/i18n-build.mts --check`: pass — 8884 keys (2655 hand-written, 6229 extracted), de/es/uk/fr 8884/8884, 0 gaps.
 - `npm run i18n:gate`: pass — 137 UI files + server files, 109 allowlisted texts, 4 allowlisted paths.
 - `npm run security:scan`: pass (exit 0; documented intentional `workflow_runs` exemption).
-- `npm run check:facts`: pass — 0.1.75 with 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (github main).
+- `npm run check:facts`: pass — 0.1.75 with 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (github main).
 - `node agent-env-mcp-server/scripts/verify-docs.mjs`: pass — every link/anchor/number matches the registry.
 - Component budgets: pass — `call-health` 138 852 ≤ 139 799 B, `reflections` 144 827 ≤ 150 363 B; per-route JS gzip budgets 53/53 pass (default overview 130 889 B of 333 587 B).
 - `npm run build:server`: pass (async chunks `agent-health-*.mjs`, `graph-search-*.mjs`, `performance-heatmap-*.mjs` emitted).

@@ -33,7 +33,7 @@ const catalog = JSON.parse(
   resourceTemplates: Record<string, { title?: Record<string, string>; description?: Record<string, string> }>
 }
 assert.deepEqual(catalog.languages, [...LANGUAGES])
-assert.equal(Object.keys(catalog.tools).length, 399)
+assert.equal(Object.keys(catalog.tools).length, 400)
 assert.equal(Object.keys(catalog.prompts).length, 5)
 assert.ok(Object.keys(catalog.resources).length >= 20)
 assert.ok(Object.keys(catalog.resourceTemplates).length >= 7)

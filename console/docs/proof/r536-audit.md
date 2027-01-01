@@ -42,12 +42,12 @@ corrected to check `ok|warn|critical`.
 - Console `trace-anomaly.test.ts`, `console-views.test.ts` PASS;
   `route-authz-audit.test.ts` PASS (381 mutating routes: 307 gated, 74
   exemptions with 74 contracts); `mcp-surface-docs.test.ts` PASS;
-  `tool-descriptions-scan.test.ts` PASS (399 tools, 0 findings).
+  `tool-descriptions-scan.test.ts` PASS (400 tools, 0 findings).
 - Console/root `tsc --noEmit` PASS; console `npm run build` PASS and chunk
   budget 53/53 PASS (default overview 130,648 B <= 333,587 B).
 - `i18n:gate` PASS; `i18n-build.mts --check` PASS (8,341 keys, 0 gaps);
   `security:scan` PASS (high=0, surface pin/manifest match); `check:facts` PASS
-  (0.1.75, 399 tools, 53 groups); `verify:docs` PASS; root `npm run build` PASS
+  (0.1.75, 400 tools, 53 groups); `verify:docs` PASS; root `npm run build` PASS
   (including check-budget); `build-id --write/--check` PASS (pre-hero
   `acb2f99970792078`); `check-screenshots --check` PASS before hero refresh.
 - CLI directory smoke covered by `trace-anomaly.test.ts` R536 (exit 0/1/2,

@@ -15,7 +15,7 @@ Dziś to zdanie jest prawdziwe w około 60%. Reszta to ten plan.
 
 | Obszar | Co jest | Dowód |
 | --- | --- | --- |
-| Narzędzia | 399 w 53 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
+| Narzędzia | 400 w 53 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
 | Konsola | 36 widoków, SSE, REST, SQLite, pliki | `console/src/App.tsx`, `console/README.md` |
 | Pamięć | notatki, graf, RAG, skarbiec wiedzy, Memory Fusion | `memory_*`, `graph_*`, `rag_*`, `knowledge_vault_*` |
 | Skille | wersje, diff, rollback, wyszukiwanie semantyczne, import | `skill_*`, `evolution` |

@@ -12,6 +12,36 @@ interface ContextPackSectionInfo {
   included: number
   clipped: number
   tokens: number
+  minTokens?: number
+  budgetTokens?: number
+  budgetSharePct?: number
+  demand?: number
+}
+
+interface ContextPackBudgetRow {
+  id: 'handovers' | 'prompts' | 'traces'
+  priority: number
+  candidates: number
+  included: number
+  clipped: number
+  allocatedTokens: number
+  usedTokens: number
+  returnedTokens: number
+  budgetSharePct: number
+  demand: number
+}
+
+interface ContextPackSettlement {
+  limitTokens: number
+  rows: ContextPackBudgetRow[]
+  total: {
+    allocatedTokens: number
+    sourceAllocatedTokens: number
+    headerTokens: number
+    unallocatedTokens: number
+    usedTokens: number
+    returnedTokens: number
+  }
 }
 
 interface ContextPackClippedItem {
@@ -41,6 +71,7 @@ interface ContextPackPreview {
   period: PeriodKey
   query: string
   sourceCounts: { handovers: number; prompts: number; traces: number }
+  allocation?: { headerTokens: number; sectionBudgetTokens: number }
 }
 
 interface ContextPackRow extends ContextPackPreview {
@@ -78,6 +109,7 @@ interface ContextPackAuditRow {
 interface ContextPacksResponse {
   ok: boolean
   preview: ContextPackPreview
+  settlement?: ContextPackSettlement
   packs: ContextPackRow[]
   limits: ContextPackLimits
   projects: string[]
@@ -107,6 +139,40 @@ function sectionLabel(id: string): string {
 
 function reasonLabel(reason: string): string {
   return reason === 'trimmed-to-fit' ? __t('r592.pack.reason.trimmed-to-fit') : __t('r592.pack.reason.budget')
+}
+
+function fallbackSettlement(preview: ContextPackPreview): ContextPackSettlement {
+  const rows: ContextPackBudgetRow[] = preview.sections.map((section) => {
+    const allocatedTokens = Math.max(0, Math.round(section.budgetTokens ?? 0))
+    const usedTokens = Math.max(0, Math.round(section.tokens))
+    return {
+      id: section.id,
+      priority: section.priority,
+      candidates: section.candidates,
+      included: section.included,
+      clipped: section.clipped,
+      allocatedTokens,
+      usedTokens,
+      returnedTokens: Math.max(0, allocatedTokens - usedTokens),
+      budgetSharePct: section.budgetSharePct ?? 0,
+      demand: section.demand ?? 0,
+    }
+  })
+  const sourceAllocatedTokens = rows.reduce((sum, row) => sum + row.allocatedTokens, 0)
+  const headerTokens = Math.max(0, Math.round(preview.allocation?.headerTokens ?? 0))
+  const limitTokens = Math.max(0, Math.round(preview.limitTokens))
+  return {
+    limitTokens,
+    rows,
+    total: {
+      allocatedTokens: limitTokens,
+      sourceAllocatedTokens,
+      headerTokens,
+      unallocatedTokens: Math.max(0, limitTokens - headerTokens - sourceAllocatedTokens),
+      usedTokens: Math.max(0, Math.round(preview.usedTokens)),
+      returnedTokens: Math.max(0, Math.round(preview.remainingTokens)),
+    },
+  }
 }
 
 export default function ContextPackPanel() {
@@ -178,6 +244,7 @@ export default function ContextPackPanel() {
   if (forbidden) return null
 
   const preview = data?.preview ?? null
+  const settlement = preview ? (data?.settlement ?? fallbackSettlement(preview)) : null
   const limits = data?.limits
   const projects = data?.projects ?? []
   const auditRows = (data?.audit ?? []).slice(0, 6)
@@ -372,6 +439,86 @@ export default function ContextPackPanel() {
                 ))}
               </div>
             </div>
+
+            {settlement && (
+              <div
+                className="space-y-1.5 border-t border-line pt-3"
+                data-r600-settlement
+                data-r600-settlement-limit={settlement.total.allocatedTokens}
+              >
+                <p className="text-[11px] uppercase tracking-wide text-muted-ink">
+                  {__t('r592.pack.settlementTitle')}
+                </p>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-[11px] tabular-nums text-ink">
+                    <thead className="text-muted-ink">
+                      <tr>
+                        <th scope="col" className="border-b border-line py-1 pr-2 font-normal uppercase tracking-wide">
+                          {__t('r592.pack.colSource')}
+                        </th>
+                        <th scope="col" className="border-b border-line py-1 pr-2 text-right font-normal uppercase tracking-wide">
+                          {__t('r592.pack.colAllocated')}
+                        </th>
+                        <th scope="col" className="border-b border-line py-1 pr-2 text-right font-normal uppercase tracking-wide">
+                          {__t('r592.pack.colUsed')}
+                        </th>
+                        <th scope="col" className="border-b border-line py-1 text-right font-normal uppercase tracking-wide">
+                          {__t('r592.pack.colReturned')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {settlement.rows.map((row) => (
+                        <tr
+                          key={row.id}
+                          data-r600-settlement-row={row.id}
+                          data-r600-allocated={row.allocatedTokens}
+                          data-r600-used={row.usedTokens}
+                          data-r600-returned={row.returnedTokens}
+                        >
+                          <th scope="row" className="border-b border-line py-1 pr-2 font-normal text-ink">
+                            {sectionLabel(row.id)}
+                          </th>
+                          <td className="border-b border-line py-1 pr-2 text-right">{formatNumber(row.allocatedTokens)}</td>
+                          <td className="border-b border-line py-1 pr-2 text-right">{formatNumber(row.usedTokens)}</td>
+                          <td className="border-b border-line py-1 text-right">{formatNumber(row.returnedTokens)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr
+                        data-r600-settlement-total
+                        data-r600-allocated={settlement.total.allocatedTokens}
+                        data-r600-used={settlement.total.usedTokens}
+                        data-r600-returned={settlement.total.returnedTokens}
+                        className="font-semibold"
+                      >
+                        <th scope="row" className="py-1 pr-2 font-semibold text-ink">
+                          {__t('r592.pack.settlementTotal')}
+                        </th>
+                        <td className="py-1 pr-2 text-right">{formatNumber(settlement.total.allocatedTokens)}</td>
+                        <td className="py-1 pr-2 text-right">{formatNumber(settlement.total.usedTokens)}</td>
+                        <td className="py-1 text-right">{formatNumber(settlement.total.returnedTokens)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <p className="text-[11px] text-muted-ink" data-r600-settlement-note>
+                  {__t('r592.pack.settlementNote', {
+                    sources: formatNumber(settlement.total.sourceAllocatedTokens),
+                    header: formatNumber(settlement.total.headerTokens),
+                    limit: formatNumber(settlement.total.allocatedTokens),
+                  })}
+                </p>
+                {settlement.total.unallocatedTokens > 0 && (
+                  <p className="text-[11px] text-muted-ink" data-r600-settlement-unallocated>
+                    {__t('r592.pack.settlementUnallocated', {
+                      tokens: formatNumber(settlement.total.unallocatedTokens),
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="space-y-1.5 border-t border-line pt-3" data-r592-clipped>
               <div className="flex flex-wrap items-baseline justify-between gap-2">

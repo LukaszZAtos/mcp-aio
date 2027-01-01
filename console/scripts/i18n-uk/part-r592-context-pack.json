@@ -65,5 +65,13 @@
   "r592.pack.limitSource.default": "типово",
   "r592.pack.limitSource.project": "проєкт",
   "r592.pack.limitSource.key": "ключ",
-  "r592.pack.limitSource.request": "запит"
+  "r592.pack.limitSource.request": "запит",
+  "r592.pack.settlementTitle": "Розрахунок бюджету за джерелами",
+  "r592.pack.colSource": "Джерело",
+  "r592.pack.colAllocated": "Отримано",
+  "r592.pack.colUsed": "Використано",
+  "r592.pack.colReturned": "Повернено",
+  "r592.pack.settlementTotal": "Разом",
+  "r592.pack.settlementNote": "Джерела {sources} + заголовок {header} = ліміт {limit} токенів",
+  "r592.pack.settlementUnallocated": "Нерозподілено: {tokens} токенів"
 }

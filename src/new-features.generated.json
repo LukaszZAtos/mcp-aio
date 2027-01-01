@@ -48,7 +48,7 @@
   },
   "claims": {
     "version": "0.1.76",
-    "tools": 399,
+    "tools": 400,
     "groups": 53,
     "hosts": 20,
     "suites": 88,

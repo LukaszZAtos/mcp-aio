@@ -38,7 +38,7 @@ Captured from the built console (`NODE_ENV=production PORT=3005`, temporary `AGE
 - `security:scan`: PASS (high=0, medium=130, files=545, sourceLines=253,499, packages=391, poisoningTools=399, poisoningSkills=7, poisoningBridge=0, poisoningFindings=3, poisoningExempted=3, poisoningBlocking=0, poisoningWarnings=0, surfacePin=match, surfaceManifest=match).
 - `verify:generated`: PASS (22/22 artifacts fresh, 8.4s before the site key-count fix; rerun after refreshing copy/structured data and rebasing on the parallel header change: build id `d29c4f84c9d2739b`).
 - `verify:docs` (from `agent-env-mcp-server`): PASS (links, anchors and counts; unpublished versions still unpublished). The first run failed on a relative proof citation of the split Polish chunk; the proof now cites the full repository path, and the final rerun passed after the proof text was cleaned of the old relative path.
-- `check:facts`: PASS (0.1.76, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles, github main).
+- `check:facts`: PASS (0.1.76, 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles, github main).
 - `security:audit`: PASS (0 advisories, `bun audit --json`).
 - Workflow lint: PASS (2 bounded checkout jobs, retry/backoff contract, workflow-lint job, console-integration job, actions/checkout@v7).
 - Console build + `chunk-report --check-budget`: PASS (53/53 routes, default overview 130,881 B, budget 333,587 B; Access route 138,076 B gzip of 141,253 B budget).
@@ -52,7 +52,7 @@ Captured from the built console (`NODE_ENV=production PORT=3005`, temporary `AGE
 - Python tests: PASS (129 tests).
 - `i18n:gate`: PASS (140 UI files + server files, 110 allowlisted texts, 4 allowlisted paths). `i18n-build --check`: PASS (9,029 keys: 2,800 hand-written, 6,229 extracted; de/es/uk/fr 9,029/9,029; 0 gaps; PL split core 530, 51 view chunks, rest 378).
 - `security:scan`: PASS (high=0, medium=130, files=545, sourceLines=253,501, packages=391, poisoningTools=399, poisoningSkills=7, poisoningBridge=0, poisoningFindings=3, poisoningExempted=3, poisoningBlocking=0, poisoningWarnings=0, surfacePin=match, surfaceManifest=match).
-- `verify:generated`: PASS (22/22 artifacts fresh, 11.6s; site build id `d29c4f84c9d2739b`). `verify:docs`: PASS. `check:facts`: PASS (0.1.76, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles). `security:audit`: PASS (0 advisories). Workflow lint: PASS.
+- `verify:generated`: PASS (22/22 artifacts fresh, 11.6s; site build id `d29c4f84c9d2739b`). `verify:docs`: PASS. `check:facts`: PASS (0.1.76, 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles). `security:audit`: PASS (0 advisories). Workflow lint: PASS.
 - Console build + `chunk-report --check-budget`: PASS (53/53 routes; default overview 130,911 B of 333,587 B budget, baseline 317,702 B + 5%). Root `bun run build`: PASS; gallery/theme/lazy budgets within budget (FR gallery start 80.4 kB of 150 kB, theme switch max 78.5 kB of 250 kB, lazy set 66 files 1,722.4 kB of 1,800 kB).
 
 ## Post-push CI fix: refreshed console-overview hero screenshots

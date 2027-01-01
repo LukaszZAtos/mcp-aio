@@ -11,7 +11,7 @@ Date: 2026-12-30. Base commit: `627a3331` (R576 proof final). Version unchanged:
 - `osiris_round_results` keeps its name and the 399-tool surface, and adds `mode: 'fetch' | 'brief'` (default `fetch`, bounded enum). `fetch` is the unchanged R576 download/save path; `brief` reads the saved `osiris-round-input.json` through the existing validating reader and performs no network request.
 - New brief writer in `console/agent-env-mcp-server/src/lib/osiris-round-results.ts` builds `osiris-round-brief.json` (`mcp.osiris-round-brief/v1`) from `next_round` and `next_inputs`: `round`, `after_round`, `ready`, `needs_attention_count`, `failed_ids`, `rounds_present`, `selected_rounds`, `next_round`, `next_inputs`, `items` with per-item `action`, `warnings`, `secrets_included: false`, `material_fetched_at` and `input_file`. Writes are atomic with mode `0600` under the agent home.
 - Limits and validation match R576: 50 brief items, 4 MiB read/write cap, bounded strings/lists, schema check (`mcp.osiris-round-brief/v1`) and rejection of an invalid saved brief. Missing material returns `OSIRIS_ROUND_INPUT_MISSING`; an invalid input returns `OSIRIS_ROUND_INPUT_INVALID`. Loopback stays the default URL policy for fetch (remote opt-in only), credentials in URLs are refused, and the bearer token/secret fields never enter the brief response, saved brief or logs.
-- Input schema/description updates refreshed the anti-poisoning surface scan (399 tools, 0 blocking, 0 warnings) and `host-schema-scan.md`.
+- Input schema/description updates refreshed the anti-poisoning surface scan (400 tools, 0 blocking, 0 warnings) and `host-schema-scan.md`.
 
 ## R577-002: console action and brief preview in six languages
 
@@ -53,8 +53,8 @@ Local results (all from this round's final tree):
 - Python skill-catalog tests (`unittest discover -q` in a temporary `.venv` symlink): 129 tests OK.
 - `npm run i18n:gate`: PASS (137 UI files, 0 hardcoded findings).
 - `npm run security:scan`: PASS (`poisoningBlocking=0`, warnings 0, surface pin/manifest match; report refreshed).
-- `MCP_AIO_DIR=. bun run check:facts`: PASS (0.1.75, 399 tools, 53 groups, 88 suites, 20 hosts, 7 profiles).
-- `agent-env-mcp-server` `npm run verify:docs`: PASS (29 files, 171 links, 88 documented tools match the standalone registry, 399 tools in 53 groups in console/README/root README/ci.yml, index meta matches).
+- `MCP_AIO_DIR=. bun run check:facts`: PASS (0.1.75, 400 tools, 53 groups, 88 suites, 20 hosts, 7 profiles).
+- `agent-env-mcp-server` `npm run verify:docs`: PASS (29 files, 171 links, 88 documented tools match the standalone registry, 400 tools in 53 groups in console/README/root README/ci.yml, index meta matches).
 - `npm run verify:generated`: PASS 22/22 artifacts fresh (after the screenshot/build-id commit).
 - Root `bun run build`: PASS (check-screenshots 6 localized captures from `6eb504834165`, page/image/gallery budgets within limit); root `bun run security:audit`: 0 advisories.
 - `node console/scripts/workflow-lint.mjs`: PASS.

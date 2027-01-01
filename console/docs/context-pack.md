@@ -8,6 +8,8 @@ section or item was clipped.
 > R598 update: section priority is now adaptive, not fixed. The 900-token section budget is split across non-empty sources with minimum shares (20% handovers, 24% prompts, 24% traces), empty sources return their share, one item is capped at 50% of the hard limit, and the remainder is split by query overlap, available data and importance. Section priority is sorted by allocated budget; token counts use `gpt-tokenizer` `r50k_base` and match its count to the token. Hard limit 900 and `POST /api/context-packs/build` are unchanged; see `console/docs/proof/R598-token-savings.md`.
 
 
+> R600 update: the same deterministic builder is exposed as MCP tool `context_pack_build` in the `optimization_advice` group (args: required `task`, optional `tokenBudget` 200–4000, optional `sources` array including `[]`, optional `projectId` and `period`). It returns the package, hash, metrics, sections, clipped items and `settlement`: per source `allocatedTokens` (section budget), `usedTokens` and `returnedTokens = max(0, allocated - used)`, plus totals (`limitTokens`, `sourceAllocatedTokens`, `headerTokens`, `unallocatedTokens`, `usedTokens`, `returnedTokens`). Without `sources` it uses `buildContextPackFromStores` with the same inputs as `POST /api/context-packs/build` (unchanged) and stores the pack plus audit row; with explicit `sources` it builds explicitly and stores. `GET /api/context-packs` now returns the same `settlement` computed from the preview, and the Costs view `ContextPackPanel` renders a per-source and total budget settlement table from that API response. See `console/docs/proof/R600-context-pack-build-tool.md`.
+
 > R599 update: ranking now matches whole tokens (camel-case and plural/verb suffix aware) with section-local IDF weights, so `r593-02` reaches `hnd_r592`; minimum shares are 15% handovers, 24% prompts and 24% traces, and at small limits spare budget above minimums moves to the highest-demand unmet section when its top item is trimmed or dropped. Limits 200–4000, hard limit 900 and `POST /api/context-packs/build` are unchanged; see `console/docs/proof/R599-token-savings.md`.
 
 ## Sources and priority
@@ -95,7 +97,7 @@ the package preview, limits summary, recent build audit rows, period and
 project selects, query input, refresh and build buttons. Non-admin 403 hides the
 panel completely. Polish uses NBSP and plural forms (`1 pakiet`, `2 pakiety`,
 `5 pakietów`). 67 new `r592.pack.*` keys cover pl/en/de/es/fr/uk
-(9,185 keys total, 0 gaps).
+(9,193 keys total, 0 gaps).
 
 ## MCP tool action and CLI
 
@@ -133,4 +135,11 @@ human output, determinism, `--save`, no model call), and the rendered panel
 Polish plurals, six languages).
 
 Proof: `console/docs/proof/R592-context-pack.md` with PL/EN/DE screenshots.
-R593 remains: measure token savings and answer quality after R592.
+R599 proof: `console/docs/proof/R599-token-savings.md`. R600 proof: `console/docs/proof/R600-context-pack-build-tool.md`.
+
+## R600 MCP tool and budget settlement
+
+- `context_pack_build` is registered in `optimization_advice` (console registry: 400 tools in 53 groups; `ops` profile 232 entries; `full` 400). The MCP input schema requires `task` and rejects a `tokenBudget` outside 200–4000 with `INVALID_ARGUMENTS` and a readable message before the handler runs.
+- `console/agent-env-mcp-server/src/lib/context-pack-settlement.ts` computes per-source `allocatedTokens` = `section.budgetTokens`, `usedTokens` = `section.tokens`, `returnedTokens` = `max(0, allocated - used)`; totals are `allocatedTokens` = `limitTokens`, `sourceAllocatedTokens`, `headerTokens` = `limitTokens - sourceAllocatedTokens`, `unallocatedTokens` = `limitTokens - sourceAllocatedTokens - headerTokens`, `usedTokens` = sum of source used, and `returnedTokens` = sum of source returned. With data, `sourceAllocatedTokens + headerTokens === limitTokens`; with empty sources all source budget is reported as `unallocatedTokens`.
+- `console/tests/r600-context-pack-build-tool.test.ts` proves MCP returns the same package and hash as API for the same inputs, per-source allocation sums to the hard limit, over-limit and out-of-range requests fail with a readable error, empty data does not crash the tool, explicit sources work, pack/audit are stored, GET returns settlement, and the JSDOM panel renders the real API settlement table and total.
+- `POST /api/context-packs/build` behavior is unchanged; only GET adds `settlement`. Console `ContextPackPanel` additions use the 8 new `r592.pack.*` keys across six languages (9,193 keys total, 0 gaps).

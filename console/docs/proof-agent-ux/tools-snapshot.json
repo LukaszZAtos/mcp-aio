@@ -27526,8 +27526,8 @@
       ]
     },
     "ops": {
-      "count": 231,
-      "hash": "b37874997ff1ebdfd807ffae66fdb0a019bf523000a69271fc3082844c8d7e3b",
+      "count": 232,
+      "hash": "8d358bb5af21602fb7f00ab6f2e7af6a61f5c088b8c6ca2426729db4d51ecb3a",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -32322,6 +32322,111 @@
                 "type": "object"
               }
             },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "context_pack_build",
+          "title": "Build a deterministic context pack with a per-source token budget settlement",
+          "description": "Build a deterministic context pack within a hard token limit and return the package with per-source budget settlement. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "period": {
+                "description": "Optional local source period (default all).",
+                "enum": [
+                  "24h",
+                  "7d",
+                  "30d",
+                  "all"
+                ],
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Optional project filter and project-limit lookup. Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                "type": "string"
+              },
+              "sources": {
+                "description": "Optional explicit source items. When omitted, reads prompt history, handovers and traces from local stores; an empty array builds a header-only pack. Maximum items: 200.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "body": {
+                      "description": "Source body text; secrets are redacted before packing. Maximum length: 4000.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "Stable source item id. Minimum length: 1. Maximum length: 80.",
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "importance": {
+                      "description": "Optional importance score from 0 to 2. Minimum value: 0. Maximum value: 2.",
+                      "maximum": 2,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "section": {
+                      "description": "Source section: handovers, prompts or traces.",
+                      "enum": [
+                        "handovers",
+                        "prompts",
+                        "traces"
+                      ],
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "description": "ISO timestamp used for recency and display. Maximum length: 40.",
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Short source title. Minimum length: 1. Maximum length: 200.",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "section",
+                    "title",
+                    "body"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              "task": {
+                "description": "Task or query used to rank context items. Minimum length: 2. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 2,
+                "type": "string"
+              },
+              "tokenBudget": {
+                "description": "Hard token limit between 200 and 4000 (default 900). Minimum value: 200. Maximum value: 4000.",
+                "maximum": 4000,
+                "minimum": 200,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "task"
+            ],
             "type": "object"
           },
           "outputSchema": null,
@@ -44265,8 +44370,8 @@
       ]
     },
     "full": {
-      "count": 399,
-      "hash": "35d8c071ce428d4f14d6f4a13f1b92e99afae67578087236b7cae28fd2e31420",
+      "count": 400,
+      "hash": "47415cddb6f2f5862f4dbfa23225253be6a4e694ba71ef337052b589337bf240",
       "tools": [
         {
           "name": "agent_activity",
@@ -52060,6 +52165,111 @@
                 "type": "object"
               }
             },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "context_pack_build",
+          "title": "Build a deterministic context pack with a per-source token budget settlement",
+          "description": "Build a deterministic context pack within a hard token limit and return the package with per-source budget settlement. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "period": {
+                "description": "Optional local source period (default all).",
+                "enum": [
+                  "24h",
+                  "7d",
+                  "30d",
+                  "all"
+                ],
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Optional project filter and project-limit lookup. Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                "type": "string"
+              },
+              "sources": {
+                "description": "Optional explicit source items. When omitted, reads prompt history, handovers and traces from local stores; an empty array builds a header-only pack. Maximum items: 200.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "body": {
+                      "description": "Source body text; secrets are redacted before packing. Maximum length: 4000.",
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "Stable source item id. Minimum length: 1. Maximum length: 80.",
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "importance": {
+                      "description": "Optional importance score from 0 to 2. Minimum value: 0. Maximum value: 2.",
+                      "maximum": 2,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "section": {
+                      "description": "Source section: handovers, prompts or traces.",
+                      "enum": [
+                        "handovers",
+                        "prompts",
+                        "traces"
+                      ],
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "description": "ISO timestamp used for recency and display. Maximum length: 40.",
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Short source title. Minimum length: 1. Maximum length: 200.",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "section",
+                    "title",
+                    "body"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              "task": {
+                "description": "Task or query used to rank context items. Minimum length: 2. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 2,
+                "type": "string"
+              },
+              "tokenBudget": {
+                "description": "Hard token limit between 200 and 4000 (default 900). Minimum value: 200. Maximum value: 4000.",
+                "maximum": 4000,
+                "minimum": 200,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "task"
+            ],
             "type": "object"
           },
           "outputSchema": null,

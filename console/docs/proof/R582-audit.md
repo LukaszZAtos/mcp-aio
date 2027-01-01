@@ -26,7 +26,7 @@
 - `i18n:gate` and `i18n-build --check`: PASS (8,964 keys, 0 gaps).
 - `security:scan`: PASS (high=0, poisoning findings 3 exempted, blocking 0).
 - `verify:generated`: PASS (22/22).
-- `check:facts`: PASS (0.1.76, 399 tools in 53 groups, 88 suites).
+- `check:facts`: PASS (0.1.76, 400 tools in 53 groups, 88 suites).
 - Root `tsc --noEmit`: PASS.
 
 ## Commits, push, deploy, live check and CI

@@ -9,7 +9,7 @@
   "docs": "console/docs/timing-gates.md",
   "version": "0.1.76",
   "claims": {
-    "tools": 399,
+    "tools": 400,
     "groups": 53,
     "suites": 88,
     "hosts": 20,

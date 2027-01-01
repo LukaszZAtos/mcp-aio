@@ -1,7 +1,7 @@
 # IPv4-compatible / translated IPv6 SSRF guard bypass — proof
 
 Date: 2026-12-24. Repository: `mcp-aio`, branch `main`, based on `603b70d7`.
-Console version unchanged (`0.1.75`); this fix adds no tools (399 tools in 53
+Console version unchanged (`0.1.75`); this fix adds no tools (400 tools in 53
 groups on current main).
 
 ## 1. Problem

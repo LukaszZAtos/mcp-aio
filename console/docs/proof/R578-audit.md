@@ -59,9 +59,9 @@ Local results (sequential gates on the final tree):
 - Full console plan (`npm test` with `NGINX_BIN=/tmp/proxybins/usr/sbin/nginx CADDY_BIN=/tmp/proxybins/usr/bin/caddy`): **157/157 commands PASS** in 1100 s (log `/tmp/r578-test.log`, `console shard passed: 157 command(s)`).
 - Python skill-catalog tests (temporary `.venv` symlink): **129/129 OK**.
 - `npm run i18n:gate`: **PASS** (138 UI files, 0 hardcoded findings); `i18n-build --check`: **8,943 keys / 0 gaps**.
-- `npm run security:scan`: **PASS** (high=0, 399 tools, surfacePin=match, surfaceManifest=match, blocking 0, warnings 0).
-- `MCP_AIO_DIR=. bun run check:facts`: **PASS** (0.1.76, 399 tools in 53 groups, 88 suites, 20 hosts, 7 profiles).
-- `agent-env-mcp-server` `npm run verify:docs`: **PASS** (29 files, links/claims/registry checks; 399 tools in 53 groups in console/README, root README, ci.yml and index meta).
+- `npm run security:scan`: **PASS** (high=0, 400 tools, surfacePin=match, surfaceManifest=match, blocking 0, warnings 0).
+- `MCP_AIO_DIR=. bun run check:facts`: **PASS** (0.1.76, 400 tools in 53 groups, 88 suites, 20 hosts, 7 profiles).
+- `agent-env-mcp-server` `npm run verify:docs`: **PASS** (29 files, links/claims/registry checks; 400 tools in 53 groups in console/README, root README, ci.yml and index meta).
 - `npm run verify:generated`: **PASS 22/22** artifacts fresh after artifact refresh (screenshots/build id updated in screenshot commit).
 - `node console/scripts/workflow-lint.mjs`: **PASS** (2 bounded checkout jobs, retry/backoff contract, workflow-lint, console-integration, checkout@v7).
 - `npm run build` (client + `build:server`): **PASS**; `chunk-report --check-budget`: **53/53 routes PASS** (overview 130,892 B vs 333,587 B budget); `build:server`: `server.mjs=3.8KiB`, eager graph 20,256 B unchanged. Root `bun run build`: **PASS** (budgets within budget; `check-screenshots` verified), root `bun run security:audit`: **0 advisories**.

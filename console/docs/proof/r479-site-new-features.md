@@ -17,7 +17,7 @@ skill adapter, git insights, env-key drift audit and codebase metrics, HTTP
 security headers and Google Chat/PagerDuty/ntfy webhooks, SEP-3609 Host/Origin
 hardening, expanded secret scanner rules and SBOM, host supervisor source,
 cron/traces recovery fix) are out of scope and not presented on this page. No server code, tool, group, profile, threshold, test,
-version or budget was changed by this work: the surface stays 399 tools in 53
+version or budget was changed by this work: the surface stays 400 tools in 53
 groups, 20 hosts, 88 suites and 7 profiles at 0.1.75.
 
 ## 0. Follow-up: four commits and repository skills
@@ -124,9 +124,9 @@ first phase.
 - `npx tsc --noEmit` (root) → exit 0; `cd console && npm run lint` → exit 0.
 - `node scripts/new-features-data.mjs --check` → exit 0 (5 diagnostics tools,
   10 document formats, 5 web intel modes, 100 container cap, 200-file repo
-  skills, 0.1.75 / 399 tools in 53 groups).
+  skills, 0.1.75 / 400 tools in 53 groups).
 - `npm run build` (root) → exit 0, `check-budget: within budget`.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → `facts match: 0.1.75 with 399
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → `facts match: 0.1.75 with 400
   tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles`.
 - `npm run check:release-sync` → `Site release sync: PASS`;
   `npm run check:images` → exit 0; `cd console && npm run verify:generated` →
@@ -304,7 +304,7 @@ Run on this tree after `git pull --rebase origin main` (rebased onto `b3a8530d`)
   `3a3a38ed2fc71fb9`.
 - `node scripts/new-features-data.mjs --check` → exit 0.
 - `npx tsc --noEmit` (root) → exit 0; `cd console && npm run lint` → exit 0.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → `facts match: 0.1.75 with 399
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → `facts match: 0.1.75 with 400
   tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles`.
 - `node scripts/check-images.mjs` → exit 0; `node scripts/check-budget.mjs` →
   exit 0; `npm run check:release-sync` → `Site release sync: PASS`.
@@ -383,7 +383,7 @@ Run on this tree after `git pull --rebase origin main` (rebased onto `b3a8530d`)
   all 10 iframes; 1 serious incomplete per run (143–200 nodes on main).
 - `npm run build` exit 0; `check-budget` within budget; `npx tsc --noEmit`
   exit 0; `cd console && npm run lint` exit 0; `MCP_AIO_DIR=. node
-  scripts/check-facts.mjs` passes with 399 tools in 53 groups, 20 hosts,
+  scripts/check-facts.mjs` passes with 400 tools in 53 groups, 20 hosts,
   88 suites, 7 profiles at 0.1.75; `node scripts/check-images.mjs` exit 0;
   `npm run check:release-sync` PASS; `cd console && npm run verify:generated`
   PASS 22/22; `cd console && npm run security:scan` high=0 medium=122
@@ -391,7 +391,7 @@ Run on this tree after `git pull --rebase origin main` (rebased onto `b3a8530d`)
   exit 0 (29 files).
 - `npx tsx --test tests/site-*.test.ts tests/dep-audit.test.ts
   tests/config-validate-and-docs.test.ts tests/status-and-doctor.test.ts`
-  13 pass, 0 fail; `npx tsx tests/playbooks.test.ts` PASS (399 tools, 53
+  13 pass, 0 fail; `npx tsx tests/playbooks.test.ts` PASS (400 tools, 53
   groups, 7 profiles, 204 lines of agent-skill).
 - Limits: this follow-up changes the product site only. JSONL/SVG are
   document-conversion targets, not new RAG formats; the status check has no

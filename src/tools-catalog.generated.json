@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 399,
+    "tools": 400,
     "groups": 53,
-    "entries": 402
+    "entries": 403
   },
   "groups": [
     {
@@ -764,6 +764,10 @@
         {
           "name": "context_optimizer",
           "summary": "Build a cited, budgeted context pack from prompt history, handovers, traces and workspace knowledge"
+        },
+        {
+          "name": "context_pack_build",
+          "summary": "Build a deterministic context pack with a per-source token budget settlement"
         }
       ]
     },

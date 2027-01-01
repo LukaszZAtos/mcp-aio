@@ -780,7 +780,7 @@ async function main(): Promise<void> {
   const toolsSnapshot = JSON.parse(await read('console/docs/proof-agent-ux/tools-snapshot.json'))
   const rebuiltCatalog = buildToolsCatalog({ registry: registrySource, snapshot: toolsSnapshot })
   assert.equal(toolsCatalogSource(rebuiltCatalog), toolsCatalogText, 'src/tools-catalog.generated.json is fresh from env.ts and tools-snapshot.json')
-  assert.deepEqual(toolsCatalog.counts, { tools: FACTS.tools, groups: FACTS.groups, entries: 402 }, 'generated catalogue counts match facts (399 tools in 53 groups, 402 group entries)')
+  assert.deepEqual(toolsCatalog.counts, { tools: FACTS.tools, groups: FACTS.groups, entries: 403 }, 'generated catalogue counts match facts (399 tools in 53 groups, 402 group entries)')
   assert.equal(toolsCatalog.groups.length, FACTS.groups)
   const manifestGroups = parseToolGroups(registrySource)
   assert.deepEqual(toolsCatalog.groups.map((group: any) => group.id), manifestGroups.map((group: any) => group.group), 'generated groups follow TOOL_GROUPS order')
@@ -983,13 +983,13 @@ async function main(): Promise<void> {
   assert.equal(gateRun.status, 0, `Site release sync CLI passes: ${gateRun.stdout}${gateRun.stderr}`)
   assert.match(gateRun.stdout, /Site release sync: PASS/)
   assert.match(gateRun.stdout, /hosts catalogue matches check:facts: 20 hosts/)
-  assert.match(gateRun.stdout, /tools catalogue matches check:facts: 399 tools in 53 groups \(402 group entries\)/)
+  assert.match(gateRun.stdout, /tools catalogue matches check:facts: 400 tools in 53 groups \(403 group entries\)/)
 
   console.log(
     'site release sync tests: generated history matches CHANGELOG.md, last two entries present in six languages, gate red on newer version/missing history/check:facts drift, fake tool count mismatch and stale tools catalogue, and green on the current tree',
   )
   console.log(
-    'site tools catalogue tests: generated from TOOL_GROUPS + tools/list snapshot (399 tools, 53 groups, 402 entries), lazy Tools section in six languages, fake added tool changes the file and fails the gate on the count mismatch',
+    'site tools catalogue tests: generated from TOOL_GROUPS + tools/list snapshot (400 tools, 53 groups, 403 entries), lazy Tools section in six languages, fake added tool changes the file and fails the gate on the count mismatch',
   )
   console.log(
     'site hosts catalogue tests: generated from installer SETUP_HOSTS + console HOST_CONFIGS (20 hosts), lazy Hosts section in six languages, fake added host changes the file and fails the gate on the count mismatch',

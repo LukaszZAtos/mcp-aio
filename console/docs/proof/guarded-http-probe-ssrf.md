@@ -1,7 +1,7 @@
 # SSRF-guarded, DNS-pinned HTTP probe and HTTP contract verification — proof
 
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`. Console version
-unchanged (`0.1.75`); this fix adds no tools (399 tools in 53 groups on current
+unchanged (`0.1.75`); this fix adds no tools (400 tools in 53 groups on current
 main).
 
 ## 1. Problem

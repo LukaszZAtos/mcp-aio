@@ -37,7 +37,7 @@ Base: `bc598a3d` (R542 on `main`, CI 25/25). Date: 27 December 2026.
 - `npm run i18n:gate` — PASS (126 UI files + server files, 109 allowlisted texts, 4 allowlisted paths).
 - `npm run security:scan` — high=0, medium=123, files=505, sourceLines=266318, packages=391, surfacePin=match.
 - `npm run verify:docs` (agent-env-mcp-server) — PASS (29 files, 171 links, 88 documented tools).
-- `npm run check:facts` — PASS (0.1.75, 399 tools, 53 groups, 20 hosts, 88 suites, 7 profiles).
+- `npm run check:facts` — PASS (0.1.75, 400 tools, 53 groups, 20 hosts, 88 suites, 7 profiles).
 - Console build — PASS; chunk budget `call-health` 138093 B ≤ 139799 B.
 - Site build — PASS; within budget, `build-id` `fe761f0b910d43b4`, `check-screenshots` PASS.
 - `node --check tests/retention-prune-browser.mjs` — PASS (full Chromium run in CI).

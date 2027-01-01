@@ -38,7 +38,7 @@ Captured from `vite --host 0.0.0.0 --port 3005` on the chat preview origin (`/?l
 - `security:scan`: PASS (high=0, medium=130, files=545, sourceLines=253,497, packages=391, poisoningTools=399, poisoningSkills=7, poisoningBridge=0, poisoningFindings=3, poisoningExempted=3, poisoningBlocking=0, poisoningWarnings=0, surfacePin=match, surfaceManifest=match).
 - `verify:generated`: PASS (22/22 artifacts fresh, 9.0s; site build id refreshed to `3780d4a175d7fbaa`).
 - `verify:docs` (from `agent-env-mcp-server`): PASS (links, anchors and counts; unpublished versions still unpublished).
-- `check:facts`: PASS (0.1.76, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles, github main).
+- `check:facts`: PASS (0.1.76, 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles, github main).
 - `security:audit`: PASS (0 advisories, `bun audit --json`).
 - Workflow lint: PASS (2 bounded checkout jobs, retry/backoff contract, workflow-lint job, console-integration job, actions/checkout@v7).
 - Console build + `chunk-report --check-budget`: PASS (53/53 routes, default overview 130,891 B, budget 333,587 B).

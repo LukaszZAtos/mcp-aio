@@ -66,6 +66,7 @@ import {
   registerBudgetTools,
   registerOptimizationTools,
   registerContextOptimizerTool,
+  registerContextPackBuildTool,
   registerGoalTools,
   registerOptimizationJournalTools,
   registerContinuousImprovementTools,
@@ -4254,6 +4255,19 @@ export function buildMcpServerInstance(
       outcomes: outcomeStore,
       instincts: stores.instincts,
       ownerId: () => context.ownerId ?? null,
+    },
+    context,
+  )
+  registerContextPackBuildTool(
+    server,
+    {
+      config: stores.config,
+      contextPack: stores.contextPack,
+      configAudit: stores.configAudit,
+      promptHistory: stores.promptHistory,
+      handovers: stores.handovers,
+      traces: stores.traces,
+      secrets: stores.secrets,
     },
     context,
   )

@@ -55,7 +55,7 @@ Direct in-process and stdio calls without a request context get `en`.
   text. `resources/templates/list` localizes templates by URI template; names
   and URIs stay unchanged.
 - **Catalogue:** `console/agent-env-mcp-server/src/lib/tool-language-catalog.json`
-  has 399 tools, 5 prompts (with argument descriptions), 41 resources and 8
+  has 400 tools, 5 prompts (with argument descriptions), 41 resources and 8
   resource templates, each field in all six languages (914 source strings,
   5,484 translated values, 0 gaps). Existing shared texts from the
   user-language and product-i18n catalogues are reused; missing

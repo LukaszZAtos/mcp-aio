@@ -266,11 +266,11 @@ try {
     let status: Json = {}
     for (let attempt = 0; attempt < 60; attempt += 1) {
       status = (await api<Json>(first.base, '/api/tool-description-gate')).body
-      if (status.bootstrapped === true && status.approvedCount >= 399) break
+      if (status.bootstrapped === true && status.approvedCount >= 400) break
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
     assert.equal(status.bootstrapped, true)
-    assert.ok(status.approvedCount >= 399)
+    assert.ok(status.approvedCount >= 400)
     assert.ok(status.surfacePin?.configured && status.surfacePin?.ok, 'surface pin scan result is reported')
     await stopServer(proc)
     proc = null

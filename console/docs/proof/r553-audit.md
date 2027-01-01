@@ -63,7 +63,7 @@ Round R553 on `main` after R552 (`1ce78fa8`), version stays 0.1.75.
 | Full `npm test` | PASS: `console shard passed: 112 command(s) in 616s`; both R553 browser lines ran in Chromium inside the full run |
 | `npm run verify:generated` (console) | PASS: 22/22 artifacts fresh |
 | `node scripts/verify-docs.mjs` | PASS: all links, anchors and numbers match |
-| `npm run check:facts` | PASS: 0.1.75, 399 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
+| `npm run check:facts` | PASS: 0.1.75, 400 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
 | `node scripts/build-id.mjs --check` | PASS: `12d9cd71cc490211` matches `src/build-id.ts` |
 | `npm run check:screenshots` | PASS: 6 localized screenshots match page languages, disk hashes and console UI history (`280b4fd913db`) |
 | `npm run build` (root) | PASS: page and gallery budgets within limits |

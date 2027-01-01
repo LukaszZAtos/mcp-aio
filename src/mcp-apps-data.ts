@@ -14,7 +14,7 @@ export const SAMPLE_STATUS = {
     "version": "0.1.76"
   },
   "tools": {
-    "total": 399,
+    "total": 400,
     "groups": 53,
     "profiles": [
       {
@@ -50,13 +50,13 @@ export const SAMPLE_STATUS = {
       {
         "id": "ops",
         "name": "Operations",
-        "toolCount": 231,
+        "toolCount": 232,
         "access": "write"
       },
       {
         "id": "full",
         "name": "Full catalogue",
-        "toolCount": 399,
+        "toolCount": 400,
         "access": "write"
       }
     ]

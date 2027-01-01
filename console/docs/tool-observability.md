@@ -312,7 +312,7 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   checks every live tool description against runtime annotations: side-effect
   wording (`read-only`, `destructive write`, `write; changes state`, `write or
   external call`) and retry-safety label must match `readOnlyHint`,
-  `destructiveHint`, `idempotentHint` and `openWorldHint`. All 399 tools pass;
+  `destructiveHint`, `idempotentHint` and `openWorldHint`. All 400 tools pass;
   no drift was found.
 - **Pagination and numbering**: `GET /api/observability/tasks` validates
   `limit`/`offset` as digits only (400 `TASK_PAGING_INVALID`); Call health

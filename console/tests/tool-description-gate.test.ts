@@ -257,11 +257,11 @@ try {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const res = await api<Json>(base, '/api/tool-description-gate')
     gateStatus = res.body
-    if (gateStatus.bootstrapped === true && gateStatus.approvedCount >= 399) break
+    if (gateStatus.bootstrapped === true && gateStatus.approvedCount >= 400) break
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
   assert.equal(gateStatus.bootstrapped, true, 'baseline scan completes after the full catalogue registers')
-  assert.ok(gateStatus.approvedCount >= 399, `expected a baseline for the full catalogue, got ${gateStatus.approvedCount}`)
+  assert.ok(gateStatus.approvedCount >= 400, `expected a baseline for the full catalogue, got ${gateStatus.approvedCount}`)
   assert.equal(gateStatus.mode, 'enforce')
 
   await stopServer(proc)

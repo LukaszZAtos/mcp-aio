@@ -80,7 +80,7 @@ Round R551 on `main` after R550 (`3190de3c`), version stays 0.1.75.
 | `npm test` | PASS: `console shard passed: 104 command(s) in 605s`; all four R551 tests print PASS inside the full plan |
 | `npm run verify:generated` (console) | PASS: 22/22 artifacts fresh |
 | `node scripts/verify-docs.mjs` | PASS: 29 files, 171 links, claims and registry numbers match |
-| `npm run check:facts` | PASS: 0.1.75, 399 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
+| `npm run check:facts` | PASS: 0.1.75, 400 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
 | `npm run typecheck` (root) | PASS (0 errors) |
 | `node scripts/build-id.mjs --check` | PASS: `8319706fb95e3bc5` matches `src/build-id.ts` |
 | `npm run check:screenshots` | PASS: 6 localized screenshots match page languages, disk hashes and console UI history (`1ab7d73abe82`) |

@@ -107,7 +107,7 @@ links.
 | `npm run security:scan` | exit 0, `high=0 medium=124 files=512 sourceLines=270597 packages=391 surfacePin=match surfaceManifest=match` |
 | `npm run verify:generated` | PASS 22/22 artifacts fresh |
 | Root `npm run typecheck` | exit 0 |
-| Root `npm run check:facts` | match: 0.1.75, 399 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Root `npm run check:facts` | match: 0.1.75, 400 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `agent-env-mcp-server/scripts/verify-docs.mjs` | exit 0 |
 | `node scripts/build-id.mjs --write/--check` | written `3d6837a7c73bce8b` before captures, then refreshed after the rebase and hero captures to `fc5e66f69f797643`; check matches |
 | `node scripts/chunk-report.mjs --check-budget` | 53/53 pass; `call-health` 138,661 B ≤ 139,799 B; `reflections` 144,630 B ≤ 150,363 B |

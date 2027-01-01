@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Scope: offline contract tests in the existing sweep test file
 and one smallest handler fix found by the new contract row. No live registry
-call, no new tool or tool count change (399 tools / 53 groups), no new
+call, no new tool or tool count change (400 tools / 53 groups), no new
 dependency, no version bump, no threshold or workflow change. The suite count
 stays 88; the table lives in `console/tests/server-card.test.ts` (suite 82)
 next to the R324 / T93 sweep cases.
@@ -118,7 +118,7 @@ All run on 2026-12-19 from the repository checkout after the fix:
 - `cd console && npm run lint` — exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (29 files,
   links, numerics, suite catalogue, task-loop labels and proof headings).
-- `npm run check:facts` — exit 0 (facts match 0.1.72, 399 tools / 53 groups,
+- `npm run check:facts` — exit 0 (facts match 0.1.72, 400 tools / 53 groups,
   88 suites, 7 client profiles).
 - `cd console && npm run verify:generated` — exit 0 (all 6 generated
   artifacts fresh). The dependency-scan report was refreshed after the
