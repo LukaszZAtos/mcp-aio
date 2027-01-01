@@ -64,6 +64,16 @@ assert.equal(detectLang(), 'pl')
 assert.equal(detectLang(), 'fr', 'explicit query wins over path')
 ;(globalThis.window as any).location = { search: '', pathname: '/en/' }
 assert.equal(detectLang(), 'en', '/en/ wins over saved de')
+const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+Object.defineProperty(globalThis, 'navigator', {
+  configurable: true,
+  value: { language: 'pl-PL', languages: ['pl-PL'] },
+})
+;(globalThis.window as any).location = { search: '', pathname: '/' }
+assert.equal(detectLang(), 'en', '/ is English even with saved de and a Polish browser')
+;(globalThis.window as any).location = { search: '?lang=pl', pathname: '/' }
+assert.equal(detectLang(), 'pl', '?lang=pl on / still selects Polish')
+if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator)
 
 const appSource = read('src/App.tsx')
 assert.match(appSource, /isHomePath\(path\)/)

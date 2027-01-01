@@ -15,11 +15,18 @@ const I18nContext = createContext<ContextValue | null>(null)
 const isLang = (value: string | null): value is Lang =>
   value === 'en' || value === 'de' || value === 'es' || value === 'fr' || value === 'uk' || value === 'pl'
 
-/* Query wins, then the path (`/pl/`), then a saved choice, then the browser language. */
+/*
+  Query wins, then the path (`/pl/` or `/` for English), then a saved choice,
+  then the browser language on routes outside the language home pages. `/` is
+  always the English page, even when the browser or a saved choice prefers
+  another language, so each of the six addresses has one stable language.
+*/
 export function detectLang(): Lang {
   const query = new URLSearchParams(window.location.search).get('lang')?.toLowerCase() ?? null
   if (isLang(query)) return query
-  const fromPath = langFromPath(window.location.pathname)
+  const pathname = window.location.pathname
+  if (pathname === '/' || pathname === '') return 'en'
+  const fromPath = langFromPath(pathname)
   if (fromPath) return fromPath
 
   try {
