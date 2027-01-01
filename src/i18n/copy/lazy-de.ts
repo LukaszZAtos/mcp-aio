@@ -111,7 +111,7 @@ export const lazyDe: LazyCopy = {
         { title: 'Ein leerer Zustand ist kein Fehler', body: 'Kein Testlauf, keine Fehlschläge, keine Beanspruchungen: Diese antworten ok: true mit einer leeren Liste und dem nächsten Schritt. Nur ein echter Fehler ist ein Fehler.' },
         { title: 'Limits vor dem Aufruf', body: 'Mindestlänge, Elementzahl und Pflichtfelder stehen im Schema, das der Client erhält, sodass ein schlechter Aufruf sichtbar ist, bevor er gesendet wird.' },
       ],
-      honest: 'Die Konsolenoberfläche kommt in Polnisch (Standard), Englisch, Deutsch, Spanisch, Ukrainisch und Französisch mit je 9 194 Schlüsseln. Nur der Text, den ein Agent liest, ist in jeder Sprache Englisch.',
+      honest: 'Die Konsolenoberfläche kommt in Polnisch (Standard), Englisch, Deutsch, Spanisch, Ukrainisch und Französisch mit je 9 216 Schlüsseln. Nur der Text, den ein Agent liest, ist in jeder Sprache Englisch.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },

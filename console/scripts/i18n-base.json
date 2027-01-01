@@ -14823,5 +14823,115 @@
     "key": "costs.budget.reason.perTokenPeriodBudget",
     "pl": "wywołanie odrzucone przez okresowy budżet tokenów przed wykonaniem; brak pomiaru",
     "en": "call refused by per-token period budget before execution; no payload was measured"
+  },
+  {
+    "key": "r603.title",
+    "pl": "Gotowość na głosowania SEP (3676, 2598)",
+    "en": "SEP vote readiness (3676, 2598)"
+  },
+  {
+    "key": "r603.loading",
+    "pl": "Liczenie gotowości z katalogu narzędzi…",
+    "en": "Computing readiness from the tool catalogue…"
+  },
+  {
+    "key": "r603.error",
+    "pl": "Nie udało się wyliczyć gotowości SEP.",
+    "en": "Could not compute SEP readiness."
+  },
+  {
+    "key": "r603.retry",
+    "pl": "Ponów",
+    "en": "Retry"
+  },
+  {
+    "key": "r603.meta",
+    "pl": "Głosowania {date} · dane wyliczone {when}",
+    "en": "Votes {date} · data computed {when}"
+  },
+  {
+    "key": "r603.overall",
+    "pl": "Gotowość: {verdict} · {score}% · jest {have} · częściowo {partial} · brak {missing} · nie dotyczy {na}",
+    "en": "Readiness: {verdict} · {score}% · present {have} · partial {partial} · missing {missing} · not applicable {na}"
+  },
+  {
+    "key": "r603.catalog",
+    "pl": "Katalog: {with}/{total} narzędzi ma outputSchema · {missing} bez · źródło {source}",
+    "en": "Catalogue: {with}/{total} tools have outputSchema · {missing} without · source {source}"
+  },
+  {
+    "key": "r603.catalogUnavailable",
+    "pl": "Brak katalogu narzędzi w tym procesie — liczniki niedostępne.",
+    "en": "No tool catalogue in this process — counters unavailable."
+  },
+  {
+    "key": "r603.sep.meta",
+    "pl": "{id} · {title} · {status} · głosowanie {date}",
+    "en": "{id} · {title} · {status} · vote {date}"
+  },
+  {
+    "key": "r603.sep.score",
+    "pl": "{score}% · jest {have} · częściowo {partial} · brak {missing} · nie dotyczy {na}",
+    "en": "{score}% · present {have} · partial {partial} · missing {missing} · not applicable {na}"
+  },
+  {
+    "key": "r603.state.have",
+    "pl": "jest",
+    "en": "present"
+  },
+  {
+    "key": "r603.state.partial",
+    "pl": "częściowo",
+    "en": "partial"
+  },
+  {
+    "key": "r603.state.missing",
+    "pl": "brak",
+    "en": "missing"
+  },
+  {
+    "key": "r603.state.na",
+    "pl": "brak (nie dotyczy)",
+    "en": "missing (not applicable)"
+  },
+  {
+    "key": "r603.req.source",
+    "pl": "Źródło",
+    "en": "Source"
+  },
+  {
+    "key": "r603.req.file",
+    "pl": "Plik",
+    "en": "File"
+  },
+  {
+    "key": "r603.req.test",
+    "pl": "Test",
+    "en": "Verification"
+  },
+  {
+    "key": "r603.req.decision",
+    "pl": "Decyzja / otwarte",
+    "en": "Decision / open"
+  },
+  {
+    "key": "r603.readiness.ready",
+    "pl": "gotowe",
+    "en": "ready"
+  },
+  {
+    "key": "r603.readiness.partial",
+    "pl": "częściowo gotowe",
+    "en": "partially ready"
+  },
+  {
+    "key": "r603.readiness.blocked",
+    "pl": "zablokowane",
+    "en": "blocked"
+  },
+  {
+    "key": "r603.sources.title",
+    "pl": "Źródła",
+    "en": "Sources"
   }
 ]

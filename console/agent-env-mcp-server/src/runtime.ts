@@ -687,6 +687,37 @@ function getLazyToolCatalog(): LazyToolCatalog | null {
   return lazyToolCatalogCache
 }
 
+/** R603: read-only snapshot of the real tool catalogue for the SEP vote readiness report. */
+export interface LazyCatalogReadinessSnapshot {
+  available: boolean
+  digestModern: string
+  digestLegacy: string
+  tools: Array<{
+    name: string
+    outputModern?: Record<string, unknown>
+    outputLegacy?: Record<string, unknown>
+    annotations?: Record<string, unknown>
+  }>
+}
+
+export function getLazyToolCatalogSnapshot(): LazyCatalogReadinessSnapshot {
+  const catalog = getLazyToolCatalog()
+  if (!catalog) {
+    return { available: false, digestModern: '', digestLegacy: '', tools: [] }
+  }
+  return {
+    available: true,
+    digestModern: catalog.digestModern,
+    digestLegacy: catalog.digestLegacy,
+    tools: catalog.tools.map((tool) => ({
+      name: tool.name,
+      ...(tool.outputModern !== undefined ? { outputModern: tool.outputModern } : {}),
+      ...(tool.outputLegacy !== undefined ? { outputLegacy: tool.outputLegacy } : {}),
+      ...(tool.annotations !== undefined ? { annotations: tool.annotations } : {}),
+    })),
+  }
+}
+
 interface LazyWireDescriptor {
   name: string
   title?: string
