@@ -17,7 +17,7 @@ const usd = (value: number) => `${fmt(value, 2)}\u00A0дол. США`
 export const shellUk: ShellCopy = {
   meta: {
     title: 'MCP-AIO: найповніше робоче середовище для агента MCP',
-    description: `Один сервер MCP із ${FACTS.tools} інструментами в ${FACTS.groups} групах, 53 маршрути консолі, 52 вигляди та 9\u00A0216 ключів перекладу: пам’ять, навички, файли, пісочниця, цілі, оркестратор, RAG, хостинг Docker і Cloudflare, виведення та консоль із розподілом витрат і шлюзом згоди.`,
+    description: `Один сервер MCP із ${FACTS.tools} інструментами в ${FACTS.groups} групах, 53 маршрути консолі, 52 вигляди та 9\u00A0246 ключів перекладу: пам’ять, навички, файли, пісочниця, цілі, оркестратор, RAG, хостинг Docker і Cloudflare, виведення та консоль із розподілом витрат і шлюзом згоди.`,
     locale: 'uk_UA',
     imageAlt: 'Огляд консолі MCP-AIO: кількість інструментів і груп, останні трасування без помилок та аудит ефективності.',
     notFoundTitle: 'Сторінку не знайдено',
@@ -107,6 +107,27 @@ export const shellUk: ShellCopy = {
       { value: String(FACTS.groups), label: 'груп, від пам’яті до аудиту' },
       { value: String(FACTS.suites), label: 'тестових наборів' },
       { value: '0', label: 'місць або ключів для старту' },
+    ],
+  },
+
+  notFound: {
+    eyebrow: 'Помилка 404',
+    title: 'Такого інструменту немає',
+    sub: 'Адреса не відповідає жодній сторінці. Можливо, вона переїхала, або в посиланні є помилка.',
+    primaryLabel: 'На головну',
+    secondaryLabel: 'Читати документацію',
+    expectedLabel: 'очікувалося',
+    pageToken: 'сторінка',
+    gotLabel: 'отримано',
+    undefinedToken: 'невизначено',
+    lookingPrefix: 'Шукаєте щось на сторінці? ',
+    separator: ', ',
+    conjunction: ' та ',
+    suffix: ' — за один клік.',
+    links: [
+      { href: '/#tools', label: 'каталог інструментів' },
+      { href: '/#install', label: 'кроки встановлення' },
+      { href: '/#faq', label: 'питання' },
     ],
   },
 }

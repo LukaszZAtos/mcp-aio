@@ -9,7 +9,7 @@ import { FACTS, MEASURED } from '../../shell-facts'
 export const shellEn = {
   meta: {
     title: 'MCP-AIO: the most complete working environment for an MCP agent',
-    description: `One MCP server with ${FACTS.tools} tools in ${FACTS.groups} groups, 53 console routes, 52 views and 9 216 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.`,
+    description: `One MCP server with ${FACTS.tools} tools in ${FACTS.groups} groups, 53 console routes, 52 views and 9 246 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.`,
     locale: 'en_US',
     imageAlt: 'The MCP-AIO console overview: tool and group counts, recent traces with no errors, and the efficiency audit.',
     notFoundTitle: 'Page not found',
@@ -99,6 +99,27 @@ export const shellEn = {
       { value: String(FACTS.groups), label: 'groups, from memory to audit' },
       { value: String(FACTS.suites), label: 'test suites' },
       { value: '0', label: 'seats or keys to start' },
+    ],
+  },
+
+  notFound: {
+    eyebrow: 'Error 404',
+    title: 'No such tool',
+    sub: 'The address does not match any page. It may have moved, or the link has a typo.',
+    primaryLabel: 'Back to home',
+    secondaryLabel: 'Read the docs',
+    expectedLabel: 'expected',
+    pageToken: 'a page',
+    gotLabel: 'got',
+    undefinedToken: 'undefined',
+    lookingPrefix: 'Looking for something on the page? ',
+    separator: ', ',
+    conjunction: ' and ',
+    suffix: ' are one click away.',
+    links: [
+      { href: '/#tools', label: 'the tool catalogue' },
+      { href: '/#install', label: 'the install steps' },
+      { href: '/#faq', label: 'the questions' },
     ],
   },
 }

@@ -77,7 +77,7 @@ export function Shot({
             height={h}
             loading={eagerLoad ? 'eager' : 'lazy'}
             decoding="async"
-            fetchPriority={eagerLoad ? 'high' : undefined}
+            fetchPriority={eagerLoad ? 'high' : 'low'}
             onError={() => setFailed(true)}
             className="block h-auto w-full rounded-card-sm ring-1 ring-inset ring-line-strong"
           />

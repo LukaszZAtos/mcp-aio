@@ -14933,5 +14933,155 @@
     "key": "r603.sources.title",
     "pl": "Źródła",
     "en": "Sources"
+  },
+  {
+    "key": "r604.title",
+    "pl": "Wydajność publicznej strony (R604)",
+    "en": "Public site performance (R604)"
+  },
+  {
+    "key": "r604.loading",
+    "pl": "Wczytywanie pomiarów live…",
+    "en": "Loading live measurements…"
+  },
+  {
+    "key": "r604.error",
+    "pl": "Nie udało się wczytać pomiarów wydajności.",
+    "en": "Could not load performance measurements."
+  },
+  {
+    "key": "r604.retry",
+    "pl": "Ponów",
+    "en": "Retry"
+  },
+  {
+    "key": "r604.meta",
+    "pl": "Live {url} · przed {before} · po {after} · pomiar {when}",
+    "en": "Live {url} · before {before} · after {after} · measured {when}"
+  },
+  {
+    "key": "r604.source",
+    "pl": "Źródło: {source}",
+    "en": "Source: {source}"
+  },
+  {
+    "key": "r604.device",
+    "pl": "Urządzenie",
+    "en": "Device"
+  },
+  {
+    "key": "r604.device.mobile",
+    "pl": "Telefon",
+    "en": "Phone"
+  },
+  {
+    "key": "r604.device.desktop",
+    "pl": "Komputer",
+    "en": "Computer"
+  },
+  {
+    "key": "r604.chart.title",
+    "pl": "Core Web Vitals, 6 stron przed / po",
+    "en": "Core Web Vitals, 6 pages before / after"
+  },
+  {
+    "key": "r604.chart.help",
+    "pl": "Prawdziwy Chromium na live; telefon: 4x CPU, Slow 4G; komputer: 10 Mbps. Mniej znaczy lepiej.",
+    "en": "Real Chromium on live; phone: 4x CPU, Slow 4G; computer: 10 Mbps. Lower is better."
+  },
+  {
+    "key": "r604.metric.lcp",
+    "pl": "LCP (ms)",
+    "en": "LCP (ms)"
+  },
+  {
+    "key": "r604.metric.cls",
+    "pl": "CLS",
+    "en": "CLS"
+  },
+  {
+    "key": "r604.metric.inp",
+    "pl": "INP (ms)",
+    "en": "INP (ms)"
+  },
+  {
+    "key": "r604.metric.ttfb",
+    "pl": "TTFB (ms)",
+    "en": "TTFB (ms)"
+  },
+  {
+    "key": "r604.legend.before",
+    "pl": "Przed",
+    "en": "Before"
+  },
+  {
+    "key": "r604.legend.after",
+    "pl": "Po",
+    "en": "After"
+  },
+  {
+    "key": "r604.metric.lighthouse",
+    "pl": "Wynik Lighthouse performance",
+    "en": "Lighthouse performance score"
+  },
+  {
+    "key": "r604.breakdown.title",
+    "pl": "Waga pierwszego ładowania, telefon (kB)",
+    "en": "First load weight, phone (kB)"
+  },
+  {
+    "key": "r604.breakdown.js",
+    "pl": "JS",
+    "en": "JS"
+  },
+  {
+    "key": "r604.breakdown.fonts",
+    "pl": "Fonty",
+    "en": "Fonts"
+  },
+  {
+    "key": "r604.breakdown.images",
+    "pl": "Obrazy",
+    "en": "Images"
+  },
+  {
+    "key": "r604.breakdown.total",
+    "pl": "Razem",
+    "en": "Total"
+  },
+  {
+    "key": "r604.breakdown.row",
+    "pl": "JS {js} · fonty {fonts} · obrazy {images} · razem {total} kB",
+    "en": "JS {js} · fonts {fonts} · images {images} · total {total} kB"
+  },
+  {
+    "key": "r604.lighthouse.title",
+    "pl": "Mediana Lighthouse z 3 przebiegów, 6 stron",
+    "en": "Lighthouse median of 3 runs, 6 pages"
+  },
+  {
+    "key": "r604.lighthouse.help",
+    "pl": "Wyniki przed → po; LCP, CLS i TBT to mediany laboratoryjne.",
+    "en": "Scores before → after; LCP, CLS and TBT are lab medians."
+  },
+  {
+    "key": "r604.lighthouse.row",
+    "pl": "Performance {perf} · dostępność {a11y} · dobre praktyki {bp} · SEO {seo} · LCP {lcp} ms · CLS {cls} · TBT {tbt} ms",
+    "en": "Performance {perf} · accessibility {a11y} · best practices {bp} · SEO {seo} · LCP {lcp} ms · CLS {cls} · TBT {tbt} ms"
+  },
+  {
+    "key": "r604.ci.before",
+    "pl": "Run CI przed {run}",
+    "en": "Before CI run {run}"
+  },
+  {
+    "key": "r604.ci.after",
+    "pl": "Run CI po {run}",
+    "en": "After CI run {run}"
+  },
+  {
+    "key": "r604.measurement.source",
+    "pl": "Pomiar w prawdziwej przeglądarce na live: {detail}",
+    "en": "Real-browser live measurement: {detail}"
   }
 ]

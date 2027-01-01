@@ -13,7 +13,7 @@ const fmt = (value: number, digits = 0) =>
 export const shellPl: ShellCopy = {
   meta: {
     title: 'MCP-AIO: najpełniejsze środowisko pracy dla agenta MCP',
-    description: `Jeden serwer MCP z ${fmt(FACTS.tools)} narz\u0119dziami w ${fmt(FACTS.groups)} grupach, 53 tras konsoli, 52 widok\u00f3w i 9 216 kluczy t\u0142umacze\u0144: pami\u0119\u0107, umiej\u0119tno\u015bci, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem koszt\u00f3w i bram\u0105 zgody.`,
+    description: `Jeden serwer MCP z ${fmt(FACTS.tools)} narz\u0119dziami w ${fmt(FACTS.groups)} grupach, 53 tras konsoli, 52 widok\u00f3w i 9 246 kluczy t\u0142umacze\u0144: pami\u0119\u0107, umiej\u0119tno\u015bci, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem koszt\u00f3w i bram\u0105 zgody.`,
     locale: 'pl_PL',
     imageAlt: 'Przegląd konsoli MCP-AIO: liczba narzędzi i grup, ostatnie ślady bez błędów oraz audyt efektywności.',
     notFoundTitle: 'Nie znaleziono strony',
@@ -103,6 +103,27 @@ export const shellPl: ShellCopy = {
       { value: String(FACTS.groups), label: 'grup, od pamięci po audyt' },
       { value: String(FACTS.suites), label: 'zestawów testów' },
       { value: '0', label: 'miejsc lub kluczy na start' },
+    ],
+  },
+
+  notFound: {
+    eyebrow: 'Błąd 404',
+    title: 'Nie ma takiego narzędzia',
+    sub: 'Adres nie pasuje do żadnej strony. Mógł się zmienić albo w linku jest literówka.',
+    primaryLabel: 'Wróć na stronę główną',
+    secondaryLabel: 'Przeczytaj dokumentację',
+    expectedLabel: 'oczekiwano',
+    pageToken: 'strona',
+    gotLabel: 'otrzymano',
+    undefinedToken: 'undefined',
+    lookingPrefix: 'Szukasz czegoś na stronie? ',
+    separator: ', ',
+    conjunction: ' i ',
+    suffix: ' są o jedno kliknięcie.',
+    links: [
+      { href: '/#tools', label: 'katalog narzędzi' },
+      { href: '/#install', label: 'kroki instalacji' },
+      { href: '/#faq', label: 'pytania' },
     ],
   },
 }

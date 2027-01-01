@@ -1,7 +1,7 @@
 import { ButtonLink } from '../components/Button'
 import { Container } from '../components/Container'
 import { DOCS } from '../content'
-import { useLazyCopy } from '../i18n/useLazyCopy'
+import { useI18n } from '../i18n'
 
 /*
   The page nobody plans to see. It says what happened, keeps the two buttons of
@@ -9,9 +9,10 @@ import { useLazyCopy } from '../i18n/useLazyCopy'
   URL still lands somewhere useful.
 */
 export function NotFound() {
-  const lazy = useLazyCopy()
-  if (!lazy) return <section className="band-page rhythm-tall" aria-busy="true" />
-  const n = lazy.notFound
+  /* The 404 copy ships with the small shell catalogue, so this page paints
+     without loading the big below-the-fold copy chunk. */
+  const { t } = useI18n()
+  const n = t.notFound
   return (
     <section className="band-page rhythm-tall">
       <Container className="text-center">

@@ -13,7 +13,7 @@ const fmt = (value: number, digits = 0) =>
 export const shellDe: ShellCopy = {
   meta: {
     title: 'MCP-AIO: die vollständigste Arbeitsumgebung für einen MCP-Agenten',
-    description: `Ein MCP-Server mit ${FACTS.tools} Werkzeugen in ${FACTS.groups} Gruppen, 53 Konsolenrouten, 52 Ansichten und 9 216 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.`,
+    description: `Ein MCP-Server mit ${FACTS.tools} Werkzeugen in ${FACTS.groups} Gruppen, 53 Konsolenrouten, 52 Ansichten und 9 246 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.`,
     locale: 'de_DE',
     imageAlt: 'Die MCP-AIO-Konsolenübersicht: Werkzeug- und Gruppenzahlen, aktuelle Traces ohne Fehler und das Effizienzaudit.',
     notFoundTitle: 'Seite nicht gefunden',
@@ -103,6 +103,27 @@ export const shellDe: ShellCopy = {
       { value: String(FACTS.groups), label: 'Gruppen, von Gedächtnis bis Audit' },
       { value: String(FACTS.suites), label: 'Test-Suiten' },
       { value: '0', label: 'Plätze oder Schlüssel zum Start' },
+    ],
+  },
+
+  notFound: {
+    eyebrow: 'Fehler 404',
+    title: 'Dieses Werkzeug gibt es nicht',
+    sub: 'Die Adresse passt zu keiner Seite. Vielleicht wurde sie verschoben, oder der Link enthält einen Tippfehler.',
+    primaryLabel: 'Zur Startseite',
+    secondaryLabel: 'Die Docs lesen',
+    expectedLabel: 'erwartet',
+    pageToken: 'eine Seite',
+    gotLabel: 'erhalten',
+    undefinedToken: 'undefined',
+    lookingPrefix: 'Suchen Sie etwas auf der Seite? ',
+    separator: ', ',
+    conjunction: ' und ',
+    suffix: ' sind einen Klick entfernt.',
+    links: [
+      { href: '/#tools', label: 'der Werkzeugkatalog' },
+      { href: '/#install', label: 'die Installationsschritte' },
+      { href: '/#faq', label: 'die Fragen' },
     ],
   },
 }

@@ -312,9 +312,9 @@ export const pl: Copy = {
     },
     languages: {
       title: 'Domyślnie polski, sześć języków w konsoli',
-      subInline: 'Jeden katalog na j\u0119zyk, 9 216 kluczy, prze\u0142\u0105czanie bez prze\u0142adowania.',
+      subInline: 'Jeden katalog na j\u0119zyk, 9 246 kluczy, prze\u0142\u0105czanie bez prze\u0142adowania.',
       stats: [
-        { value: '9 216', label: 'kluczy w ka\u017cdym katalogu', note: 'pl.ts jest list\u0105 kluczy; en.ts, de.ts, es.ts, uk.ts i fr.ts maj\u0105 po tyle samo, 9 216 kluczy.' },
+        { value: '9 246', label: 'kluczy w ka\u017cdym katalogu', note: 'pl.ts jest list\u0105 kluczy; en.ts, de.ts, es.ts, uk.ts i fr.ts maj\u0105 po tyle samo, 9 246 kluczy.' },
         { value: '6', label: 'aktywnych języków', note: 'pl, en, de, es, uk i fr są podłączone w console/src/lib/i18n.ts.' },
         { value: '53', label: 'tras konsoli', note: 'Konsola ma dzi\u015b 53 trasy i 52 widoki; audyt z 18 grudnia 2026 obj\u0105\u0142 50 z nich przy 375/768/1024/1440 px w sze\u015bciu j\u0119zykach: 0 przepe\u0142nie\u0144, 0 polskiego tekstu po angielsku i 0 uwag uk\u0142adu.' },
         { value: '14', label: 'polskich liter w kodzie', note: 'Jeden plik, src/server/trace-prompt-optimizer.ts. Lista zaległości pozwala im maleć, nigdy rosnąć.' },
@@ -447,25 +447,5 @@ export const pl: Copy = {
     open: 'Otwórz wyszukiwanie katalogu',
     openHint: 'Indeks narzędzi ładuje się dopiero po kliknięciu.',
     loading: 'Wczytywanie indeksu narzędzi…',
-  },
-  notFound: {
-    eyebrow: 'Błąd 404',
-    title: 'Nie ma takiego narzędzia',
-    sub: 'Adres nie pasuje do żadnej strony. Mógł się zmienić albo w linku jest literówka.',
-    primaryLabel: 'Wróć na stronę główną',
-    secondaryLabel: 'Przeczytaj dokumentację',
-    expectedLabel: 'oczekiwano',
-    pageToken: 'strona',
-    gotLabel: 'otrzymano',
-    undefinedToken: 'undefined',
-    lookingPrefix: 'Szukasz czegoś na stronie? ',
-    separator: ', ',
-    conjunction: ' i ',
-    suffix: ' są o jedno kliknięcie.',
-    links: [
-      { href: '/#tools', label: 'katalog narzędzi' },
-      { href: '/#install', label: 'kroki instalacji' },
-      { href: '/#faq', label: 'pytania' },
-    ],
   },
 }

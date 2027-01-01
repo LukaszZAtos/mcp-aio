@@ -3807,6 +3807,9 @@ export async function createMcpAioApp(
   // R603: SEP-3676 / SEP-2598 vote readiness from the real tool catalogue.
   await (await import('./src/server/routes/r603-routes.js')).register(app, { describeError, requireScope, sendRedactedJson })
 
+  // R604: public site performance audit from real live measurements.
+  await (await import('./src/server/routes/r604-routes.js')).register(app, { describeError, requireScope, sendRedactedJson })
+
   // R109: thin HTTP adapters over the R97/R100 events delivery log and replay.
   // The log, cursor paging, outcome/subscription filters, summary and replay
   // already live in WebhookService; these routes validate input, whitelist the

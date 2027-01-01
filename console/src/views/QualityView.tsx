@@ -2,6 +2,7 @@ import { Search } from 'lucide-react'
 
 import { formatTimestamp } from '../lib/api'
 import { ConformanceScorePanel } from '../components/ConformanceScorePanel'
+import { PerformanceChartsPanel } from '../components/PerformanceChartsPanel'
 import { SepVotingReadinessPanel } from '../components/SepVotingReadinessPanel'
 import { ListState } from '../components/ListState'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
@@ -104,6 +105,8 @@ export function QualityView() {
       <ConformanceScorePanel />
 
       <SepVotingReadinessPanel />
+
+      <PerformanceChartsPanel />
 
       <section className="border border-line bg-surface p-4" aria-labelledby="quality-chart-heading">
         <h3 id="quality-chart-heading" className="text-sm font-semibold text-ink">

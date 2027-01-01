@@ -307,9 +307,9 @@ export const es: Copy = {
     },
     languages: {
       title: 'Polaco por defecto, seis idiomas en la consola',
-      subInline: 'Un catálogo por idioma, 9.194 claves, cambio sin recargar.',
+      subInline: 'Un catálogo por idioma, 9.246 claves, cambio sin recargar.',
       stats: [
-        { value: '9.194', label: 'claves en cada catálogo', note: 'pl.ts es la lista de claves; en.ts, de.ts, es.ts, uk.ts y fr.ts llevan cada uno las mismas 9.194 claves.' },
+        { value: '9.246', label: 'claves en cada catálogo', note: 'pl.ts es la lista de claves; en.ts, de.ts, es.ts, uk.ts y fr.ts llevan cada uno las mismas 9.246 claves.' },
         { value: '6', label: 'idiomas activos', note: 'pl, en, de, es, uk y fr están conectados en console/src/lib/i18n.ts.' },
         { value: '53', label: 'rutas de la consola', note: 'La consola tiene hoy 53 rutas y 52 vistas; la auditoría del 18 de diciembre de 2026 cubrió 50 de ellas a 375/768/1024/1440 px en seis idiomas con 0 desbordamientos, 0 texto polaco en inglés y 0 hallazgos de diseño.' },
         { value: '14', label: 'letras polacas que quedan en el código', note: 'Un archivo, src/server/trace-prompt-optimizer.ts. El registro pendiente permite que baje, nunca que suba.' },
@@ -442,25 +442,5 @@ export const es: Copy = {
     open: 'Abrir la búsqueda del catálogo',
     openHint: 'El índice de herramientas se carga solo al hacer clic.',
     loading: 'Cargando el índice de herramientas…',
-  },
-  notFound: {
-    eyebrow: 'Error 404',
-    title: 'Esa herramienta no existe',
-    sub: 'La dirección no coincide con ninguna página. Puede que se haya movido o que el enlace tenga una errata.',
-    primaryLabel: 'Volver al inicio',
-    secondaryLabel: 'Leer la documentación',
-    expectedLabel: 'esperado',
-    pageToken: 'una página',
-    gotLabel: 'obtenido',
-    undefinedToken: 'undefined',
-    lookingPrefix: '¿Busca algo en la página? ',
-    separator: ', ',
-    conjunction: ' y ',
-    suffix: ' están a un clic.',
-    links: [
-      { href: '/#tools', label: 'el catálogo de herramientas' },
-      { href: '/#install', label: 'los pasos de instalación' },
-      { href: '/#faq', label: 'las preguntas' },
-    ],
   },
 }

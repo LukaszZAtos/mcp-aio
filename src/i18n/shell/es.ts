@@ -22,7 +22,7 @@ const usd = (value: number) => `${fmt(value, 2)} US$`
 export const shellEs: ShellCopy = {
   meta: {
     title: 'MCP-AIO: el entorno de trabajo más completo para un agente MCP',
-    description: `Un servidor MCP con ${FACTS.tools} herramientas en ${FACTS.groups} grupos, 53 rutas de la consola, 52 vistas y 9.194 claves de traducción: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.`,
+    description: `Un servidor MCP con ${FACTS.tools} herramientas en ${FACTS.groups} grupos, 53 rutas de la consola, 52 vistas y 9.246 claves de traducción: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.`,
     locale: 'es_ES',
     imageAlt: 'La vista general de la consola de MCP-AIO: recuentos de herramientas y grupos, trazas recientes sin errores y la auditoría de eficiencia.',
     notFoundTitle: 'Página no encontrada',
@@ -112,6 +112,27 @@ export const shellEs: ShellCopy = {
       { value: String(FACTS.groups), label: 'grupos, de la memoria a la auditoría' },
       { value: String(FACTS.suites), label: 'suites de pruebas' },
       { value: '0', label: 'puestos o claves para empezar' },
+    ],
+  },
+
+  notFound: {
+    eyebrow: 'Error 404',
+    title: 'Esa herramienta no existe',
+    sub: 'La dirección no coincide con ninguna página. Puede que se haya movido o que el enlace tenga una errata.',
+    primaryLabel: 'Volver al inicio',
+    secondaryLabel: 'Leer la documentación',
+    expectedLabel: 'esperado',
+    pageToken: 'una página',
+    gotLabel: 'obtenido',
+    undefinedToken: 'undefined',
+    lookingPrefix: '¿Busca algo en la página? ',
+    separator: ', ',
+    conjunction: ' y ',
+    suffix: ' están a un clic.',
+    links: [
+      { href: '/#tools', label: 'el catálogo de herramientas' },
+      { href: '/#install', label: 'los pasos de instalación' },
+      { href: '/#faq', label: 'las preguntas' },
     ],
   },
 }

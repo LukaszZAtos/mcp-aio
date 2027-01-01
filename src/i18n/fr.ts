@@ -305,9 +305,9 @@ export const fr: Copy = {
     },
     languages: {
       title: 'Le polonais par défaut, six langues dans la console',
-      subInline: `Un catalogue par langue, ${fmt(9216)} clés, changées sans rechargement.`,
+      subInline: `Un catalogue par langue, ${fmt(9246)} clés, changées sans rechargement.`,
       stats: [
-        { value: fmt(9216), label: 'clés dans chaque catalogue', note: 'pl.ts est la liste des clés\u00A0; en.ts, de.ts, es.ts, uk.ts et fr.ts portent chacun les mêmes 9\u202F216 clés.' },
+        { value: fmt(9246), label: 'clés dans chaque catalogue', note: 'pl.ts est la liste des clés\u00A0; en.ts, de.ts, es.ts, uk.ts et fr.ts portent chacun les mêmes 9\u202F246 clés.' },
         { value: '6', label: 'langues actives', note: 'pl, en, de, es, uk et fr sont câblées dans console/src/lib/i18n.ts.' },
         { value: '53', label: 'routes de la console', note: 'La console compte aujourd’hui 53 routes et 52 vues ; l’audit du 18 décembre 2026 en a couvert 50 à 375/768/1024/1440 px en six langues avec 0 débordement, 0 texte polonais en anglais et 0 constat de mise en page.' },
         { value: '14', label: 'lettres polonaises restantes dans le code', note: 'Un fichier, src/server/trace-prompt-optimizer.ts. Le carnet de retard les laisse baisser, jamais monter.' },
@@ -440,25 +440,5 @@ export const fr: Copy = {
     open: 'Ouvrir la recherche du catalogue',
     openHint: 'L’index des outils n’est chargé qu’au clic.',
     loading: 'Chargement de l’index des outils…',
-  },
-  notFound: {
-    eyebrow: 'Erreur 404',
-    title: 'Outil introuvable',
-    sub: 'L’adresse ne correspond à aucune page. Elle a peut-être bougé, ou le lien comporte une faute de frappe.',
-    primaryLabel: 'Retour à l’accueil',
-    secondaryLabel: 'Lire la documentation',
-    expectedLabel: 'attendu',
-    pageToken: 'une page',
-    gotLabel: 'obtenu',
-    undefinedToken: 'indéfini',
-    lookingPrefix: 'Vous cherchez quelque chose sur la page\u00A0? ',
-    separator: ', ',
-    conjunction: ' et ',
-    suffix: ' sont à un clic.',
-    links: [
-      { href: '/#tools', label: 'le catalogue d’outils' },
-      { href: '/#install', label: 'les étapes d’installation' },
-      { href: '/#faq', label: 'les questions' },
-    ],
   },
 }

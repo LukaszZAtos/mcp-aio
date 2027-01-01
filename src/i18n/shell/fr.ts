@@ -109,5 +109,26 @@ export const shellFr: ShellCopy = {
       { value: '0', label: 'siège ou clé pour commencer' },
     ],
   },
+
+  notFound: {
+    eyebrow: 'Erreur 404',
+    title: 'Outil introuvable',
+    sub: 'L’adresse ne correspond à aucune page. Elle a peut-être bougé, ou le lien comporte une faute de frappe.',
+    primaryLabel: 'Retour à l’accueil',
+    secondaryLabel: 'Lire la documentation',
+    expectedLabel: 'attendu',
+    pageToken: 'une page',
+    gotLabel: 'obtenu',
+    undefinedToken: 'indéfini',
+    lookingPrefix: 'Vous cherchez quelque chose sur la page\u00A0? ',
+    separator: ', ',
+    conjunction: ' et ',
+    suffix: ' sont à un clic.',
+    links: [
+      { href: '/#tools', label: 'le catalogue d’outils' },
+      { href: '/#install', label: 'les étapes d’installation' },
+      { href: '/#faq', label: 'les questions' },
+    ],
+  },
 }
 
