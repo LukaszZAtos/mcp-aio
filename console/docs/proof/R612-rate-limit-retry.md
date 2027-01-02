@@ -1,8 +1,9 @@
 # R612: Rate-limit retry for the live-site CI checks
 
-**Functional commit:** filled in by the follow-up proof commit
+**Functional commits:** `fb56fb88` (shared 429 retry, live checks wired, tests and docs), `d771d064` (newest functional commit: bounded retry for the font download in the root site build)
+**Proof commit:** the commit that updates this proof (newer than `d771d064`, so proof freshness passes)
 **Version:** `0.1.76` unchanged; no publish, no deploy, no threshold or limit changed (R608 limits and R610 thresholds untouched; D15 unchanged)
-**CI status:** pending on this commit; the result is recorded in the follow-up proof commit
+**CI status:** `CI` run 53306768446 on `d771d064` is green (35/35 jobs); `Site version` run 53306768493 is **success** (both live jobs passed, deploy skipped); `Lighthouse` run 53306768434 is **success** (desktop and mobile budgets both passed).
 - Deploy: success not achieved - `Deploy production site` stays skipped because `FREEBUFF_SITES_TOKEN` is not set; no deploy success is claimed.
 
 ## 1. What checks the live site
@@ -46,7 +47,7 @@
 ## 4. CI results
 
 - First push `fb56fb88` (functional commit): `CI` run 53303856091 was 34/35 green; `Root site browser E2E` failed at `Build the root site` because `scripts/fetch-fonts.mjs` could not connect to fonts.gstatic.com (`ETIMEDOUT 142.250.73.67:443`). `Site version` run 53303855923: `Page against the repository` **success** (live build check printed `STALE` and exited 0; no 429); `Proof freshness and live build` failed only on the proof's missing CI result line (fixed by the follow-up proof commit); `Deploy production site` skipped (no `FREEBUFF_SITES_TOKEN`). `Lighthouse` run 53303856016: desktop job **success** (readiness passed, all assertions passed); mobile job passed readiness and collection (all 21 LHRs show HTTP 200/204, no 429) and failed the mobile performance score on `/`: median 0.88 against 0.95 (runs 0.83, 0.88, 0.95; one run on a slow runner with benchmarkIndex 1881 and 824 ms bootup, one run with simulated FCP 3.0 s against observed 281 ms). That is the R604/R605 mobile budget noise, not a 429.
-- Final proof commit: filled in below with the run number and the Site version / Lighthouse results.
+- Second push `d771d064` (font-download retry): `CI` run 53306768446 **success** (35/35 jobs, including `Root site browser E2E`), `Site version` run 53306768493 **success** (`Proof freshness and live build` and `Page against the repository` both pass; live build check printed `STALE` and exited 0; `Deploy production site` skipped), `Lighthouse` run 53306768434 **success** (desktop `Scores against the budget` and mobile `Scores against the mobile budget` both pass after the readiness retry), `Site images` 53306768466 success, `Distribution` 53306768435 success, `Server startup and memory gate` 53306768490 success.
 
 ## 5. Open items
 
