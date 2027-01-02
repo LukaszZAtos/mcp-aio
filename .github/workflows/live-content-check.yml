@@ -5,6 +5,8 @@ name: Live content check
 # Fails if the live page does not carry the expected build id or if the
 # watchlist SEP entries / conformance dates are missing from the bundles.
 # Runs on a schedule and on demand; never runs on push.
+# R612: the script retries HTTP 429 with exponential backoff and Retry-After
+# within a bounded attempt count and budget; a lasting limit still fails.
 
 on:
   schedule:
@@ -35,6 +37,7 @@ jobs:
           echo "EXPECTED_BUILD_ID=$EXPECTED_BUILD" >> "$GITHUB_ENV"
           echo "Expected build ID: $EXPECTED_BUILD"
       - name: Run live content check script
+        timeout-minutes: 15
         env:
           SITE_URL: https://mcp-aio.freebuff.site/
         run: node scripts/live-content-check.mjs

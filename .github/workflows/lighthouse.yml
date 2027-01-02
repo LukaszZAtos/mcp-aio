@@ -8,6 +8,10 @@ name: Lighthouse
 # The site is deployed by Freebuff Sites, not by this workflow, so the run on a
 # push measures the deployment that is live at that moment. Run the workflow by
 # hand after a deploy to measure the new build.
+#
+# R612: the readiness step uses the shared bounded HTTP 429 retry helper
+# (scripts/lib/http-retry.mjs): exponential backoff, Retry-After honored,
+# five attempts within a six-minute budget, and other statuses fail at once.
 
 on:
   push:
@@ -31,7 +35,7 @@ jobs:
       - name: Test rate-limit handling
         run: node --test .github/scripts/lighthouse-ready.test.mjs
       - name: Wait for the live page to accept requests
-        timeout-minutes: 7
+        timeout-minutes: 8
         run: node .github/scripts/lighthouse-ready.mjs
       - name: Lighthouse on the live page
         uses: treosh/lighthouse-ci-action@v12
@@ -48,7 +52,7 @@ jobs:
       - name: Test rate-limit handling
         run: node --test .github/scripts/lighthouse-ready.test.mjs
       - name: Wait for the live page to accept requests
-        timeout-minutes: 7
+        timeout-minutes: 8
         run: node .github/scripts/lighthouse-ready.mjs
       - name: Lighthouse on the live page (mobile)
         uses: treosh/lighthouse-ci-action@v12

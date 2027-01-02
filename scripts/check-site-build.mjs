@@ -27,6 +27,7 @@
 */
 import { execFileSync } from 'node:child_process'
 
+import { createLimiter, fetchWithRetry } from './lib/http-retry.mjs'
 import { computeSiteBuildId } from './lib/site-build-id.mjs'
 
 const SITE_URL = process.env.SITE_URL || 'https://mcp-aio.freebuff.site/'
@@ -36,6 +37,33 @@ const WAIT_FOR_LIVE = args.includes('--wait-for-live')
 const ALLOW_STALE = args.includes('--allow-stale')
 const WAIT_MS = Number(process.env.SITE_LIVE_WAIT_MS ?? (WAIT_FOR_LIVE ? 300000 : 0))
 const POLL_MS = Number(process.env.SITE_LIVE_POLL_MS ?? 5000)
+// R612: every live request goes through one limiter and a bounded 429 retry.
+// The checks themselves (status, headers, body, content type, build id) stay
+// exactly as they were; only a rate-limited answer is asked again.
+const numberEnv = (name, fallback) => {
+  const value = Number(process.env[name])
+  return Number.isFinite(value) && value > 0 ? value : fallback
+}
+const LIVE_RETRY = {
+  timeoutMs: 20000,
+  redirect: 'follow',
+  headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+}
+const LIVE_RETRY_OPTIONS = {
+  onRetry: ({ delay, status, attempt, url }) => {
+    console.log(`  HTTP ${status} from ${url}; retry ${attempt} in ${Math.ceil(delay / 1000)} s`)
+  },
+  maxAttempts: numberEnv('LIVE_RETRY_MAX_ATTEMPTS', 6),
+  baseDelayMs: numberEnv('LIVE_RETRY_BASE_DELAY_MS', 2000),
+  maxDelayMs: numberEnv('LIVE_RETRY_MAX_DELAY_MS', 30000),
+  totalBudgetMs: numberEnv('LIVE_RETRY_TOTAL_BUDGET_MS', 240000),
+  maxRetryAfterMs: numberEnv('LIVE_RETRY_MAX_RETRY_AFTER_MS', 120000),
+  maxConcurrent: numberEnv('LIVE_RETRY_MAX_CONCURRENT', 2),
+}
+const liveLimit = createLimiter(LIVE_RETRY_OPTIONS.maxConcurrent)
+function liveFetch(url, extra = {}) {
+  return fetchWithRetry(url, { ...LIVE_RETRY, ...extra }, { ...LIVE_RETRY_OPTIONS, limit: liveLimit })
+}
 const LATIN_EXT_FONTS = ['jetbrains-mono-latin-ext.woff2', 'jost-latin-ext.woff2', 'source-serif-4-latin-ext.woff2']
 const SITE_LANGS = ['en', 'pl', 'de', 'es', 'fr', 'uk']
 const ENGLISH_LEFTOVERS = ['the most complete working environment for an mcp agent', 'one mcp server with', 'console routes', 'translation keys', 'tools in 53 groups']
@@ -76,11 +104,7 @@ async function checkFontsAndCss(pageUrl, html) {
   for (const href of stylesheets) {
     try {
       const cssUrl = new URL(href, pageUrl)
-      const response = await fetch(cssUrl, {
-        redirect: 'follow',
-        headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
-        signal: AbortSignal.timeout(20000),
-      })
+      const response = await liveFetch(cssUrl)
       if (!response.ok) return fontCheckError(`stylesheet ${cssUrl.toString()} answered HTTP ${response.status}`)
       cssParts.push(await response.text())
     } catch (error) {
@@ -102,11 +126,7 @@ async function checkFontsAndCss(pageUrl, html) {
   for (const font of LATIN_EXT_FONTS) {
     const fontUrl = new URL(`/fonts/${font}`, pageUrl)
     try {
-      const response = await fetch(fontUrl, {
-        redirect: 'follow',
-        headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
-        signal: AbortSignal.timeout(20000),
-      })
+      const response = await liveFetch(fontUrl)
       const contentType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
       const bytes = (await response.arrayBuffer()).byteLength
       if (!response.ok) return fontCheckError(`${fontUrl.toString()} answered HTTP ${response.status}`)
@@ -200,11 +220,7 @@ async function fetchPreloadAsset(baseUrl, href, expected, cache) {
   const result = await (async () => {
     let response
     try {
-      response = await fetch(url, {
-        redirect: 'follow',
-        headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
-        signal: AbortSignal.timeout(20000),
-      })
+      response = await liveFetch(url)
     } catch (error) {
       return { ok: false, error: `could not fetch ${expected} asset ${url.toString()}: ${error instanceof Error ? error.message : String(error)}` }
     }
@@ -241,11 +257,7 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
     pageUrl.searchParams.set('lang', lang)
     let response
     try {
-      response = await fetch(pageUrl, {
-        redirect: 'follow',
-        headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
-        signal: AbortSignal.timeout(20000),
-      })
+      response = await liveFetch(pageUrl)
     } catch (error) {
       return { ok: false, error: `could not fetch ${pageUrl.toString()}: ${error instanceof Error ? error.message : String(error)}` }
     }
@@ -311,11 +323,7 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
         if (!preloadFonts.has(assetHref)) {
           const fontUrl = new URL(assetHref, baseUrl)
           try {
-            const fontResponse = await fetch(fontUrl, {
-              redirect: 'follow',
-              headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
-              signal: AbortSignal.timeout(20000),
-            })
+            const fontResponse = await liveFetch(fontUrl)
             const contentType = (fontResponse.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
             const bytes = (await fontResponse.arrayBuffer()).byteLength
             if (!fontResponse.ok) return { ok: false, error: `preload font ${fontUrl.toString()} answered HTTP ${fontResponse.status}` }
@@ -356,11 +364,7 @@ async function checkLanguagePages(baseUrl, expectedLiveBuild) {
 async function fetchLive(url) {
   let response
   try {
-    response = await fetch(url, {
-      redirect: 'follow',
-      headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
-      signal: AbortSignal.timeout(20000),
-    })
+    response = await liveFetch(url)
   } catch (error) {
     return {
       error: `could not fetch ${url.toString()}: ${error instanceof Error ? error.message : String(error)}`,

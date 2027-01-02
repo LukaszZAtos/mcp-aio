@@ -24,17 +24,17 @@ test('honors server seconds and backs off on malformed headers', async () => {
 })
 
 test('never retries early if server asks for a later date or budget runs out', async () => {
-  for (const sequence of [[[429, 'Wed, 01 Jan 2098 00:00:00 GMT']], [[429, '250'], [429, '70']]]) {
+  for (const sequence of [[[429, 'Wed, 01 Jan 2098 00:00:00 GMT']], [[429, '250'], [429, '120']]]) {
     const { run, delays } = probe(...sequence)
     await assert.rejects(run, /HTTP 429/)
     assert.equal(delays.length, sequence.length - 1)
   }
 })
 
-test('persistent throttling fails after four attempts', async () => {
-  const { run, delays } = probe([429], [429], [429], [429])
+test('persistent throttling fails after five attempts', async () => {
+  const { run, delays } = probe([429], [429], [429], [429], [429])
   await assert.rejects(run, /HTTP 429/)
-  assert.deepEqual(delays, [30000, 60000, 120000])
+  assert.deepEqual(delays, [30000, 60000, 120000, 120000])
 })
 
 test('redirects and other HTTP failures fail immediately', async () => {

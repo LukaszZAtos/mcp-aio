@@ -21,11 +21,20 @@ differ. GitHub allows up to [100 pending runs](https://docs.github.com/en/action
 in this group. Further arrivals can be cancelled at capacity.
 
 Before collecting scores, the job checks the first configured page. HTTP 429
-allows up to three waits of at least 30, 60 and 120 seconds. Retry-After can
-extend a wait within a five-minute total sleep budget. Longer delays and
-other non-200 responses fail the check. A 429 during collection still fails
-the audit. All seven URLs, three runs and median score requirements remain.
-Run `node --test .github/scripts/lighthouse-ready.test.mjs` to test without network access.
+allows up to four waits of at least 30, 60, 120 and 120 seconds through the
+shared helper `scripts/lib/http-retry.mjs`. Retry-After can extend a wait
+within a six-minute total sleep budget. Longer delays and other non-200
+responses fail the check. A 429 during collection still fails the audit. All
+seven URLs, three runs and median score requirements remain.
+Run `node --test .github/scripts/lighthouse-ready.test.mjs` to test without
+network access.
+
+R612 also routes the live requests of `scripts/check-site-build.mjs`
+(`Site version`) and `scripts/live-content-check.mjs` through the same helper:
+only HTTP 429 is retried, with base 2 s backoff doubled to a 30 s cap and a
+240 s total budget, `Retry-After` honored up to 120 s, at most two requests in
+flight, and six attempts. A lasting 429 still fails the step with a readable
+line.
 
 ## Problem
 

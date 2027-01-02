@@ -13,6 +13,11 @@ name: Site version
 # the job deploys, waits for the live build id to equal the source build id and
 # fails if it does not.
 
+# R612: the live build check retries HTTP 429 with exponential backoff and
+# Retry-After within a bounded attempt count and budget (scripts/lib/http-retry.mjs),
+# because GitHub Actions runner IPs meet the site's rate limit while a normal
+# browser gets 200. A limit that lasts after the retries still fails the job.
+#
 # `Page against the repository` waits for that deploy job of the same commit
 # (`needs: deploy`) and then checks two things:
 #   1. the page numbers against the repository: a warning only, because a page
@@ -148,6 +153,7 @@ jobs:
       - name: Proof matches the newest functional commit
         run: node console/scripts/check-proof-freshness.mjs
       - name: Live build id matches main
+        timeout-minutes: 15
         env:
           SITE_URL: https://mcp-aio.freebuff.site/
           DEPLOY_OUTCOME: ${{ needs.deploy.outputs.deploy_outcome }}
@@ -189,6 +195,7 @@ jobs:
       # it prints the same facts with `--allow-stale` instead of turning main
       # red for a state no workflow can fix.
       - name: Live site build matches main
+        timeout-minutes: 15
         env:
           SITE_URL: https://mcp-aio.freebuff.site/
           DEPLOY_OUTCOME: ${{ needs.deploy.outputs.deploy_outcome }}

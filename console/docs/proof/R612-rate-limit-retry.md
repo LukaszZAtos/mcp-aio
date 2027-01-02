@@ -1,0 +1,52 @@
+# R612: Rate-limit retry for the live-site CI checks
+
+**Functional commit:** filled in by the follow-up proof commit
+**Version:** `0.1.76` unchanged; no publish, no deploy, no threshold or limit changed (R608 limits and R610 thresholds untouched; D15 unchanged)
+**CI status:** pending on this commit; the result is recorded in the follow-up proof commit
+- Deploy: success not achieved - `Deploy production site` stays skipped because `FREEBUFF_SITES_TOKEN` is not set; no deploy success is claimed.
+
+## 1. What checks the live site
+
+| Script | Workflow | What it does |
+| --- | --- | --- |
+| `scripts/check-site-build.mjs` | `site-version.yml` (`Proof freshness and live build`, `Page against the repository`, deploy wait) | Fetches the live page, stylesheets, latin-ext fonts, six language pages, preload fonts/assets and modulepreloads; checks build id, cache headers, content types, localized meta and assets |
+| `scripts/live-content-check.mjs` | `live-content-check.yml` (daily schedule and dispatch) | Fetches six language pages and their JS bundles; checks build id, private host absence, SEP watchlist entries and conformance dates |
+| `.github/scripts/lighthouse-ready.mjs` | `lighthouse.yml` (both jobs) | Probes the first configured URL until it answers 200 before Lighthouse collection |
+| `treosh/lighthouse-ci-action@v12` + `lighthouserc*.json` | `lighthouse.yml` | Runs the Lighthouse budgets on the seven configured URLs, three runs each |
+
+`scripts/check-facts.mjs` reads the repository itself in the workflow (`MCP_AIO_DIR: .`) and does not touch the live site.
+
+## 2. Changes
+
+- New `scripts/lib/http-retry.mjs` with `fetchWithRetry`, `parseRetryAfter`, `retryDelay`, `createLimiter` and `HttpRetryError`:
+  - retries only HTTP 429 (other statuses, including 404, are returned unchanged and never retried);
+  - growing delay: base `2 s`, doubled per attempt, capped at `30 s`;
+  - `Retry-After` honored as delta-seconds or HTTP date and can only make the wait longer; a value above `120 s` fails at once with a readable message;
+  - bounded attempts (`6`) and total retry budget (`240 s`); the next wait beyond the remaining budget fails at once;
+  - a shared limiter caps parallel requests at `2` so the checks do not cause the limit they handle;
+  - a lasting 429 throws `HttpRetryError` with the URL, status and attempt count, so the job still fails with a clear line.
+- `scripts/check-site-build.mjs`: every live request (page, stylesheets, fonts, language pages, preload fonts/assets, modulepreloads) goes through `fetchWithRetry` with the shared limiter. Checks, status rules and messages are unchanged. A lasting 429 prints `site build check: FAIL: ... answered HTTP 429 after 6 attempt(s)` and exits 1.
+- `scripts/live-content-check.mjs`: both page and asset fetches use `fetchWithRetry` and the limiter; `SITE_URL` from the workflow is now honored (it was set by the workflow but ignored before). Checks are unchanged; a lasting 429 exits 1 with the retry error.
+- `.github/scripts/lighthouse-ready.mjs`: readiness uses the shared helper (5 attempts, 30/60/120/120 s minimum waits, `Retry-After` respected, six-minute budget, one request at a time). Non-200/non-429 responses still fail immediately.
+- Workflows: comments and a 15-minute step timeout on the live check steps in `site-version.yml` and `live-content-check.yml`; the Lighthouse readiness step timeout rises from 7 to 8 minutes to fit the six-minute retry budget. No `continue-on-error`, no skip, no stale cache was added. No threshold, budget, limit or D15 decision changed.
+- Tests: new `console/tests/r612-http-retry.test.ts`, added to `console/scripts/test-plan.mjs` (plan and shard 4, 245 commands). The existing `.github/scripts/lighthouse-ready.test.mjs` still runs in the Lighthouse workflow.
+
+## 3. Local tests
+
+- `npx tsx tests/r612-http-retry.test.ts`: PASS - 429 with `Retry-After` seconds (7 s) and HTTP date (12 s) honored; 429 without header backs off 2/4/5 s with the cap; 200 after two 429s succeeds on the third request; exhaustion throws `HttpRetryError` after exactly 6 attempts and 5 waits; 404/403/500/503 are asked once and never retried; over-budget `Retry-After` (9999 s) and exhausted total budget fail fast without sleeping; limiter peak is 2 of 8 tasks; end-to-end `check-site-build.mjs` against a local server passes after two 429s and fails with `site build check: FAIL: ... HTTP 429` on a lasting 429.
+- `node --test .github/scripts/lighthouse-ready.test.mjs`: 5/5 pass (no retry on 200, `Retry-After` seconds and malformed header backoff, never retry early on a later date or exhausted budget, persistent 429 fails after five attempts, 301/403/503 fail immediately).
+- `npx tsx tests/r571-site-check.test.ts`: PASS.
+- `npx tsx tests/r574-site-version-mock-live.test.ts`: PASS.
+- `npx tsx tests/test-plan.test.ts`: 8/8 pass.
+- `node console/scripts/workflow-lint.mjs`: PASS.
+- `npx tsx tests/ci-concurrency-groups.test.ts`: 7/7 pass.
+- `tsc --noEmit`: exit 0.
+
+## 4. CI on the new HEAD
+
+Filled in by the follow-up proof commit with the run number and the Site version / Lighthouse results.
+
+## 5. Open items
+
+- `FREEBUFF_SITES_TOKEN` is still not set, so `Deploy production site` stays skipped and the live build id remains stale; the deploy step is unchanged and no deploy success is claimed.
+- A lasting 429 still fails the job after the bounded retries; the site-side rate limit is not changed in this round.

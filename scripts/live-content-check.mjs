@@ -16,21 +16,33 @@
  *        or: bun run scripts/live-content-check.mjs
  */
 
-const fetch = globalThis.fetch;
+import { createLimiter, fetchWithRetry } from './lib/http-retry.mjs';
 
 const LANGUAGES = ['pl', 'en', 'de', 'es', 'fr', 'uk'];
-const BASE_URL = 'https://mcp-aio.freebuff.site';
+const BASE_URL = process.env.SITE_URL ? process.env.SITE_URL.replace(/\/$/, '') : 'https://mcp-aio.freebuff.site';
 const EXPECTED_BUILD_ID = process.env.EXPECTED_BUILD_ID || '';
+
+// R612: bounded 429 retry and a small request cap, so the check survives the
+// rate limit that GitHub Actions runner IPs meet without weakening any check.
+const liveLimit = createLimiter(2);
+function liveFetch(url) {
+  return fetchWithRetry(url, { timeoutMs: 20000 }, {
+    limit: liveLimit,
+    onRetry: ({ delay, status, attempt }) => {
+      console.log(`  HTTP ${status} from ${url}; retry ${attempt} in ${Math.ceil(delay / 1000)} s`);
+    },
+  });
+}
 
 async function fetchPage(lang) {
   const url = `${BASE_URL}/?lang=${lang}`;
-  const res = await fetch(url);
+  const res = await liveFetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
   return res.text();
 }
 
 async function fetchAsset(url) {
-  const res = await fetch(url);
+  const res = await liveFetch(url);
   if (!res.ok) return '';
   return res.text();
 }
