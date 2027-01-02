@@ -13,6 +13,8 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { fetchWithRetry } from './lib/http-retry.mjs'
+
 const OUT = 'public/fonts'
 
 const FONTS = [
@@ -58,7 +60,24 @@ for (const font of FONTS) {
   const existing = await readFile(path).catch(() => null)
   if (existing && digest(existing) === font.sha256) continue
 
-  const res = await fetch(font.url)
+  // R612: a runner can lose the route to fonts.gstatic.com for a moment
+  // (ETIMEDOUT in the Root site browser E2E job). Retry a connection error or
+  // a 429/5xx with backoff; a wrong checksum below still fails the build.
+  const res = await fetchWithRetry(
+    font.url,
+    { timeoutMs: 20000 },
+    {
+      maxAttempts: 4,
+      baseDelayMs: 2000,
+      maxDelayMs: 10000,
+      totalBudgetMs: 60000,
+      retryStatuses: [429, 500, 502, 503, 504],
+      retryNetworkErrors: true,
+      onRetry: ({ attempt, delay, status }) => {
+        console.log(`fetch-fonts: ${font.name} attempt ${attempt} failed (${status === 0 ? 'network error' : `HTTP ${status}`}), waiting ${Math.ceil(delay / 1000)} s`)
+      },
+    },
+  )
   if (!res.ok) throw new Error(`fetch-fonts: ${font.url} returned ${res.status}`)
   const bytes = Buffer.from(await res.arrayBuffer())
   if (digest(bytes) !== font.sha256) throw new Error(`fetch-fonts: ${font.name} checksum mismatch`)

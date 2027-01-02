@@ -28,6 +28,7 @@
 - `scripts/check-site-build.mjs`: every live request (page, stylesheets, fonts, language pages, preload fonts/assets, modulepreloads) goes through `fetchWithRetry` with the shared limiter. Checks, status rules and messages are unchanged. A lasting 429 prints `site build check: FAIL: ... answered HTTP 429 after 6 attempt(s)` and exits 1.
 - `scripts/live-content-check.mjs`: both page and asset fetches use `fetchWithRetry` and the limiter; `SITE_URL` from the workflow is now honored (it was set by the workflow but ignored before). Checks are unchanged; a lasting 429 exits 1 with the retry error.
 - `.github/scripts/lighthouse-ready.mjs`: readiness uses the shared helper (5 attempts, 30/60/120/120 s minimum waits, `Retry-After` respected, six-minute budget, one request at a time). Non-200/non-429 responses still fail immediately.
+- `scripts/fetch-fonts.mjs` (root site build): uses the same helper to retry a connection error and 429/500/502/503/504 with backoff (4 attempts, 2 s base, 60 s budget); the SHA-256 check still fails the build on a wrong or truncated file. The CI run on `fb56fb88` failed `Root site browser E2E` at `Build the root site` with `fetch failed ... connect ETIMEDOUT 142.250.73.67:443` in `fetch-fonts.mjs`, a runner network timeout to fonts.gstatic.com.
 - Workflows: comments and a 15-minute step timeout on the live check steps in `site-version.yml` and `live-content-check.yml`; the Lighthouse readiness step timeout rises from 7 to 8 minutes to fit the six-minute retry budget. No `continue-on-error`, no skip, no stale cache was added. No threshold, budget, limit or D15 decision changed.
 - Tests: new `console/tests/r612-http-retry.test.ts`, added to `console/scripts/test-plan.mjs` (plan and shard 4, 245 commands). The existing `.github/scripts/lighthouse-ready.test.mjs` still runs in the Lighthouse workflow.
 
@@ -42,9 +43,10 @@
 - `npx tsx tests/ci-concurrency-groups.test.ts`: 7/7 pass.
 - `tsc --noEmit`: exit 0.
 
-## 4. CI on the new HEAD
+## 4. CI results
 
-Filled in by the follow-up proof commit with the run number and the Site version / Lighthouse results.
+- First push `fb56fb88` (functional commit): `CI` run 53303856091 was 34/35 green; `Root site browser E2E` failed at `Build the root site` because `scripts/fetch-fonts.mjs` could not connect to fonts.gstatic.com (`ETIMEDOUT 142.250.73.67:443`). `Site version` run 53303855923: `Page against the repository` **success** (live build check printed `STALE` and exited 0; no 429); `Proof freshness and live build` failed only on the proof's missing CI result line (fixed by the follow-up proof commit); `Deploy production site` skipped (no `FREEBUFF_SITES_TOKEN`). `Lighthouse` run 53303856016: desktop job **success** (readiness passed, all assertions passed); mobile job passed readiness and collection (all 21 LHRs show HTTP 200/204, no 429) and failed the mobile performance score on `/`: median 0.88 against 0.95 (runs 0.83, 0.88, 0.95; one run on a slow runner with benchmarkIndex 1881 and 824 ms bootup, one run with simulated FCP 3.0 s against observed 281 ms). That is the R604/R605 mobile budget noise, not a 429.
+- Final proof commit: filled in below with the run number and the Site version / Lighthouse results.
 
 ## 5. Open items
 

@@ -26,6 +26,7 @@ export const RETRY_DEFAULTS = {
   totalBudgetMs: 240000,
   maxRetryAfterMs: 120000,
   retryStatuses: [429],
+  retryNetworkErrors: false,
   maxConcurrent: 2,
 }
 
@@ -111,7 +112,8 @@ function seconds(ms) {
  * remaining total budget. Network errors propagate unchanged.
  *
  * Options: maxAttempts, baseDelayMs, maxDelayMs, totalBudgetMs,
- * maxRetryAfterMs, retryStatuses, limit, request, pause, now, onRetry, timeoutMs.
+ * maxRetryAfterMs, retryStatuses, retryNetworkErrors, limit, request, pause,
+ * now, onRetry, timeoutMs.
  * @param {string | URL} url
  * @param {RequestInit & { timeoutMs?: number }} [init]
  * @param {Record<string, any>} [options]
@@ -130,7 +132,33 @@ export async function fetchWithRetry(url, init = {}, options = {}) {
 
   for (;;) {
     const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : requestInit.signal
-    const response = await limit(() => request(url, { ...requestInit, signal }))
+    let response
+    try {
+      response = await limit(() => request(url, { ...requestInit, signal }))
+    } catch (error) {
+      // Optional: treat a connection error (DNS, timeout, reset) like a 429.
+      if (!config.retryNetworkErrors) throw error
+      const attemptNumber = attempt + 1
+      const delay = retryDelay(attempt, null, config)
+      if (attemptNumber >= config.maxAttempts) {
+        throw new HttpRetryError(
+          `${String(url)} failed after ${attemptNumber} attempt(s): ${error instanceof Error ? error.message : String(error)}`,
+          { attempts: attemptNumber, url },
+        )
+      }
+      const remaining = config.totalBudgetMs - spent
+      if (delay > remaining) {
+        throw new HttpRetryError(
+          `network error persists at ${String(url)}: the next wait of ${seconds(delay)} exceeds the remaining retry budget of ${seconds(Math.max(0, remaining))}`,
+          { attempts: attemptNumber, url },
+        )
+      }
+      config.onRetry?.({ attempt: attemptNumber, delay, status: 0, retryAfterMs: null, url: String(url) })
+      spent += delay
+      await pause(delay)
+      attempt = attemptNumber
+      continue
+    }
     if (!retryStatuses.includes(response.status)) return response
 
     const attemptNumber = attempt + 1

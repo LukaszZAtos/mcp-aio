@@ -173,6 +173,45 @@ function scripted(...responses: Scripted[]) {
   assert.deepEqual(s.delays, [50000, 50000], 'it stops when the next wait no longer fits')
 }
 
+// 8b. Optional network-error retry (used by fetch-fonts.mjs): a connection
+//     error is retried like a 429 and still fails after maxAttempts.
+{
+  let calls = 0
+  const delays: number[] = []
+  const request = async () => {
+    calls += 1
+    if (calls < 3) throw new Error('connect ETIMEDOUT')
+    return new Response('ok', { status: 200 })
+  }
+  const response = await fetchWithRetry('https://example.invalid/font.woff2', {}, {
+    request,
+    pause: async (ms: number) => { delays.push(ms) },
+    retryNetworkErrors: true,
+    maxAttempts: 4,
+    baseDelayMs: 1000,
+  })
+  assert.equal(response.status, 200)
+  assert.equal(calls, 3)
+  assert.deepEqual(delays, [1000, 2000], 'a connection error backs off like a 429')
+
+  const always = scripted()
+  let failing = 0
+  await assert.rejects(
+    fetchWithRetry('https://example.invalid/font.woff2', {}, {
+      request: async () => {
+        failing += 1
+        throw new Error('connect ETIMEDOUT')
+      },
+      pause: always.pause,
+      retryNetworkErrors: true,
+      maxAttempts: 3,
+      baseDelayMs: 1000,
+    }),
+    /failed after 3 attempt\(s\): connect ETIMEDOUT/,
+  )
+  assert.equal(failing, 3)
+}
+
 // 9. The limiter keeps parallel requests under the cap.
 {
   const limit = createLimiter(2)
@@ -285,5 +324,5 @@ await withLiveServer('always-429', async (base) => {
 })
 
 console.log(
-  'PASS R612 HTTP retry: Retry-After seconds and date honored, backoff without header, 200 after two retries, exhaustion throws after maxAttempts, 404/403/500/503 are not retried, over-budget Retry-After and total budget fail fast, the limiter caps concurrency, check-site-build passes after two 429s and fails on a lasting 429',
+  'PASS R612 HTTP retry: Retry-After seconds and date honored, backoff without header, 200 after two retries, exhaustion throws after maxAttempts, 404/403/500/503 are not retried, over-budget Retry-After and total budget fail fast, network-error retry for fetch-fonts works, the limiter caps concurrency, check-site-build passes after two 429s and fails on a lasting 429',
 )
